@@ -80,6 +80,8 @@ where they belong instead of adding new places.
   selected lessons and explain that their group permissions are removed. The
   original chats, previous replies, copies already sent elsewhere and backups
   may remain.
+  For permanent erasure of a personal Second Brain page or all pages in this browser, confirm the scope once.
+  Include inaccessible pages in the all-pages action without disclosing their contents.
   To pair a private Zalo conversation, the desktop owner verifies the sender,
   conversation and retention period before StartupBot keeps messages. A pairing
   code identifies a candidate. The owner grants access to that chat in Settings.

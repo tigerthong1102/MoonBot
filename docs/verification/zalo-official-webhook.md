@@ -28,7 +28,9 @@ Secret gắn với endpoint xác thực bên nắm secret. Nền tảng công b�
 
 Chạy `pnpm exec vitest run server/zalo-webhook-host.test.ts server/zalo-webhook.test.ts server/zalo-inbox.test.ts server/zalo-official.test.ts`. Fixture dùng HTTP loopback, proxy HTTPS cục bộ, hai kết nối SQLite, restart receiver, giao dịch bị ép rollback, kiểm tra lại dữ liệu sau ACK, replay trước/sau ghép và lệnh thu hồi. API đăng ký và kiểm tra dùng phản hồi Zalo mô phỏng. Biên soạn mới dựa trên hợp đồng công khai của Zalo, dùng credential tạm và dữ liệu tổng hợp.
 
-**GO** cho fixture nội bộ và đánh giá thiết kế. **NO-GO** cho triển khai công khai. Chưa thử vendor → TLS → receiver, chưa có endpoint HTTPS thật, xác nhận quyền vận hành, consent thực tế, bài thử lưu lượng dài hạn hoặc kiểm chứng cấu hình proxy. Giao diện pilot desktop đã kiểm thử với webhook mô phỏng. Chưa nghiệm thu một triển khai cho khách hàng. Các bài kiểm tra nội bộ không thay thế phép thử với bot Zalo có quyền.
+Ngày 29/11/2026, bot thử được phép gửi hai callback xác minh qua HTTPS của Cloudflare Quick Tunnel, qua proxy chỉ mở đường webhook, tới bộ thu StartupBot trên máy. Bộ thu trả HTTP 204 cho cả hai callback đúng secret. Yêu cầu kiểm tra với secret sai nhận HTTP 403. Sau phép thử, `getWebhookInfo` xác nhận URL đã được gỡ khỏi Zalo và tiến trình tunnel đã dừng.
+
+**GO** cho vận hành thử có giám sát trên bot riêng. Phép thử Zalo thật xác minh đường truyền callback. Ghép cặp, ghi tin và đọc lại SQLite qua HTTPS đã được kiểm bằng dữ liệu tổng hợp. Nghiệm thu khách hàng còn cần kiểm tra phạm vi đồng ý, tin thật của người tham gia, tải dài hạn và cấu hình HTTPS của môi trường triển khai.
 
 ## Chạy pilot vận hành
 

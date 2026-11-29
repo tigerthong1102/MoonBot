@@ -4,10 +4,12 @@ import { join } from "node:path";
 import type { Server } from "node:http";
 import { openZaloPrivateDatabase } from "./zalo-private-database.ts";
 import { createZaloWebhookPilot } from "./zalo-webhook.ts";
+import { zaloPairingEnabled } from "./routes/zalo-official.ts";
 
 export function attachZaloRetention(server: Pick<Server, "once">, desktop: boolean, home = homedir) {
   if (!desktop) return;
   function sweep() {
+    if (process.platform === "win32" && !zaloPairingEnabled()) return;
     let db;
     try {
       const ownerHome = home();

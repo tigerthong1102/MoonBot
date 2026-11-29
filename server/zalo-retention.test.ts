@@ -61,7 +61,7 @@ it("does not schedule work on a remote host and never creates a missing inbox", 
   server.emit("close");
 });
 
-it("purges expired messages even when both pilot flags are disabled", () => {
+it("only purges disabled-pilot data on platforms with private file ownership checks", () => {
   const dir = join(home, ".startupbot-qualification", "zalo-official");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = join(dir, "inbox.sqlite"), db = new DatabaseSync(file); chmodSync(file, 0o600);
@@ -76,7 +76,7 @@ it("purges expired messages even when both pilot flags are disabled", () => {
     vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT", "0");
     attachZaloRetention(server, true, () => home);
     server.emit("listening");
-    expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_events").get()!.n).toBe(0);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_events").get()!.n).toBe(process.platform === "win32" ? 1 : 0);
     server.emit("close");
   } finally { db.close(); }
 });

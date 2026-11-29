@@ -32,6 +32,7 @@ afterEach(async () => {
 
 function providerFixture(options: {
   initialUrl?: string; loseResponse?: boolean; verified?: boolean; emptyStatus?: number;
+  onSet?: (url: string, secret: string) => Promise<boolean>;
   onTest?: () => Response | void;
 } = {}) {
   let url = options.initialUrl ?? "";
@@ -54,7 +55,8 @@ function providerFixture(options: {
         expect(payload.secret_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
         url = payload.url;
         if (options.loseResponse) throw new Error("provider saved URL before disconnecting");
-        return Response.json({ ok: true, result: { url, verification: { url, ok: options.verified ?? true } } });
+        const ok = await options.onSet?.(url, payload.secret_token) ?? options.verified ?? true;
+        return Response.json({ ok: true, result: { url, verification: { url, ok } } });
       }
       case "testWebhook": return options.onTest?.() ?? Response.json({ ok: true, result: { url, ok: options.verified ?? true } });
       default: throw new Error("Unexpected provider method");
@@ -190,9 +192,8 @@ it("receives scoped text through a TLS proxy and reads it back after restart", a
   host = await startZaloWebhookHost(home, 0, vi.fn());
   const db = openZaloPrivateDatabase(home, "inbox.sqlite");
   const pilot = createZaloWebhookPilot(db);
-  const bot = pilot.register(accountId);
   const proxy = createHttpsServer({ key: tls.key, cert: tls.cert }, (incoming, outgoing) => {
-    if (incoming.method !== "POST" || incoming.url !== bot.path) { outgoing.writeHead(404).end(); return; }
+    if (incoming.method !== "POST" || !incoming.url?.startsWith("/hooks/zalo-official/")) { outgoing.writeHead(404).end(); return; }
     const upstream = httpRequest({ hostname: "127.0.0.1", port: host!.port, method: "POST", path: incoming.url, headers: incoming.headers },
       response => { outgoing.writeHead(response.statusCode!, response.headers); response.pipe(outgoing); });
     upstream.on("error", () => outgoing.writeHead(502).end());
@@ -201,21 +202,31 @@ it("receives scoped text through a TLS proxy and reads it back after restart", a
   await new Promise<void>(resolve => proxy.listen(0, "127.0.0.1", resolve));
   const proxyAddress = proxy.address();
   if (typeof proxyAddress !== "object" || !proxyAddress) throw new Error("Missing proxy address");
-  const deliver = (text: string, messageId: string, date: number, secret = bot.secret) => new Promise<number | undefined>((resolve, reject) => {
-    const req = httpsRequest({ hostname: "127.0.0.1", port: proxyAddress.port, ca: tls.cert, path: bot.path, method: "POST",
+  const post = (path: string, secret: string, payload: object) => new Promise<number | undefined>((resolve, reject) => {
+    const req = httpsRequest({ hostname: "127.0.0.1", port: proxyAddress.port, ca: tls.cert, path, method: "POST",
       headers: { "content-type": "application/json", "x-bot-api-secret-token": secret } }, res => {
       res.resume();
       res.once("end", () => resolve(res.statusCode));
     });
     req.on("error", reject);
-    req.end(JSON.stringify({ event_name: "message.text.received", message: { message_id: messageId, date,
-      from: { id: "person", is_bot: false }, chat: { id: "private-chat", chat_type: "PRIVATE" }, text } }));
+    req.end(JSON.stringify(payload));
   });
   try {
-    const challenge = pilot.invite(bot.endpoint);
+    let callback = { path: "", secret: "" };
+    const vendor = providerFixture({ onSet: async (url, secret) => {
+      callback = { path: new URL(url).pathname, secret };
+      return await post(callback.path, secret, { event_name: "fixture.verify" }) === 204;
+    } });
+    await expect(vendor.run("configure")).resolves.toBe("provider-reachable");
+    const endpoint = pilot.inspect(accountId)!.endpoint;
+    const deliver = (text: string, messageId: string, date: number, secret = callback.secret) => post(callback.path, secret, {
+      event_name: "message.text.received", message: { message_id: messageId, date,
+        from: { id: "person", is_bot: false }, chat: { id: "private-chat", chat_type: "PRIVATE" }, text },
+    });
+    const challenge = pilot.invite(endpoint);
     expect(await deliver("/pair " + challenge.code, "challenge", Date.now(), "wrong")).toBe(403);
     expect(await deliver("/pair " + challenge.code, "challenge", Date.now())).toBe(204);
-    const grant = pilot.approve(bot.endpoint, pilot.candidate(bot.endpoint)!, 1);
+    const grant = pilot.approve(endpoint, pilot.candidate(endpoint)!, 1);
     const inputTime = Date.now() + 10;
     const text = "Anh cần đối soát công nợ gấp.";
     expect(await deliver(text, "receipt-1", inputTime)).toBe(204);
@@ -224,7 +235,7 @@ it("receives scoped text through a TLS proxy and reads it back after restart", a
     host = await startZaloWebhookHost(home, 0, vi.fn());
     expect(await deliver(text, "receipt-1", inputTime)).toBe(204);
     expect(createZaloInbox(db).read(grant).map(event => event.text)).toEqual([text]);
-    expect(pilot.remove(bot.endpoint)).toBe(1);
+    expect(pilot.remove(endpoint)).toBe(1);
     expect(await deliver(text, "receipt-2", inputTime)).toBe(403);
     expect(createZaloInbox(db).read(grant)).toEqual([]);
   } finally {

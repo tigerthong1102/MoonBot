@@ -38,16 +38,16 @@ Dùng checkout đã cài dependency của dự án và Node 24 trở lên. Bật
 
 ```caddy
 zalo.example.com {
-    @zalo {
-        method POST
-        path /hooks/zalo-official/*
-    }
-    handle @zalo {
-        reverse_proxy 127.0.0.1:8784
-    }
-    handle {
-        respond 404
-    }
+	@zalo {
+		method POST
+		path /hooks/zalo-official/*
+	}
+	handle @zalo {
+		reverse_proxy 127.0.0.1:8784
+	}
+	handle {
+		respond 404
+	}
 }
 ```
 
@@ -55,7 +55,7 @@ zalo.example.com {
 node scripts/qualification/zalo-official/webhook.ts serve
 ```
 
-Trước `configure` hoặc `check`, cấp `STARTUPBOT_ZALO_OFFICIAL_ACCOUNT_ID`, `STARTUPBOT_ZALO_WEBHOOK_ORIGIN` và token mới tại `STARTUPBOT_ZALO_OFFICIAL_BOT_TOKEN` qua secret store hoặc cơ chế inject môi trường bảo mật của service. Origin phải là origin HTTPS công khai, không kèm path. Không ghi token vào command line, chat, shell history hay log. Xác minh account ID đúng bot riêng dành cho pilot. `configure` chỉ được chạy khi bot đó chưa có webhook từ xa; cờ xác nhận nhắc lại rằng đây là bot riêng. Lệnh tạo endpoint cục bộ và gửi URL cùng secret webhook lên Zalo.
+Trước `configure` hoặc `check`, cấp `STARTUPBOT_ZALO_OFFICIAL_ACCOUNT_ID`, `STARTUPBOT_ZALO_WEBHOOK_ORIGIN` và token mới tại `STARTUPBOT_ZALO_OFFICIAL_BOT_TOKEN` qua secret store hoặc cơ chế inject môi trường bảo mật của service. Origin phải là origin HTTPS công khai, không kèm path. Không ghi token vào command line, chat, shell history hay log. Dùng đúng một bot dành riêng cho pilot và một tiến trình quản trị webhook. `configure` yêu cầu bot chưa có webhook trên Zalo. Lệnh tạo endpoint cục bộ và gửi URL cùng secret webhook lên Zalo.
 
 ```sh
 node scripts/qualification/zalo-official/webhook.ts configure --confirm-dedicated-bot

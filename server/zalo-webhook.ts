@@ -5,7 +5,7 @@ import { createZaloInbox } from "./zalo-inbox.ts";
 import { normalizedOfficialText, ZaloOfficialError } from "./zalo-official.ts";
 import { webhookClock, ZALO_WEBHOOK_SKEW_MS } from "./zalo-webhook-clock.ts";
 import { zaloWrite } from "./zalo-write.ts";
-import { json, readRawBody, type IngressDoor } from "./webhook-ingress.ts";
+import { json, MAX_WEBHOOK_BODY_BYTES, readRawBody, type IngressDoor } from "./webhook-ingress.ts";
 
 const digest = (text: string) => createHash("sha256").update(text).digest();
 const currentPilot = () => process.env.STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT === "1";
@@ -79,6 +79,7 @@ export function createZaloWebhookPilot(db: DatabaseSync, now: () => number = Dat
     if (!match) return false;
     const reply = (status: number) => {
       if (status === 503) res.setHeader("Retry-After", "30");
+      if (status === 413) res.setHeader("Connection", "close");
       json(res, status, {});
       return true;
     };
@@ -93,10 +94,11 @@ export function createZaloWebhookPilot(db: DatabaseSync, now: () => number = Dat
       receivedEpoch = entry.grantId;
     } catch { return reply(503); }
     if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return reply(415);
+    if (Number(req.headers["content-length"]) > MAX_WEBHOOK_BODY_BYTES) return reply(413);
     if (inflight >= 8) return reply(429);
     inflight++;
     try {
-      const raw = await readRawBody(req);
+      const raw = await readRawBody(req, { destroyOnReturn: false });
       if (!raw) return reply(400);
       return reply(receive(match[1], secret, receivedEpoch, JSON.parse(raw)));
     } catch (error) {

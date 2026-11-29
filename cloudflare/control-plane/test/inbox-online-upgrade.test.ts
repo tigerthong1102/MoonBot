@@ -1,7 +1,23 @@
 import { env } from "cloudflare:workers";
-import { applyD1Migrations } from "cloudflare:test";
+import { applyD1Migrations, createScheduledController } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { budget, pairing } from "../src/inbox-generated-authority";
+import worker from "../src/personal-inbox-worker";
+
+it("runs scheduled Inbox retention during each Twin schema upgrade", async () => {
+  const db = env.MIGRATION_DB;
+  const migrations = env.TEST_INBOX_MIGRATIONS;
+  const first = migrations.findIndex((m) => m.name.startsWith("0016_"));
+  expect(first).toBeGreaterThan(0);
+  const inbox = {
+    ...env, DB: db, BETTER_AUTH_URL: "https://inbox.example.test", EMAIL_FROM: "service@example.test",
+    ASSETS: { fetch: async () => new Response() },
+  };
+  for (let count = first; count <= migrations.length; count++) {
+    await applyD1Migrations(db, migrations.slice(0, count));
+    await worker.scheduled(createScheduledController(), inbox);
+  }
+});
 
 it("keeps existing generated usage and outstanding work when upgrading an active D1 database", async () => {
   const db = env.INBOX_DB;

@@ -1890,6 +1890,34 @@ it("requires fresh consent and key possession for each renewable lease, leaving 
   expect(await generatedNotice(f, f.room)).toBeUndefined();
 });
 
+it.each(["0", "1"])("purges an expired exact lesson independently of a renewable pairing with rollout %s", async (flag) => {
+  const f = await generatedFixture(false, false, ["all-direct"], 5);
+  expect((await f.approve()).ok).toBe(true);
+  const id = uuid();
+  await f.db.prepare(`INSERT INTO inbox_exact_grants(id,pairing,owner,lesson,question,answer,rooms,expires)
+    VALUES(?,?,?,?,?,?,?,?)`)
+    .bind(id, f.pairing, f.desktop.id, uuid(), "Private question", "Private answer", JSON.stringify([f.roomRef]), f.fields.expires)
+    .run();
+  const maintain = () => worker.scheduled(createScheduledController(), {
+    ...testEnv, INBOX_EXACT_ANSWER: flag, INBOX_GENERATED_ANSWER: flag,
+  });
+  const lesson = () => f.db.prepare("SELECT question,answer FROM inbox_exact_grants WHERE id=?").bind(id).first();
+  await maintain();
+  expect(await lesson()).toEqual({ question: "Private question", answer: "Private answer" });
+  await f.db.batch([
+    f.db.prepare("UPDATE inbox_exact_grants SET expires=0 WHERE id=?").bind(id),
+    f.db.prepare("UPDATE inbox_twin_pairings SET expires=0 WHERE id=?").bind(f.pairing),
+  ]);
+  await maintain();
+  expect(await lesson()).toBeNull();
+  expect(await f.db.prepare("SELECT id FROM inbox_exact_revoked WHERE id=?").bind(id).first()).toBeNull();
+  expect(await (await f.api(f.desktop.cookie)).json()).toMatchObject({ grant: { id: f.id, enabled: true } });
+  const stopped = await call("twin-generated", f.reviewer.cookie, { action: "revoke", owner: f.desktop.id, id: f.id });
+  expect(await stopped.json()).toMatchObject({ revoked: true, id: f.id });
+  await maintain();
+  expect(await f.db.prepare("SELECT id FROM inbox_twin_pairings WHERE id=?").bind(f.pairing).first()).toBeNull();
+});
+
 it("discards the old disclosure, backlog and unfinished jobs across a lease gap", async () => {
   const f = await generatedFixture(false, false, undefined, 10);
   expect((await f.approve()).ok).toBe(true);

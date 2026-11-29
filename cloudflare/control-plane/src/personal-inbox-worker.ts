@@ -210,22 +210,32 @@ export default {
     return new Response(response.body, { status: response.status, headers, encodeBody: "automatic" });
   },
   async scheduled(_event, env) {
-    const onlineSchema = await hasOnlineSchema(env.DB);
+    const { results } = await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type='table'
+      AND name IN ('inbox_twin_pairings','inbox_exact_grants','inbox_generated_grants','inbox_generated_leases')`).all<{ name: string }>();
+    const tables = new Set(results.map(({ name }) => name));
+    const onlineSchema = tables.has("inbox_generated_leases");
     const now = Date.now();
-    const cleanGenerated = onlineSchema ? [
+    const cleanup = onlineSchema ? [
       env.DB.prepare(cleanupGrants),
       env.DB.prepare("DELETE FROM inbox_generated_cutover WHERE resumes<=?").bind(now),
       env.DB.prepare("DELETE FROM inbox_generated_limits WHERE enforce_until<=?").bind(now),
       env.DB.prepare("DELETE FROM inbox_generated_attempts WHERE reserved_at<=?").bind(now-86400000),
     ] : [];
-    if (env.INBOX_GENERATED_ANSWER === "1" || onlineSchema) {
-      if (!onlineSchema) cleanGenerated.push(env.DB.prepare("DELETE FROM inbox_generated_grants WHERE expires<=?").bind(now));
-      cleanGenerated.push(env.DB.prepare("DELETE FROM inbox_generated_revoked WHERE expires<=?").bind(now));
+    if (tables.has("inbox_generated_grants")) {
+      if (!onlineSchema) cleanup.push(env.DB.prepare("DELETE FROM inbox_generated_grants WHERE expires<=?").bind(now));
+      cleanup.push(env.DB.prepare("DELETE FROM inbox_generated_revoked WHERE expires<=?").bind(now));
+    }
+    if (tables.has("inbox_twin_pairings")) {
+      cleanup.push(env.DB.prepare("DELETE FROM inbox_twin_pairings WHERE expires<=? " + (onlineSchema ? retainOnlinePairings : "")).bind(now));
+    }
+    if (tables.has("inbox_exact_grants")) {
+      cleanup.push(
+        env.DB.prepare("DELETE FROM inbox_exact_grants WHERE expires<=?").bind(now),
+        env.DB.prepare("DELETE FROM inbox_exact_revoked WHERE expires<=?").bind(now),
+      );
     }
     await env.DB.batch([
-      ...cleanGenerated,
-      ...(env.INBOX_EXACT_ANSWER === "1" ? [env.DB.prepare("DELETE FROM inbox_exact_revoked WHERE expires<=?").bind(Date.now())] : []),
-      env.DB.prepare("DELETE FROM inbox_twin_pairings WHERE expires<=? "+(onlineSchema ? retainOnlinePairings : "")).bind(Date.now()),
+      ...cleanup,
       env.DB.prepare("DELETE FROM inbox_bot_rounds WHERE expires<=?").bind(Date.now()),
       env.DB.prepare("DELETE FROM inbox_bot_claims WHERE expires<=?").bind(Date.now()),
       env.DB.prepare("DELETE FROM inbox_uploads WHERE ready=0 AND created<?").bind(Date.now() - 3600_000),

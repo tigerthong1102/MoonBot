@@ -1,6 +1,6 @@
 # Webhook Zalo Official và ghép cặp nội bộ
 
-Bộ thu thử nghiệm ghép một Zalo Bot với một chat cá nhân và một người gửi cho mục đích lưu văn bản. Chủ sở hữu desktop quản lý ghép cặp từ Settings khi đã cấu hình pilot cục bộ. Đường dẫn HTTP nhận sự kiện dùng đúng hợp đồng `IngressDoor` của StartupBot. Script host pilot hiện chạy bộ thu trên 127.0.0.1, mặc định cổng 8784, bằng cùng DB riêng với desktop. Script chỉ mở đường nhận webhook và health check loopback; reverse proxy công khai phải chỉ chuyển tiếp POST `/hooks/zalo-official/*`.
+Bộ thu thử nghiệm ghép một Zalo Bot với một chat cá nhân và một người gửi cho mục đích lưu văn bản. Chủ sở hữu desktop quản lý ghép cặp từ Settings khi đã cấu hình pilot cục bộ. Đường dẫn HTTP nhận sự kiện dùng đúng hợp đồng `IngressDoor` của StartupBot. Script host pilot hiện chạy bộ thu trên 127.0.0.1, mặc định cổng 8784, bằng cùng DB riêng với desktop. Đường nhận webhook và health check đều chạy trên loopback. Reverse proxy công khai chỉ chuyển tiếp POST `/hooks/zalo-official/*`.
 
 ## Quy trình
 
@@ -70,7 +70,7 @@ Khi `configure` trả `configuration-unknown` hoặc `webhook-unverified`, Zalo 
 
 ## Quản lý trên desktop
 
-1. Chạy host theo mục **Chạy pilot vận hành** bằng cùng tài khoản hệ điều hành như desktop. Script host dùng SQLite riêng tại `~/.startupbot-qualification/zalo-official/inbox.sqlite`; `configure` quản lý đăng ký từ xa và endpoint cục bộ. Bộ cài desktop không tự đăng ký webhook hay mở listener.
+1. Chạy host theo mục **Chạy pilot vận hành** bằng cùng tài khoản hệ điều hành như desktop. Script host dùng SQLite riêng tại `~/.startupbot-qualification/zalo-official/inbox.sqlite`. Lệnh `configure` quản lý cả đăng ký trên Zalo và endpoint cục bộ.
 2. Cấp `STARTUPBOT_ZALO_OFFICIAL_ACCOUNT_ID` cho chính bot đó và bật hai flag sẵn có `STARTUPBOT_ZALO_OFFICIAL_PILOT=1` cùng `STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT=1` cho desktop nội bộ. Trên POSIX, chủ hiện tại sở hữu hai thư mục pilot với mode 0700 và tệp cùng các SQLite sidecar với mode 0600. Trên Windows dùng ACL riêng của hồ sơ người dùng. Endpoint, tên tệp và tài khoản không thể bị đổi từ yêu cầu của giao diện. Khi chưa được cấp endpoint, Settings hiện trạng thái thiếu cấu hình.
 3. Mở Settings → Import → Zalo Bot chính thức → Ghép cặp chat riêng. Kiểm tra ID bot của webhook rồi chọn **Cấp mã riêng**. Trao lệnh riêng cho đúng người và yêu cầu họ gửi vào chat riêng của bot. Mã chỉ hiển thị trong phản hồi cấp mã, được xóa khỏi giao diện khi tải lại, đóng trang hoặc hết 5 phút. **Thay mã ghép cặp** sẽ hủy mã và ứng viên trước đó.
 4. Chọn **Tải lại trạng thái** để xem đúng hai ID của callback nhận mã. Đối chiếu độc lập với người tham gia, nhập lại cả hai ID và chọn thời hạn giữ văn bản 1–365 ngày (mặc định trên form là 7). Chỉ người sở hữu desktop mới có thể duyệt. Server kiểm tra revision theo trạng thái endpoint và danh tính ngay trong giao dịch SQLite cùng việc cấp quyền.

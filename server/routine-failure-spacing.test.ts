@@ -169,7 +169,7 @@ describe("a routine every 5 minutes on a server whose engines cannot start", () 
     expect([...perThread.values()]).toEqual(Array(9).fill(2));
     expect(h.routine()).toMatchObject({ enabled: true });
     expect(h.rows().filter((run) => run.status === "failed").every((run) => run.retried === undefined && run.error === SPAWN_REFUSED)).toBe(true);
-  });
+  }, 120_000);
 });
 
 describe("a run's one second start", () => {

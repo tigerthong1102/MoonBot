@@ -20,6 +20,7 @@ export function createAiTwinHost(deps: {
   workspace: string;
   store: Store;
   preview: TwinRoutes["preview"];
+  zaloRecipe?: TwinRoutes["zaloRecipe"];
   blocked: () => boolean;
   liveSession: (auth: RequestAuth) => boolean;
   sessionRecord: (id: string) => SessionRecord | null;
@@ -52,11 +53,12 @@ export function createAiTwinHost(deps: {
       const task = bot && store.taskByThread(bot.id, thread);
       if (!bot || !task || !eligible(visible, bot, task) || !deps.ownerThread(thread)) return [];
       const lines = sinceFreshStart(store.activePath(thread));
+      const byId = new Map(lines.map(line => [line.id, line]));
       const rows: TwinLearningRow[] = [];
       for (let index = lines.length - 1; index >= 0; index--) {
         const line = lines[index]!;
         if (!deps.ownerLine(line.sender?.id)) continue;
-        const text = twinLearningText(line);
+        const text = twinLearningText(line, line.replyToId ? byId.get(line.replyToId) : undefined);
         if (!text) continue;
         rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId });
         if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
@@ -140,7 +142,7 @@ export function createAiTwinHost(deps: {
     },
     revokeDevice(device: string) { revokedDevices.add(device); },
     routes: createAiTwinRoutes({
-      store: privateStore, preview: deps.preview, owner, phone, canEnablePhone: desktop, learning,
+      store: privateStore, preview: deps.preview, zaloRecipe: deps.zaloRecipe, owner, phone, canEnablePhone: desktop, desktop, learning,
       learnedStyle: (auth, sources) => recentTwinStyle(learnedRows(auth, sources, true)),
       blocked: deps.blocked,
     }),

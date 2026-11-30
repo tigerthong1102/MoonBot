@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
+import { localSetupImport } from "@/lib/setup-import";
+import { ForgetBrainPages } from "./ForgetBrainPages";
+import { watchBrainPages, withCurrentBrainPage } from "./brain-erasure";
+import { ZaloPrivateKnowledge } from "./ZaloPrivateKnowledge";
 import { libraryOwner } from "./source-cache";
 import { observeLibraryOwner } from "./source-sync";
 import {
@@ -19,21 +23,23 @@ import {
 import { cloudAsleep } from "@/lib/cloud-power";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { Select } from "../Select";
+import { ZaloKnowledgeDraft, type ZaloKnowledgeExcerpt } from "./ZaloKnowledgeDraft";
 import { SourceCitation } from "./SourceCitation";
 import { useStore } from "@/state/store";
-import { closeConversationDialog as close } from "../conversation-share/conversation-share";
+import { closeConversationDialog } from "../conversation-share/conversation-share";
 
 const field = "my-1 block w-full rounded-lg border border-hairline bg-inset p-2 text-ink";
 
-export default function BrainDialog({ threadId, selection }: { threadId: string; selection?: BrainSelection }) {
+export default function BrainDialog({ threadId, selection, initialQuery = "", zaloExcerpt, close = closeConversationDialog }: { threadId: string; selection?: BrainSelection; initialQuery?: string; zaloExcerpt?: ZaloKnowledgeExcerpt; close?: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
   useModalDialog(panel, close);
   const { state, dispatch } = useStore();
   const [pages, setPages] = useState<VerifiedPage[]>([]);
   const [draft, setDraft] = useState<VerifiedPage | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [error, setError] = useState(false);
   const [ready, setReady] = useState(false);
+  const [shelfOpen, setShelfOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [epoch, refresh] = useState(0);
   const view = useRef<AbortController | null>(null);
@@ -65,7 +71,13 @@ export default function BrainDialog({ threadId, selection }: { threadId: string;
         }
         account.current = owner;
         const visible = await verifiedPages(owner, signal, background);
-        const pending = activeDraft.current;
+        let pending = activeDraft.current;
+        if (pending && pending.page.version > 0 && !visible.some(({ page }) =>
+          page.id === pending!.page.id && page.version === pending!.page.version)) {
+          activeDraft.current = pending = null;
+          setDraft(null);
+          proposed.current = true;
+        }
         const source = pending?.page.source ?? (!proposed.current ? selection : undefined);
         const evidence = source ? await evidenceReader(owner, signal, background)(source) : null;
         if ((source && !evidence) || (await brainOwner(signal, background)) !== owner) throw new Error();
@@ -104,6 +116,7 @@ export default function BrainDialog({ threadId, selection }: { threadId: string;
       () => (account.current ? JSON.stringify([account.current, threadId]) : null),
       unavailable,
     );
+    const stopWatchingPages = watchBrainPages(() => { void read(true); });
     const timer = window.setInterval(backgroundSync, 60000);
     window.addEventListener("focus", sync);
     window.addEventListener("startupbot-document-sync", documentSync);
@@ -113,12 +126,13 @@ export default function BrainDialog({ threadId, selection }: { threadId: string;
       alive = false;
       view.current?.abort();
       stop();
+      stopWatchingPages();
       window.clearInterval(timer);
       window.removeEventListener("focus", sync);
       window.removeEventListener("startupbot-document-sync", documentSync);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [threadId, selection, epoch]);
+  }, [threadId, selection, epoch, close]);
 
   async function approve() {
     const signal = view.current?.signal;
@@ -147,32 +161,41 @@ export default function BrainDialog({ threadId, selection }: { threadId: string;
     const signal = view.current?.signal;
     if (!ready || !signal) return;
     try {
-      if ((await libraryOwner(undefined, true)) !== item.page.owner) throw new Error();
+      if ((await libraryOwner(undefined, true, true)) !== item.page.owner) throw new Error();
       const source = await evidenceReader(item.page.owner, signal)(item.page.source);
-      if (!source || (await libraryOwner(undefined, true)) !== item.page.owner) throw new Error();
+      if (!source || (await libraryOwner(undefined, true, true)) !== item.page.owner) throw new Error();
       signal.throwIfAborted();
-      const data = [
-        "# " + item.page.title,
-        item.page.body,
-        "## " + t("brain.evidence"),
-        source.label,
-        source.quote,
-        ...source.citations.flatMap((c) => [c.label, c.quote]),
-        JSON.stringify(source.source),
-        new Date(item.page.approvedAt).toISOString(),
-      ].join("\n\n");
-      const url = URL.createObjectURL(new Blob([data], { type: "text/markdown;charset=utf-8" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "brain-" + item.page.id + ".md";
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await withCurrentBrainPage(item.page, signal, page => {
+        const data = [
+          "# " + page.title,
+          page.body,
+          "## " + t("brain.evidence"),
+          source.label,
+          source.quote,
+          ...source.citations.flatMap((c) => [c.label, c.quote]),
+          JSON.stringify(source.source),
+          new Date(page.approvedAt).toISOString(),
+        ].join("\n\n");
+        const url = URL.createObjectURL(new Blob([data], { type: "text/markdown;charset=utf-8" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "brain-" + page.id + ".md";
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
     } catch {
       if (!signal.aborted) {
         setReady(false);
         setError(true);
       }
     }
+  }
+  function forgetAction(page: BrainPage | null) {
+    const resolved = account.current, signal = view.current?.signal;
+    if (!resolved || !signal || signal.aborted) return null;
+    return <ForgetBrainPages owner={resolved} page={page} signal={signal}
+      changed={() => { setReady(false); setPages([]); refresh(n => n + 1); }}
+      failed={() => { setReady(false); setPages([]); setError(true); }} />;
   }
   function reference(evidence: BrainEvidence) {
     const src = evidence.source;
@@ -195,6 +218,7 @@ export default function BrainDialog({ threadId, selection }: { threadId: string;
               dispatch({ type: "select", id: bot.id });
               if (bot.threadId !== src.threadId)
                 dispatch({ type: "switchTask", botId: bot.id, threadId: src.threadId });
+              dispatch({ type: "revealThread", threadId: src.threadId });
               dispatch({ type: "focusMessage", threadId: src.threadId, messageId: src.messageId });
               close();
             }}
@@ -223,6 +247,7 @@ export default function BrainDialog({ threadId, selection }: { threadId: string;
           {t("reconcile.close")}
         </button>
       </header>
+      {ready && !draft && account.current === "local" && localSetupImport(state.config?.cloudHome === true) && <ZaloPrivateKnowledge query={query} open={shelfOpen} setOpen={setShelfOpen} />}
       {error && (
         <p role="alert">
           {t("brain.unavailable")}{" "}
@@ -300,6 +325,8 @@ export default function BrainDialog({ threadId, selection }: { threadId: string;
                 </p>
                 <p className="my-2 whitespace-pre-wrap break-words">{item.page.body}</p>
                 {reference(item.evidence)}
+                {zaloExcerpt && view.current && item.page.approvedAt > 0 && item.page.source.kind === "document" && item.page.source.threadId === threadId &&
+                  <ZaloKnowledgeDraft key={item.page.id + ":" + item.page.version} item={item} excerpt={zaloExcerpt} viewSignal={view.current.signal} />}
                 {pages.some((p) => p.page.id !== item.page.id && sharesSource(p.page.source, item.page.source)) && (
                   <details>
                     <summary>{t("brain.related")}</summary>
@@ -322,10 +349,12 @@ export default function BrainDialog({ threadId, selection }: { threadId: string;
                 <button className="ui-button ui-button-sm ms-2" onClick={() => void exportPage(item)}>
                   {t("brain.export")}
                 </button>
+                {forgetAction(item.page)}
               </article>
             ))}
           </section>
         ))}
+      {!draft && (ready || error) && forgetAction(null)}
       </div>
     </div>
   );

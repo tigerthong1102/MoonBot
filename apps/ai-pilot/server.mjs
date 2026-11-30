@@ -3,8 +3,11 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { accountSignIn, invite } from "./accounts.mjs";
+import { accountSignIn, invite, validateWalletIssuer } from "./accounts.mjs";
 import { Ledger, Fault, catalog, digest } from "./ledger.mjs";
+import { budgetExposure } from "./managed-budget.mjs";
+import { nativePath } from "./native-chat.mjs";
+import { mobileService } from "./mobile.mjs";
 import { payments } from "./payments.mjs";
 import { asEventStream, router } from "./router.mjs";
 
@@ -38,6 +41,7 @@ function identifier(value) {
 export function pilotServer(ledger, settings, http = fetch) {
   const gateway = router(ledger, settings, http),
     pay = payments(ledger, settings, http);
+  const mobile = mobileService(ledger, settings, gateway, http, readObject);
   return createServer(async (req, res) => {
     const json = (status, value) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -48,11 +52,15 @@ export function pilotServer(ledger, settings, http = fetch) {
     res.setHeader("referrer-policy", "no-referrer");
     res.setHeader(
       "content-security-policy",
-      "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     );
     try {
       const path = req.url?.split("?")[0],
         method = req.method;
+      if (path === "/mobile" || path?.startsWith("/mobile/") || nativePath(path)) {
+        if (!mobile) throw new Fault(404, "not_found");
+        return await mobile(req, res, path, json);
+      }
       if (req.headers.origin && req.headers.origin !== settings.origin) throw new Fault(403, "origin_denied");
       if (method === "GET" && (path === "/" || path === "/wallet.js")) {
         const html = path === "/";
@@ -81,11 +89,18 @@ export function pilotServer(ledger, settings, http = fetch) {
       const bearer = req.headers.authorization?.match(/^Bearer (sbpilot_[\w-]+)$/)?.[1];
       if (!bearer) throw new Fault(401, "invalid_pilot_token");
       const owner = ledger.authenticate(bearer, path?.startsWith("/v1/"));
+      const body = method === "POST" ? await readObject(req) : null;
+      if (method === "POST" && path === "/wallet/sign-out") {
+        ledger.db.prepare("DELETE FROM wallet_sessions WHERE token=? AND owner=?").run(digest(bearer), owner);
+        return json(200, { ok: true });
+      }
+      if (bearer.startsWith("sbpilot_session_"))
+        await validateWalletIssuer(ledger, settings.accountOrigin, http, bearer, owner);
       const config = catalog(settings.catalog);
       if (method === "GET" && path === "/wallet")
         return json(200, {
           account: owner,
-          ...ledger.summary(owner),
+          ...ledger.summary(owner, config.managedLimits?.trialPaused),
           currency: config.currency,
           offers: config.offers,
           model: config.model,
@@ -97,11 +112,7 @@ export function pilotServer(ledger, settings, http = fetch) {
           data: [{ id: config.model, object: "model", owned_by: "startupbot-pilot" }],
         });
       if (method !== "POST") throw new Fault(404, "not_found");
-      const body = await readObject(req);
-      if (path === "/wallet/sign-out") {
-        ledger.db.prepare("DELETE FROM wallet_sessions WHERE token=? AND owner=?").run(digest(bearer), owner);
-        return json(200, { ok: true });
-      }
+
       if (path === "/wallet/engine-token") return json(200, { token: ledger.issueEngineToken(owner) });
       if (path === "/wallet/checkout") {
         const existing = ledger.db
@@ -163,6 +174,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const settings = {
     origin: "http://127.0.0.1:" + port,
     catalog: process.env.STARTUPBOT_PILOT_CATALOG || new URL("./catalog.example.json", import.meta.url),
+    openRouterOAuth: process.env.STARTUPBOT_MOBILE_OPENROUTER_OAUTH === "1",
+    mobileAccountChat: process.env.STARTUPBOT_MOBILE_ACCOUNT_CHAT === "1",
+    mobileDesktopHandoff: process.env.STARTUPBOT_MOBILE_DESKTOP_HANDOFF === "1",
+    mobileOrigin: process.env.STARTUPBOT_MOBILE_ORIGIN,
     accountOrigin: process.env.STARTUPBOT_PILOT_ACCOUNT_ORIGIN,
     stripeKey: process.env.STRIPE_TEST_KEY,
     webhookSecret: process.env.STRIPE_TEST_WEBHOOK_SECRET,
@@ -170,14 +185,23 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     masterKey: process.env.STARTUPBOT_PILOT_ENCRYPTION_KEY,
   };
   const [command, owner, id, generation] = process.argv.slice(2);
-  if (command === "issue-token") console.log(ledger.issue(owner ?? ""));
+  if (command === "budget-status") {
+    const limits = catalog(settings.catalog).managedLimits ?? null;
+    const exposure = budgetExposure(ledger.db);
+    const unresolved = ledger.db.prepare("SELECT count(*) requests,min(created) oldest FROM requests WHERE state='held'").get();
+    const fraction = limits ? Math.max(exposure.day / limits.dailyMicros, exposure.month / limits.monthlyMicros) : null;
+    console.log(JSON.stringify({ limits, exposure, unresolved, level:fraction === null ? "unconfigured" :
+      fraction >= 0.95 ? "critical" : fraction >= 0.8 ? "warning" : "normal" }));
+  } else if (command === "issue-token") console.log(ledger.issue(owner ?? ""));
   else if (command === "invite") invite(ledger, owner, id);
   else if (command === "revoke-token")
     ledger.tx(() => {
+      ledger.db.prepare("INSERT OR IGNORE INTO managed_suspensions SELECT id FROM users WHERE id=?").run(owner);
       ledger.db.prepare("DELETE FROM invites WHERE owner=?").run(owner);
       ledger.db.prepare("DELETE FROM wallet_sessions WHERE owner=?").run(owner);
       ledger.db.prepare("UPDATE users SET token=?,engineToken=NULL WHERE id=?").run(randomUUID(), owner);
     });
+  else if (command === "resume-managed") ledger.db.prepare("DELETE FROM managed_suspensions WHERE owner=?").run(owner);
   else if (command === "reconcile") {
     await router(ledger, settings).reconcile(owner, id, generation);
   } else if (command === "serve") {

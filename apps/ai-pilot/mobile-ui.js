@@ -1,0 +1,526 @@
+import { installInboxSelects } from "./inbox-select.js";
+import { copyText } from "./clipboard-write.js";
+
+let callback = location.pathname === "/mobile/callback" ? new URLSearchParams(location.search) : null;
+if (callback) history.replaceState(null, "", "/mobile");
+const el = id => document.getElementById(id);
+const locale = document.documentElement.lang;
+function readCatalog() {
+  let data;
+  try { data = JSON.parse(el("mobileCatalog").textContent); } catch { return null; }
+  const keys = [...document.querySelectorAll("[data-t], [data-t-label]")].map(node => node.dataset.t || node.dataset.tLabel);
+  return data?.locale === locale && keys.every(key => typeof data.messages?.[key] === "string" && data.messages[key]) ? data : null;
+}
+const catalog = readCatalog();
+const t = key => catalog && Object.hasOwn(catalog.messages, key) ? catalog.messages[key] : undefined;
+if (catalog) {
+  installInboxSelects(document.querySelectorAll("inbox-select, select"));
+  for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
+  for (const node of document.querySelectorAll("[data-t-label]")) node.setAttribute("aria-label", t(node.dataset.tLabel));
+}
+let account, thread, busy = false, active, pending, connection;
+let conversations = [], before, newThread, syncRevision, syncTimer, syncing = false, viewVersion = 0, explicitNew = false;
+const drafts = new Map();
+const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-account") : null;
+channel?.addEventListener("message", () => location.reload());
+window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+window.addEventListener("pagehide", () => { active?.abort(); status(); el("chat").hidden = true; el("transcript").replaceChildren(); });
+function status(message = "", announcement = message) {
+  el("status").textContent = message;
+  const live = el("announcement");
+  if (live.textContent !== announcement) live.textContent = announcement;
+}
+function signedOut() {
+  clearTimeout(syncTimer);
+  syncRevision = undefined;
+  explicitNew = false;
+  viewVersion++;
+  el("handoffTargets").hidden = true;
+  pending = newThread = undefined;
+  drafts.clear();
+  active?.abort();
+  status();
+  account = undefined;
+  thread = undefined;
+  conversations = [];
+  connection = undefined;
+  el("chat").hidden = el("logout").hidden = true;
+  el("login").hidden = false;
+  el("codeBox").hidden = el("changeEmail").hidden = true;
+  el("otp").required = false;
+  el("email").readOnly = false;
+  el("loginButton").textContent = t("code");
+  el("transcript").replaceChildren();
+  el("usage").open = false;
+  el("usageText").textContent = "";
+  el("sessions").open = false;
+  el("sessionList").replaceChildren();
+  el("tools").open = el("skills").open = false;
+  el("devices").open = false;
+  el("deviceList").replaceChildren();
+  el("threads").replaceChildren();
+  el("login").reset();
+  el("compose").reset();
+}
+async function api(path, body, signal) {
+  const response = await fetch("/mobile/" + path, {
+    method: body ? "POST" : "GET", headers: body ? { "content-type":"application/json" } : {},
+    body: body ? JSON.stringify({ ...body, account }) : undefined, signal, redirect:"error", cache:"no-store"
+  });
+  if (!response.ok) {
+    const code = (await response.json().catch(() => null))?.error?.code;
+    if (response.status === 401 && path !== "login") signedOut();
+    if (code === "account_changed") location.reload();
+    const message = code === "request_exists" ? t("interrupted") : t(code) || (code === "account_unavailable" ? t("unavailable") : t("error"));
+    throw Object.assign(Error(message), { code });
+  }
+  return response;
+}
+async function list() {
+  return applyList(await (await api("threads")).json());
+}
+function applyList(data) {
+  if (account && account !== data.account) { location.reload(); return; }
+  account = data.account;
+  conversations = data.threads;
+  if (conversations.some(item => item.id === newThread)) newThread = undefined;
+  for (const id of drafts.keys()) {
+    if (id !== newThread && !conversations.some(item => item.id === id)) drafts.delete(id);
+  }
+  connection = data.provider;
+  for (const option of el("skill").options) option.disabled = data.disabledSkills?.includes(option.value) ?? false;
+  if (el("skill").selectedOptions[0]?.disabled) el("skill").value = [...el("skill").options].find(o => !o.disabled)?.value ?? "";
+  el("providers").hidden = !connection?.enabled && !connection?.connected;
+  el("connectProvider").hidden = !connection?.enabled || connection.connected;
+  el("disconnectProvider").hidden = !connection?.connected;
+  el("providerKeys").href = connection?.settingsURL || "https://openrouter.ai/keys";
+  const options = data.threads.map(item => new Option(item.title, item.id));
+  el("threads").replaceChildren(new Option(t("empty"), ""), ...options);
+  el("threads").value = options.some(o => o.value === thread) ? thread : "";
+  payer();
+  return data.threads;
+}
+function payer() {
+  const saved = conversations.find(item => item.id === thread);
+  el("billing").hidden = !connection?.connected && saved?.provider !== "openrouter" && el("provider").value !== "openrouter";
+  if (el("useWallet")) el("useWallet").hidden = saved?.provider !== "openrouter";
+  el("provider").disabled = Boolean(saved);
+  if (saved) el("provider").value = saved.provider;
+  el("provider").options[1].disabled = !connection?.connected;
+}
+function bubble(speaker, text, container = el("transcript")) {
+  const block = document.createElement("article"), label = document.createElement("small");
+  const bubble = document.createElement("div"), paragraph = document.createElement("pre");
+  block.className = speaker === t("you") ? "message mine" : "message";
+  bubble.className = "bubble";
+  label.textContent = speaker;
+  paragraph.dir = "auto";
+  paragraph.textContent = text;
+  bubble.append(paragraph);
+  block.append(label, bubble);
+  container.append(block);
+  return paragraph;
+}
+function formatAnswer(element, text) {
+  const fragment = document.createDocumentFragment();
+  for (const [index, part] of text.split(/^```[^\n]*$/gm).entries()) {
+    if (index % 2) {
+      const code = document.createElement("code"), pre = document.createElement("pre");
+      pre.dir = "ltr";
+      code.textContent = part.replace(/^\n/, "");
+      pre.append(code);
+      fragment.append(pre);
+    } else {
+      for (const line of part.split("\n")) {
+        const node = document.createElement(/^#{1,3} /.test(line) ? "strong" : "span");
+        node.dir = "auto";
+        const content = line.replace(/^#{1,3} /, "").replace(/^[-*] /, "• ");
+        for (const [n, word] of content.split("**").entries()) {
+          if (n % 2) { const bold = document.createElement("strong"); bold.textContent = word; node.append(bold); }
+          else node.append(word);
+        }
+        fragment.append(node, document.createTextNode("\n"));
+      }
+    }
+  }
+  element.replaceChildren(fragment);
+  const copy = document.createElement("button");
+  copy.className = "ui-button";
+  copy.type = "button";
+  copy.textContent = t("copy");
+  copy.onclick = async () => {
+    if (await copyText(text) === "failed") status(t("error"));
+  };
+  element.parentElement.append(copy);
+}
+async function show(id) {
+  syncRevision = undefined;
+  viewVersion++;
+  el("handoffTargets").hidden = true;
+  if (thread) {
+    const prompt = el("prompt").value;
+    if (prompt || pending) drafts.set(thread, { prompt, skill:el("skill").value, provider:el("provider").value, pending });
+    else drafts.delete(thread);
+  }
+  if (!id && !newThread) newThread = crypto.randomUUID();
+  thread = id || newThread;
+  const draft = drafts.get(thread);
+  pending = draft?.pending;
+  el("transcript").replaceChildren();
+  el("compose").reset();
+  el("threads").value = id || "";
+  if (draft) {
+    el("prompt").value = draft.prompt;
+    const option = [...el("skill").options].find(o => o.value === draft.skill && !o.disabled);
+    if (option) el("skill").value = option.value;
+    el("provider").value = draft.provider;
+  } else {
+    const option = [...el("skill").options].find(o => !o.disabled);
+    if (option) el("skill").value = option.value;
+  }
+  payer();
+  before = null;
+  el("older").hidden = true;
+  if (id) { await loadHistory(); el("history").scrollTop = el("history").scrollHeight; }
+}
+function renderAnswer(answer, turn) {
+  answer.parentElement.querySelector("button")?.remove();
+  answer.replaceChildren();
+  if (turn.answer) formatAnswer(answer, turn.answer);
+  if (t(turn.state)) answer.append(document.createTextNode(t(turn.state)));
+  answer.dataset.state = turn.state;
+}
+function appendTurns(turns, container) {
+  for (const turn of turns) {
+    const user = bubble(t("you"), turn.prompt, container), answer = bubble(t("bot"), "", container);
+    user.closest("article").dataset.turn = answer.closest("article").dataset.turn = turn.id;
+    answer.dataset.answer = turn.id;
+    renderAnswer(answer, turn);
+  }
+}
+async function loadHistory(replace = false) {
+  const version = viewVersion, owner = account;
+  const { turns, next } = await (await api("history", { thread, before:replace ? null : before })).json();
+  if (version !== viewVersion || owner !== account) return;
+  const fragment = document.createDocumentFragment();
+  appendTurns(turns, fragment);
+  if (replace) el("transcript").replaceChildren(fragment);
+  else el("transcript").prepend(fragment);
+  before = next;
+  el("older").hidden = !before;
+}
+function lock(value) {
+  busy = value;
+  for (const id of ["threads","new","older","rename","remove","send","logout","logoutAll","loginButton","changeEmail","connectProvider","disconnectProvider"]) el(id).disabled = value;
+}
+async function action(work) {
+  if (busy) return;
+  viewVersion++;
+  lock(true);
+  status();
+  try { await work(); } catch (error) { status(error.name === "AbortError" ? t("interrupted") : ["TypeError", "SyntaxError"].includes(error.name) ? t("error") : error.message); }
+  finally { lock(false); }
+}
+function scheduleSync(delay = 4000) {
+  clearTimeout(syncTimer);
+  if (account && !document.hidden) syncTimer = setTimeout(refreshAccountChat, delay);
+}
+async function refreshAccountChat() {
+  if (!account || document.hidden) return;
+  if (busy || syncing) return scheduleSync();
+  const version = viewVersion, owner = account;
+  syncing = true;
+  let delay = 4000;
+  try {
+    const data = await (await api("sync", { thread, revision:syncRevision })).json();
+    if (owner !== account || busy || version !== viewVersion || data.unchanged) return;
+    const selected = conversations.some(item => item.id === thread);
+    applyList(data);
+    const known = conversations.some(item => item.id === thread);
+    if (selected && !known && (pending || el("prompt").value)) {
+      const prompt = el("prompt").value, provider = el("provider").value, skill = el("skill").value, removed = thread;
+      newThread = undefined;
+      await show("");
+      drafts.delete(removed);
+      explicitNew = true;
+      el("prompt").value = prompt;
+      el("provider").value = provider;
+      el("skill").value = skill;
+    } else if (!known && !pending && !el("prompt").value && !explicitNew && (selected || conversations.length)) {
+      await show(conversations[0]?.id || "");
+    } else if (known && data.turns) {
+      const history = el("history"), following = history.scrollHeight - history.clientHeight - history.scrollTop < 64;
+      const transcript = el("transcript");
+      const existing = new Set([...transcript.querySelectorAll("[data-turn]")].map(node => node.dataset.turn));
+      const incoming = new Set(data.turns.map(turn => turn.id));
+      const overlap = data.turns.some(turn => existing.has(turn.id));
+      if (!overlap) {
+        transcript.replaceChildren();
+        appendTurns(data.turns,transcript);
+        before = data.next;
+        el("older").hidden = !before;
+      } else if (data.turns.some(turn => !existing.has(turn.id)) || transcript.querySelector("article:not([data-turn])")) {
+        for (const node of transcript.querySelectorAll(":scope > article")) {
+          if (!node.dataset.turn || incoming.has(node.dataset.turn)) node.remove();
+        }
+        appendTurns(data.turns,transcript);
+      } else {
+        for (const turn of data.turns) {
+          const answer = transcript.querySelector('[data-answer="' + turn.id + '"]');
+          if (answer && answer.dataset.state !== turn.state) renderAnswer(answer,turn);
+        }
+      }
+      if (following) history.scrollTop = history.scrollHeight;
+    }
+    if (version === viewVersion) syncRevision = data.revision;
+  } catch { delay = 12000; }
+  finally { syncing = false; scheduleSync(delay); }
+}
+document.addEventListener("visibilitychange", () => scheduleSync(0));
+window.addEventListener("focus", () => scheduleSync(0));
+async function openChat() {
+  el("retry").hidden = true;
+  let threads;
+  try { threads = await list(); } catch (error) { el("retry").hidden = !el("login").hidden; throw error; }
+  el("prompt").placeholder = t("message");
+  el("chat").hidden = el("logout").hidden = false;
+  el("login").hidden = true;
+  if (callback) {
+    const authorization = callback;
+    callback = null;
+    try {
+      await api("provider/complete", { code:authorization.get("code"), state:authorization.get("state") });
+      el("tools").open = el("providers").open = true;
+      threads = await list();
+    } catch (error) {
+      if (!account) throw error;
+      el("retry").hidden = false;
+      status(error.message);
+    }
+  }
+  const existing = threads.some(item => item.id === thread) ? thread : threads[0]?.id;
+  try { await show(thread && newThread === thread ? "" : existing || ""); scheduleSync(); }
+  catch (error) { el("retry").hidden = !account; throw error; }
+}
+el("login").onsubmit = event => {
+  event.preventDefault();
+  action(async () => {
+    const email = el("email").value;
+    if (el("codeBox").hidden) {
+      await api("code", { email });
+      el("codeBox").hidden = el("changeEmail").hidden = false;
+      el("email").readOnly = el("otp").required = true;
+      el("loginButton").textContent = t("login");
+      el("otp").focus();
+      status(t("delivered"));
+    } else {
+      await api("login", { email, otp:el("otp").value });
+      el("otp").value = "";
+      el("login").hidden = true;
+      channel?.postMessage("changed");
+      await openChat();
+    }
+  });
+};
+el("retry").onclick = () => action(async () => {
+  if (!account || !thread || el("chat").hidden) return openChat();
+  el("retry").hidden = true;
+  try {
+    const saved = await list();
+    if (saved?.some(item => item.id === thread)) await loadHistory(true);
+  } catch (error) {
+    el("retry").hidden = !account;
+    throw error;
+  }
+});
+el("usage").ontoggle = async () => {
+  if (!el("usage").open) return;
+  const initiatingAccount = account;
+  try {
+    const usage = await (await api("account-usage", {})).json();
+    if (!account || account !== initiatingAccount || !el("usage").open) return;
+    const usd = micros => (micros/1000000).toLocaleString(locale, { style:"currency", currency:"USD", maximumFractionDigits:6 });
+    el("usageText").textContent = [t("balance") + " · " + usd(usage.available),
+      usage.expires && t("expires") + " · " + new Date(usage.expires).toLocaleDateString(locale),
+      t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending)].filter(Boolean).join("\n");
+  } catch (error) { status(error.message); }
+};
+async function showSessions() {
+  const initiatingAccount = account;
+  const { sessions } = await (await api("sessions", {})).json();
+  if (!account || account !== initiatingAccount || !el("sessions").open) return;
+  const items = sessions.map(session => {
+    const item = document.createElement("li"), button = document.createElement("button");
+    if (session.current) item.append(t("currentSession") + " · ");
+    item.append(new Date(session.createdAt).toLocaleString(locale) + " · " + t("expires") + " " + new Date(session.expiresAt).toLocaleString(locale) + " ");
+    button.className = "ui-button";
+    button.textContent = t("revoke");
+    button.onclick = () => action(async () => {
+      await api("sessions/revoke", { sessionId:session.id });
+      await showSessions();
+    });
+    item.append(button);
+    return item;
+  });
+  el("sessionList").replaceChildren(...items);
+}
+el("sessions").ontoggle = () => {
+  if (el("sessions").open) showSessions().catch(error => status(error.message));
+};
+el("logoutAll").onclick = () => action(async () => {
+  await api("sessions/logout-all", {});
+  signedOut();
+  channel?.postMessage("changed");
+});
+el("devices").ontoggle = async () => {
+  if (!el("devices").open) return;
+  const viewer = account;
+  try {
+    const { devices } = await (await api("devices", {})).json();
+    if (!account || viewer !== account) return;
+    el("deviceList").replaceChildren(...(devices.length ? devices.map(d => [d.name, d.platform, d.appVersion].filter(Boolean).join(" · ")) : [t("noDevices")])
+      .map(text => { const item = document.createElement("li"); item.textContent = text; return item; }));
+  } catch (error) { status(error.message); }
+};
+el("connectProvider").onclick = () => action(async () => {
+  const { url } = await (await api("provider/start", {})).json();
+  location.assign(url);
+});
+if (el("useWallet")) el("useWallet").onclick = () => action(async () => {
+  await api("provider/use-wallet", {thread});
+  await list();
+});
+el("disconnectProvider").onclick = () => action(async () => { await api("provider/disconnect", {}); await list(); });
+el("changeEmail").onclick = signedOut;
+el("logout").onclick = () => action(async () => { await api("logout", {}); signedOut(); channel?.postMessage("changed"); });
+el("threads").onchange = () => action(async () => { await show(el("threads").value); el("tools").open = false; });
+el("older").onclick = () => action(loadHistory);
+el("new").onclick = () => action(async () => { explicitNew = true; await show(""); el("tools").open = false; el("prompt").focus(); });
+el("rename").onclick = () => action(async () => {
+  if (!el("threads").value) return;
+  const title = window.prompt(t("rename"), el("threads").selectedOptions[0].textContent);
+  if (title?.trim()) { await api("rename", { thread, title }); await list(); }
+});
+el("remove").onclick = () => action(async () => {
+  if (el("threads").value && window.confirm(t("confirm"))) {
+    await api("delete", { thread });
+    drafts.delete(thread);
+    thread = pending = undefined;
+    await list();
+    await show("");
+    el("tools").open = false;
+  }
+});
+el("stop").onclick = () => active?.abort();
+el("compose").onsubmit = event => {
+  event.preventDefault();
+  if (!navigator.onLine) { status(t("offline")); return; }
+  const fromSendButton = document.activeElement === el("send");
+  action(async () => {
+    const submitted = el("prompt").value;
+    const prompt = submitted.trim();
+    if (!prompt) return;
+    const skill = el("skill").value;
+    const provider = el("provider").value;
+    if (!pending || pending.thread !== thread || pending.prompt !== prompt || pending.skill !== skill || pending.provider !== provider) pending = { thread, prompt, skill, provider, id:crypto.randomUUID() };
+    const id = pending.id;
+    active = new AbortController();
+    el("stop").hidden = false;
+    if (fromSendButton) el("stop").focus();
+    status(t("waiting"));
+    let refreshThreads = true;
+    try {
+      const response = await api("send", { thread, id, prompt, provider, language:locale, target:pending.target, runtime:skill === "desktop" ? "desktop" : "text", skill, save:true }, active.signal);
+      if (response.headers.get("content-type")?.includes("application/json")) {
+        refreshThreads = false;
+        el("stop").hidden = true;
+        let { desktop } = await response.json();
+        const targets = el("handoffTargets");
+        targets.hidden = true;
+        if (desktop?.state === "choose") {
+          targets.replaceChildren();
+          for (const device of desktop.devices) {
+            const button = document.createElement("button");
+            button.className = "ui-button";
+            button.type = "button";
+            button.textContent = device.name + " · " + device.code;
+            button.onclick = () => {
+              if (pending?.id !== id || pending.thread !== thread || el("prompt").value !== submitted ||
+                  el("skill").value !== skill || el("provider").value !== provider) { targets.hidden = true; return; }
+              pending.target = device.id;
+              targets.hidden = true;
+              el("compose").requestSubmit();
+            };
+            targets.append(button);
+          }
+          targets.hidden = false;
+          status(t("desktopChoose"));
+          return;
+        }
+        for (let i=0; desktop?.state === "waiting" && i<16; i++) {
+          status(t("desktopWaiting"));
+          await new Promise(resolve => setTimeout(resolve,1000));
+          active.signal.throwIfAborted();
+          desktop = await (await api("desktop-status",{id},active.signal)).json();
+        }
+        if (desktop?.state === "received") {
+          status(t("desktopReceived"));
+        } else {
+          if (desktop?.state === "expired") pending = undefined;
+
+          status(t(desktop?.state === "expired" || desktop?.state === "waiting" ? "desktopUnconfirmed" : "desktop_unavailable"));
+        }
+        return;
+      }
+      if (newThread === thread) { newThread = undefined; explicitNew = false; }
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      if (el("prompt").value === submitted) el("prompt").value = "";
+      const history = el("history");
+      const nearBottom = () => history.scrollHeight - history.clientHeight - history.scrollTop < 64;
+      const following = nearBottom();
+      bubble(t("you"), prompt);
+      const answer = bubble(t("bot"), "");
+      if (following) history.scrollTop = history.scrollHeight;
+      let buffer = "", state;
+      while (true) {
+        const chunk = await reader.read();
+        active.signal.throwIfAborted();
+        if (chunk.done) break;
+        buffer += chunk.value;
+        let end;
+        while ((end = buffer.indexOf("\n")) >= 0) {
+          const frame = JSON.parse(buffer.slice(0, end));
+          buffer = buffer.slice(end + 1);
+          if (frame.text) {
+            const follow = nearBottom();
+            answer.append(document.createTextNode(frame.text));
+            if (follow) history.scrollTop = history.scrollHeight;
+            status();
+          }
+          if (frame.state) state = frame.state;
+        }
+      }
+      if (answer.textContent) formatAnswer(answer, answer.textContent);
+      pending = undefined;
+      const notice = state === "complete" ? "" : t(state) || t("interrupted");
+      const reply = state === "complete" || state === "limited" ? answer.textContent.trim() : "";
+      status(notice, [reply, notice].filter(Boolean).join("\n"));
+    } catch (error) {
+      if (error.code !== "request_exists") throw error;
+      if (newThread === thread) { newThread = undefined; explicitNew = false; }
+      await loadHistory(true);
+      if (el("prompt").value === submitted) el("prompt").value = "";
+      pending = undefined;
+      status(t("interrupted"));
+    } finally {
+      if (document.activeElement === el("stop") && !el("chat").hidden) el("prompt").focus();
+      el("stop").hidden = true;
+      active = undefined;
+      if (account && refreshThreads) await list().catch(() => { el("retry").hidden = false; });
+    }
+  });
+};
+if (catalog) {
+  el("startupRetry").hidden = true;
+  action(openChat);
+}

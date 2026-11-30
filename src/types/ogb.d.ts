@@ -138,6 +138,8 @@ const __APP_VERSION__: string;
       };
       openPersonalInbox?: () => Promise<void>;
       personalInbox?: {
+        startTwinPairing?(): Promise<{ id:string; fingerprint:string; origin:string; expires:number }>;
+        confirmTwinPairing?(id: string, fingerprint: string): Promise<boolean>;
         create(draft: { id: string; title: string; emails: string[] }): Promise<"ok" | "unauthorized" | "rate_limited" | "room_limit_or_conflict" | "invalid_request" | "unavailable">;
         close(): Promise<void>;
         bounds(rect: { x: number; y: number; width: number; height: number } | null): Promise<void>;
@@ -403,6 +405,7 @@ const __APP_VERSION__: string;
        * when no terminal could be launched; the clipboard still has it. */
       openInstallTerminal?(command: string): Promise<boolean>;
       /** Writes plain text to the system clipboard; false on failure. Absent on older builds. */
+      mobileDraft?(action: "open" | "poll" | "close" | "ack", listener: string, id?: string): Promise<{id:string;prompt:string;expires:number} | null>;
       copyText?(text: string): Promise<boolean>;
       /** Opens an http(s) link in the user's default browser. */
       openExternal?(url: string): Promise<boolean>;

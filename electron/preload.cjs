@@ -203,6 +203,8 @@ const bridge = {
     },
     openPersonalInbox: () => ipcRenderer.invoke("personal-inbox:open"),
     personalInbox: {
+      startTwinPairing: () => ipcRenderer.invoke("personal-inbox:twin-pair-start"),
+      confirmTwinPairing: (id, fingerprint) => ipcRenderer.invoke("personal-inbox:twin-pair-confirm", id, fingerprint),
       create: draft => ipcRenderer.invoke("personal-inbox:create", draft),
       close: () => ipcRenderer.invoke("personal-inbox:close"),
       bounds: rect => ipcRenderer.invoke("personal-inbox:bounds", rect),
@@ -440,6 +442,9 @@ const bridge = {
     send: (pane, text) => ipcRenderer.invoke("terminal:pane", "send", pane, text),
   },
   openInstallTerminal: (command) => ipcRenderer.invoke("engine:open-terminal", command),
+  ...(isLocalPage && !desktopRemoteClient && process.argv.includes("--startupbot-mobile-handoff") ? {
+    mobileDraft: (action, listener, id) => ipcRenderer.invoke("mobile-draft:receive", action, listener, id),
+  } : {}),
   copyText: (text) => ipcRenderer.invoke("clipboard:write-text", text),
   /** Unlike window.open, this still works after an asynchronous API request. */
   openExternal: (url) => ipcRenderer.invoke("desktop:open-external", url),

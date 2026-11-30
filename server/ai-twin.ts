@@ -3,6 +3,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFi
 import { join } from "node:path";
 import { z } from "zod";
 import { AI_TWIN_NAME_MAX, AI_TWIN_STYLE_MAX, type AiTwinControls, type AiTwinProfile, type AiTwinView } from "../shared/ai-twin.ts";
+import { OWNER_STYLE_TRAITS, type ApprovedOwnerStyle } from "../shared/zalo-owner-style.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { MAX_TWIN_LESSONS, storedTwinLesson, twinLessonFields, twinLessonKey, twinLessonLookupFields } from "./ai-twin-lessons.ts";
 
@@ -26,6 +27,10 @@ export const saveTwinLessonInput = twinVersionInput.extend({
   example: z.strictObject({ thread: scopeId, message: scopeId }).optional(),
 });
 export const deleteTwinLessonInput = twinVersionInput.extend({ lessonId: id });
+export const forgetTwinLessonsInput = twinVersionInput.extend({
+  lessonIds: z.array(id).min(1).max(MAX_TWIN_LESSONS).refine((items) => new Set(items).size === items.length),
+  confirmForget: z.literal(true),
+});
 export const lookupTwinLessonInput = twinVersionInput.extend(twinLessonLookupFields);
 
 export const twinLearningInput = twinVersionInput.extend({ thread: scopeId, enabled: z.boolean() });
@@ -39,6 +44,8 @@ const storedControls = z.strictObject({
 const emptyControls: AiTwinControls = { sourceIds: [], delegations: [], phone: false };
 
 const storedTwin = updateTwinInput.extend({
+  ownerEditorStyle: z.strictObject({ provenance: z.literal("owner-desktop-editor"), traits: z.array(z.enum(OWNER_STYLE_TRAITS)).min(1).max(7),
+    approvedAt: z.number().int().nonnegative() }).optional(),
   lessons: z.array(storedTwinLesson).max(MAX_TWIN_LESSONS).optional(),
   controls: storedControls.optional(),
   creationId: id,
@@ -194,6 +201,15 @@ export function createAiTwinStore(dataDir: string, workspace: string) {
         twin: { ...twin, name: input.name, style: input.style, paused: input.paused, revision: twin.revision + 1, updatedAt: Date.now() },
       });
     },
+    ownerEditorStyle(input: z.infer<typeof twinVersionInput>) {
+      return matching(read(), input).ownerEditorStyle;
+    },
+    setOwnerEditorStyle(input: z.infer<typeof twinVersionInput>, approved?: ApprovedOwnerStyle) {
+      const state = read();
+      const twin = matching(state, input);
+      if (approved && twin.paused) throw new TwinConflict("Twin paused");
+      return save({ ...state, twin: { ...twin, ownerEditorStyle: approved, revision: twin.revision + 1, updatedAt: Date.now() } });
+    },
     saveLesson(input: z.infer<typeof saveTwinLessonInput>): AiTwinView {
       const state = read();
       const twin = matching(state, input);
@@ -221,6 +237,14 @@ export function createAiTwinStore(dataDir: string, workspace: string) {
       const remaining = lessons.filter((entry) => entry.id !== input.lessonId);
       if (remaining.length === lessons.length) throw new TwinConflict("Lesson changed");
       return save({ ...state, twin: { ...twin, lessons: remaining, controls: removeGrants(twin, input.lessonId), revision: twin.revision + 1, updatedAt: Date.now() } });
+    },
+    forgetLessons(input: z.infer<typeof forgetTwinLessonsInput>): AiTwinView {
+      const state = read(), twin = matching(state, input), lessons = twin.lessons ?? [], selected = new Set(input.lessonIds);
+      if (!input.confirmForget || !selected.size || selected.size !== input.lessonIds.length || selected.size > MAX_TWIN_LESSONS ||
+          input.lessonIds.some((id) => !lessons.some((lesson) => lesson.id === id))) throw new TwinConflict("Lesson changed");
+      return save({ ...state, twin: { ...twin, lessons: lessons.filter((lesson) => !selected.has(lesson.id)),
+        controls: twin.controls && { ...twin.controls, delegations: twin.controls.delegations.filter((grant) => !selected.has(grant.lesson)) },
+        revision: twin.revision + 1, updatedAt: Date.now() } });
     },
     lookupLesson(input: z.infer<typeof lookupTwinLessonInput>) {
       const twin = matching(read(), input);

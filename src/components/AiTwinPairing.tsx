@@ -10,17 +10,22 @@ export function AiTwinPairing() {
     origin: string;
     exactAvailable?: boolean;
   }>();
+  const [confirmed, setConfirmed] = useState(false);
   const [exactAvailable, setExactAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   if (!bridge?.startTwinPairing || !bridge.confirmTwinPairing) return null;
-  async function act(confirm: boolean) {
+  async function act(confirmation?: { id: string; fingerprint: string }) {
     setBusy(true);
     setNotice("");
     try {
-      if (confirm) {
-        if (await bridge!.confirmTwinPairing!()) setNotice(t("personalInbox.pairFinish"));
+      if (confirmation) {
+        if (!(await bridge!.confirmTwinPairing!(confirmation.id, confirmation.fingerprint)))
+          throw new Error("pairing_unavailable");
+        setConfirmed(true);
+        setNotice(t("personalInbox.pairFinish"));
       } else {
+        setConfirmed(false);
         setTicket(undefined);
         setTicket(await bridge!.startTwinPairing!());
       }
@@ -42,10 +47,10 @@ export function AiTwinPairing() {
     >
       <summary>{t("personalInbox.pairTitle")}</summary>
       <p>{t("personalInbox.pairPurpose")}</p>
-      <button type="button" className="ui-button" disabled={busy} onClick={() => void act(false)}>
+      <button type="button" className="ui-button" disabled={busy} onClick={() => void act()}>
         {t("personalInbox.pairStart")}
       </button>
-      {ticket && (
+      {ticket && !confirmed && (
         <div className="grid min-w-0 gap-2">
           <p>{t("personalInbox.pairDesktopHelp")}</p>
           <code dir="ltr" className="break-all">
@@ -63,7 +68,8 @@ export function AiTwinPairing() {
               {ticket.fingerprint}
             </code>
           </label>
-          <button type="button" className="ui-button" disabled={busy} onClick={() => void act(true)}>
+          <p>{t("personalInbox.pairCompare")}</p>
+          <button type="button" className="ui-button" disabled={busy} onClick={() => void act(ticket)}>
             {t("personalInbox.pairMatch")}
           </button>
         </div>

@@ -7,22 +7,29 @@ export function installTwinPairing({ api, me, t, el }) {
     fingerprint = el("twin-pair-fingerprint");
   let candidate,
     timer,
-    generation = 0;
-  const reset = () => {
-    generation++;
-    clearTimeout(timer);
+    panelGeneration = 0,
+    listGeneration = 0,
+    inspection = 0;
+  const clearInspection = () => {
     candidate = null;
-    form.reset();
     review.hidden = true;
     fingerprint.textContent = "";
+    return ++inspection;
+  };
+  const reset = () => {
+    panelGeneration++;
+    clearTimeout(timer);
+    clearInspection();
+    form.reset();
     list.replaceChildren();
     status.textContent = "";
   };
-  async function withAccount(work) {
+  async function withAccount(work, isCurrent = () => true) {
     const owner = me()?.id,
-      version = generation;
+      version = panelGeneration;
     if (!owner) return;
-    const live = () => me()?.id === owner && generation === version && panel.open;
+    const live = () => me()?.id === owner && panelGeneration === version && panel.open && isCurrent();
+    if (!live()) return;
     const post = (data) => api("twin-pairing", { ...data, owner });
     try {
       await work({ owner, live, post });
@@ -31,42 +38,48 @@ export function installTwinPairing({ api, me, t, el }) {
     }
   }
   async function refresh() {
-    return withAccount(async ({ owner, live, post }) => {
-      const result = await api("twin-pairing");
-      if (!live() || result.owner !== owner) return;
-      clearTimeout(timer);
-      const current = result.pairings.filter((pair) => pair.expires > result.now);
-      if (current.length)
-        timer = setTimeout(
-          () => {
-            list.replaceChildren();
-            void refresh();
-          },
-          Math.max(1, Math.min(...current.map((pair) => pair.expires)) - result.now),
+    const version = ++listGeneration;
+    return withAccount(
+      async ({ owner, live }) => {
+        const result = await api("twin-pairing");
+        if (!live() || result.owner !== owner) return;
+        clearTimeout(timer);
+        const current = result.pairings.filter((pair) => pair.expires > result.now);
+        if (current.length)
+          timer = setTimeout(
+            () => {
+              list.replaceChildren();
+              void refresh();
+            },
+            Math.max(1, Math.min(...current.map((pair) => pair.expires)) - result.now),
+          );
+        list.replaceChildren(
+          ...current.map((pair) => {
+            const li = document.createElement("li"),
+              button = document.createElement("button");
+            const key = document.createElement("code");
+            li.dataset.pairingId = pair.id;
+            key.dir = "ltr";
+            key.textContent = pair.fingerprint;
+            button.className = "ui-button";
+            button.textContent = t("personalInbox.pairRevoke");
+            button.onclick = () =>
+              withAccount(async ({ owner: activeOwner, live: stillHere, post }) => {
+                if (activeOwner !== owner || !list.contains(button)) return;
+                await post({ action: "revoke", id: pair.id });
+                if (stillHere()) status.textContent = t("personalInbox.pairRevoked");
+                if (panel.open && me()?.id === owner) {
+                  Array.from(list.children).find((row) => row.dataset.pairingId === pair.id)?.remove();
+                  await refresh();
+                }
+              });
+            li.append(key, " · ", new Date(pair.expires).toLocaleTimeString(), " ", button);
+            return li;
+          }),
         );
-      list.replaceChildren(
-        ...current.map((pair) => {
-          const li = document.createElement("li"),
-            button = document.createElement("button");
-          const key = document.createElement("code");
-          key.dir = "ltr";
-          key.textContent = pair.fingerprint;
-          button.className = "ui-button";
-          button.textContent = t("personalInbox.pairRevoke");
-          button.onclick = () =>
-            withAccount(async ({ live: stillHere }) => {
-              if (!live()) return;
-              await post({ action: "revoke", id: pair.id });
-              if (stillHere()) {
-                status.textContent = t("personalInbox.pairRevoked");
-                await refresh();
-              }
-            });
-          li.append(key, " · ", new Date(pair.expires).toLocaleTimeString(), " ", button);
-          return li;
-        }),
-      );
-    });
+      },
+      () => version === listGeneration,
+    );
   }
   window.addEventListener("focus", () => {
     if (panel.open) {
@@ -78,30 +91,37 @@ export function installTwinPairing({ api, me, t, el }) {
     reset();
     if (panel.open) void refresh();
   };
+  form.oninput = clearInspection;
   form.onsubmit = (event) => {
     event.preventDefault();
-    candidate = null;
-    review.hidden = true;
     const id = form.elements.ticket.value.trim();
-    generation++;
-    void withAccount(async ({ live, post }) => {
-      const result = await post({ action: "inspect", id });
-      if (!live()) return;
-      candidate = result;
-      fingerprint.textContent = result.fingerprint;
-      review.hidden = false;
-      status.textContent = "";
-    });
+    const version = clearInspection();
+    void withAccount(
+      async ({ owner, live, post }) => {
+        const result = await post({ action: "inspect", id });
+        if (!live() || result.owner !== owner || result.id !== id || form.elements.ticket.value.trim() !== id) return;
+        candidate = result;
+        fingerprint.textContent = result.fingerprint;
+        review.hidden = false;
+        status.textContent = "";
+      },
+      () => inspection === version,
+    );
   };
-  el("twin-pair-confirm").onclick = () =>
-    withAccount(async ({ owner, live, post }) => {
-      if (!candidate || candidate.owner !== owner) return;
-      await post({ action: "confirm", id: candidate.id, fingerprint: candidate.fingerprint });
-      if (live()) {
-        reset();
-        status.textContent = t("personalInbox.pairDone");
-        await refresh();
-      }
-    });
+  el("twin-pair-confirm").onclick = () => {
+    const version = inspection;
+    void withAccount(
+      async ({ owner, live, post }) => {
+        if (!candidate || candidate.owner !== owner || candidate.id !== form.elements.ticket.value.trim()) return;
+        await post({ action: "confirm", id: candidate.id, fingerprint: candidate.fingerprint });
+        if (live()) {
+          reset();
+          status.textContent = t("personalInbox.pairDone");
+          await refresh();
+        }
+      },
+      () => inspection === version,
+    );
+  };
   return reset;
 }

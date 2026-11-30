@@ -9,6 +9,8 @@ assert.equal(new URL(cfg.desktopOrigin).hostname, "127.0.0.1");
 process.env.STARTUPBOT_INBOX_ORIGIN = cfg.origin;
 app.setPath("userData", path.join(cfg.scratch, "ui-profile"));
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+const pairingStatus = (key) =>
+  `import("/inbox-i18n.js").then(({t}) => document.getElementById("twin-pair-status").textContent === t(${JSON.stringify(key)}))`;
 async function until(win, js) {
   for (let i = 0; i < 120; i++) {
     const found = await win.webContents.executeJavaScript(js);
@@ -52,20 +54,14 @@ app
     }
     const runtime = {};
 
-    let expectedFingerprint,
-      dialogs = 0;
+    let dialogs = 0;
     dialog.showMessageBox = async (w, opts) => {
       assert.equal(w, d);
-      if (dialogs === 0) {
-        assert.ok(opts.detail.includes(expectedFingerprint));
-        assert.ok(opts.message.includes("fingerprint"));
-      } else {
-        assert.ok(cfg.exact);
-        for (const field of [cfg.question, cfg.answer, cfg.room, cfg.origin])
-          assert.ok(opts.detail.includes(field));
-        assert.ok(opts.message.includes("20 replies"));
-        assert.ok(opts.detail.includes("30-day"));
-      }
+      assert.ok(cfg.exact);
+      for (const field of [cfg.question, cfg.answer, cfg.room, cfg.origin])
+        assert.ok(opts.detail.includes(field));
+      assert.ok(opts.message.includes("20 replies"));
+      assert.ok(opts.detail.includes("30-day"));
       assert.equal(opts.defaultId, 0);
       assert.equal(opts.buttons[0], "Cancel");
       dialogs++;
@@ -104,12 +100,24 @@ app
     await d.webContents.executeJavaScript(
       'document.querySelector("summary").click();document.querySelector("details button").click()',
     );
-    const code = await until(d, 'document.querySelector("details label code")?.textContent');
-    expectedFingerprint = await d.webContents.executeJavaScript(
+    const staleCode = await until(d, 'document.querySelector("details label code")?.textContent');
+    await d.webContents.executeJavaScript('document.querySelector("details button").click()');
+    const code = await until(
+      d,
+      'document.querySelector("details label code")?.textContent !== ' +
+        JSON.stringify(staleCode) + ' && document.querySelector("details label code")?.textContent',
+    );
+    const expectedFingerprint = await d.webContents.executeJavaScript(
       'document.querySelectorAll("details label code")[1].textContent',
     );
+    assert.equal(
+      await d.webContents.executeJavaScript(
+        'document.querySelector("details").textContent.includes("Compare the full fingerprint")',
+      ),
+      true,
+    );
     await b.webContents.executeJavaScript('document.querySelector("#twin-pairing summary").click()');
-    await delay(100);
+    await until(b, 'document.getElementById("twin-pairing").open');
     await b.webContents.executeJavaScript(
       'document.querySelector("#twin-pair-form input").value=' +
         JSON.stringify(code) +
@@ -119,12 +127,30 @@ app
       await until(b, 'document.getElementById("twin-pair-fingerprint").textContent'),
       expectedFingerprint,
     );
+    const blockedConfirmations = await d.webContents.executeJavaScript(
+      '(async()=> (await Promise.allSettled([' +
+        'window.ogb.personalInbox.confirmTwinPairing(), ' +
+        'window.ogb.personalInbox.confirmTwinPairing(' + JSON.stringify(staleCode) + ', ' +
+        JSON.stringify(expectedFingerprint) + '), ' +
+        'window.ogb.personalInbox.confirmTwinPairing(' + JSON.stringify(code) + ', "mismatch")' +
+        '])).map(result=>result.status))()',
+    );
+    assert.deepEqual(blockedConfirmations, ["rejected", "rejected", "rejected"]);
+    await b.webContents.executeJavaScript('document.getElementById("twin-pair-confirm").click()');
+    await until(b, pairingStatus("personalInbox.pairError"));
     await d.webContents.executeJavaScript('document.querySelectorAll("details button")[1].click()');
+    if (cfg.dropSignResponse) {
+      await until(
+        d,
+        '[...document.querySelectorAll("[role=status]")].some(x=>x.textContent.includes("Pairing unavailable"))',
+      );
+      await d.webContents.executeJavaScript('document.querySelectorAll("details button")[1].click()');
+    }
     await until(
       d,
       '[...document.querySelectorAll("[role=status]")].some(x=>x.textContent.includes("Desktop confirmed"))',
     );
-    assert.equal(dialogs, 1);
+    assert.equal(dialogs, 0);
     await b.webContents.executeJavaScript('document.getElementById("twin-pair-confirm").click()');
     await until(b, 'document.querySelector("#twin-pair-active li")?.textContent');
     if (cfg.exact) {
@@ -147,7 +173,7 @@ app
         d,
         'document.querySelector("details details [role=status]").textContent.includes("Awaiting approval")',
       );
-      assert.equal(dialogs, 2);
+      assert.equal(dialogs, 1);
       await b.webContents.executeJavaScript('document.querySelector("#twin-exact summary").click()');
       await until(b, 'document.querySelectorAll("#exact-terms button").length===2');
       const terms = await b.webContents.executeJavaScript('document.querySelector("#exact-terms").textContent');
@@ -226,8 +252,13 @@ app
     }
     await mobile.webContents.executeJavaScript('document.querySelector("#twin-pairing summary").click()');
     await until(mobile, 'document.querySelector("#twin-pair-active button")?.textContent');
+    await mobile.webContents.executeJavaScript(
+      'document.querySelector("#twin-pair-form input").value=crypto.randomUUID();' +
+        'document.querySelector("#twin-pair-form").requestSubmit()',
+    );
+    await until(mobile, pairingStatus("personalInbox.pairError"));
     await mobile.webContents.executeJavaScript('document.querySelector("#twin-pair-active button").click()');
-    await delay(500);
+    await until(mobile, pairingStatus("personalInbox.pairRevoked"));
     console.log(
       "Revoke receipt",
       await mobile.webContents.executeJavaScript(

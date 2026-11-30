@@ -37,11 +37,11 @@ const routeModules = readdirSync(ROUTES_DIR, { recursive: true, encoding: "utf8"
 const featureRouteModules = ["data/routes.ts", "workspace-backup-http.ts", "cloud-move-http.ts"].map((name) => join(ROOT, "server", name));
 const serverSource = [join(ROOT, "server", "index.ts"), ...routeModules, ...featureRouteModules]
   .map((file) => readFileSync(file, "utf8")).join("\n");
-const hooksSource = readFileSync(join(ROOT, "server", "webhook-ingress.ts"), "utf8");
+const hooksSource = ["webhook-ingress.ts", "zalo-webhook.ts"].map((file) => readFileSync(join(ROOT, "server", file), "utf8")).join("\n");
 // server/index.ts matches routes two ways: `path === "/api/x"` and
 // `path.match(/^\/api\/x\/(a|b)$/)`. Collect the regex form too.
 const routePatterns = [...serverSource.matchAll(/\/(\^\\\/api\\\/(?:\[(?:[^\]\\]|\\.)*\]|[^/\\\n[]|\\.)*)\/[a-z]*/g)].map((match) => new RegExp(match[1]!));
-const PLACEHOLDER = /^(ID|:[\w-]+|<[^>]+>|\{[^}]+\})$/;
+const PLACEHOLDER = /^(ID|\*|:[\w-]+|<[^>]+>|\{[^}]+\})$/;
 
 const slug = (heading: string) => heading.trim().toLowerCase().replace(/[^\w\- ]/g, "").replace(/\s+/g, "-");
 
@@ -68,7 +68,7 @@ describe("docs/verification recipes cite things that exist", () => {
   });
 
   it("cite API routes the server registers", () => {
-    const refs = cited(/(?<!\w)(\/(?:api|hooks)\/[\w./:{}<>-]+)/g);
+    const refs = cited(/(?<!\w)(\/(?:api|hooks)\/[\w./:{}<>-]+(?:(?<=\/)\*)?)/g);
     expect(refs.length).toBeGreaterThan(5);
     const registered = (route: string) => {
       const path = route.replace(/[.,;:]+$/, "");

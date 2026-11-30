@@ -10,13 +10,13 @@ function validateFile(stat: Stats) {
   if (!stat.isFile() || stat.nlink !== 1 || !privateToOwner(stat, 0o077)) throw Error("unsafe-journal");
 }
 
-export function openZaloPrivateDatabase(home: string, file: "receipts.sqlite" | "inbox.sqlite") {
+export function openZaloPrivateDatabase(home: string, file: "receipts.sqlite" | "inbox.sqlite", create = file === "receipts.sqlite") {
   const ownerHome = lstatSync(home);
   if (!ownerHome.isDirectory() || !privateToOwner(ownerHome, 0o022)) throw Error("unsafe-home");
   let folder = home;
   for (const part of [".startupbot-qualification", "zalo-official"]) {
     folder = join(folder, part);
-    if (file === "receipts.sqlite") mkdirSync(folder, { recursive: true, mode: 0o700 });
+    if (create) mkdirSync(folder, { recursive: true, mode: 0o700 });
     const stat = lstatSync(folder);
     if (!stat.isDirectory() || !privateToOwner(stat, 0o077)) throw Error("unsafe-directory");
   }
@@ -25,14 +25,14 @@ export function openZaloPrivateDatabase(home: string, file: "receipts.sqlite" | 
     const stat = lstatSync(path + suffix, { throwIfNoEntry: false });
     if (stat) validateFile(stat);
   }
-  const fd = openSync(path, constants.O_RDWR | (file === "receipts.sqlite" ? constants.O_CREAT : 0) | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0), 0o600);
+  const fd = openSync(path, constants.O_RDWR | (create ? constants.O_CREAT : 0) | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0), 0o600);
   try {
     const stat = fstatSync(fd);
     validateFile(stat);
     const visible = lstatSync(path);
     validateFile(visible);
     if (visible.dev !== stat.dev || visible.ino !== stat.ino) throw Error("unsafe-journal");
-    return new DatabaseSync(path, { allowExtension: false });
+    return new DatabaseSync(path, { allowExtension: false, ...(file === "inbox.sqlite" ? { timeout: 1_000 } : {}) });
   } finally {
     closeSync(fd);
   }

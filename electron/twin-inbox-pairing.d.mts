@@ -21,14 +21,13 @@ export function createTwinInboxPairing(deps: {
   approveGenerated?(terms: { grant: Ref & { provider: Provider; expires: number; dailyLimit?: number }; chosen: Room[]; kinds: string[] }): Promise<boolean>;
   profile(): Promise<unknown>;
   inbox(path: string, data?: object): Promise<unknown>;
-  approve(fields: { origin: string; fingerprint: string; owner: string; twin: string }): Promise<boolean>;
   exactJournal?: Journal;
   approveExact?(terms: { grant: Grant; chosen: Room[]; all: boolean }): Promise<boolean>;
   origin: string;
   now?: () => number;
 }): {
   start(): Promise<PairingTicket>;
-  confirm(): Promise<boolean>;
+  confirm(id: string, fingerprint: string): Promise<boolean>;
   reset(): void;
   generated: {
     choices(): Promise<{ rooms: Room[]; provider: Provider }>;

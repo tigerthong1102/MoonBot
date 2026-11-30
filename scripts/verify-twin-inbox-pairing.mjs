@@ -18,12 +18,14 @@ const { build } = require("esbuild"),
 const { launchVerificationServer } = await import(join(root, "scripts/control-omb.ts"));
 const scratch = mkdtempSync(join(tmpdir(), "sb-pair-ux-")),
   ownerToken = randomBytes(32).toString("base64url");
+const dropSignResponse = process.argv.includes("--drop-sign-response");
 const exact = process.argv.includes("--exact");
 const all = (path) => readFileSync(path, "utf8");
 const executable = process.env.PAIR_FIXTURE_ELECTRON ?? require("electron");
 assert.match(basename(executable), /^electron(?:\.exe)?$/i, "Expected an Electron runtime");
 assert.ok(existsSync(executable), "Install Electron or set PAIR_FIXTURE_ELECTRON");
 let fixture, mf, server, desktopServer, electron;
+let signRequests = 0, droppedSignResponse = false;
 try {
   const keyPath = join(scratch, "key.pem"),
     certPath = join(scratch, "cert.pem");
@@ -67,11 +69,25 @@ try {
       if (path.startsWith("/api/")) {
         const parts = [];
         for await (const chunk of req) parts.push(chunk);
+        const body = parts.length ? Buffer.concat(parts) : undefined;
+        const signing = dropSignResponse && path === "/api/twin-pairing" && body && JSON.parse(body).action === "sign";
+        if (signing) signRequests++;
         const reply = await mf.dispatchFetch(origin + req.url, {
           method: req.method,
           headers: req.headers,
-          ...(parts.length ? { body: Buffer.concat(parts) } : {}),
+          ...(body ? { body } : {}),
         });
+        if (signing && reply.ok && !droppedSignResponse) {
+          const signed = await reply.text();
+          assert.equal(JSON.parse(signed).signed, true);
+          droppedSignResponse = true;
+          res.writeHead(reply.status, {
+            "content-type": "application/json",
+            "content-length": Buffer.byteLength(signed),
+          });
+          res.write(signed.slice(0, 1), () => res.destroy());
+          return;
+        }
         res.writeHead(reply.status, Object.fromEntries(reply.headers));
         res.end(Buffer.from(await reply.arrayBuffer()));
         return;
@@ -252,6 +268,7 @@ try {
       origin,
       cookies,
       ownerToken,
+      dropSignResponse,
       exact,
       room,
       question,
@@ -299,8 +316,13 @@ try {
   } finally {
     clearTimeout(timer);
   }
+  if (dropSignResponse) {
+    assert.equal(droppedSignResponse, true);
+    assert.equal(signRequests, 1);
+    console.log("PASS: desktop recovered after the signed response was lost without sending a second signature.");
+  }
   console.log(
-    "PASS: three fixture windows, separate OTP sessions, isolated workspace, Worker and D1. Native dialog arguments checked with a scripted response.",
+    "PASS: in-panel fingerprint confirmation without a native dialog, rejected stale and mismatched tickets, and revocation after a failed code check across three isolated sessions.",
   );
 } finally {
   electron?.kill();

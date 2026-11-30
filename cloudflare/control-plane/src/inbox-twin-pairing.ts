@@ -14,7 +14,7 @@ const input = z.discriminatedUnion("action", [
     .omit({ id: true })
     .extend({ action: z.literal("start"), publicKey: hex(32), twin: z.uuid(), revision: z.int().positive() }),
   base.extend({ action: z.literal("inspect") }),
-  base.extend({ action: z.literal("ready") }),
+  base.extend({ action: z.literal("ready"), fingerprint: hex(32).optional() }),
   base.extend({ action: z.literal("sign"), signature: hex(64) }),
   base.extend({ action: z.literal("confirm"), fingerprint: hex(32) }),
   base.extend({ action: z.literal("revoke") }),
@@ -93,7 +93,16 @@ export async function inboxTwinPairing(
     .first<Pairing>();
   if (!row) throw unavailable();
   if (a.action === "ready") {
-    if (row.desktop_session !== session.id || !row.review_session || row.signed) throw unavailable();
+    if (
+      row.desktop_session !== session.id ||
+      !row.review_session ||
+      (a.fingerprint !== undefined && a.fingerprint !== row.fingerprint)
+    )
+      throw unavailable();
+    if (row.signed) {
+      if (!a.fingerprint) throw unavailable();
+      return json({ id: row.id, signed: true });
+    }
     return json({ id: row.id, ready: true });
   }
   if (a.action === "sign") {

@@ -1,4 +1,4 @@
-type PairingTicket = { id: string; fingerprint: string; origin: string; expires: number; exactAvailable: boolean };
+type PairingTicket = { id: string; fingerprint: string; origin: string; expires: number; exactAvailable: boolean; generatedAvailable?: boolean };
 type Ref = { owner: string; id: string; origin: string };
 type Room = { ref: string; id: string; kind: string; title: string };
 type Grant = Ref & {
@@ -9,12 +9,19 @@ type Grant = Ref & {
   rooms: string[];
   expires: number;
 };
+type Provider = { key: string; name: string; model: string; destination: string };
+type GeneratedStatus = { available: boolean; owner?: string; local?: boolean; remote?: null | { id: string; enabled: boolean; expires: number; count: number } };
+type Journal = { add(ref: Ref): void; remove(ref: Ref): void; list(owner: string, origin: string): Ref[] };
 export function createTwinInboxPairing(deps: {
   current(): boolean;
   exactProfile?(): Promise<unknown>;
+  generatedProfile?(): Promise<unknown>;
+  generate?(body: { id: string; revision: number; key: string; question: string; job: string; useProvider: true }, signal: AbortSignal): Promise<{ answer: string }>;
+  generatedJournal?: Journal;
+  approveGenerated?(terms: { grant: Ref & { provider: Provider; expires: number }; chosen: Room[] }): Promise<boolean>;
   profile(): Promise<unknown>;
   inbox(path: string, data?: object): Promise<unknown>;
-  exactJournal?: { add(ref: Ref): void; remove(ref: Ref): void; list(owner: string, origin: string): Ref[] };
+  exactJournal?: Journal;
   approveExact?(terms: { grant: Grant; chosen: Room[]; all: boolean }): Promise<boolean>;
   origin: string;
   now?: () => number;
@@ -22,6 +29,14 @@ export function createTwinInboxPairing(deps: {
   start(): Promise<PairingTicket>;
   confirm(id: string, fingerprint: string): Promise<boolean>;
   reset(): void;
+  generated: {
+    choices(): Promise<{ rooms: Room[]; provider: Provider }>;
+    offer(provider: Provider, rooms: string[]): Promise<boolean>;
+    tick(): Promise<void>;
+    reset(): void;
+    recover(): Promise<unknown>;
+    status(): Promise<GeneratedStatus>;
+  };
   exact: {
     offer(lesson: string, rooms: string[]): Promise<boolean>;
     choices(): Promise<{ rooms: Room[]; lessons: { id: string; question: string }[] }>;

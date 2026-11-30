@@ -20,11 +20,12 @@ const scratch = mkdtempSync(join(tmpdir(), "sb-pair-ux-")),
   ownerToken = randomBytes(32).toString("base64url");
 const dropSignResponse = process.argv.includes("--drop-sign-response");
 const exact = process.argv.includes("--exact");
+const generated = process.argv.includes("--generated");
 const all = (path) => readFileSync(path, "utf8");
 const executable = process.env.PAIR_FIXTURE_ELECTRON ?? require("electron");
 assert.match(basename(executable), /^electron(?:\.exe)?$/i, "Expected an Electron runtime");
 assert.ok(existsSync(executable), "Install Electron or set PAIR_FIXTURE_ELECTRON");
-let fixture, mf, server, desktopServer, electron;
+let fixture, mf, server, desktopServer, electron, providerServer;
 let signRequests = 0, droppedSignResponse = false;
 try {
   const keyPath = join(scratch, "key.pem"),
@@ -151,6 +152,7 @@ try {
         BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
         INBOX_PILOT_EMAILS: "owner@example.test,peer@example.test",
         ...(exact && { INBOX_EXACT_ANSWER: "1" }),
+        ...(generated && { INBOX_GENERATED_ANSWER: "1" }),
         EMAIL_FROM: "service@example.test",
       },
       serviceBindings: {
@@ -194,9 +196,9 @@ try {
   }
   const cookies = [await login(), await login(), await login()];
   const room = randomUUID(),
-    question = "When is lunch?",
-    answer = "At noon.";
-  if (exact) {
+    question = generated ? "What color is the synthetic invoice?" : "When is lunch?",
+    answer = generated ? "The fixture invoice is turquoise." : "At noon.";
+  if (exact || generated) {
     cookies.push(await login("peer@example.test"));
     const cookie = cookies[0].name + "=" + cookies[0].value;
     assert.equal(
@@ -205,10 +207,35 @@ try {
       200,
     );
   }
+  let endpoint, generations = 0;
+  if (generated) {
+    providerServer = createHttp(async (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.method === "GET" && req.url === "/v1/models") {
+        res.end(JSON.stringify({ object: "list", data: [{ id: "fixture-model", object: "model" }] }));
+        return;
+      }
+      if (req.method !== "POST" || req.url !== "/v1/chat/completions") { res.writeHead(404).end(); return; }
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks));
+      const containsQuestion = JSON.stringify(body.messages).includes(question);
+      if (containsQuestion) {
+        generations++;
+        if (body.model !== "fixture-model" || body.tools?.length || body.messages.some(m => m.role === "tool")) {
+          res.writeHead(400).end(); return;
+        }
+      }
+      res.end(JSON.stringify({ id: "fixture", model: "fixture-model", object: "chat.completion",
+        choices: [{ index: 0, message: { role: "assistant", content: containsQuestion ? answer : "Ready." }, finish_reason: "stop" }] }));
+    });
+    await new Promise(r => providerServer.listen(0, "127.0.0.1", r));
+    endpoint = "http://127.0.0.1:" + providerServer.address().port;
+  }
   fixture = await launchVerificationServer({
     OMB_TEST_DESKTOP_OWNER_TOKEN: ownerToken,
     OMB_DEV_TRUST_LOCAL_BROWSER: "0",
-  });
+  }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, endpoint);
   async function twin(method = "GET", body, suffix = "") {
     return fetch(fixture.info.url + "/api/ai-twin" + suffix, {
       method,
@@ -270,6 +297,7 @@ try {
       ownerToken,
       dropSignResponse,
       exact,
+      generated, endpoint,
       room,
       question,
       answer,
@@ -321,10 +349,13 @@ try {
     assert.equal(signRequests, 1);
     console.log("PASS: desktop recovered after the signed response was lost without sending a second signature.");
   }
+  if (generated) assert.equal(generations, 1, "One provider call for the disclosed question");
   console.log(
     "PASS: in-panel fingerprint confirmation without a native dialog, rejected stale and mismatched tickets, and revocation after a failed code check across three isolated sessions.",
   );
 } finally {
+  providerServer?.closeAllConnections();
+  providerServer?.close();
   electron?.kill();
   desktopServer?.closeAllConnections();
   desktopServer?.close();

@@ -1,3 +1,4 @@
+import { AiTwinGeneratedRelease } from "./AiTwinGeneratedRelease";
 import { AiTwinExactRelease } from "./AiTwinExactRelease";
 import { useRef, useState } from "react";
 import { t } from "@/lib/i18n";
@@ -5,7 +6,7 @@ import { t } from "@/lib/i18n";
 type PairingIdentity = { id: string; fingerprint: string };
 
 export type TwinPairingPanelState = {
-  ticket?: PairingIdentity & { origin: string; exactAvailable?: boolean };
+  ticket?: PairingIdentity & { origin: string; exactAvailable?: boolean; generatedAvailable?: boolean };
   confirmation?: "pending" | "confirmed" | "failed";
   startRequest?: symbol;
   startFailed?: boolean;
@@ -37,6 +38,7 @@ export function AiTwinPairing({ state: saved, onChange }: {
   const [local, setLocal] = useState<TwinPairingPanelState>({});
   const { ticket, confirmation, startRequest, startFailed, open = false } = onChange ? saved ?? {} : local;
   const update = onChange ?? ((change: TwinPairingPanelUpdate) => setLocal(state => updateTwinPairingPanel(state, change)));
+  const [generatedAvailable, setGeneratedAvailable] = useState(false);
   const [exactAvailable, setExactAvailable] = useState(false);
   const running = useRef(false);
   if (!bridge?.startTwinPairing || !bridge.confirmTwinPairing) return null;
@@ -70,11 +72,11 @@ export function AiTwinPairing({ state: saved, onChange }: {
         if (event.target !== event.currentTarget) return;
         const opened = event.currentTarget.open;
         update(state => Boolean(state.open) === opened ? state : { ...state, open: opened });
-        if (opened)
-          void bridge
-            .exactStatus?.()
-            .then((s) => setExactAvailable(s.available || s.pendingRecovery === true))
-            .catch(() => {});
+        if (!opened) return;
+        void bridge.generatedStatus?.()
+          .then(s => setGeneratedAvailable(s.available || s.pendingRecovery === true)).catch(() => {});
+        void bridge.exactStatus?.()
+          .then(s => setExactAvailable(s.available || s.pendingRecovery === true)).catch(() => {});
       }}
     >
       <summary>{t("personalInbox.pairTitle")}</summary>
@@ -107,6 +109,7 @@ export function AiTwinPairing({ state: saved, onChange }: {
         </div>
       )}
       {(exactAvailable || ticket?.exactAvailable) && <AiTwinExactRelease paired={!!ticket?.exactAvailable} />}
+      {(generatedAvailable || ticket?.generatedAvailable) && <AiTwinGeneratedRelease paired={!!ticket?.generatedAvailable} />}
       <p role="status">{notice}</p>
     </details>
   );

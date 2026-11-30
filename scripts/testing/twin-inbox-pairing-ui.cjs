@@ -57,11 +57,15 @@ app
     let dialogs = 0;
     dialog.showMessageBox = async (w, opts) => {
       assert.equal(w, d);
-      assert.ok(cfg.exact);
-      for (const field of [cfg.question, cfg.answer, cfg.room, cfg.origin])
-        assert.ok(opts.detail.includes(field));
-      assert.ok(opts.message.includes("20 replies"));
-      assert.ok(opts.detail.includes("30-day"));
+      if (cfg.generated) {
+        for (const field of [cfg.endpoint, "fixture-model", cfg.room, cfg.origin, "5", "charges"]) assert.ok(opts.detail.includes(field), field);
+      } else {
+        assert.ok(cfg.exact);
+        for (const field of [cfg.question, cfg.answer, cfg.room, cfg.origin])
+          assert.ok(opts.detail.includes(field));
+        assert.ok(opts.message.includes("20 replies"));
+        assert.ok(opts.detail.includes("30-day"));
+      }
       assert.equal(opts.defaultId, 0);
       assert.equal(opts.buttons[0], "Cancel");
       dialogs++;
@@ -88,7 +92,7 @@ app
         system: () => "en",
       }).t,
       localRequest: (p, init) =>
-        fetch(cfg.local + p, { ...init, headers: { "x-openmausbot-desktop-owner": cfg.ownerToken } }),
+        fetch(cfg.local + p, { ...init, headers: { ...init?.headers, "x-openmausbot-desktop-owner": cfg.ownerToken } }),
     }).install(ipcMain, local.localOnly, (e) => {
       assert.equal(e.sender, d.webContents);
       assert.equal(e.senderFrame, e.sender.mainFrame);
@@ -153,6 +157,9 @@ app
     assert.equal(dialogs, 0);
     await b.webContents.executeJavaScript('document.getElementById("twin-pair-confirm").click()');
     await until(b, 'document.querySelector("#twin-pair-active li")?.textContent');
+    if (cfg.generated) {
+      await require("./twin-generated-ui.cjs")({ d, b, mobile, cfg, until, delay, BrowserWindow, assert });
+    }
     if (cfg.exact) {
       await b.webContents.executeJavaScript(
         "const exactRealNow=Date.now; Date.now=()=>exactRealNow()+86400000;void 0;",

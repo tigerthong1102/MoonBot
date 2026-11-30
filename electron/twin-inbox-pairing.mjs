@@ -16,7 +16,6 @@ export function createTwinInboxPairing({
   approveGenerated,
   inbox,
   origin,
-  approve,
   exactJournal,
   approveExact,
   now = Date.now,
@@ -118,26 +117,36 @@ export function createTwinInboxPairing({
         ...(me.generatedAnswer === true && { generatedAvailable: true }),
       };
     },
-    async confirm() {
+    async confirm(id, fingerprint) {
       const state = pending;
-      if (!state?.key || state.confirming) throw unavailable();
+      if (!state?.key || state.confirming || state.id !== id || state.fingerprint !== fingerprint)
+        throw unavailable();
       state.confirming = true;
       try {
         await check(state);
-        const ready = await inbox("twin-pairing", { action: "ready", owner: state.owner, id: state.id });
-        if (ready.id !== state.id || !ready.ready) throw unavailable();
+        const pair = { owner: state.owner, id: state.id };
+        const ready = await inbox("twin-pairing", {
+          action: "ready",
+          ...pair,
+          ...(state.signUnacknowledged && { fingerprint: state.fingerprint }),
+        });
+        const recovered = state.signUnacknowledged && ready.signed === true;
+        if (ready.id !== state.id || (!recovered && ready.ready !== true)) throw unavailable();
         await check(state);
-        if (!(await approve({ origin, fingerprint: state.fingerprint, owner: state.owner, twin: state.twin })))
-          return false;
-        await check(state);
+        if (recovered) {
+          state.signUnacknowledged = false;
+          return true;
+        }
         const signature = sign(null, Buffer.from(twinPairingMessage(state)), state.key).toString("hex");
+        state.signUnacknowledged = true;
         const result = await inbox("twin-pairing", {
           action: "sign",
-          owner: state.owner,
-          id: state.id,
+          ...pair,
           signature,
         });
-        return result.id === state.id && result.signed === true;
+        const confirmed = result.id === state.id && result.signed === true;
+        if (confirmed) state.signUnacknowledged = false;
+        return confirmed;
       } finally {
         state.confirming = false;
       }

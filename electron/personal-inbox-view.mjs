@@ -302,17 +302,6 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         profile: () => localView("/api/ai-twin"),
         exactProfile: () => localView("/api/ai-twin/inbox-exact-lessons"),
         inbox: accountRequest(base, current),
-        approve: async ({ origin, fingerprint, owner, twin }) => {
-          const answer = await dialog.showMessageBox(win, {
-            type: "question",
-            message: translate("personalInbox.pairCompare"),
-            detail: [origin, owner, twin, fingerprint].join("\n"),
-            buttons: [translate("native.common.cancel"), translate("personalInbox.pairMatch")],
-            defaultId: 0,
-            cancelId: 0,
-          });
-          return answer.response === 1;
-        },
       });
       pairing = instance;
       const contents = win.webContents;
@@ -395,7 +384,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         throw error;
       }
     });
-    handle("personal-inbox:twin-pair-confirm", () => pairing?.confirm() ?? false);
+    handle("personal-inbox:twin-pair-confirm", (_event, id, fingerprint) => pairing?.confirm(id, fingerprint) ?? false);
     handle("personal-inbox:open", () => open());
     handle("personal-inbox:close", () => panels.get(window())?.close());
     handle("personal-inbox:bounds", (event, bounds) => {

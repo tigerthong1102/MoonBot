@@ -56,7 +56,7 @@ function click(message: Message, label: string) {
   if (!button) throw new Error(`no ${label} button in ${container.innerHTML}`);
   flushSync(() => button.click());
 }
-afterEach(() => { root?.unmount(); root = null; document.body.innerHTML = ""; });
+afterEach(() => { root?.unmount(); root = null; document.body.innerHTML = ""; vi.useRealTimers(); });
 
 beforeEach(() => {
   fixture.dispatch.mockReset();
@@ -80,8 +80,11 @@ describe("the chat card a bot-made automation leaves", () => {
   });
 
   it("updates as runs come in: last ran, its one-line result and the next run, on one line", () => {
+    const midday = new Date(2026, 5, 12, 12).getTime();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(midday);
     fixture.state.routineRuns = [
-      { id: "run-2", routineId: "routine-1", botId: "bot-1", status: "completed", scheduledFor: now - 60_000, startedAt: now - 60_000, createdAt: now - 60_000, threadId: "exec-2", output: "Three priorities: invoices, hiring, launch.\nMore detail." },
+      { id: "run-2", routineId: "routine-1", botId: "bot-1", status: "completed", scheduledFor: midday - 60_000, startedAt: midday - 60_000, createdAt: midday - 60_000, threadId: "exec-2", output: "Three priorities: invoices, hiring, launch.\nMore detail." },
     ];
     const html = render(scheduleCard);
     expect(html).toMatch(/Last ran today [^<]* ✓ Three priorities: invoices, hiring, launch\. · next: /);
@@ -113,8 +116,11 @@ describe("the chat card a bot-made automation leaves", () => {
   });
 
   it("says Done, with no Pause or Resume, once a one-time automation has happened", () => {
-    fixture.state.routines = [{ ...routine, enabled: false, nextRunAt: null, schedule: { type: "once", at: now - 60_000 } }];
-    fixture.state.routineRuns = [{ id: "run-4", routineId: "routine-1", botId: "bot-1", status: "completed", scheduledFor: now - 60_000, startedAt: now - 60_000, createdAt: now - 60_000, output: "Sent." }];
+    const midday = new Date(2026, 5, 12, 12).getTime();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(midday);
+    fixture.state.routines = [{ ...routine, enabled: false, nextRunAt: null, schedule: { type: "once", at: midday - 60_000 } }];
+    fixture.state.routineRuns = [{ id: "run-4", routineId: "routine-1", botId: "bot-1", status: "completed", scheduledFor: midday - 60_000, startedAt: midday - 60_000, createdAt: midday - 60_000, output: "Sent." }];
     const html = render(scheduleCard);
     expect(html).toMatch(/>Done · Last ran today [^<]* ✓ Sent\.</);
     expect(html).not.toMatch(/(Pause|Resume)<\/button>/);

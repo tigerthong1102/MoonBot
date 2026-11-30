@@ -3,7 +3,6 @@ export function createTwinInboxPairing(deps: {
   current(): boolean;
   profile(): Promise<unknown>;
   inbox(path: string, data?: object): Promise<unknown>;
-  approve(fields: { origin: string; fingerprint: string; owner: string; twin: string }): Promise<boolean>;
   origin: string;
   now?: () => number;
-}): { start(): Promise<PairingTicket>; confirm(): Promise<boolean>; reset(): void };
+}): { start(): Promise<PairingTicket>; confirm(id: string, fingerprint: string): Promise<boolean>; reset(): void };

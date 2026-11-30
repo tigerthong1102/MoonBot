@@ -38,7 +38,7 @@ export function normalizedOfficialText(accountId: string, payload: unknown): Zal
   };
 }
 
-type Method = "getMe" | "getWebhookInfo" | "getUpdates";
+type Method = "getMe" | "getWebhookInfo" | "getUpdates" | "setWebhook" | "testWebhook";
 type Failure = "disabled" | "configuration" | "identity-mismatch" | "webhook-not-found" | "unverified-webhook" | "webhook-configured" |
   "network" | "timeout" | "cancelled" | "protocol" | "authentication" | "access-denied" | "rate-limited" | "poll-in-progress" | "receipt-unknown";
 
@@ -90,7 +90,7 @@ function failure(code: number, method: Method): Failure {
   if (code === 404 && method === "getWebhookInfo") return "webhook-not-found";
   if (code === 401) return "authentication";
   if (code === 403 || code === 422) return "access-denied";
-  if (code === 429) return "rate-limited";
+  if (code === 429 || (code === 426 && method === "testWebhook")) return "rate-limited";
   return "protocol";
 }
 
@@ -98,7 +98,7 @@ function officialClient(token: string, request: typeof fetch, strictSuccess = fa
   if (!/^\d{1,32}:[A-Za-z0-9_-]{1,256}$/.test(token)) {
     throw new ZaloOfficialError("configuration");
   }
-  async function call(method: Method, signal?: AbortSignal) {
+  async function call(method: Method, signal?: AbortSignal, body: object = method === "getUpdates" ? { timeout: "30" } : {}) {
     requireEnabled();
     if (signal?.aborted) throw new ZaloOfficialError("cancelled");
     const deadline = AbortSignal.timeout(method === "getUpdates" ? 35_000 : 5_000);
@@ -107,7 +107,7 @@ function officialClient(token: string, request: typeof fetch, strictSuccess = fa
     try {
       response = await request(`https://bot-api.zaloplatforms.com/bot${token}/${method}`, {
         method: "POST", headers: { "content-type": "application/json" }, redirect: "error",
-        body: JSON.stringify(method === "getUpdates" ? { timeout: "30" } : {}),
+        body: JSON.stringify(body),
         signal: requestSignal,
       });
     } catch {
@@ -122,6 +122,9 @@ function officialClient(token: string, request: typeof fetch, strictSuccess = fa
     const payload = await readZaloOfficialEnvelope(response, requestSignal);
     if (!payload.ok) {
       if (method === "getUpdates" && payload.error_code === 408 && (response.ok || response.status === 408)) return null;
+      if (strictSuccess && method === "getWebhookInfo" && response.status === 200 &&
+          payload.error_code === 404 && payload.result == null &&
+          typeof payload.description === "string" && payload.description.trim().toLowerCase() === "not found") return null;
       throw new ZaloOfficialError(failure(payload.error_code, method));
     }
     if (!response.ok || (strictSuccess && (response.status !== 200 || (payload.error_code !== undefined && payload.error_code !== 0))) || payload.result == null) throw new ZaloOfficialError("protocol");
@@ -153,6 +156,31 @@ function officialClient(token: string, request: typeof fetch, strictSuccess = fa
 
 export const verifyZaloOfficialIdentity = (token: string, accountId: string, signal: AbortSignal, request: typeof fetch = fetch) =>
   officialClient(token, request, true).verifyIdentity(accountId, signal);
+
+export function createZaloOfficialWebhookClient(accountId: string, token: string, request: typeof fetch = fetch) {
+  if (!id.safeParse(accountId).success) throw new ZaloOfficialError("configuration");
+  const client = officialClient(token, request, true);
+  const urlResult = z.object({ url: z.string() });
+  return {
+    verifyIdentity: () => client.verifyIdentity(accountId),
+    async configuredUrl() {
+      const result = await client.call("getWebhookInfo");
+      if (result === null) return "";
+      const parsed = urlResult.safeParse(result);
+      if (!parsed.success) throw new ZaloOfficialError("protocol");
+      return parsed.data.url;
+    },
+    async configure(url: string, secret: string) {
+      const result = await client.call("setWebhook", undefined, { url, secret_token: secret });
+      return z.object({ url: z.literal(url), verification: z.object({ url: z.literal(url), ok: z.literal(true) }) })
+        .safeParse(result).success;
+    },
+    async test(url: string) {
+      const result = await client.call("testWebhook");
+      return z.object({ url: z.literal(url), ok: z.literal(true) }).safeParse(result).success;
+    },
+  };
+}
 
 export async function sendZaloPrivateText(token: string, chatId: string, text: string, signal: AbortSignal, request: typeof fetch = fetch) {
   requireEnabled();

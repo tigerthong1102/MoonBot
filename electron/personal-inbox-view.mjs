@@ -7,7 +7,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { configuredInboxOrigin } from "./startupbot-identity.mjs";
 import { jsonFile } from "./desktop-prefs.mjs";
-import { app, dialog, session, systemPreferences, WebContentsView } from "electron";
+import { app, session, systemPreferences, WebContentsView } from "electron";
 import { fileURLToPath } from "node:url";
 import { installInboxVoice, registerInboxVoice } from "./personal-inbox-voice.mjs";
 import { speechBusy } from "./speech.mjs";
@@ -149,7 +149,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   }
 }
 
-export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, localRuntime, translate }) {
+export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, localRuntime }) {
   const metadata = createRequire(import.meta.url)("../package.json");
   function origin() {
     return configuredInboxOrigin(process.env.STARTUPBOT_INBOX_ORIGIN, metadata.startupbotInboxOrigin,
@@ -214,11 +214,6 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
           if (!response.ok) throw Error("pairing_unavailable");
           return response.json();
         },
-        approve: async ({ origin, fingerprint, owner, twin }) => {
-          const answer = await dialog.showMessageBox(win, { type:"question", message:translate("personalInbox.pairCompare"), detail:[origin,owner,twin,fingerprint].join("\n"),
-            buttons:[translate("native.common.cancel"),translate("personalInbox.pairMatch")], defaultId:0, cancelId:0 });
-          return answer.response === 1;
-        },
       });
       pairing = instance;
       const contents = win.webContents;
@@ -243,7 +238,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       catch (error) { dispose(); throw error; }
 
     });
-    handle("personal-inbox:twin-pair-confirm", () => pairing?.confirm() ?? false);
+    handle("personal-inbox:twin-pair-confirm", (_event, id, fingerprint) => pairing?.confirm(id, fingerprint) ?? false);
     handle("personal-inbox:open", () => open());
     handle("personal-inbox:close", () => panels.get(window())?.close());
     handle("personal-inbox:bounds", (event, bounds) => {

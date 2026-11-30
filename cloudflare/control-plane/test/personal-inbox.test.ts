@@ -1129,9 +1129,8 @@ it("pairs an ephemeral desktop key through two independent OTP sessions and revo
   const { createTwinInboxPairing } = await import("../../../electron/twin-inbox-pairing.mjs");
   const desktop = await login("owner@example.test"), browser = await login(desktop.email), other = await login("peer@example.test");
   const twin = { id: uuid(), revision: 1, paused: false };
-  let approved = false;
   const local = createTwinInboxPairing({
-    origin, current: () => true, profile: async () => ({ twin }), approve: async () => approved,
+    origin, current: () => true, profile: async () => ({ twin }),
     inbox: async (path: string, data?: unknown) => {
       const res = await call(path,desktop.cookie,data);
       if (!res.ok) throw Error(String(res.status));
@@ -1139,21 +1138,22 @@ it("pairs an ephemeral desktop key through two independent OTP sessions and revo
     },
   });
   const pair = await local.start();
+  const confirm = () => local.confirm(pair.id, pair.fingerprint);
   const request = (account: typeof desktop, action: string, extra = {}) => call("twin-pairing", account.cookie, { id:pair.id, owner:account.id, action, ...extra });
   expect((await request(desktop,"inspect")).status).toBe(409);
   expect((await request(other,"inspect")).status).toBe(409);
-  await expect(local.confirm()).rejects.toThrow("409");
+  await expect(confirm()).rejects.toThrow("409");
   const inspected = await request(browser,"inspect");
   expect(inspected.status).toBe(200);
   expect(await inspected.json()).toMatchObject({ id:pair.id, fingerprint:pair.fingerprint });
   expect((await request(browser,"confirm",{ fingerprint:pair.fingerprint })).status).toBe(409);
-  expect(await local.confirm()).toBe(false);
-  approved = true;
+  await expect(local.confirm(uuid(), pair.fingerprint)).rejects.toThrow("pairing_unavailable");
+  await expect(local.confirm(pair.id, "0".repeat(64))).rejects.toThrow("pairing_unavailable");
   twin.revision++;
-  await expect(local.confirm()).rejects.toThrow("pairing_unavailable");
+  await expect(confirm()).rejects.toThrow("pairing_unavailable");
   twin.revision--;
-  expect(await local.confirm()).toBe(true);
-  await expect(local.confirm()).rejects.toThrow("409");
+  expect(await confirm()).toBe(true);
+  await expect(confirm()).rejects.toThrow("409");
   expect((await request(browser,"confirm",{ fingerprint:"0".repeat(64) })).status).toBe(409);
   expect((await request(desktop,"confirm",{ fingerprint:pair.fingerprint })).status).toBe(409);
   const confirmations = await Promise.all([1,2].map(() => request(browser,"confirm",{ fingerprint:pair.fingerprint })));
@@ -1169,6 +1169,54 @@ it("pairs an ephemeral desktop key through two independent OTP sessions and revo
   expect((await request(browser,"confirm",{ fingerprint:pair.fingerprint })).status).toBe(409);
   expect((await status(desktop)).pairings).toEqual([]);
   expect((await call("twin-auto-reply",desktop.cookie)).status).toBe(404);
+});
+
+it("recovers an unacknowledged desktop signature through the original Inbox session", async () => {
+  const { createTwinInboxPairing } = await import("../../../electron/twin-inbox-pairing.mjs");
+  const desktop = await login("owner@example.test"), browser = await login(desktop.email);
+  const other = await login("peer@example.test");
+  const twin = { id: uuid(), revision: 1, paused: false };
+  const signatures: string[] = [];
+  const local = createTwinInboxPairing({
+    origin, current: () => true, profile: async () => ({ twin }),
+    inbox: async (path, data) => {
+      const response = await call(path, desktop.cookie, data);
+      if (!response.ok) throw Error(String(response.status));
+      if (data && "action" in data && data.action === "sign" && "signature" in data) {
+        signatures.push(String(data.signature));
+        expect(await response.json()).toMatchObject({ signed: true });
+        throw Error("lost sign response after commit");
+      }
+      return response.json();
+    },
+  });
+  const { id, fingerprint } = await local.start();
+  const owner = desktop.id;
+  const request = (cookie: string, action: string, extra = {}, from = origin) =>
+    call("twin-pairing", cookie, { id, owner, action, ...extra }, {}, from);
+  const confirm = () => local.confirm(id, fingerprint);
+  expect((await request(browser.cookie, "inspect")).status).toBe(200);
+  expect(await (await request(desktop.cookie, "ready", { fingerprint })).json()).toEqual({ id, ready: true });
+  await expect(confirm()).rejects.toThrow("lost sign response after commit");
+  expect(await env.INBOX_DB.prepare("SELECT signed FROM inbox_twin_pairings WHERE id=?").bind(id).first("signed")).toBe(1);
+  expect((await request(browser.cookie, "confirm", { fingerprint })).status).toBe(200);
+  twin.paused = true;
+  await expect(confirm()).rejects.toThrow("pairing_unavailable");
+  twin.paused = false;
+  expect(await confirm()).toBe(true);
+  await expect(confirm()).rejects.toThrow("409");
+  expect(signatures).toHaveLength(1);
+  expect((await request(browser.cookie, "ready", { fingerprint })).status).toBe(409);
+  expect((await request(other.cookie, "ready", { fingerprint })).status).toBe(409);
+  expect((await request("", "ready", { fingerprint })).status).toBe(401);
+  expect((await request(desktop.cookie, "ready", { fingerprint }, "https://other.example.test")).status).toBe(403);
+  expect((await request(desktop.cookie, "ready", { fingerprint: "0".repeat(64) })).status).toBe(409);
+  expect((await request(desktop.cookie, "ready", { id: uuid(), fingerprint })).status).toBe(409);
+  expect((await request(desktop.cookie, "ready")).status).toBe(409);
+  expect((await request(desktop.cookie, "sign", { signature: signatures[0] })).status).toBe(409);
+  expect(await (await request(desktop.cookie, "ready", { fingerprint })).json()).toEqual({ id, signed: true });
+  expect((await request(browser.cookie, "revoke")).status).toBe(200);
+  expect((await request(desktop.cookie, "ready", { fingerprint })).status).toBe(409);
 });
 
 it("drops pending proofs on expiry and sign-out and bounds fresh key offers", async () => {

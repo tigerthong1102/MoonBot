@@ -59,8 +59,10 @@ Run these commands from the repository root with the workspace dependencies, Ope
 ```sh
 node cloudflare/control-plane/inbox/prepare-assets.mjs
 node --experimental-strip-types scripts/verify-twin-inbox-pairing.mjs
+node --experimental-strip-types scripts/verify-twin-inbox-pairing.mjs --drop-sign-response
 ```
 
 The fixture creates a local Twin and runs the Inbox Worker and D1 locally. It logs in through the OTP API using an in-memory mailbox, then places those session cookies into separate Electron partitions. It mounts the desktop pairing component with the production preload and IPC and exercises the Inbox web UI in two other windows in the same Electron process. It completes browser confirmation and independently reads back revocation from the third session.
 
-The fixture intercepts the native dialog call, checks the fingerprint and default Cancel button in its arguments and returns a scripted approval. It does not display the OS dialog. Human comparison, separate physical devices, hosted services and installed application packages require separate verification.
+The fixture compares the fingerprints shown in both panels, rejects stale and mismatched desktop confirmations, checks that the desktop action opens no native dialog, and verifies revocation from a third session after an invalid code check. Human comparison, separate physical devices, hosted services and installed application packages require separate verification.
+With `--drop-sign-response`, the fixture closes the connection after the Worker commits the signature. The owner retries in Settings, and the fixture verifies that the desktop reads back the committed result and sends only one signature.

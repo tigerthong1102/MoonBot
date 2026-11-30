@@ -28,11 +28,11 @@ export function json(res: ServerResponse, status: number, body: JsonValue): void
   res.end(JSON.stringify(body));
 }
 
-export async function readRawBody(req: IncomingMessage): Promise<string> {
+export async function readRawBody(req: IncomingMessage, { destroyOnReturn = true } = {}): Promise<string> {
   const chunks: Buffer[] = [];
   let bytes = 0;
   try {
-    for await (const chunk of req) {
+    for await (const chunk of req.iterator({ destroyOnReturn })) {
       const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       bytes += buffer.length;
       if (bytes > MAX_WEBHOOK_BODY_BYTES) {

@@ -31,7 +31,7 @@ export function openAiWriter(key: string, model: string, maximumCalls: number, s
       try { response = await send("https://api.openai.com/v1/chat/completions", {
         method: "POST", redirect: "error", signal,
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-        body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], stream: false, max_completion_tokens: 16 }),
+        body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], stream: false, reasoning_effort: "none", max_completion_tokens: 32 }),
       }); } catch { stopped = true; usageIncomplete = true; throw new Error("provider request failed"); }
       if (!response.ok) { stopped = true; stopStatus = response.status; usageIncomplete = true; await response.body?.cancel(); throw new Error(`provider HTTP ${response.status}`); }
       let raw: unknown;

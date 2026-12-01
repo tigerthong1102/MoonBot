@@ -9,7 +9,7 @@ import type { MemoryCase } from "./score.ts";
 if (process.argv.length !== 3 || !["--context", "--question-only"].includes(process.argv[2]!)) throw new Error("choose --context or --question-only");
 const key = process.env.OPENAI_API_KEY;
 if (!key) throw new Error("OPENAI_API_KEY is required");
-const contextual = process.argv[2] === "--context", model = "gpt-4.1-nano-2025-04-14";
+const contextual = process.argv[2] === "--context", model = "gpt-6-luna";
 const bytes = readFileSync(new URL(contextual ? "./context-cases.json" : "./cases.json", import.meta.url));
 const corpus = JSON.parse(bytes.toString("utf8")) as { version: number; cases: MemoryCase[] };
 if (corpus.cases.length !== (contextual ? 260 : 96)) throw new Error("unexpected corpus size");

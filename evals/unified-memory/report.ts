@@ -17,7 +17,7 @@ const declaredFake = Boolean(metadata && typeof metadata === "object" && !Array.
 const run = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata as Record<string, unknown> : undefined;
 const count = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 const collection = run?.kind === "declared-openai-direct" ? {
-  model: run.model === "gpt-4.1-nano-2025-04-14" ? run.model : "UNVERIFIED",
+  model: run.model === "gpt-6-luna" ? run.model : "UNVERIFIED",
   calls: count(run.calls), inputTokens: count(run.inputTokens), outputTokens: count(run.outputTokens),
   usageIncomplete: run.usageIncomplete !== false, stopped: run.stopped !== false,
   stopStatus: count(run.stopStatus), changedDuringRun: run.changedDuringRun !== false, dirty: run.dirty !== false,

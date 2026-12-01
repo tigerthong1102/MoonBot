@@ -256,6 +256,8 @@ it("does not invoke semantic recall when visible lessons contain ambiguous dupli
     state.twin.lessons.push({ ...state.twin.lessons[0], id: randomUUID(), answer: "Đáp án khác" });
     writeFileSync(file, JSON.stringify(state));
     const version = { id: view.twin!.id, revision: view.twin!.revision };
+    const exact = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách đổi hàng là gì?" });
+    expect(await exact.json()).toEqual({ lesson: view.lessons![1] });
     const response = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền thế nào?", useProvider: true, key: view.preview!.key });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ lesson: null });

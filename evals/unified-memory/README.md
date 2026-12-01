@@ -85,3 +85,19 @@ Use the same `OMB_EVAL_RUNTIME_ROOT` option to choose a clean worktree:
 ```sh
 node --experimental-strip-types evals/unified-memory/accounting-multi-run.ts > /tmp/twin-accounting-multi.json
 ```
+
+The experimental lexical shortlist is evaluation-only; it is not wired into
+production recall. This report pads each public multi-candidate case with
+questions from other cases, then reports whether the labelled answer remains
+in the top 5 and 10, the amount of question text and local ranking time:
+
+```sh
+node --experimental-strip-types evals/unified-memory/lexical-report.ts
+```
+
+The reused distractors are neither independent nor representative. Candidate
+retention does not measure final answer accuracy, false matches, model tokens,
+end-to-end latency or expense. Cross-language paraphrases may have no common
+words; do not use this shortlist in production without broader evaluations and
+a safe fallback. The ranking excludes unapproved questions and abstains when
+any visible duplicate question makes the candidate set ambiguous.

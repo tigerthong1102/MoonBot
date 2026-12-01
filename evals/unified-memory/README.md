@@ -118,3 +118,6 @@ configured model and shortlist. Request latency is not end-to-end app latency;
 RSS is a process snapshot, not peak or per-user memory. Token use is reported
 by the provider and is not a billing statement. Compare runs only when corpus
 hash and commit match, and report failed or incomplete runs explicitly.
+With Luna as the primary model, append `--verify=astra` to evaluate using Astra
+for verification only after the primary model proposes a candidate. The cost
+estimate assumes uncached standard rates for both models; it is not an invoice.

@@ -44,7 +44,7 @@ the direct OpenAI API using only this repository's synthetic questions. It runs
 `createAiTwinPreview().recall`, does not send fixture answers or context, pins
 `gpt-4.1-nano-2025-04-14`, caps each output at 16 tokens and the number of API
 requests at twice the case count, refuses redirects, and stops further requests
-on authentication or quota errors. It reads `OPENAI_API_KEY` from the process;
+on HTTP, network or malformed-response errors. It reads `OPENAI_API_KEY` from the process;
 never put a credential in the output file or repository. Predictions, token
 counts and model identity are self-declared collection records, not independent
 attestation. Incomplete and error-heavy runs are not accuracy measurements.

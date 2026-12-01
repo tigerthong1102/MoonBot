@@ -16,11 +16,15 @@ if (corpus.cases.length !== (contextual ? 260 : 96)) throw new Error("unexpected
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const gitEnv: NodeJS.ProcessEnv = { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, WINDIR: process.env.WINDIR, TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: devNull, GIT_TERMINAL_PROMPT: "0" };
 const git = (args: string[]) => execFileSync("git", ["-c", "core.fsmonitor=false", "-C", root, ...args], { encoding: "utf8", env: gitEnv });
+const commit = git(["rev-parse", "HEAD"]).trim(), dirty = Boolean(git(["status", "--porcelain"]).trim());
+if (dirty) throw new Error("commit or isolate local changes before running the model evaluation");
+const preview = new URL("../../server/ai-twin-preview.ts", import.meta.url), adapter = new URL("./openai-recall.ts", import.meta.url);
+const previewSha256 = corpusSha256(readFileSync(preview)), adapterSha256 = corpusSha256(readFileSync(adapter));
 const writer = openAiWriter(key, model, corpus.cases.length * 2);
 const predictions = await evaluateRecall(corpus.cases, writer.generateText);
+const changedDuringRun = commit !== git(["rev-parse", "HEAD"]).trim() || Boolean(git(["status", "--porcelain"]).trim()) ||
+  previewSha256 !== corpusSha256(readFileSync(preview)) || adapterSha256 !== corpusSha256(readFileSync(adapter));
 console.log(JSON.stringify({ corpusVersion: corpus.version, corpusSha256: corpusSha256(bytes), metadata: {
-  kind: "declared-openai-direct", provider: "OpenAI", model, commit: git(["rev-parse", "HEAD"]).trim(), dirty: Boolean(git(["status", "--porcelain"]).trim()),
-  previewSha256: corpusSha256(readFileSync(new URL("../../server/ai-twin-preview.ts", import.meta.url))),
-  adapterSha256: corpusSha256(readFileSync(new URL("./openai-recall.ts", import.meta.url))),
+  kind: "declared-openai-direct", provider: "OpenAI", model, commit, dirty, changedDuringRun, previewSha256, adapterSha256,
   generatedAt: new Date().toISOString(), ...writer.stats(),
 }, predictions }, null, 2));

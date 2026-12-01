@@ -21,25 +21,29 @@ export async function evaluateRecall(cases: readonly MemoryCase[], generateText:
 }
 
 export function openAiWriter(key: string, model: string, maximumCalls: number, send: typeof fetch = fetch) {
-  let calls = 0, input = 0, output = 0, stopped = false, stopStatus: number | undefined;
+  let calls = 0, input = 0, output = 0, stopped = false, stopStatus: number | undefined, usageIncomplete = false;
   return {
-    stats: () => ({ calls, inputTokens: input, outputTokens: output, stopped, ...(stopStatus && { stopStatus }) }),
+    stats: () => ({ calls, inputTokens: input, outputTokens: output, usageIncomplete, stopped, ...(stopStatus && { stopStatus }) }),
     async generateText(prompt: string, signal: AbortSignal) {
       if (stopped || calls >= maximumCalls || prompt.length > 12_000) throw new Error("evaluation limit reached");
       calls++;
-      const response = await send("https://api.openai.com/v1/chat/completions", {
+      let response: Response;
+      try { response = await send("https://api.openai.com/v1/chat/completions", {
         method: "POST", redirect: "error", signal,
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
         body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], stream: false, max_completion_tokens: 16 }),
-      });
-      if (!response.ok) { if ([401, 403, 429].includes(response.status)) { stopped = true; stopStatus = response.status; } await response.body?.cancel(); throw new Error(`provider HTTP ${response.status}`); }
-      const raw: unknown = await response.json();
-      if (!raw || typeof raw !== "object") throw new Error("invalid provider response");
+      }); } catch { stopped = true; usageIncomplete = true; throw new Error("provider request failed"); }
+      if (!response.ok) { stopped = true; stopStatus = response.status; await response.body?.cancel(); throw new Error(`provider HTTP ${response.status}`); }
+      let raw: unknown;
+      try { raw = await response.json(); } catch { stopped = true; usageIncomplete = true; throw new Error("invalid provider response"); }
+      if (!raw || typeof raw !== "object") { stopped = true; usageIncomplete = true; throw new Error("invalid provider response"); }
       const value = raw as { choices?: Array<{ message?: { content?: unknown } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
       if (Number.isSafeInteger(value.usage?.prompt_tokens) && value.usage!.prompt_tokens! >= 0) input += value.usage!.prompt_tokens!;
       if (Number.isSafeInteger(value.usage?.completion_tokens) && value.usage!.completion_tokens! >= 0) output += value.usage!.completion_tokens!;
+      if (!Number.isSafeInteger(value.usage?.prompt_tokens) || value.usage!.prompt_tokens! < 0 ||
+          !Number.isSafeInteger(value.usage?.completion_tokens) || value.usage!.completion_tokens! < 0) usageIncomplete = true;
       const content = value.choices?.[0]?.message?.content;
-      if (typeof content !== "string" || !content.trim() || content.length > 1000) throw new Error("invalid provider response");
+      if (typeof content !== "string" || !content.trim() || content.length > 1000) { stopped = true; throw new Error("invalid provider response"); }
       return content;
     },
   };

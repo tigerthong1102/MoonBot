@@ -3,23 +3,12 @@ import { performance } from "node:perf_hooks";
 import { createHash } from "node:crypto";
 import { twinLessonKey } from "../../server/ai-twin-lessons.ts";
 import { lexicalCandidates } from "./lexical-retrieval.ts";
+import { padCases } from "./lexical-cases.ts";
 import type { MultiCase } from "./multi-recall.ts";
 
 const corpusBytes = readFileSync(new URL("./accounting-multi.json", import.meta.url));
 const corpus = JSON.parse(corpusBytes.toString("utf8")) as { cases: MultiCase[] };
-const pool = corpus.cases.flatMap(item => item.candidates.map(candidate => candidate.question));
-const samples = corpus.cases.map(item => {
-  const candidates = [...item.candidates];
-  const existing = new Set(candidates.map(candidate => twinLessonKey(candidate.question)));
-  for (const question of pool) {
-    const key = twinLessonKey(question);
-    if (existing.has(key)) continue;
-    existing.add(key);
-    candidates.push({ id: `distractor-${candidates.length}`, question, answer: "Synthetic distractor.", allowProvider: true });
-    if (candidates.length >= 40) break;
-  }
-  return { ...item, candidates };
-});
+const samples = padCases(corpus.cases);
 
 const times: number[] = [];
 let positives = 0, exactRetained = 0, top5Retained = 0, top10Retained = 0, ambiguous = 0, baselineBytes = 0, top10Bytes = 0;

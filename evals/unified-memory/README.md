@@ -101,3 +101,20 @@ end-to-end latency or expense. Cross-language paraphrases may have no common
 words; do not use this shortlist in production without broader evaluations and
 a safe fallback. The ranking excludes unapproved questions and abstains when
 any visible duplicate question makes the candidate set ambiguous.
+
+The separate, explicitly invoked `lexical-live-run.ts` compares the same padded
+synthetic set with a real provider. It requires a clean checkout and
+`OPENAI_API_KEY`, allows only the named models and strategies, caps provider
+calls at twice the number of cases, and records errors, token usage, request
+latency and process RSS. It incurs API charges. For example:
+
+```sh
+node --experimental-strip-types evals/unified-memory/lexical-live-run.ts --model=gpt-6-luna --strategy=baseline > /tmp/twin-baseline.json
+node --experimental-strip-types evals/unified-memory/lexical-live-run.ts --model=gpt-6-luna --strategy=top10 > /tmp/twin-top10.json
+```
+
+Use `--model=gpt-6.2-astra` and `--strategy=top5` to compare the other
+configured model and shortlist. Request latency is not end-to-end app latency;
+RSS is a process snapshot, not peak or per-user memory. Token use is reported
+by the provider and is not a billing statement. Compare runs only when corpus
+hash and commit match, and report failed or incomplete runs explicitly.

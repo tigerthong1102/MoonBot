@@ -15,5 +15,7 @@ it("keeps the answer-grounded corpus separate and reports an absent run", () => 
     expect(rows.some(row => row.expected === "none")).toBe(true);
   }
   expect(cases.every(row => row.context.trim() && row.answer.trim() && row.rationale.trim())).toBe(true);
+  expect(cases.some(row => row.category === "status")).toBe(false);
+  expect(cases.some(row => row.category === "status-vs-policy")).toBe(true);
   expect(score(cases, []).status).toBe("NOT RUN");
 });

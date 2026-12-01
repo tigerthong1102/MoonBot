@@ -2,6 +2,31 @@ import { createAiTwinPreview } from "../../server/ai-twin-preview.ts";
 import type { AiTwinLesson, AiTwinProfile } from "../../shared/ai-twin.ts";
 import type { MemoryCase, Prediction } from "./score.ts";
 
+async function readResponse(response: Response): Promise<unknown> {
+  if (!response.body) throw new Error("missing provider response");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 100_000) throw new Error("provider response too large");
+      chunks.push(value);
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
 export async function evaluateRecall(cases: readonly MemoryCase[], generateText: (prompt: string, signal: AbortSignal) => Promise<string>, createPreview = createAiTwinPreview): Promise<Prediction[]> {
   const twin: AiTwinProfile = { id: "fixture-twin", name: "Synthetic fixture", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 };
   const instance = { driverKind: "openai-compat", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
@@ -35,7 +60,7 @@ export function openAiWriter(key: string, model: string, maximumCalls: number, s
       }); } catch { stopped = true; usageIncomplete = true; throw new Error("provider request failed"); }
       if (!response.ok) { stopped = true; stopStatus = response.status; usageIncomplete = true; await response.body?.cancel(); throw new Error(`provider HTTP ${response.status}`); }
       let raw: unknown;
-      try { raw = await response.json(); } catch { stopped = true; usageIncomplete = true; throw new Error("invalid provider response"); }
+      try { raw = await readResponse(response); } catch { stopped = true; usageIncomplete = true; throw new Error("invalid provider response"); }
       if (!raw || typeof raw !== "object") { stopped = true; usageIncomplete = true; throw new Error("invalid provider response"); }
       const value = raw as { choices?: Array<{ message?: { content?: unknown } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
       if (Number.isSafeInteger(value.usage?.prompt_tokens) && value.usage!.prompt_tokens! >= 0) input += value.usage!.prompt_tokens!;

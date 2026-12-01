@@ -31,3 +31,16 @@ it("stops further requests after an account or quota refusal", async () => {
   expect(writer.stats().stopStatus).toBe(429);
   expect(writer.stats().usageIncomplete).toBe(true);
 });
+
+it("stops and cancels an oversized provider response before parsing", async () => {
+  const cancel = vi.fn();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(new Uint8Array(100_001)); },
+    cancel,
+  });
+  const writer = openAiWriter("fixture", "model", 10, vi.fn(async () => new Response(body)) as typeof fetch);
+  await expect(writer.generateText("synthetic", new AbortController().signal)).rejects.toThrow("invalid provider response");
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(writer.stats()).toMatchObject({ stopped: true, usageIncomplete: true });
+  await expect(writer.generateText("again", new AbortController().signal)).rejects.toThrow("limit reached");
+});

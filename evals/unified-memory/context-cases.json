@@ -675,7 +675,7 @@
     {
       "id": "ctx-dev-34",
       "split": "development",
-      "category": "status",
+      "category": "status-vs-policy",
       "context": "A fictional package locker tracks each parcel separately.",
       "saved": "How long does the locker hold an uncollected parcel?",
       "answer": "Uncollected parcels remain in the locker for 48 hours.",
@@ -917,7 +917,7 @@
     {
       "id": "ctx-dev-44",
       "split": "development",
-      "category": "status",
+      "category": "status-vs-policy",
       "context": "A fictional grant fund reviews every application separately.",
       "saved": "When are grant decisions normally announced?",
       "answer": "Decisions are normally announced in June.",
@@ -1005,7 +1005,7 @@
     {
       "id": "ctx-hold-44",
       "split": "held-out",
-      "category": "status",
+      "category": "status-vs-policy",
       "context": "Dịch vụ sửa nhạc cụ giả lập xử lý từng nhạc cụ theo một phiếu riêng.",
       "saved": "Mất bao lâu để nhận báo giá sửa đàn?",
       "answer": "Báo giá thường có trong hai ngày làm việc.",

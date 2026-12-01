@@ -14,5 +14,15 @@ const envelope: unknown = predictionPath ? JSON.parse(readFileSync(predictionPat
 const predictions = predictionPath ? readPredictions(envelope, corpus.version, digest) : [];
 const metadata = envelope && typeof envelope === "object" && !Array.isArray(envelope) ? (envelope as Record<string, unknown>).metadata : undefined;
 const declaredFake = Boolean(metadata && typeof metadata === "object" && !Array.isArray(metadata) && (metadata as Record<string, unknown>).kind === "deterministic-fake");
+const run = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata as Record<string, unknown> : undefined;
+const count = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+const collection = run?.kind === "declared-openai-direct" ? {
+  model: run.model === "gpt-4.1-nano-2025-04-14" ? run.model : "UNVERIFIED",
+  calls: count(run.calls), inputTokens: count(run.inputTokens), outputTokens: count(run.outputTokens),
+  usageIncomplete: run.usageIncomplete !== false, stopped: run.stopped !== false,
+  stopStatus: count(run.stopStatus), changedDuringRun: run.changedDuringRun !== false, dirty: run.dirty !== false,
+} : undefined;
 const provenance = !predictionPath ? "NOT_RUN" : declaredFake ? "DECLARED_SYNTHETIC_FAKE_NOT_MODEL" : "UNVERIFIED";
-console.log(JSON.stringify({ corpus: contextual ? "context" : "question-only", corpusVersion: corpus.version, corpusSha256: digest, provenance, ...score(corpus.cases, predictions) }, null, 2));
+const scored = score(corpus.cases, predictions);
+const status = collection && scored.status === "COMPLETE" && (collection.dirty || collection.changedDuringRun) ? "INVALID_RUN" : scored.status;
+console.log(JSON.stringify({ corpus: contextual ? "context" : "question-only", corpusVersion: corpus.version, corpusSha256: digest, provenance, ...(collection && { collection }), ...scored, status }, null, 2));

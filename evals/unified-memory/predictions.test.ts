@@ -37,6 +37,12 @@ it("enforces the binding at the report CLI boundary", async () => {
     const accepted = invoke();
     expect(accepted.status).toBe(0);
     expect(JSON.parse(accepted.stdout).status).toBe("INCOMPLETE");
+    writeFileSync(path, JSON.stringify({ ...bound, metadata: { kind: "declared-openai-direct", model: "gpt-4.1-nano-2025-04-14", calls: 1, stopStatus: 401, apiKey: "fixture-secret" } }));
+    const collected = invoke();
+    expect(JSON.parse(collected.stdout)).toMatchObject({ provenance: "UNVERIFIED", collection: { calls: 1, stopStatus: 401, usageIncomplete: true, changedDuringRun: true } });
+    expect(collected.stdout).not.toContain("fixture-secret");
+    writeFileSync(path, JSON.stringify({ ...bound, predictions: corpus.cases.map(row => ({ id: row.id, result: "none" })), metadata: { kind: "declared-openai-direct", changedDuringRun: true, dirty: false } }));
+    expect(JSON.parse(invoke().stdout).status).toBe("INVALID_RUN");
     writeFileSync(path, JSON.stringify({ ...bound, corpusSha256: "0".repeat(64) }));
     const rejected = invoke();
     expect(rejected.status).not.toBe(0);

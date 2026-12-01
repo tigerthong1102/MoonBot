@@ -49,7 +49,7 @@ requests at twice the case count, refuses redirects, and stops further requests
 on HTTP, network or malformed-response errors. It reads `OPENAI_API_KEY` from the process;
 never put a credential in the output file or repository. Predictions, token
 counts and model identity are self-declared collection records, not independent
-attestation. Incomplete and error-heavy runs are not accuracy measurements.
+attestation. The report displays a bounded, unverified collection summary, including stop status, incomplete token accounting and code changes during collection; it never echoes arbitrary metadata. Incomplete and error-heavy runs are not accuracy measurements.
 The corpus remains public and unvalidated, so this is not blind or production
 acceptance evidence.
 

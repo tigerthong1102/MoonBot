@@ -260,7 +260,7 @@ it("resolves an approved alias through the API without invoking the provider", a
     const enabled = await granted.json() as AiTwinView;
     const phoneLookup = await fetch(url + AI_TWIN_LOOKUP_PATH, { method: "POST", headers: { ...phone, "content-type": "application/json" },
       body: JSON.stringify({ id: enabled.twin!.id, revision: enabled.twin!.revision, question: "Bao giờ được hoàn tiền?" }) });
-    const phoneResult = await phoneLookup.json();
+    const phoneResult = await phoneLookup.json() as { lesson: { answer: string } };
     expect(phoneResult.lesson.answer).toBe("Đáp án giả lập");
     expect(phoneResult.lesson).not.toHaveProperty("aliases");
     const revoke = await fetch(url + AI_TWIN_PHONE_PATH, { method: "PATCH", headers: { ...owner, "content-type": "application/json" },

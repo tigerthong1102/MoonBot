@@ -58,16 +58,18 @@ it("fails closed for invalid destinations and checks authority before egress", a
 
 it("rejects a changed model and invalid or oversized responses", async () => {
   let requests = 0;
+  const onUsage = vi.fn();
   const origin = await serve((_req, res) => {
     requests++;
     res.setHeader("content-type", "application/json");
-    res.end(requests === 1 ? JSON.stringify({ choices: [{ message: { content: "text", tool_calls: [{}] } }] }) : "x".repeat(100_001));
+    res.end(requests === 1 ? JSON.stringify({ choices: [{ message: { content: "text", tool_calls: [{}] } }], usage: { prompt_tokens: 3, completion_tokens: 2 } }) : "x".repeat(100_001));
   });
   const make = () => prepareVerifiedOpenAITransport({ url: origin + "/v1", key: "fixture", model: "model" })!;
   await expect(make().generateText("source", { model: "other", beforeRequest() {} })).rejects.toThrow("model changed");
   expect(requests).toBe(0);
-  await expect(make().generateText("source", { beforeRequest() {} })).rejects.toThrow("Invalid verified provider response");
-  await expect(make().generateText("source", { beforeRequest() {} })).rejects.toThrow("too large");
+  await expect(make().generateText("source", { beforeRequest() {}, onUsage })).rejects.toThrow("Invalid verified provider response");
+  await expect(make().generateText("source", { beforeRequest() {}, onUsage })).rejects.toThrow("too large");
+  expect(onUsage.mock.calls).toEqual([[{ model: "model", input: 3, output: 2 }], [{ model: "model" }]]);
   expect(requests).toBe(2);
 });
 

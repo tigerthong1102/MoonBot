@@ -36,29 +36,35 @@ export function prepareVerifiedOpenAITransport(input: { url: string; key: string
         await response.body?.cancel();
         throw new Error("Verified provider request failed");
       }
-      const reader = response.body.getReader();
-      let size = 0;
-      const chunks: Uint8Array[] = [];
+      let recorded = false;
       try {
-        while (true) {
-          const part = await reader.read();
-          if (part.done) break;
-          size += part.value.length;
-          if (size > 100_000) throw new Error("Verified provider response too large");
-          chunks.push(part.value);
+        const reader = response.body.getReader();
+        let size = 0;
+        const chunks: Uint8Array[] = [];
+        try {
+          while (true) {
+            const part = await reader.read();
+            if (part.done) break;
+            size += part.value.length;
+            if (size > 100_000) throw new Error("Verified provider response too large");
+            chunks.push(part.value);
+          }
+        } finally { await reader.cancel().catch(() => {}); }
+        signal.throwIfAborted();
+        let value: unknown;
+        try { value = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+        catch { throw new Error("Invalid verified provider response"); }
+        const parsed = answer.safeParse(value);
+        const usage = parsed.success ? parsed.data.usage : undefined;
+        recorded = true;
+        options.onUsage?.({ model, ...(usage && { input: usage.prompt_tokens, output: usage.completion_tokens }) });
+        if (!parsed.success || parsed.data.choices[0]!.message.tool_calls || parsed.data.choices[0]!.message.function_call) {
+          throw new Error("Invalid verified provider response");
         }
-      } finally { await reader.cancel().catch(() => {}); }
-      signal.throwIfAborted();
-      let value: unknown;
-      try { value = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
-      catch { throw new Error("Invalid verified provider response"); }
-      const parsed = answer.safeParse(value);
-      if (!parsed.success || parsed.data.choices[0]!.message.tool_calls || parsed.data.choices[0]!.message.function_call) {
-        throw new Error("Invalid verified provider response");
+        return parsed.data.choices[0]!.message.content;
+      } finally {
+        if (!recorded) options.onUsage?.({ model });
       }
-      const usage = parsed.data.usage;
-      options.onUsage?.({ model, ...(usage && { input: usage.prompt_tokens, output: usage.completion_tokens }) });
-      return parsed.data.choices[0]!.message.content;
     },
   };
 }

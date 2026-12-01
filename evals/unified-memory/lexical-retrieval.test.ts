@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { lexicalCandidates } from "./lexical-retrieval.ts";
-import { shortlistCases } from "./lexical-cases.ts";
+import { padCases, shortlistCases } from "./lexical-cases.ts";
 
 it("ranks permitted candidates locally without reading or returning answers", () => {
   const items = [
@@ -33,4 +33,14 @@ it("retains ambiguous cases intact for the real recall guard", () => {
   ];
   const cases = [{ id: "fixture", query: "hóa đơn", candidates, expected: null }];
   expect(shortlistCases(cases, 5)[0]!.candidates).toEqual(candidates);
+});
+
+it("never promotes a private fixture question into an approved distractor", () => {
+  const cases = [
+    { id: "first", query: "one", expected: null, candidates: [{ id: "hidden", question: "Private fixture?", answer: "x", allowProvider: false }] },
+    { id: "second", query: "two", expected: null, candidates: [{ id: "public", question: "Public fixture?", answer: "y", allowProvider: true }] },
+  ];
+  const padded = padCases(cases);
+  expect(padded[0]!.candidates).toContainEqual(cases[0]!.candidates[0]);
+  expect(padded[1]!.candidates.some(candidate => candidate.question === "Private fixture?")).toBe(false);
 });

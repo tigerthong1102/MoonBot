@@ -43,7 +43,7 @@ const predictions = await evaluateMulti(input, async (prompt, signal) => {
     }
     return result;
   }
-  finally { elapsed.push(performance.now() - started); }
+  finally { if (current.stats().calls > before.calls) elapsed.push(performance.now() - started); }
 });
 const durationMs = performance.now() - start;
 const changedDuringRun = commit !== git(["rev-parse", "HEAD"]) || Boolean(git(["status", "--porcelain"]));

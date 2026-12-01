@@ -8,13 +8,13 @@ import { evaluateRecall, openAiWriter } from "./openai-recall.ts";
 import { corpusSha256 } from "./predictions.ts";
 import type { MemoryCase } from "./score.ts";
 
-if (process.argv.length !== 3 || !["--context", "--question-only"].includes(process.argv[2]!)) throw new Error("choose --context or --question-only");
+if (process.argv.length !== 3 || !["--context", "--question-only", "--accounting"].includes(process.argv[2]!)) throw new Error("choose --context, --question-only or --accounting");
 const key = process.env.OPENAI_API_KEY;
 if (!key) throw new Error("OPENAI_API_KEY is required");
-const contextual = process.argv[2] === "--context", model = "gpt-6-luna";
-const bytes = readFileSync(new URL(contextual ? "./context-cases.json" : "./cases.json", import.meta.url));
+const contextual = process.argv[2] === "--context", accounting = process.argv[2] === "--accounting", model = "gpt-6-luna";
+const bytes = readFileSync(new URL(contextual ? "./context-cases.json" : accounting ? "./accounting-cases.json" : "./cases.json", import.meta.url));
 const corpus = JSON.parse(bytes.toString("utf8")) as { version: number; cases: MemoryCase[] };
-if (corpus.cases.length !== (contextual ? 260 : 96)) throw new Error("unexpected corpus size");
+if (corpus.cases.length !== (contextual ? 260 : accounting ? 40 : 96)) throw new Error("unexpected corpus size");
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeRoot = resolve(process.env.OMB_EVAL_RUNTIME_ROOT ?? root);
 const gitEnv: NodeJS.ProcessEnv = { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, WINDIR: process.env.WINDIR, TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: devNull, GIT_TERMINAL_PROMPT: "0" };

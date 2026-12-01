@@ -61,3 +61,15 @@ commits and hashes separately and marks changes observed during the run.
 node --experimental-strip-types evals/unified-memory/openai-recall-run.ts --question-only > /tmp/twin-openai-eval.json
 node --experimental-strip-types evals/unified-memory/report.ts /tmp/twin-openai-eval.json
 ```
+
+`accounting-cases.json` contains 40 public, synthetic Vietnamese accounting
+question pairs: 20 proposed matches and 20 non-matches across periods, tax
+rates, amounts, entities, document state and other boundaries. Labels express
+whether the two questions request the same information; the cases do not state
+or validate tax law. The pairs are preliminary, overlap in topic and have not
+been independently reviewed or held out. Report this set separately:
+
+```sh
+node --experimental-strip-types evals/unified-memory/openai-recall-run.ts --accounting > /tmp/twin-accounting-eval.json
+node --experimental-strip-types evals/unified-memory/report.ts --accounting /tmp/twin-accounting-eval.json
+```

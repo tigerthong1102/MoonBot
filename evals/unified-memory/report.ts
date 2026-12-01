@@ -4,9 +4,10 @@ import { score, type MemoryCase } from "./score.ts";
 
 const args = process.argv.slice(2);
 const contextual = args[0] === "--context";
-if (contextual) args.shift();
+const accounting = args[0] === "--accounting";
+if (contextual || accounting) args.shift();
 if (args.length > 1) throw new Error("expected at most one prediction file");
-const bytes = readFileSync(new URL(contextual ? "./context-cases.json" : "./cases.json", import.meta.url));
+const bytes = readFileSync(new URL(contextual ? "./context-cases.json" : accounting ? "./accounting-cases.json" : "./cases.json", import.meta.url));
 const corpus = JSON.parse(bytes.toString("utf8")) as { version: number; cases: MemoryCase[] };
 const digest = corpusSha256(bytes);
 const predictionPath = args[0];
@@ -27,4 +28,4 @@ const collection = run?.kind === "declared-openai-direct" ? {
 const provenance = !predictionPath ? "NOT_RUN" : declaredFake ? "DECLARED_SYNTHETIC_FAKE_NOT_MODEL" : "UNVERIFIED";
 const scored = score(corpus.cases, predictions);
 const status = collection && scored.status === "COMPLETE" && (collection.dirty || collection.changedDuringRun) ? "INVALID_RUN" : scored.status;
-console.log(JSON.stringify({ corpus: contextual ? "context" : "question-only", corpusVersion: corpus.version, corpusSha256: digest, provenance, ...(collection && { collection }), ...scored, status }, null, 2));
+console.log(JSON.stringify({ corpus: contextual ? "context" : accounting ? "accounting" : "question-only", corpusVersion: corpus.version, corpusSha256: digest, provenance, ...(collection && { collection }), ...scored, status }, null, 2));

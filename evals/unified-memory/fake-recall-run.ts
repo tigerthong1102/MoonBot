@@ -16,7 +16,7 @@ const bytes = readFileSync(new URL(contextual ? "./context-cases.json" : "./case
 const corpus = JSON.parse(bytes.toString("utf8")) as { version: number; cases: MemoryCase[] };
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const gitEnv: NodeJS.ProcessEnv = { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, WINDIR: process.env.WINDIR, TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: devNull, GIT_TERMINAL_PROMPT: "0" };
-const git = (args: string[]) => execFileSync("git", ["-c", "core.fsmonitor=false", "-C", root, ...args], { encoding: "utf8", env: gitEnv });
+const git = (args: string[]) => execFileSync("git", ["-c", "core.fsmonitor=false", "-c", `safe.directory=${root}`, "-C", root, ...args], { encoding: "utf8", env: gitEnv });
 const commit = git(["rev-parse", "HEAD"]).trim();
 const previewSha256 = corpusSha256(readFileSync(new URL("../../server/ai-twin-preview.ts", import.meta.url)));
 const redactorSha256 = corpusSha256(readFileSync(new URL("../../shared/redact.ts", import.meta.url)));

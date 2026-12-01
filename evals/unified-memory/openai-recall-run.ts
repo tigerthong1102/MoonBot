@@ -19,7 +19,7 @@ if (corpus.cases.length !== (contextual ? 260 : accounting ? 40 : 96)) throw new
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeRoot = resolve(process.env.OMB_EVAL_RUNTIME_ROOT ?? root);
 const gitEnv: NodeJS.ProcessEnv = { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, WINDIR: process.env.WINDIR, TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: devNull, GIT_TERMINAL_PROMPT: "0" };
-const git = (directory: string, args: string[]) => execFileSync("git", ["-c", "core.fsmonitor=false", "-C", directory, ...args], { encoding: "utf8", env: gitEnv });
+const git = (directory: string, args: string[]) => execFileSync("git", ["-c", "core.fsmonitor=false", "-c", `safe.directory=${directory}`, "-C", directory, ...args], { encoding: "utf8", env: gitEnv });
 const commonDir = (directory: string) => realpathSync(resolve(directory, git(directory, ["rev-parse", "--git-common-dir"]).trim()));
 if (commonDir(root) !== commonDir(runtimeRoot)) throw new Error("runtime checkout must belong to this repository");
 const commit = git(runtimeRoot, ["rev-parse", "HEAD"]).trim(), adapterCommit = git(root, ["rev-parse", "HEAD"]).trim();

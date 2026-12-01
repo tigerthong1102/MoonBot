@@ -32,7 +32,7 @@ it("runs the CLI with a declared fake and labels the score provenance", async ()
   const invalid = spawnSync(process.execPath, ["--experimental-strip-types", runner, "--context"], { encoding: "utf8" });
   expect(invalid.status).not.toBe(0);
   const run = spawnSync(process.execPath, ["--experimental-strip-types", runner, "--context", "--fake=none"], { encoding: "utf8" });
-  expect(run.status).toBe(0);
+  expect(run.status, run.stderr).toBe(0);
   const result = JSON.parse(run.stdout);
   expect(result.metadata).toMatchObject({ kind: "deterministic-fake", model: "none", network: "not-sandboxed", cost: 0 });
   expect(result.predictions).toHaveLength(260);
@@ -41,7 +41,7 @@ it("runs the CLI with a declared fake and labels the score provenance", async ()
     const file = join(dir, "fake.json");
     writeFileSync(file, run.stdout);
     const scored = spawnSync(process.execPath, ["--experimental-strip-types", report, "--context", file], { encoding: "utf8" });
-    expect(scored.status).toBe(0);
+    expect(scored.status, scored.stderr).toBe(0);
     expect(JSON.parse(scored.stdout)).toMatchObject({ provenance: "DECLARED_SYNTHETIC_FAKE_NOT_MODEL", status: "COMPLETE" });
   } finally {
     rmSync(dir, { recursive: true, force: true });

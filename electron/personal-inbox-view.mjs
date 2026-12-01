@@ -387,7 +387,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       if (revoked) {
         const refreshed = await ctx.inbox("me");
         if (refreshed.id !== me.id) throw Error("generated_reply_unavailable");
-        if (!refreshed.generatedAnswer && !refreshed.generatedManageOnly) return {available:true,manageOnly:true,owner:me.id,remote:null};
+        if (!refreshed.generatedAnswer && !refreshed.generatedManageOnly) return {available:false};
       }
       return readGeneratedStatus();
     });

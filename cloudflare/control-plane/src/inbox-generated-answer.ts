@@ -2,7 +2,6 @@ import {
   dbNow as now,
   pairing,
   budget,
-  live,
   visibleAuthority,
   cleanupGrants,
   currentLease,
@@ -274,7 +273,7 @@ export async function inboxGeneratedAnswer(
         .prepare(
           `DELETE FROM inbox_generated_rooms WHERE room IN(
         SELECT substr(p.value,1,36) FROM json_each((SELECT rooms FROM inbox_generated_grants WHERE ${reviewable} AND review=?5)) p)
-        AND NOT EXISTS(SELECT 1 FROM inbox_generated_grants g ${pairing} WHERE g.id=inbox_generated_rooms.grant_id AND ${live})`,
+        AND NOT EXISTS(SELECT 1 FROM inbox_generated_grants g ${pairing} WHERE g.id=inbox_generated_rooms.grant_id AND ${visibleAuthority})`,
         )
         .bind(...args, a.review),
       db

@@ -77,10 +77,16 @@ module.exports = async function verifyGenerated({ d, b, mobile, cfg, until, dela
       const me = await js(mobile,'(async()=>(await(await fetch("/api/me")).json()))()');
       assert.equal(me.generatedManageOnly,true);
       assert.equal(me.generatedAnswer,undefined);
+      const grant = await js(mobile,'(async()=>(await(await fetch("/api/twin-generated")).json()).grant)()');
+      account.webRequest.onBeforeRequest(null);
+      const stopped = await js(d, 'window.ogb.personalInbox.stopGenerated('+JSON.stringify({owner:me.id,id:grant.id})+')');
+      assert.deepEqual(stopped,{available:false});
     }
     await js(mobile,'document.querySelector("#twin-generated summary").click()');
-    await until(mobile,'document.querySelectorAll("#generated-terms button").length===1');
-    if (cfg.ongoing && !cfg.rollback && !cfg.renewalCycle) {
+    if (!cfg.rollback) await until(mobile,'document.querySelectorAll("#generated-terms button").length===1');
+    if (cfg.rollback) {
+      await until(mobile,'(async()=>!(await(await fetch("/api/twin-generated")).json()).grant)()');
+    } else if (cfg.ongoing && !cfg.renewalCycle) {
       d.once("close", event => event.preventDefault());
       d.close();
       assert(!d.isDestroyed());

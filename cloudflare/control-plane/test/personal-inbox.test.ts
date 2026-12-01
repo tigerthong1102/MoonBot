@@ -1907,6 +1907,30 @@ function renewalBody(r: Awaited<ReturnType<typeof beginLease>>) {
   return { action: "renew", nonce: r.nonce, expires: r.expires, signature: r.signature };
 }
 
+it.each(["named", "broad"])("keeps a named room bound across an ongoing lease gap against a %s competing grant", async kind => {
+  const f = await generatedFixture(true, false, undefined, 4);
+  await f.db.prepare("UPDATE inbox_members SET admin=1 WHERE room=? AND person=?").bind(f.room, f.peer.id).run();
+  const viewer = await login("third@example.test");
+  expect((await call("rooms/" + f.room + "/invite", f.desktop.cookie, { email: viewer.email })).ok).toBe(true);
+  expect((await call("rooms/" + f.room + "/accept", viewer.cookie, {})).ok).toBe(true);
+  expect((await f.approve()).ok).toBe(true);
+  expect(await generatedNotice(f, f.room, viewer)).toBeTruthy();
+  await f.db.prepare("UPDATE inbox_generated_leases SET lease_expires=0 WHERE id=?").bind(f.id).run();
+  const seat = await f.db.prepare("SELECT stamp FROM inbox_exact_seats WHERE room=? AND person=?")
+    .bind(f.room, f.peer.id).first<string>("stamp");
+  const competing = await competingScope(f, kind === "named" ? [f.room + "." + seat] : ["all-managed-groups"], kind === "broad");
+  await f.db.prepare("UPDATE inbox_generated_grants SET expires=? WHERE id=?").bind(Date.now() + 400000, competing.id).run();
+  if (kind === "named") {
+    const review = await (await f.api(competing.other.cookie, { owner: f.peer.id, id: competing.id, action: "inspect" })).json<{ review: string }>();
+    expect((await f.api(competing.other.cookie, { owner: f.peer.id, id: competing.id, action: "approve", review: review.review, purpose: "generated-inbox-answer-v1" })).status).toBe(409);
+  }
+  expect(await generatedNotice(f, f.room, viewer)).toBeUndefined();
+  expect(await f.db.prepare("SELECT grant_id FROM inbox_generated_rooms WHERE room=?").bind(f.room).first("grant_id")).toBe(f.id);
+  expect((await f.api(f.desktop.cookie, renewalBody(await beginLease(f)))).ok).toBe(true);
+  expect(await generatedNotice(f, f.room, viewer)).toBeTruthy();
+  expect(await f.db.prepare("SELECT grant_id FROM inbox_generated_rooms WHERE room=?").bind(f.room).first("grant_id")).toBe(f.id);
+});
+
 it("requires fresh consent and key possession for each renewable lease, leaving old pairing permissions expired", async () => {
   const f = await generatedFixture(false, false, ["all-direct"], 4);
   expect((await f.approve("generated-current-and-future-inbox-v2")).status).toBe(409);

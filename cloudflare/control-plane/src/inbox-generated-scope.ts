@@ -1,4 +1,4 @@
-import { pairing, live, budget } from "./inbox-generated-authority";
+import { pairing, live, visibleAuthority, budget } from "./inbox-generated-authority";
 export const session = `g.owner=?1 AND g.id=?2 AND k.origin=?3 AND k.desktop_session=?4 AND ${live}`;
 export const manages = `((r.kind='group' AND (r.owner=m.person OR m.admin=1)) OR
  (r.kind='direct' AND (SELECT count(*) FROM inbox_members peers WHERE peers.room=r.id AND peers.state='active')=2))`;
@@ -36,7 +36,7 @@ export async function noticeForViewer(db: D1Database, room: string, viewer: stri
   const candidate = `SELECT g.id FROM candidates c JOIN inbox_generated_grants g ON g.id=c.id
     WHERE (SELECT count(*) FROM candidates)=1 AND ${authorizedViewer}
     AND NOT EXISTS(SELECT 1 FROM inbox_generated_rooms old JOIN inbox_generated_grants g ON g.id=old.grant_id ${pairing}
-      WHERE old.room=?1 AND ${live})`;
+      WHERE old.room=?1 AND ${visibleAuthority})`;
   const current = await db
     .prepare(
       `WITH candidates AS (${candidates}) ${existing} UNION ALL
@@ -49,7 +49,7 @@ export async function noticeForViewer(db: D1Database, room: string, viewer: stri
     db
       .prepare(
         `DELETE FROM inbox_generated_rooms WHERE room=? AND EXISTS
-      (SELECT 1 FROM inbox_generated_grants g ${pairing} WHERE g.id=inbox_generated_rooms.grant_id AND NOT ${live})`,
+      (SELECT 1 FROM inbox_generated_grants g ${pairing} WHERE g.id=inbox_generated_rooms.grant_id AND NOT ${visibleAuthority})`,
       )
       .bind(room),
     db

@@ -37,6 +37,8 @@ Output groups by split and category and records positive and negative denominato
 
 This scaffold does not evaluate security, source authorization, cross-tenant leakage, consent, automatic learning, cost ceilings, realistic multi-candidate retrieval, prompt injection resistance, memory lifecycle, UI or production availability. The separate AgenticOS lifecycle suite remains at `evals/ai-twin/agenticos-memory.test.ts`. Those properties require separate isolated, end-to-end tests and should not be inferred from this corpus or its scorer.
 
+The deterministic multi-candidate guard tests check that an unapproved question is not sent, invalid indexes and abstentions return no match, and a negative verification blocks reuse. They do not measure semantic selection quality or prove general prompt-injection resistance.
+
 In the current product, semantic recall compares the query to saved **questions**; it does not send the saved answer or fixture context to its matching prompt. `match` means the saved answer supplies sufficient evidence to formulate an answer to the query; it does not mean the answer can always be copied verbatim. Cases in the `answer-dependent` category need the saved answer, including when a query reverses polarity or narrows a broader answer; score them separately, since question-only matching cannot establish answer sufficiency. The contextual answers here justify the labels for reviewers; an adapter must not silently inject these answers into that prompt and claim to evaluate the same implementation.
 
 `openai-recall-run.ts` is a separately invoked, cost-incurring experiment against

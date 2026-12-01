@@ -29,4 +29,5 @@ it("stops further requests after an account or quota refusal", async () => {
   await expect(writer.generateText("synthetic", new AbortController().signal)).rejects.toThrow("limit reached");
   expect(send).toHaveBeenCalledOnce();
   expect(writer.stats().stopStatus).toBe(429);
+  expect(writer.stats().usageIncomplete).toBe(true);
 });

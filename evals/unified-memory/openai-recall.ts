@@ -33,7 +33,7 @@ export function openAiWriter(key: string, model: string, maximumCalls: number, s
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
         body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], stream: false, max_completion_tokens: 16 }),
       }); } catch { stopped = true; usageIncomplete = true; throw new Error("provider request failed"); }
-      if (!response.ok) { stopped = true; stopStatus = response.status; await response.body?.cancel(); throw new Error(`provider HTTP ${response.status}`); }
+      if (!response.ok) { stopped = true; stopStatus = response.status; usageIncomplete = true; await response.body?.cancel(); throw new Error(`provider HTTP ${response.status}`); }
       let raw: unknown;
       try { raw = await response.json(); } catch { stopped = true; usageIncomplete = true; throw new Error("invalid provider response"); }
       if (!raw || typeof raw !== "object") { stopped = true; usageIncomplete = true; throw new Error("invalid provider response"); }

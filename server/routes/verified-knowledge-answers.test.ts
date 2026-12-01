@@ -74,6 +74,18 @@ it("binds a one-use approval to the reviewed request and destination", async () 
   expect(f.generate).toHaveBeenCalledTimes(1);
 });
 
+it("consumes a consent atomically when two requests race", async () => {
+  const f = fixture(), started = deferred<void>(), finish = deferred<void>();
+  f.generate.mockImplementationOnce(async (_prompt, options) => { options?.started?.(); started.resolve(); await finish.promise; return result; });
+  const { consent } = (await f.prepare().done).answer as { consent: string };
+  const first = f.invoke(f.path, { ...f.body, consent });
+  await started.promise;
+  expect((await f.invoke(f.path, { ...f.body, consent }).done).status).toBe(409);
+  finish.resolve();
+  expect((await first.done).status).toBe(200);
+  expect(f.generate).toHaveBeenCalledTimes(1);
+});
+
 it("rejects expired approvals and provider changes before any dispatch", async () => {
   const f = fixture(), now = Date.now();
   const expired = (await f.prepare().done).answer as { consent: string };

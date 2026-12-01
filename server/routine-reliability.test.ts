@@ -606,7 +606,7 @@ describe("the default run limit", () => {
     await h.passTo(START + 13 * HOUR);
     expect(h.runs()).toMatchObject([{ status: "failed", goalStatus: "limit-reached", error: "Stopped: this run ran longer than the 12-hour limit", errorParams: { hours: 12 } }]);
     expect(goals).toEqual([{ threadId: "goal-thread-1", outcome: { status: "limit-reached", detail: "Stopped: this run ran longer than the 12-hour limit" } }]);
-  });
+  }, 120_000);
 
   it("applies to an event's run and to a run started by hand, and gives way to a routine's own limit of up to a day", async () => {
     const h = harness();

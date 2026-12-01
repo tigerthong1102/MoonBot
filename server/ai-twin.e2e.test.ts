@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -301,8 +301,12 @@ it("does not invoke semantic recall when visible lessons contain ambiguous dupli
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ lesson: null });
     state.twin.lessons[2].question = "Chính sách khác?";
-    state.twin.lessons[2].aliases = ["Chính sách hoàn tiền là gì?"];
     writeFileSync(file, JSON.stringify(state));
+    const conflicting = state.twin.lessons[2];
+    const fingerprint = createHash("sha256").update(JSON.stringify([conflicting.id, conflicting.question, conflicting.answer,
+      conflicting.origin ?? null, conflicting.allowProvider ?? false, conflicting.updatedAt])).digest("hex");
+    writeFileSync(join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "aliases.json"), JSON.stringify({ workspace: state.workspace,
+      twinId: state.twin.id, revision: state.twin.revision, entries: [{ lessonId: conflicting.id, fingerprint, aliases: ["Chính sách hoàn tiền là gì?"] }] }), { mode: 0o600 });
     const aliasConflict = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền là gì?", useProvider: true, key: view.preview!.key });
     expect(aliasConflict.status).toBe(200);
     expect(await aliasConflict.json()).toEqual({ lesson: null });

@@ -1,12 +1,12 @@
 import type { CheckTwinSources, TwinExampleSource } from "./ai-twin-lesson-sources.ts";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { AI_TWIN_NAME_MAX, AI_TWIN_STYLE_MAX, type AiTwinControls, type AiTwinLesson, type AiTwinProfile, type AiTwinView } from "../shared/ai-twin.ts";
 import { OWNER_STYLE_TRAITS, type ApprovedOwnerStyle } from "../shared/zalo-owner-style.ts";
 import { writeFileAtomic } from "./atomic.ts";
-import { MAX_TWIN_LESSONS, storedTwinLesson, twinLessonAliases, twinLessonFields, twinLessonKey, twinLessonKeys, twinLessonLookupFields } from "./ai-twin-lessons.ts";
+import { MAX_TWIN_LESSONS, persistedTwinLesson, storedTwinLesson, twinLessonAliases, twinLessonFields, twinLessonKey, twinLessonKeys, twinLessonLookupFields } from "./ai-twin-lessons.ts";
 import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
 
 export const AI_TWIN_PRIVATE_DIR = "ai-twin";
@@ -63,7 +63,14 @@ const storedState = z.strictObject({
   creationEpoch: epoch,
   twin: storedTwin.nullable(),
 });
+const diskState = storedState.extend({ twin: storedTwin.extend({ lessons: z.array(persistedTwinLesson).max(MAX_TWIN_LESSONS).optional() }).nullable() });
+const aliasState = z.strictObject({ workspace: z.string().min(1), twinId: id.nullable(), revision: revision.nullable(),
+  entries: z.array(z.strictObject({ lessonId: id, fingerprint: z.string().regex(/^[a-f0-9]{64}$/), aliases: twinLessonAliases.unwrap() })).max(MAX_TWIN_LESSONS) });
 type StoredState = z.infer<typeof storedState>;
+
+function aliasFingerprint(lesson: z.infer<typeof persistedTwinLesson>): string {
+  return createHash("sha256").update(JSON.stringify([lesson.id, lesson.question, lesson.answer, lesson.origin ?? null, lesson.allowProvider ?? false, lesson.updatedAt])).digest("hex");
+}
 
 export class TwinConflict extends Error {}
 export class TwinLessonConflict extends Error {
@@ -78,6 +85,7 @@ export class TwinLessonConflict extends Error {
 export function createAiTwinStore(dataDir: string, workspace: string, checkSources?: CheckTwinSources, onWrite?: () => void) {
   const directory = join(dataDir, AI_TWIN_PRIVATE_DIR);
   const file = join(directory, "profile.json");
+  const aliasesFile = join(directory, "aliases.json");
 
   function directoryExists(): boolean {
     try {
@@ -92,17 +100,16 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
 
   const empty: StoredState = { schemaVersion: 1, owner: "desktop-owner", workspace, creationEpoch: "initial", twin: null };
 
-  function read(): StoredState {
-    if (!directoryExists()) return empty;
+  function readOwned(path: string): string | undefined {
     let fd: number;
     let original;
     try {
-      original = lstatSync(file);
+      original = lstatSync(path);
       if (!original.isFile()) throw new Error("Invalid Twin file");
       const noFollow = process.platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK;
-      fd = openSync(file, constants.O_RDONLY | noFollow);
+      fd = openSync(path, constants.O_RDONLY | noFollow);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return empty;
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
       throw error;
     }
     try {
@@ -112,15 +119,35 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       }
       const uid = process.getuid?.();
       if (uid !== undefined && (stat.uid !== uid || (stat.mode & 0o077) !== 0)) throw new Error("Invalid Twin file permissions");
-      const state = storedState.parse(JSON.parse(readFileSync(fd, "utf8")));
-      if (state.workspace !== workspace) throw new Error("Twin belongs to another workspace");
-      if (state.schemaVersion === 1) {
-        for (const lesson of state.twin?.lessons ?? []) delete lesson.origin;
-      }
-      return state;
+      return readFileSync(fd, "utf8");
     } finally {
       closeSync(fd);
     }
+  }
+
+  function read(): StoredState {
+    if (!directoryExists()) return empty;
+    const content = readOwned(file);
+    if (content === undefined) return empty;
+    const state: StoredState = diskState.parse(JSON.parse(content));
+    if (state.workspace !== workspace) throw new Error("Twin belongs to another workspace");
+    if (state.schemaVersion === 1) {
+      for (const lesson of state.twin?.lessons ?? []) delete lesson.origin;
+    }
+    const savedAliases = state.twin ? readOwned(aliasesFile) : undefined;
+    if (savedAliases !== undefined && state.twin) {
+      const sidecar = aliasState.parse(JSON.parse(savedAliases));
+      if (sidecar.workspace !== workspace) throw new Error("Twin alias owner changed");
+      if (sidecar.twinId === state.twin.id && sidecar.revision === state.twin.revision) {
+        const entries = new Map(sidecar.entries.map(entry => [entry.lessonId, entry]));
+        if (entries.size !== sidecar.entries.length) throw new Error("Duplicate Twin alias entries");
+        for (const lesson of state.twin.lessons ?? []) {
+          const entry = entries.get(lesson.id);
+          if (entry && entry.fingerprint === aliasFingerprint(lesson)) lesson.aliases = entry.aliases;
+        }
+      }
+    }
+    return state;
   }
 
   function view(state: StoredState): AiTwinView {
@@ -147,8 +174,18 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
 
   function save(state: StoredState): AiTwinView {
     if (!directoryExists()) mkdirSync(directory, { mode: 0o700 });
-    const content = JSON.stringify({ ...state, schemaVersion: 2 });
+    const lessons = state.twin?.lessons?.map(lesson => {
+      const persisted = { ...lesson };
+      delete persisted.aliases;
+      return persisted;
+    });
+    const content = JSON.stringify({ ...state, twin: state.twin && { ...state.twin, ...(lessons ? { lessons } : {}) }, schemaVersion: 2 });
     if (Buffer.byteLength(content) > MAX_FILE_BYTES) throw new TwinLessonConflict("twin_lessons_full");
+    const entries = (state.twin?.lessons ?? []).flatMap(lesson => lesson.aliases?.length ? [{ lessonId: lesson.id, fingerprint: aliasFingerprint(lesson), aliases: lesson.aliases }] : []);
+    const aliases = JSON.stringify({ workspace, twinId: state.twin?.id ?? null, revision: state.twin?.revision ?? null, entries });
+    if (Buffer.byteLength(aliases) > MAX_FILE_BYTES) throw new TwinLessonConflict("twin_lessons_full");
+    // A mismatched revision prevents an interrupted two-file write from activating aliases.
+    if (entries.length || readOwned(aliasesFile) !== undefined) writeFileAtomic(aliasesFile, aliases, { mode: 0o600 });
     writeFileAtomic(file, content, { mode: 0o600 });
     onWrite?.();
     return view(state);

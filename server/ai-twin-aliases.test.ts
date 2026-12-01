@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { createAiTwinStore, saveTwinLessonInput } from "./ai-twin.ts";
+import { AI_TWIN_PRIVATE_DIR, createAiTwinStore, saveTwinLessonInput } from "./ai-twin.ts";
 
 it("saves explicitly supplied aliases, resolves them locally and revokes delegated grants on editing", () => {
   const directory = mkdtempSync(join(tmpdir(), "omb-twin-alias-"));
@@ -67,5 +67,43 @@ it("removes alias access when its source is revoked and abstains if the source r
     view = store.saveLesson({ ...version(), question: "Câu khác?", aliases: ["Câu thay thế?"], answer: "Đáp án mới", saveAsLesson: true });
     live = true;
     expect(store.lookupLesson({ ...version(), question: "Câu thay thế?" })).toBeNull();
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it("keeps the old profile format readable and ignores stale aliases after an older app edits a lesson", () => {
+  const directory = mkdtempSync(join(tmpdir(), "omb-twin-alias-legacy-"));
+  try {
+    const store = createAiTwinStore(directory, "fixture");
+    const { view } = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    const saved = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "Payment policy?", aliases: ["Payment terms?"], answer: "Two days.", saveAsLesson: true });
+    const file = join(directory, AI_TWIN_PRIVATE_DIR, "profile.json");
+    const state = JSON.parse(readFileSync(file, "utf8"));
+    expect(state.twin.lessons[0]).not.toHaveProperty("aliases");
+    expect(createAiTwinStore(directory, "fixture").get().lessons![0]!.aliases).toEqual(["Payment terms?"]);
+    const aliasFile = join(directory, AI_TWIN_PRIVATE_DIR, "aliases.json");
+    const sidecar = JSON.parse(readFileSync(aliasFile, "utf8"));
+    writeFileSync(aliasFile, JSON.stringify({ ...sidecar, revision: sidecar.revision + 1 }));
+    expect(store.get().lessons![0]!.aliases).toBeUndefined();
+    expect(store.lookupLesson({ id: saved.twin!.id, revision: saved.twin!.revision, question: "Payment policy?" })?.answer).toBe("Two days.");
+    writeFileSync(aliasFile, JSON.stringify(sidecar));
+    state.twin.lessons[0].answer = "Five days.";
+    state.twin.revision++;
+    writeFileSync(file, JSON.stringify(state));
+    const current = store.get();
+    expect(current.twin!.revision).toBe(saved.twin!.revision + 1);
+    expect(current.lessons![0]!.answer).toBe("Five days.");
+    expect(current.lessons![0]!.aliases).toBeUndefined();
+    expect(store.lookupLesson({ id: current.twin!.id, revision: current.twin!.revision, question: "Payment terms?" })).toBeNull();
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it.skipIf(process.platform === "win32")("rejects a readable-by-others alias file", () => {
+  const directory = mkdtempSync(join(tmpdir(), "omb-twin-alias-mode-"));
+  try {
+    const store = createAiTwinStore(directory, "fixture");
+    const { view } = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "Policy?", aliases: ["Which policy?"], answer: "Fixture", saveAsLesson: true });
+    chmodSync(join(directory, AI_TWIN_PRIVATE_DIR, "aliases.json"), 0o644);
+    expect(() => store.get()).toThrow("Invalid Twin file permissions");
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

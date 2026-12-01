@@ -21,6 +21,7 @@ export const storedTwinLesson = z.strictObject({
   allowProvider: z.literal(true).optional(),
   updatedAt: z.number().int().nonnegative(),
 });
+export const persistedTwinLesson = storedTwinLesson.omit({ aliases: true });
 
 export function twinLessonKey(text: string): string {
   return text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim().replace(/\s+/gu, " ");

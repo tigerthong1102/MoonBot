@@ -86,6 +86,18 @@ it("rejects expired approvals and provider changes before any dispatch", async (
   expect(f.generate).not.toHaveBeenCalled();
 });
 
+it("expires an unused prepared transport without another request", async () => {
+  vi.useFakeTimers();
+  try {
+    const f = fixture();
+    const { consent } = (await f.prepare().done).answer as { consent: string };
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    await vi.advanceTimersByTimeAsync(60_001);
+    expect((await f.invoke(f.path, { ...f.body, consent }).done).status).toBe(409);
+    expect(f.generate).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});
+
 it("rejects an approval when the conversation model changes", async () => {
   const f = fixture();
   const { consent } = (await f.prepare().done).answer as { consent: string };

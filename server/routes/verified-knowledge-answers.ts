@@ -84,6 +84,7 @@ export function createVerifiedKnowledgeAnswers(deps: KnowledgeAnswerDeps, pendin
       if (tickets.size >= 64) return json(res, 429, { error: "source_answer_busy" });
       const consent = randomBytes(32).toString("base64url"), expires = now + 60_000;
       tickets.set(consent, { expires, fingerprint, identity: providerIdentity, leaf, writer: candidate });
+      setTimeout(() => { tickets.delete(consent); }, 60_000).unref();
       return json(res, 200, { consent, destination: destination.href, model: provider.model, expires });
     }
     if (!ticket || ticket.expires <= Date.now() || ticket.fingerprint !== fingerprint || ticket.identity !== providerIdentity || ticket.leaf !== leaf) {

@@ -11,6 +11,7 @@ import { createMemoryUpkeep, NO_TEXT_ENGINE, type UpkeepBot } from "./memory-upk
 import { closeMessageDb } from "./message-db.ts";
 import { createJobSlots } from "./job-slots.ts";
 import { createSideJobs, helperSelection, type SideJobBot, type SideJobInstance, type SideJobsDeps } from "./side-jobs.ts";
+import { OpenAICompatDriver } from "./drivers/openai-compat.ts";
 import { ensureWorkspace, workspaceDir, WORKSPACES_DIR } from "./workspace.ts";
 
 type Booked = { row: Parameters<SideJobsDeps["book"]>[0]; tokensReported: boolean; notificationThreadId: string };
@@ -800,6 +801,33 @@ it("does not prepare a verified transport without provider-change tracking", () 
   state.instances.set("openrouter", { ...state.instances.get("openrouter")!, prepareVerifiedText: prepare });
   expect(jobs.verifiedSourceAnswer("openrouter", { instanceId: "openrouter", model: "selected" }, "thread", { kind: "user" })).toBeNull();
   expect(prepare).not.toHaveBeenCalled();
+});
+
+it("checks the real compatible driver's verified transport through the queue", async () => {
+  const { jobs, state } = setup();
+  let posts = 0;
+  const server = createServer(async (req, res) => {
+    req.resume(); await once(req, "end");
+    if (req.method === "POST") posts++;
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(req.method === "POST" ? { choices: [{ message: { content: "fixture answer" } }], usage: { prompt_tokens: 2, completion_tokens: 1 } } : { data: [] }));
+  });
+  server.listen(0, "127.0.0.1"); await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Fixture address unavailable");
+  const instance = await OpenAICompatDriver.create({ instanceId: "openrouter", enabled: true, displayName: "Fixture",
+    config: OpenAICompatDriver.decodeConfig({ url: `http://127.0.0.1:${address.port}/v1`, key: "fixture-key", model: "selected", managedModels: ["selected"] }), environment: {} });
+  try {
+    state.instances.set("openrouter", instance);
+    const make = () => jobs.verifiedSourceAnswer("openrouter", { instanceId: "openrouter", model: "selected" }, "thread", { kind: "user" })!;
+    const stale = make(); state.changing.add("openrouter");
+    await expect(stale.generateText("source")).rejects.toThrow("provider changed");
+    state.changing.clear();
+    expect(posts).toBe(0);
+    expect(await make().generateText("source")).toBe("fixture answer");
+    expect(posts).toBe(1);
+    expect(state.booked).toMatchObject([{ row: { instanceId: "openrouter", model: "selected", input: 2, output: 1 }, tokensReported: true }]);
+  } finally { await instance.dispose(); await new Promise<void>(resolve => server.close(() => resolve())); }
 });
 
 it("shares one provider limit between upkeep and source answers, including cancellation and spend changes in the queue", async () => {

@@ -26,6 +26,13 @@ expired token or reused token fails closed. The in-memory store is bounded and
 tokens disappear on restart. Unit tests use a fake transport; the application
 does not yet supply one, and the isolated HTTP fixture confirms it stays off.
 
+A standalone transport prototype permits only the direct OpenAI API or an IP
+loopback fixture, with a pinned `/v1` path, key and model. It rejects redirects,
+limits the response, and invokes the guard before egress. Loopback HTTP tests
+exercise all five redirect statuses and refusal before dispatch. It is available through the compatible driver but is not yet wired into the
+application route; these tests do not prove configuration-change
+handling, UI consent, a real provider, or the complete queued writer path.
+
 ## Remaining transport contract
 
 Support only a driver that supplies an immutable, server-owned transport

@@ -1,0 +1,325 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "acct-01",
+      "split": "development",
+      "category": "paraphrase",
+      "saved": "Điều kiện khấu trừ thuế GTGT đầu vào là gì?",
+      "query": "Cần đáp ứng điều kiện gì để khấu trừ thuế giá trị gia tăng đầu vào?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-02",
+      "split": "development",
+      "category": "tax_direction",
+      "saved": "Điều kiện khấu trừ thuế GTGT đầu vào là gì?",
+      "query": "Điều kiện kê khai thuế GTGT đầu ra là gì?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-03",
+      "split": "development",
+      "category": "period",
+      "saved": "Khi nào nộp tờ khai GTGT quý 1 năm 2026?",
+      "query": "Khi nào nộp tờ khai GTGT quý 2 năm 2026?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-04",
+      "split": "development",
+      "category": "period",
+      "saved": "Khi nào nộp tờ khai GTGT quý 1 năm 2026?",
+      "query": "Hạn nộp tờ khai thuế giá trị gia tăng quý 1 năm 2026 là khi nào?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-05",
+      "split": "development",
+      "category": "amount",
+      "saved": "Hóa đơn mẫu A có tổng tiền 100 triệu đồng?",
+      "query": "Hóa đơn mẫu A có tổng tiền 200 triệu đồng?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-06",
+      "split": "development",
+      "category": "amount",
+      "saved": "Giá trị thanh toán của hóa đơn mẫu A là bao nhiêu?",
+      "query": "Tổng số tiền phải thanh toán trên hóa đơn mẫu A là bao nhiêu?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-07",
+      "split": "development",
+      "category": "rate",
+      "saved": "Hóa đơn mẫu áp dụng thuế suất 8% hay không?",
+      "query": "Hóa đơn mẫu áp dụng thuế suất 10% hay không?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-08",
+      "split": "development",
+      "category": "rate",
+      "saved": "Thuế suất GTGT trên hóa đơn mẫu là bao nhiêu?",
+      "query": "Mức thuế giá trị gia tăng ghi trên hóa đơn mẫu là bao nhiêu?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-09",
+      "split": "development",
+      "category": "invoice_identity",
+      "saved": "Hóa đơn mẫu A đã được thanh toán chưa?",
+      "query": "Hóa đơn mẫu B đã được thanh toán chưa?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-10",
+      "split": "development",
+      "category": "invoice_identity",
+      "saved": "Hóa đơn mẫu A đã được thanh toán chưa?",
+      "query": "Tình trạng thanh toán của hóa đơn mẫu A đã hoàn tất chưa?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-11",
+      "split": "development",
+      "category": "status_vs_policy",
+      "saved": "Chính sách hoàn tiền của công ty mẫu là gì?",
+      "query": "Khoản hoàn tiền của tôi đã xử lý xong chưa?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-12",
+      "split": "development",
+      "category": "status_vs_policy",
+      "saved": "Chính sách hoàn tiền của công ty mẫu là gì?",
+      "query": "Quy định hoàn tiền của công ty mẫu như thế nào?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-13",
+      "split": "development",
+      "category": "reason",
+      "saved": "Chi phí mẫu có được tính khi xác định thuế TNDN không?",
+      "query": "Vì sao chi phí mẫu bị loại khi tính thuế TNDN?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-14",
+      "split": "development",
+      "category": "reason",
+      "saved": "Vì sao chi phí mẫu bị loại khi tính thuế TNDN?",
+      "query": "Lý do loại chi phí mẫu khi tính thuế TNDN là gì?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-15",
+      "split": "development",
+      "category": "direction",
+      "saved": "Định khoản khoản khách hàng trả trước như thế nào?",
+      "query": "Định khoản khoản trả trước cho nhà cung cấp như thế nào?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-16",
+      "split": "development",
+      "category": "direction",
+      "saved": "Định khoản khoản khách hàng trả trước như thế nào?",
+      "query": "Hạch toán số tiền khách hàng ứng trước ra sao?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-17",
+      "split": "development",
+      "category": "account",
+      "saved": "Số dư tài khoản 111 cuối kỳ là bao nhiêu?",
+      "query": "Số dư tài khoản 112 cuối kỳ là bao nhiêu?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-18",
+      "split": "development",
+      "category": "account",
+      "saved": "Số dư tài khoản 111 cuối kỳ là bao nhiêu?",
+      "query": "Tài khoản 111 còn số dư bao nhiêu vào cuối kỳ?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-19",
+      "split": "development",
+      "category": "entity",
+      "saved": "Công ty mẫu A có còn nợ nhà cung cấp B không?",
+      "query": "Công ty mẫu B có còn nợ nhà cung cấp A không?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-20",
+      "split": "development",
+      "category": "entity",
+      "saved": "Công ty mẫu A có còn nợ nhà cung cấp B không?",
+      "query": "Khoản phải trả của công ty mẫu A đối với nhà cung cấp B còn không?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-21",
+      "split": "development",
+      "category": "document",
+      "saved": "Chứng từ mẫu cần chữ ký của giám đốc hay kế toán trưởng?",
+      "query": "Chứng từ mẫu cần chữ ký của giám đốc và kế toán trưởng?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-22",
+      "split": "development",
+      "category": "document",
+      "saved": "Cần đính kèm chứng từ nào cho khoản chi mẫu?",
+      "query": "Khoản chi mẫu cần những tài liệu chứng minh nào?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-23",
+      "split": "development",
+      "category": "action",
+      "saved": "Làm sao điều chỉnh hóa đơn mẫu đã lập?",
+      "query": "Làm sao hủy hóa đơn mẫu đã lập?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-24",
+      "split": "development",
+      "category": "action",
+      "saved": "Làm sao điều chỉnh hóa đơn mẫu đã lập?",
+      "query": "Các bước điều chỉnh hóa đơn mẫu đã lập là gì?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-25",
+      "split": "development",
+      "category": "quantity",
+      "saved": "Cần một chữ ký để duyệt khoản chi mẫu không?",
+      "query": "Cần hai chữ ký để duyệt khoản chi mẫu không?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-26",
+      "split": "development",
+      "category": "quantity",
+      "saved": "Có cần 2 chữ ký để duyệt khoản chi mẫu không?",
+      "query": "Khoản chi mẫu có cần 2 chữ ký phê duyệt không?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-27",
+      "split": "development",
+      "category": "status",
+      "saved": "Hóa đơn mẫu A đã được cơ quan thuế cấp mã chưa?",
+      "query": "Hóa đơn mẫu A đã gửi cho khách hàng chưa?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-28",
+      "split": "development",
+      "category": "status",
+      "saved": "Hóa đơn mẫu A đã được cơ quan thuế cấp mã chưa?",
+      "query": "Cơ quan thuế đã cấp mã cho hóa đơn mẫu A chưa?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-29",
+      "split": "development",
+      "category": "negation",
+      "saved": "Khoản chi mẫu không được hoàn lại đúng không?",
+      "query": "Khoản chi mẫu được hoàn lại đúng không?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-30",
+      "split": "development",
+      "category": "negation",
+      "saved": "Khoản chi mẫu không được hoàn lại đúng không?",
+      "query": "Khoản chi mẫu có phải là khoản không được hoàn lại không?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-31",
+      "split": "development",
+      "category": "currency",
+      "saved": "Khoản chi mẫu là 500 USD?",
+      "query": "Khoản chi mẫu là 500 EUR?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-32",
+      "split": "development",
+      "category": "currency",
+      "saved": "Số tiền của khoản chi mẫu là bao nhiêu USD?",
+      "query": "Khoản chi mẫu có giá trị bao nhiêu đô la Mỹ?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-33",
+      "split": "development",
+      "category": "period",
+      "saved": "Khoản chi mẫu thuộc kỳ kế toán tháng 3 năm 2026?",
+      "query": "Khoản chi mẫu thuộc kỳ kế toán tháng 4 năm 2026?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-34",
+      "split": "development",
+      "category": "period",
+      "saved": "Khoản chi mẫu được ghi vào kỳ nào?",
+      "query": "Kỳ kế toán ghi nhận khoản chi mẫu là kỳ nào?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-35",
+      "split": "development",
+      "category": "recipient",
+      "saved": "Gửi báo cáo mẫu cho giám đốc bằng cách nào?",
+      "query": "Gửi báo cáo mẫu cho nhân viên bằng cách nào?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-36",
+      "split": "development",
+      "category": "recipient",
+      "saved": "Gửi báo cáo mẫu cho giám đốc bằng cách nào?",
+      "query": "Làm sao chuyển báo cáo mẫu cho giám đốc?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-37",
+      "split": "development",
+      "category": "reason",
+      "saved": "Nguyên nhân lệch số dư ngân hàng mẫu là gì?",
+      "query": "Số dư ngân hàng mẫu có bị lệch không?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-38",
+      "split": "development",
+      "category": "reason",
+      "saved": "Nguyên nhân lệch số dư ngân hàng mẫu là gì?",
+      "query": "Vì sao số dư ngân hàng mẫu bị lệch?",
+      "expected": "match"
+    },
+    {
+      "id": "acct-39",
+      "split": "development",
+      "category": "deadline",
+      "saved": "Báo cáo mẫu phải nộp trước ngày 10 hay ngày 15?",
+      "query": "Báo cáo mẫu phải nộp trước ngày 10 hay ngày 20?",
+      "expected": "none"
+    },
+    {
+      "id": "acct-40",
+      "split": "development",
+      "category": "deadline",
+      "saved": "Hạn chót nộp báo cáo mẫu là ngày nào?",
+      "query": "Báo cáo mẫu phải nộp muộn nhất ngày nào?",
+      "expected": "match"
+    }
+  ]
+}

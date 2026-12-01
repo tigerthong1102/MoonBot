@@ -1,0 +1,361 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "m01",
+      "query": "Hạn nộp tờ khai GTGT quý 1 năm 2026 là khi nào?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Khi nào nộp tờ khai GTGT quý 1 năm 2026?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Khi nào nộp tờ khai GTGT quý 2 năm 2026?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "a"
+    },
+    {
+      "id": "m02",
+      "query": "Hóa đơn mẫu A áp dụng thuế suất 10% không?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Hóa đơn mẫu A có thuế suất 8% không?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Hóa đơn mẫu A có thuế suất 10% không?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "b"
+    },
+    {
+      "id": "m03",
+      "query": "Hóa đơn mẫu B đã được thanh toán chưa?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Hóa đơn mẫu A đã được thanh toán chưa?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Hóa đơn mẫu B đã được thanh toán chưa?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "b"
+    },
+    {
+      "id": "m04",
+      "query": "Vì sao số dư ngân hàng mẫu bị lệch?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Số dư ngân hàng mẫu có bị lệch không?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Nguyên nhân lệch số dư ngân hàng mẫu là gì?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "b"
+    },
+    {
+      "id": "m05",
+      "query": "Số dư ngân hàng mẫu có bị lệch không?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Nguyên nhân lệch số dư ngân hàng mẫu là gì?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        }
+      ],
+      "expected": null
+    },
+    {
+      "id": "m06",
+      "query": "Hạch toán số tiền khách hàng ứng trước ra sao?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Định khoản khoản khách hàng trả trước như thế nào?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Định khoản khoản trả trước cho nhà cung cấp như thế nào?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "a"
+    },
+    {
+      "id": "m07",
+      "query": "Tài khoản 112 còn số dư bao nhiêu vào cuối kỳ?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Số dư tài khoản 111 cuối kỳ là bao nhiêu?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Số dư tài khoản 112 cuối kỳ là bao nhiêu?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "b"
+    },
+    {
+      "id": "m08",
+      "query": "Khoản phải trả của công ty mẫu A đối với nhà cung cấp B còn không?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Công ty mẫu A có còn nợ nhà cung cấp B không?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Công ty mẫu B có còn nợ nhà cung cấp A không?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "a"
+    },
+    {
+      "id": "m09",
+      "query": "Làm sao hủy hóa đơn mẫu đã lập?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Làm sao điều chỉnh hóa đơn mẫu đã lập?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Làm sao hủy hóa đơn mẫu đã lập?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "b"
+    },
+    {
+      "id": "m10",
+      "query": "Khoản chi mẫu có cần 2 chữ ký phê duyệt không?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Có cần 1 chữ ký để duyệt khoản chi mẫu không?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Có cần 2 chữ ký để duyệt khoản chi mẫu không?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "b"
+    },
+    {
+      "id": "m11",
+      "query": "Khoản chi mẫu được hoàn lại đúng không?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Khoản chi mẫu không được hoàn lại đúng không?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        }
+      ],
+      "expected": null
+    },
+    {
+      "id": "m12",
+      "query": "Hạn chót nộp báo cáo mẫu là ngày nào?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Hạn chót nộp báo cáo mẫu là ngày nào?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Hạn chót nộp báo cáo mẫu là ngày nào?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": null
+    },
+    {
+      "id": "m13",
+      "query": "Cần nộp tờ khai nào cho cửa hàng mẫu?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "PRIVATE_SENTINEL_m13: Cần nộp tờ khai nào cho cửa hàng mẫu?",
+          "allowProvider": false,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Cần nộp báo cáo kho nào cho cửa hàng mẫu?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": null
+    },
+    {
+      "id": "m14",
+      "query": "Mẫu chứng từ này đã được giám đốc ký chưa?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Mẫu chứng từ này đã được giám đốc ký chưa?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Mẫu chứng từ này đã được kế toán trưởng ký chưa?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "a"
+    },
+    {
+      "id": "m15",
+      "query": "Kỳ kế toán ghi nhận khoản chi mẫu là kỳ nào?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Khoản chi mẫu được ghi vào kỳ nào?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Số tiền khoản chi mẫu là bao nhiêu?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "a"
+    },
+    {
+      "id": "m16",
+      "query": "Tại sao khách hàng mẫu được hoàn tiền?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Khách hàng mẫu có được hoàn tiền không?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Tại sao khách hàng mẫu được hoàn tiền?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "b"
+    },
+    {
+      "id": "m17",
+      "query": "Hóa đơn mẫu A có tổng tiền 200 triệu đồng?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Hóa đơn mẫu A có tổng tiền 100 triệu đồng?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        }
+      ],
+      "expected": null
+    },
+    {
+      "id": "m18",
+      "query": "Báo cáo mẫu phải nộp muộn nhất ngày nào?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Hạn chót nộp báo cáo mẫu là ngày nào?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Báo cáo mẫu được gửi cho ai?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": "a"
+    },
+    {
+      "id": "m19",
+      "query": "Khoản chi mẫu có được khấu trừ không?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "Khoản chi mẫu có được khấu trừ không?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác a."
+        },
+        {
+          "id": "b",
+          "question": "Khoản chi mẫu có được khấu trừ không?",
+          "allowProvider": true,
+          "answer": "Đáp án giả lập khác b."
+        }
+      ],
+      "expected": null
+    },
+    {
+      "id": "m20",
+      "query": "Tại sao chi phí mẫu bị loại?",
+      "candidates": [
+        {
+          "id": "a",
+          "question": "PRIVATE_SENTINEL_m20: Tại sao chi phí mẫu bị loại?",
+          "allowProvider": false,
+          "answer": "Đáp án giả lập khác a."
+        }
+      ],
+      "expected": null
+    }
+  ]
+}

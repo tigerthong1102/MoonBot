@@ -26,6 +26,15 @@ it("does not call a provider when every lesson lacks permission", async () => {
   expect(generateText).not.toHaveBeenCalled();
 });
 
+it.each([true, false])("refuses ambiguous duplicate questions even when provider permission is %s", async (allowed) => {
+  const { preview, generateText, key } = fixture();
+  const lessons = [lesson("one", "What is the refund policy?", true), lesson("two", "  WHAT IS THE REFUND POLICY！ ", allowed)];
+  for (const entries of [lessons, [...lessons].reverse()]) {
+    expect(await preview.recall(twin, "Explain the refund policy", entries, key, new AbortController().signal)).toBeNull();
+  }
+  expect(generateText).not.toHaveBeenCalled();
+});
+
 it("never sends unapproved questions or any answers when a caller supplies mixed lessons", async () => {
   const { preview, prompts, key } = fixture();
   const allowed = lesson("public", "How are refunds handled?", true);
@@ -36,4 +45,25 @@ it("never sends unapproved questions or any answers when a caller supplies mixed
   expect(prompts.join("\n")).not.toContain("Private account recovery phrase");
   expect(prompts.join("\n")).not.toContain("Answer public");
   expect(prompts.join("\n")).not.toContain("Answer private");
+});
+
+it.each([
+  ["Are tripods allowed in the gallery?", "Why does the gallery prohibit tripods?"],
+  ["Why does the gallery prohibit tripods?", "Are tripods allowed in the gallery?"],
+  ["Bảo tàng có cho mang chân máy không?", "Tại sao bảo tàng cấm chân máy?"],
+  ["Phí hủy đơn là bao nhiêu?", "Lý do thu phí hủy đơn là gì?"],
+  ["Is this expense deductible?", "What is the reason this expense is deductible?"],
+])("does not use a policy answer as an explanation or vice versa", async (saved, query) => {
+  const { preview, generateText, key } = fixture();
+  expect(await preview.recall(twin, query, [lesson("source", saved, true)], key, new AbortController().signal)).toBeNull();
+  expect(generateText).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["Why are tripods prohibited?", "What is the reason for the tripod ban?"],
+  ["Tại sao không được mang chân máy?", "Lý do không được mang chân máy là gì?"],
+])("still considers matching requests for an explanation", async (saved, query) => {
+  const { preview, generateText, key } = fixture();
+  expect((await preview.recall(twin, query, [lesson("source", saved, true)], key, new AbortController().signal))?.id).toBe("source");
+  expect(generateText).toHaveBeenCalledTimes(2);
 });

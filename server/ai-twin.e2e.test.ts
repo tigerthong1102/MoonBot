@@ -265,13 +265,14 @@ it("recalls a Vietnamese paraphrase on request, abstains on different amounts, a
     const one = await teach(view, canonical, answer);
     const amount = await teach(one, "Phí hủy là -10 đúng không?", "Giá trị âm trong hồ sơ giả lập.");
     const two = await teach(amount, "Câu hỏi riêng chỉ được tra nội bộ", "Đáp án vẫn giữ riêng tư", false);
-    const provider = two.preview!;
-    const version = { id: two.twin!.id, revision: two.twin!.revision };
+    const three = await teach(two, "Are tripods allowed in the gallery?", "Tripods are not allowed.");
+    const provider = three.preview!;
+    const version = { id: three.twin!.id, revision: three.twin!.revision };
     const choice = { ...version, question, useProvider: true, key: provider.key };
     const read = () => existsSync(log) ? readFileSync(log, "utf8") : "";
     expect(await (await post(AI_TWIN_LOOKUP_PATH, { ...version, question })).json()).toEqual({ lesson: null });
     expect(read()).not.toContain(question);
-    expect(await (await post(AI_TWIN_LOOKUP_PATH, choice)).json()).toEqual({ lesson: two.lessons![0], match: "semantic" });
+    expect(await (await post(AI_TWIN_LOOKUP_PATH, choice)).json()).toEqual({ lesson: three.lessons![0], match: "semantic" });
     expect(read()).toContain(canonical);
     expect(read()).not.toContain(answer);
     expect(read()).not.toContain("Câu hỏi riêng chỉ được tra nội bộ");
@@ -279,10 +280,12 @@ it("recalls a Vietnamese paraphrase on request, abstains on different amounts, a
     const before = read();
     expect(await (await post(AI_TWIN_LOOKUP_PATH, { ...choice, question: "Phí hủy là +10 đúng không?" })).json()).toEqual({ lesson: null });
     expect(read()).toBe(before);
+    expect(await (await post(AI_TWIN_LOOKUP_PATH, { ...choice, question: "Why does the gallery prohibit tripods?" })).json()).toEqual({ lesson: null });
+    expect(read()).toBe(before);
     expect(await (await post(AI_TWIN_LOOKUP_PATH, { ...choice, question: "Khi nào chốt lịch họp?" })).json()).toEqual({ lesson: null });
     expect((await post(AI_TWIN_LOOKUP_PATH, { ...choice, key: randomUUID() })).status).toBe(409);
     expect(await (await post(AI_TWIN_PREVIEW_PATH, { ...choice, useMemory: true })).json()).toEqual({
-      draft: "Chúng tôi hoàn tiền trong hai ngày.", lesson: two.lessons![0], match: "semantic",
+      draft: "Chúng tôi hoàn tiền trong hai ngày.", lesson: three.lessons![0], match: "semantic",
     });
     expect(read().split("\n").filter(line => line.includes(answer))).toHaveLength(1);
   } finally {

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { AiTwinLearnedStyle, AiTwinLesson, AiTwinProfile, AiTwinPreviewProvider } from "../shared/ai-twin.ts";
 import { redactSecretsInText } from "../shared/redact.ts";
 import type { SideJobs } from "./side-jobs.ts";
+import { twinLessonKey } from "./ai-twin-lessons.ts";
 
 export class TwinPreviewError extends Error {
   readonly code: "twin_preview_changed" | "twin_preview_busy" | "twin_preview_unavailable";
@@ -76,6 +77,8 @@ export function createAiTwinPreview(deps: {
       active?.abort();
     },
     async recall(twin: AiTwinProfile, question: string, lessons: readonly AiTwinLesson[], key: string, disconnected: AbortSignal, beforeVerify?: () => void) {
+      const keys = lessons.map((lesson) => twinLessonKey(lesson.question));
+      if (new Set(keys).size !== keys.length) return null;
       const variants = lessons.filter((lesson) => lesson.allowProvider === true && numbers(lesson.question) === numbers(question)
         && explicitNegation(lesson.question) === explicitNegation(question)
         && asksForReason(lesson.question) === asksForReason(question)

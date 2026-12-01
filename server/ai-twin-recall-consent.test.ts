@@ -26,6 +26,15 @@ it("does not call a provider when every lesson lacks permission", async () => {
   expect(generateText).not.toHaveBeenCalled();
 });
 
+it.each([true, false])("refuses ambiguous duplicate questions even when provider permission is %s", async (allowed) => {
+  const { preview, generateText, key } = fixture();
+  const lessons = [lesson("one", "What is the refund policy?", true), lesson("two", "  WHAT IS THE REFUND POLICY！ ", allowed)];
+  for (const entries of [lessons, [...lessons].reverse()]) {
+    expect(await preview.recall(twin, "Explain the refund policy", entries, key, new AbortController().signal)).toBeNull();
+  }
+  expect(generateText).not.toHaveBeenCalled();
+});
+
 it("never sends unapproved questions or any answers when a caller supplies mixed lessons", async () => {
   const { preview, prompts, key } = fixture();
   const allowed = lesson("public", "How are refunds handled?", true);

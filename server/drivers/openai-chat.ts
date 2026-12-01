@@ -1,4 +1,5 @@
 import { completionUsage, reportedCount, usageFrom, type CompletionJson, type Usage } from "./openai-chat-usage.ts";
+import { prepareVerifiedOpenAITransport } from "./verified-openai-transport.ts";
 import { RuntimeNoticeError, runtimeErrorText } from "./runtime-notice-error.ts";
 import { createHash } from "node:crypto";
 import type {
@@ -923,6 +924,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     && (endpoint.protocol === "https:" || (endpoint.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(endpoint.hostname)));
   return {
     ...(options.driverKind === "openai-compat" && disclosedOrigin ? { isolatedTextOrigin: endpoint.origin } : {}),
+    ...(options.driverKind === "openai-compat" ? {
+      prepareVerifiedText: (model: string) => prepareVerifiedOpenAITransport({ url: options.apiUrl, key: options.apiKey, model }),
+    } : {}),
     instanceId: input.instanceId,
     driverKind: options.driverKind,
     displayName: input.displayName,

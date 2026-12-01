@@ -25,6 +25,19 @@ it("saves explicitly supplied aliases, resolves them locally and revokes delegat
     view = store.saveLesson({ ...version(), lessonId: lesson.id, question: lesson.question, aliases: [], answer: "Ba ngày.", saveAsLesson: true });
     expect(store.lookupLesson({ ...version(), question: "Bao giờ được hoàn tiền?" })).toBeNull();
     expect(createAiTwinStore(directory, "fixture").get().lessons![0]!.aliases).toBeUndefined();
+    expect(readFileSync(join(directory, AI_TWIN_PRIVATE_DIR, "aliases.json"), "utf8")).not.toContain("Bao giờ được hoàn tiền");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it("erases alias text when the Twin is deleted", () => {
+  const directory = mkdtempSync(join(tmpdir(), "omb-twin-alias-delete-"));
+  try {
+    const store = createAiTwinStore(directory, "fixture");
+    const { view } = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    const saved = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "Policy?", aliases: ["Other private wording?"], answer: "Fixture", saveAsLesson: true });
+    store.delete({ id: saved.twin!.id, revision: saved.twin!.revision });
+    expect(readFileSync(join(directory, AI_TWIN_PRIVATE_DIR, "aliases.json"), "utf8")).not.toContain("Other private wording");
+    expect(store.get().twin).toBeNull();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 

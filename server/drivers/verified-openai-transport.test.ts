@@ -73,6 +73,22 @@ it("rejects a changed model and invalid or oversized responses", async () => {
   expect(requests).toBe(2);
 });
 
+it("permits only one dispatch when callers race", async () => {
+  let requests = 0, unblock!: () => void;
+  const waiting = new Promise<void>(resolve => { unblock = resolve; });
+  const origin = await serve(async (req, res) => {
+    req.resume(); await once(req, "end"); requests++;
+    await waiting;
+    res.end(JSON.stringify({ choices: [{ message: { content: "fixture" } }] }));
+  });
+  const transport = prepareVerifiedOpenAITransport({ url: origin + "/v1", key: "fixture", model: "model" })!;
+  const first = transport.generateText("source", { beforeRequest() {} });
+  await expect(transport.generateText("source", { beforeRequest() {} })).rejects.toThrow("already used");
+  unblock();
+  expect(await first).toBe("fixture");
+  expect(requests).toBe(1);
+});
+
 it("prepares the same guarded transport through the actual compatible driver", async () => {
   let posts = 0;
   const origin = await serve(async (req, res) => {

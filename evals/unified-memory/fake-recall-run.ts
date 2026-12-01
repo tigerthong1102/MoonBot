@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { devNull } from "node:os";
 import { fakeRecall, type FakeMode } from "./fake-recall.ts";
 import { corpusSha256 } from "./predictions.ts";
 import type { MemoryCase } from "./score.ts";
@@ -15,8 +14,8 @@ const mode = args[1]!.slice("--fake=".length) as FakeMode;
 const bytes = readFileSync(new URL(contextual ? "./context-cases.json" : "./cases.json", import.meta.url));
 const corpus = JSON.parse(bytes.toString("utf8")) as { version: number; cases: MemoryCase[] };
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const gitEnv: NodeJS.ProcessEnv = { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, WINDIR: process.env.WINDIR, TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: devNull, GIT_TERMINAL_PROMPT: "0" };
-const git = (args: string[]) => execFileSync("git", ["-c", "core.fsmonitor=false", "-c", `safe.directory=${root}`, "-C", root, ...args], { encoding: "utf8", env: gitEnv });
+const gitEnv: NodeJS.ProcessEnv = { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, WINDIR: process.env.WINDIR, TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0" };
+const git = (args: string[]) => execFileSync("git", ["-c", "core.fsmonitor=false", "-C", root, ...args], { encoding: "utf8", env: gitEnv });
 const commit = git(["rev-parse", "HEAD"]).trim();
 const previewSha256 = corpusSha256(readFileSync(new URL("../../server/ai-twin-preview.ts", import.meta.url)));
 const redactorSha256 = corpusSha256(readFileSync(new URL("../../shared/redact.ts", import.meta.url)));

@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
-import { devNull } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { join, resolve } from "node:path";
 import type { createAiTwinPreview } from "../../server/ai-twin-preview.ts";
@@ -18,8 +17,8 @@ const corpus = JSON.parse(bytes.toString("utf8")) as { version: number; cases: M
 if (corpus.cases.length !== (contextual ? 260 : accounting ? 40 : 96)) throw new Error("unexpected corpus size");
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeRoot = resolve(process.env.OMB_EVAL_RUNTIME_ROOT ?? root);
-const gitEnv: NodeJS.ProcessEnv = { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, WINDIR: process.env.WINDIR, TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: devNull, GIT_TERMINAL_PROMPT: "0" };
-const git = (directory: string, args: string[]) => execFileSync("git", ["-c", "core.fsmonitor=false", "-c", `safe.directory=${directory}`, "-C", directory, ...args], { encoding: "utf8", env: gitEnv });
+const gitEnv: NodeJS.ProcessEnv = { PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, WINDIR: process.env.WINDIR, TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0" };
+const git = (directory: string, args: string[]) => execFileSync("git", ["-c", "core.fsmonitor=false", "-C", directory, ...args], { encoding: "utf8", env: gitEnv });
 const commonDir = (directory: string) => realpathSync(resolve(directory, git(directory, ["rev-parse", "--git-common-dir"]).trim()));
 if (commonDir(root) !== commonDir(runtimeRoot)) throw new Error("runtime checkout must belong to this repository");
 const commit = git(runtimeRoot, ["rev-parse", "HEAD"]).trim(), adapterCommit = git(root, ["rev-parse", "HEAD"]).trim();

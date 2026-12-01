@@ -355,6 +355,8 @@ desktop routing, cancellation, and computer authority cleanup.
 
 ## Evidence
 
+The [verified conversation provider consent fixture](verified-conversation-provider-consent.md) checks the experimental source-answer boundary with isolated providers; the production route remains unavailable.
+
 The [Zalo release assessment](zalo-release-assessment.md) records which messaging, privacy and Vietnamese workflow scenarios passed in each tested environment.
 
 The [Gemini speech fixture](gemini-speech.md) checks write-only credentials,

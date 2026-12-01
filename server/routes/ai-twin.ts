@@ -200,10 +200,11 @@ export function createAiTwinRoutes(deps: {
         try {
           const exactMatch = useMemory ? store.lookupLesson({ id, revision, question }) : null;
           const lessons = uniqueLessons(current.lessons ?? []);
+          const ambiguous = lessons.length !== (current.lessons ?? []).length;
           if (useMemory) observed = exactMatch ? [exactMatch.id] : lessons.map(entry => entry.id);
           assertCurrent();
           const lesson = exactMatch ? (isLookup || exactMatch.allowProvider ? exactMatch : null)
-            : useMemory ? await drafts.recall(twin, question, lessons, key, disconnected.signal, assertCurrent) : null;
+            : useMemory && !ambiguous ? await drafts.recall(twin, question, lessons, key, disconnected.signal, assertCurrent) : null;
           assertCurrent();
           if (isLookup) return json(res, 200, { lesson, ...(lesson && !exactMatch ? { match: "semantic" } : {}) });
 

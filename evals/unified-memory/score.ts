@@ -24,5 +24,5 @@ export function score(cases: readonly MemoryCase[], predictions: readonly Predic
     else if (result === "match") cell.falseMatch++;
     else cell.falseMiss++;
   }
-  return { status: predictions.length === 0 ? "NOT RUN" : predictions.length === cases.length ? "COMPLETE" : "INCOMPLETE", cells } as const;
+  return { status: predictions.length === 0 ? "NOT RUN" : predictions.length !== cases.length ? "INCOMPLETE" : predictions.some(row => row.result === "error") ? "ERRORS" : "COMPLETE", cells } as const;
 }

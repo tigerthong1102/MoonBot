@@ -11,7 +11,7 @@ describe("semantic recall score", () => {
   });
   it("accounts for false matches, false misses and errors separately", () => {
     const result = score(cases.slice(0, 2), [{ id: cases[0]!.id, result: "none" }, { id: cases[1]!.id, result: "error" }]);
-    expect(result.status).toBe("COMPLETE");
+    expect(result.status).toBe("ERRORS");
     expect(result.cells["development/paraphrase"]).toEqual({ total: 2, positives: 2, negatives: 0, attempted: 2, errors: 1, correct: 0, falseMatch: 0, falseMiss: 1 });
     const negative = cases.find(row => row.expected === "none")!;
     const other = score([negative], [{ id: negative.id, result: "match" }]);

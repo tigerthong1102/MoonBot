@@ -33,6 +33,13 @@ exercise all five redirect statuses and refusal before dispatch. It is available
 application route; these tests do not prove configuration-change
 handling, UI consent, a real provider, or the complete queued writer path.
 
+An isolated HTTP integration test connects the admission handler, actual job
+queue and compatible driver to loopback providers. It changes permission and
+provider instance while queued, checks that neither provider receives a request,
+and checks that revoking access during a response suppresses the answer while
+recording usage. This is a fixture with injected dependencies, not a test of
+the application's configuration update or desktop consent interface.
+
 ## Remaining transport contract
 
 Support only a driver that supplies an immutable, server-owned transport

@@ -52,7 +52,7 @@ it.each([
   ["Why does the gallery prohibit tripods?", "Are tripods allowed in the gallery?"],
   ["Bảo tàng có cho mang chân máy không?", "Tại sao bảo tàng cấm chân máy?"],
   ["Phí hủy đơn là bao nhiêu?", "Lý do thu phí hủy đơn là gì?"],
-  ["Is this expense deductible?", "What is the reason this expense is not deductible?"],
+  ["Is this expense deductible?", "What is the reason this expense is deductible?"],
 ])("does not use a policy answer as an explanation or vice versa", async (saved, query) => {
   const { preview, generateText, key } = fixture();
   expect(await preview.recall(twin, query, [lesson("source", saved, true)], key, new AbortController().signal)).toBeNull();

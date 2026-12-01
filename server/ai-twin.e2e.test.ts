@@ -305,7 +305,7 @@ it("does not invoke semantic recall when visible lessons contain ambiguous dupli
     const conflicting = state.twin.lessons[2];
     const fingerprint = createHash("sha256").update(JSON.stringify([conflicting.id, conflicting.question, conflicting.answer,
       conflicting.origin ?? null, conflicting.allowProvider ?? false, conflicting.updatedAt])).digest("hex");
-    writeFileSync(join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "aliases.json"), JSON.stringify({ workspace: state.workspace,
+    writeFileSync(join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "aliases.json"), JSON.stringify({ schemaVersion: 1, workspace: state.workspace,
       twinId: state.twin.id, revision: state.twin.revision, entries: [{ lessonId: conflicting.id, fingerprint, aliases: ["Chính sách hoàn tiền là gì?"] }] }), { mode: 0o600 });
     const aliasConflict = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền là gì?", useProvider: true, key: view.preview!.key });
     expect(aliasConflict.status).toBe(200);

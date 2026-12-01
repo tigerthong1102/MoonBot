@@ -64,7 +64,7 @@ const storedState = z.strictObject({
   twin: storedTwin.nullable(),
 });
 const diskState = storedState.extend({ twin: storedTwin.extend({ lessons: z.array(persistedTwinLesson).max(MAX_TWIN_LESSONS).optional() }).nullable() });
-const aliasState = z.strictObject({ workspace: z.string().min(1), twinId: id.nullable(), revision: revision.nullable(),
+const aliasState = z.strictObject({ schemaVersion: z.literal(1), workspace: z.string().min(1), twinId: id.nullable(), revision: revision.nullable(),
   entries: z.array(z.strictObject({ lessonId: id, fingerprint: z.string().regex(/^[a-f0-9]{64}$/), aliases: twinLessonAliases.unwrap() })).max(MAX_TWIN_LESSONS) });
 type StoredState = z.infer<typeof storedState>;
 
@@ -182,7 +182,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     const content = JSON.stringify({ ...state, twin: state.twin && { ...state.twin, ...(lessons ? { lessons } : {}) }, schemaVersion: 2 });
     if (Buffer.byteLength(content) > MAX_FILE_BYTES) throw new TwinLessonConflict("twin_lessons_full");
     const entries = (state.twin?.lessons ?? []).flatMap(lesson => lesson.aliases?.length ? [{ lessonId: lesson.id, fingerprint: aliasFingerprint(lesson), aliases: lesson.aliases }] : []);
-    const aliases = JSON.stringify({ workspace, twinId: state.twin?.id ?? null, revision: state.twin?.revision ?? null, entries });
+    const aliases = JSON.stringify({ schemaVersion: 1, workspace, twinId: state.twin?.id ?? null, revision: state.twin?.revision ?? null, entries });
     if (Buffer.byteLength(aliases) > MAX_FILE_BYTES) throw new TwinLessonConflict("twin_lessons_full");
     // A mismatched revision prevents an interrupted two-file write from activating aliases.
     if (entries.length || readOwned(aliasesFile) !== undefined) writeFileAtomic(aliasesFile, aliases, { mode: 0o600 });

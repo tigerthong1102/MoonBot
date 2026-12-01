@@ -1,6 +1,7 @@
 export const AI_TWIN_PATH = "/api/ai-twin";
 export const AI_TWIN_PREVIEW_PATH = AI_TWIN_PATH + "/preview";
 export const AI_TWIN_LESSONS_PATH = AI_TWIN_PATH + "/lessons";
+export const AI_TWIN_FORGET_MANY_PATH = AI_TWIN_PATH + "/lessons/forget-many";
 export const AI_TWIN_LOOKUP_PATH = AI_TWIN_PATH + "/lookup";
 export const AI_TWIN_LEARNING_PATH = AI_TWIN_PATH + "/learning";
 export const AI_TWIN_DELEGATION_PATH = AI_TWIN_PATH + "/delegation";
@@ -16,6 +17,7 @@ export interface AiTwinLesson {
   question: string;
   answer: string;
   source: "owner";
+  origin?: "manual" | "conversation";
   allowProvider?: true;
   updatedAt: number;
 }
@@ -41,8 +43,10 @@ export interface AiTwinView {
   creationEpoch: string;
   preview?: AiTwinPreviewProvider;
   lessons?: AiTwinLesson[];
+  unavailableLessonIds?: string[];
   controls?: AiTwinControls;
   canEnablePhone?: boolean;
+  canReviewOwnerStyle?: true;
 }
 
 export interface AiTwinScope {
@@ -64,6 +68,7 @@ export interface AiTwinControls {
 export interface AiTwinLearningExample {
   thread: string;
   message: string;
+  digest?: string;
   question?: string;
   text: string;
 }

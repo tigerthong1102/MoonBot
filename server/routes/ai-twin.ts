@@ -1,15 +1,23 @@
+import { generatedTwinPath, generatedTwinRoute } from "./ai-twin-generated.ts";
+import { ZALO_OWNER_STYLE_PATH } from "../../shared/zalo-owner-style.ts";
+import { ZALO_RECIPES, type ZaloRecipe } from "../../shared/zalo-intelligence.ts";
+import type { TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { z } from "zod";
+import { holdsCredential, redactSecretsInText } from "../../shared/redact.ts";
 import {
   AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_LOOKUP_PATH,
   AI_TWIN_PATH, AI_TWIN_PHONE_PATH, AI_TWIN_PREVIEW_PATH, AI_TWIN_QUESTION_MAX,
+  AI_TWIN_FORGET_MANY_PATH,
   type AiTwinLearningView, type AiTwinView,
 } from "../../shared/ai-twin.ts";
 import {
-  createTwinInput, deleteTwinLessonInput, lookupTwinLessonInput, saveTwinLessonInput, twinDelegationInput,
+  createTwinInput, deleteTwinLessonInput, forgetTwinLessonsInput, lookupTwinLessonInput, saveTwinLessonInput, twinDelegationInput,
   twinLearningInput, twinPhoneInput, twinVersionInput, updateTwinInput, createAiTwinStore, TwinConflict, TwinLessonConflict,
 } from "../ai-twin.ts";
+import { twinLessonKey } from "../ai-twin-lessons.ts";
 import { createAiTwinPreview, TwinPreviewError } from "../ai-twin-preview.ts";
 import type { RequestAuth } from "../request-auth.ts";
+import { createOwnerStyleRoutes, ownerStyleAllowed } from "./ai-twin-owner-style.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const providerFields = { key: z.uuid(), useProvider: z.literal(true) };
@@ -17,31 +25,56 @@ const previewInput = twinVersionInput.extend({
   question: z.string().trim().min(1).max(AI_TWIN_QUESTION_MAX),
   ...providerFields,
   useMemory: z.literal(true).optional(),
+  zaloEvidence: z.strictObject({ citation: z.string().trim().min(1).max(180), quote: z.string().trim().min(1).max(1000) }).optional(),
+  zaloRecipe: z.enum(ZALO_RECIPES).optional(),
+  zaloSource: z.strictObject({ source: z.string().trim().min(1).max(120), line: z.int().min(1).max(5_000) }).optional(),
 });
-const semanticInput = lookupTwinLessonInput.extend(providerFields);
+const semanticInput = lookupTwinLessonInput.extend({ ...providerFields, zaloEvidence: z.never().optional(), zaloRecipe: z.never().optional(), zaloSource: z.never().optional() });
+const exactLessonsPath = AI_TWIN_PATH + "/inbox-exact-lessons";
 const paths = new Map([
+  [exactLessonsPath, ["GET"]],
   [AI_TWIN_PATH, ["GET", "POST", "PATCH", "DELETE"]],
   [AI_TWIN_LOOKUP_PATH, ["POST"]],
   [AI_TWIN_PREVIEW_PATH, ["POST"]],
   [AI_TWIN_LESSONS_PATH, ["POST", "DELETE"]],
+  [AI_TWIN_FORGET_MANY_PATH, ["DELETE"]],
   [AI_TWIN_LEARNING_PATH, ["GET", "PATCH"]],
   [AI_TWIN_DELEGATION_PATH, ["PATCH"]],
   [AI_TWIN_PHONE_PATH, ["PATCH"]],
 ]);
 
+function uniqueLessons(lessons: NonNullable<AiTwinView["lessons"]>) {
+  const seen = new Set<string>(), ambiguous = new Set<string>();
+  for (const lesson of lessons) {
+    const key = twinLessonKey(lesson.question);
+    if (seen.has(key)) ambiguous.add(key);
+    seen.add(key);
+  }
+  return lessons.filter(lesson => !ambiguous.has(twinLessonKey(lesson.question)));
+}
+
 export function createAiTwinRoutes(deps: {
   store: ReturnType<typeof createAiTwinStore>;
+  assertUnattended?: (id: string) => void;
+  storeFor: (auth: RequestAuth) => ReturnType<typeof createAiTwinStore>;
+  source: (auth: RequestAuth, thread: string, message: string) => TwinExampleSource | undefined;
   preview: Parameters<typeof createAiTwinPreview>[0];
+  zaloRecipe?: (id: ZaloRecipe) => string | undefined;
   owner: (auth: RequestAuth) => boolean;
   phone: (auth: RequestAuth) => boolean;
   canEnablePhone: boolean;
+  desktop?: boolean;
   learning: (auth: RequestAuth, sources: readonly string[]) => AiTwinLearningView;
   learnedStyle: (auth: RequestAuth, sources: readonly string[]) => AiTwinLearningView["style"];
   blocked: () => boolean;
 }): RouteHandler {
-  const { store } = deps;
+  const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, getTwin: () => deps.store.get().twin, blocked: deps.blocked, assertUnattended: deps.assertUnattended }) : null;
   const drafts = createAiTwinPreview(deps.preview);
-  return async ({ req, res, path, method, auth, json, readBody }) => {
+  const ownerStyle = createOwnerStyleRoutes({ store: deps.store, owner: auth => deps.desktop === true && deps.owner(auth), blocked: deps.blocked, cancelDrafts: () => drafts.cancel() });
+  return async ctx => {
+    if (ctx.path === generatedTwinPath) return generated && deps.owner(ctx.auth) ? generated(ctx) : ctx.json(ctx.res,404,{error:"not_found"});
+    if (ctx.path === ZALO_OWNER_STYLE_PATH) return ownerStyle(ctx);
+    const { req, res, path, method, auth, json, readBody } = ctx;
     const allowed = paths.get(path);
     if (!allowed) return PASS;
     res.setHeader("cache-control", "private, no-store");
@@ -49,6 +82,7 @@ export function createAiTwinRoutes(deps: {
       ((path === AI_TWIN_LOOKUP_PATH || path === AI_TWIN_PREVIEW_PATH) && method === "POST"));
     const owner = deps.owner(auth);
     if (!owner && !phone) return json(res, 404, { error: "not_found" });
+    const store = deps.storeFor(auth);
     const authorized = () => deps.owner(auth) || (phone && store.get().controls?.phone === true && deps.phone(auth));
 
     function replyProfile(status: number, view: AiTwinView) {
@@ -60,11 +94,24 @@ export function createAiTwinRoutes(deps: {
       return json(res, status, {
         ...view, ...(provider ? { preview: provider } : {}),
         ...(deps.canEnablePhone ? { canEnablePhone: true } : {}),
+        ...(deps.desktop && ownerStyleAllowed(auth) ? { canReviewOwnerStyle: true } : {}),
       });
     }
 
     try {
       if (!authorized()) return json(res, 404, { error: "not_found" });
+      if (method === "GET" && path === exactLessonsPath) {
+        if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
+        const { twin, lessons } = deps.store.get();
+        const shareable = (s: string) => !holdsCredential(s) && redactSecretsInText(s) === s;
+        return json(res, 200, {
+          twin: twin && { id: twin.id, revision: twin.revision, paused: twin.paused },
+          lessons:
+            twin && !twin.paused
+              ? (lessons ?? []).filter((l) => l.origin === "manual" && shareable(l.question) && shareable(l.answer))
+              : [],
+        });
+      }
       if (method === "GET" && path === AI_TWIN_PATH) return replyProfile(200, store.get());
       if (method === "GET" && path === AI_TWIN_LEARNING_PATH) {
         const view = store.get();
@@ -80,18 +127,27 @@ export function createAiTwinRoutes(deps: {
       const body = await readBody(req, 8_192);
       if (!authorized()) return json(res, 404, { error: "not_found" });
       if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
+      if (path === AI_TWIN_FORGET_MANY_PATH) {
+        const input = forgetTwinLessonsInput.safeParse(body);
+        if (!input.success) return json(res, 400, { error: "invalid_twin" });
+        const view = store.forgetLessons(input.data);
+        drafts.cancel();
+        return replyProfile(200, view);
+      }
       if (path === AI_TWIN_LESSONS_PATH) {
         const next = method === "POST" ? saveTwinLessonInput.safeParse(body) : deleteTwinLessonInput.safeParse(body);
         if (!next.success) return json(res, 400, { error: "invalid_twin" });
+        let source: TwinExampleSource | undefined;
         if ("saveAsLesson" in next.data && next.data.example) {
           const { thread, message } = next.data.example;
+          source = deps.source(auth, thread, message);
           const current = store.get();
-          if (!current.twin || current.twin.paused || !current.controls?.sourceIds.includes(thread) ||
+          if (!current.twin || current.twin.paused || !current.controls?.sourceIds.includes(thread) || !source || source.digest !== next.data.example.digest ||
               !deps.learning(auth, [thread]).examples.some((example) => example.message === message)) {
             throw new TwinConflict();
           }
         }
-        const view = "saveAsLesson" in next.data ? store.saveLesson(next.data) : store.forgetLesson(next.data);
+        const view = "saveAsLesson" in next.data ? store.saveLesson(next.data, source) : store.forgetLesson(next.data);
         drafts.cancel();
         return replyProfile(200, view);
       }
@@ -123,25 +179,36 @@ export function createAiTwinRoutes(deps: {
         const current = store.get();
         const twin = current.twin;
         if (!twin || twin.paused || id !== twin.id || revision !== twin.revision) throw new TwinConflict();
+        const { zaloRecipe: recipeId, zaloSource, zaloEvidence } = input.data;
+        if (Boolean(recipeId || zaloEvidence) !== Boolean(zaloSource) || (zaloEvidence && (recipeId || ("useMemory" in input.data && input.data.useMemory)))) return json(res, 400, { error: "invalid_zalo_source" });
+        const desktopSource = owner && auth.kind === "loopback" && auth.desktopOwner === true && !auth.companionDevice;
+        if (zaloEvidence && !desktopSource) return json(res, 403, { error: "source_unavailable" });
+        const recipe = recipeId && desktopSource ? deps.zaloRecipe?.(recipeId) : undefined;
+        if (recipeId && !recipe) return json(res, 403, { error: "recipe_unavailable" });
         const useMemory = isLookup || ("useMemory" in input.data && input.data.useMemory === true);
         const disconnected = new AbortController();
         const close = () => disconnected.abort();
         res.once("close", close);
+        let observed: string[] = [];
         function assertCurrent() {
           if (!authorized() || deps.blocked()) throw new TwinConflict();
-          const latest = store.get().twin;
-          if (latest?.revision !== revision || latest.id !== id) throw new TwinConflict();
+          const latest = store.get();
+          if (latest.twin?.revision !== revision || latest.twin.id !== id) throw new TwinConflict();
+          const usable = new Set(uniqueLessons(latest.lessons ?? []).map(entry => entry.id));
+          if (observed.some(lessonId => !usable.has(lessonId))) throw new TwinConflict();
         }
         try {
           const exactMatch = useMemory ? store.lookupLesson({ id, revision, question }) : null;
-          const allowedLessons = current.lessons?.filter((entry) => entry.allowProvider) ?? [];
+          const allowedLessons = uniqueLessons(current.lessons ?? []).filter(entry => entry.allowProvider);
+          if (useMemory) observed = exactMatch ? [exactMatch.id] : allowedLessons.map(entry => entry.id);
+          assertCurrent();
           const lesson = exactMatch ? (isLookup || exactMatch.allowProvider ? exactMatch : null)
             : useMemory ? await drafts.recall(twin, question, allowedLessons, key, disconnected.signal, assertCurrent) : null;
           assertCurrent();
           if (isLookup) return json(res, 200, { lesson, ...(lesson && !exactMatch ? { match: "semantic" } : {}) });
 
           const style = useMemory ? deps.learnedStyle(auth, current.controls?.sourceIds ?? []) : undefined;
-          const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style });
+          const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence });
           assertCurrent();
           if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? []))) {
             throw new TwinConflict();

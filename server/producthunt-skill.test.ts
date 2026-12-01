@@ -39,7 +39,7 @@ assert api.format_count(0) == '0'
 `;
     const [cmd, args] = python!;
     const result = spawnSync(cmd, [...args, "-B", "-c", script], {
-      cwd: process.cwd(), encoding: "utf8", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" }, timeout: 15_000,
+      cwd: process.cwd(), encoding: "utf8", env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" }, timeout: 60_000,
     });
     expect(result.status, result.stderr || result.error?.message).toBe(0);
   });

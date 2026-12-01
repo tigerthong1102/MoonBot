@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { budgetExposure, initializeManagedBudget } from "./managed-budget.mjs";
 
 export class Fault extends Error {
   constructor(status, code) {
@@ -28,6 +29,21 @@ export function catalog(file) {
   ) {
     throw new Fault(503, "invalid_catalog");
   }
+  if (data.managedLimits != null) {
+    for (const field of ["monthlyMicros", "dailyMicros", "requestsPerMinute", "concurrent"]) {
+      if (!integer(data.managedLimits[field], Number.MAX_SAFE_INTEGER)) throw new Fault(503, "invalid_catalog");
+    }
+    if (typeof data.managedLimits.enabled !== "boolean") throw new Fault(503, "invalid_catalog");
+  }
+  if (data.managedLimits?.trialPaused != null && typeof data.managedLimits.trialPaused !== "boolean")
+    throw new Fault(503, "invalid_catalog");
+  if (data.disabledMobileSkills != null && (!Array.isArray(data.disabledMobileSkills) ||
+      data.disabledMobileSkills.some(id => typeof id !== "string" || !/^[a-z-]{1,48}$/.test(id))))
+    throw new Fault(503, "invalid_catalog");
+  if (data.mobileTrial != null && (
+    !integer(data.mobileTrial.creditMicros, 1000000) || !integer(data.mobileTrial.days, 31) ||
+    !integer(data.mobileTrial.maxAccounts, 10000) || !data.managedLimits
+  )) throw new Fault(503, "invalid_catalog");
   return data;
 }
 
@@ -39,7 +55,12 @@ export class Ledger {
       CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, spendExtras INTEGER DEFAULT 1,
         engineToken TEXT UNIQUE, keyState TEXT, keyName TEXT, keyHash TEXT, secret TEXT);
       CREATE TABLE IF NOT EXISTS invites(owner TEXT PRIMARY KEY REFERENCES users(id),email TEXT NOT NULL UNIQUE);
+      CREATE TABLE IF NOT EXISTS wallet_session_generations(owner TEXT PRIMARY KEY REFERENCES users(id),generation INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS wallet_sessions(token TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS wallet_issuer_sessions(wallet TEXT PRIMARY KEY REFERENCES wallet_sessions(token) ON DELETE CASCADE,
+        issuerSession TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS wallet_issuer_credentials(wallet TEXT PRIMARY KEY REFERENCES wallet_sessions(token) ON DELETE CASCADE,
+        origin TEXT NOT NULL,sealed BLOB NOT NULL);
       CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), sku TEXT NOT NULL,
         version TEXT NOT NULL, amount INTEGER NOT NULL, currency TEXT NOT NULL, credits INTEGER NOT NULL, session TEXT UNIQUE,
         created INTEGER NOT NULL, url TEXT, state TEXT NOT NULL DEFAULT 'pending');
@@ -57,8 +78,16 @@ export class Ledger {
         PRIMARY KEY(owner,requestId), FOREIGN KEY(owner,requestId) REFERENCES requests(owner,id));
       CREATE TABLE IF NOT EXISTS allocations(owner TEXT NOT NULL, request TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES grants(id),
         held INTEGER NOT NULL, PRIMARY KEY(owner,request,grantId), FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
+      CREATE TABLE IF NOT EXISTS managed_suspensions(owner TEXT PRIMARY KEY REFERENCES users(id));
+      CREATE INDEX IF NOT EXISTS mobile_trial_orders ON orders(sku) WHERE sku='mobile_trial';
+      CREATE TABLE IF NOT EXISTS managed_rate(owner TEXT PRIMARY KEY REFERENCES users(id),start INTEGER NOT NULL,count INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS active_requests(owner TEXT NOT NULL,id TEXT NOT NULL,expires INTEGER NOT NULL,PRIMARY KEY(owner,id));
+      CREATE INDEX IF NOT EXISTS active_expiry ON active_requests(expires);
+      CREATE INDEX IF NOT EXISTS requests_created ON requests(created);
+      CREATE INDEX IF NOT EXISTS requests_state ON requests(state);
       CREATE INDEX IF NOT EXISTS by_owner ON grants(owner,end);
     `);
+    initializeManagedBudget(this);
   }
   tx(work) {
     this.db.exec("BEGIN IMMEDIATE");
@@ -101,13 +130,28 @@ export class Ledger {
     if (!row) throw new Fault(401, "invalid_pilot_token");
     return row.id;
   }
+  claimMobileTrial(owner, config) {
+    if (!config.mobileTrial || !config.managedLimits?.enabled || config.managedLimits.trialPaused) return;
+    const { creditMicros, days, maxAccounts } = config.mobileTrial;
+    this.tx(() => {
+      if (this.db.prepare("SELECT 1 FROM grants WHERE owner=? LIMIT 1").get(owner) ||
+          this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) return;
+      if (this.db.prepare("SELECT count(*) n FROM orders WHERE sku='mobile_trial'").get().n >= maxAccounts) return;
+      if (!this.db.prepare("SELECT id FROM users WHERE id=?").get(owner)) this.issue(owner);
+      const id = "mobile-trial-" + digest(owner), now = Date.now();
+      this.db.prepare(`INSERT INTO orders(id,owner,sku,version,amount,currency,credits,created,state)
+        VALUES (?,?,'mobile_trial',?,0,?,?,?,'granted')`).run(id, owner, config.version, config.currency, creditMicros, now);
+      this.db.prepare("INSERT INTO grants(id,payment,owner,orderId,start,end,credits) VALUES (?,?,?,?,?,?,?)")
+        .run(id, id, owner, id, now, now + days * 86400000, creditMicros);
+    });
+  }
   recurringOrder(owner) {
     return this.db.prepare(`SELECT o.*,s.stripeId FROM orders o LEFT JOIN subscriptions s ON s.orderId=o.id
-      WHERE o.owner=? AND o.sku!='topup' AND o.state IN ('pending','paid') AND COALESCE(s.ended,0)=0
+      WHERE o.owner=? AND o.sku IN ('annual','monthly') AND o.state IN ('pending','paid') AND COALESCE(s.ended,0)=0
       ORDER BY o.created DESC LIMIT 1`).get(owner);
   }
   trackSubscription(order, sub) {
-    if (order.sku === "topup" || !sub.id || sub.metadata?.order !== order.id) throw new Fault(409, "subscription_mismatch");
+    if (!["annual","monthly"].includes(order.sku) || !sub.id || sub.metadata?.order !== order.id) throw new Fault(409, "subscription_mismatch");
     const ended = Number(["canceled","incomplete_expired"].includes(sub.status));
     const update = this.db.prepare(`INSERT INTO subscriptions VALUES (?,?,?)
       ON CONFLICT(orderId) DO UPDATE SET ended=max(ended,excluded.ended) WHERE stripeId=excluded.stripeId`).run(order.id,sub.id,ended);
@@ -123,7 +167,7 @@ export class Ledger {
       if (old && (old.owner !== owner || old.sku !== sku)) throw new Fault(409, "order_conflict");
       if (old) return old;
       if (sku !== "topup") {
-        const active = this.db.prepare("SELECT 1 FROM grants WHERE owner=? AND end>?").get(owner, Date.now());
+        const active = this.db.prepare("SELECT 1 FROM grants g JOIN orders o ON g.orderId=o.id WHERE g.owner=? AND g.end>? AND o.sku IN ('annual','monthly')").get(owner, Date.now());
         if (active || this.recurringOrder(owner)) throw new Fault(409, "subscription_active_or_pending");
       }
       this.db
@@ -155,22 +199,22 @@ export class Ledger {
       this.db.prepare("UPDATE orders SET state='paid' WHERE id=?").run(order.id);
     });
   }
-  balances(owner, now = Date.now()) {
+  balances(owner, now = Date.now(), trialPaused = false) {
     const rows = this.db
       .prepare(
-        `SELECT g.*, o.amount, COALESCE((SELECT max(r.amount) FROM reversals r WHERE r.payment=g.payment),0) + COALESCE((SELECT sum(d.held) FROM disputes d WHERE d.payment=g.payment),0) reversed
+        `SELECT g.*, o.amount, o.sku, COALESCE((SELECT max(r.amount) FROM reversals r WHERE r.payment=g.payment),0) + COALESCE((SELECT sum(d.held) FROM disputes d WHERE d.payment=g.payment),0) reversed
       FROM grants g JOIN orders o ON o.id=g.orderId WHERE g.owner=? ORDER BY g.end IS NULL,g.end,g.start,g.id`,
       )
       .all(owner);
     return rows.map((g) => {
-      const revoked = Math.ceil(g.credits * Math.min(1, g.reversed / g.amount));
+      const revoked = g.reversed > 0 ? Math.ceil(g.credits * Math.min(1, g.reversed / g.amount)) : 0;
       const net = g.credits - revoked - g.spent;
-      const valid = g.start <= now && (g.end === null || g.end > now);
+      const valid = !(trialPaused && g.sku === "mobile_trial") && g.start <= now && (g.end === null || g.end > now);
       return { id: g.id, end: g.end, available: valid ? net : Math.min(0, net) };
     });
   }
-  summary(owner) {
-    const buckets = this.balances(owner);
+  summary(owner, trialPaused = false) {
+    const buckets = this.balances(owner, Date.now(), trialPaused);
     const spendExtras = !!this.db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner).spendExtras;
     const recent = this.db
       .prepare(
@@ -207,7 +251,7 @@ export class Ledger {
       orders,
     };
   }
-  reserve(owner, id, fingerprint, amount, model = null) {
+  reserve(owner, id, fingerprint, amount, model = null, limits = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
     this.tx(() => {
       const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
@@ -218,8 +262,14 @@ export class Ledger {
         this.db.prepare("DELETE FROM usage_details WHERE owner=? AND requestId=?").run(owner,id);
         this.db.prepare("DELETE FROM requests WHERE owner=? AND id=?").run(owner,id);
       }
+      if (this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) throw new Fault(403, "managed_access_revoked");
+      if (limits) {
+        this.db.prepare("DELETE FROM active_requests WHERE expires<=?").run(Date.now());
+        this.checkManagedLimits(owner, amount, limits);
+        this.db.prepare("INSERT INTO active_requests VALUES (?,?,?)").run(owner, id, Date.now() + 5 * 60000);
+      }
       const extras = this.db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner).spendExtras;
-      const buckets = this.balances(owner).filter((b) => b.end || extras || b.available < 0);
+      const buckets = this.balances(owner, Date.now(), limits?.trialPaused).filter((b) => b.end || extras || b.available < 0);
       if (buckets.reduce((n, b) => n + b.available, 0) < amount) throw new Fault(402, "personal_credit_exhausted");
       this.db
         .prepare("INSERT INTO requests(id,owner,fingerprint,state,created) VALUES (?,?,?,'held',?)")
@@ -234,6 +284,19 @@ export class Ledger {
         if (!amount) break;
       }
     });
+  }
+  checkManagedLimits(owner, amount, limits) {
+    if (!limits.enabled) throw new Fault(503, "managed_ai_paused");
+    const now = Date.now();
+    const active = this.db.prepare("SELECT count(*) n FROM active_requests WHERE owner=?").get(owner).n;
+    this.db.prepare(`INSERT INTO managed_rate VALUES (?,?,1) ON CONFLICT(owner) DO UPDATE SET
+      count=CASE WHEN start<=excluded.start-60000 THEN 1 ELSE count+1 END,
+      start=CASE WHEN start<=excluded.start-60000 THEN excluded.start ELSE start END`).run(owner, now);
+    const recent = this.db.prepare("SELECT count FROM managed_rate WHERE owner=?").get(owner).count;
+    if (active >= limits.concurrent || recent > limits.requestsPerMinute) throw new Fault(429, "account_rate_limit");
+    const exposure = budgetExposure(this.db, now);
+    if (exposure.day + amount > limits.dailyMicros || exposure.month + amount > limits.monthlyMicros)
+      throw new Fault(429, "managed_budget_exhausted");
   }
   settle(owner, id, generation, cost, tokens = {}, retryable = false) {
     if (!Number.isSafeInteger(cost) || cost < 0 || !generation || (retryable && cost !== 0)) throw new Fault(503, "reconciliation_required");

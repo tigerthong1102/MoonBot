@@ -1,3 +1,5 @@
+import { AiTwinPairing, updateTwinPairingPanel, type TwinPairingPanelState } from "./AiTwinPairing";
+import { AiTwinZaloOwnerStyle } from "./AiTwinZaloOwnerStyle";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AI_TWIN_NAME_MAX, AI_TWIN_PATH, AI_TWIN_STYLE_MAX, type AiTwinLearningExample, type AiTwinView } from "../../shared/ai-twin";
 import { t } from "@/lib/i18n";
@@ -14,17 +16,28 @@ export function AiTwinSettings() {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [example, setExample] = useState<AiTwinLearningExample | null>(null);
   const [retrying, setRetrying] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [name, setName] = useState("");
-  const [style, setStyle] = useState("");
+  const [draft, setDraft] = useState<{ version: string; name: string; style: string } | null>(null);
+  const [pairing, setPairing] = useState<{ version: string; panel: TwinPairingPanelState }>();
+  const [deleteVersion, setDeleteVersion] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<"load" | "save" | "conflict" | null>(null);
   const requestKey = useRef<string | null>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const alive = useRef(false);
+  const backgroundRead = useRef(false);
+  const authority = useRef(0);
+  const profileWrite = useRef<Promise<AiTwinView> | null>(null);
+  const generation = authority.current;
+  const current = () => alive.current && authority.current === generation;
+  const accept = (next: AiTwinView) => { if (current()) setView(next); };
+  const visibleLessons = (view?.lessons ?? []).map(lesson => lesson.id).join(",");
   const twin = view?.twin;
+  const version = view && (twin ? `profile:${twin.id}:${twin.revision}` : `creation:${view.creationEpoch}`);
+  const pairingVersion = twin && !twin.paused ? version : null;
+  const draftVersion = draft?.version;
+  const activeDraft = draftVersion === version ? draft : null;
+  const confirming = deleteVersion !== null && deleteVersion === version;
   const reviewableExample = example && twin && !twin.paused && view?.controls?.sourceIds.includes(example.thread) ? example : null;
 
   useEffect(() => { if (!reviewableExample) setExample(null); }, [reviewableExample]);
@@ -32,72 +45,116 @@ export function AiTwinSettings() {
   useEffect(() => {
     alive.current = true;
     const abort = new AbortController();
-    void api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: 8_000 })
-      .then((result) => {
+    const refreshAuthority = () => {
+      authority.current++;
+      abort.abort();
+      setView(null);
+      setExample(null);
+      setPending(false);
+      if (document.visibilityState === "hidden") return;
+      backgroundRead.current = true;
+      setLoadAttempt(attempt => attempt + 1);
+    };
+    window.addEventListener("focus", refreshAuthority);
+    document.addEventListener("visibilitychange", refreshAuthority);
+    async function loadProfile() {
+      await profileWrite.current?.catch(() => undefined);
+      if (abort.signal.aborted) return;
+      try {
+        const result = await api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: 8_000, background: backgroundRead.current });
         if (abort.signal.aborted) return;
         setView(result);
         setError(null);
-      })
-      .catch((reason: unknown) => {
-        if (!abort.signal.aborted) setError(reason instanceof ApiError && reason.status === 404 ? null : "load");
-      })
-      .finally(() => {
+      } catch (reason) {
+        if (abort.signal.aborted) return;
+        const unavailable = reason instanceof ApiError && reason.status === 404;
+        if (unavailable) setPairing(undefined);
+        setError(unavailable ? null : "load");
+      } finally {
         if (!abort.signal.aborted) setRetrying(false);
-      });
-    return () => { alive.current = false; abort.abort(); };
+      }
+    }
+    void loadProfile();
+    return () => {
+      alive.current = false;
+      window.removeEventListener("focus", refreshAuthority);
+      document.removeEventListener("visibilitychange", refreshAuthority);
+      abort.abort();
+    };
   }, [loadAttempt]);
 
+  useEffect(() => {
+    if (!version) return;
+    if (draftVersion && draftVersion !== version) {
+      setDraft(null);
+      requestKey.current = null;
+    }
+    if (deleteVersion && deleteVersion !== version) setDeleteVersion(null);
+  }, [version, draftVersion, deleteVersion]);
+
+  useEffect(() => {
+    if (view && pairing && pairing.version !== pairingVersion) setPairing(undefined);
+  }, [view, pairing, pairingVersion]);
+
+  const editing = activeDraft !== null;
   useEffect(() => { if (editing) nameInput.current?.focus(); }, [editing]);
 
   async function reload() {
     try {
       const result = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: 8_000 });
-      if (alive.current) { setView(result); setError(null); }
+      if (current()) { setView(result); setError(null); }
     } catch {
-      if (alive.current) setError("load");
+      if (current()) setError("load");
     }
   }
 
   function begin() {
-    setName(twin?.name ?? "");
-    setStyle(twin?.style ?? "");
-    requestKey.current = null;
+    if (!version) return;
+    setDraft({ version, name: twin?.name ?? "", style: twin?.style ?? "" });
     setError(null);
-    setEditing(true);
+  }
+
+  function closeDraft() {
+    setDraft(null);
+    requestKey.current = null;
   }
 
   async function write(method: string, body: object) {
+    if (!current() || pending || profileWrite.current) return;
     setPending(true);
     setError(null);
+    const request = api<AiTwinView>(AI_TWIN_PATH, { method, body: JSON.stringify(body), timeoutMs: 8_000 })
+      .finally(() => { profileWrite.current = null; });
+    profileWrite.current = request;
     try {
-      const result = await api<AiTwinView>(AI_TWIN_PATH, { method, body: JSON.stringify(body), timeoutMs: 8_000 });
-      if (!alive.current) return;
+      const result = await request;
+      if (!current()) return;
       setView(result);
       if (!result.twin) setExample(null);
-      setEditing(false);
-      setConfirming(false);
-      requestKey.current = null;
+      closeDraft();
+      setDeleteVersion(null);
     } catch (reason) {
-      if (!alive.current) return;
+      if (!current()) return;
       if (reason instanceof ApiError && reason.body?.error === "twin_changed") {
         setError("conflict");
         const fresh = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: 8_000 }).catch(() => null);
-        if (alive.current && fresh) {
+        if (current() && fresh) {
           setView(fresh);
-          setEditing(false);
-          setConfirming(false);
+          closeDraft();
+          setDeleteVersion(null);
         }
       } else {
         setError("save");
       }
     } finally {
-      if (alive.current) setPending(false);
+      if (current()) setPending(false);
     }
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!view || !name.trim() || pending) return;
+    if (!current() || !view || !activeDraft?.name.trim() || pending) return;
+    const { name, style } = activeDraft;
     if (twin) {
       void write("PATCH", { id: twin.id, revision: twin.revision, name, style, paused: twin.paused });
     } else {
@@ -111,23 +168,23 @@ export function AiTwinSettings() {
     error === "save" ? t("settings.aiTwin.saveError") : null;
   return (
     <Card title={t("settings.aiTwin.title")} subtitle={t("settings.aiTwin.subtitle")}>
-      {editing ? (
+      {activeDraft ? (
         <form onSubmit={save} className="flex flex-col gap-3">
           <SettingsField label={t("settings.aiTwin.name")}>
-            <input ref={nameInput} dir="auto" className={SETTINGS_INPUT} name="twin-name" value={name} maxLength={AI_TWIN_NAME_MAX}
-              onChange={(event) => { setName(event.target.value); requestKey.current = null; }} required disabled={pending} />
+            <input ref={nameInput} dir="auto" className={SETTINGS_INPUT} name="twin-name" value={activeDraft.name} maxLength={AI_TWIN_NAME_MAX}
+              onChange={(event) => { setDraft({ ...activeDraft, name: event.target.value }); requestKey.current = null; }} required disabled={pending} />
           </SettingsField>
           {twin && (
             <SettingsField label={t("settings.aiTwin.style")}>
               <textarea dir="auto" className={`${SETTINGS_INPUT} h-auto min-h-20 py-1.5`} rows={3} maxLength={AI_TWIN_STYLE_MAX}
-                value={style} onChange={(event) => setStyle(event.target.value)} disabled={pending} />
+                value={activeDraft.style} onChange={(event) => setDraft({ ...activeDraft, style: event.target.value })} disabled={pending} />
             </SettingsField>
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className="ui-button ui-button-primary" disabled={!name.trim() || pending}>
+            <button type="submit" className="ui-button ui-button-primary" disabled={!activeDraft.name.trim() || pending}>
               {t(twin ? "common.save" : "settings.aiTwin.create")}
             </button>
-            <button type="button" className="ui-button" disabled={pending} onClick={() => { setEditing(false); setError(null); }}>
+            <button type="button" className="ui-button" disabled={pending} onClick={() => { closeDraft(); setError(null); }}>
               {t("common.cancel")}
             </button>
           </div>
@@ -144,23 +201,38 @@ export function AiTwinSettings() {
             <button type="button" className="ui-button" disabled={pending} onClick={() => void write("PATCH", {
               id: twin.id, revision: twin.revision, name: twin.name, style: twin.style, paused: !twin.paused,
             })}>{t(twin.paused ? "settings.aiTwin.resume" : "settings.aiTwin.pause")}</button>
-            <button type="button" className="ui-button" disabled={pending} onClick={() => { setError(null); setConfirming(true); }}>
+            <button type="button" className="ui-button" disabled={pending} onClick={() => { setError(null); setDeleteVersion(version); }}>
               {t("settings.aiTwin.delete")}
             </button>
           </div>
-          <AiTwinLessons key={"lessons:" + twin.id} twin={twin} lessons={view?.lessons ?? []}
-            changed={setView} refresh={() => void reload()} example={reviewableExample} />
-          {view && <AiTwinControls key={"controls:" + twin.id} view={view} changed={setView}
+          {pairingVersion && <AiTwinPairing
+            key={pairingVersion}
+            state={pairing?.version === pairingVersion ? pairing.panel : undefined}
+            onChange={update => {
+              const completing = typeof update !== "function";
+              if (!alive.current || (!completing && !current())) return;
+              setPairing(previous => {
+                if (completing && previous?.version !== pairingVersion) return previous;
+                const panel = previous?.version === pairingVersion ? previous.panel : {};
+                const next = updateTwinPairingPanel(panel, update);
+                return next === panel ? previous : { version: pairingVersion, panel: next };
+              });
+            }}
+          />}
+          <AiTwinLessons key={"lessons:" + twin.id + ":" + visibleLessons} twin={twin} lessons={view?.lessons ?? []} unavailable={view?.unavailableLessonIds}
+            changed={accept} refresh={() => void reload()} example={reviewableExample} />
+          {view && <AiTwinControls key={"controls:" + twin.id + ":" + visibleLessons} view={view} changed={accept}
             refresh={() => void reload()} reviewExample={(entry) => setExample({ ...entry })} />}
-          {!twin.paused && <AiTwinPreview key={"preview:" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "")}
+          {view?.canReviewOwnerStyle && <AiTwinZaloOwnerStyle twin={twin} refresh={() => void reload()} />}
+          {!twin.paused && <AiTwinPreview key={"preview:" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "") + ":" + visibleLessons}
             twin={twin} provider={view?.preview} allowSemantic={view?.lessons?.some((lesson) => lesson.allowProvider) === true} refresh={() => void reload()} />}
           <ConfirmDialog open={confirming} title={t("settings.aiTwin.delete")} body={<>
             {t("settings.aiTwin.deleteBody")}
             {writeError && <span role="alert" className="mt-2 block text-danger">{writeError}</span>}
           </>}
             confirmLabel={t("settings.aiTwin.delete")} pending={pending} returnFocusRef={createButton}
-            onCancel={() => { if (!pending) { setConfirming(false); setError(null); } }}
-            onConfirm={() => void write("DELETE", { id: twin.id, revision: twin.revision })} />
+            onCancel={() => { if (!pending) { setDeleteVersion(null); setError(null); } }}
+            onConfirm={() => { if (confirming) void write("DELETE", { id: twin.id, revision: twin.revision }); }} />
         </>
       ) : view ? (
         <div><button ref={createButton} type="button" className="ui-button ui-button-primary" onClick={begin}>
@@ -173,6 +245,7 @@ export function AiTwinSettings() {
           <p role="alert" className="text-[12px] text-danger">{t("settings.aiTwin.loadError")}</p>
           <button type="button" className="ui-button" disabled={retrying} onClick={() => {
             setRetrying(true);
+            backgroundRead.current = false;
             setLoadAttempt((attempt) => attempt + 1);
           }}>{t("common.tryAgain")}</button>
         </div>

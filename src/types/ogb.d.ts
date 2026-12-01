@@ -138,6 +138,16 @@ const __APP_VERSION__: string;
       };
       openPersonalInbox?: () => Promise<void>;
       personalInbox?: {
+        generatedChoices?(): Promise<{rooms:{id:string;kind:string;title:string;ref:string}[];provider:{key:string;name:string;model:string;destination:string}}>;
+        offerGenerated?(provider:{key:string;name:string;model:string;destination:string},rooms:string[],dailyLimit?:number): Promise<boolean>;
+        stopGenerated?(target?:{owner:string;id:string}): Promise<{available:boolean;manageOnly?:boolean;pendingRecovery?:boolean;owner?:string;local?:boolean;remote?:{id:string;enabled:boolean;expires:number;count:number;dailyLimit?:number;usedToday?:number;authorizedUntil?:number;leaseActive?:boolean}|null}>;
+        generatedStatus?(): Promise<{available:boolean;manageOnly?:boolean;pendingRecovery?:boolean;owner?:string;local?:boolean;remote?:{id:string;enabled:boolean;expires:number;count:number;dailyLimit?:number;usedToday?:number;authorizedUntil?:number;leaseActive?:boolean}|null}>;
+        exactChoices?(): Promise<{rooms:{id:string;kind:string;title:string;ref:string}[];lessons:{id:string;question:string}[]}>;
+        offerExact?(lesson:string,rooms:string[]): Promise<boolean>;
+        stopExact?(target?:{owner:string;id:string}): Promise<{available:boolean;pendingRecovery?:boolean;owner?:string;local?:boolean;remote?:{id:string;enabled:boolean;expires:number}|null}>;
+        exactStatus?(): Promise<{available:boolean;pendingRecovery?:boolean;owner?:string;local?:boolean;remote?:{id:string;enabled:boolean;expires:number}|null}>;
+        startTwinPairing?(): Promise<{ id:string; fingerprint:string; origin:string; expires:number; exactAvailable?:boolean; generatedAvailable?:boolean }>;
+        confirmTwinPairing?(id: string, fingerprint: string): Promise<boolean>;
         create(draft: { id: string; title: string; emails: string[] }): Promise<"ok" | "unauthorized" | "rate_limited" | "room_limit_or_conflict" | "invalid_request" | "unavailable">;
         close(): Promise<void>;
         bounds(rect: { x: number; y: number; width: number; height: number } | null): Promise<void>;
@@ -403,6 +413,7 @@ const __APP_VERSION__: string;
        * when no terminal could be launched; the clipboard still has it. */
       openInstallTerminal?(command: string): Promise<boolean>;
       /** Writes plain text to the system clipboard; false on failure. Absent on older builds. */
+      mobileDraft?(action: "open" | "poll" | "close" | "ack", listener: string, id?: string): Promise<{id:string;prompt:string;expires:number} | null>;
       copyText?(text: string): Promise<boolean>;
       /** Opens an http(s) link in the user's default browser. */
       openExternal?(url: string): Promise<boolean>;

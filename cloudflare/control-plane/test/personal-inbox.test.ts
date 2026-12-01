@@ -1124,3 +1124,992 @@ it("keeps explicit email-update choices with the verified account across devices
   expect(await (await call(route, second, { email, enabled: true })).json()).toEqual({ email, enabled: true });
   expect(await (await call(route, peer)).json()).toEqual({ email: "b@example.test", enabled: null });
 });
+
+it("pairs an ephemeral desktop key through two independent OTP sessions and revokes it from another device", async () => {
+  const { createTwinInboxPairing } = await import("../../../electron/twin-inbox-pairing.mjs");
+  const desktop = await login("owner@example.test"), browser = await login(desktop.email), other = await login("peer@example.test");
+  const twin = { id: uuid(), revision: 1, paused: false };
+  const local = createTwinInboxPairing({
+    origin, current: () => true, profile: async () => ({ twin }),
+    inbox: async (path: string, data?: unknown) => {
+      const res = await call(path,desktop.cookie,data);
+      if (!res.ok) throw Error(String(res.status));
+      return res.json();
+    },
+  });
+  const pair = await local.start();
+  const confirm = () => local.confirm(pair.id, pair.fingerprint);
+  const request = (account: typeof desktop, action: string, extra = {}) => call("twin-pairing", account.cookie, { id:pair.id, owner:account.id, action, ...extra });
+  expect((await request(desktop,"inspect")).status).toBe(409);
+  expect((await request(other,"inspect")).status).toBe(409);
+  await expect(confirm()).rejects.toThrow("409");
+  const inspected = await request(browser,"inspect");
+  expect(inspected.status).toBe(200);
+  expect(await inspected.json()).toMatchObject({ id:pair.id, fingerprint:pair.fingerprint });
+  expect((await request(browser,"confirm",{ fingerprint:pair.fingerprint })).status).toBe(409);
+  await expect(local.confirm(uuid(), pair.fingerprint)).rejects.toThrow("pairing_unavailable");
+  await expect(local.confirm(pair.id, "0".repeat(64))).rejects.toThrow("pairing_unavailable");
+  twin.revision++;
+  await expect(confirm()).rejects.toThrow("pairing_unavailable");
+  twin.revision--;
+  expect(await confirm()).toBe(true);
+  await expect(confirm()).rejects.toThrow("409");
+  expect((await request(browser,"confirm",{ fingerprint:"0".repeat(64) })).status).toBe(409);
+  expect((await request(desktop,"confirm",{ fingerprint:pair.fingerprint })).status).toBe(409);
+  const confirmations = await Promise.all([1,2].map(() => request(browser,"confirm",{ fingerprint:pair.fingerprint })));
+  expect(confirmations.map(x => x.status).sort()).toEqual([200,409]);
+  const third = await login(desktop.email);
+  const status = (account: typeof desktop) => call("twin-pairing",account.cookie).then(r => r.json<{pairings:{id:string}[]}>());
+  expect((await status(third)).pairings.map(r => r.id)).toEqual([pair.id]);
+  expect((await status(other)).pairings).toEqual([]);
+  expect((await request(other,"revoke")).status).toBe(200);
+  expect((await status(third)).pairings).toHaveLength(1);
+  expect((await request(third,"revoke")).status).toBe(200);
+  expect((await request(third,"revoke")).status).toBe(200);
+  expect((await request(browser,"confirm",{ fingerprint:pair.fingerprint })).status).toBe(409);
+  expect((await status(desktop)).pairings).toEqual([]);
+  expect((await call("twin-auto-reply",desktop.cookie)).status).toBe(404);
+});
+
+it("recovers an unacknowledged desktop signature through the original Inbox session", async () => {
+  const { createTwinInboxPairing } = await import("../../../electron/twin-inbox-pairing.mjs");
+  const desktop = await login("owner@example.test"), browser = await login(desktop.email);
+  const other = await login("peer@example.test");
+  const twin = { id: uuid(), revision: 1, paused: false };
+  const signatures: string[] = [];
+  const local = createTwinInboxPairing({
+    origin, current: () => true, profile: async () => ({ twin }),
+    inbox: async (path, data) => {
+      const response = await call(path, desktop.cookie, data);
+      if (!response.ok) throw Error(String(response.status));
+      if (data && "action" in data && data.action === "sign" && "signature" in data) {
+        signatures.push(String(data.signature));
+        expect(await response.json()).toMatchObject({ signed: true });
+        throw Error("lost sign response after commit");
+      }
+      return response.json();
+    },
+  });
+  const { id, fingerprint } = await local.start();
+  const owner = desktop.id;
+  const request = (cookie: string, action: string, extra = {}, from = origin) =>
+    call("twin-pairing", cookie, { id, owner, action, ...extra }, {}, from);
+  const confirm = () => local.confirm(id, fingerprint);
+  expect((await request(browser.cookie, "inspect")).status).toBe(200);
+  expect(await (await request(desktop.cookie, "ready", { fingerprint })).json()).toEqual({ id, ready: true });
+  await expect(confirm()).rejects.toThrow("lost sign response after commit");
+  expect(await env.INBOX_DB.prepare("SELECT signed FROM inbox_twin_pairings WHERE id=?").bind(id).first("signed")).toBe(1);
+  expect((await request(browser.cookie, "confirm", { fingerprint })).status).toBe(200);
+  twin.paused = true;
+  await expect(confirm()).rejects.toThrow("pairing_unavailable");
+  twin.paused = false;
+  expect(await confirm()).toBe(true);
+  await expect(confirm()).rejects.toThrow("409");
+  expect(signatures).toHaveLength(1);
+  expect((await request(browser.cookie, "ready", { fingerprint })).status).toBe(409);
+  expect((await request(other.cookie, "ready", { fingerprint })).status).toBe(409);
+  expect((await request("", "ready", { fingerprint })).status).toBe(401);
+  expect((await request(desktop.cookie, "ready", { fingerprint }, "https://other.example.test")).status).toBe(403);
+  expect((await request(desktop.cookie, "ready", { fingerprint: "0".repeat(64) })).status).toBe(409);
+  expect((await request(desktop.cookie, "ready", { id: uuid(), fingerprint })).status).toBe(409);
+  expect((await request(desktop.cookie, "ready")).status).toBe(409);
+  expect((await request(desktop.cookie, "sign", { signature: signatures[0] })).status).toBe(409);
+  expect(await (await request(desktop.cookie, "ready", { fingerprint })).json()).toEqual({ id, signed: true });
+  expect((await request(browser.cookie, "revoke")).status).toBe(200);
+  expect((await request(desktop.cookie, "ready", { fingerprint })).status).toBe(409);
+});
+
+it("drops pending proofs on expiry and sign-out and bounds fresh key offers", async () => {
+  const desktop = await login("owner@example.test"), browser = await login(desktop.email);
+  const offer = () => call("twin-pairing", desktop.cookie, { action:"start", owner:desktop.id, publicKey:"12".repeat(32), twin:uuid(), revision:1 });
+  const first = await (await offer()).json<{id:string}>();
+  const inspect = (id: string) => call("twin-pairing", browser.cookie, { action:"inspect", owner:browser.id, id });
+  await env.INBOX_DB.prepare("UPDATE inbox_twin_pairings SET expires=0 WHERE id=?").bind(first.id).run();
+  expect((await inspect(first.id)).status).toBe(409);
+  const second = await (await offer()).json<{id:string}>();
+  expect((await inspect(second.id)).status).toBe(200);
+  await call("auth/sign-out",browser.cookie,{});
+  expect(await env.INBOX_DB.prepare("SELECT 1 FROM inbox_twin_pairings WHERE id=?").bind(second.id).first()).toBeNull();
+  for (let n=0; n<4; n++) expect((await offer()).status).toBe(201);
+  expect((await offer()).status).toBe(429);
+  await call("auth/sign-out",desktop.cookie,{});
+  expect(await env.INBOX_DB.prepare("SELECT count(*) AS n FROM inbox_twin_pairings WHERE owner=?").bind(desktop.id).first<number>("n")).toBe(0);
+});
+
+async function pairedExactFixture() {
+  const { createTwinInboxPairing } = await import("../../../electron/twin-inbox-pairing.mjs");
+  const desktop = await login("owner@example.test"),
+    reviewer = await login(desktop.email),
+    peer = await login("peer@example.test");
+  const enabled = { INBOX_EXACT_ANSWER: "1" };
+  const owner = desktop.id,
+    room = uuid(),
+    twin = { id: uuid(), revision: 1, paused: false };
+  const lesson = { id: uuid(), source: "owner", origin: "manual", question: "Lunchtime?", answer: "At noon." };
+  const refs = new Map<string, { owner: string; origin: string; id: string }>();
+  const journal = {
+    add: (value: { owner: string; origin: string; id: string }) => {
+      refs.set(value.id, value);
+    },
+    remove: ({ id }: { id: string }) => {
+      refs.delete(id);
+    },
+    list: () => [...refs.values()],
+  };
+  const offers: object[] = [];
+  const finishes: object[] = [];
+  let beforeFinish: (() => Promise<void>) | undefined;
+  const local = createTwinInboxPairing({
+    origin,
+    current: () => true,
+    profile: async () => ({ twin }),
+    exactProfile: async () => ({ twin, lessons: [lesson] }),
+    exactJournal: journal,
+    approveExact: async () => true,
+    inbox: async (path, data) => {
+      if (data && "action" in data && data.action === "offer") offers.push(data);
+      if (data && "action" in data && data.action === "finish") {
+        finishes.push(data);
+        await beforeFinish?.();
+      }
+      const r = await call(path, desktop.cookie, data, enabled);
+      if (!r.ok) throw Error(path + " " + r.status);
+      return r.json();
+    },
+  });
+  const request = (who: typeof desktop, data: object) =>
+    call("twin-exact", who.cookie, { owner, ...data }, enabled);
+  expect((await call("twin-exact", desktop.cookie)).status).toBe(404);
+  const pair = await local.start();
+  expect(pair.exactAvailable).toBe(true);
+  const pairing = (action: string, extra = {}) =>
+    call("twin-pairing", reviewer.cookie, { id: pair.id, owner, action, ...extra });
+  expect((await pairing("inspect")).ok).toBe(true);
+  expect(await local.confirm(pair.id, pair.fingerprint)).toBe(true);
+  expect((await pairing("confirm", { fingerprint: pair.fingerprint })).ok).toBe(true);
+  return {
+    desktop,
+    reviewer,
+    peer,
+    owner,
+    room,
+    twin,
+    lesson,
+    refs,
+    local,
+    request,
+    offers,
+    finishes,
+    interceptFinish: (fn: () => Promise<void>) => {
+      beforeFinish = fn;
+    },
+  };
+}
+it("requires independent scope consent and an online signature for each exact owner answer", async () => {
+  const { desktop, reviewer, peer, owner, room, lesson, refs, local, request, offers, finishes } =
+    await pairedExactFixture();
+  expect(
+    (await call("rooms", desktop.cookie, { id: room, kind: "direct", email: peer.email, instant: true })).ok,
+  ).toBe(true);
+  const choices = await local.exact.choices();
+  const scope = choices.rooms.find((r) => r.id === room)!.ref;
+  const post = (who: typeof desktop, text: string) =>
+    call("rooms/" + room + "/posts", who.cookie, { kind: "text", body: text, nonce: uuid() });
+  expect((await post(peer, lesson.question)).ok).toBe(true);
+  expect(await local.exact.offer(lesson.id, [scope])).toBe(true);
+  const grant = (await local.exact.status()).remote!;
+  expect(JSON.stringify(await local.exact.status())).not.toContain(lesson.answer);
+  const approve = { action: "approve", id: grant.id, purpose: "one-exact-owner-lesson-v1", review: uuid() };
+  expect((await request(reviewer, approve)).status).toBe(409);
+  expect((await request(desktop, { action: "inspect", id: grant.id })).status).toBe(409);
+  const inspected = await request(reviewer, { action: "inspect", id: grant.id });
+  expect(inspected.ok).toBe(true);
+  const { review } = await inspected.json<{ review: string }>();
+  expect((await request(peer, { ...approve, review })).status).toBe(409);
+  expect((await request(reviewer, { ...approve, review })).ok).toBe(true);
+  expect((await request(reviewer, { ...approve, review })).status).toBe(409);
+  expect((await post(desktop, lesson.question)).ok).toBe(true);
+  expect((await post(peer, lesson.question.toLowerCase())).ok).toBe(true);
+  await local.exact.tick();
+  expect(finishes).toHaveLength(0);
+  expect((await post(peer, lesson.question)).ok).toBe(true);
+  await local.exact.tick();
+  expect(finishes).toHaveLength(1);
+  const receipt = await env.INBOX_DB.prepare(
+    "SELECT signed_message,public_key,signature FROM inbox_exact_receipts WHERE owner=?",
+  )
+    .bind(owner)
+    .first<{ signed_message: string; public_key: string; signature: string }>();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    Uint8Array.from(receipt!.public_key.match(/../g)!, (v) => Number.parseInt(v, 16)),
+    "Ed25519",
+    false,
+    ["verify"],
+  );
+  expect(
+    await crypto.subtle.verify(
+      "Ed25519",
+      key,
+      Uint8Array.from(receipt!.signature.match(/../g)!, (v) => Number.parseInt(v, 16)),
+      new TextEncoder().encode(receipt!.signed_message),
+    ),
+  ).toBe(true);
+  const answers = () =>
+    env.INBOX_DB.prepare("SELECT seq,body,author FROM inbox_posts WHERE room=? AND exact_reply=1")
+      .bind(room)
+      .all();
+  expect((await answers()).results).toMatchObject([{ body: lesson.answer, author: owner }]);
+  expect((await request(desktop, finishes[0])).ok).toBe(true);
+  await env.INBOX_DB.prepare("DELETE FROM inbox_posts WHERE room=? AND exact_reply=1").bind(room).run();
+  expect((await request(desktop, finishes[0])).ok).toBe(true);
+  await local.exact.tick();
+  expect((await answers()).results).toEqual([]);
+  expect((await request(reviewer, { action: "revoke", id: grant.id })).ok).toBe(true);
+  expect((await request(desktop, offers[0])).status).toBe(409);
+  expect((await post(peer, lesson.question)).ok).toBe(true);
+  await local.exact.tick();
+  expect(finishes).toHaveLength(1);
+  expect(refs.size).toBe(0);
+});
+
+it.each(["selected", "all", "membership-race", "revoke-race", "expired-lease"] as const)(
+  "rechecks grant, lease and room incarnation at group publish: %s",
+  async (mode) => {
+    const { desktop, reviewer, peer, owner, room, lesson, local, request, interceptFinish } =
+      await pairedExactFixture();
+    async function createGroup() {
+      expect((await call("rooms", peer.cookie, { id: room, kind: "group", title: "Same label" })).ok).toBe(true);
+      expect((await call("rooms/" + room + "/invite", peer.cookie, { email: desktop.email })).ok).toBe(true);
+      expect((await call("rooms/" + room + "/accept", desktop.cookie, {})).ok).toBe(true);
+    }
+    if (mode !== "all") await createGroup();
+    const rooms = mode === "all" ? ["*"] : [(await local.exact.choices()).rooms.find((r) => r.id === room)!.ref];
+    expect(await local.exact.offer(lesson.id, rooms)).toBe(true);
+    const { id } = (await local.exact.status()).remote!;
+    const { review } = await (await request(reviewer, { action: "inspect", id })).json<{ review: string }>();
+    expect(
+      (await request(reviewer, { action: "approve", id, review, purpose: "one-exact-owner-lesson-v1" })).ok,
+    ).toBe(true);
+    if (mode === "all") await createGroup();
+    if (mode === "membership-race")
+      interceptFinish(async () => {
+        expect(
+          (await call("rooms/" + room + "/moderate", peer.cookie, { action: "mute", person: owner })).ok,
+        ).toBe(true);
+      });
+    if (mode === "revoke-race")
+      interceptFinish(async () => {
+        expect((await request(reviewer, { action: "revoke", id })).ok).toBe(true);
+      });
+    if (mode === "expired-lease")
+      interceptFinish(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 4200));
+      });
+    const count = () =>
+      env.INBOX_DB.prepare("SELECT count(*) FROM inbox_posts WHERE room=? AND exact_reply=1")
+        .bind(room)
+        .first<number>("count(*)");
+    const incoming = async () =>
+      expect(
+        (
+          await call("rooms/" + room + "/posts", peer.cookie, {
+            nonce: uuid(),
+            kind: "text",
+            body: lesson.question,
+          })
+        ).ok,
+      ).toBe(true);
+    await env.INBOX_DB.prepare(
+      "INSERT INTO inbox_files(room,author,nonce,name,digest,bytes,created) VALUES(?,?,?,?,?,x'00',?)",
+    )
+      .bind(room, peer.id, uuid(), lesson.question, "test", Date.now())
+      .run();
+    await local.exact.tick();
+    expect(await count()).toBe(0);
+    await incoming();
+    await local.exact.tick();
+    expect(await count()).toBe(mode === "all" || mode === "selected" ? 1 : 0);
+    if (mode === "selected") {
+      await env.INBOX_DB.prepare("DELETE FROM inbox_rooms WHERE id=?").bind(room).run();
+      await createGroup();
+      await incoming();
+      await local.exact.tick();
+      expect(await count()).toBe(0);
+    }
+  },
+  15000,
+);
+
+async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number) {
+  const { generatedGrantMessage, generatedPostMessage } = await import("../../../electron/twin-generated-message.mjs");
+  const enabled = { INBOX_GENERATED_ANSWER: "1" };
+  const db = env.INBOX_DB,
+    desktop = await login("owner@example.test"),
+    owner = desktop.id;
+  const desktopId = (await db.prepare("SELECT id FROM session WHERE userId=?").bind(owner).first<{ id: string }>())!.id;
+  const reviewer = await login(desktop.email),
+    peer = await login("peer@example.test");
+  const reviewId = (await db
+    .prepare("SELECT id FROM session WHERE userId=? AND id!=?")
+    .bind(owner, desktopId)
+    .first<{ id: string }>())!.id;
+  const key = (await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"])) as CryptoKeyPair;
+  const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const sign = async (text: string) =>
+    hex(await crypto.subtle.sign("Ed25519", key.privateKey, new TextEncoder().encode(text)));
+  const room = uuid(),
+    id = uuid(),
+    twin = uuid(),
+    pairing = uuid();
+  const create = group
+    ? { id: room, kind: "group", title: "Fixture group" }
+    : { id: room, kind: "direct", email: peer.email };
+  const manager = admin ? peer : desktop,
+    invited = admin ? desktop : peer;
+  expect((await call("rooms", manager.cookie, create)).ok).toBe(true);
+  if (group) expect((await call("rooms/" + room + "/invite", manager.cookie, { email: invited.email })).ok).toBe(true);
+  expect((await call("rooms/" + room + "/accept", invited.cookie, {})).ok).toBe(true);
+  if (admin) await db.prepare("UPDATE inbox_members SET admin=1 WHERE person=? AND room=?").bind(owner, room).run();
+  await db
+    .prepare(
+      "INSERT INTO inbox_twin_pairings(id,origin,owner,desktop_session,review_session,inbox_session,public_key,fingerprint,twin,revision,expires,signed) VALUES(?,?,?,?,?,?,?,?,?,?,?,1)",
+    )
+    .bind(
+      pairing,
+      origin,
+      owner,
+      desktopId,
+      reviewId,
+      reviewId,
+      hex(await crypto.subtle.exportKey("raw", key.publicKey)),
+      "test-fingerprint",
+      twin,
+      1,
+      Date.now() + 580000,
+    )
+    .run();
+  const api = (cookie: string, data?: object, query = "") =>
+    call("twin-generated" + query, cookie, data && { owner, id, ...data }, enabled);
+  const choices = await (
+    await api(desktop.cookie, undefined, "?rooms=1")
+  ).json<{ rooms: { ref: string; id: string }[] }>();
+  const roomRef = choices.rooms.find((r) => r.id === room)!.ref;
+  const provider = { key: uuid(), name: "Fixture", model: "fixture-model", destination: "https://model.example.test" };
+  const expires = Date.now() + 540000,
+    fields = { origin, owner, id, twin, revision: 1, pairing, provider, expires, rooms: broad ?? [roomRef],dailyLimit };
+  const grant = await api(desktop.cookie, {
+    action: "offer",
+    pairing,
+    provider,
+    expires,
+    rooms: fields.rooms,dailyLimit,
+    signature: await sign(generatedGrantMessage(fields)),
+  });
+  expect(grant.status, await grant.clone().text()).toBe(201);
+  const approve = async (purpose = dailyLimit ? "generated-while-online-v3" : broad ? "generated-current-and-future-inbox-v2" : "generated-inbox-answer-v1") => {
+    const inspected = await api(reviewer.cookie, { action: "inspect" });
+    const { review } = await inspected.json<{ review: string }>();
+    return api(reviewer.cookie, { action: "approve", review, purpose });
+  };
+  const post = (body: string, notice: string | undefined = id) =>
+    call(
+      "rooms/" + room + "/posts",
+      peer.cookie,
+      { kind: "text", body, nonce: uuid(), ...(notice && { generatedNotice: notice }) },
+      enabled,
+    );
+  const claim = async () =>
+    (
+      await (
+        await api(desktop.cookie, { action: "claim" })
+      ).json<{ challenge: { source: number; room: string; nonce: string; expires: number } | null }>()
+    ).challenge;
+  const dispatch = (job: { source: number; nonce: string }, action = "dispatch") =>
+    api(desktop.cookie, { action, source: job.source, nonce: job.nonce });
+  const finish = async (
+    job: { source: number; room: string; nonce: string; expires: number },
+    inputHash: string,
+    answer: string,
+  ) => {
+    const signature = await sign(generatedPostMessage({ ...fields, ...job, inputHash, answer }));
+    return { action: "finish", source: job.source, nonce: job.nonce, answer, signature };
+  };
+  return {
+    room,
+    roomRef,
+    pairing,
+    desktop,
+    reviewer,
+    peer,
+    id,
+    db,
+    provider,
+    api,
+    approve,
+    post,
+    claim,
+    dispatch,
+    finish,
+    enabled,sign,fields,
+  };
+}
+
+it.each([false, true])(
+  "requires a noticed ordinary text, a single paid attempt and a signed generated answer (group %s)",
+  async (group) => {
+    const f = await generatedFixture(group);
+    expect((await call("twin-generated", f.desktop.cookie)).status).toBe(404);
+    expect(await (await f.api(f.peer.cookie, undefined, "?notice=" + f.room)).json()).toEqual({ notice: null });
+    expect((await f.api(f.desktop.cookie, { action: "inspect" })).status).toBe(409);
+    expect((await f.approve()).status).toBe(200);
+    const notice = await (
+      await f.api(f.peer.cookie, undefined, "?notice=" + f.room)
+    ).json<{ notice: { id: string; provider: { destination: string } } }>();
+    expect(notice.notice).toMatchObject({ id: f.id, provider: { destination: f.provider.destination } });
+    expect(notice.notice.provider).not.toHaveProperty("key");
+    expect((await f.post("Ordinary legacy text with no notice.", "")).ok).toBe(true);
+    expect(await f.claim()).toBeNull();
+    expect((await f.post("Any new question with no taught match?")).ok).toBe(true);
+    const jobs = await Promise.all([f.claim(), f.claim()]);
+    expect(jobs.filter(Boolean)).toHaveLength(1);
+    const job = jobs.find((j) => j !== null)!;
+    expect(job).not.toHaveProperty("question");
+    const results = await Promise.all([f.dispatch(job), f.dispatch(job)]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const input = await results.find((r) => r.ok)!.json<{ question: string; inputHash: string }>();
+    expect(input.question).toBe("Any new question with no taught match?");
+    const signed = await f.finish(job, input.inputHash, "Generated fixture reply.");
+    expect((await f.api(f.desktop.cookie, { ...signed, answer: "Different answer." })).status).toBe(409);
+    expect((await f.api(f.desktop.cookie, signed)).status).toBe(200);
+    expect((await f.api(f.desktop.cookie, signed)).status).toBe(200);
+    expect((await f.api(f.desktop.cookie, { ...signed, answer: "Changed after commit." })).status).toBe(409);
+    const rows = await f.db
+      .prepare("SELECT body,bot_name FROM inbox_posts WHERE room=? AND generated_reply=1")
+      .bind(f.room)
+      .all();
+    expect(rows.results).toEqual([{ body: "Generated fixture reply.", bot_name: "AI Twin" }]);
+    const historical = await (await call("rooms/" + f.room, f.peer.cookie)).json<{ posts: Record<string, unknown>[] }>();
+    const published = historical.posts.find(p => p.body === "Generated fixture reply.");
+    expect(published).toMatchObject({ generatedReply: 1, botName: "AI Twin" });
+    expect(published).not.toHaveProperty("nonce");
+    expect(historical.posts.some(p => "generated_notice" in p)).toBe(false);
+    expect(await f.claim()).toBeNull();
+  },
+  20000,
+);
+
+it.each(["revoke", "leave", "delete", "replace", "late join"])(
+  "rejects a signed generated reply when its source changes by %s",
+  async (mode) => {
+    const f = await generatedFixture(mode === "late join");
+    expect((await f.approve()).ok).toBe(true);
+    expect((await f.post("A bounded current question in the fixture?")).ok).toBe(true);
+    const job = (await f.claim())!;
+    const result = await (await f.dispatch(job)).json<{ inputHash: string }>();
+    const signed = await f.finish(job, result.inputHash, "Generated fixture reply.");
+    if (mode === "late join") {
+      const late = await login("third@example.test");
+      expect((await call("rooms/" + f.room + "/invite", f.desktop.cookie, { email: late.email })).ok).toBe(true);
+      expect((await call("rooms/" + f.room + "/accept", late.cookie, {})).ok).toBe(true);
+    }
+    if (mode === "revoke") expect((await f.api(f.reviewer.cookie, { action: "revoke" })).status).toBe(200);
+    if (mode === "leave")
+      await f.db
+        .prepare("UPDATE inbox_members SET state='pending' WHERE person=? AND room=?")
+        .bind(f.desktop.id, f.room)
+        .run();
+    if (mode === "delete") await f.db.prepare("DELETE FROM inbox_posts WHERE seq=?").bind(job.source).run();
+    if (mode === "replace")
+      await f.db.prepare("UPDATE inbox_posts SET body='Revised source' WHERE seq=?").bind(job.source).run();
+    expect((await f.api(f.desktop.cookie, signed)).status).toBe(409);
+    expect(
+      await f.db.prepare("SELECT seq FROM inbox_posts WHERE generated_reply=1 AND room=?").bind(f.room).first(),
+    ).toBeNull();
+  },
+  20000,
+);
+
+it("discards consent on group manager removal, including messages written from a stale notice", async () => {
+  const f = await generatedFixture(true, true);
+  expect((await f.approve()).ok).toBe(true);
+  await f.db.prepare("UPDATE inbox_members SET admin=0 WHERE person=? AND room=?").bind(f.desktop.id, f.room).run();
+  expect((await f.post("Typed from an obsolete group notice?")).ok).toBe(true);
+  const stored = await f.db
+    .prepare("SELECT generated_notice FROM inbox_posts WHERE author=? AND room=?")
+    .bind(f.peer.id, f.room)
+    .first();
+  expect(stored).toMatchObject({ generated_notice: null });
+  await f.db.prepare("UPDATE inbox_members SET admin=1 WHERE person=? AND room=?").bind(f.desktop.id, f.room).run();
+  expect(await (await f.api(f.desktop.cookie)).json()).toMatchObject({ grant: null });
+  expect(await f.claim()).toBeNull();
+});
+
+it("reserves at most five independent source attempts, including uncertain provider failures", async () => {
+  const f = await generatedFixture();
+  expect((await f.approve()).ok).toBe(true);
+  for (let i = 0; i < 5; i++) {
+    expect((await f.post("A new distinct fixture question " + i)).ok).toBe(true);
+    const job = (await f.claim())!;
+    expect((await f.dispatch(job)).status).toBe(200);
+    expect(await f.claim()).toBeNull();
+    await f.db.prepare("UPDATE inbox_generated_jobs SET expires=0 WHERE nonce=?").bind(job.nonce).run();
+    await f.db.prepare("UPDATE inbox_generated_attempts SET occupied_until=0 WHERE nonce=?").bind(job.nonce).run();
+    expect((await f.dispatch(job)).status).toBe(409);
+  }
+  expect((await f.post("One beyond the permitted attempts")).ok).toBe(true);
+  expect(await f.claim()).toBeNull();
+  expect(await (await f.api(f.desktop.cookie)).json()).toMatchObject({ grant: { count: 5 } });
+  expect(await (await f.api(f.peer.cookie, undefined, "?notice=" + f.room)).json()).toMatchObject({ notice: null });
+}, 20000);
+
+it("keeps the exact-answer priority within the rooms the owner released", async () => {
+  const f = await generatedFixture();
+  expect((await f.approve()).ok).toBe(true);
+  const question = "Which release covers this room?";
+  const exactRoom = uuid() + "." + "a".repeat(32);
+  await f.db
+    .prepare(
+      `INSERT INTO inbox_exact_grants
+    (id,pairing,owner,lesson,question,answer,rooms,expires,after_seq) VALUES(?,?,?,?,?,?,?,?,0)`,
+    )
+    .bind(
+      uuid(),
+      f.pairing,
+      f.desktop.id,
+      uuid(),
+      question,
+      "Reviewed reply.",
+      JSON.stringify([f.roomRef]),
+      Date.now() + 60000,
+    )
+    .run();
+  expect((await f.post(question)).ok).toBe(true);
+  expect(await f.claim()).toBeNull();
+  await f.db
+    .prepare("UPDATE inbox_exact_grants SET rooms=? WHERE owner=?")
+    .bind(JSON.stringify([exactRoom]), f.desktop.id)
+    .run();
+  expect(await f.claim()).toMatchObject({ room: f.room });
+});
+
+it("requires new consent after group management is transferred away and back", async () => {
+  const f = await generatedFixture(true);
+  expect((await f.approve()).ok).toBe(true);
+  expect((await f.post("Before the group owner changes?")).ok).toBe(true);
+  await f.db.prepare("UPDATE inbox_rooms SET owner=? WHERE id=?").bind(f.peer.id, f.room).run();
+  await f.db.prepare("UPDATE inbox_rooms SET owner=? WHERE id=?").bind(f.desktop.id, f.room).run();
+  expect(await (await f.api(f.desktop.cookie)).json()).toMatchObject({ grant: null });
+  expect(await f.claim()).toBeNull();
+});
+
+type GeneratedFixture = Awaited<ReturnType<typeof generatedFixture>>;
+
+async function generatedNotice(f: GeneratedFixture, room: string, sender = f.peer) {
+  return (await (await f.api(sender.cookie, undefined, "?notice=" + room)).json<{ notice: { id: string } | null }>())
+    .notice?.id;
+}
+
+async function futureGroup(f: GeneratedFixture, manager = f.desktop) {
+  const room = uuid(),
+    other = manager === f.desktop ? f.peer : f.desktop;
+  expect((await call("rooms", manager.cookie, { id: room, kind: "group", title: "A future fixture group" })).ok).toBe(
+    true,
+  );
+  expect((await call("rooms/" + room + "/invite", manager.cookie, { email: other.email })).ok).toBe(true);
+  expect((await call("rooms/" + room + "/accept", other.cookie, {})).ok).toBe(true);
+  return room;
+}
+
+async function scopedPost(f: GeneratedFixture, room: string, sender: typeof f.peer, notice?: string) {
+  return call(
+    "rooms/" + room + "/posts",
+    sender.cookie,
+    { kind: "text", body: "Current synthetic question?", nonce: uuid(), generatedNotice: notice },
+    f.enabled,
+  );
+}
+
+it.each([
+  { refs: ["all-direct"], direct: true, group: false },
+  { refs: ["all-managed-groups"], direct: false, group: true },
+  { refs: ["all-direct", "all-managed-groups"], direct: true, group: true },
+])(
+  "checks current and future scope at use for $refs",
+  async ({ refs, direct, group }) => {
+    const f = await generatedFixture(false, false, refs);
+    expect((await f.approve("generated-inbox-answer-v1")).status).toBe(409);
+    expect(await generatedNotice(f, f.room)).toBeUndefined();
+    expect((await f.approve()).ok).toBe(true);
+    expect(Boolean(await generatedNotice(f, f.room))).toBe(direct);
+    const managed = await futureGroup(f);
+    expect(Boolean(await generatedNotice(f, managed))).toBe(group);
+    const memberOnly = await futureGroup(f, f.peer);
+    expect(await generatedNotice(f, memberOnly)).toBeUndefined();
+    const third = await login("third@example.test"),
+      future = uuid();
+    expect((await call("rooms", f.desktop.cookie, { id: future, kind: "direct", email: third.email })).ok).toBe(true);
+    expect(await generatedNotice(f, future, third)).toBeUndefined();
+    expect((await call("rooms/" + future + "/accept", third.cookie, {})).ok).toBe(true);
+    const tag = await generatedNotice(f, future, third);
+    expect(Boolean(tag)).toBe(direct);
+    if (tag) {
+      expect(tag).not.toBe(f.id);
+      expect((await scopedPost(f, future, third, tag)).ok).toBe(true);
+      const job = (await f.claim())!;
+      expect(job).toMatchObject({ room: future, kind: "direct" });
+      const result = await (await f.dispatch(job)).json<{ inputHash: string }>();
+      expect((await f.api(f.desktop.cookie, await f.finish(job, result.inputHash, "A synthetic response."))).ok).toBe(
+        true,
+      );
+    }
+    expect((await f.api(f.reviewer.cookie, { action: "revoke" })).ok).toBe(true);
+    expect(await generatedNotice(f, future, third)).toBeUndefined();
+    expect(await generatedNotice(f, managed)).toBeUndefined();
+  },
+  20000,
+);
+
+it("binds disclosure to one sender, room and membership and stops on management loss", async () => {
+  const f = await generatedFixture(true, true, ["all-managed-groups"]);
+  expect((await f.approve()).ok).toBe(true);
+  const notice = (await generatedNotice(f, f.room))!,
+    next = await futureGroup(f),
+    other = await login("third@example.test");
+  expect((await call("rooms/" + f.room + "/invite", f.peer.cookie, { email: other.email })).ok).toBe(true);
+  expect((await call("rooms/" + f.room + "/accept", other.cookie, {})).ok).toBe(true);
+  expect((await scopedPost(f, f.room, other, notice)).ok).toBe(true);
+  expect((await scopedPost(f, next, f.peer, notice)).ok).toBe(true);
+  expect(await f.claim()).toBeNull();
+  await f.db.prepare("UPDATE inbox_members SET muted=1 WHERE person=? AND room=?").bind(f.peer.id, f.room).run();
+  await f.db.prepare("UPDATE inbox_members SET muted=0 WHERE person=? AND room=?").bind(f.peer.id, f.room).run();
+  expect((await scopedPost(f, f.room, f.peer, notice)).ok).toBe(true);
+  expect(await f.claim()).toBeNull();
+  const fresh = await generatedNotice(f, f.room);
+  expect(fresh).toBeTruthy();
+  expect(fresh).not.toBe(notice);
+  expect((await scopedPost(f, f.room, f.peer, fresh)).ok).toBe(true);
+  const job = (await f.claim())!;
+  expect((await f.dispatch(job)).ok).toBe(true);
+  await f.db.prepare("UPDATE inbox_members SET admin=0 WHERE person=? AND room=?").bind(f.desktop.id, f.room).run();
+  await f.db.prepare("UPDATE inbox_members SET admin=1 WHERE person=? AND room=?").bind(f.desktop.id, f.room).run();
+  expect((await f.dispatch(job, "check")).status).toBe(409);
+  expect(await generatedNotice(f, f.room)).toBeUndefined();
+  expect(await generatedNotice(f, next)).toBeUndefined();
+}, 20000);
+
+async function competingScope(f: GeneratedFixture, refs: string[], approved: boolean) {
+  const db = f.db,
+    id = uuid(),
+    pairing = uuid();
+  const desktop = (await db.prepare("SELECT id FROM session WHERE userId=?").bind(f.peer.id).first<{ id: string }>())!
+    .id;
+  const other = await login(f.peer.email);
+  const reviewer = (await db
+    .prepare("SELECT id FROM session WHERE userId=? AND id!=?")
+    .bind(f.peer.id, desktop)
+    .first<{ id: string }>())!.id;
+  await db
+    .prepare(
+      `INSERT INTO inbox_twin_pairings(id,origin,owner,desktop_session,review_session,inbox_session,public_key,fingerprint,twin,revision,expires,signed)
+    SELECT ?1,origin,?2,?3,?4,?4,public_key,fingerprint,?5,revision,expires,signed FROM inbox_twin_pairings WHERE id=?6`,
+    )
+    .bind(pairing, f.peer.id, desktop, reviewer, uuid(), f.pairing)
+    .run();
+  await db
+    .prepare(
+      `INSERT INTO inbox_generated_grants(id,owner,pairing,provider,rooms,expires)
+    SELECT ?,?,?,provider,?,expires FROM inbox_generated_grants WHERE id=?`,
+    )
+    .bind(id, f.peer.id, pairing, JSON.stringify(refs), f.id)
+    .run();
+  if (approved) await db.prepare("UPDATE inbox_generated_grants SET after_seq=0 WHERE id=?").bind(id).run();
+  return { id, other };
+}
+
+it.each([false,true])("keeps an unbound room quiet when two owners have competing grants (group %s)", async group => {
+  const scope = [group ? "all-managed-groups" : "all-direct"];
+  const f = await generatedFixture(group, false, scope);
+  expect((await f.approve()).ok).toBe(true);
+  let viewer = f.peer;
+  if (group) {
+    await f.db.prepare("UPDATE inbox_members SET admin=1 WHERE room=? AND person=?").bind(f.room, f.peer.id).run();
+    viewer = await login("third@example.test");
+    expect((await call("rooms/" + f.room + "/invite", f.desktop.cookie, { email: viewer.email })).ok).toBe(true);
+    expect((await call("rooms/" + f.room + "/accept", viewer.cookie, {})).ok).toBe(true);
+  }
+  const other = await competingScope(f, scope, true);
+  expect(await generatedNotice(f, f.room, viewer)).toBeUndefined();
+  expect(await f.db.prepare("SELECT 1 FROM inbox_generated_rooms WHERE room=?").bind(f.room).first()).toBeNull();
+  await f.db.prepare("DELETE FROM inbox_generated_grants WHERE id=?").bind(other.id).run();
+  expect(await generatedNotice(f, f.room, viewer)).toBeTruthy();
+});
+
+it("activates a pending named-room grant after an earlier broad room owner expires", async () => {
+  const f = await generatedFixture(false, false, ["all-direct"]);
+  expect((await f.approve()).ok).toBe(true);
+  expect(await generatedNotice(f, f.room)).toBeTruthy();
+  const seat = await f.db
+    .prepare("SELECT stamp FROM inbox_exact_seats WHERE room=? AND person=?")
+    .bind(f.room, f.peer.id)
+    .first<string>("stamp");
+  const competing = await competingScope(f, [f.room + "." + seat], false);
+  const review = await f.api(competing.other.cookie, { owner: f.peer.id, id: competing.id, action: "inspect" }),
+    data = await review.json<{ review: string }>();
+  expect(review.status).toBe(200);
+  await f.db.prepare("UPDATE inbox_generated_grants SET expires=0 WHERE id=?").bind(f.id).run();
+  expect(
+    (
+      await f.api(competing.other.cookie, {
+        owner: f.peer.id,
+        id: competing.id,
+        action: "approve",
+        review: data.review,
+        purpose: "generated-inbox-answer-v1",
+      })
+    ).status,
+  ).toBe(200);
+  expect(await generatedNotice(f, f.room, f.desktop)).toBe(competing.id);
+});
+
+it("shares the five-attempt ceiling across existing and future rooms", async () => {
+  const f = await generatedFixture(false, false, ["all-direct", "all-managed-groups"]);
+  expect((await f.approve()).ok).toBe(true);
+  const second = await futureGroup(f),
+    a = await generatedNotice(f, f.room),
+    b = await generatedNotice(f, second);
+  for (let i = 0; i < 5; i++) {
+    const room = i % 2 ? second : f.room;
+    expect((await scopedPost(f, room, f.peer, i % 2 ? b : a)).ok).toBe(true);
+    const [x, y] = await Promise.all([f.claim(), f.claim()]);
+    expect([x, y].filter(Boolean)).toHaveLength(1);
+    const job = (x ?? y)!;
+    expect(job.room).toBe(room);
+    expect((await f.dispatch(job)).ok).toBe(true);
+    await f.db.prepare("UPDATE inbox_generated_jobs SET expires=0 WHERE nonce=?").bind(job.nonce).run();
+    await f.db.prepare("UPDATE inbox_generated_attempts SET occupied_until=0 WHERE nonce=?").bind(job.nonce).run();
+  }
+  expect(await generatedNotice(f, second)).toBeUndefined();
+  expect(await generatedNotice(f, f.room)).toBeUndefined();
+  expect((await scopedPost(f, second, f.peer, b)).ok).toBe(true);
+  expect(await f.claim()).toBeNull();
+}, 20000);
+
+async function beginLease(f: GeneratedFixture) {
+  const { generatedRenewalMessage } = await import("../../../electron/twin-generated-message.mjs");
+  const response = await f.api(f.desktop.cookie, { action: "lease" });
+  expect(response.status, await response.clone().text()).toBe(200);
+  const value = await response.json<{ nonce: string; expires: number }>();
+  expect(value.nonce).toBeTruthy();
+  return { action: "renew", ...value, signature: await f.sign(generatedRenewalMessage({ ...f.fields, ...value })) };
+}
+function renewalBody(r: Awaited<ReturnType<typeof beginLease>>) {
+  return { action: "renew", nonce: r.nonce, expires: r.expires, signature: r.signature };
+}
+
+it.each(["named", "broad"])("keeps a named room bound across an ongoing lease gap against a %s competing grant", async kind => {
+  const f = await generatedFixture(true, false, undefined, 4);
+  await f.db.prepare("UPDATE inbox_members SET admin=1 WHERE room=? AND person=?").bind(f.room, f.peer.id).run();
+  const viewer = await login("third@example.test");
+  expect((await call("rooms/" + f.room + "/invite", f.desktop.cookie, { email: viewer.email })).ok).toBe(true);
+  expect((await call("rooms/" + f.room + "/accept", viewer.cookie, {})).ok).toBe(true);
+  expect((await f.approve()).ok).toBe(true);
+  expect(await generatedNotice(f, f.room, viewer)).toBeTruthy();
+  await f.db.prepare("UPDATE inbox_generated_leases SET lease_expires=0 WHERE id=?").bind(f.id).run();
+  const seat = await f.db.prepare("SELECT stamp FROM inbox_exact_seats WHERE room=? AND person=?")
+    .bind(f.room, f.peer.id).first<string>("stamp");
+  const competing = await competingScope(f, kind === "named" ? [f.room + "." + seat] : ["all-managed-groups"], kind === "broad");
+  await f.db.prepare("UPDATE inbox_generated_grants SET expires=? WHERE id=?").bind(Date.now() + 400000, competing.id).run();
+  if (kind === "named") {
+    const review = await (await f.api(competing.other.cookie, { owner: f.peer.id, id: competing.id, action: "inspect" })).json<{ review: string }>();
+    expect((await f.api(competing.other.cookie, { owner: f.peer.id, id: competing.id, action: "approve", review: review.review, purpose: "generated-inbox-answer-v1" })).status).toBe(409);
+  }
+  expect(await generatedNotice(f, f.room, viewer)).toBeUndefined();
+  expect(await f.db.prepare("SELECT grant_id FROM inbox_generated_rooms WHERE room=?").bind(f.room).first("grant_id")).toBe(f.id);
+  expect((await f.api(f.desktop.cookie, renewalBody(await beginLease(f)))).ok).toBe(true);
+  expect(await generatedNotice(f, f.room, viewer)).toBeTruthy();
+  expect(await f.db.prepare("SELECT grant_id FROM inbox_generated_rooms WHERE room=?").bind(f.room).first("grant_id")).toBe(f.id);
+});
+
+it("requires fresh consent and key possession for each renewable lease, leaving old pairing permissions expired", async () => {
+  const f = await generatedFixture(false, false, ["all-direct"], 4);
+  expect((await f.approve("generated-current-and-future-inbox-v2")).status).toBe(409);
+  expect(await (await f.api(f.desktop.cookie, { action: "lease" })).json()).toMatchObject({ enabled: false });
+  const oldApproval=await f.db.prepare("UPDATE inbox_generated_grants SET review=NULL,after_seq=0 WHERE id=? AND after_seq IS NULL").bind(f.id).run();
+  expect(oldApproval.meta.changes).toBe(0);
+  expect((await f.approve()).ok).toBe(true);
+  expect(await f.db.prepare("SELECT expires FROM inbox_generated_grants WHERE id=?").bind(f.id).first("expires")).toBe(0);
+  await f.db.prepare("UPDATE inbox_twin_pairings SET expires=0 WHERE id=?").bind(f.pairing).run();
+  await f.db
+    .prepare("UPDATE inbox_generated_leases SET lease_expires=? WHERE id=?")
+    .bind(Date.now() + 40000, f.id)
+    .run();
+  expect(await (await call("twin-pairing", f.desktop.cookie)).json()).toMatchObject({ pairings: [] });
+  expect((await f.api(f.reviewer.cookie, { action: "lease" })).status).toBe(409);
+  const attempt = renewalBody(await beginLease(f));
+  expect((await f.api(f.desktop.cookie, { ...attempt, expires: attempt.expires + 1 })).status).toBe(409);
+  expect((await f.api(f.desktop.cookie, { ...attempt, signature: "00".repeat(64) })).status).toBe(409);
+  const results = await Promise.all([f.api(f.desktop.cookie, attempt), f.api(f.desktop.cookie, attempt)]);
+  expect(results.map((r) => r.status)).toEqual([200, 200]);
+  const tag = await generatedNotice(f, f.room);
+  expect((await scopedPost(f, f.room, f.peer, tag)).ok).toBe(true);
+  const job = (await f.claim())!,
+    src = await (await f.dispatch(job)).json<{ inputHash: string }>();
+  expect((await f.api(f.desktop.cookie, await f.finish(job, src.inputHash, "A fixture response."))).ok).toBe(true);
+  expect((await f.api(f.reviewer.cookie, { action: "revoke" })).ok).toBe(true);
+  expect((await f.api(f.desktop.cookie, attempt)).status).toBe(409);
+  expect(await generatedNotice(f, f.room)).toBeUndefined();
+});
+
+it.each(["0", "1"])("purges an expired exact lesson independently of a renewable pairing with rollout %s", async (flag) => {
+  const f = await generatedFixture(false, false, ["all-direct"], 5);
+  expect((await f.approve()).ok).toBe(true);
+  const id = uuid();
+  await f.db.prepare(`INSERT INTO inbox_exact_grants(id,pairing,owner,lesson,question,answer,rooms,expires)
+    VALUES(?,?,?,?,?,?,?,?)`)
+    .bind(id, f.pairing, f.desktop.id, uuid(), "Private question", "Private answer", JSON.stringify([f.roomRef]), f.fields.expires)
+    .run();
+  const maintain = () => worker.scheduled(createScheduledController(), {
+    ...testEnv, INBOX_EXACT_ANSWER: flag, INBOX_GENERATED_ANSWER: flag,
+  });
+  const lesson = () => f.db.prepare("SELECT question,answer FROM inbox_exact_grants WHERE id=?").bind(id).first();
+  await maintain();
+  expect(await lesson()).toEqual({ question: "Private question", answer: "Private answer" });
+  await f.db.batch([
+    f.db.prepare("UPDATE inbox_exact_grants SET expires=0 WHERE id=?").bind(id),
+    f.db.prepare("UPDATE inbox_twin_pairings SET expires=0 WHERE id=?").bind(f.pairing),
+  ]);
+  await maintain();
+  expect(await lesson()).toBeNull();
+  expect(await f.db.prepare("SELECT id FROM inbox_exact_revoked WHERE id=?").bind(id).first()).toBeNull();
+  expect(await (await f.api(f.desktop.cookie)).json()).toMatchObject({ grant: { id: f.id, enabled: true } });
+  const stopped = await call("twin-generated", f.reviewer.cookie, { action: "revoke", owner: f.desktop.id, id: f.id });
+  expect(await stopped.json()).toMatchObject({ revoked: true, id: f.id });
+  await maintain();
+  expect(await f.db.prepare("SELECT id FROM inbox_twin_pairings WHERE id=?").bind(f.pairing).first()).toBeNull();
+});
+
+it("discards the old disclosure, backlog and unfinished jobs across a lease gap", async () => {
+  const f = await generatedFixture(false, false, undefined, 10);
+  expect((await f.approve()).ok).toBe(true);
+  const old = await generatedNotice(f, f.room);
+  expect(old).toBeTruthy();
+  expect(old).not.toBe(f.id);
+  expect((await scopedPost(f, f.room, f.peer, old)).ok).toBe(true);
+  const previous = (await f.claim())!;
+  expect((await f.dispatch(previous)).ok).toBe(true);
+  await f.db.prepare("UPDATE inbox_generated_leases SET lease_expires=0 WHERE id=?").bind(f.id).run();
+  expect((await scopedPost(f, f.room, f.peer, old)).ok).toBe(true);
+  expect(await generatedNotice(f, f.room)).toBeUndefined();
+  const renew = renewalBody(await beginLease(f));
+  expect((await f.api(f.desktop.cookie, renew)).ok).toBe(true);
+  expect((await f.dispatch(previous, "check")).status).toBe(409);
+  expect((await scopedPost(f, f.room, f.peer, old)).ok).toBe(true);
+  expect(await f.claim()).toBeNull();
+  const fresh = await generatedNotice(f, f.room);
+  expect(fresh).toBeTruthy();
+  expect(fresh).not.toBe(old);
+  await f.db.prepare("UPDATE inbox_generated_attempts SET occupied_until=0 WHERE nonce=?").bind(previous.nonce).run();
+  await f.db.prepare("UPDATE inbox_generated_jobs SET expires=0 WHERE nonce=?").bind(previous.nonce).run();
+  expect((await scopedPost(f, f.room, f.peer, fresh)).ok).toBe(true);
+  expect(await f.claim()).toMatchObject({ room: f.room });
+});
+
+it.each(["revoke", "logout", "expiry"])("denies a prepared renewal after %s", async (action) => {
+  const f = await generatedFixture(false, false, ["all-direct"], 20);
+  expect((await f.approve()).ok).toBe(true);
+  await f.db
+    .prepare("UPDATE inbox_generated_leases SET lease_expires=? WHERE id=?")
+    .bind(Date.now() + 45000, f.id)
+    .run();
+  const req = renewalBody(await beginLease(f));
+  if (action === "revoke") await f.api(f.reviewer.cookie, { action: "revoke" });
+  if (action === "logout")
+    await f.db
+      .prepare("DELETE FROM session WHERE id=(SELECT inbox_session FROM inbox_twin_pairings WHERE id=?)")
+      .bind(f.pairing)
+      .run();
+  if (action === "expiry")
+    await f.db
+      .prepare("UPDATE session SET expiresAt=? WHERE id=(SELECT inbox_session FROM inbox_twin_pairings WHERE id=?)")
+      .bind(new Date(0).toISOString(), f.pairing)
+      .run();
+  expect((await f.api(f.desktop.cookie, req)).status).toBe(409);
+  expect(await generatedNotice(f, f.room)).toBeUndefined();
+});
+
+it.each([1, 10])(
+  "charges across revoked v3 and v2 grants after source deletion, rolling daily limit %i",
+  async (limit) => {
+    const f = await generatedFixture(false, false, ["all-direct"], limit);
+    expect((await f.approve()).ok).toBe(true);
+    await f.db.prepare("DELETE FROM inbox_generated_limits WHERE owner=?").bind(f.desktop.id).run();
+    const notice = await generatedNotice(f, f.room);
+    expect((await scopedPost(f, f.room, f.peer, notice)).ok).toBe(true);
+    const job = (await f.claim())!;
+    expect((await f.dispatch(job)).ok).toBe(true);
+    await f.db.prepare("DELETE FROM inbox_posts WHERE seq=?").bind(job.source).run();
+    expect((await f.api(f.reviewer.cookie, { action: "revoke" })).ok).toBe(true);
+    const next = uuid(),
+      { generatedGrantMessage } = await import("../../../electron/twin-generated-message.mjs");
+    const fields = { ...f.fields, id: next, dailyLimit: undefined };
+    expect(
+      (
+        await f.api(f.desktop.cookie, {
+          action: "offer",
+          id: next,
+          provider: f.provider,
+          pairing: f.pairing,
+          rooms: fields.rooms,
+          expires: fields.expires,
+          signature: await f.sign(generatedGrantMessage(fields)),
+        })
+      ).ok,
+    ).toBe(true);
+    const { review } = await (
+      await f.api(f.reviewer.cookie, { action: "inspect", id: next })
+    ).json<{ review: string }>();
+    expect(
+      (
+        await f.api(f.reviewer.cookie, {
+          action: "approve",
+          id: next,
+          review,
+          purpose: "generated-current-and-future-inbox-v2",
+        })
+      ).ok,
+    ).toBe(true);
+    const current = await generatedNotice(f, f.room);
+    if (limit === 1) expect(current).toBeUndefined();
+    else expect(current).toBeTruthy();
+    await scopedPost(f, f.room, f.peer, current);
+    const concurrent = await Promise.all([
+      f.api(f.desktop.cookie, { action: "claim" }),
+      f.api(f.desktop.cookie, { action: "claim", id: next }),
+    ]);
+    for (const res of concurrent) expect(await res.json()).toMatchObject({ challenge: null });
+    await f.db.prepare("UPDATE inbox_generated_attempts SET occupied_until=0 WHERE nonce=?").bind(job.nonce).run();
+    const later = await (await f.api(f.desktop.cookie, { action: "claim", id: next })).json<{ challenge: unknown }>();
+    if (limit === 1) expect(later.challenge).toBeNull();
+    else expect(later.challenge).toBeTruthy();
+  },
+  20000,
+);
+
+it("preserves owner Stop while rollout is disabled and never renews after it is restored", async () => {
+  const f = await generatedFixture(false, false, ["all-direct"], 5);
+  expect((await f.approve()).ok).toBe(true);
+  const remote = await login(f.desktop.email);
+  expect(await (await call("me", remote.cookie)).json()).toMatchObject({ generatedManageOnly: true });
+  const status = await (await call("twin-generated", remote.cookie)).json();
+  expect(status).toMatchObject({ manageOnly: true, grant: { enabled: true, id: f.id } });
+  for (const action of ["lease", "claim"])
+    expect((await call("twin-generated", f.desktop.cookie, { owner: f.desktop.id, id: f.id, action })).status).toBe(
+      404,
+    );
+  expect((await call("twin-generated?notice=" + f.room, f.peer.cookie)).status).toBe(404);
+  const stopped = await call("twin-generated", remote.cookie, { action: "revoke", owner: f.desktop.id, id: f.id });
+  expect(await stopped.json()).toMatchObject({ revoked: true, id: f.id });
+  expect((await f.api(f.desktop.cookie, { action: "lease" })).status).toBe(409);
+  expect(await generatedNotice(f, f.room)).toBeUndefined();
+});

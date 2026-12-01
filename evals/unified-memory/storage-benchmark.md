@@ -9,6 +9,11 @@ as unavailable when the local SQLite build lacks it. It does not establish
 semantic relevance, migration safety, account isolation in the product, device
 performance, cloud capacity, per-user memory or operating cost.
 
+The fixture also deletes one record from both the table and FTS index, rebuilds
+the index and checks that the deleted row does not reappear while a different
+owner's row remains. This checks the fixture only, not product erasure or
+backup/restore behavior.
+
 ```sh
 node evals/unified-memory/storage-benchmark.mjs
 pnpm exec vitest run scripts/testing/twin-storage-benchmark.test.mjs

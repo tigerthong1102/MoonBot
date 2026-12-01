@@ -57,9 +57,19 @@ export function runStorageBenchmark(sizes = [80, 500, 1_000, 5_000, 10_000]) {
         }
         const isolation = !ftsOwnerMismatch && exact.get("fixture-owner", key(question(0)))?.owner === "fixture-owner" &&
           exact.get("other-owner", key(question(0)))?.owner === "other-owner" && exact.get("missing-owner", key(question(0))) === undefined;
+        const removed = database.prepare("SELECT rowid FROM lessons WHERE owner=? AND id=?").get("fixture-owner", 0);
+        database.exec("BEGIN IMMEDIATE");
+        if (fts) database.prepare("INSERT INTO lesson_fts(lesson_fts,rowid,question) VALUES('delete',?,?)").run(removed.rowid, question(0));
+        database.prepare("DELETE FROM lessons WHERE owner=? AND id=?").run("fixture-owner", 0);
+        database.exec("COMMIT");
+        const deletedIndexRows = () => fts ? database.prepare("SELECT rowid FROM lesson_fts WHERE lesson_fts MATCH ?").all(`"${name(0)}"`).some(row => row.rowid === removed.rowid) : false;
+        const indexedAfterDelete = deletedIndexRows();
+        if (fts) database.exec("INSERT INTO lesson_fts(lesson_fts) VALUES('rebuild')");
+        const noResurrection = !exact.get("fixture-owner", key(question(0))) && !indexedAfterDelete && !deletedIndexRows() &&
+          exact.get("other-owner", key(question(0)))?.owner === "other-owner";
         const rssAfter = process.memoryUsage().rss;
         database.close();
-        results.push({ size, samples, exactCorrect, ftsRetained: fts ? ftsRetained : null, ftsAvailable: fts, isolation,
+        results.push({ size, samples, exactCorrect, ftsRetained: fts ? ftsRetained : null, ftsAvailable: fts, isolation, noResurrection,
           insertMs, exactMs: { p50: percentile(exactMs, 0.5), p95: percentile(exactMs, 0.95) },
           ftsMs: { p50: percentile(ftsMs, 0.5), p95: percentile(ftsMs, 0.95) },
           databaseBytes: statSync(file).size, rssBeforeBytes: before, rssAfterBytes: rssAfter });

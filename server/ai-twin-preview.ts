@@ -23,6 +23,11 @@ function explicitNegation(text: string): boolean {
     || /(?:^|\s)(?:không|chẳng)\s+(?:cho|được|thể|muốn|cung cấp|chấp nhận|hỗ trợ|hoàn tiền|gia hạn)(?:\s|$)/u.test(normalized);
 }
 
+function asksForReason(text: string): boolean {
+  const normalized = text.normalize("NFC").toLowerCase();
+  return /(?:^|[^\p{L}\p{N}])(?:why|what(?:'s| is) (?:the )?reason|reason (?:for|why)|tại sao|vì sao|lý do|nguyên nhân|tai sao|vi sao|ly do|nguyen nhan)(?=$|[^\p{L}\p{N}])/u.test(normalized);
+}
+
 export function createAiTwinPreview(deps: {
   selection: () => { instanceId: string; model: string };
   jobs: Pick<SideJobs, "twinPreview">;
@@ -73,6 +78,7 @@ export function createAiTwinPreview(deps: {
     async recall(twin: AiTwinProfile, question: string, lessons: readonly AiTwinLesson[], key: string, disconnected: AbortSignal, beforeVerify?: () => void) {
       const variants = lessons.filter((lesson) => lesson.allowProvider === true && numbers(lesson.question) === numbers(question)
         && explicitNegation(lesson.question) === explicitNegation(question)
+        && asksForReason(lesson.question) === asksForReason(question)
         && redactSecretsInText(lesson.question) === lesson.question);
       if (!variants.length || redactSecretsInText(question) !== question) return null;
       const text = await run(twin, key, disconnected, [

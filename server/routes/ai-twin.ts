@@ -14,7 +14,7 @@ import {
   createTwinInput, deleteTwinLessonInput, forgetTwinLessonsInput, lookupTwinLessonInput, saveTwinLessonInput, twinDelegationInput,
   twinLearningInput, twinPhoneInput, twinVersionInput, updateTwinInput, createAiTwinStore, TwinConflict, TwinLessonConflict,
 } from "../ai-twin.ts";
-import { twinLessonKey } from "../ai-twin-lessons.ts";
+import { twinLessonKeys } from "../ai-twin-lessons.ts";
 import { createAiTwinPreview, TwinPreviewError } from "../ai-twin-preview.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createOwnerStyleRoutes, ownerStyleAllowed } from "./ai-twin-owner-style.ts";
@@ -46,11 +46,12 @@ const paths = new Map([
 function uniqueLessons(lessons: NonNullable<AiTwinView["lessons"]>) {
   const seen = new Set<string>(), ambiguous = new Set<string>();
   for (const lesson of lessons) {
-    const key = twinLessonKey(lesson.question);
-    if (seen.has(key)) ambiguous.add(key);
-    seen.add(key);
+    for (const key of twinLessonKeys(lesson)) {
+      if (seen.has(key)) ambiguous.add(key);
+      seen.add(key);
+    }
   }
-  return lessons.filter(lesson => !ambiguous.has(twinLessonKey(lesson.question)));
+  return lessons.filter(lesson => !twinLessonKeys(lesson).some(key => ambiguous.has(key)));
 }
 
 export function createAiTwinRoutes(deps: {
@@ -84,6 +85,12 @@ export function createAiTwinRoutes(deps: {
     if (!owner && !phone) return json(res, 404, { error: "not_found" });
     const store = deps.storeFor(auth);
     const authorized = () => deps.owner(auth) || (phone && store.get().controls?.phone === true && deps.phone(auth));
+    function visibleLesson(lesson: NonNullable<AiTwinView["lessons"]>[number] | null) {
+      if (!lesson || owner) return lesson;
+      const visible = { ...lesson };
+      delete visible.aliases;
+      return visible;
+    }
 
     function replyProfile(status: number, view: AiTwinView) {
       const provider = view.twin && !view.twin.paused ? drafts.provider(view.twin.id) : null;
@@ -108,7 +115,11 @@ export function createAiTwinRoutes(deps: {
           twin: twin && { id: twin.id, revision: twin.revision, paused: twin.paused },
           lessons:
             twin && !twin.paused
-              ? (lessons ?? []).filter((l) => l.origin === "manual" && shareable(l.question) && shareable(l.answer))
+              ? (lessons ?? []).filter((l) => l.origin === "manual" && shareable(l.question) && shareable(l.answer)).map(lesson => {
+                const released = { ...lesson };
+                delete released.aliases;
+                return released;
+              })
               : [],
         });
       }
@@ -171,7 +182,7 @@ export function createAiTwinRoutes(deps: {
       if (path === AI_TWIN_LOOKUP_PATH || path === AI_TWIN_PREVIEW_PATH) {
         const isLookup = path === AI_TWIN_LOOKUP_PATH;
         const exact = isLookup ? lookupTwinLessonInput.safeParse(body) : null;
-        if (exact?.success) return json(res, 200, { lesson: store.lookupLesson(exact.data) });
+        if (exact?.success) return json(res, 200, { lesson: visibleLesson(store.lookupLesson(exact.data)) });
 
         const input = (isLookup ? semanticInput : previewInput).safeParse(body);
         if (!input.success) return json(res, 400, { error: "invalid_twin" });
@@ -206,7 +217,7 @@ export function createAiTwinRoutes(deps: {
           const lesson = exactMatch ? (isLookup || exactMatch.allowProvider ? exactMatch : null)
             : useMemory && !ambiguous ? await drafts.recall(twin, question, lessons, key, disconnected.signal, assertCurrent) : null;
           assertCurrent();
-          if (isLookup) return json(res, 200, { lesson, ...(lesson && !exactMatch ? { match: "semantic" } : {}) });
+          if (isLookup) return json(res, 200, { lesson: visibleLesson(lesson), ...(lesson && !exactMatch ? { match: "semantic" } : {}) });
 
           const style = useMemory ? deps.learnedStyle(auth, current.controls?.sourceIds ?? []) : undefined;
           const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence });
@@ -214,7 +225,7 @@ export function createAiTwinRoutes(deps: {
           if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? []))) {
             throw new TwinConflict();
           }
-          return json(res, 200, { draft, ...(lesson ? { lesson, match: exactMatch ? "exact" : "semantic" } : {}) });
+          return json(res, 200, { draft, ...(lesson ? { lesson: visibleLesson(lesson), match: exactMatch ? "exact" : "semantic" } : {}) });
         } catch (error) {
           if (disconnected.signal.aborted) return;
           if (error instanceof TwinConflict) throw error;

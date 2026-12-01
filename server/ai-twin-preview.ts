@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { AiTwinLearnedStyle, AiTwinLesson, AiTwinProfile, AiTwinPreviewProvider } from "../shared/ai-twin.ts";
 import { redactSecretsInText } from "../shared/redact.ts";
 import type { SideJobs } from "./side-jobs.ts";
-import { twinLessonKey } from "./ai-twin-lessons.ts";
+import { twinLessonKeys } from "./ai-twin-lessons.ts";
+import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
 
 export class TwinPreviewError extends Error {
   readonly code: "twin_preview_changed" | "twin_preview_busy" | "twin_preview_unavailable";
@@ -12,21 +13,6 @@ export class TwinPreviewError extends Error {
     super(code);
     this.code = code;
   }
-}
-
-function numbers(text: string): string {
-  return (text.normalize("NFKC").replaceAll("−", "-").match(/[+-]?\d+(?:[.,]\d+)*/g) ?? []).sort().join(" ");
-}
-
-function explicitNegation(text: string): boolean {
-  const normalized = text.normalize("NFC").toLowerCase();
-  return /\b(?:no longer|cannot|can’t|can't|won't|will not|do not|don't|does not|doesn't|is not|isn't|are not|aren't|never)\b/u.test(normalized)
-    || /(?:^|\s)(?:không|chẳng)\s+(?:cho|được|thể|muốn|cung cấp|chấp nhận|hỗ trợ|hoàn tiền|gia hạn)(?:\s|$)/u.test(normalized);
-}
-
-function asksForReason(text: string): boolean {
-  const normalized = text.normalize("NFC").toLowerCase();
-  return /(?:^|[^\p{L}\p{N}])(?:why|what(?:'s| is) (?:the )?reason|reason (?:for|why)|tại sao|vì sao|lý do|nguyên nhân|tai sao|vi sao|ly do|nguyen nhan)(?=$|[^\p{L}\p{N}])/u.test(normalized);
 }
 
 export function createAiTwinPreview(deps: {
@@ -77,11 +63,9 @@ export function createAiTwinPreview(deps: {
       active?.abort();
     },
     async recall(twin: AiTwinProfile, question: string, lessons: readonly AiTwinLesson[], key: string, disconnected: AbortSignal, beforeVerify?: () => void) {
-      const keys = lessons.map((lesson) => twinLessonKey(lesson.question));
+      const keys = lessons.flatMap(twinLessonKeys);
       if (new Set(keys).size !== keys.length) return null;
-      const variants = lessons.filter((lesson) => lesson.allowProvider === true && numbers(lesson.question) === numbers(question)
-        && explicitNegation(lesson.question) === explicitNegation(question)
-        && asksForReason(lesson.question) === asksForReason(question)
+      const variants = lessons.filter((lesson) => lesson.allowProvider === true && twinQuestionsCompatible(lesson.question, question)
         && redactSecretsInText(lesson.question) === lesson.question);
       if (!variants.length || redactSecretsInText(question) !== question) return null;
       const text = await run(twin, key, disconnected, [

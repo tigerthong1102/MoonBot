@@ -12,7 +12,8 @@ if (process.argv.length !== 3 || !["--context", "--question-only", "--accounting
 const key = process.env.OPENAI_API_KEY;
 if (!key) throw new Error("OPENAI_API_KEY is required");
 const contextual = process.argv[2] === "--context", accounting = process.argv[2] === "--accounting", model = "gpt-6-luna";
-const bytes = readFileSync(new URL(contextual ? "./context-cases.json" : accounting ? "./accounting-cases.json" : "./cases.json", import.meta.url));
+const corpusPath = new URL(contextual ? "./context-cases.json" : accounting ? "./accounting-cases.json" : "./cases.json", import.meta.url);
+const bytes = readFileSync(corpusPath);
 const corpus = JSON.parse(bytes.toString("utf8")) as { version: number; cases: MemoryCase[] };
 if (corpus.cases.length !== (contextual ? 260 : accounting ? 40 : 96)) throw new Error("unexpected corpus size");
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -31,7 +32,8 @@ const writer = openAiWriter(key, model, corpus.cases.length * 2);
 const predictions = await evaluateRecall(corpus.cases, writer.generateText, factory);
 const changedDuringRun = commit !== git(runtimeRoot, ["rev-parse", "HEAD"]).trim() || adapterCommit !== git(root, ["rev-parse", "HEAD"]).trim() ||
   Boolean(git(runtimeRoot, ["status", "--porcelain"]).trim() || git(root, ["status", "--porcelain"]).trim()) ||
-  previewSha256 !== corpusSha256(readFileSync(preview)) || adapterSha256 !== corpusSha256(readFileSync(adapter)) || runnerSha256 !== corpusSha256(readFileSync(runner));
+  previewSha256 !== corpusSha256(readFileSync(preview)) || adapterSha256 !== corpusSha256(readFileSync(adapter)) || runnerSha256 !== corpusSha256(readFileSync(runner)) ||
+  corpusSha256(bytes) !== corpusSha256(readFileSync(corpusPath));
 console.log(JSON.stringify({ corpusVersion: corpus.version, corpusSha256: corpusSha256(bytes), metadata: {
   kind: "declared-openai-direct", provider: "OpenAI", model, commit, adapterCommit, dirty, changedDuringRun, previewSha256, adapterSha256, runnerSha256,
   generatedAt: new Date().toISOString(), ...writer.stats(),

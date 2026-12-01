@@ -73,3 +73,15 @@ been independently reviewed or held out. Report this set separately:
 node --experimental-strip-types evals/unified-memory/openai-recall-run.ts --accounting > /tmp/twin-accounting-eval.json
 node --experimental-strip-types evals/unified-memory/report.ts --accounting /tmp/twin-accounting-eval.json
 ```
+
+`accounting-multi.json` contains 20 synthetic multi-candidate scenarios,
+including conflicting duplicate questions, wrong entities and an unapproved
+candidate. The evaluator exercises the actual recall function, checks that
+fixture answers and unapproved questions do not reach its writer, and counts
+wrong candidate choices separately. It is a small, public, unvalidated stress
+set, not a measure of the whole application or a substitute for privacy review.
+Use the same `OMB_EVAL_RUNTIME_ROOT` option to choose a clean worktree:
+
+```sh
+node --experimental-strip-types evals/unified-memory/accounting-multi-run.ts > /tmp/twin-accounting-multi.json
+```

@@ -1,0 +1,46 @@
+import { createAiTwinPreview } from "../../server/ai-twin-preview.ts";
+import type { AiTwinLesson, AiTwinProfile } from "../../shared/ai-twin.ts";
+import type { MemoryCase, Prediction } from "./score.ts";
+
+export async function evaluateRecall(cases: readonly MemoryCase[], generateText: (prompt: string, signal: AbortSignal) => Promise<string>): Promise<Prediction[]> {
+  const twin: AiTwinProfile = { id: "fixture-twin", name: "Synthetic fixture", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 };
+  const instance = { driverKind: "openai-compat", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  const recall = createAiTwinPreview({ selection: () => ({ instanceId: "fixture", model: "fixture" }),
+    jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: (prompt, options) => generateText(prompt, options!.signal!) }) } });
+  const key = recall.provider(twin.id)?.key;
+  if (!key) throw new Error("fixture provider unavailable");
+  const predictions: Prediction[] = [];
+  for (const item of cases) {
+    const lesson: AiTwinLesson = { id: item.id, question: item.saved, answer: "Synthetic answer not sent to provider.", source: "owner", allowProvider: true, updatedAt: 0 };
+    try {
+      const match = await recall.recall(twin, item.query, [lesson], key, new AbortController().signal);
+      predictions.push({ id: item.id, result: match ? "match" : "none" });
+    } catch { predictions.push({ id: item.id, result: "error" }); }
+  }
+  return predictions;
+}
+
+export function openAiWriter(key: string, model: string, maximumCalls: number, send: typeof fetch = fetch) {
+  let calls = 0, input = 0, output = 0, stopped = false, stopStatus: number | undefined;
+  return {
+    stats: () => ({ calls, inputTokens: input, outputTokens: output, stopped, ...(stopStatus && { stopStatus }) }),
+    async generateText(prompt: string, signal: AbortSignal) {
+      if (stopped || calls >= maximumCalls || prompt.length > 12_000) throw new Error("evaluation limit reached");
+      calls++;
+      const response = await send("https://api.openai.com/v1/chat/completions", {
+        method: "POST", redirect: "error", signal,
+        headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], stream: false, max_completion_tokens: 16 }),
+      });
+      if (!response.ok) { if ([401, 403, 429].includes(response.status)) { stopped = true; stopStatus = response.status; } await response.body?.cancel(); throw new Error(`provider HTTP ${response.status}`); }
+      const raw: unknown = await response.json();
+      if (!raw || typeof raw !== "object") throw new Error("invalid provider response");
+      const value = raw as { choices?: Array<{ message?: { content?: unknown } }>; usage?: { prompt_tokens?: number; completion_tokens?: number } };
+      if (Number.isSafeInteger(value.usage?.prompt_tokens) && value.usage!.prompt_tokens! >= 0) input += value.usage!.prompt_tokens!;
+      if (Number.isSafeInteger(value.usage?.completion_tokens) && value.usage!.completion_tokens! >= 0) output += value.usage!.completion_tokens!;
+      const content = value.choices?.[0]?.message?.content;
+      if (typeof content !== "string" || !content.trim() || content.length > 1000) throw new Error("invalid provider response");
+      return content;
+    },
+  };
+}

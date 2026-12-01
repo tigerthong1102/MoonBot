@@ -38,3 +38,20 @@ Output groups by split and category and records positive and negative denominato
 This scaffold does not evaluate security, source authorization, cross-tenant leakage, consent, automatic learning, cost ceilings, realistic multi-candidate retrieval, prompt injection resistance, memory lifecycle, UI or production availability. The separate AgenticOS lifecycle suite remains at `evals/ai-twin/agenticos-memory.test.ts`. Those properties require separate isolated, end-to-end tests and should not be inferred from this corpus or its scorer.
 
 In the current product, semantic recall compares the query to saved **questions**; it does not send the saved answer or fixture context to its matching prompt. `match` means the saved answer supplies sufficient evidence to formulate an answer to the query; it does not mean the answer can always be copied verbatim. Cases in the `answer-dependent` category need the saved answer, including when a query reverses polarity or narrows a broader answer; score them separately, since question-only matching cannot establish answer sufficiency. The contextual answers here justify the labels for reviewers; an adapter must not silently inject these answers into that prompt and claim to evaluate the same implementation.
+
+`openai-recall-run.ts` is a separately invoked, cost-incurring experiment against
+the direct OpenAI API using only this repository's synthetic questions. It runs
+`createAiTwinPreview().recall`, does not send fixture answers or context, pins
+`gpt-4.1-nano-2025-04-14`, caps each output at 16 tokens and the number of API
+requests at twice the case count, refuses redirects, and stops further requests
+on authentication or quota errors. It reads `OPENAI_API_KEY` from the process;
+never put a credential in the output file or repository. Predictions, token
+counts and model identity are self-declared collection records, not independent
+attestation. Incomplete and error-heavy runs are not accuracy measurements.
+The corpus remains public and unvalidated, so this is not blind or production
+acceptance evidence.
+
+```sh
+node --experimental-strip-types evals/unified-memory/openai-recall-run.ts --question-only > /tmp/twin-openai-eval.json
+node --experimental-strip-types evals/unified-memory/report.ts /tmp/twin-openai-eval.json
+```

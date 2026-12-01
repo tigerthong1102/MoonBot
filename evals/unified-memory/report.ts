@@ -16,8 +16,10 @@ const metadata = envelope && typeof envelope === "object" && !Array.isArray(enve
 const declaredFake = Boolean(metadata && typeof metadata === "object" && !Array.isArray(metadata) && (metadata as Record<string, unknown>).kind === "deterministic-fake");
 const run = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata as Record<string, unknown> : undefined;
 const count = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+const commit = (value: unknown) => typeof value === "string" && /^[a-f0-9]{40}$/.test(value) ? value : null;
 const collection = run?.kind === "declared-openai-direct" ? {
   model: run.model === "gpt-6-luna" ? run.model : "UNVERIFIED",
+  commit: commit(run.commit), adapterCommit: commit(run.adapterCommit),
   calls: count(run.calls), inputTokens: count(run.inputTokens), outputTokens: count(run.outputTokens),
   usageIncomplete: run.usageIncomplete !== false, stopped: run.stopped !== false,
   stopStatus: count(run.stopStatus), changedDuringRun: run.changedDuringRun !== false, dirty: run.dirty !== false,

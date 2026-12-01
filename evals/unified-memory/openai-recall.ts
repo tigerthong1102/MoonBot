@@ -2,10 +2,10 @@ import { createAiTwinPreview } from "../../server/ai-twin-preview.ts";
 import type { AiTwinLesson, AiTwinProfile } from "../../shared/ai-twin.ts";
 import type { MemoryCase, Prediction } from "./score.ts";
 
-export async function evaluateRecall(cases: readonly MemoryCase[], generateText: (prompt: string, signal: AbortSignal) => Promise<string>): Promise<Prediction[]> {
+export async function evaluateRecall(cases: readonly MemoryCase[], generateText: (prompt: string, signal: AbortSignal) => Promise<string>, createPreview = createAiTwinPreview): Promise<Prediction[]> {
   const twin: AiTwinProfile = { id: "fixture-twin", name: "Synthetic fixture", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 };
   const instance = { driverKind: "openai-compat", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
-  const recall = createAiTwinPreview({ selection: () => ({ instanceId: "fixture", model: "fixture" }),
+  const recall = createPreview({ selection: () => ({ instanceId: "fixture", model: "fixture" }),
     jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: (prompt, options) => generateText(prompt, options!.signal!) }) } });
   const key = recall.provider(twin.id)?.key;
   if (!key) throw new Error("fixture provider unavailable");

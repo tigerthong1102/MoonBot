@@ -53,6 +53,10 @@ attestation. The report displays a bounded, unverified collection summary, inclu
 The corpus remains public and unvalidated, so this is not blind or production
 acceptance evidence.
 
+For a comparison, `OMB_EVAL_RUNTIME_ROOT` may name a trusted worktree of the
+same repository. Both worktrees must be clean; the output records their
+commits and hashes separately and marks changes observed during the run.
+
 ```sh
 node --experimental-strip-types evals/unified-memory/openai-recall-run.ts --question-only > /tmp/twin-openai-eval.json
 node --experimental-strip-types evals/unified-memory/report.ts /tmp/twin-openai-eval.json

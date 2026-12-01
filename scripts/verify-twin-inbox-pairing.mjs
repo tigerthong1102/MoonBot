@@ -19,11 +19,17 @@ const { launchVerificationServer } = await import(join(root, "scripts/control-om
 const scratch = mkdtempSync(join(tmpdir(), "sb-pair-ux-")),
   ownerToken = randomBytes(32).toString("base64url");
 const dropSignResponse = process.argv.includes("--drop-sign-response");
+const exact = process.argv.includes("--exact");
+const future = process.argv.includes("--generated-future");
+const renewalCycle = process.argv.includes("--generated-renewal-cycle");
+const rollback = process.argv.includes("--generated-rollback");
+const ongoing = renewalCycle || rollback || process.argv.includes("--generated-ongoing");
+const generated = future || ongoing || process.argv.includes("--generated");
 const all = (path) => readFileSync(path, "utf8");
 const executable = process.env.PAIR_FIXTURE_ELECTRON ?? require("electron");
 assert.match(basename(executable), /^electron(?:\.exe)?$/i, "Expected an Electron runtime");
 assert.ok(existsSync(executable), "Install Electron or set PAIR_FIXTURE_ELECTRON");
-let fixture, mf, server, desktopServer, electron;
+let fixture, mf, server, desktopServer, electron, providerServer;
 let signRequests = 0, droppedSignResponse = false;
 try {
   const keyPath = join(scratch, "key.pem"),
@@ -52,7 +58,7 @@ try {
   const { outputFiles } = await build({
     stdin: {
       contents: `import worker from "./cloudflare/control-plane/src/personal-inbox-worker.ts";
- export default {fetch(req,env,ctx){return worker.fetch(req,{...env,EMAIL:{send:msg=>env.MAILBOX.fetch("https://fixture.test/",{method:"POST",body:JSON.stringify(msg)})}},ctx)}}`,
+ export default {async fetch(req,env,ctx){const flag = env.FIXTURE_FLAG ? await (await env.FIXTURE_FLAG.fetch("https://fixture.test/")).text() : env.INBOX_GENERATED_ANSWER; return worker.fetch(req,{...env,INBOX_GENERATED_ANSWER:flag,EMAIL:{send:msg=>env.MAILBOX.fetch("https://fixture.test/",{method:"POST",body:JSON.stringify(msg)})}},ctx)}}`,
       resolveDir: root,
     },
     platform: "node",
@@ -148,10 +154,13 @@ try {
       bindings: {
         BETTER_AUTH_URL: origin,
         BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
-        INBOX_PILOT_EMAILS: "owner@example.test",
+        INBOX_PILOT_EMAILS: "owner@example.test,peer@example.test",
+        ...(exact && { INBOX_EXACT_ANSWER: "1" }),
+        ...(generated && { INBOX_GENERATED_ANSWER: "1" }),
         EMAIL_FROM: "service@example.test",
       },
       serviceBindings: {
+        ...(rollback && {FIXTURE_FLAG: () => new Response(existsSync(join(scratch, "generated.disabled")) ? "0" : "1")}),
         MAILBOX: async (request) => {
           mails.push(await request.json());
           return new Response("ok");
@@ -173,9 +182,8 @@ try {
       ...(body && { body: JSON.stringify(body) }),
     });
   }
-  async function login() {
-    const addr = "owner@example.test",
-      start = mails.length;
+  async function login(addr = "owner@example.test") {
+    const start = mails.length;
     assert.equal(
       (await call("auth/email-otp/send-verification-otp", "", { email: addr, type: "sign-in" })).status,
       200,
@@ -192,12 +200,49 @@ try {
     return { name: cookie.slice(0, split), value: cookie.slice(split + 1) };
   }
   const cookies = [await login(), await login(), await login()];
+  const room = randomUUID(),
+    question = generated ? "What color is the synthetic invoice?" : "When is lunch?",
+    answer = generated ? "The fixture invoice is turquoise." : "At noon.";
+  if (exact || generated) {
+    cookies.push(await login("peer@example.test"));
+    const cookie = cookies[0].name + "=" + cookies[0].value;
+    if (!future) assert.equal(
+      (await call("rooms", cookie, { id: room, kind: "direct", email: "peer@example.test", instant: true }))
+        .status,
+      200,
+    );
+  }
+  let endpoint, generations = 0;
+  if (generated) {
+    providerServer = createHttp(async (req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      if (req.method === "GET" && req.url === "/v1/models") {
+        res.end(JSON.stringify({ object: "list", data: [{ id: "fixture-model", object: "model" }] }));
+        return;
+      }
+      if (req.method !== "POST" || req.url !== "/v1/chat/completions") { res.writeHead(404).end(); return; }
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks));
+      const containsQuestion = JSON.stringify(body.messages).includes(question);
+      if (containsQuestion) {
+        generations++;
+        if (body.model !== "fixture-model" || body.tools?.length || body.messages.some(m => m.role === "tool")) {
+          res.writeHead(400).end(); return;
+        }
+      }
+      res.end(JSON.stringify({ id: "fixture", model: "fixture-model", object: "chat.completion",
+        choices: [{ index: 0, message: { role: "assistant", content: containsQuestion ? answer : "Ready." }, finish_reason: "stop" }] }));
+    });
+    await new Promise(r => providerServer.listen(0, "127.0.0.1", r));
+    endpoint = "http://127.0.0.1:" + providerServer.address().port;
+  }
   fixture = await launchVerificationServer({
     OMB_TEST_DESKTOP_OWNER_TOKEN: ownerToken,
     OMB_DEV_TRUST_LOCAL_BROWSER: "0",
-  });
-  async function twin(method = "GET", body) {
-    return fetch(fixture.info.url + "/api/ai-twin", {
+  }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, endpoint);
+  async function twin(method = "GET", body, suffix = "") {
+    return fetch(fixture.info.url + "/api/ai-twin" + suffix, {
       method,
       headers: { "x-openmausbot-desktop-owner": ownerToken, "content-type": "application/json" },
       ...(body && { body: JSON.stringify(body) }),
@@ -211,6 +256,38 @@ try {
     name: "Fixture twin",
   });
   assert.equal(created.status, 201);
+  if (exact) {
+    const { twin: profile } = await created.json();
+    assert.equal(
+      (
+        await twin(
+          "POST",
+          { id: profile.id, revision: profile.revision, saveAsLesson: true, question, answer },
+          "/lessons",
+        )
+      ).status,
+      200,
+    );
+    const active = await (await twin()).json();
+    const privateLesson = await twin(
+      "POST",
+      {
+        id: active.twin.id,
+        revision: active.twin.revision,
+        saveAsLesson: true,
+        question: "Private credential fixture",
+        answer: "sk-proj-" + "a".repeat(32),
+      },
+      "/lessons",
+    );
+    assert.equal(privateLesson.status, 200);
+    const filtered = await (await twin("GET", undefined, "/inbox-exact-lessons")).json();
+    assert.deepEqual(
+      filtered.lessons.map((l) => l.question),
+      [question],
+    );
+    assert.equal((await fetch(fixture.info.url + "/api/ai-twin/inbox-exact-lessons")).status, 404);
+  }
   const winPath = join(root, "scripts/testing/twin-inbox-pairing-ui.cjs");
   const spki = createHash("sha256")
     .update(new X509Certificate(all(certPath)).publicKey.export({ type: "spki", format: "der" }))
@@ -224,6 +301,11 @@ try {
       cookies,
       ownerToken,
       dropSignResponse,
+      exact,
+      generated, future, ongoing, rollback, renewalCycle, endpoint,
+      room,
+      question,
+      answer,
       local: fixture.info.url,
       desktopOrigin: "http://127.0.0.1:" + desktopServer.address().port,
       scratch,
@@ -257,7 +339,7 @@ try {
       stdio: "inherit",
     },
   );
-  const timer = setTimeout(() => electron.kill(), 60_000);
+  const timer = setTimeout(() => electron.kill(), renewalCycle ? 720_000 : 60_000);
   try {
     const code = await new Promise((resolve, reject) => {
       electron.once("exit", resolve);
@@ -272,10 +354,13 @@ try {
     assert.equal(signRequests, 1);
     console.log("PASS: desktop recovered after the signed response was lost without sending a second signature.");
   }
+  if (generated) assert.equal(generations, renewalCycle ? 2 : 1, "One provider call per eligible disclosed message");
   console.log(
     "PASS: in-panel fingerprint confirmation without a native dialog, rejected stale and mismatched tickets, and revocation after a failed code check across three isolated sessions.",
   );
 } finally {
+  providerServer?.closeAllConnections();
+  providerServer?.close();
   electron?.kill();
   desktopServer?.closeAllConnections();
   desktopServer?.close();

@@ -1,3 +1,6 @@
+import { generatedStatus, recoverGenerated } from "./twin-online-generated.mjs";
+import { readExactStatus,recoverExact } from "./twin-online-exact.mjs";
+import { exactReplyJournal } from "./twin-exact-journal.mjs";
 import { createTwinInboxPairing } from "./twin-inbox-pairing.mjs";
 import { personalAccountUpdates } from "./personal-account-updates.mjs";
 import { watchInboxIdentities } from "./personal-inbox-identity-watch.mjs";
@@ -7,7 +10,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { configuredInboxOrigin } from "./startupbot-identity.mjs";
 import { jsonFile } from "./desktop-prefs.mjs";
-import { app, session, systemPreferences, WebContentsView } from "electron";
+import { app, dialog, session, systemPreferences, WebContentsView } from "electron";
 import { fileURLToPath } from "node:url";
 import { installInboxVoice, registerInboxVoice } from "./personal-inbox-voice.mjs";
 import { speechBusy } from "./speech.mjs";
@@ -149,7 +152,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   }
 }
 
-export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, localRuntime }) {
+export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, localRuntime, translate }) {
   const metadata = createRequire(import.meta.url)("../package.json");
   function origin() {
     return configuredInboxOrigin(process.env.STARTUPBOT_INBOX_ORIGIN, metadata.startupbotInboxOrigin,
@@ -192,51 +195,225 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       }));
     }
     let pairing, disposePairing;
+    const exactJournal = exactReplyJournal(path.join(app.getPath("userData"), "pending-exact-replies"));
+    const generatedJournal = exactReplyJournal(path.join(app.getPath("userData"), "pending-generated-replies"));
+    function accountRequest(base, current) {
+      const account = session.fromPartition(partition);
+      return async (route, data) => {
+        if (!current()) throw Error("pairing_unavailable");
+        const response = await account.fetch(base + "/api/" + route, {
+          credentials: "include",
+          cache: "no-store",
+          redirect: "error",
+          signal: AbortSignal.timeout(10000),
+          ...(data && {
+            method: "POST",
+            headers: { Origin: base, "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          }),
+        }).catch(() => {
+          if (!current()) throw Error("pairing_unavailable");
+          throw Object.assign(Error("Inbox temporarily unavailable"), { code: "INBOX_NETWORK_UNAVAILABLE" });
+        });
+        if (!current()) throw Error("pairing_unavailable");
+        if (response.status >= 500) throw Object.assign(Error("Inbox temporarily unavailable"), { code: "INBOX_NETWORK_UNAVAILABLE" });
+        if (!response.ok) throw Error("pairing_unavailable");
+        return response.json();
+      };
+    }
+    function standalone(journal = exactJournal) {
+      const win = window(),
+        base = origin();
+      if (!base || new URL(base).protocol !== "https:" || !isLocal(win)) throw Error("exact_reply_unavailable");
+      return {
+        origin: base,
+        journal,
+        inbox: accountRequest(base, () => !win.isDestroyed() && isLocal(win) && origin() === base),
+      };
+    }
+    async function exactStatus() {
+      if (pairing) return pairing.exact.status();
+      const context = standalone(),
+        me = await recoverExact(context);
+      return readExactStatus(context.inbox, me);
+    }
     handle("personal-inbox:twin-pair-start", async () => {
       disposePairing?.();
-      const win = window(), base = origin(), runtime = localRuntime?.();
-      if (!runtime || !base || new URL(base).protocol !== "https:" || !isLocal(win)) throw Error("pairing_unavailable");
+      const win = window(),
+        base = origin(),
+        runtime = localRuntime?.();
+      if (!runtime || !base || new URL(base).protocol !== "https:" || !isLocal(win))
+        throw Error("pairing_unavailable");
       const current = () => !win.isDestroyed() && isLocal(win) && origin() === base && localRuntime() === runtime;
-      const account = session.fromPartition(partition);
+      const localView = async (route) => {
+        const response = await localRequest(route, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+        if (!response.ok) throw Error("pairing_unavailable");
+        return response.json();
+      };
       const instance = createTwinInboxPairing({
-        origin: base, current,
-        profile: async () => {
-          const response = await localRequest("/api/ai-twin", { cache: "no-store", signal: AbortSignal.timeout(10000) });
-          if (!response.ok) throw Error("pairing_unavailable");
-          return response.json();
+        exactJournal, generatedJournal,
+        generatedProfile: () => localView("/api/ai-twin/inbox-generated"),
+        generate: async (body, signal) => {
+          if (!current()) throw Error("generated_reply_unavailable");
+          const res = await localRequest("/api/ai-twin/inbox-generated", { method: "POST", cache: "no-store", signal,
+            headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+          if (!res.ok || !current()) throw Error("generated_reply_unavailable");
+          return res.json();
         },
-        inbox: async (path, data) => {
-          if (!current()) throw Error("pairing_unavailable");
-          const response = await account.fetch(base + "/api/" + path, {
-            credentials: "include", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000),
-            ...(data && { method:"POST", headers:{ Origin:base, "Content-Type":"application/json" }, body:JSON.stringify(data) }),
+        approveGenerated: async ({ grant, chosen, kinds }) => {
+          const p = grant.provider;
+          const consent = await dialog.showMessageBox(win, {
+            type: "question", message: translate("personalInbox.generatedTitle"),
+            detail: [translate("personalInbox.generatedTerms"), p.name, p.model, p.destination,
+              grant.origin, grant.owner, ...kinds.map(kind => translate(kind === "direct" ? "personalInbox.generatedAllDirect" : "personalInbox.generatedAllGroups")), ...chosen.map(r => r.title + " (" + r.id + ")"), ...(grant.dailyLimit !== undefined ? [translate("personalInbox.generatedOngoingTerms", {count: grant.dailyLimit})] : []), new Date(grant.expires).toLocaleString()].join("\n\n"),
+            buttons: [translate("native.common.cancel"), translate("personalInbox.generatedOffer")], defaultId: 0, cancelId: 0,
           });
-          if (!response.ok) throw Error("pairing_unavailable");
-          return response.json();
+          return consent.response === 1;
         },
+        approveExact: async ({ grant, all, chosen }) => {
+          const roomNames = all
+            ? translate("personalInbox.exactAll")
+            : chosen
+                .map(
+                  (r) =>
+                    r.title +
+                    " (" +
+                    translate(r.kind === "group" ? "personalInbox.group" : "personalInbox.direct") +
+                    " · " +
+                    r.id +
+                    ")",
+                )
+                .join("\n");
+          const result = await dialog.showMessageBox(win, {
+            type: "question",
+            message: translate("personalInbox.exactConsent"),
+            detail: [
+              translate("personalInbox.exactRetention"),
+              grant.origin,
+              grant.owner,
+              roomNames,
+              grant.question,
+              grant.answer,
+              new Date(grant.expires).toLocaleString(),
+            ].join("\n\n"),
+            buttons: [translate("native.common.cancel"), translate("personalInbox.exactOffer")],
+            defaultId: 0,
+            cancelId: 0,
+          });
+          return result.response === 1;
+        },
+        origin: base,
+        current,
+        profile: () => localView("/api/ai-twin"),
+        exactProfile: () => localView("/api/ai-twin/inbox-exact-lessons"),
+        inbox: accountRequest(base, current),
       });
       pairing = instance;
       const contents = win.webContents;
       const dispose = () => {
         instance.reset();
+        void instance.exact.recover().catch(() => {});
+        if (generatedJournal.hasPending()) void instance.generated.recover().catch(() => {});
         clearTimeout(timer);
+        clearInterval(poll);
         win.removeListener("closed", dispose);
+        win.removeListener("close", closeOnline);
         if (!contents.isDestroyed()) {
           contents.removeListener("did-start-navigation", leaving);
           contents.removeListener("render-process-gone", dispose);
         }
-        if (pairing === instance) { pairing = undefined; disposePairing = undefined; }
+        if (pairing === instance) {
+          pairing = undefined;
+          disposePairing = undefined;
+        }
       };
-      const leaving = (_event, _url, isInPlace, isMainFrame) => { if (isMainFrame && !isInPlace) dispose(); };
-      const timer = setTimeout(dispose, 600_000);
+      const closeOnline = () => {
+        if (instance.generated.whileOpen()) dispose();
+      };
+      const leaving = (_event, _url, isInPlace, isMainFrame) => {
+        if (isMainFrame && !isInPlace) dispose();
+      };
+      let bootstrapExpired = false;
+      const poll = setInterval(() => {
+        if (bootstrapExpired && !instance.generated.whileOpen()) return dispose();
+        void instance.exact.tick();
+        void instance.generated.tick();
+      }, 1500);
+      poll.unref();
+      const timer = setTimeout(() => {
+        bootstrapExpired = true;
+        if (!instance.generated.whileOpen()) dispose();
+        else instance.exact.reset();
+      }, 600_000);
       timer.unref();
       disposePairing = dispose;
       contents.on("did-start-navigation", leaving);
       contents.once("render-process-gone", dispose);
+      win.on("close", closeOnline);
       win.once("closed", dispose);
-      try { return await instance.start(); }
-      catch (error) { dispose(); throw error; }
-
+      try {
+        return await instance.start();
+      } catch (error) {
+        dispose();
+        throw error;
+      }
+    });
+    async function readGeneratedStatus() {
+      if (pairing) return pairing.generated.status();
+      const ctx = standalone(generatedJournal);
+      return generatedStatus(ctx.inbox, await recoverGenerated(ctx));
+    }
+    handle("personal-inbox:twin-generated-status", async () => {
+      try { return await readGeneratedStatus(); }
+      catch (error) { if (generatedJournal.hasPending()) return { available: false, pendingRecovery: true }; throw error; }
+    });
+    handle("personal-inbox:twin-generated-choices", () => pairing?.generated.choices() ?? Promise.reject(Error("generated_reply_unavailable")));
+    handle("personal-inbox:twin-generated-offer", (_e, provider, rooms, dailyLimit) => pairing?.generated.offer(provider, rooms, dailyLimit) ?? false);
+    handle("personal-inbox:twin-generated-stop", async (_e, target) => {
+      pairing?.generated.reset();
+      let revoked = false;
+      const ctx = standalone(generatedJournal);
+      const me = await recoverGenerated({...ctx, onRevoked: () => { revoked = true; }});
+      if (!target && !revoked) {
+        const status = await generatedStatus(ctx.inbox, me);
+        if (status.remote) target = {owner:me.id, id:status.remote.id};
+      }
+      if (target) {
+        if (target.owner !== me.id || typeof target.id !== "string") throw Error("generated_reply_unavailable");
+        const receipt = await ctx.inbox("twin-generated", { action: "revoke", owner: me.id, id: target.id });
+        if (receipt.id !== target.id || receipt.revoked !== true) throw Error("generated_reply_unavailable");
+        revoked = true;
+      }
+      if (revoked) {
+        const refreshed = await ctx.inbox("me");
+        if (refreshed.id !== me.id) throw Error("generated_reply_unavailable");
+        if (!refreshed.generatedAnswer && !refreshed.generatedManageOnly) return {available:false};
+      }
+      return readGeneratedStatus();
+    });
+    handle(
+      "personal-inbox:twin-exact-choices",
+      () => pairing?.exact.choices() ?? Promise.reject(Error("exact_reply_unavailable")),
+    );
+    handle("personal-inbox:twin-exact-offer", (_e, lesson, rooms) => pairing?.exact.offer(lesson, rooms) ?? false);
+    handle("personal-inbox:twin-exact-stop", async (_event, target) => {
+      pairing?.exact.reset();
+      const context = standalone();
+      const me = await recoverExact(context);
+      if (target) {
+        if (target.owner !== me.id || typeof target.id !== "string") throw Error("exact_reply_unavailable");
+        const receipt = await context.inbox("twin-exact", { action: "revoke", owner: target.owner, id: target.id });
+        if (receipt.id !== target.id || !receipt.revoked) throw Error("exact_reply_unavailable");
+      }
+      return exactStatus();
+    });
+    handle("personal-inbox:twin-exact-status", async () => {
+      try {
+        return await exactStatus();
+      } catch (error) {
+        if (exactJournal.hasPending()) return { available: false, pendingRecovery: true };
+        throw error;
+      }
     });
     handle("personal-inbox:twin-pair-confirm", (_event, id, fingerprint) => pairing?.confirm(id, fingerprint) ?? false);
     handle("personal-inbox:open", () => open());

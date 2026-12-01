@@ -31,6 +31,12 @@ function button(scope: ParentNode, text: string) {
   return found;
 }
 
+function fill(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 it("is absent when the desktop does not enable the feature", async () => {
   apiMock.mockRejectedValueOnce(new ApiError("not_found", 404));
   expect((await mount()).textContent).toBe("");
@@ -158,11 +164,6 @@ it("keeps one lesson editor when saving changes the revision and remounts the pr
   const profile = await mount();
   await act(async () => button(profile, "Private lessons").click());
   await act(async () => button(profile, "Teach a lesson").click());
-  function fill(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
-    const prototype = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  }
   await act(async () => {
     fill(profile.querySelector("input")!, "What is the policy?");
     fill(profile.querySelector("textarea")!, "The approved answer.");
@@ -175,4 +176,311 @@ it("keeps one lesson editor when saving changes the revision and remounts the pr
   expect([...profile.querySelectorAll("button")].filter((node) => node.textContent?.trim() === "Private lessons")).toHaveLength(1);
   expect(profile.textContent).toContain("The approved answer.");
   expect(profile.textContent).not.toContain("Saving…");
+});
+
+it("drops a cached editor and late mutation response after refocusing on a revoked source", async () => {
+  const twin = { id: "same", name: "Fixture", style: "", revision: 2, paused: false, createdAt: 1, updatedAt: 1 };
+  const lesson = { id: "test", question: "Private fixture question", answer: "Private fixture answer", origin: "conversation", source: "owner", updatedAt: 1 };
+  const previous = { twin, creationEpoch: "initial", lessons: [lesson], controls: { sourceIds: [], delegations: [], phone: false } };
+  apiMock.mockResolvedValueOnce(previous);
+  const profile = await mount();
+  await act(async () => button(profile, "Private lessons").click());
+  await act(async () => button(profile, "Edit lesson").click());
+  expect(profile.querySelector("textarea")?.value).toBe(lesson.answer);
+  let finish!: (view: typeof previous) => void;
+  apiMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await act(async () => button(profile, "Save lesson").click());
+  apiMock.mockResolvedValueOnce({ ...previous, lessons: [], unavailableLessonIds: [lesson.id] });
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  await act(async () => { finish(previous); });
+  expect(profile.querySelector("textarea")).toBeNull();
+  expect(profile.textContent).not.toContain(lesson.answer);
+  expect(profile.textContent).not.toContain(lesson.question);
+  expect(apiMock.mock.calls.at(-1)?.[1]).toMatchObject({ background: true });
+});
+
+it.each(["focus", "visibilitychange"])("refreshes the profile after an interrupted write on %s settles", async (event) => {
+  const twin = { id: "fixture", name: "Original AI", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const initial = { twin, creationEpoch: "initial" };
+  const fresh = { ...initial, twin: { ...twin, name: "Current AI", revision: 3, paused: true } };
+  apiMock.mockResolvedValueOnce(initial);
+  const profile = await mount();
+
+  let finishOld!: (view: typeof initial) => void;
+  apiMock.mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }));
+  await act(async () => button(profile, "Pause").click());
+  expect(button(profile, "Pause").disabled).toBe(true);
+  expect(profile.textContent).toContain("Saving…");
+
+  let finishRefresh!: (view: typeof fresh) => void;
+  apiMock.mockImplementationOnce(() => new Promise(resolve => { finishRefresh = resolve; }));
+  await act(async () => { (event === "focus" ? window : document).dispatchEvent(new Event(event)); });
+  expect(profile.textContent).toBe("");
+  expect(apiMock).toHaveBeenCalledTimes(2);
+
+  await act(async () => finishOld({ ...initial, twin: { ...twin, revision: 2, paused: true } }));
+  expect(profile.textContent).toBe("");
+  expect(apiMock.mock.calls.at(-1)?.[1]).toMatchObject({ background: true });
+  await act(async () => finishRefresh(fresh));
+  expect(profile.textContent).toContain("Current AI");
+  expect(profile.textContent).not.toContain("Original AI");
+  expect(button(profile, "Resume").disabled).toBe(false);
+  expect(profile.textContent).not.toContain("Saving…");
+
+  let finishNew!: (view: typeof fresh) => void;
+  apiMock.mockImplementationOnce(() => new Promise(resolve => { finishNew = resolve; }));
+  await act(async () => button(profile, "Resume").click());
+  expect(JSON.parse(String(apiMock.mock.calls.at(-1)?.[1]?.body))).toMatchObject({ revision: 3, paused: false });
+  expect(button(profile, "Resume").disabled).toBe(true);
+  expect(profile.textContent).toContain("Saving…");
+
+  await act(async () => finishNew({ ...fresh, twin: { ...fresh.twin, revision: 4, paused: false } }));
+  expect(button(profile, "Pause").disabled).toBe(false);
+  expect(profile.textContent).not.toContain("Saving…");
+});
+
+it("keeps a profile draft across refocus only while its revision is current", async () => {
+  const twin = { id: "fixture", name: "Original AI", style: "Original style", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const initial = { twin, creationEpoch: "initial" };
+  apiMock.mockResolvedValueOnce(initial);
+  const profile = await mount();
+  await act(async () => button(profile, "Edit profile").click());
+  await act(async () => fill(profile.querySelector("textarea")!, "My unsaved style"));
+
+  apiMock.mockResolvedValueOnce(initial);
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(profile.querySelector("textarea")?.value).toBe("My unsaved style");
+
+  apiMock.mockRejectedValueOnce(new ApiError("temporary", 503));
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(profile.querySelector('[role="alert"]')?.textContent).toBe("Couldn’t load AI Twin.");
+  expect(profile.querySelector("textarea")).toBeNull();
+
+  const fresh = { ...initial, twin: { ...twin, revision: 2, name: "Current AI", style: "Current style" } };
+  apiMock.mockResolvedValueOnce(fresh);
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(profile.querySelector("textarea")).toBeNull();
+  expect(profile.textContent).toContain("Current AI");
+  expect(profile.textContent).toContain("Current style");
+  await act(async () => button(profile, "Edit profile").click());
+  expect(profile.querySelector("input")?.value).toBe("Current AI");
+  expect(profile.querySelector("textarea")?.value).toBe("Current style");
+});
+
+it("requires a new delete confirmation after refocus finds a replacement profile", async () => {
+  const twin = { id: "original", name: "Original AI", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial" });
+  const profile = await mount();
+  await act(async () => button(profile, "Delete AI Twin").click());
+  expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+
+  apiMock.mockResolvedValueOnce({ twin: { ...twin, id: "replacement", name: "Replacement AI" }, creationEpoch: "next" });
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(profile.textContent).toContain("Replacement AI");
+  expect(apiMock.mock.calls.map((call) => call[1]?.method ?? "GET")).toEqual(["GET", "GET"]);
+
+  await act(async () => button(profile, "Delete AI Twin").click());
+  apiMock.mockResolvedValueOnce({ twin: null, creationEpoch: "final" });
+  await act(async () => button(document.querySelector('[role="alertdialog"]')!, "Delete AI Twin").click());
+  expect(JSON.parse(String(apiMock.mock.calls.at(-1)?.[1]?.body))).toEqual({ id: "replacement", revision: 1 });
+});
+
+it("requires a new setup draft after refocus finds a different creation epoch", async () => {
+  apiMock.mockResolvedValueOnce({ twin: null, creationEpoch: "initial" });
+  const profile = await mount();
+  await act(async () => button(profile, "Create AI Twin").click());
+  await act(async () => fill(profile.querySelector("input")!, "My unsaved name"));
+  apiMock.mockResolvedValueOnce({ twin: null, creationEpoch: "replacement" });
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  expect(profile.querySelector("input")).toBeNull();
+  await act(async () => button(profile, "Create AI Twin").click());
+  expect(profile.querySelector("input")?.value).toBe("");
+});
+
+it("continues the same desktop key confirmation after reviewing it in the Inbox", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, creationEpoch: "initial" };
+  const ticket = { id: "pair-code", fingerprint: "pair-fingerprint", origin: "https://inbox.example", expires: 100 };
+  const startTwinPairing = vi.fn().mockResolvedValue(ticket);
+  const confirmTwinPairing = vi.fn().mockResolvedValue(true);
+  vi.stubGlobal("ogb", { personalInbox: { startTwinPairing, confirmTwinPairing } });
+  apiMock.mockResolvedValueOnce(view);
+  const profile = await mount();
+  await act(async () => profile.querySelector<HTMLElement>("details summary")!.click());
+  await act(async () => button(profile, "Get desktop code").click());
+  expect(profile.textContent).toContain(ticket.fingerprint);
+
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  try {
+    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+    expect(profile.textContent).toBe("");
+
+    let refresh!: (current: typeof view) => void;
+    apiMock.mockImplementationOnce(() => new Promise(resolve => { refresh = resolve; }));
+    visibility.mockReturnValue("visible");
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    expect(profile.textContent).toBe("");
+    expect(confirmTwinPairing).not.toHaveBeenCalled();
+    await act(async () => refresh(view));
+
+    expect(profile.querySelector("details")?.open).toBe(true);
+    expect(profile.textContent).toContain(ticket.fingerprint);
+    expect(startTwinPairing).toHaveBeenCalledTimes(1);
+    await act(async () => button(profile, "Fingerprints match").click());
+    expect(confirmTwinPairing).toHaveBeenCalledWith(ticket.id, ticket.fingerprint);
+    expect(profile.textContent).not.toContain(ticket.fingerprint);
+  } finally {
+    visibility.mockRestore();
+  }
+});
+
+it.each(["hidden", "refocused"] as const)("keeps a pending desktop code through refocus when it arrives while %s", async (settles) => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, creationEpoch: "initial" };
+  const ticket = { id: "pair-code", fingerprint: "pair-fingerprint", origin: "https://inbox.example", expires: 100 };
+  const issued = Promise.withResolvers<typeof ticket>();
+  const startTwinPairing = vi.fn(() => issued.promise);
+  vi.stubGlobal("ogb", { personalInbox: { startTwinPairing, confirmTwinPairing: vi.fn() } });
+  apiMock.mockResolvedValue(view);
+  const profile = await mount();
+  await act(async () => profile.querySelector<HTMLElement>("details summary")!.click());
+  await act(async () => button(profile, "Get desktop code").click());
+  expect(button(profile, "Get desktop code").disabled).toBe(true);
+
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  try {
+    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+    expect(profile.textContent).toBe("");
+    if (settles === "hidden") await act(async () => issued.resolve(ticket));
+
+    visibility.mockReturnValue("visible");
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    if (settles === "refocused") {
+      expect(button(profile, "Get desktop code").disabled).toBe(true);
+      await act(async () => button(profile, "Get desktop code").click());
+      expect(startTwinPairing).toHaveBeenCalledTimes(1);
+      await act(async () => issued.resolve(ticket));
+    }
+
+    expect(profile.querySelector("details")?.open).toBe(true);
+    expect(profile.textContent).toContain(ticket.fingerprint);
+    expect(button(profile, "Get desktop code").disabled).toBe(false);
+    expect(startTwinPairing).toHaveBeenCalledTimes(1);
+  } finally {
+    visibility.mockRestore();
+  }
+});
+
+it("shows a desktop code failure after refocus and clears it on retry", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, creationEpoch: "initial" };
+  const ticket = { id: "pair-code", fingerprint: "pair-fingerprint", origin: "https://inbox.example", expires: 100 };
+  const first = Promise.withResolvers<typeof ticket>();
+  const startTwinPairing = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce(ticket);
+  vi.stubGlobal("ogb", { personalInbox: { startTwinPairing, confirmTwinPairing: vi.fn() } });
+  apiMock.mockResolvedValue(view);
+  const profile = await mount();
+  await act(async () => profile.querySelector<HTMLElement>("details summary")!.click());
+  await act(async () => button(profile, "Get desktop code").click());
+
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  await act(async () => first.reject(new Error("Pairing service unavailable")));
+  expect(profile.querySelector('details [role="status"]')?.textContent).toContain("Pairing unavailable.");
+  expect(button(profile, "Get desktop code").disabled).toBe(false);
+
+  await act(async () => button(profile, "Get desktop code").click());
+  expect(profile.querySelector('details [role="status"]')?.textContent).toBe("");
+  expect(profile.textContent).toContain(ticket.fingerprint);
+  expect(startTwinPairing).toHaveBeenCalledTimes(2);
+});
+
+it("drops a late desktop code after the profile becomes unavailable even if the same profile returns", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, creationEpoch: "initial" };
+  const ticket = { id: "pair-code", fingerprint: "old-fingerprint", origin: "https://inbox.example", expires: 100 };
+  const oldRequest = Promise.withResolvers<typeof ticket>();
+  const newRequest = Promise.withResolvers<typeof ticket>();
+  const startTwinPairing = vi.fn().mockReturnValueOnce(oldRequest.promise).mockReturnValueOnce(newRequest.promise);
+  vi.stubGlobal("ogb", { personalInbox: { startTwinPairing, confirmTwinPairing: vi.fn() } });
+  apiMock.mockResolvedValueOnce(view);
+  const profile = await mount();
+  await act(async () => profile.querySelector<HTMLElement>("details summary")!.click());
+  await act(async () => button(profile, "Get desktop code").click());
+
+  apiMock.mockRejectedValueOnce(new ApiError("not_found", 404));
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(profile.textContent).toBe("");
+  apiMock.mockResolvedValueOnce(view);
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  await act(async () => profile.querySelector<HTMLElement>("details summary")!.click());
+  await act(async () => button(profile, "Get desktop code").click());
+  await act(async () => oldRequest.resolve(ticket));
+  expect(profile.textContent).not.toContain(ticket.fingerprint);
+  expect(button(profile, "Get desktop code").disabled).toBe(true);
+
+  await act(async () => newRequest.resolve({ ...ticket, id: "new-code", fingerprint: "new-fingerprint" }));
+  expect(profile.textContent).toContain("new-fingerprint");
+  expect(button(profile, "Get desktop code").disabled).toBe(false);
+  expect(startTwinPairing).toHaveBeenCalledTimes(2);
+});
+
+it("discards a pending key review when refocus reads a different Twin revision", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, creationEpoch: "initial" };
+  const startTwinPairing = vi.fn().mockResolvedValue({ id: "pair-code", fingerprint: "pair-fingerprint", origin: "https://inbox.example", expires: 100 });
+  const signed = Promise.withResolvers<boolean>();
+  const confirmTwinPairing = vi.fn(() => signed.promise);
+  vi.stubGlobal("ogb", { personalInbox: { startTwinPairing, confirmTwinPairing } });
+  apiMock.mockResolvedValueOnce(view);
+  const profile = await mount();
+  await act(async () => profile.querySelector<HTMLElement>("details summary")!.click());
+  await act(async () => button(profile, "Get desktop code").click());
+  expect(profile.textContent).toContain("pair-fingerprint");
+  await act(async () => button(profile, "Fingerprints match").click());
+
+  apiMock.mockResolvedValueOnce({ ...view, twin: { ...twin, revision: 2 } });
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(profile.textContent).not.toContain("pair-fingerprint");
+  expect(profile.querySelector("details")?.open).toBe(false);
+  await act(async () => signed.resolve(true));
+  expect(profile.textContent).not.toContain("Desktop confirmed");
+  expect(confirmTwinPairing).toHaveBeenCalledExactlyOnceWith("pair-code", "pair-fingerprint");
+});
+
+it.each(["hidden", "refocused"])("keeps the one-shot key confirmation across focus changes when it settles %s", async (when) => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, creationEpoch: "initial" };
+  const ticket = { id: "pair-code", fingerprint: "pair-fingerprint", origin: "https://inbox.example", expires: 100 };
+  const signed = Promise.withResolvers<boolean>();
+  const startTwinPairing = vi.fn().mockResolvedValue(ticket);
+  const confirmTwinPairing = vi.fn(() => signed.promise);
+  vi.stubGlobal("ogb", { personalInbox: { startTwinPairing, confirmTwinPairing } });
+  apiMock.mockResolvedValue(view);
+  const profile = await mount();
+  await act(async () => profile.querySelector<HTMLElement>("details summary")!.click());
+  await act(async () => button(profile, "Get desktop code").click());
+  await act(async () => button(profile, "Fingerprints match").click());
+
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  try {
+    await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+    expect(profile.textContent).toBe("");
+    if (when === "hidden") await act(async () => signed.resolve(true));
+    expect(profile.textContent).toBe("");
+
+    visibility.mockReturnValue("visible");
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    if (when === "refocused") {
+      expect(button(profile, "Fingerprints match").disabled).toBe(true);
+      expect(button(profile, "Get desktop code").disabled).toBe(true);
+      await act(async () => signed.resolve(true));
+    }
+    expect(profile.textContent).toContain("Desktop confirmed");
+    expect(profile.textContent).not.toContain(ticket.fingerprint);
+    expect(confirmTwinPairing).toHaveBeenCalledExactlyOnceWith(ticket.id, ticket.fingerprint);
+    expect(button(profile, "Get desktop code").disabled).toBe(false);
+  } finally {
+    visibility.mockRestore();
+  }
 });

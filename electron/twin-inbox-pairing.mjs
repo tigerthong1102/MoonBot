@@ -1,13 +1,31 @@
+import { createOnlineGenerated } from "./twin-online-generated.mjs";
+import { createOnlineExact } from "./twin-online-exact.mjs";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { twinPairingMessage } from "./twin-pairing-message.mjs";
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const unavailable = () => Error("pairing_unavailable");
 
-export function createTwinInboxPairing({ current, profile, inbox, origin, now = Date.now }) {
+export function createTwinInboxPairing({
+  current,
+  profile,
+  exactProfile,
+  generatedProfile,
+  generate,
+  generatedJournal,
+  approveGenerated,
+  inbox,
+  origin,
+  exactJournal,
+  approveExact,
+  now = Date.now,
+  monotonic = () => performance.now(),
+}) {
   let pending;
   const reset = () => {
     pending = undefined;
+    exact.reset();
+    generated.reset();
   };
   async function liveTwin() {
     if (!current()) throw unavailable();
@@ -23,20 +41,37 @@ export function createTwinInboxPairing({ current, profile, inbox, origin, now = 
       throw unavailable();
     return twin;
   }
-  async function check(state) {
-    const twin = await liveTwin();
+  async function checkIdentity(state, renewable = false) {
     const me = await inbox("me");
+    const twin = await liveTwin();
     if (
       !current() ||
       pending !== state ||
-      state.expires <= now() ||
+      (renewable && me.generatedAnswer !== true) ||
       twin.id !== state.twin ||
       twin.revision !== state.revision ||
       me.id !== state.owner
     )
       throw unavailable();
   }
+  async function check(state) {
+    await checkIdentity(state);
+    if (state.deadline <= monotonic()) throw unavailable();
+  }
+  const exact = createOnlineExact({
+    state: () => pending,
+    check,
+    profile: exactProfile,
+    inbox,
+    origin,
+    journal: exactJournal,
+    approve: approveExact,
+    monotonic,
+  });
+  const generated = createOnlineGenerated({ state: () => pending, check, checkOnline: state => checkIdentity(state, true), profile: generatedProfile, generate, inbox,
+    approve: approveGenerated, journal: generatedJournal, origin, monotonic });
   return {
+    exact, generated,
     reset,
     async start() {
       const state = {};
@@ -48,6 +83,7 @@ export function createTwinInboxPairing({ current, profile, inbox, origin, now = 
       const raw = Buffer.from(keys.publicKey.export({ format: "jwk" }).x, "base64url");
       const publicKey = raw.toString("hex");
       const fingerprint = createHash("sha256").update(raw).digest("hex");
+      const started = monotonic();
       const receipt = await inbox("twin-pairing", {
         action: "start",
         owner: me.id,
@@ -70,11 +106,20 @@ export function createTwinInboxPairing({ current, profile, inbox, origin, now = 
         twin: twin.id,
         revision: twin.revision,
         expires: receipt.expires,
+        deadline:
+          started + Math.min(600000, receipt.expires - (Number.isSafeInteger(receipt.now) ? receipt.now : now())),
         fingerprint,
         key: keys.privateKey,
       });
       await check(state);
-      return { id: state.id, fingerprint, origin, expires: state.expires };
+      return {
+        id: state.id,
+        fingerprint,
+        origin,
+        expires: state.expires,
+        exactAvailable: me.exactAnswer === true,
+        ...(me.generatedAnswer === true && { generatedAvailable: true }),
+      };
     },
     async confirm(id, fingerprint) {
       const state = pending;

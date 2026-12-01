@@ -89,7 +89,9 @@ node --experimental-strip-types evals/unified-memory/accounting-multi-run.ts > /
 The experimental lexical shortlist is evaluation-only; it is not wired into
 production recall. This report pads each public multi-candidate case with
 questions from other cases, then reports whether the labelled answer remains
-in the top 5 and 10, the amount of question text and local ranking time:
+in the top 5 and 10, the amount of question text and local ranking time. It
+also measures whether single-candidate positive pairs have any word overlap,
+including separate cross-language and answer-dependent counts:
 
 ```sh
 node --experimental-strip-types evals/unified-memory/lexical-report.ts

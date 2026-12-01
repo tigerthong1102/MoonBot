@@ -238,6 +238,34 @@ it("stores only explicitly approved owner lessons and looks them up offline with
   }
 }, 90_000);
 
+it("does not invoke semantic recall when visible lessons contain ambiguous duplicates", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "omb-twin-ambiguous-"));
+  const log = join(scratch, "prompts.jsonl");
+  const { fixture, url, owner, call } = await launchTwin({ FAKE_CLAUDE_TEXT_LOG: log, FAKE_CLAUDE_VERSION: "2.1.321" });
+  try {
+    const { creationEpoch } = await (await call()).json() as AiTwinView;
+    let view = await (await call("POST", { name: "Twin", creationId: randomUUID(), creationEpoch, createConsent: true })).json() as AiTwinView;
+    const post = (path: string, body: object) => fetch(url + path, { method: "POST", headers: { ...owner, "content-type": "application/json" }, body: JSON.stringify(body) });
+    for (const question of ["Chính sách hoàn tiền là gì?", "Chính sách đổi hàng là gì?"]) {
+      const response = await post(AI_TWIN_LESSONS_PATH, { id: view.twin!.id, revision: view.twin!.revision, question, answer: "Đáp án giả lập", saveAsLesson: true, allowProvider: true });
+      expect(response.status).toBe(200);
+      view = await response.json() as AiTwinView;
+    }
+    const file = join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "profile.json");
+    const state = JSON.parse(readFileSync(file, "utf8"));
+    state.twin.lessons.push({ ...state.twin.lessons[0], id: randomUUID(), answer: "Đáp án khác" });
+    writeFileSync(file, JSON.stringify(state));
+    const version = { id: view.twin!.id, revision: view.twin!.revision };
+    const response = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền thế nào?", useProvider: true, key: view.preview!.key });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ lesson: null });
+    expect(existsSync(log) ? readFileSync(log, "utf8") : "").not.toContain("Find a saved FAQ question");
+  } finally {
+    await fixture.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}, 90_000);
+
 it("recalls a Vietnamese paraphrase on request, abstains on different amounts, and sends answers only to a grounded draft", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "omb-twin-recall-"));
   const routes = join(scratch, "routes.json");

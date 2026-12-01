@@ -15,7 +15,18 @@ The current provider object identity does not bind a consent given before POST
 to the actual writer and transport. The process cannot verify what a remote
 gateway does after receiving a request.
 
-## Proposed narrow contract
+## Implemented admission boundary
+
+The disabled route now has a prepare step for an injected verified transport.
+It returns a short-lived one-use token bound to the exact question, selected
+message digests, conversation, provider identity and active leaf. Only a
+desktop owner may prepare or consume it; no source text is sent at prepare.
+The endpoint disclosure currently accepts an origin only. A changed request,
+expired token or reused token fails closed. The in-memory store is bounded and
+tokens disappear on restart. Unit tests use a fake transport; the application
+does not yet supply one, and the isolated HTTP fixture confirms it stays off.
+
+## Remaining transport contract
 
 Support only a driver that supplies an immutable, server-owned transport
 snapshot. Issue a short-lived, one-use opaque capability to the desktop owner

@@ -16,30 +16,83 @@ function fixture(withIdentity = true) {
   const bot = store.createBot({ name: "Fixture" }), other = store.createBot({ name: "Other" });
   const source = store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "Approved period: 30 days." });
   const outsider = store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Private second conversation." });
-  let allowed = true, writerEnabled = true, providerIdentity = {};
+  let allowed = true, writerEnabled = true, providerIdentity = {}, currentModel = "fixture-model";
   const generate = vi.fn<SideJobText["generateText"]>(async (_prompt, options) => { options?.started?.(); return result; });
   const route = createKnowledgeAnswers({ store, accessible: () => allowed, unavailable: () => null, busy: () => false,
-    refusal: () => null, sender: () => undefined, contextChanged: () => {}, ...(withIdentity ? { providerIdentity: () => providerIdentity } : {}),
-    writer: () => writerEnabled ? ({ via: "engine", selection: { instanceId: "fixture", model: "fixture-model" }, generateText: generate }) : null,
+    refusal: () => null, sender: () => undefined, contextChanged: () => {}, ...(withIdentity ? { providerIdentity: () => writerEnabled ? providerIdentity : null, verifiedWriter: () => writerEnabled ? ({ via: "engine" as const, destination: "https://provider.example/", selection: { instanceId: "fixture", model: "fixture-model" }, generateText: generate }) : null } : {}),
+    writer: () => writerEnabled ? ({ via: "engine", selection: { instanceId: "fixture", model: currentModel }, generateText: generate }) : null,
   } satisfies KnowledgeAnswerDeps);
   const path = `/api/bots/${bot.id}/knowledge-answers/verified`;
   const body = { threadId: bot.threadId, question: "What is the period?", messages: [{ id: source.id, expectedSha256: createHash("sha256").update(source.text!).digest("hex") }],
     allowProvider: true, provider: { instanceId: "fixture", model: "fixture-model" } };
-  function send(overrides: Record<string, unknown> = {}, actor: RequestAuth = auth) {
+  function invoke(path: string, input: object, actor: RequestAuth = auth) {
     const req = new IncomingMessage(new Socket()), res = new ServerResponse(req);
     let status = 0, answer: unknown;
     const done = route({ req, res, path, url: new URL(path, "http://localhost"), method: "POST", auth: actor,
-      readBody: async () => ({ ...body, ...overrides }), json: (_res, code, value) => { status = code; answer = value; },
+      readBody: async () => input, json: (_res, code, value) => { status = code; answer = value; },
     }).then(() => ({ status, answer }));
     return { done, disconnect: () => res.emit("close") };
   }
-  return { store, bot, source, outsider, generate, send, setAllowed: (next: boolean) => { allowed = next; }, setWriter: (next: boolean) => { writerEnabled = next; }, replaceProvider: () => { providerIdentity = {}; } };
+  function prepare(overrides: Record<string, unknown> = {}, actor: RequestAuth = auth) {
+    const { allowProvider: _allow, ...draft } = body;
+    return invoke(path + "/prepare", { ...draft, ...overrides }, actor);
+  }
+  function send(overrides: Record<string, unknown> = {}, actor: RequestAuth = auth) {
+    let active: ReturnType<typeof invoke> | undefined;
+    const done = (async () => {
+      const prepared = await prepare({}, actor).done;
+      if (prepared.status !== 200) return prepared;
+      const consent = (prepared.answer as { consent: string }).consent;
+      active = invoke(path, { ...body, consent, ...overrides }, actor);
+      return active.done;
+    })();
+    return { done, disconnect: () => active?.disconnect() };
+  }
+  return { store, bot, source, outsider, generate, send, prepare, invoke, path, body, setAllowed: (next: boolean) => { allowed = next; }, setWriter: (next: boolean) => { writerEnabled = next; }, setModel: (next: string) => { currentModel = next; }, replaceProvider: () => { providerIdentity = {}; } };
 }
 
 it("does not start the writer without a server-owned provider identity", async () => {
   const f = fixture(false);
   f.replaceProvider();
   expect(await f.send().done).toEqual({ status: 409, answer: { error: "provider_changed_or_unavailable" } });
+  expect(f.generate).not.toHaveBeenCalled();
+});
+
+it("binds a one-use approval to the reviewed request and destination", async () => {
+  const f = fixture();
+  const prepared = await f.prepare().done;
+  expect(prepared.status).toBe(200);
+  const { consent, destination, model } = prepared.answer as { consent: string; destination: string; model: string };
+  expect(destination).toBe("https://provider.example/");
+  expect(model).toBe("fixture-model");
+  expect(f.generate).not.toHaveBeenCalled();
+  expect((await f.invoke(f.path, { ...f.body, consent, question: "A different question?" }).done).status).toBe(409);
+  expect((await f.invoke(f.path, { ...f.body, consent }).done).status).toBe(409);
+  const next = (await f.prepare().done).answer as { consent: string };
+  expect((await f.invoke(f.path, { ...f.body, consent: next.consent }).done).status).toBe(200);
+  expect((await f.invoke(f.path, { ...f.body, consent: next.consent }).done).status).toBe(409);
+  expect(f.generate).toHaveBeenCalledTimes(1);
+});
+
+it("rejects expired approvals and provider changes before any dispatch", async () => {
+  const f = fixture(), now = Date.now();
+  const expired = (await f.prepare().done).answer as { consent: string };
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
+  try { expect((await f.invoke(f.path, { ...f.body, consent: expired.consent }).done).status).toBe(409); }
+  finally { clock.mockRestore(); }
+  const changed = (await f.prepare().done).answer as { consent: string };
+  f.replaceProvider();
+  expect((await f.invoke(f.path, { ...f.body, consent: changed.consent }).done).status).toBe(409);
+  expect(f.generate).not.toHaveBeenCalled();
+});
+
+it("rejects an approval when the conversation model changes", async () => {
+  const f = fixture();
+  const { consent } = (await f.prepare().done).answer as { consent: string };
+  f.setModel("different-model");
+  expect((await f.invoke(f.path, { ...f.body, consent }).done).status).toBe(409);
+  f.setModel("fixture-model");
+  expect((await f.invoke(f.path, { ...f.body, consent }).done).status).toBe(409);
   expect(f.generate).not.toHaveBeenCalled();
 });
 
@@ -135,6 +188,20 @@ it("withholds the response after the provider configuration changes during gener
   f.generate.mockImplementationOnce(async (_prompt, options) => { options?.started?.(); waiting.resolve(); await resume.promise; return result; });
   const pending = f.send(); await waiting.promise; f.replaceProvider(); resume.resolve();
   expect((await pending.done).status).toBe(409);
+});
+
+it("rechecks access at the provider dispatch boundary after the job starts", async () => {
+  const f = fixture(), reached = deferred<void>(), resume = deferred<void>(), sent: string[] = [];
+  f.generate.mockImplementationOnce(async (prompt, options) => {
+    options?.started?.(); reached.resolve(); await resume.promise;
+    options?.beforeRequest?.(); sent.push(prompt); return result;
+  });
+  const pending = f.send();
+  await reached.promise;
+  f.setAllowed(false);
+  resume.resolve();
+  expect((await pending.done).status).toBe(409);
+  expect(sent).toEqual([]);
 });
 
 it("does not return an answer when an authorized source changes while the model is running", async () => {

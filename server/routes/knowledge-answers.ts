@@ -9,6 +9,8 @@ import { sinceFreshStart } from "../fresh-start.ts";
 import { personKey } from "../person-key.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { sourceWriter } from "../model-readiness.ts";
+import type { VerifiedSideJobText } from "../side-jobs.ts";
+import type { ModelSelection } from "../../shared/wire.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 import { createVerifiedKnowledgeAnswers } from "./verified-knowledge-answers.ts";
@@ -84,6 +86,7 @@ export interface KnowledgeAnswerDeps {
   sender(auth: RequestAuth): Message["sender"];
   writer(auth: RequestAuth, bot: BotRecord, threadId: string): ReturnType<typeof sourceWriter>;
   providerIdentity?(instanceId: string): object | null;
+  verifiedWriter?(auth: RequestAuth, bot: BotRecord, threadId: string, selection: ModelSelection): (VerifiedSideJobText & { selection: ModelSelection }) | null;
   contextChanged(bot: BotRecord, threadId: string): void;
 }
 
@@ -103,7 +106,7 @@ export function createKnowledgeAnswers(deps: KnowledgeAnswerDeps): RouteHandler 
   const verified = createVerifiedKnowledgeAnswers(deps, pending, principals);
   return async (ctx) => {
     const { req, res, path, method, auth, readBody, json } = ctx;
-    if (path.endsWith("/knowledge-answers/verified")) {
+    if (path.endsWith("/knowledge-answers/verified") || path.endsWith("/knowledge-answers/verified/prepare")) {
       return verified(ctx);
     }
     const match = /^\/api\/bots\/([\w-]+)\/knowledge-answers$/.exec(path);

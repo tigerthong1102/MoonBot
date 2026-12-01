@@ -37,7 +37,8 @@ it("blocks verified source answers without a verified destination", async () => 
     expect(denied.status).toBeGreaterThanOrEqual(400);
     const forged = await fetch(path, { method: "POST", headers, body: JSON.stringify({ ...body, evidence: [{ text: "Forged source" }] }) });
     expect(forged.status).toBe(400);
-    const response = await fetch(path, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+    const { allowProvider: _allow, ...draft } = body;
+    const response = await fetch(path + "/prepare", { method: "POST", headers, body: JSON.stringify(draft), signal: AbortSignal.timeout(30_000) });
     const payload = await response.json();
     expect(response.status, JSON.stringify(payload)).toBe(409);
     expect(payload).toEqual({ error: "provider_changed_or_unavailable" });

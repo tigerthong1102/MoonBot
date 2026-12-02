@@ -7,7 +7,7 @@ export function padCases(cases: readonly MultiCase[]): MultiCase[] {
   const pool = cases.flatMap(item => item.candidates.filter(candidate => candidate.allowProvider && !privateKeys.has(twinLessonKey(candidate.question))).map(candidate => candidate.question));
   return cases.map(item => {
     const candidates = [...item.candidates];
-    const existing = new Set(candidates.map(candidate => twinLessonKey(candidate.question)));
+    const existing = new Set([twinLessonKey(item.query), ...candidates.map(candidate => twinLessonKey(candidate.question))]);
     for (const question of pool) {
       const key = twinLessonKey(question);
       if (existing.has(key)) continue;

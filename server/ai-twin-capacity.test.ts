@@ -43,3 +43,25 @@ it("retains exact history and verifies semantic recall past the original 40-less
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+it("accepts an in-range three-digit candidate only after verification", async () => {
+  const twin = { id: randomUUID(), name: "Fixture", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 };
+  const lessons = Array.from({ length: 101 }, (_, index) => ({
+    id: randomUUID(), question: `What is the ${String.fromCodePoint(97 + index % 26)}${String.fromCodePoint(97 + Math.floor(index / 26))} policy?`,
+    answer: "Fixture answer.", source: "owner" as const, allowProvider: true as const, updatedAt: 0,
+  }));
+  const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true,
+    models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  let replies = ["100", "SAME"];
+  const recall = createAiTwinPreview({ selection: () => ({ instanceId: "fixture", model: "fixture" }),
+    jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: async () => replies.shift() ?? "NONE" }) } });
+  const key = recall.provider(twin.id)!.key;
+  const query = () => recall.recall(twin, "What is this policy?", lessons, key, new AbortController().signal);
+  expect(await query()).toEqual(lessons[100]);
+  replies = ["100", "DIFFERENT"];
+  expect(await query()).toBeNull();
+  for (const invalid of ["101", "0100", "999999999999999999999999999999"]) {
+    replies = [invalid];
+    expect(await query()).toBeNull();
+  }
+});

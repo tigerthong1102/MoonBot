@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.Row
@@ -34,7 +35,7 @@ internal fun mobileChatOrigin() = personalInboxOrigin(stringResource(R.string.st
 internal fun MobileChatButton() {
     val origin = mobileChatOrigin() ?: return
     val connection = remember(origin) { Connection.parse(origin.toString()) } ?: return
-    var showing by remember { mutableStateOf(false) }
+    var showing by rememberSaveable { mutableStateOf(false) }
     OutlinedButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.mobile_standalone_chat))
     }
@@ -42,15 +43,19 @@ internal fun MobileChatButton() {
 }
 
 @Composable
-private fun MobileEmailLogin(connection: Connection, close: () -> Unit) {
+internal fun MobileEmailLogin(
+    connection: Connection,
+    requestCode: suspend (String) -> Boolean = { CompanionClient(connection, null).requestMobileCode(it).desktopHandoff },
+    close: () -> Unit,
+) {
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
-    var email by remember { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
-    var handoffAvailable by remember { mutableStateOf(false) }
+    var handoffAvailable by rememberSaveable { mutableStateOf(false) }
     var allowDrafts by remember { mutableStateOf(false) }
     var saveHistory by remember { mutableStateOf(false) }
-    var sent by remember { mutableStateOf(false) }
+    var sent by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -92,7 +97,7 @@ private fun MobileEmailLogin(connection: Connection, close: () -> Unit) {
                             session.signInToMobile(connection, email.trim(), code.trim(), allowDrafts)
                             close()
                         } else {
-                            handoffAvailable = CompanionClient(connection, null).requestMobileCode(email.trim()).desktopHandoff
+                            handoffAvailable = requestCode(email.trim())
                             allowDrafts = false
                             saveHistory = false
                             sent = true

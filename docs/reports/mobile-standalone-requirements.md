@@ -8,6 +8,14 @@ Khi đồng bộ MausBot, màn hình hội thoại, ô soạn tin và thẻ ch�
 
 Kiểm thử bàn phím hệ thống và trình đọc màn hình trên thiết bị vật lý vẫn còn mở.
 
+## Theo dõi bổ sung ngày 03/12/2026
+
+| Yêu cầu | Hiện có | Còn thiếu | Việc tiếp theo | Bằng chứng |
+|---|---|---|---|---|
+| Android tiếp tục đăng nhập sau khi xoay màn hình | Giữ hộp đăng nhập, email và bước chờ mã trong trạng thái có thể khôi phục; không lưu mã OTP hoặc lựa chọn đồng ý. | Cần kiểm tra test khôi phục trạng thái và thử trên thiết bị; nếu màn hình tạo lại khi yêu cầu mã đang chờ, kết quả gửi có thể chưa rõ. | Chạy test mới trên Android CI; kiểm tra xoay trước và sau phản hồi gateway trên thiết bị thật. | `MobileEmailLoginRestorationTest` là kiểm thử tự động dự kiến; chưa phải bằng chứng thiết bị hoặc dịch vụ thật. |
+
+Các trạng thái trong bảng dưới đây là kết quả lịch sử của đợt trước, không tự động chứng nhận commit hoặc bản phát hành hiện tại.
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |

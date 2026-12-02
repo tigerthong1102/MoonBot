@@ -270,6 +270,10 @@ it("resolves an approved alias through the API without invoking the provider", a
     const denied = await fetch(url + AI_TWIN_LOOKUP_PATH, { method: "POST", headers: { ...phone, "content-type": "application/json" },
       body: JSON.stringify({ id: revoked.twin!.id, revision: revoked.twin!.revision, question: "Bao giờ được hoàn tiền?" }) });
     expect(denied.status).toBe(404);
+    const longLesson = { id: revoked.twin!.id, revision: revoked.twin!.revision, question: "問".repeat(250),
+      aliases: [..."天地玄黄宇宙洪荒"].map(char => "文".repeat(249) + char), answer: "答".repeat(750), saveAsLesson: true };
+    expect(Buffer.byteLength(JSON.stringify(longLesson))).toBeGreaterThan(8_192);
+    expect((await post(AI_TWIN_LESSONS_PATH, longLesson)).status).toBe(200);
     expect(existsSync(log) ? readFileSync(log, "utf8") : "").not.toContain("Find a saved FAQ question");
   } finally {
     await fixture.close();

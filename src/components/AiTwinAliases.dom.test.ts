@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { api } from "@/state/api";
+import { api, ApiError } from "@/state/api";
 import type { AiTwinLesson, AiTwinProfile } from "../../shared/ai-twin";
 import { AiTwinLessons } from "./AiTwinLessons";
 
@@ -20,9 +20,12 @@ it("shows approved aliases when editing and sends them only on save", async () =
     await act(async () => button("Edit lesson").click());
     expect([...host.querySelectorAll("textarea")].some(node => node.value === "What time?")).toBe(true);
     expect(api).not.toHaveBeenCalled();
+    vi.mocked(api).mockRejectedValueOnce(new ApiError("twin_lesson_empty", 400, { error: "twin_lesson_empty" }));
+    await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Each question needs at least one letter or number.");
     vi.mocked(api).mockResolvedValueOnce({ twin, creationEpoch: "initial", lessons: [lesson] });
     await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
-    expect(JSON.parse(String(vi.mocked(api).mock.calls[0]![1]?.body)).aliases).toEqual(["What time?"]);
+    expect(JSON.parse(String(vi.mocked(api).mock.calls[1]![1]?.body)).aliases).toEqual(["What time?"]);
   } finally {
     await act(async () => root.unmount());
     host.remove();

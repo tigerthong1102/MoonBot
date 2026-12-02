@@ -1998,6 +1998,7 @@
   "settings.aiTwin.lessonAliases": "Perguntas alternativas exatas (uma por linha, até 8)",
   "settings.aiTwin.lessonAliasesInvalid": "Use até 8 perguntas, cada uma com no máximo 250 caracteres.",
   "settings.aiTwin.lessonAliasesConflict": "As perguntas alternativas devem preservar os números, a negação e se pedem um motivo.",
+  "settings.aiTwin.lessonEmpty": "Cada pergunta precisa ter pelo menos uma letra ou um número.",
   "settings.aiTwin.addLesson": "Ensinar uma lição",
   "settings.aiTwin.editLesson": "Editar lição",
   "settings.aiTwin.forgetLesson": "Esquecer lição",

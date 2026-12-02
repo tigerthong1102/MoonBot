@@ -14,5 +14,7 @@ function asksForReason(text: string): boolean {
 }
 
 export function twinQuestionsCompatible(a: string, b: string): boolean {
+  a = a.replace(/\s+/gu, " ");
+  b = b.replace(/\s+/gu, " ");
   return numbers(a) === numbers(b) && explicitNegation(a) === explicitNegation(b) && asksForReason(a) === asksForReason(b);
 }

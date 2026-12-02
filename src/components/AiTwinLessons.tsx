@@ -28,7 +28,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<LessonForm | null>(null);
-  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "aliases" | "aliasConflict" | null>(null);
+  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "aliases" | "aliasConflict" | "lessonEmpty" | null>(null);
   const [pending, setPending] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -86,6 +86,8 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
         setError("duplicate");
       } else if (code === "twin_lesson_alias_conflict") {
         setError("aliasConflict");
+      } else if (code === "twin_lesson_empty") {
+        setError("lessonEmpty");
       } else {
         setError(code === "twin_lessons_full" ? "full" : "retry");
       }
@@ -195,6 +197,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
           error === "duplicate" ? "settings.aiTwin.lessonDuplicate" :
             error === "aliases" ? "settings.aiTwin.lessonAliasesInvalid" :
               error === "aliasConflict" ? "settings.aiTwin.lessonAliasesConflict" :
+              error === "lessonEmpty" ? "settings.aiTwin.lessonEmpty" :
             error === "full" ? "settings.aiTwin.lessonFull" :
               error === "changed" ? "settings.aiTwin.conflict" : "settings.aiTwin.saveError",
         )}</p>}

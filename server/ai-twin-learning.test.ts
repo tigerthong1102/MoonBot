@@ -28,9 +28,10 @@ it("suggests repeated owner statements once while retaining distinct corrections
     sample("repeat", "Kỳ thanh toán là 30 ngày.", 2),
     sample("correction", "Kỳ thanh toán là 45 ngày.", 3),
     sample("negation", "Kỳ thanh toán không phải 45 ngày.", 4),
+    sample("linebreak", "Kỳ thanh toán\nlà 30 ngày.", 5),
   ];
   const examples = twinLearningView([], [], rows).examples;
-  expect(examples.map(example => example.message)).toEqual(["negation", "correction", "repeat"]);
+  expect(examples.map(example => example.message)).toEqual(["linebreak", "negation", "correction", "repeat"]);
 });
 
 it("filters automated messages, provider text, attachments and recognized secrets before extraction", () => {

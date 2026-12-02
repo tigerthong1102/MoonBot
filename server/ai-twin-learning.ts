@@ -70,7 +70,7 @@ export function twinLearningView(
   for (const { thread, message, text } of recent) {
     if (examples.length === 12) break;
     if (!/[?？]$/u.test(text) && text.length <= AI_TWIN_LESSON_ANSWER_MAX && !paired.has(thread + ":" + message)) {
-      const key = text.normalize("NFC").trim().replace(/\s+/gu, " ");
+      const key = text.normalize("NFC").trim();
       if (suggestedText.has(key)) continue;
       suggestedText.add(key);
       examples.push({ thread, message, text });

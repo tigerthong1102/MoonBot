@@ -54,6 +54,8 @@ export function twinLearningView(
   const questions = new Set<string>();
   const paired = new Set<string>();
   const suggestedText = new Set<string>();
+  const candidates: AiTwinLearningExample[] = [];
+  const answers = new Map<string, Set<string>>();
   for (const { thread, message, replyToId, text } of ordered) {
     const pair = /^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][ \t]*([^\r\n]+)\r?\n(?:A|Answer|Đáp|Trả lời)[ \t]*[:：][ \t]*([\s\S]+)$/iu.exec(text);
     const answered = replyToId && byMessage.get(thread + ":" + replyToId)?.text;
@@ -62,9 +64,17 @@ export function twinLearningView(
     if (!question || question.length > AI_TWIN_LESSON_QUESTION_MAX || !answer || answer.length > AI_TWIN_LESSON_ANSWER_MAX) continue;
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
-    if (!key || questions.has(key)) continue;
+    if (!key) continue;
+    const values = answers.get(key) ?? new Set<string>();
+    values.add(answer.normalize("NFC").trim());
+    answers.set(key, values);
+    candidates.push({ thread, message, question, text: answer });
+  }
+  for (const candidate of candidates) {
+    const key = twinLessonKey(candidate.question!);
+    if (questions.has(key) || answers.get(key)!.size !== 1) continue;
     questions.add(key);
-    examples.push({ thread, message, question, text: answer });
+    examples.push(candidate);
     if (examples.length === 12) break;
   }
   for (const { thread, message, text } of recent) {

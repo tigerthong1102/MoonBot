@@ -12,13 +12,13 @@ it("surfaces established question and answer pairs across the granted history", 
   const otherReply = { ...sample("other-reply", "It starts at nine in the morning.", 6), replyToId: otherQuestion.message };
   const unpaired = { ...sample("unpaired", "Only the payroll team can approve it.", 7, "elsewhere"), replyToId: question.message };
   const view = twinLearningView([], [], [...history, question, reply, correction, otherQuestion, otherReply, unpaired]);
-  expect(view.examples.slice(0, 2)).toEqual([
+  expect(view.examples.slice(0, 1)).toEqual([
     { thread: "private", message: "other-reply", question: otherQuestion.text, text: otherReply.text },
-    { thread: "private", message: "correction", question: "AI DUYỆT YÊU CẦU XUẤT HÀNG?", text: "Quản lý ca duyệt yêu cầu xuất hàng." },
   ]);
+  expect(view.examples).not.toContainEqual(expect.objectContaining({ message: "correction" }));
   expect(view.examples).not.toContainEqual(expect.objectContaining({ message: "reply" }));
   expect(view.examples).not.toContainEqual(expect.objectContaining({ message: "unpaired", question: expect.any(String) }));
-  expect(view.examples).toHaveLength(3);
+  expect(view.examples).toHaveLength(2);
   expect(view.style?.samples).toBe(120);
 });
 
@@ -32,6 +32,18 @@ it("suggests repeated owner statements once while retaining distinct corrections
   ];
   const examples = twinLearningView([], [], rows).examples;
   expect(examples.map(example => example.message)).toEqual(["linebreak", "negation", "correction", "repeat"]);
+});
+
+it("withholds conflicting answers without hiding consistent question and answer pairs", () => {
+  const rows = [
+    sample("a", "Q: Hạn thanh toán?\nA: 30 ngày.", 1),
+    sample("b", "Q: Hạn thanh toán?\nA: 45 ngày.", 2),
+    sample("c", "Q: Ai duyệt?\nA: Quản lý.", 3),
+    sample("d", "Q: Ai duyệt?\nA: Quản lý.", 4),
+  ];
+  expect(twinLearningView([], [], rows).examples).toEqual([
+    { thread: "private", message: "d", question: "Ai duyệt?", text: "Quản lý." },
+  ]);
 });
 
 it("filters automated messages, provider text, attachments and recognized secrets before extraction", () => {

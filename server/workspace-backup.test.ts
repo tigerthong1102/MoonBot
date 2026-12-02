@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { createServer as createNetServer } from "node:net";
-import { gzipSync } from "node:zlib";
+import { brotliCompressSync, gzipSync } from "node:zlib";
 import { Header } from "tar";
 import { browserProfilesRoot } from "./browser-engine.ts";
 import { openRuntimeStore } from "./runtime/store.ts";
@@ -576,6 +576,17 @@ describe("encrypted full workspace backups", () => {
     const root = directory();
     const archive = encryptedPayload(root, Buffer.concat([Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), Buffer.alloc(1020)]));
     await expect(stageWorkspaceBackup(directory(), archive, { password: PASSWORD })).rejects.toThrow(/Compressed payloads are not supported/);
+  });
+
+  it("rejects a brotli-compressed archive in an authenticated backup", async () => {
+    const root = directory();
+    const exported = await createWorkspaceBackup(root, { password: PASSWORD });
+    const staged = await stageWorkspaceBackup(root, exported.path, { password: PASSWORD });
+    const manifest = readFileSync(join(root, ".backups", staged.id, "staged", "manifest.json"), "utf8");
+    const payload = Buffer.concat([tarEntry("manifest.json", "File", manifest), tarEntry("data", "Directory"), Buffer.alloc(1024)]);
+    await expect(stageWorkspaceBackup(directory(), encryptedPayload(root, payload), { password: PASSWORD })).resolves.toHaveProperty("id");
+    const archive = encryptedPayload(root, brotliCompressSync(payload));
+    await expect(stageWorkspaceBackup(directory(), archive, { password: PASSWORD })).rejects.toThrow();
   });
 
   it("still restores an archive from a release that exported hook tokens, without installing them", async () => {

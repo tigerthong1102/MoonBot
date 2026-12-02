@@ -53,6 +53,7 @@ export function twinLearningView(
   const examples: AiTwinLearningExample[] = [];
   const questions = new Set<string>();
   const paired = new Set<string>();
+  const suggestedText = new Set<string>();
   for (const { thread, message, replyToId, text } of ordered) {
     const pair = /^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][ \t]*([^\r\n]+)\r?\n(?:A|Answer|Đáp|Trả lời)[ \t]*[:：][ \t]*([\s\S]+)$/iu.exec(text);
     const answered = replyToId && byMessage.get(thread + ":" + replyToId)?.text;
@@ -69,6 +70,9 @@ export function twinLearningView(
   for (const { thread, message, text } of recent) {
     if (examples.length === 12) break;
     if (!/[?？]$/u.test(text) && text.length <= AI_TWIN_LESSON_ANSWER_MAX && !paired.has(thread + ":" + message)) {
+      const key = text.normalize("NFC").trim().replace(/\s+/gu, " ");
+      if (suggestedText.has(key)) continue;
+      suggestedText.add(key);
       examples.push({ thread, message, text });
     }
   }

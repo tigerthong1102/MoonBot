@@ -44,3 +44,11 @@ it("never promotes a private fixture question into an approved distractor", () =
   expect(padded[0]!.candidates).toContainEqual(cases[0]!.candidates[0]);
   expect(padded[1]!.candidates.some(candidate => candidate.question === "Private fixture?")).toBe(false);
 });
+
+it("does not add a distractor identical to a query with no expected match", () => {
+  const cases = [
+    { id: "negative", query: "Số dư ngân hàng mẫu có lệch không?", expected: null, candidates: [] },
+    { id: "other", query: "Khác", expected: null, candidates: [{ id: "public", question: "SỐ DƯ NGÂN HÀNG MẪU CÓ LỆCH KHÔNG!", answer: "x", allowProvider: true }] },
+  ];
+  expect(padCases(cases)[0]!.candidates).toEqual([]);
+});

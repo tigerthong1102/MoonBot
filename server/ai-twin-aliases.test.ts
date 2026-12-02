@@ -67,6 +67,17 @@ it.each([
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
+it("accepts equivalent negation with extra whitespace and resolves its normalized form", () => {
+  const directory = mkdtempSync(join(tmpdir(), "omb-twin-alias-spaces-"));
+  try {
+    const store = createAiTwinStore(directory, "fixture");
+    const { view } = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    const saved = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "Refund is not allowed?",
+      aliases: ["Refund is  not permitted?"], answer: "Fixture", saveAsLesson: true });
+    expect(store.lookupLesson({ id: saved.twin!.id, revision: saved.twin!.revision, question: "Refund is not permitted?" })?.answer).toBe("Fixture");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 it("removes alias access when its source is revoked and abstains if the source returns with a conflicting alias", () => {
   const directory = mkdtempSync(join(tmpdir(), "omb-twin-alias-source-"));
   try {

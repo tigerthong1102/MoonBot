@@ -86,5 +86,7 @@ export function twinLearningView(
       examples.push({ thread, message, text });
     }
   }
-  return { conversations, rooms, style: twinLearnedStyle(recent), examples };
+  const conflictingQuestions = [...new Map(candidates.filter(candidate => answers.get(twinLessonKey(candidate.question!))!.size > 1)
+    .map(candidate => [twinLessonKey(candidate.question!), candidate.question!])).values()].slice(0, 12);
+  return { conversations, rooms, style: twinLearnedStyle(recent), examples, ...(conflictingQuestions.length ? { conflictingQuestions } : {}) };
 }

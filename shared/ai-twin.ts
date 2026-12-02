@@ -78,6 +78,7 @@ export interface AiTwinLearningView {
   rooms: AiTwinScope[];
   style?: AiTwinLearnedStyle;
   examples: AiTwinLearningExample[];
+  conflictingQuestions?: string[];
 }
 
 export interface AiTwinLearnedStyle {

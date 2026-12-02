@@ -1,0 +1,25 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { expect, it, vi } from "vitest";
+import { api } from "@/state/api";
+import type { AiTwinView } from "../../shared/ai-twin";
+import { AiTwinControls } from "./AiTwinControls";
+
+vi.mock("@/state/api", async (load) => ({ ...await load<object>(), api: vi.fn() }));
+
+it("shows source questions that have conflicting answers without offering an answer to teach", async () => {
+  const host = document.createElement("div"); document.body.append(host);
+  const root = createRoot(host);
+  const view: AiTwinView = { twin: { id: "twin", name: "Twin", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 },
+    creationEpoch: "initial", controls: { sourceIds: [], delegations: [], phone: false }, lessons: [] };
+  vi.mocked(api).mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], conflictingQuestions: ["Hạn thanh toán?"] });
+  try {
+    await act(async () => root.render(createElement(AiTwinControls, { view, changed: vi.fn(), refresh: vi.fn(), reviewExample: vi.fn() })));
+    const button = [...host.querySelectorAll("button")].find(node => node.textContent?.trim() === "Sources and access");
+    expect(button).toBeTruthy();
+    await act(async () => button!.click());
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Hạn thanh toán?");
+    expect(host.textContent).not.toContain("Review and teach");
+  } finally { await act(async () => root.unmount()); host.remove(); vi.mocked(api).mockReset(); }
+});

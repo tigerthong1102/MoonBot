@@ -1993,6 +1993,7 @@
   "settings.aiTwin.forgetSelected": "Apagar lições selecionadas",
   "settings.aiTwin.forgetSelectedBody": "Estas lições e suas permissões de grupo serão apagadas. As conversas originais, respostas anteriores, cópias já enviadas aos provedores e backups existentes podem permanecer.",
   "settings.aiTwin.lessons": "Lições privadas",
+  "settings.aiTwin.conflictingQuestions": "Estas perguntas têm respostas diferentes nas conversas selecionadas. Revise as conversas de origem antes de ensiná-las:",
   "settings.aiTwin.lessonQuestion": "Pergunta a memorizar",
   "settings.aiTwin.lessonAnswer": "Resposta aprovada",
   "settings.aiTwin.addLesson": "Ensinar uma lição",

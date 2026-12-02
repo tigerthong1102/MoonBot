@@ -86,6 +86,10 @@ export function AiTwinControls({ view, changed, refresh, reviewExample }: {
         {scopes?.style && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.observedStyle", {
           samples: scopes.style.samples, words: scopes.style.typicalWords,
         })}</p>}
+        {!!scopes?.conflictingQuestions?.length && <div role="status" className="text-[13px]">
+          <p>{t("settings.aiTwin.conflictingQuestions")}</p>
+          <ul className="list-disc pl-5">{scopes.conflictingQuestions.map((question) => <li key={question} dir="auto" className="break-words">{question}</li>)}</ul>
+        </div>}
         {scopes?.examples.map((example) => <div key={example.thread + ":" + example.message} className="text-[13px]">
           <div className="text-ink-secondary">{sourceLabels.get(example.thread)}</div>
           {example.question && <p dir="auto" className="break-words font-medium text-ink">{example.question}</p>}

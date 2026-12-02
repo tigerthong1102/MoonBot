@@ -41,7 +41,9 @@ it("withholds conflicting answers without hiding consistent question and answer 
     sample("c", "Q: Ai duyệt?\nA: Quản lý.", 3),
     sample("d", "Q: Ai duyệt?\nA: Quản lý.", 4),
   ];
-  expect(twinLearningView([], [], rows).examples).toEqual([
+  const view = twinLearningView([], [], rows);
+  expect(view.conflictingQuestions).toEqual(["Hạn thanh toán?"]);
+  expect(view.examples).toEqual([
     { thread: "private", message: "d", question: "Ai duyệt?", text: "Quản lý." },
   ]);
 });

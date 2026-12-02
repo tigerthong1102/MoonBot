@@ -8,12 +8,6 @@ Khi đồng bộ MausBot, màn hình hội thoại, ô soạn tin và thẻ ch�
 
 Kiểm thử bàn phím hệ thống và trình đọc màn hình trên thiết bị vật lý vẫn còn mở.
 
-## Theo dõi bổ sung ngày 03/12/2026
-
-| Yêu cầu | Hiện có | Còn thiếu | Việc tiếp theo | Bằng chứng |
-|---|---|---|---|---|
-| Android tiếp tục đăng nhập sau khi xoay màn hình | Giữ hộp đăng nhập, email và bước chờ mã trong trạng thái có thể khôi phục; không lưu mã OTP hoặc lựa chọn đồng ý. | Cần kiểm tra test khôi phục trạng thái và thử trên thiết bị; nếu màn hình tạo lại khi yêu cầu mã đang chờ, kết quả gửi có thể chưa rõ. | Chạy test mới trên Android CI; kiểm tra xoay trước và sau phản hồi gateway trên thiết bị thật. | `MobileEmailLoginRestorationTest` là kiểm thử tự động dự kiến; chưa phải bằng chứng thiết bị hoặc dịch vụ thật. |
-
 Các trạng thái trong bảng dưới đây là kết quả lịch sử của đợt trước, không tự động chứng nhận commit hoặc bản phát hành hiện tại.
 
 ## 36 mục của nhiệm vụ
@@ -27,7 +21,7 @@ Các trạng thái trong bảng dưới đây là kết quả lịch sử của 
 | 5. Audit | Đã kiểm tra source native, Desktop, issuer, ví, registry, Inbox, giấy phép và upstream. | Chưa chứng nhận mọi bản phát hành hay khả năng phục hồi trên máy khách. |
 | 6. Phản biện | ADR ghi lựa chọn shared gateway, native/browser, phân quyền, guest, chi phí và rollback. | Chất lượng model, tỷ lệ quay lại và hiệu quả kinh doanh cần pilot thật. |
 | 7. Universal Account | OTP, ID bất biến, owner được issuer xác minh, nhiều phiên, liệt kê và thu hồi một hoặc tất cả phiên. Xác minh lại email sau hết hạn. | Chưa có refresh token riêng ở Mobile, quy trình mất quyền truy cập email, liên kết SSO, MFA hoặc xóa account xuyên subsystem. |
-| 8. Onboarding | Email vào chat, credit hoặc trial, điều khiển provider trong phần tùy chọn. 78 nhãn web dùng catalog chung của 16 ngôn ngữ. | Native cần kiểm tra thực địa, đọc màn hình, bàn phím và xoay màn hình. |
+| 8. Onboarding | Email vào chat, credit hoặc trial, điều khiển provider trong phần tùy chọn. 78 nhãn web dùng catalog chung của 16 ngôn ngữ. Ngày 03/12: Android lưu trạng thái hộp đăng nhập, email và bước chờ mã khi tạo lại màn hình, không lưu OTP hoặc lựa chọn đồng ý. `MobileEmailLoginRestorationTest` chờ CI; chưa có bằng chứng thiết bị hay dịch vụ thật cho thay đổi này. | Native cần kiểm tra thực địa, đọc màn hình, bàn phím và xoay màn hình. Cần kiểm tra lúc xoay trước và sau phản hồi gateway: yêu cầu đang chờ có thể đã gửi mã dù app chưa nhận kết quả. |
 | 9. Chat | Stream, stop, retry có định danh, code block, copy, rename/delete, lịch sử theo trang, tìm và mở tin nhắn tiếng Việt, chia sẻ từng hội thoại từ app native dưới dạng Markdown hoặc JSON, bounded context. | Model do operator chọn; regenerate, file, thoại và memory cá nhân chưa có trên bề mặt mới. |
 | 10. Provider | Managed OpenRouter và OAuth PKCE cá nhân có ledger riêng, khóa phiên, cancellation và không tự đổi payer. | ChatGPT cần partner grant, Claude subscription không sử dụng. Chưa có live OAuth/inference, lựa chọn model nâng cao hoặc adapter Mobile cho mọi API. |
 | 11. Execution Router | Text skill allowlist, chặn thao tác Desktop được nhận diện, từ chối runtime không được hỗ trợ trước inference. | Chưa có discovery khả năng host trực tuyến hoặc bộ định tuyến hiểu đầy đủ yêu cầu ngôn ngữ tự nhiên. |

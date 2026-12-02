@@ -2,12 +2,6 @@ package com.openmausbot.companion.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -33,15 +27,13 @@ class MobileEmailLoginRestorationTest {
         var requests = 0
         val connection = requireNotNull(Connection.parse("https://example.com"))
         restoration.setContent {
-            var showing by rememberSaveable { mutableStateOf(false) }
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
                 CompanionTheme(darkTheme = false) {
-                    TextButton(onClick = { showing = true }) { Text("Open") }
-                    if (showing) MobileEmailLogin(connection, requestCode = { requests++; true }) { showing = false }
+                    MobileChatEntry(connection, requestCode = { requests++; true })
                 }
             }
         }
-        compose.onNodeWithText("Open").performClick()
+        compose.onNodeWithText("Chat without a computer").performClick()
         compose.onNodeWithText("Email").performTextInput("test@example.com")
         compose.onNodeWithText("Send email code").performClick()
         compose.onNodeWithText("Email code").performTextInput("123456")

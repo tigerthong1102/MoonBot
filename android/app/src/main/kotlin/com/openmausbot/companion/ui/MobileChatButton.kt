@@ -35,17 +35,25 @@ internal fun mobileChatOrigin() = personalInboxOrigin(stringResource(R.string.st
 internal fun MobileChatButton() {
     val origin = mobileChatOrigin() ?: return
     val connection = remember(origin) { Connection.parse(origin.toString()) } ?: return
+    MobileChatEntry(connection)
+}
+
+@Composable
+internal fun MobileChatEntry(
+    connection: Connection,
+    requestCode: suspend (String) -> Boolean = { CompanionClient(connection, null).requestMobileCode(it).desktopHandoff },
+) {
     var showing by rememberSaveable { mutableStateOf(false) }
     OutlinedButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.mobile_standalone_chat))
     }
-    if (showing) MobileEmailLogin(connection) { showing = false }
+    if (showing) MobileEmailLogin(connection, requestCode) { showing = false }
 }
 
 @Composable
 internal fun MobileEmailLogin(
     connection: Connection,
-    requestCode: suspend (String) -> Boolean = { CompanionClient(connection, null).requestMobileCode(it).desktopHandoff },
+    requestCode: suspend (String) -> Boolean,
     close: () -> Unit,
 ) {
     val session = LocalCompanion.current.session

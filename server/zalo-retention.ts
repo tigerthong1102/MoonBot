@@ -1,16 +1,20 @@
 import { homedir } from "node:os";
+import { lstatSync } from "node:fs";
+import { join } from "node:path";
 import type { Server } from "node:http";
 import { openZaloPrivateDatabase } from "./zalo-private-database.ts";
 import { createZaloWebhookPilot } from "./zalo-webhook.ts";
 import { zaloPairingEnabled } from "./routes/zalo-official.ts";
 
 export function attachZaloRetention(server: Pick<Server, "once">, desktop: boolean, home = homedir) {
-  if (!desktop || !zaloPairingEnabled()) return;
+  if (!desktop) return;
   function sweep() {
-    if (!zaloPairingEnabled()) return;
+    if (process.platform === "win32" && !zaloPairingEnabled()) return;
     let db;
     try {
-      db = openZaloPrivateDatabase(home(), "inbox.sqlite");
+      const ownerHome = home();
+      lstatSync(join(ownerHome, ".startupbot-qualification", "zalo-official", "inbox.sqlite"));
+      db = openZaloPrivateDatabase(ownerHome, "inbox.sqlite");
       if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_webhook_endpoints'").get()) {
         createZaloWebhookPilot(db).purgeExpired();
       }

@@ -9,6 +9,13 @@ extension Connection {
         return pairedWithServer ? "Server" : "Computer"
     }
 
+    var removalNotice: LocalizedStringResource {
+        if pairedWithServer {
+            return "This removes the saved connection from this device. StartupBot will try to end the server session."
+        }
+        return "This removes the connection from this device only. It does not revoke this device on your Mac. To remove Mac-side access, open StartupBot → Settings → Phone and remove it there."
+    }
+
     var settingsSymbol: String {
         if isStandaloneAccount { return "cloud" }
         return pairedWithServer ? "server.rack" : "laptopcomputer"
@@ -391,16 +398,17 @@ struct ConnectedComputersView: View {
                 get: { pendingRemoval != nil },
                 set: { if !$0 { pendingRemoval = nil } }
             ),
-            titleVisibility: .visible
-        ) {
+            titleVisibility: .visible,
+            presenting: pendingRemoval
+        ) { target in
             Button("Remove from this device", role: .destructive) {
-                guard let pendingRemoval else { return }
-                session.forgetConnection(id: pendingRemoval.id)
+                guard session.connections.contains(target), session.connection?.id != target.id else { return }
+                session.forgetConnection(id: target.id)
                 self.pendingRemoval = nil
             }
             Button("Cancel", role: .cancel) { pendingRemoval = nil }
-        } message: {
-            Text("This removes the saved connection from this device.")
+        } message: { target in
+            Text(target.removalNotice)
         }
     }
 }
@@ -408,8 +416,8 @@ struct ConnectedComputersView: View {
 struct ConnectionSecurityView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmingSignOut = false
-    @State private var editingAddress = false
+    @State private var removalTarget: Connection?
+    @State private var addressTarget: Connection?
     @State private var addressText = ""
     @State private var showingFullAddress = false
     @State private var copiedAddress = false
@@ -474,7 +482,7 @@ struct ConnectionSecurityView: View {
                     if !connection.isStandaloneAccount {
                         Button("Edit address") {
                             addressText = connection.displayAddress
-                            editingAddress = true
+                            addressTarget = connection
                         }
                     }
                 }
@@ -504,7 +512,7 @@ struct ConnectionSecurityView: View {
 
                 Section {
                     Button("Remove connection from this device", role: .destructive) {
-                        confirmingSignOut = true
+                        removalTarget = connection
                     }
                 }
             } else {
@@ -513,35 +521,40 @@ struct ConnectionSecurityView: View {
         }
         .navigationTitle("Connection & Security")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Edit address", isPresented: $editingAddress) {
+        .alert("Edit address", isPresented: Binding(
+            get: { addressTarget != nil },
+            set: { if !$0 { addressTarget = nil } }
+        ), presenting: addressTarget) { target in
             TextField("Computer address", text: $addressText)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button("Save") {
+                guard session.connection == target, !target.isStandaloneAccount else { return }
                 if !session.updateAddress(addressText) {
                     session.actionError = AppLanguage.message("That address doesn't look right. Copy it from Phone settings and try again.")
                 }
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
+        } message: { _ in
             Text("Use the address shown in Phone settings on your computer. Your pairing is kept.")
         }
         .confirmationDialog(
             "Remove this connection?",
-            isPresented: $confirmingSignOut,
-            titleVisibility: .visible
-        ) {
+            isPresented: Binding(
+                get: { removalTarget != nil },
+                set: { if !$0 { removalTarget = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: removalTarget
+        ) { target in
             Button("Remove from this device", role: .destructive) {
+                guard session.connection == target else { return }
                 session.signOut()
                 dismiss()
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            if session.connection?.pairedWithServer == true {
-                Text("This removes the saved connection from this device. StartupBot will try to end the server session.")
-            } else {
-                Text("This removes the connection from this device only. It does not revoke this device on your Mac. To remove Mac-side access, open StartupBot → Settings → Phone and remove it there.")
-            }
+        } message: { target in
+            Text(target.removalNotice)
         }
     }
 

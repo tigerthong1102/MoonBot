@@ -520,7 +520,7 @@ public struct CompanionClient: Sendable {
     private func send<T: Decodable>(_ request: URLRequest, as type: T.Type, mobileAuth: MobileAuthStep? = nil) async throws -> T {
         let (data, response) = try await perform(request)
         if let mobileAuth, let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            throw mobileAuth.error(status: http.statusCode, data: data)
+            throw mobileAuth.error(status: http.statusCode)
         }
         try Self.check(response, data)
         do {

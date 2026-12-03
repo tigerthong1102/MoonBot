@@ -42,7 +42,9 @@ class PairingClientTest {
                 MobileAuthFailure.RATE_LIMITED),
             Triple(503, """{"error":{"code":"account_unavailable"}}""",
                 MobileAuthFailure.UNAVAILABLE),
-            Triple(401, "unparseable private fixture", MobileAuthFailure.SIGN_IN_FAILED),
+            Triple(401, """{"error":"Hãy đăng nhập để tiếp tục."}""", MobileAuthFailure.UNVERIFIED_CODE),
+            Triple(401, "unparseable private fixture", MobileAuthFailure.UNVERIFIED_CODE),
+            Triple(403, "unparseable private fixture", MobileAuthFailure.SIGN_IN_FAILED),
         )
         for ((status, body, expected) in failures) {
             val stub = PairingStub { StubAction.reply(status, body) }
@@ -53,7 +55,7 @@ class PairingClientTest {
             assertEquals(expected, error.reason)
             assertEquals(status, error.code)
         }
-        val stub = PairingStub { StubAction.reply(401, """{"error":{"code":"signed_out"}}""") }
+        val stub = PairingStub { StubAction.reply(401, """{"error":"Hãy đăng nhập để tiếp tục."}""") }
         val error = assertFailsWith<MobileAuthError> {
             CompanionClient(connection, null, stub.client).requestMobileCode("user@example.invalid")
         }

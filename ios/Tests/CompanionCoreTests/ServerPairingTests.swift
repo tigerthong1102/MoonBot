@@ -80,7 +80,9 @@ final class ServerPairingTests: XCTestCase {
              MobileAuthFailure.unverifiedCode),
             (429, #"{"error":{"code":"account_rate_limit"}}"#, MobileAuthFailure.rateLimited),
             (503, #"{"error":{"code":"account_unavailable"}}"#, MobileAuthFailure.unavailable),
-            (401, "unparseable private fixture", MobileAuthFailure.signInFailed)
+            (401, #"{"error":"Hãy đăng nhập để tiếp tục."}"#, MobileAuthFailure.unverifiedCode),
+            (401, "unparseable private fixture", MobileAuthFailure.unverifiedCode),
+            (403, "unparseable private fixture", MobileAuthFailure.signInFailed)
         ]
         for (status, body, expected) in failures {
             ServerRequestStub.reset { _ in (status, Data(body.utf8)) }
@@ -92,7 +94,7 @@ final class ServerPairingTests: XCTestCase {
                 XCTAssertEqual(error.reason, expected)
             }
         }
-        ServerRequestStub.reset { _ in (401, Data(#"{"error":{"code":"signed_out"}}"#.utf8)) }
+        ServerRequestStub.reset { _ in (401, Data(#"{"error":"Hãy đăng nhập để tiếp tục."}"#.utf8)) }
         do {
             _ = try await client.requestMobileCode(email: "user@example.invalid")
             XCTFail("Expected code request to fail")

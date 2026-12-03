@@ -847,7 +847,7 @@ class CompanionClient(
         mobileAuth: MobileAuthStep? = null,
     ): T {
         val raw = perform(request, requestClient)
-        if (mobileAuth != null && raw.code !in 200..299) throw mobileAuth.error(raw.code, raw.data)
+        if (mobileAuth != null && raw.code !in 200..299) throw mobileAuth.error(raw.code)
         check(raw)
         return try {
             CompanionJson.decodeFromString(raw.data.toString(Charsets.UTF_8))

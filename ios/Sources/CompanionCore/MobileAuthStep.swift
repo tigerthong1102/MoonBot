@@ -18,22 +18,16 @@ public enum MobileAuthFailure: String, Sendable {
 enum MobileAuthStep {
     case requestCode, verifyCode
 
-    private struct Envelope: Decodable {
-        struct Detail: Decodable { let code: String }
-        let error: Detail
-    }
-
-    func error(status: Int, data: Data) -> MobileAuthError {
-        let code = try? JSONDecoder().decode(Envelope.self, from: data).error.code
+    func error(status: Int) -> MobileAuthError {
         let reason: MobileAuthFailure
-        switch (self, status, code) {
-        case (_, 429, _):
+        switch (self, status) {
+        case (_, 429):
             reason = .rateLimited
-        case (_, 500...599, _):
+        case (_, 500...599):
             reason = .unavailable
-        case (.verifyCode, 401, "signed_out"):
+        case (.verifyCode, 401):
             reason = .unverifiedCode
-        case (.requestCode, _, _):
+        case (.requestCode, _):
             reason = .sendUnconfirmed
         default:
             reason = .signInFailed

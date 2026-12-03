@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { twinLearningText, twinLearningView, type TwinLearningRow } from "./ai-twin-learning.ts";
+import { twinLearningText, twinLearningView, twinSourceRows, type TwinLearningRow } from "./ai-twin-learning.ts";
+import { twinSourceIndex } from "./ai-twin-lesson-sources.ts";
 
 const sample = (message: string, text: string, ts: number, thread = "private"): TwinLearningRow => ({ thread, message, text, ts });
 
@@ -88,6 +89,13 @@ it("counts short replies and overlong equivalent questions as conflict evidence"
     sample("b", `Q: ${longQuestion}?\nA: Other answer.`, 2)]);
   expect(longView.examples).toEqual([]);
   expect(longView.conflictingQuestions).toHaveLength(1);
+});
+
+it("keeps existing source digests stable when short replies are read as conflict evidence", () => {
+  const parent = { ...sample("parent", "Monday?", 1), replyToId: "earlier" };
+  const reply = { ...sample("reply", "The date is Friday afternoon.", 2), replyToId: "parent" };
+  const previous = twinSourceIndex([reply])("private", "reply");
+  expect(twinSourceIndex(twinSourceRows([parent, reply]))("private", "reply")).toEqual(previous);
 });
 
 it("filters automated messages, provider text, attachments and recognized secrets before extraction", () => {

@@ -1,7 +1,7 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinLearningText, twinLearningView, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinLearningText, twinLearningView, twinSourceRows, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import type { ChannelQueueItem, QueuedTwinReply } from "../channel-queue.ts";
@@ -56,7 +56,7 @@ export function createAiTwinHost(deps: {
     for (let index = lines.length - 1; index >= 0; index--) {
       const line = lines[index]!;
       if (!deps.ownerLine(line.sender?.id)) continue;
-      const text = twinLearningText(line, line.replyToId ? byId.get(line.replyToId) : undefined, true);
+      const text = twinLearningText(line, line.replyToId ? byId.get(line.replyToId) : undefined, Boolean(line.replyToId));
       if (!text || (recent && text.length < 12)) continue;
       rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId });
       if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
@@ -76,7 +76,7 @@ export function createAiTwinHost(deps: {
   }
 
   function sourceIndex(auth: RequestAuth, threads: readonly string[]) {
-    return twinSourceIndex(learnedRows(auth, threads));
+    return twinSourceIndex(twinSourceRows(learnedRows(auth, threads)));
   }
 
   function storeFor(auth: RequestAuth) {
@@ -94,7 +94,7 @@ export function createAiTwinHost(deps: {
       if (!watched.has(change.threadId + ":" + change.message.id)) return;
     } else if (change.type !== "thread.reset") return;
     privateStore.discardConversation(change.threadId, () => {
-      const index = twinSourceIndex(threadRows(change.threadId));
+      const index = twinSourceIndex(twinSourceRows(threadRows(change.threadId)));
       return message => index(change.threadId, message)?.digest;
     });
   });
@@ -108,7 +108,7 @@ export function createAiTwinHost(deps: {
       .map((group) => ({ id: group.id, label: group.name }));
     const rows = learnedRows(auth, sources);
     const view = twinLearningView(conversations, rooms, rows, target);
-    const index = twinSourceIndex(rows);
+    const index = twinSourceIndex(twinSourceRows(rows));
     return { ...view, examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
   }
 

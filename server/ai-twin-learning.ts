@@ -8,6 +8,8 @@ import type { Message } from "./store.ts";
 
 export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string };
 
+export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(row => row.text.length >= 12);
+
 export function twinLearningText(line: Message, parent?: Message, allowShort = false): string | undefined {
   if (line.replyToId && (!parent || routedWorkMarker(parent))) return;
   if (line.role !== "user" || line.kind !== "text" || line.automated || line.relayed || line.via
@@ -50,7 +52,7 @@ export function twinLearningView(
 ): AiTwinLearningView {
   const ordered = rows.sort(newestFirst);
   const recent = ordered.filter(row => row.text.length >= 12).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
-  const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
+  const byMessage = new Map(twinSourceRows(ordered).map((row) => [row.thread + ":" + row.message, row]));
   const examples: AiTwinLearningExample[] = [];
   const paired = new Set<string>();
   const suggestedText = new Set<string>();

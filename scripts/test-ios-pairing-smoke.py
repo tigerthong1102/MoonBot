@@ -61,6 +61,9 @@ class PairingSmoke(unittest.TestCase):
     def test_invalid_create_result_never_targets_an_existing_device(self):
         self.assertEqual([c[0] for c in self.exercise(1, created="booted")], ["list", "create"])
 
+    def test_failed_create_never_guesses_which_device_to_delete(self):
+        self.assertEqual([c[0] for c in self.exercise(124, create=124)], ["list", "create"])
+
     def test_cleanup_failure_is_visible_after_success(self):
         self.assertEqual(self.exercise(1, delete=1)[-1], ["delete", DEVICE])
 

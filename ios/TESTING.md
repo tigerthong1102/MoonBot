@@ -156,6 +156,21 @@ generated project lists source files explicitly, so a new one is missing from
 the target until you regenerate, and the build fails with `Cannot find 'X' in
 scope` — which looks like a code error and is not one.
 
+### Pairing-only CI smoke
+
+After generating the Xcode project, run `bash scripts/ios-pairing-smoke.sh`
+from the repository root on a disposable QA host. Use synthetic data only.
+On failure the job prints the app container path if available and up to 50
+recent simulator log lines filtered by process and bundle ID. This filter
+does not redact secrets or personal information. Review output before sharing.
+
+The script waits for a new simulator to finish booting before XCTest starts.
+A launch timeout alone does not establish why the app failed to open.
+The exit handler targets only the UUID returned by successful creation.
+A create timeout, forced termination or failed cleanup can leave a simulator
+behind. If manual cleanup is needed, verify ownership and the exact UUID
+first. Simulator names can repeat.
+
 ### If the app is letterboxed inside black bars
 
 Everything drawn oversized, content floating in the middle of the screen, black

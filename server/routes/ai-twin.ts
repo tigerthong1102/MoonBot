@@ -142,10 +142,11 @@ export function createAiTwinRoutes(deps: {
           const { thread, message } = next.data.example;
           source = deps.source(auth, thread, message);
           const current = store.get();
-          if (!current.twin || current.twin.paused || !current.controls?.sourceIds.includes(thread) || !source || source.digest !== next.data.example.digest ||
-              !deps.learning(auth, current.controls.sourceIds, { thread, message }).examples.some((example) => example.thread === thread && example.message === message)) {
+          if (!current.twin || current.twin.paused || !current.controls?.sourceIds.includes(thread) || !source || source.digest !== next.data.example.digest) {
             throw new TwinConflict();
           }
+          if (!deps.learning(auth, current.controls.sourceIds, { thread, message }).examples.some((example) => example.thread === thread && example.message === message))
+            return json(res, 409, { error: "twin_source_review_needed" });
         }
         const view = "saveAsLesson" in next.data ? store.saveLesson(next.data, source) : store.forgetLesson(next.data);
         drafts.cancel();

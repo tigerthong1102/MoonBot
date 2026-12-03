@@ -27,7 +27,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<LessonForm | null>(null);
-  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | null>(null);
+  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "sourceReview" | null>(null);
   const [pending, setPending] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -74,8 +74,8 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
       changed(result);
     } catch (problem) {
       const code = problem instanceof ApiError ? problem.body?.error : undefined;
-      if (code === "twin_changed") {
-        setError("changed");
+      if (code === "twin_changed" || code === "twin_source_review_needed") {
+        setError(code === "twin_changed" ? "changed" : "sourceReview");
         setForm(null);
         setConfirmation(null);
         setSelecting(false);
@@ -178,7 +178,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
         )}
         {pending && <p role="status" className="text-[12px] text-ink-secondary">{t("settings.aiTwin.saving")}</p>}
         {error && <p role="alert" className="text-[12px] text-danger">{t(
-          error === "duplicate" ? "settings.aiTwin.lessonDuplicate" :
+          error === "sourceReview" ? "settings.aiTwin.sourceReviewNeeded" : error === "duplicate" ? "settings.aiTwin.lessonDuplicate" :
             error === "full" ? "settings.aiTwin.lessonFull" :
               error === "changed" ? "settings.aiTwin.conflict" : "settings.aiTwin.saveError",
         )}</p>}

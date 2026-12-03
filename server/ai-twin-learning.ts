@@ -8,16 +8,16 @@ import type { Message } from "./store.ts";
 
 export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string };
 
-export function twinLearningText(line: Message, parent?: Message): string | undefined {
+export function twinLearningText(line: Message, parent?: Message, allowShort = false): string | undefined {
   if (line.replyToId && (!parent || routedWorkMarker(parent))) return;
   if (line.role !== "user" || line.kind !== "text" || line.automated || line.relayed || line.via
       || routedWorkMarker(line) || line.fromApp || line.aside || line.peerAsk || line.automation || line.dataContext || line.attachments?.length || line.pointed?.length) return;
-  return twinLearningSample(line.text);
+  return twinLearningSample(line.text, allowShort);
 }
 
-export function twinLearningSample(value?: string): string | undefined {
+export function twinLearningSample(value?: string, allowShort = false): string | undefined {
   const text = value?.trim();
-  if (!text || text.length < 12 || text.length > 2_000 || redactSecretsInText(text) !== text) return;
+  if (!text || (!allowShort && text.length < 12) || text.length > 2_000 || redactSecretsInText(text) !== text) return;
   if (/(?:https?:\/\/|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:\d[\s().+-]*){7,})/i.test(text)) return;
   return text;
 }
@@ -40,7 +40,7 @@ function newestFirst(a: TwinLearningRow, b: TwinLearningRow): number {
 }
 
 export function recentTwinStyle(rows: TwinLearningRow[]): AiTwinLearnedStyle | undefined {
-  return twinLearnedStyle(rows.sort(newestFirst).slice(0, TWIN_STYLE_SAMPLE_LIMIT));
+  return twinLearnedStyle(rows.filter(row => row.text.length >= 12).sort(newestFirst).slice(0, TWIN_STYLE_SAMPLE_LIMIT));
 }
 
 export function twinLearningView(
@@ -49,7 +49,7 @@ export function twinLearningView(
   target?: { thread: string; message: string },
 ): AiTwinLearningView {
   const ordered = rows.sort(newestFirst);
-  const recent = ordered.slice(0, TWIN_STYLE_SAMPLE_LIMIT);
+  const recent = ordered.filter(row => row.text.length >= 12).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
   const examples: AiTwinLearningExample[] = [];
   const paired = new Set<string>();
@@ -60,13 +60,14 @@ export function twinLearningView(
     const answered = replyToId && byMessage.get(thread + ":" + replyToId)?.text;
     const question = pair?.[1]?.trim() ?? (answered && !/[\r\n]/.test(answered) && /[?？]$/u.test(answered) ? answered : undefined);
     const answer = pair?.[2]?.trim() ?? (/[?？]$/u.test(text) ? "" : text);
-    if (!question || question.length > AI_TWIN_LESSON_QUESTION_MAX || !answer) continue;
+    if (!question || !answer) continue;
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
     if (!key) continue;
     const normalizedAnswer = answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim();
     const previous = candidates.get(key);
-    const candidate = answer.length <= AI_TWIN_LESSON_ANSWER_MAX ? { thread, message, question, text: answer } : undefined;
+    const candidate = question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
+      ? { thread, message, question, text: answer } : undefined;
     const isTarget = target && thread === target.thread && message === target.message;
     if (previous) {
       previous.conflict ||= previous.answer !== normalizedAnswer;
@@ -83,7 +84,7 @@ export function twinLearningView(
   for (const { thread, message, text } of target ? ordered : recent) {
     if (examples.length === (target ? 1 : 12)) break;
     if (target && (thread !== target.thread || message !== target.message)) continue;
-    if (!/[?？]$/u.test(text) && text.length <= AI_TWIN_LESSON_ANSWER_MAX && !paired.has(thread + ":" + message)) {
+    if (text.length >= 12 && !/[?？]$/u.test(text) && text.length <= AI_TWIN_LESSON_ANSWER_MAX && !paired.has(thread + ":" + message)) {
       const key = text.normalize("NFC").trim();
       if (suggestedText.has(key)) continue;
       suggestedText.add(key);

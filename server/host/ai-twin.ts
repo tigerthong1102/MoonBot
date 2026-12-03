@@ -56,8 +56,8 @@ export function createAiTwinHost(deps: {
     for (let index = lines.length - 1; index >= 0; index--) {
       const line = lines[index]!;
       if (!deps.ownerLine(line.sender?.id)) continue;
-      const text = twinLearningText(line, line.replyToId ? byId.get(line.replyToId) : undefined);
-      if (!text) continue;
+      const text = twinLearningText(line, line.replyToId ? byId.get(line.replyToId) : undefined, true);
+      if (!text || (recent && text.length < 12)) continue;
       rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId });
       if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
     }

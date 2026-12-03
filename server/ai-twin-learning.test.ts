@@ -76,6 +76,20 @@ it("keeps an older reviewed source when a newer source agrees, including at the 
   expect(twinLearningView([], [], rows).conflictingQuestions).toBeUndefined();
 });
 
+it("counts short replies and overlong equivalent questions as conflict evidence", () => {
+  const question = sample("q", "When is the invoice due?", 1);
+  const old = { ...sample("old", "It is on Friday.", 2), replyToId: "q" };
+  const correction = { ...sample("new", "Monday.", 3), replyToId: "q" };
+  const view = twinLearningView([], [], [question, old, correction]);
+  expect(view.conflictingQuestions).toEqual([question.text]);
+  expect(view.examples.some(entry => entry.message === "old" || entry.message === "new")).toBe(false);
+  const longQuestion = "A".repeat(250);
+  const longView = twinLearningView([], [], [sample("a", `Q: ${longQuestion}\nA: First answer.`, 1),
+    sample("b", `Q: ${longQuestion}?\nA: Other answer.`, 2)]);
+  expect(longView.examples).toEqual([]);
+  expect(longView.conflictingQuestions).toHaveLength(1);
+});
+
 it("filters automated messages, provider text, attachments and recognized secrets before extraction", () => {
   const message = { id: "m", at: 0, role: "user", kind: "text", text: "Use this approved synthetic answer." } as const;
   expect(twinLearningText(message)).toBe(message.text);
@@ -91,4 +105,6 @@ it("filters automated messages, provider text, attachments and recognized secret
   expect(twinLearningText({ ...message, workBotRouting: { state: "held_for_review" } })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Contact fixture@example.test to see the memo." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Please call 090 000 0000 to continue." })).toBeUndefined();
+  expect(twinLearningText({ ...message, text: "Monday." })).toBeUndefined();
+  expect(twinLearningText({ ...message, text: "Monday." }, undefined, true)).toBe("Monday.");
 });

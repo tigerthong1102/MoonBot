@@ -380,6 +380,7 @@ it("learns writing habits only from selected private chat rows and revokes by re
     await expect.poll(async () => (await learning()).conflictingQuestions, { timeout: 20_000 }).toContain(faq.question);
     const staleSuggestion = await request(AI_TWIN_LESSONS_PATH, "POST", { ...version, revision: learned.twin!.revision, ...lessonFromExample });
     expect(staleSuggestion.status).toBe(409);
+    expect(await staleSuggestion.json()).toEqual({ error: "twin_source_review_needed" });
     const removeSecond = await request(AI_TWIN_LEARNING_PATH, "PATCH", { ...version, revision: learned.twin!.revision, thread: excluded.threadId, enabled: false });
     expect(removeSecond.status).toBe(200);
     learned = await removeSecond.json() as AiTwinView;

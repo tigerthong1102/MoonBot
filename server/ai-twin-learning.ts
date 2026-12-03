@@ -82,13 +82,13 @@ export function hasInlineTwinAnswer(text: string): boolean {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const marker = /(?:^|[^\S\n]|(?<=[?？]))(?:(Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]|(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]|(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，])/giu;
-    let cursor = -1, last = "";
+    let cursor = 0, last = "", question = false, answer = false;
     for (const match of line.matchAll(marker)) {
-      if (match[1]) { cursor = match.index + match[0].length; last = ""; }
-      else if (cursor >= 0) {
-        for (; cursor < match.index; cursor++) if (!/\s/u.test(line[cursor]!)) last = line[cursor]!;
-        if (last) return true;
-      }
+      for (; cursor < match.index; cursor++) if (!/\s/u.test(line[cursor]!)) last = line[cursor]!;
+      if (match[1]) { question = true; answer = false; last = ""; cursor = match.index + match[0].length; }
+      else if ((question || answer) && !last) continue;
+      else if ((question || answer) && last || (!question && !answer && (last === "?" || last === "？"))) return true;
+      else { answer = true; last = ""; cursor = match.index + match[0].length; }
     }
   }
   return false;

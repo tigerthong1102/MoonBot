@@ -47,6 +47,21 @@ it("pauses an inline answer followed by a competing answer line", () => {
   expect(view.examples).toEqual([]);
 });
 
+it.each([
+  "When is payment due? A: Monday.",
+  "Q: When is payment due?\u2028A: Friday. Correction: Monday.",
+])("pauses additional conflicting inline evidence: %s", text => {
+  const view = twinLearningView([], [], [sample("old", "Q: When is payment due?\nA: Friday.", 1), sample("new", text, 2)]);
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
+});
+
+it("does not treat a leading correction word in an answer as another answer", () => {
+  const view = twinLearningView([], [], [sample("answer", "Q: When is payment due?\nA: Actually, Monday.", 1)]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples).toHaveLength(1);
+});
+
 it.each(["Q: When is payment due?\u2028A: Monday.", "Q: When is payment due?\u2029A: Monday."])("withholds contradictions in alternate FAQ formatting: %s", (text) => {
   const view = twinLearningView([], [], [sample("old", "Q: When is payment due?\nA: Friday.", 1), sample("new", text, 2)]);
   expect(view.conflictingQuestions).toContain("When is payment due?");

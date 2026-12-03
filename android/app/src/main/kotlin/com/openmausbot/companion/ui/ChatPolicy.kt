@@ -119,7 +119,7 @@ object SearchPolicy {
         if (query.isEmpty()) summaries else summaries.filter { matches(it, query) }
 }
 
-enum class ChatActionId { PHOTOS, FILES, EXCERPTS, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT }
+enum class ChatActionId { PHOTOS, FILES, PDF, EXCERPTS, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT }
 
 data class ChatAction(
     val id: ChatActionId,
@@ -153,6 +153,8 @@ object ChatActions {
             subtitle = if (desktopControls) R.string.chat_add_a_document_from_files else R.string.mobile_import_text_description,
             enabled = if (desktopControls) canAddAttachment else canImportText,
         )
+        if (!desktopControls && android.os.Build.VERSION.SDK_INT >= 35)
+            out += ChatAction(ChatActionId.PDF, R.string.pdf_preview, R.string.pdf_description, enabled = canImportText)
         if (supportsExcerpts && !desktopControls && bot != null) out += ChatAction(ChatActionId.EXCERPTS, R.string.excerpts, R.string.excerpt_choose)
         if (bot != null) {
             out += ChatAction(

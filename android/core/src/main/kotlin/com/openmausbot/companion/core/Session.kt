@@ -463,9 +463,14 @@ class Session(
 
     private suspend fun mobileSessionLocked(saved: Connection): MobileSession? {
         if (!saved.isMobileAccount) return null
-        return capturedMobileSession(saved.id) ?: when (val stored = tokenStore.read(saved.id)) {
-            is TokenStore.ReadResult.Found -> MobileSession(saved, stored.token)
-            TokenStore.ReadResult.Missing -> MobileSession(saved, null)
+        return MobileSession(saved, savedBearerLocked(saved.id))
+    }
+
+    private suspend fun savedBearerLocked(id: String): String? {
+        if (_connection.value?.id == id) token?.let { return it }
+        return when (val stored = tokenStore.read(id)) {
+            is TokenStore.ReadResult.Found -> stored.token
+            TokenStore.ReadResult.Missing -> null
             is TokenStore.ReadResult.Unavailable -> throw java.io.IOException(stored.message)
         }
     }
@@ -500,12 +505,13 @@ class Session(
                 }
                 val wasActive = registry.activeConnectionId == saved.id
                 val updated = registry.remove(saved.id)
+                val removedBearer = if (target != null) target.bearer else savedBearerLocked(saved.id)
                 tokenStore.remove(saved.id)
                 try {
                     connectionStore.saveRegistry(updated)
                 } catch (error: Exception) {
                     // The registry still owns this credential if its write failed.
-                    target?.bearer?.let { tokenStore.save(saved.id, it) }
+                    removedBearer?.let { tokenStore.save(saved.id, it) }
                     throw error
                 }
                 registry = updated

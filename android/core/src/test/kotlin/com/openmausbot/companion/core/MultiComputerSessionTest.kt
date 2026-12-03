@@ -591,6 +591,41 @@ class MultiComputerSessionTest {
     }
 
     @Test
+    fun desktopRemovalAfterRegistryFailureCanBeRetriedAfterRestartWithoutRemoteLogout() = runTest {
+        val tokens = Tokens(mapOf(air.id to "desktop-original"))
+        val persistent = RegistryStore(ConnectionRegistry(listOf(air), air.id))
+        var saveFails = true
+        val store = object : ConnectionStore by persistent {
+            override suspend fun saveRegistry(registry: ConnectionRegistry) {
+                if (saveFails) {
+                    assertNull(tokens.tokens[air.id])
+                    throw java.io.IOException("registry unavailable")
+                }
+                persistent.saveRegistry(registry)
+            }
+        }
+        val network = OkHttpClient.Builder().addInterceptor { error("unexpected desktop logout request") }.build()
+        fun restoredSession() = Session(backgroundScope, store, tokens, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = network, eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+
+        val first = restoredSession()
+        first.awaitRestored()
+        first.signOutAndAwait()
+        assertEquals(Session.LogoutNotice.LOCAL_REMOVAL_FAILED, first.logoutNotice.value)
+        assertEquals("desktop-original", tokens.tokens[air.id])
+        assertEquals(air.id, persistent.registry.activeConnectionId)
+
+        saveFails = false
+        val restarted = restoredSession()
+        restarted.awaitRestored()
+        assertEquals(air.id, restarted.connection.value?.id)
+        restarted.signOutAndAwait()
+        assertNull(restarted.logoutNotice.value)
+        assertNull(tokens.tokens[air.id])
+        assertTrue(persistent.registry.connections.isEmpty())
+    }
+
+    @Test
     fun failureToClearOnboardingMarkerDoesNotKeepTheRemovedSessionActive() = runTest {
         val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
             id = "last", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",

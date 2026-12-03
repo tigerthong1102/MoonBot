@@ -15,15 +15,22 @@ describe("Zalo ClawBot qualification session", () => {
     expect(request).toHaveBeenCalledTimes(3);
   });
 
-  it("fails closed for untrusted QR hosts and incomplete identity", async () => {
+  it("fails closed for untrusted QR hosts and missing bot credentials", async () => {
     const request = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ loginUrl: "https://example.invalid/qr", zbsk: "fake-session" }))
-      .mockResolvedValueOnce(Response.json({ result: { isLogin: true, botToken: "123:fake-token", botId: "123" } }));
+      .mockResolvedValueOnce(Response.json({ result: { isLogin: true, botId: "123" } }));
     const client = clawbotQualification(request, () => 1000), signal = new AbortController().signal;
     await expect(client.begin(signal)).rejects.toThrow("protocol");
     await expect(client.check("fake-session", 2000, signal)).rejects.toThrow("protocol");
     expect(await client.check("fake-session", 1000, signal)).toEqual({ state: "expired" });
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("treats a token-only login as an unverified candidate", async () => {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ ok: true, error_code: 0,
+      result: { isLogin: true, botToken: "123:fake-token" } }));
+    const candidate = await clawbotQualification(request, () => 1000).check("fake-session", 2000, new AbortController().signal);
+    expect(candidate).toEqual({ state: "candidate", botToken: "123:fake-token" });
   });
 
   it("does not expose provider error contents or follow redirects", async () => {

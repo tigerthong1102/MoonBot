@@ -72,8 +72,10 @@ export function clawbotQualification(request: typeof fetch, now = Date.now) {
       const result = z.object({ isLogin: z.boolean(), botToken: botToken.optional(), botId: identifier.optional(), ownerId: identifier.optional() }).safeParse(reply.result);
       if (!result.success) throw new Error("protocol");
       if (!result.data.isLogin) return { state: "pending" } as const;
-      if (!result.data.botToken || !result.data.botId || !result.data.ownerId) throw new Error("protocol");
-      return { state: "candidate", botToken: result.data.botToken, botId: result.data.botId, ownerId: result.data.ownerId } as const;
+      if (!result.data.botToken) throw new Error("protocol");
+      return { state: "candidate", botToken: result.data.botToken,
+        ...(result.data.botId ? { botId: result.data.botId } : {}),
+        ...(result.data.ownerId ? { ownerId: result.data.ownerId } : {}) } as const;
     },
   };
 }

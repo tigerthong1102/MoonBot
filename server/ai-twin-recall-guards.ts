@@ -8,9 +8,10 @@ function explicitNegation(text: string): string {
   const normalized = text.normalize("NFC").toLowerCase().replaceAll("’", "'");
   const englishNo = normalized.replace(/\bno\.?(?=\s*\d)/gu, "number").replace(/\b(?:at|for) no (?:charge|cost|fee)\b/gu, "").replace(/\bno-(?:charge|cost|fee)\b/gu, "free").replace(/\bno longer\b/gu, "");
   const english = normalized.match(/\b(?:no longer|not|never|cannot|can't|won't|don't|doesn't|isn't|aren't|wasn't|weren't|shouldn't|wouldn't|couldn't|mustn't|hasn't|haven't|hadn't|didn't)\b/gu)?.length ?? 0;
-  const noNouns = /\b(?:is|are|was|were|do|does|did|can|could|would|should|there|have|has|had|will)\b/u.test(englishNo)
-    ? (englishNo.match(/\bno\s+\p{L}+/gu) ?? []).join("|")
-    : (englishNo.match(/\bno\s+(?:refunds?|returns?|payments?|deliver(?:y|ies)|discounts?|credits?|guarantees?)\b/gu) ?? []).join("|");
+  const noNouns = (/\b(?:is|are|was|were|do|does|did|can|could|would|should|there|have|has|had|will)\b/u.test(englishNo)
+    ? (englishNo.match(/\bno\s+\p{L}+/gu) ?? [])
+    : (englishNo.match(/\bno\s+(?:refunds?|returns?|payments?|deliver(?:y|ies)|discounts?|credits?|guarantees?)\b/gu) ?? []))
+    .map(value => value.replace(/\b(refund|return|payment|discount|credit|guarantee)s$/u, "$1").replace(/\bdeliveries$/u, "delivery")).join("|");
   const vietnamese = normalized.match(/(?:^|[^\p{L}\p{N}])(?:không|chẳng)\s+(?!(?:(?:ạ|vậy|nhỉ|nhé|nha|anh|chị|em|bạn|shop|ad|admin|mình|ơi)\s*)+[?.!？。！]*\s*$)(?=\p{L})/gu)?.length ?? 0;
   const portuguese = normalized.match(/(?:^|[^\p{L}\p{N}])(?:não|nunca|jamais)(?![\p{L}\p{N}])/gu)?.length ?? 0;
   return `${english}:${noNouns}:${vietnamese}:${portuguese}`;

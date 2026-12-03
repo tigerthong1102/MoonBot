@@ -5,8 +5,14 @@ import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { AI_TWIN_PRIVATE_DIR, createAiTwinStore, saveTwinLessonInput } from "./ai-twin.ts";
 import { persistedTwinLesson } from "./ai-twin-lessons.ts";
+import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
 
 const writes = vi.hoisted(() => ({ fail: false }));
+
+it("accepts equivalent singular and plural negative policy questions", () => {
+  expect(twinQuestionsCompatible("Is there no refund?", "Are there no refunds?")).toBe(true);
+  expect(twinQuestionsCompatible("Is there no delivery on Sunday?", "Are there no deliveries on Sunday?")).toBe(true);
+});
 vi.mock("./atomic.ts", async (load) => {
   const original = await load<typeof import("./atomic.ts")>();
   return { ...original, writeFileAtomic: (...args: Parameters<typeof original.writeFileAtomic>) => {

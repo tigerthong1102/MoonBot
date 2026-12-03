@@ -2191,6 +2191,7 @@
   "settings.aiTwin.incompleteSources": "Suggestions are paused because these sources contain sensitive, ambiguous or unusually large material that could not be checked completely. Review or remove the sources before teaching:",
   "settings.aiTwin.loadingSources": "Refreshing learning suggestions…",
   "settings.aiTwin.sourceReviewNeeded": "The source suggestion is no longer available or has conflicting answers. Review the source conversations before teaching it.",
+  "settings.aiTwin.recheckAndSave": "Check source and save",
   "settings.aiTwin.lessonQuestion": "Question to remember",
   "settings.aiTwin.lessonAnswer": "Approved answer",
   "settings.aiTwin.addLesson": "Teach a lesson",

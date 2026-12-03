@@ -104,3 +104,20 @@ it("keeps edited text after a conflict and requires renewed review", async () =>
   await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: null, allowedSources: [] })));
   expect(host.querySelector("textarea")).toBeNull();
 });
+
+it("rechecks the original source when a reviewed draft is no longer in the suggestion list", async () => {
+  const host = document.createElement("div"); document.body.append(host);
+  const root = createRoot(host); roots.push(root);
+  const example = { thread: "one", message: "first", question: "Question?", text: "Original answer.", digest: "a".repeat(64) };
+  const props = { twin, lessons: [], changed: vi.fn(), refresh: vi.fn(), refreshLearning: vi.fn(), allowedSources: ["one"] };
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example })));
+  const answer = host.querySelector("textarea")!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(answer, "My edited answer."); answer.dispatchEvent(new Event("input", { bubbles: true })); });
+  vi.mocked(api).mockRejectedValueOnce(new ApiError("twin_source_review_needed", 409, { error: "twin_source_review_needed" }));
+  await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  vi.mocked(api).mockRejectedValueOnce(new ApiError("twin_source_review_needed", 409, { error: "twin_source_review_needed" }));
+  await act(async () => button(host, "Check source and save").click());
+  expect(host.querySelector("textarea")?.value).toBe("My edited answer.");
+  const body = JSON.parse(String(vi.mocked(api).mock.calls[1]![1]?.body));
+  expect(body).toMatchObject({ answer: "My edited answer.", example: { thread: "one", message: "first", digest: "a".repeat(64) } });
+});

@@ -95,7 +95,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
       if (code === "twin_changed" || code === "twin_source_review_needed" || code === "twin_source_unavailable" || code === "twin_source_incomplete") {
         setError((code === "twin_source_unavailable" || code === "twin_source_incomplete") && onSourceUnavailable ? null : code === "twin_changed" ? "changed" : "sourceReview");
         if (code === "twin_source_unavailable" || code === "twin_source_incomplete") onSourceUnavailable?.();
-        setForm(current => code === "twin_source_review_needed" && current?.example ? { ...current, example: undefined, requiresReview: true } : null);
+        setForm(current => code === "twin_source_review_needed" && current && (current.example || current.requiresReview) ? { ...current, example: undefined, requiresReview: true } : null);
         setConfirmation(null);
         setSelecting(false);
         setSelected([]);
@@ -119,6 +119,12 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
       const { sourceThread: _sourceThread, sourceMessage: _sourceMessage, sourceDigest: _sourceDigest, requiresReview: _requiresReview, ...payload } = form;
       void write("POST", { ...payload, saveAsLesson: true });
     }
+  }
+
+  function recheckAndSave() {
+    if (!form?.requiresReview || !form.sourceThread || !form.sourceMessage || !form.sourceDigest || !form.question.trim() || !form.answer.trim()) return;
+    const { sourceThread, sourceMessage, sourceDigest, requiresReview: _requiresReview, ...payload } = form;
+    void write("POST", { ...payload, example: { thread: sourceThread, message: sourceMessage, digest: sourceDigest }, saveAsLesson: true });
   }
 
   const selectedLessons = lessons.filter((lesson) => selected.includes(lesson.id));
@@ -187,6 +193,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
               <button type="submit" className="ui-button ui-button-primary" disabled={pending || form.requiresReview || !form.question.trim() || !form.answer.trim()}>
                 {t("settings.aiTwin.saveLesson")}
               </button>
+              {form.requiresReview && <button type="button" className="ui-button" disabled={pending || !form.sourceDigest || !form.question.trim() || !form.answer.trim()} onClick={recheckAndSave}>{t("settings.aiTwin.recheckAndSave")}</button>}
               <button type="button" className="ui-button" disabled={pending} onClick={() => { setForm(null); setError(null); }}>
                 {t("common.cancel")}
               </button>

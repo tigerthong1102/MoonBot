@@ -77,6 +77,11 @@ it("uses native opt-in and a per-turn confirmation without calling the broker on
   input.sendId=randomUUID();
   await req(granted,"/api/bots/"+bot.id+"/messages",input);
   let card=await getCard(granted);
+  const second=await req(granted,"/api/bots/"+bot.id+"/messages",{...input,sendId:randomUUID(),text:"Mở Excel lần nữa"});
+  expect(second.status).toBe(200);
+  const pending=(await (await req(granted,messages)).json()).messages;
+  expect(pending.some(msg=>msg.text==="Mở Excel lần nữa")).toBe(true);
+  expect(pending.at(-1).card.requestId).toBe(card.requestId);
   const respond=(token,option)=>req(token,reply,{requestId:card.requestId,message:card.options[option],behavior:"answer"});
   expect((await respond(denied,0)).status).toBe(409);
   expect((await respond(granted,1)).status).toBe(200);

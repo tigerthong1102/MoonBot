@@ -225,6 +225,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
     writeChoice(session,body,devices.map(d => ({id:d.id,label:d.name+" · "+d.code})),title,"desktopChoose");
   }
   function offerTransfer(session,body,messages,devices) {
+    if (!devices && db.prepare("SELECT 1 FROM mobile_native_choices WHERE session=? AND thread=? AND id<>? AND expires>?").get(session.hash,body.thread,body.id,Date.now())) return;
     const choices = devices ? devices.map(d=>({id:"transfer",...d})) : [{id:"transfer",label:messages.transferDraft}];
     choices.push({id:"cancel-transfer",label:messages.cancel});
     writeChoice(session,body,choices,devices ? messages.transferTarget : messages.computerNeeded,"desktopChoose");

@@ -14,7 +14,7 @@ import {
   createTwinInput, deleteTwinLessonInput, forgetTwinLessonsInput, lookupTwinLessonInput, saveTwinLessonInput, twinDelegationInput,
   twinLearningInput, twinPhoneInput, twinVersionInput, updateTwinInput, createAiTwinStore, TwinConflict, TwinLessonConflict,
 } from "../ai-twin.ts";
-import { twinLessonKeys } from "../ai-twin-lessons.ts";
+import { twinLessonKey, twinLessonKeys } from "../ai-twin-lessons.ts";
 import { createAiTwinPreview, TwinPreviewError } from "../ai-twin-preview.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createOwnerStyleRoutes, ownerStyleAllowed } from "./ai-twin-owner-style.ts";
@@ -201,10 +201,15 @@ export function createAiTwinRoutes(deps: {
         const close = () => disconnected.abort();
         res.once("close", close);
         let observed: string[] = [];
+        let observedExact: string | undefined;
         function assertCurrent() {
           if (!authorized() || deps.blocked()) throw new TwinConflict();
           const latest = store.get();
-          if (latest.twin?.revision !== revision || latest.twin.id !== id) throw new TwinConflict();
+          if (latest.twin?.revision !== revision || latest.twin.id !== id || latest.twin.paused) throw new TwinConflict();
+          if (observedExact) {
+            const matches = (latest.lessons ?? []).filter(entry => twinLessonKeys(entry).includes(twinLessonKey(question)));
+            if (matches.length !== 1 || matches[0]!.id !== observedExact) throw new TwinConflict();
+          }
           const usable = new Set(uniqueLessons(latest.lessons ?? []).map(entry => entry.id));
           if (observed.some(lessonId => !usable.has(lessonId))) throw new TwinConflict();
         }
@@ -212,7 +217,10 @@ export function createAiTwinRoutes(deps: {
           const exactMatch = useMemory ? store.lookupLesson({ id, revision, question }) : null;
           const lessons = uniqueLessons(current.lessons ?? []);
           const ambiguous = lessons.length !== (current.lessons ?? []).length;
-          if (useMemory) observed = exactMatch ? [exactMatch.id] : lessons.map(entry => entry.id);
+          if (useMemory) {
+            if (exactMatch) observedExact = exactMatch.id;
+            else observed = lessons.map(entry => entry.id);
+          }
           assertCurrent();
           const lesson = exactMatch ? (isLookup || exactMatch.allowProvider ? exactMatch : null)
             : useMemory && !ambiguous ? await drafts.recall(twin, question, lessons, key, disconnected.signal, assertCurrent) : null;

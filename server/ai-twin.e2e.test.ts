@@ -314,6 +314,12 @@ it("does not invoke semantic recall when visible lessons contain ambiguous dupli
     const aliasConflict = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền là gì?", useProvider: true, key: view.preview!.key });
     expect(aliasConflict.status).toBe(200);
     expect(await aliasConflict.json()).toEqual({ lesson: null });
+    const uniqueQuestion = "Chính sách khác?";
+    const direct = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: uniqueQuestion });
+    expect(((await direct.json()) as { lesson: { id: string } }).lesson.id).toBe(conflicting.id);
+    const withProvider = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: uniqueQuestion, useProvider: true, key: view.preview!.key });
+    expect(withProvider.status).toBe(200);
+    expect(((await withProvider.json()) as { lesson: { id: string } }).lesson.id).toBe(conflicting.id);
     expect(existsSync(log) ? readFileSync(log, "utf8") : "").not.toContain("Find a saved FAQ question");
   } finally {
     await fixture.close();

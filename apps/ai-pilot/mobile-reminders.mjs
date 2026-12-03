@@ -29,23 +29,30 @@ export function mobileReminders(ledger) {
     CREATE TABLE IF NOT EXISTS mobile_reminder_receipts(owner TEXT NOT NULL,reminder TEXT NOT NULL,
       scheduledFor INTEGER NOT NULL,recordedAt INTEGER NOT NULL, PRIMARY KEY(owner,reminder,scheduledFor),
       FOREIGN KEY(owner,reminder) REFERENCES mobile_reminders(owner,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS mobile_reminder_original_titles(
+      owner TEXT NOT NULL,reminder TEXT NOT NULL,scheduledFor INTEGER NOT NULL,title TEXT NOT NULL,
+      PRIMARY KEY(owner,reminder,scheduledFor), FOREIGN KEY(owner,reminder,scheduledFor)
+      REFERENCES mobile_reminder_receipts(owner,reminder,scheduledFor) ON DELETE CASCADE);
     CREATE INDEX IF NOT EXISTS mobile_reminder_feed ON mobile_reminder_receipts(owner,recordedAt);
   `);
   const version = owner => db.prepare("SELECT revision FROM mobile_reminder_versions WHERE owner=?").get(owner)?.revision ?? 0;
   const bump = db.prepare("INSERT INTO mobile_reminder_versions VALUES (?,1) ON CONFLICT(owner) DO UPDATE SET revision=revision+1");
   const list = db.prepare("SELECT id,title,time,timeZone,nextAt FROM mobile_reminders WHERE owner=? ORDER BY nextAt,id");
   const due = db.prepare("SELECT owner,id,time,timeZone,nextAt FROM mobile_reminders WHERE nextAt<=? ORDER BY nextAt,owner,id LIMIT 32");
+  function record(row,now) {
+    db.prepare("INSERT OR IGNORE INTO mobile_reminder_receipts VALUES (?,?,?,?)").run(row.owner,row.id,row.nextAt,now);
+    db.prepare(`DELETE FROM mobile_reminder_receipts WHERE owner=? AND reminder=? AND scheduledFor NOT IN
+      (SELECT scheduledFor FROM mobile_reminder_receipts WHERE owner=? AND reminder=? ORDER BY scheduledFor DESC LIMIT 32)`)
+      .run(row.owner,row.id,row.owner,row.id);
+  }
   function tick(now = Date.now()) {
     if (!db.prepare("SELECT 1 FROM mobile_reminders WHERE nextAt<=? LIMIT 1").get(now)) return 0;
     return ledger.tx(() => {
       const rows = due.all(now);
       for (const row of rows) {
         const next = nextDaily(row.time,row.timeZone,now);
-        db.prepare("INSERT OR IGNORE INTO mobile_reminder_receipts VALUES (?,?,?,?)").run(row.owner,row.id,row.nextAt,now);
+        record(row,now);
         db.prepare("UPDATE mobile_reminders SET nextAt=? WHERE owner=? AND id=?").run(next,row.owner,row.id);
-        db.prepare(`DELETE FROM mobile_reminder_receipts WHERE owner=? AND reminder=? AND scheduledFor NOT IN
-          (SELECT scheduledFor FROM mobile_reminder_receipts WHERE owner=? AND reminder=? ORDER BY scheduledFor DESC LIMIT 32)`)
-          .run(row.owner,row.id,row.owner,row.id);
       }
       return rows.length;
     });
@@ -53,7 +60,9 @@ export function mobileReminders(ledger) {
   function listing(owner) {
     return {revision:version(owner), reminders:list.all(owner)};
   }
-  function edit(owner, body, remove, authorize) {
+  function edit(owner, body, action, authorize) {
+    if (!["create","update","remove"].includes(action)) throw new Fault(400,"invalid_reminder");
+    const remove = action === "remove", update = action === "update";
     const {id,revision} = body;
     if (!uuid.test(id) || !Number.isSafeInteger(revision) || revision < 0) throw new Fault(400,"invalid_reminder");
     return ledger.tx(() => {
@@ -61,16 +70,31 @@ export function mobileReminders(ledger) {
       const prior = db.prepare("SELECT * FROM mobile_reminders WHERE owner=? AND id=?").get(owner,id);
       if (remove && !prior) return listing(owner);
       if (!remove && prior && prior.title === body.title && prior.time === body.time && prior.timeZone === body.timeZone) return listing(owner);
-      if (revision !== version(owner) || (!remove && prior)) throw new Fault(409,"reminders_changed");
+      if (revision !== version(owner) || (!remove && Boolean(prior) !== update)) throw new Fault(409,"reminders_changed");
       if (remove) {
         db.prepare("DELETE FROM mobile_reminders WHERE owner=? AND id=?").run(owner,id);
       } else {
         if (typeof body.title !== "string" || !body.title.trim() || body.title !== body.title.trim() ||
             Buffer.byteLength(body.title)>480 || typeof body.time !== "string" || !dailyTime.test(body.time) ||
-            typeof body.timeZone !== "string") throw new Fault(400,"invalid_reminder");
-        if (db.prepare("SELECT count(*) n FROM mobile_reminders WHERE owner=?").get(owner).n >= 24) throw new Fault(409,"reminders_full");
-        const next = nextDaily(body.time,body.timeZone,Date.now());
-        db.prepare("INSERT INTO mobile_reminders VALUES (?,?,?,?,?,?)").run(owner,id,body.title,body.time,body.timeZone,next);
+            typeof body.timeZone !== "string" || body.timeZone !== body.timeZone.trim()) throw new Fault(400,"invalid_reminder");
+        const now = Date.now();
+        if (update) {
+          const dueNow = prior.nextAt <= now;
+          const next = dueNow || prior.time !== body.time || prior.timeZone !== body.timeZone
+            ? nextDaily(body.time,body.timeZone,now) : prior.nextAt;
+          if (dueNow) record(prior,now);
+          if (prior.title !== body.title) {
+            db.prepare(`INSERT OR IGNORE INTO mobile_reminder_original_titles(owner,reminder,scheduledFor,title)
+              SELECT owner,reminder,scheduledFor,? FROM mobile_reminder_receipts WHERE owner=? AND reminder=?`)
+              .run(prior.title,owner,id);
+          }
+          db.prepare("UPDATE mobile_reminders SET title=?,time=?,timeZone=?,nextAt=? WHERE owner=? AND id=?")
+            .run(body.title,body.time,body.timeZone,next,owner,id);
+        } else {
+          if (db.prepare("SELECT count(*) n FROM mobile_reminders WHERE owner=?").get(owner).n >= 24) throw new Fault(409,"reminders_full");
+          const next = nextDaily(body.time,body.timeZone,now);
+          db.prepare("INSERT INTO mobile_reminders VALUES (?,?,?,?,?,?)").run(owner,id,body.title,body.time,body.timeZone,next);
+        }
       }
       bump.run(owner);
       return listing(owner);
@@ -79,8 +103,10 @@ export function mobileReminders(ledger) {
   function today(owner, requestedSince, now = Date.now()) {
     if (!["number","string"].includes(typeof requestedSince) || String(requestedSince).trim() === "" || !Number.isSafeInteger(Number(requestedSince))) throw new Fault(400,"invalid_window");
     const since = Math.min(now,Math.max(Number(requestedSince),now-TODAY_MAX_WINDOW_MS));
-    const receipts = db.prepare(`SELECT r.id,r.title,f.scheduledFor,f.recordedAt FROM mobile_reminder_receipts f
-      JOIN mobile_reminders r ON r.owner=f.owner AND r.id=f.reminder WHERE f.owner=? AND f.recordedAt BETWEEN ? AND ?
+    const receipts = db.prepare(`SELECT r.id,COALESCE(t.title,r.title) AS title,f.scheduledFor,f.recordedAt FROM mobile_reminder_receipts f
+      JOIN mobile_reminders r ON r.owner=f.owner AND r.id=f.reminder
+      LEFT JOIN mobile_reminder_original_titles t ON t.owner=f.owner AND t.reminder=f.reminder AND t.scheduledFor=f.scheduledFor
+      WHERE f.owner=? AND f.recordedAt BETWEEN ? AND ?
       ORDER BY f.recordedAt DESC,r.id LIMIT ?`).all(owner,since,now,TODAY_MAX_LINES);
     const turns = db.prepare(`SELECT m.id,m.thread AS threadId,g.bot AS botId,t.title,c.finishedAt AS at
       FROM mobile_chat_completions c JOIN mobile_turns m ON m.owner=c.owner AND m.id=c.id

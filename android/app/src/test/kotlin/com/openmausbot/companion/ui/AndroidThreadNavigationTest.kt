@@ -418,6 +418,36 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun `native Today retains edits across a conflict and requires fresh confirmation`() {
+        reminderListing = reminderListing.replace("\"revision\":7", "\"canEdit\":true,\"revision\":7")
+        val attempts = AtomicInteger()
+        answerAction = {
+            if (attempts.incrementAndGet() == 1) {
+                reminderListing = reminderListing.replace("Morning", "Peer").replace("\"revision\":7", "\"revision\":8")
+                MockResponse().setResponseCode(409)
+            } else json(reminderListing)
+        }
+        mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Edit Morning").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Edit Morning").performClick()
+        compose.onNodeWithText("Reminder title").performTextReplacement("My draft")
+        compose.onNodeWithText("Daily time (HH:mm)").performTextReplacement("18:45")
+        compose.onNodeWithText("Time zone (e.g. Asia/Tokyo)").performTextReplacement("Asia/Tokyo")
+        compose.onNodeWithText("Save changes").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Edit Peer").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, attempts.get())
+        compose.onNodeWithText("Edit Peer").performClick()
+        compose.onNodeWithText("My draft").assertExists()
+        compose.onNodeWithText("Save changes").performClick()
+        compose.waitUntil(10000) { attempts.get() == 2 }
+        val bodies = requests.filter { it.path == "/api/reminders/update" }.map { org.json.JSONObject(it.body.readUtf8()) }
+        assertEquals(listOf(7, 8), bodies.map { it.getInt("revision") })
+        assertTrue(bodies.all { it.getString("account") == "alice" && it.getString("id") == "fixture-id" &&
+            it.getString("title") == "My draft" && it.getString("time") == "18:45" && it.getString("timeZone") == "Asia/Tokyo" })
+    }
+
+    @Test
     fun `native Today releases a cancelled save after the client changes under the same connection ID`() {
         val replacing = CompletableDeferred<Unit>()
         val resume = CompletableDeferred<Unit>()

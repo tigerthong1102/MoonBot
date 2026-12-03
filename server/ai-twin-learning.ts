@@ -9,7 +9,6 @@ import type { Message } from "./store.ts";
 
 export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true; evidenceHash?: string };
 
-const inlinePair = /^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][ \t]*([^\r\n]+)\r?\n(?:A|Answer|Đáp|Trả lời)[ \t]*[:：][ \t]*([\s\S]+)$/iu;
 const answerHash = (answer: string) => createHash("sha256").update(answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim()).digest("hex");
 function longInline(text: string): { question: string; answer: string } | undefined {
   const start = text.trimStart(), newline = start.indexOf("\n");
@@ -81,10 +80,10 @@ export function twinLearningView(
   const suggestedText = new Set<string>();
   const candidates = new Map<string, { question: string; candidate?: AiTwinLearningExample; target?: AiTwinLearningExample; answer: string; conflict: boolean }>();
   for (const { thread, message, replyToId, text, evidenceOnly, evidenceHash } of ordered) {
-    const pair = inlinePair.exec(text);
+    const pair = longInline(text);
     const answered = replyToId && byMessage.get(thread + ":" + replyToId)?.text;
-    const question = pair?.[1]?.trim() ?? (answered && !/[\r\n]/.test(answered) && /[?？]$/u.test(answered) ? answered : undefined);
-    const answer = pair?.[2]?.trim() ?? (/[?？]$/u.test(text) ? "" : text);
+    const question = pair?.question.trim() ?? (answered && !/[\r\n]/.test(answered) && /[?？]$/u.test(answered) ? answered : undefined);
+    const answer = pair?.answer.trim() ?? (/[?？]$/u.test(text) ? "" : text);
     if (!question || !answer) continue;
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
@@ -98,13 +97,18 @@ export function twinLearningView(
     const isTarget = target && thread === target.thread && message === target.message;
     if (previous) {
       previous.conflict ||= previous.answer !== normalizedAnswer;
-      previous.candidate ??= candidate;
+      if (!previous.candidate || (!previous.candidate.question && candidate?.question)) previous.candidate = candidate;
       if (isTarget) previous.target = candidate;
     } else candidates.set(key, { question, candidate, ...(isTarget ? { target: candidate } : {}), answer: normalizedAnswer, conflict: false });
   }
   for (const entry of candidates.values()) {
     const candidate = target ? entry.target : entry.candidate;
     if (entry.conflict || !candidate) continue;
+    if (!candidate.question) {
+      const key = candidate.text.normalize("NFC").trim();
+      if (suggestedText.has(key)) continue;
+      suggestedText.add(key);
+    }
     examples.push(candidate);
     if (examples.length === (target ? 1 : 12)) break;
   }

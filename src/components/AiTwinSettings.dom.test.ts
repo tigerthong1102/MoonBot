@@ -505,3 +505,29 @@ it("clears a rejected source review and refreshes its conflicting questions", as
   expect(profile.querySelector('[role="status"]')?.textContent).toContain("Hạn thanh toán?");
   expect([...profile.querySelectorAll("button")].some(node => node.textContent?.trim() === "Review as a lesson")).toBe(false);
 });
+
+it("does not let an old rejected lesson save clear a new review after refocus", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: ["personal"], delegations: [], phone: false } };
+  let learningCalls = 0;
+  let rejectOld: (reason: unknown) => void = () => {};
+  apiMock.mockImplementation(async (path) => {
+    if (path === "/api/ai-twin/learning") {
+      learningCalls++;
+      return { conversations: [{ id: "personal", label: "Personal" }], rooms: [], examples: [{ thread: "personal", message: String(learningCalls),
+        question: learningCalls === 1 ? "Old question?" : "New question?", text: "A sufficiently long answer.", digest: "a".repeat(64) }] };
+    }
+    if (path === "/api/ai-twin/lessons") return await new Promise((_resolve, reject) => { rejectOld = reject; });
+    return view;
+  });
+  const profile = await mount();
+  await act(async () => button(profile, "Sources and access").click());
+  await act(async () => button(profile, "Review as a lesson").click());
+  await act(async () => { profile.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  await act(async () => button(profile, "Sources and access").click());
+  await act(async () => button(profile, "Review as a lesson").click());
+  expect([...profile.querySelectorAll("input")].some(input => input.value === "New question?")).toBe(true);
+  await act(async () => rejectOld(new ApiError("twin_source_review_needed", 409, { error: "twin_source_review_needed" })));
+  expect([...profile.querySelectorAll("input")].some(input => input.value === "New question?")).toBe(true);
+});

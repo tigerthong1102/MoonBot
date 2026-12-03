@@ -114,6 +114,26 @@ it("withholds an answer when a short parent has a short or overlong correction",
   expect(twinLearningView([], [], [question, reply]).examples[0]!.question).toBeUndefined();
 });
 
+it("uses the same indented Q&A format for ordinary suggestions and protected evidence", () => {
+  const old = sample("old", "Q: Due date?\n  A: Friday.", 1);
+  const correctionText = "Q: Due date?\n  A: " + "Monday ".repeat(400);
+  const line = { id: "new", at: 2, role: "user", kind: "text", text: correctionText } as const;
+  const safe = twinLearningText(line, undefined, true)!;
+  const correction = { ...sample("new", safe, 2), evidenceOnly: true as const, evidenceHash: twinEvidenceHash(correctionText) };
+  const result = twinLearningView([], [], [old, correction]);
+  expect(result.examples).toEqual([]);
+  expect(result.conflictingQuestions).toEqual(["Due date?"]);
+});
+
+it("prefers a full question over an agreeing questionless reply", () => {
+  const parent = sample("q", "Due date?", 1);
+  const explicit = sample("explicit", "Q: Due date?\nA: Friday afternoon.", 2);
+  const reply = { ...sample("reply", "Friday afternoon.", 3), replyToId: "q" };
+  const duplicate = sample("plain", "Friday afternoon.", 4);
+  const examples = twinLearningView([], [], [parent, explicit, reply, duplicate]).examples;
+  expect(examples[0]).toMatchObject({ message: "explicit", question: "Due date?" });
+});
+
 it("keeps existing source digests stable when short replies are read as conflict evidence", () => {
   const parent = { ...sample("parent", "Monday?", 1), replyToId: "earlier" };
   const reply = { ...sample("reply", "The date is Friday afternoon.", 2), replyToId: "parent" };

@@ -11,11 +11,21 @@ Call `appleSandboxVerifier({enabled:true,productId,appAppleId})` with the one co
 - The narrow profile accepts one purchased consumable, quantity one, a decimal transaction identifier equal to its original identifier, a UUID account token and consistent dates. Only ONE_TIME_CHARGE and full REFUND notifications are supported. Refunds require an explicit REFUND_FULL classification, allow an omitted percentage or exactly 100000, and retain the revocation date. Subscriptions, expiry-bearing payloads, partial refunds, reversals, ambiguous or missing fields and unsupported notification types require separate reconciliation. A rejected event must never be interpreted as an active purchase.
 - Signed dates are historical evidence. The five-minute future clock allowance does not limit replay age. A signed purchase may have been refunded since signing. Never use these results alone to grant credit, finish a transaction or acknowledge a notification as processed.
 
+## Internal Sandbox purchase intents
+
+`appleSandboxIntents(ledger, settings)` returns an internal async issuer. Only trusted server configuration supplies `enabled: true`, numeric `appAppleId`, a single consumable `productId`, `catalogVersion` and integer `creditMicros`. Set `accountOrigin` for wallet sessions so the issuer can revalidate the session. The issuer accepts a pilot wallet bearer and exactly `{requestId, productId, catalogVersion}`. The client retains the same random UUID v4 request ID across retries. The server issues a separate UUID v4 for StoreKit. Neither UUID authenticates a user.
+
+The first successful call creates `apple_sandbox_intents` in the existing SQLite ledger. The table is dedicated to Apple Sandbox. A globally unique request digest binds the authenticated owner, iOS bundle, app ID, SKU and credit terms. A matching retry returns the original account token. Any conflicting binding fails without replacing the row. Workers must share the same SQLite file. Issuer checks happen before the write lock and local authentication is checked again inside the transaction. The result is returned after commit.
+
+Keep the database and backups private. The account token is stored to support recovery and future notification matching. Never log the result, bearer or request body. The table stores no wallet credential. No public route calls this module. It does not contact Apple, change Stripe orders, fund inference, or map storefront prices to credits. The credit snapshot describes proposed test units only.
+
+Run `pnpm exec vitest run scripts/testing/apple-sandbox-intents.test.mjs` for temporary SQLite fixtures, concurrent workers and process exits on either side of commit.
+
 ## Required before granting credit
 
 These steps remain unimplemented. Verify a real sandbox purchase and notification first. Keep sandbox credits isolated from real inference costs and exclude payloads, account identifiers and credentials from logs.
 
-1. Before checkout, bind a server-issued account token to the authenticated owner, store, environment, bundle, product and credit terms. Reject conflicting ownership or terms.
+1. Integrate the internal issuer with authenticated checkout and StoreKit. Match signed evidence to the persisted intent and enforce one purchase per intent. Reconcile conflicting transactions without reassigning the token.
 2. Fetch current signed transaction information from Apple in Sandbox and verify it again. Hold unavailable, ambiguous or unsupported states for reconciliation. A valid earlier charge still verifies after a refund.
 3. Deduplicate deliveries by notification UUID and purchases separately by store, environment, bundle and transaction ID. Persist refund evidence even before a matching purchase arrives. A late or repeated charge must never undo that refund.
 4. After the remote lookup, recheck owner and evidence version inside one write transaction. Retry reconciliation if newer evidence arrived. Commit the purchase record, grant or reversal and processed delivery together. Recover interrupted work idempotently. Finish or acknowledge processing only after durable commit.

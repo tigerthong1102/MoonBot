@@ -2,6 +2,7 @@ package com.openmausbot.companion.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,8 +10,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.openmausbot.companion.core.Connection
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import java.io.IOException
 import org.junit.After
 import org.junit.Rule
@@ -61,6 +66,7 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Send desktop tasks to my receiving computer").assertIsOff()
         compose.onNodeWithText("Sign in").assertIsNotEnabled()
         assertEquals(1, requests)
+
     }
 
     @Test fun interruptedCodeRequestDoesNotAutomaticallySendAnother() {
@@ -83,10 +89,18 @@ class MobileEmailLoginRestorationTest {
         restoration.emulateSavedInstanceStateRestore()
 
         compose.onNodeWithText("test@example.com").assertExists()
-        compose.onNodeWithText("Email code").assertExists().assertIsEnabled()
+        compose.onNodeWithText("Email code").assertExists().assertIsNotEnabled()
         compose.onNodeWithText("Send desktop tasks to my receiving computer").assertDoesNotExist()
         compose.onNodeWithText("Save chats to my account").assertIsOff()
         compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        assertEquals(1, requests)
+
+        response.complete(true)
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Send desktop tasks to my receiving computer").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Email code").assertIsEnabled()
+        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertIsOff()
         assertEquals(1, requests)
     }
 
@@ -112,6 +126,103 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Send email code").performClick()
         compose.onNodeWithText("Email code").assertExists()
         assertEquals(1, requests)
+    }
+
+    @Test fun closingAnInFlightRequestDoesNotRestoreItsCapability() {
+        val first = CompletableDeferred<Boolean>()
+        val second = CompletableDeferred<Boolean>()
+        var requests = 0
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    Box(Modifier.fillMaxSize()) { MobileChatEntry(connection, requestCode = {
+                        requests++
+                        if (requests == 1) first.await() else second.await()
+                    }, dialog = inlineDialog) }
+                }
+            }
+        }
+        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Email").performTextInput("first@example.com")
+        compose.onNodeWithText("Send email code").performClick()
+        compose.waitUntil(5_000) { requests == 1 }
+        compose.onNodeWithText("Cancel").performClick()
+        first.complete(true)
+        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Email").performTextInput("second@example.com")
+        compose.onNodeWithText("Send email code").performClick()
+        compose.waitUntil(5_000) { requests == 2 }
+        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertDoesNotExist()
+        second.complete(false)
+        compose.onNodeWithText("Email code").assertIsEnabled()
+        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertDoesNotExist()
+        assertEquals(2, requests)
+    }
+
+    @Test fun aNewEntryDoesNotInheritAnAbandonedRequest() {
+        val pending = CompletableDeferred<Boolean>()
+        val visible = mutableStateOf(true)
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    if (visible.value) Box(Modifier.fillMaxSize()) {
+                        MobileChatEntry(connection, requestCode = { pending.await() }, dialog = inlineDialog)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Email").performTextInput("first@example.com")
+        compose.onNodeWithText("Send email code").performClick()
+        compose.onNodeWithText("Email code").assertExists().assertIsNotEnabled()
+        compose.runOnIdle { visible.value = false }
+        compose.runOnIdle { visible.value = true }
+        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Email").assertIsEnabled()
+        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertDoesNotExist()
+    }
+
+    @Test fun processLossKeepsTheCodeFieldUsableWithoutResending() {
+        val restoration = StateRestorationTester(compose)
+        val pending = CompletableDeferred<Boolean>()
+        var requests = 0
+        fun owner() = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
+        val previous = owner()
+        val current = mutableStateOf<ViewModelStoreOwner>(previous)
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        restoration.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment, LocalViewModelStoreOwner provides current.value) {
+                CompanionTheme(darkTheme = false) {
+                    Box(Modifier.fillMaxSize()) { MobileChatEntry(connection, requestCode = { requests++; pending.await() }, dialog = inlineDialog) }
+                }
+            }
+        }
+        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Email").performTextInput("test@example.com")
+        compose.onNodeWithText("Send email code").performClick()
+        compose.waitUntil(5_000) { requests == 1 }
+        compose.runOnIdle {
+            previous.viewModelStore.clear()
+            current.value = owner()
+        }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Email code").assertExists().assertIsEnabled()
+        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertDoesNotExist()
+        assertEquals(1, requests)
+        current.value.viewModelStore.clear()
+    }
+
+    @Test fun retainedRequestsRemainBoundedAndIndependent() {
+        val model = MobileCodeRequestModel()
+        compose.runOnIdle {
+            repeat(9) { index -> model.start("attempt-$index", "test@example.com") { awaitCancellation() } }
+            val states = (0..8).map { model.state("attempt-$it") }
+            assertEquals(8, states.count { it == MobileCodeRequestState.Pending })
+            assertEquals(1, states.count { it == MobileCodeRequestState.Idle })
+            repeat(9) { model.reset("attempt-$it") }
+        }
     }
 
     @Test fun uncertainRequestRequiresAnExplicitRetry() {
@@ -141,5 +252,30 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Send email code").performClick()
         compose.onNodeWithText("Email code").assertExists()
         assertEquals(2, requests)
+    }
+
+    @Test fun independentlyCancelledRequestDoesNotLeaveTheDialogBlocked() {
+        val response = CompletableDeferred<Boolean>()
+        var requests = 0
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    Box(Modifier.fillMaxSize()) { MobileChatEntry(connection, requestCode = { requests++; response.await() }, dialog = inlineDialog) }
+                }
+            }
+        }
+        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Email").performTextInput("test@example.com")
+        compose.onNodeWithText("Send email code").performClick()
+        compose.waitUntil(5_000) { requests == 1 }
+        response.cancel()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("We could not confirm that the code was sent. Check your email, or request another code.")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Email code").assertIsEnabled()
+        compose.onNodeWithText("Change email or resend").assertIsEnabled()
+        assertEquals(1, requests)
     }
 }

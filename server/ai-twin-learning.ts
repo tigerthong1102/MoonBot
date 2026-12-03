@@ -42,7 +42,18 @@ export function twinHasMultipleQuestions(text: string): boolean {
 }
 const nextQuestionBoundary = () => /\r?\n(?=[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：][^\r\n]*(?:\r?\n(?:[^\S\r\n\u2028\u2029]*\r?\n)*[^\S\r\n\u2028\u2029]*(?:A|Answer|Đáp|Trả lời|Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]|$))/giu;
 export const hasWrappedTwinQuestion = (text: string) => /(?:^|\n)[^\S\n]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：][^\n]*\n(?:[^\S\n]*\n)*[^\S\n]*(?!(?:A|Answer|Đáp|Trả lời|Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：])[^\s\n]/iu.test(normalizeLearningText(text));
-export const hasUnlabeledTwinPair = (value: string) => { const text = normalizeLearningText(value).trimStart(); return !hasQuestionLabel(text) && /^[^\n]*[?？][^\S\n]*\n(?:[^\S\n]*\n)*[^\S\n]*(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]/iu.test(text); };
+export function hasUnlabeledTwinPair(value: string): boolean {
+  const lines = normalizeLearningText(value).split("\n");
+  for (let index = 0; index < lines.length - 1; index++) {
+    const line = lines[index]!.trim();
+    if (!/[?？]$/u.test(line) || hasAnswerLabel(line)) continue;
+    let next = index + 1;
+    while (next < lines.length && !lines[next]!.trim()) next++;
+    const answer = lines[next]?.trim() ?? "";
+    if (hasCorrectionLabel(answer) || (!hasQuestionLabel(line) && hasAnswerLabel(answer))) return true;
+  }
+  return false;
+}
 export function hasMultipleTwinAnswers(value: string): boolean {
   let answered = false;
   for (const line of normalizeLearningText(value).split("\n")) {

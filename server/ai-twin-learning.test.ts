@@ -467,6 +467,11 @@ it("withholds an unlabeled question followed by an answer", () => {
   expect(view.incompleteSources).toContain("two");
   expect(view.examples).toEqual([]);
   expect(twinLearningView([], [], [old, other], { thread: "one", message: "old" }).examples).toEqual([]);
+  for (const text of ["FAQ\nWhen is payment due?\nA: Monday.", "When is payment due?\nCorrection: Monday.", "Q: When is payment due?\nCorrection: Monday."]) {
+    const candidate = { ...other, text };
+    expect(twinLearningView([], [], [old, candidate]).incompleteSources).toContain("two");
+    expect(twinLearningView([], [], [old, candidate], { thread: "one", message: "old" }).examples).toEqual([]);
+  }
 });
 
 it.each(["Correction: Monday.", "A: Monday."])("withholds inline questions with a second answer: %s", second => {

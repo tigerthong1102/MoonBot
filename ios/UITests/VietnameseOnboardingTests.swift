@@ -24,7 +24,11 @@ final class VietnameseOnboardingTests: XCTestCase {
         app.buttons["mobile-login-cancel"].tap()
         #endif
         XCTAssertTrue(app.buttons["Kết nối với máy tính của tôi"].exists)
-        app.buttons["Để sau"].tap()
+        let later = app.buttons["Để sau"]
+        XCTAssertTrue(later.isHittable)
+        XCTAssertGreaterThanOrEqual(later.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(later.frame.width, 44)
+        later.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
         XCTAssertTrue(app.buttons["Kết nối máy tính"].waitForExistence(timeout: 8))
         #if MOBILE_CHAT_FIXTURE
         XCTAssertTrue(app.buttons["Chat không cần máy tính"].exists)

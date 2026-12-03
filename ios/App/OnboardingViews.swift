@@ -51,9 +51,12 @@ struct CompanionWelcomeView: View {
                     } else {
                         connectButton.buttonStyle(.borderedProminent)
                     }
-                    Button("Not now", action: onSkip)
-                        .foregroundStyle(.secondary)
-                        .frame(minHeight: 44)
+                    Button(action: onSkip) {
+                        Text("Not now")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .foregroundStyle(.secondary)
                 }
 
                 if !standalone {

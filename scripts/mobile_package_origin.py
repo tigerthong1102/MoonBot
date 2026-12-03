@@ -48,7 +48,7 @@ def android_origin(path, aapt2):
                 unique_entry(archive, "resources.arsc")
         dump = subprocess.run([aapt2, "dump", "resources", apk], check=True,
                               capture_output=True, text=True, timeout=60).stdout
-    blocks = re.findall(r"^    resource \S+ string/startupbot_mobile_origin[^\n]*\n((?:      [^\n]*\n)+)", dump, re.M)
+    blocks = re.findall(r"^    resource \S+ string/startupbot_mobile_origin(?:[ \t][^\n]*)?\n((?:      [^\n]*\n)+)", dump, re.M)
     if len(blocks) != 1:
         raise ValueError()
     value = re.fullmatch(r'      \(\) "([^"\n]*)"(?: src=[^\n]*)?\n', blocks[0])

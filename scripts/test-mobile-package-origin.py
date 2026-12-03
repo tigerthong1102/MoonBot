@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
-from mobile_package_origin import expected_origin, qualify
+from mobile_package_origin import expected_origin, qualify, verify
 
 ORIGIN = "https://gateway.fixture.dev:8443"
 AAPT2 = os.environ.get("AAPT2", "aapt2")
@@ -70,12 +70,14 @@ class MobilePackageOrigin(unittest.TestCase):
         with self.assertRaises(ValueError):
             qualify("ios-device", self.root, "standalone", ORIGIN, None)
 
-    def android(self, origin, override=False):
+    def android(self, origin, override=False, backup=False):
         res = self.root / "res"
         for locale, value in [("values", origin)] + ([("values-vi", ORIGIN)] if override else []):
             (res / locale).mkdir(parents=True, exist_ok=True)
-            (res / locale / "strings.xml").write_text(
-                f'<resources><string name="startupbot_mobile_origin">{value}</string></resources>')
+            entries = "" if value is None else f'<string name="startupbot_mobile_origin">{value}</string>'
+            if backup:
+                entries += f'<string name="startupbot_mobile_origin_backup">{ORIGIN}</string>'
+            (res / locale / "strings.xml").write_text(f"<resources>{entries}</resources>")
         manifest = self.root / "AndroidManifest.xml"
         manifest.write_text('<manifest package="ai.startupbot.android"><application/></manifest>')
         def run(*args):
@@ -110,6 +112,16 @@ class MobilePackageOrigin(unittest.TestCase):
         with self.assertRaises(ValueError):
             qualify("android", self.root, "pairing-only", "", AAPT2)
         self.assertFalse(list(root.glob("*/mobile-mode.json")))
+
+    def test_exact_resource_name(self):
+        root = self.android(None, backup=True)
+        for folder, suffix in [("universal", ".apk"), ("bundle", ".aab")]:
+            with self.subTest(folder=folder), self.assertRaises(ValueError):
+                verify(root / folder, suffix, ORIGIN, AAPT2)
+        self.android("", backup=True)
+        qualify("android", self.root, "pairing-only", "", AAPT2)
+        with self.assertRaises(ValueError):
+            qualify("android", self.root, "standalone", ORIGIN, AAPT2)
 
     def test_rejects_locale_override(self):
         self.android("", override=True)

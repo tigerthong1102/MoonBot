@@ -18,6 +18,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -91,6 +93,7 @@ class AndroidThreadNavigationTest {
                     request.method != "GET" -> answerAction(request)
                     request.path == "/.well-known/openmausbot/environment" -> json("""{"environmentId":"startupbot-mobile:fixture","label":"Fixture"}""")
                     request.path?.startsWith("/api/today?since=") == true -> json("""{"lines":[{"id":"r","title":"Finished chat","at":1000}],"moreLines":0,"reminders":[]}""")
+                    request.path == "/api/mobile-history" -> json("""{"account":"alice","historyGeneration":1,"savedExcerpts":true}""")
                     request.path == "/api/reminders" -> json(reminderListing)
                     request.path == "/api/instances" -> json(instanceCatalog)
                     request.path?.startsWith("/api/threads/") == true -> answerHistory()
@@ -128,6 +131,112 @@ class AndroidThreadNavigationTest {
         assertEquals("/api/bots/${opened.id}/tasks/first", patch.path)
         assertTrue(patch.body.readUtf8().contains("fixture/second"))
         assertTrue(requests.none { it.path == "/api/config" || it.path == "/api/voices" })
+    }
+
+    @Test
+    fun `excerpt selection sends only exact offsets and requires new consent after a conflict`() {
+        val saves = mutableListOf<org.json.JSONObject>()
+        val revision = AtomicInteger(1)
+        answerAction = { request ->
+            when (request.path) {
+                "/api/excerpts/list" -> json("""{"revision":${revision.get()},"items":[]}""")
+                "/api/excerpts/prepare" -> json("""{"content":"💡Nguồn","instance":"one","fingerprint":"proof","revision":${revision.get()}}""")
+                "/api/excerpts/save" -> {
+                    saves.add(org.json.JSONObject(request.body.clone().readUtf8()))
+                    revision.incrementAndGet()
+                    MockResponse().setResponseCode(409)
+                }
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        val reply = com.openmausbot.companion.core.Message("reply", com.openmausbot.companion.core.Message.Role.BOT,
+            com.openmausbot.companion.core.Message.Kind.TEXT, 0.0, text = "💡Nguồn", parentId = "turn", historyGeneration = 1)
+        mount(mobile = true) {
+            val show = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val connection by scene.session.connection.collectAsState()
+            if (!show.value) SettingsButton("Open excerpts") { show.value = true }
+            if (show.value) connection?.id?.let { ExcerptSheet(scene.session, it, "first", listOf(reply, reply.copy(id = "old", text = "Old generation", historyGeneration = 0))) {} }
+        }
+        compose.onNodeWithText("Open excerpts").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Choose a message from this conversation").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(compose.onAllNodesWithText("Old generation").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("💡Nguồn").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Save selected excerpt").fetchSemanticsNodes().isNotEmpty() }
+        val prepare = org.json.JSONObject(requests.single { it.path == "/api/excerpts/prepare" }.body.clone().readUtf8())
+        assertEquals("turn", prepare.getString("turn"))
+        assertEquals("answer", prepare.getString("part"))
+        assertTrue(saves.isEmpty())
+        compose.onNodeWithText("💡Nguồn").performSemanticsAction(SemanticsActions.SetSelection) { it(2, 7, false) }
+        compose.onNodeWithText("Save selected excerpt").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Choose a message from this conversation").fetchSemanticsNodes().isNotEmpty() }
+        val body = saves.single()
+        assertEquals("alice", body.getString("account"))
+        assertEquals(2, body.getInt("start"))
+        assertEquals(7, body.getInt("end"))
+        assertEquals(1, body.getInt("revision"))
+        assertEquals(1, body.getInt("historyGeneration"))
+        assertEquals("save-selected-excerpt", body.getString("consent"))
+        assertTrue(!body.has("quote") && !body.has("content"))
+        assertTrue(compose.onAllNodesWithText("Save selected excerpt").fetchSemanticsNodes().isEmpty())
+        assertTrue(requests.none { it.path == "/api/excerpts/forget" })
+    }
+
+    @Test
+    fun `excerpt source and deletion use the displayed account and revision`() {
+        val forgets = AtomicInteger()
+        answerAction = { request ->
+            when (request.path) {
+                "/api/excerpts/list" -> json("""{"revision":8,"items":[{"id":"saved","title":"Ledger","quote":"chosen"}]}""")
+                "/api/excerpts/citation" -> json("""{"content":"Full chosen source","quote":"chosen","start":5,"end":11}""")
+                "/api/excerpts/forget" -> {
+                    forgets.incrementAndGet()
+                    json("""{"revision":9}""")
+                }
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        mount(mobile = true) {
+            val show = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val connection by scene.session.connection.collectAsState()
+            if (!show.value) SettingsButton("Open excerpts") { show.value = true }
+            if (show.value) connection?.id?.let { ExcerptSheet(scene.session, it, "first", emptyList()) {} }
+        }
+        compose.onNodeWithText("Open excerpts").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("View source").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("View source").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Full chosen source").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Back to excerpts").performClick()
+        compose.onNodeWithText("Delete excerpt").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(0, forgets.get())
+        compose.onNodeWithText("Delete excerpt").performClick()
+        compose.onNodeWithText("Confirm deletion of this saved excerpt").performClick()
+        compose.waitUntil(10_000) { forgets.get() == 1 }
+        val body = org.json.JSONObject(requests.single { it.path == "/api/excerpts/forget" }.body.clone().readUtf8())
+        assertEquals("saved", body.getString("id"))
+        assertEquals("alice", body.getString("account"))
+        assertEquals(8, body.getInt("revision"))
+        assertEquals(1, body.getInt("historyGeneration"))
+    }
+
+    @Test
+    fun `excerpt confirmation disappears when switching to another account`() {
+        val other = Connection(id = "other-owner", name = "Other", host = "127.0.0.1", port = server.port,
+            serverEnvironmentId = "startupbot-mobile:fixture")
+        answerAction = { json("""{"revision":0,"items":[{"id":"saved","title":"Private ledger","quote":"alice only"}]}""") }
+        mount(mobile = true, additionalConnections = mapOf(other to "other-token")) {
+            val show = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (!show.value) SettingsButton("Open excerpts") { show.value = true }
+            if (show.value) ExcerptSheet(scene.session, "thread-fixture", "first", emptyList()) {}
+        }
+        compose.onNodeWithText("Open excerpts").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Delete excerpt").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Delete excerpt").performClick()
+        compose.runOnIdle { scene.session.switchComputer(other.id) }
+        compose.waitUntil(10_000) { scene.session.connection.value?.id == other.id &&
+            compose.onAllNodesWithText("alice only").fetchSemanticsNodes().isEmpty() }
+        assertTrue(compose.onAllNodesWithText("Confirm deletion of this saved excerpt").fetchSemanticsNodes().isEmpty())
+        assertTrue(requests.none { it.path == "/api/excerpts/forget" })
     }
 
     @Test
@@ -452,6 +561,7 @@ class AndroidThreadNavigationTest {
         bot: Bot = fixture,
         mobile: Boolean = false,
         beforeConnectionSave: suspend () -> Unit = {},
+        additionalConnections: Map<Connection, String> = emptyMap(),
         events: (Int) -> Flow<StreamFrame> = {
             flow {
                 emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
@@ -464,6 +574,7 @@ class AndroidThreadNavigationTest {
             connection = Connection(id = "thread-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port,
                 serverEnvironmentId = if (mobile) "startupbot-mobile:fixture" else null),
             beforeConnectionSave = beforeConnectionSave,
+            additionalConnections = additionalConnections,
             fleet = Fleet(listOf(bot), emptyList()),
             events = events,
         )

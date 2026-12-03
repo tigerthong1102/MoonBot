@@ -119,7 +119,7 @@ object SearchPolicy {
         if (query.isEmpty()) summaries else summaries.filter { matches(it, query) }
 }
 
-enum class ChatActionId { PHOTOS, FILES, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT }
+enum class ChatActionId { PHOTOS, FILES, EXCERPTS, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT }
 
 data class ChatAction(
     val id: ChatActionId,
@@ -137,6 +137,7 @@ object ChatActions {
         canAddAttachment: Boolean,
         desktopControls: Boolean = true,
         canImportText: Boolean = false,
+        supportsExcerpts: Boolean = false,
     ): List<ChatAction> {
         val bot = (chat as? Chat.BotChat)?.bot
         val out = mutableListOf<ChatAction>()
@@ -152,6 +153,7 @@ object ChatActions {
             subtitle = if (desktopControls) R.string.chat_add_a_document_from_files else R.string.mobile_import_text_description,
             enabled = if (desktopControls) canAddAttachment else canImportText,
         )
+        if (supportsExcerpts && !desktopControls && bot != null) out += ChatAction(ChatActionId.EXCERPTS, R.string.excerpts, R.string.excerpt_choose)
         if (bot != null) {
             out += ChatAction(
                 id = ChatActionId.NEW_TASK,

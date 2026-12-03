@@ -785,7 +785,7 @@ class CompanionClient(
     suspend fun mobileReminders(): ReminderList = send(makeRequest("GET", "/api/reminders"))
 
     @Serializable
-    data class MobileHistoryScope(val account: String, val historyGeneration: Long)
+    data class MobileHistoryScope(val account: String, val historyGeneration: Long, val savedExcerpts: Boolean = false)
 
     suspend fun editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String): ReminderList {
         val path = if (title == null) "/api/reminders/remove" else "/api/reminders/create"
@@ -800,6 +800,27 @@ class CompanionClient(
             }
         }))
     }
+
+    @Serializable data class Excerpt(val id: String, val title: String, val quote: String)
+    @Serializable data class ExcerptList(val revision: Int, val items: List<Excerpt>)
+    @Serializable data class ExcerptSource(val content: String, val revision: Int, val fingerprint: String, val instance: String)
+    @Serializable data class Citation(val quote: String, val content: String, val start: Int, val end: Int)
+
+    private fun excerptRequest(action: String, scope: MobileHistoryScope, fields: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit = {}) =
+        makeRequest("POST", "/api/excerpts/$action", body = buildJsonObject { put("account", scope.account); put("historyGeneration", scope.historyGeneration); fields() })
+
+    suspend fun excerpts(scope: MobileHistoryScope): ExcerptList = send(excerptRequest("list", scope))
+    suspend fun excerptSource(scope: MobileHistoryScope, thread: String, turn: String, part: String): ExcerptSource =
+        send(excerptRequest("prepare", scope) { put("thread", thread); put("turn", turn); put("part", part) })
+    suspend fun saveExcerpt(scope: MobileHistoryScope, thread: String, turn: String, part: String, source: ExcerptSource, start: Int, end: Int) =
+        sendUnit(excerptRequest("save", scope) {
+            put("thread", thread); put("turn", turn); put("part", part)
+            put("instance", source.instance); put("fingerprint", source.fingerprint); put("revision", source.revision)
+            put("start", start); put("end", end); put("consent", "save-selected-excerpt")
+        })
+    suspend fun citation(scope: MobileHistoryScope, id: String): Citation = send(excerptRequest("citation", scope) { put("id", id) })
+    suspend fun forgetExcerpt(scope: MobileHistoryScope, id: String, revision: Int) =
+        sendUnit(excerptRequest("forget", scope) { put("id", id); put("revision", revision) })
 
     suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))
 

@@ -549,6 +549,15 @@ final class Session: ObservableObject {
         }
     }
 
+    func excerptRequest<T>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
+        guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
+        let generation = runtimeGeneration
+        let result = try await operation(client)
+        try requireCurrent(client, generation: generation)
+        try Task.checkCancellation()
+        return result
+    }
+
     func mobileToday(connectionID: String, since: Int64) async throws -> (CompanionClient.TodayActivity, CompanionClient.ReminderList) {
         guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
         let generation = runtimeGeneration

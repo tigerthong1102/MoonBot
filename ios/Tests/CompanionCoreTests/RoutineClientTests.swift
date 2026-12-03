@@ -19,6 +19,10 @@ private final class RoutineRequestStub: URLProtocol {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         let data: Data
         switch request.url?.path {
+        case "/api/mobile-history":
+            data = Data(#"{"account":"alice","historyGeneration":3,"savedExcerpts":true}"#.utf8)
+        case "/api/excerpts/prepare":
+            data = Data(#"{"content":"💡tổng","instance":"source","fingerprint":"proof","revision":8}"#.utf8)
         case "/api/today":
             data = Data(#"{"lines":[{"id":"a","title":"Done","at":11}],"moreLines":0,"reminders":[]}"#.utf8)
         case "/api/reminders", "/api/reminders/create", "/api/reminders/remove":
@@ -84,6 +88,27 @@ final class RoutineClientTests: XCTestCase {
         session = nil
         client = nil
         super.tearDown()
+    }
+
+    func testSavingExcerptBindsOwnerGenerationTurnAndSelectedUTF16Range() async throws {
+        let scope = try await client.mobileHistoryScope()
+        XCTAssertEqual(scope.savedExcerpts, true)
+        let source = try await client.excerptSource(scope: scope, thread: "thread", turn: "turn", part: "answer")
+        let range = NSRange(location: 2, length: 4)
+        XCTAssertEqual(MobileExcerptSelection.text(in: source.content, range: range), "tổng")
+        try await client.saveExcerpt(scope: scope, thread: "thread", turn: "turn", part: "answer", source: source, range: range)
+        XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.path, "/api/excerpts/save")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(RoutineRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["account"] as? String, "alice")
+        XCTAssertEqual(body["historyGeneration"] as? Int, 3)
+        XCTAssertEqual(body["revision"] as? Int, 8)
+        XCTAssertEqual(body["fingerprint"] as? String, "proof")
+        XCTAssertEqual(body["instance"] as? String, "source")
+        XCTAssertEqual(body["start"] as? Int, 2)
+        XCTAssertEqual(body["end"] as? Int, 6)
+        XCTAssertEqual(body["consent"] as? String, "save-selected-excerpt")
+        XCTAssertNil(body["content"])
+        XCTAssertNil(body["quote"])
     }
 
     func testNativeTodayAndDailyReminderMutations() async throws {

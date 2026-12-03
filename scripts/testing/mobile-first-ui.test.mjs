@@ -382,3 +382,19 @@ it("shows the managed schedule quote before sending consent, and allows cancella
     expect(enabled[0]).toMatchObject({account:"alice",consent:"schedule-managed-ai",prompt:"fixture prompt",runs:3,totalMicros:90000});
   } finally {vi.unstubAllGlobals();}
 });
+
+it("shows exhausted runs and uncertain receipts without offering another stop",async()=>{
+  const id=crypto.randomUUID();
+  vi.stubGlobal("fetch",vi.fn(async path=>{
+    if(path==="/mobile/threads") return Response.json({account:"alice",threads:[]});
+    if(path.endsWith("/ai-routines/list")) return Response.json({schedules:[{id,prompt:"fixture",time:"09:00",timeZone:"UTC",model:"fixture",remaining:0,active:1,expires:Date.now()+86400000}],
+      runs:[{routine:id,due:Date.now(),status:"unconfirmed",output:null}]});
+    return Response.json({});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");await idle();
+  el("tools").open=el("aiRoutinePanel").open=true;
+  await el("aiRoutinePanel").ontoggle();
+  await vi.waitFor(()=>expect(el("aiRoutineList").textContent).toContain("Outcome unconfirmed"));
+  expect(el("aiRoutineList").textContent).toContain("Runs remaining 0");
+  expect(el("aiRoutineList").querySelector("button")).toBeNull();
+});

@@ -469,6 +469,12 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     if (!["managed","openrouter"].includes(provider)) throw new Fault(400, "unsupported_provider");
     const ownKey = provider === "openrouter";
     if (res.destroyed) return;
+    const checkPayer = () => {
+      ledger.assertRequestPayer(owner,body.id,provider);
+      if (!ownKey && db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=? AND state<>'retryable'").get(owner,body.id))
+        throw new Fault(409,"request_exists");
+    };
+    checkPayer();
     const isNew = !lookup.get(owner, thread);
     if (!isNew) {
       const pinned = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(owner, thread);
@@ -482,17 +488,19 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     if (ownKey) {
       const connection = personalAI.info(session);
       if (!connection.enabled || !connection.connected) throw new Fault(409, "provider_disconnected");
-    } else {
-      if (!config.managedLimits?.enabled) throw new Fault(503, "managed_ai_paused");
-      ledger.claimMobileTrial(owner, config,requireCurrentSession);
-      if (!db.prepare("SELECT 1 FROM users WHERE id=?").get(owner) ||
-          !ledger.balances(owner).some(b => b.available > 0)) throw new Fault(402, "personal_credit_exhausted");
     }
     const instance = companion ? randomUUID() : null;
     const messages = admitHistory(() => {
       let createdHere = false;
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get(owner, body.id))
         throw new Fault(409, "request_exists");
+      checkPayer();
+      if (!ownKey) {
+        if (!config.managedLimits?.enabled) throw new Fault(503, "managed_ai_paused");
+        ledger.claimMobileTrialInTransaction(owner,config);
+        if (!db.prepare("SELECT 1 FROM users WHERE id=?").get(owner) ||
+            !ledger.balances(owner).some(b => b.available > 0)) throw new Fault(402, "personal_credit_exhausted");
+      }
       if (companion && body.switchWallet) {
         useWallet(owner,thread);
         native.clearChoice(session,thread,body.id);
@@ -588,7 +596,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         writeHistory(() => db.prepare("UPDATE mobile_turns SET state='stopped' WHERE owner=? AND id=? AND state='stopping'").run(owner,body.id));
         return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
       }
-      const charge = db.prepare("SELECT state FROM requests WHERE owner=? AND id=?").get(owner, body.id);
+      const charge = !ownKey && db.prepare("SELECT state FROM requests WHERE owner=? AND id=?").get(owner, body.id);
       const personalCharge = ownKey && db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(owner, body.id);
       if (!personalCharge && (!charge || charge.state === "retryable")) {
         writeHistory(() => {

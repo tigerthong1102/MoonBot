@@ -134,21 +134,19 @@ export class Ledger {
     if (!row) throw new Fault(401, "invalid_pilot_token");
     return row.id;
   }
-  claimMobileTrial(owner, config, authorize) {
+  claimMobileTrialInTransaction(owner, config) {
     if (!config.mobileTrial || !config.managedLimits?.enabled || config.managedLimits.trialPaused) return;
     const { creditMicros, days, maxAccounts } = config.mobileTrial;
-    this.tx(() => {
-      authorize();
-      if (this.db.prepare("SELECT 1 FROM grants WHERE owner=? LIMIT 1").get(owner) ||
-          this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) return;
-      if (this.db.prepare("SELECT count(*) n FROM orders WHERE sku='mobile_trial'").get().n >= maxAccounts) return;
-      if (!this.db.prepare("SELECT id FROM users WHERE id=?").get(owner)) this.issue(owner);
-      const id = "mobile-trial-" + digest(owner), now = Date.now();
-      this.db.prepare(`INSERT INTO orders(id,owner,sku,version,amount,currency,credits,created,state)
-        VALUES (?,?,'mobile_trial',?,0,?,?,?,'granted')`).run(id, owner, config.version, config.currency, creditMicros, now);
-      this.db.prepare("INSERT INTO grants(id,payment,owner,orderId,start,end,credits) VALUES (?,?,?,?,?,?,?)")
-        .run(id, id, owner, id, now, now + days * 86400000, creditMicros);
-    });
+    if (!this.db.isTransaction) throw new Error("transaction_required");
+    if (this.db.prepare("SELECT 1 FROM grants WHERE owner=? LIMIT 1").get(owner) ||
+        this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) return;
+    if (this.db.prepare("SELECT count(*) n FROM orders WHERE sku='mobile_trial'").get().n >= maxAccounts) return;
+    if (!this.db.prepare("SELECT id FROM users WHERE id=?").get(owner)) this.issue(owner);
+    const id = "mobile-trial-" + digest(owner), now = Date.now();
+    this.db.prepare(`INSERT INTO orders(id,owner,sku,version,amount,currency,credits,created,state)
+      VALUES (?,?,'mobile_trial',?,0,?,?,?,'granted')`).run(id, owner, config.version, config.currency, creditMicros, now);
+    this.db.prepare("INSERT INTO grants(id,payment,owner,orderId,start,end,credits) VALUES (?,?,?,?,?,?,?)")
+      .run(id, id, owner, id, now, now + days * 86400000, creditMicros);
   }
   recurringOrder(owner) {
     return this.db.prepare(`SELECT o.*,s.stripeId FROM orders o LEFT JOIN subscriptions s ON s.orderId=o.id
@@ -257,9 +255,21 @@ export class Ledger {
       orders,
     };
   }
+  assertRequestPayer(owner, id, provider) {
+    if (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=?").get(owner,id))
+      throw new Fault(409,"request_conflict");
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_usage'").get()) return;
+    if (this.db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(owner,id))
+      throw new Fault(409,"request_exists");
+    if (provider === "managed" &&
+        this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_rejections'").get() &&
+        this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(owner,id))
+      throw new Fault(409,"request_conflict");
+  }
   reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
     this.tx(() => {
+      this.assertRequestPayer(owner,id,"managed");
       const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
       if (old) {
         if (old.fingerprint !== fingerprint) throw new Fault(409,"request_conflict");

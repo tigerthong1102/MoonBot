@@ -318,14 +318,16 @@ it("keeps a stopped native turn interrupted if a supplier finishes and charges i
     .get("alice",body.sendId).state).toBe("settled");
 });
 
-it("releases a managed attempt even if historical personal usage reused its id", async () => {
+it("releases a proven-unsent managed attempt even if a legacy personal row appears after reservation", async () => {
   const token = await signIn("alice");
   fixture.grant("alice");
   const {bots:[bot]} = await (await request(token,"/api/bots")).json();
   const sendId = randomUUID();
-  fixture.ledger.db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES (?,?,?,?,?,?)")
-    .run("alice",sendId,Date.now(),"fixture","old-key",1);
-  fixture.behavior.beforeKey = async () => { throw Error("fixture key failure"); };
+  fixture.behavior.beforeKey = async () => {
+    fixture.ledger.db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES (?,?,?,?,?,?)")
+      .run("alice",sendId,Date.now(),"fixture","old-key",1);
+    throw Error("fixture key failure");
+  };
   const response = await request(token,"/api/bots/" + bot.id + "/messages",{threadId:bot.threadId,sendId,text:"Try"});
   expect(response.status).toBe(503);
   expect(fixture.ledger.db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get("alice",sendId)).toBeUndefined();

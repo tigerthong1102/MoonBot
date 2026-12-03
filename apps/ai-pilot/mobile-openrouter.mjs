@@ -76,8 +76,7 @@ export function mobileOpenRouter(ledger, settings, http) {
     const bearer = session.open("openrouter-key", key.sealed);
     stream.signal.throwIfAborted();
     ledger.tx(() => {
-      if (db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(session.owner, id))
-        throw new Fault(409, "request_exists");
+      ledger.assertRequestPayer(session.owner,id,"openrouter");
       const exposure = db.prepare("SELECT coalesce(sum(coalesce(cost,reserved)),0) n FROM mobile_byok_usage WHERE owner=? AND created>=?").get(session.owner, +day).n;
       const prior = db.prepare("SELECT keyHash,fingerprint FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(session.owner,id);
       if (prior && (prior.fingerprint !== fingerprint || prior.keyHash !== key.keyHash)) throw new Fault(409, "request_conflict");

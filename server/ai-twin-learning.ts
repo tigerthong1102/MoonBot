@@ -200,7 +200,7 @@ export function twinLearningView(
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
     if (hasWrappedTwinQuestion(row.text)) return true;
-    if (hasTwinAnswerMarker(longInline(row.text)?.answer ?? "")) return true;
+    if (hasTwinAnswerMarker(longInline(row.text)?.answer ?? "", true)) return true;
     if (row.replyToId && !longInline(row.text) && !/^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text) && hasTwinAnswerMarker(row.text, true)) return true;
     if (hasQuestionLabel(row.text) && row.text.includes("\n") && !longInline(row.text) && !/^(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：][^\n]*\n(?:[^\S\n]*\n)*[^\S\n]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]/iu.test(row.text) && /(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]/iu.test(row.text)) return true;
     const key = row.thread + ":" + row.message;
@@ -234,12 +234,12 @@ export function twinLearningView(
       if (isTwinAcknowledgment(row.text)) break;
       const inline = longInline(row.text);
       const question = inline?.question ?? withoutQuestionLabel(row.text);
-      if (question && !/[\r\n]/u.test(question) && (inline || hasQuestionLabel(row.text) || (!hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text) && /[?？]$/u.test(question)))) { found = question; break; }
+      if (question && !/[\r\n]/u.test(question) && (inline || hasQuestionLabel(row.text) || (!hasAnswerLabel(row.text) && (!hasCorrectionLabel(row.text) || !row.replyToId) && /[?？]$/u.test(question)))) { found = question; break; }
       const supplementalQuestion = !bundledMessages.has(key) ? supplementalByParent.get(key) : undefined;
       if (supplementalQuestion?.length === 1) { found = longInline(supplementalQuestion[0]!.text)?.question; if (found) break; }
       const parent = row.replyToId ? byMessage.get(thread + ":" + row.replyToId) : undefined;
       const parentPair = parent && longInline(parent.text);
-      const directUnansweredQuestion = parent && (parentPair ? !parentPair.answer.trim() : !/[\r\n]/u.test(parent.text) && !hasAnswerLabel(parent.text) && !hasCorrectionLabel(parent.text) && (hasQuestionLabel(parent.text) || /[?？]$/u.test(parent.text)));
+      const directUnansweredQuestion = parent && (parentPair ? !parentPair.answer.trim() : !/[\r\n]/u.test(parent.text) && !hasAnswerLabel(parent.text) && (!hasCorrectionLabel(parent.text) || !parent.replyToId) && (hasQuestionLabel(parent.text) || /[?？]$/u.test(parent.text)));
       if (!hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text) && !directUnansweredQuestion) break;
       key = row.replyToId ? thread + ":" + row.replyToId : undefined;
     }
@@ -257,7 +257,7 @@ export function twinLearningView(
     if (!pair && supplementalByParent.has(thread + ":" + message)) { paired.add(thread + ":" + message); continue; }
     const parent = replyToId ? byMessage.get(thread + ":" + replyToId) : undefined;
     const answered = parent?.text;
-    const directQuestion = answered && (longInline(answered) || (!/[\r\n]/u.test(answered) && (hasQuestionLabel(answered) || (!hasAnswerLabel(answered) && !hasCorrectionLabel(answered) && /[?？]$/u.test(answered)))));
+    const directQuestion = answered && (longInline(answered) || (!/[\r\n]/u.test(answered) && (hasQuestionLabel(answered) || (!hasAnswerLabel(answered) && (!hasCorrectionLabel(answered) || !parent?.replyToId) && /[?？]$/u.test(answered)))));
     const parentQuestion = replyToId ? sourceQuestion(thread, replyToId) : undefined;
     if (!pair && parentQuestion && answered && (!directQuestion || Boolean(longInline(answered)?.answer.trim())) && !hasAnswerLabel(text) && !hasCorrectionLabel(text)) { paired.add(thread + ":" + message); continue; }
     const question = pair?.question.trim() ?? parentQuestion;

@@ -479,6 +479,17 @@ it("does not mistake comma-separated answer text for an answer label", () => {
   expect(view.examples).toContainEqual(expect.objectContaining({ question: "Which options are supported?", text: "A, B and C." }));
 });
 
+it("preserves actually as prose in answers and as a standalone question", () => {
+  const prose = sample("prose", "Q: Is shipping free?\nA: Actually, shipping costs five dollars.", 1);
+  expect(twinLearningView([], [], [prose]).examples).toContainEqual(expect.objectContaining({ message: "prose" }));
+  const old = sample("old", "Q: Actually, when is payment due?\nA: Friday.", 2, "one");
+  const question = sample("question", "Actually, when is payment due?", 3, "two");
+  const reply = { ...sample("reply", "Monday afternoon.", 4, "two"), replyToId: "question" };
+  const view = twinLearningView([], [], [old, question, reply]);
+  expect(view.conflictingQuestions).toContain("Actually, when is payment due?");
+  expect(view.examples).toEqual([]);
+});
+
 it("pauses multiline linked questions before accepting contradictory answers", () => {
   const old = sample("old", "Q: When is the invoice due?\nA: Friday.", 1, "one");
   const question = sample("question", "When is the\ninvoice due?", 2, "two");

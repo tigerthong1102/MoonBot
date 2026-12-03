@@ -42,6 +42,12 @@ Android: trên mã tích hợp `e1733aec7`, đã build AAB Release chưa ký (22
 
 iOS: máy chỉ có Command Line Tools, chưa có Xcode hoặc simulator runtime; không có bằng chứng build iOS trên mã tích hợp này. [PR #213](https://github.com/tigerthong1102/MoonBot/pull/213) bổ sung bảo vệ script smoke và kiểm tra cấu trúc/gói unsigned; reviewer độc lập đã kiểm tra nhưng chưa chạy simulator thật trên HEAD đó. Kiểm tra này không thay thế thử thiết bị, ký, kiểm policy hoặc phát hành.
 
+### Thử nhập PDF theo trang
+
+Android API 35 trở lên: trên `8296cf3fd`, người dùng có thể chọn trang PDF, phóng từng vùng 2×/4×, xem ảnh và chữ nhúng rồi chủ động thêm chữ vào bản nháp. Worker xử lý dưới UID cô lập, giới hạn đầu vào/ảnh và tự kết thúc khi treo. 1.675 test core/app đạt; instrumentation API 35 kiểm worker, trang chữ, trang chỉ có ảnh, phóng vùng, hủy và timeout. Smoke dùng email/gateway giả giữ `Fixture total -42` trong bản nháp và số lượt server không đổi sau Hủy và Thêm. Không có OCR, không bảo đảm trích đủ bảng/ảnh hoặc xác minh số liệu; chưa kiểm thiết bị vật lý và luồng văn bản cũ trên API 26–34. [PR #215](https://github.com/tigerthong1102/MoonBot/pull/215)
+
+iOS: [PR #214](https://github.com/tigerthong1102/MoonBot/pull/214) còn BLOCKED sau review vì chưa chứng minh giới hạn tài nguyên khi PDFKit mở/vẽ tài liệu và khả năng đọc bảng ở ảnh thu nhỏ. Chưa ghép vào nhánh tích hợp. Việc xem PDF bằng trình hệ thống không tương đương trích xuất và kiểm toán chứng từ.
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |

@@ -16,6 +16,7 @@
 <section id="chat" hidden><details id="tools"><summary data-t="history"></summary><label class="sr" for="threads" data-t="history"></label><inbox-select id="threads"></inbox-select>
 <div class="controls"><button class="ui-button" id="new" data-t="new"></button><button class="ui-button" id="rename" data-t="rename"></button><button class="ui-button" id="remove" data-t="remove"></button></div>
 <button class="ui-button" id="eraseHistory" data-t="eraseHistory"></button>
+<details id="excerptPanel"><summary data-t="savedExcerpts"></summary><ul id="excerptList"></ul></details>
 <details id="reminderPanel"><summary data-t="todayAndReminders"></summary>
 <ul id="todayList"></ul><p data-t="reminderNote"></p><ul id="reminderList"></ul>
 <form id="reminderForm"><label for="reminderTitle" data-t="reminderLabel"></label>
@@ -33,5 +34,6 @@
 <div class="compose-row"><div class="draft-field"><textarea dir="auto" id="prompt" rows="1" required maxlength="8192"></textarea></div>
 <button id="send" class="ui-button" data-t="send"></button><button type="button" id="stop" hidden class="ui-button" data-t="stop"></button></div>
 <div id="handoffTargets" hidden></div></form></section><button class="ui-button" hidden id="retry" data-t="retry"></button><p id="status" aria-hidden="true"></p><div class="sr" id="announcement" role="status" aria-live="polite" aria-atomic="true" dir="auto"></div></main>
+<dialog id="excerptDialog" aria-labelledby="excerptTitle"><label id="excerptTitle" for="excerptContent"></label><textarea id="excerptContent" readonly rows="9" style="width:100%;font-size:1rem"></textarea><button class="ui-button" id="excerptConfirm" data-t="saveExcerpt"></button><button class="ui-button" id="excerptClose" data-t="cancel"></button></dialog>
 <script id="mobileCatalog" type="application/json"><!--mobile-catalog--></script>
 <script type="module" src="/mobile/app.js"></script></body></html>

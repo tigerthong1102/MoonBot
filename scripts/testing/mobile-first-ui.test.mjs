@@ -255,3 +255,40 @@ it("offers a desktop draft from a synced notice only after its receiver is chose
   expect(el("transcript").textContent).toContain("Draft opened");
   expect(document.querySelector("[data-transfer]")).toBeNull();
 });
+
+it("waits for an explicit selection, saves only its offsets, opens the cited source and forgets it",async()=>{
+  const id=crypto.randomUUID(),turn=crypto.randomUUID(),content="before 🌱 after";
+  const item={id,thread:saved,turn,title:"Saved",part:"answer",quote:"🌱",start:7,end:9};
+  const writes=[];
+  let kept=false;
+  vi.stubGlobal("fetch",async(path,init)=>{
+    if (path.endsWith("/threads")) return Response.json({account:"alice",threads:[{id:saved,title:"Saved"}]});
+    if (path.endsWith("/history")) return Response.json({turns:[{id:turn,prompt:"hello",answer:content,state:"complete"}]});
+    if (path.endsWith("/prepare")) return Response.json({content,instance:"fixture",fingerprint:"hash",revision:0});
+    if (path.endsWith("/save")) {kept=true;writes.push(JSON.parse(init.body));return Response.json({id,revision:1});}
+    if (path.endsWith("/forget")) {kept=false;return Response.json({revision:2});}
+    if (path.endsWith("/citation")) return Response.json({...item,content});
+    if (path.endsWith("/list")) return Response.json({revision:kept?1:0,items:kept?[item]:[]});
+    throw Error(path);
+  });
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  const select=[...el("transcript").querySelectorAll("button")].findLast(b=>b.textContent==="Select excerpt");
+  select.click();await idle();
+  el("excerptClose").click();
+  expect(writes).toEqual([]);
+  select.click();await idle();
+  el("excerptContent").setSelectionRange(7,9);
+  el("excerptConfirm").click();await idle();
+  expect(writes).toEqual([{account:"alice",thread:saved,turn,part:"answer",instance:"fixture",fingerprint:"hash",revision:0,start:7,end:9,consent:"save-selected-excerpt"}]);
+  el("excerptPanel").open=true;
+  el("excerptPanel").dispatchEvent(new Event("toggle"));
+  await idle();
+  expect(el("excerptList").textContent).toContain("🌱");
+  el("excerptList").querySelector("button").click();await idle();
+  expect(el("excerptContent").value).toBe(content);
+  expect(el("excerptContent").selectionStart).toBe(7);
+  el("excerptClose").click();
+  el("excerptList").querySelectorAll("button")[1].click();await idle();
+  expect(kept).toBe(false);
+});

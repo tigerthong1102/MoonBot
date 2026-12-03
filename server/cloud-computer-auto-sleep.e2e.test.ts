@@ -291,7 +291,6 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
           expect(result.body).toEqual({ ok: true });
           break;
         }
-        // This specific conflict is raised before assignment while auto-sleep owns the lifecycle lock.
         conflicts++;
         stop.resolve();
         await pause(40);

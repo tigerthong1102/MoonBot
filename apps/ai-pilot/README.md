@@ -164,8 +164,13 @@ tables. Do not apply it to a history-only gateway. Before any rollout, integrate
 and retest current session, payer and provider-ledger changes together. Drain
 old gateway writers before migration. Closing a session removes its personal
 provider key. A later reconciliation that requires the original session and key
-cannot run after closure. Define how outstanding holds will be reviewed before
-taking requests. Do not infer a charge or release from missing credentials.
+cannot run after closure. Any personal usage row for the owner with unknown
+cost blocks both start and confirmation (409, deletion_usage_pending), across
+all dates and providers. The block does not settle or release anything. A
+confirmed zero is distinct from an unknown cost. Start a new request after
+review. Before rollout, provide a private operator path for unresolved cases,
+including users who have already lost the original session. Do not infer a
+charge or release from missing credentials.
 
 Both `/mobile/account-deletion/` and `/api/account-deletion/` accept POST.
 `start` uses the verified session address and the existing issuer sign-in OTP.

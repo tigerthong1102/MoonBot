@@ -42,6 +42,8 @@ export function accountDeletion(ledger,accounts) {
     return {...row,state:"external_review_required",gateway:"access_revoked_active_chat_removed",pending};
   }
   function eligible(owner) {
+    if (db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND cost IS NULL LIMIT 1").get(owner))
+      throw new Fault(409,"deletion_usage_pending");
     if (ledger.recurringOrder(owner) || db.prepare("SELECT 1 FROM orders WHERE owner=? AND state='pending'").get(owner))
       throw new Fault(409,"deletion_billing_pending");
   }

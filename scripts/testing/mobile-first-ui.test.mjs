@@ -514,3 +514,32 @@ it("checks a saved receipt on a fresh signed-out page without putting the key in
  await vi.waitFor(()=>expect(el("receiptResult").textContent).toContain("persisted-reference"));
  expect(el("receiptLookup").value).toBe("");
 });
+
+it("explains a pending personal charge without retrying closure or displaying private details",async()=>{
+ const receipt="r".repeat(43), calls=[];
+ vi.stubGlobal("fetch",vi.fn(async path=>{
+   if(path.endsWith("/threads")) return Response.json({account:"alice",threads:[],accountDeletionReview:true});
+   if(path.includes("account-deletion")) {
+     calls.push(path);
+     if(path.endsWith("/start")) return Response.json({receipt});
+     return Response.json({error:{code:"deletion_usage_pending",message:"private billing details"}},{status:409});
+   }
+   return Response.json({});
+ }));
+ await import("../../apps/ai-pilot/mobile-ui.js");
+ await vi.waitFor(()=>expect(el("deletionPanel").hidden).toBe(false));
+ el("deletionPanel").open=true;
+ el("deletionStart").click();
+ await vi.waitFor(()=>expect(el("deletionToken").value).toBe(receipt));
+ el("receiptSave").click();
+ el("receiptRepeat").value=receipt;
+ el("deletionOtp").value="12345678";
+ el("deletionForm").requestSubmit();
+ await vi.waitFor(()=>expect(el("announcement").textContent).toBe(mobileCatalog("en").messages.deletion_usage_pending));
+ expect(el("announcement").textContent).not.toContain("private billing details");
+ expect(el("deletionForm").hidden).toBe(true);
+ expect(el("deletionOtp").value).toBe("");
+ expect(el("receiptRepeat").value).toBe("");
+ expect(el("chat").hidden).toBe(false);
+ expect(calls).toHaveLength(2);
+});

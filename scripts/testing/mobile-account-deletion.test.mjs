@@ -129,3 +129,96 @@ test("native closure reports only active gateway cleanup while accounting and is
    expect(await (await post("receipt",{receipt},false)).json()).toEqual(result);
  } finally {await f.close()}
 });
+
+import {mobileOpenRouter} from "../../apps/ai-pilot/mobile-openrouter.mjs";
+
+async function connectPersonal(f,cookie) {
+ const post=(path,data={})=>f.call(path,cookie,{account:"alice",...data});
+ f.settings.openRouterOAuth=true;
+ const state=new URL((await (await post("/provider/start")).json()).url).searchParams.get("state");
+ expect((await post("/provider/complete",{state,code:"fixture-code"})).status).toBe(200);
+ return post;
+}
+
+test("a personal reservation during verification blocks closure, survives restart and keeps the original session",()=>setup(async({f,cookie,db,call,begin})=>{
+ const post=await connectPersonal(f,cookie);
+ const challenge=await begin();
+ let reads=0;
+ f.behavior.beforeMe=async()=>{
+   if(++reads!==2) return;
+   f.behavior.beforeMe=undefined;
+   f.behavior.disconnect=true;
+   const sent=await post("/send",{thread:crypto.randomUUID(),id:crypto.randomUUID(),prompt:"fixture",save:true,provider:"openrouter"});
+   expect(await sent.text()).toContain("interrupted");
+ };
+ const result=await call("confirm",challenge);
+ expect(result.status).toBe(409);
+ expect(await result.json()).toEqual({error:{code:"deletion_usage_pending",message:"deletion_usage_pending"}});
+ expect(deletionQueue(db)).toEqual([]);
+ expect(db.prepare("SELECT count(*) n FROM mobile_provider_keys").get().n).toBe(1);
+ expect((await f.call("/threads",cookie)).status).toBe(200);
+ db.prepare("UPDATE mobile_byok_usage SET created=created-172800000").run();
+ const before=db.prepare("SELECT reserved,cost FROM mobile_byok_usage").get();
+ expect(before.reserved).toBeGreaterThan(0);
+ expect(before.cost).toBeNull();
+ const restarted=new Ledger(f.file);
+ try {
+   const service=accountDeletion(restarted,{requestOTP(){throw Error("unexpected mail")}});
+   await expect(service.start({id:"alice"},{},()=>{})).rejects.toThrow("deletion_usage_pending");
+   expect(restarted.db.prepare("SELECT reserved,cost FROM mobile_byok_usage").get()).toEqual(before);
+ } finally {restarted.db.close()}
+ expect((await call("start")).status).toBe(409);
+ expect((await call("receipt",{receipt:challenge.receipt})).status).toBe(404);
+ expect(f.generations).toHaveLength(1);
+}));
+
+test("start rechecks the owner after sending mail and before persisting the challenge",()=>setup(async({f,db})=>{
+ const session={hash:db.prepare("SELECT handle FROM mobile_sessions WHERE owner='alice'").get().handle,owner:"alice"};
+ db.exec("ALTER TABLE mobile_byok_usage ADD COLUMN provider TEXT NOT NULL DEFAULT 'fixture-other-provider'");
+ const service=accountDeletion(f.ledger,{requestOTP(){
+   db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES ('alice','prior',0,'fixture','fixture',1)").run();
+ }});
+ await expect(service.start({id:"alice",email:"alice@example.test"},session,()=>{})).rejects.toThrow("deletion_usage_pending");
+ expect(db.prepare("SELECT count(*) n FROM deletion_challenges").get().n).toBe(0);
+}));
+
+test("closure wins before a delayed personal reserve, ignoring other owners and settled zero usage",()=>setup(async({f,cookie,peer,db,call,begin})=>{
+ await connectPersonal(f,cookie);
+ const personal=mobileOpenRouter(peer,f.settings,f.http);
+ const session={owner:"alice",hash:db.prepare("SELECT handle FROM mobile_sessions WHERE owner='alice'").get().handle};
+ const expected=personal.keyHash(session);
+ const insert=db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,cost) VALUES (?,'prior',0,'fixture','fixture',1,?)");
+ insert.run("bob",null);
+ insert.run("alice",0);
+ const challenge=await begin();
+ expect((await call("confirm",challenge)).status).toBe(202);
+ const request={model:f.config.model,messages:[{role:"user",content:"fixture"}]};
+ await expect(personal.run(session,crypto.randomUUID(),request,f.config,{signal:new AbortController().signal},expected)).rejects.toThrow("gateway_access_closed");
+ expect(db.prepare("SELECT owner,cost FROM mobile_byok_usage ORDER BY owner").all()).toEqual([{owner:"alice",cost:0},{owner:"bob",cost:null}]);
+ expect(f.generations).toHaveLength(0);
+ expect(deletionQueue(db)).toHaveLength(1);
+}));
+
+test("a new request can close only after ordinary provider settlement and replay returns the same receipt",()=>setup(async({f,cookie,db,call,begin})=>{
+ const post=await connectPersonal(f,cookie);
+ const challenge=await begin(), started=Promise.withResolvers();
+ f.behavior.delay=60000;
+ f.behavior.onProviderStream=started.resolve;
+ const sent=post("/send",{thread:crypto.randomUUID(),id:crypto.randomUUID(),prompt:"fixture",save:true,provider:"openrouter"}).then(r=>r.text());
+ const stream=await started.promise;
+ try {
+   expect((await call("confirm",challenge)).status).toBe(409);
+   expect(db.prepare("SELECT cost FROM mobile_byok_usage").get().cost).toBeNull();
+   expect(deletionQueue(db)).toEqual([]);
+ } finally {stream.finish();await sent}
+ expect(db.prepare("SELECT cost FROM mobile_byok_usage").get().cost).toBe(100);
+ const fresh=await begin();
+ const response=await call("confirm",fresh);
+ expect(response.status).toBe(202);
+ const accepted=await response.json();
+ expect((await call("confirm",fresh)).status).toBe(401);
+ expect(await (await call("receipt",{receipt:fresh.receipt})).json()).toEqual(accepted);
+ expect(deletionQueue(db)).toHaveLength(1);
+ expect(db.prepare("SELECT cost FROM mobile_byok_usage").get().cost).toBe(100);
+ expect(f.generations).toHaveLength(1);
+}));

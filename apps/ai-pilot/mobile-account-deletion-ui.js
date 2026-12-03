@@ -65,7 +65,13 @@ export function installDeletion({el,t,api,action,status,signedOut,channel}) {
       let result;
       try {
         result=await (await api("account-deletion/confirm",{receipt,otp,confirm:"erase-personal-gateway-data-and-request-account-review"})).json();
-      } catch {
+      } catch (error) {
+        if(epoch!==generation) return;
+        if(error?.code==="deletion_usage_pending") {
+          resetForm();
+          status(t("deletion_usage_pending"));
+          return;
+        }
         try {result=await lookup(receipt);}
         catch {el("deletionCancel").disabled=false; status(t("deletionUnknown")); return;}
       }

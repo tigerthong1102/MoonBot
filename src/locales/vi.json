@@ -12037,6 +12037,7 @@
   "mobileChat.deletionConfirm": "Xóa dữ liệu tại cổng và yêu cầu xét xóa tài khoản",
   "mobileChat.deletionCancel": "Hủy",
   "mobileChat.deletionPending": "Đã khóa truy cập cổng. Việc xóa tài khoản còn chờ rà soát danh tính, thiết bị, tệp chung, nhà cung cấp, thanh toán và bản sao lưu. Mã tham chiếu",
+  "mobileChat.deletion_usage_pending": "Chưa thể xóa tài khoản vì chi phí sử dụng nhà cung cấp cá nhân đang chờ đối soát. Hãy giữ phiên đăng nhập và kết nối với nhà cung cấp để đối soát. Khi chi phí đã được xác nhận, hãy tạo yêu cầu xóa mới.",
   "mobileChat.deletionUnknown": "Chưa xác nhận kết quả. Hãy tra biên nhận đã lưu trước khi thử lại.",
   "mobileChat.eraseHistoryConfirm": "Xóa vĩnh viễn tất cả hội thoại chat độc lập của tài khoản này khỏi cơ sở dữ liệu chat đang hoạt động? Hộp thư, sổ giao dịch ví và bản sao lưu nằm ngoài phạm vi xóa.",
   "mobileChat.todayAndReminders": "Hôm nay và lời nhắc",

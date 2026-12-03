@@ -73,6 +73,7 @@ export function mobileOpenRouter(ledger, settings, http) {
     day.setUTCHours(0,0,0,0);
     stream.signal.throwIfAborted();
     const bearer = ledger.tx(() => {
+      ledger.requireOpen(session.owner);
       const key = settings.openRouterOAuth && personal.get(session.hash);
       if (!key) throw new Fault(409,"provider_disconnected");
       if (key.keyHash !== expectedKeyHash) throw new Fault(409,"provider_conflict");

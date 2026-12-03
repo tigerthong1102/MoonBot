@@ -12037,6 +12037,7 @@
   "mobileChat.deletionConfirm": "Erase gateway data and request account review",
   "mobileChat.deletionCancel": "Cancel",
   "mobileChat.deletionPending": "Gateway access revoked. Account deletion remains pending review of identity, devices, shared files, providers, billing and backups. Reference",
+  "mobileChat.deletion_usage_pending": "Deletion was not submitted because your personal provider usage has an unconfirmed cost. Keep this session and provider connected for review. Once the cost is confirmed, start a new deletion request.",
   "mobileChat.deletionUnknown": "Result unconfirmed. Check the saved receipt before retrying.",
   "mobileChat.eraseHistoryConfirm": "Permanently erase all standalone chat conversations for this account from the active chat database? Your Inbox, wallet records and backups are outside this action.",
   "mobileChat.todayAndReminders": "Today and reminders",

@@ -43,7 +43,7 @@ function brokerCandidates(threadId: string, botId: string): string[] {
   return [join(dataDir, `perm-${prefix}${digest}.sock`), join(tmpdir(), `omb-perm-${scope}.sock`)];
 }
 
-async function connectBroker(paths: string[], timeout = 20_000, dial: (path: string) => Socket = connect): Promise<Socket> {
+async function connectBroker(paths: string[], timeout = 20_000, dial: (path: string) => Socket = connect) {
   const deadline = performance.now() + timeout;
   const signal = AbortSignal.timeout(timeout);
   const failures = new Map<string, string>();
@@ -55,8 +55,10 @@ async function connectBroker(paths: string[], timeout = 20_000, dial: (path: str
         // A Unix socket path can exist between bind and listen.
         statSync(path);
         socket = dial(path);
+        let failure: Error | undefined;
+        socket.on("error", error => { failure ??= error; });
         await once(socket, "connect", { signal });
-        return socket;
+        return { socket, check() { if (failure) throw failure; } };
       } catch (error) {
         socket?.destroy();
         if (signal.aborted && (error as Error).name === "AbortError") {
@@ -84,9 +86,25 @@ it("waits for a bound broker to listen and disposes each failed connection", asy
   });
   try {
     expect(attempts.map(socket => socket.destroyed)).toEqual([true, true, false]);
-    expect(connected).toBe(attempts[2]);
+    expect(connected.socket).toBe(attempts[2]);
   } finally {
-    connected.destroy();
+    connected.socket.destroy();
+  }
+});
+
+it("reports socket errors after connection while waiting for the card", async () => {
+  const socket = new Socket();
+  const broker = await connectBroker([FAKE_CLAUDE], 2000, () => {
+    queueMicrotask(() => socket.emit("connect"));
+    return socket;
+  });
+  try {
+    broker.check();
+    const failure = new Error("connection reset");
+    socket.emit("error", failure);
+    expect(broker.check).toThrow(failure);
+  } finally {
+    socket.destroy();
   }
 });
 
@@ -214,23 +232,28 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
       timeout: 20_000,
     }).toBe(true);
 
-    const conn = await connectBroker(brokerCandidates(runThreadId, bot.id));
+    const broker = await connectBroker(brokerCandidates(runThreadId, bot.id));
     try {
       const steer = await api("POST", `/api/bots/${bot.id}/messages`, { text: "continue", threadId: runThreadId });
       expect(steer.status).toBe(202);
       expect(steer.body.steered).toBe(true);
 
       // An ordinary command on purpose: the destructive guard would card `rm -rf` whatever the mark said.
-      const second = ask(conn, "ask-after-steer", "ls -la ./dist");
+      broker.check();
+      const second = ask(broker.socket, "ask-after-steer", "ls -la ./dist");
       await expect.poll(
-        async () => (await threadMessages(runThreadId)).some((m) => m.kind === "options" && m.card?.requestId === "ask-after-steer"),
+        async () => {
+          broker.check();
+          return (await threadMessages(runThreadId)).some((m) => m.kind === "options" && m.card?.requestId === "ask-after-steer");
+        },
         { timeout: 20_000 },
       ).toBe(true);
       const card = (await threadMessages(runThreadId)).find((m) => m.card?.requestId === "ask-after-steer");
       expect(card?.card?.answered, "the steered turn auto-approved — the self-POST lifted the unattended mark").toBeUndefined();
+      broker.check();
       expect(second.answered()).toBe(false);
     } finally {
-      conn.destroy();
+      broker.socket.destroy();
       writeFileSync(finishGate, "finish");
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
     }

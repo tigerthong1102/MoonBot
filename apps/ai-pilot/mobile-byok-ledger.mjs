@@ -6,6 +6,10 @@ export function migrateMobileProviders(ledger) {
       if (!has(table, "provider")) db.exec(`ALTER TABLE ${table} ADD COLUMN provider TEXT NOT NULL DEFAULT 'openrouter'`);
     }
     if (!has("mobile_byok_usage", "policy")) db.exec("ALTER TABLE mobile_byok_usage ADD COLUMN policy TEXT");
+    for (const [name,type] of [["streamEvidence","TEXT"],["reviewToken","TEXT"],["reviewUntil","INTEGER"],["streamUSD","TEXT"],["upstreamByok","INTEGER"],["sessionProof","TEXT"],["reconciledAt","INTEGER"],["evidenceSource","TEXT"],["evidenceHash","TEXT"]]) {
+      if (!has("mobile_byok_usage",name)) db.exec(`ALTER TABLE mobile_byok_usage ADD COLUMN ${name} ${type}`);
+    }
+    db.exec(`CREATE INDEX IF NOT EXISTS mobile_byok_generation ON mobile_byok_usage(generation) WHERE generation IS NOT NULL`);
     db.exec(`CREATE INDEX IF NOT EXISTS mobile_byok_unsettled ON mobile_byok_usage(owner,provider,created) WHERE cost IS NULL`);
   });
 }

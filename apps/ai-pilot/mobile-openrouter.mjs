@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { migrateMobileProviders, personalUsage } from "./mobile-byok-ledger.mjs";
+import { parsePersonalJSON, personalCost } from "./mobile-byok-cost.mjs";
+import { usageSession } from "./mobile-byok-reconcile.mjs";
 import { mobileModelPolicy } from "./mobile-models.mjs";
 import { digest, Fault } from "./ledger.mjs";
 import { boundedRequest, maximumCost } from "./router.mjs";
@@ -90,8 +92,8 @@ export function mobileOpenRouter(ledger, settings, http) {
         + (SELECT count(*) FROM mobile_byok_rejections WHERE owner=:owner AND provider='openrouter' AND created>=:since) AS n`).get({ owner:session.owner, since:now-60000 }).n;
       if (recent >= 10) throw new Fault(429, "account_rate_limit");
       if (exposure + reserve > 250000) throw new Fault(429, "provider_daily_limit");
-      db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,provider,policy) VALUES (?,?,?,?,?,?,'openrouter',?)")
-        .run(session.owner, id, now, config.model, key.keyHash, reserve, mobileModelPolicy(config));
+      db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,provider,policy,sessionProof) VALUES (?,?,?,?,?,?,'openrouter',?,?)")
+        .run(session.owner, id, now, config.model, key.keyHash, reserve, mobileModelPolicy(config),usageSession(session));
       return {bearer:session.open("openrouter-key",key.sealed),now};
     });
     const response = await http(base + "chat/completions", { method:"POST", redirect:"error",
@@ -113,16 +115,38 @@ export function mobileOpenRouter(ledger, settings, http) {
         db.prepare("UPDATE mobile_byok_usage SET cost=0 WHERE owner=? AND id=? AND provider='openrouter' AND keyHash=? AND cost IS NULL").run(session.owner,id,expectedKeyHash);
       throw new Fault(503, "provider_connection_failed");
     }
-    const result = await consumeMobileStream(response, stream, generation => {
-      db.prepare("UPDATE mobile_byok_usage SET generation=? WHERE owner=? AND id=? AND provider='openrouter' AND keyHash=? AND cost IS NULL").run(generation, session.owner, id,expectedKeyHash);
-    });
-    const usage = result.usage;
-    if (Number.isFinite(usage?.cost) && usage.cost >= 0 && Number.isSafeInteger(Math.ceil(usage.cost * 1000000))) {
-      const count = n => Number.isSafeInteger(n) && n >= 0 ? n : null;
-      db.prepare("UPDATE mobile_byok_usage SET cost=?,input=?,output=? WHERE owner=? AND id=? AND provider='openrouter' AND keyHash=? AND cost IS NULL")
-        .run(Math.ceil(usage.cost * 1000000), count(usage.prompt_tokens), count(usage.completion_tokens), session.owner, id,expectedKeyHash);
+    const binding = {owner:session.owner,id,key:expectedKeyHash,proof:usageSession(session)};
+    const bound = "owner=:owner AND id=:id AND provider='openrouter' AND keyHash=:key AND sessionProof=:proof AND cost IS NULL";
+    const observe = db.prepare(`UPDATE mobile_byok_usage SET
+      streamEvidence=CASE WHEN streamEvidence='conflict' OR :invalid OR (generation IS NOT NULL AND generation<>:generation)
+        OR (streamUSD IS NOT NULL AND streamUSD<>:amount) THEN 'conflict' ELSE 'streaming' END,
+      generation=coalesce(generation,:generation),streamUSD=coalesce(streamUSD,:amount),
+      upstreamByok=CASE WHEN :upstream THEN 1 ELSE upstreamByok END WHERE ${bound}`);
+    let recording = false;
+    try {
+      const result = await consumeMobileStream(response,stream,null,{
+        parse:text => parsePersonalJSON(text,"cost"),
+        observe(event,valid) {
+          const usage = event?.usage, amount = personalCost(usage);
+          recording = true;
+          observe.run({...binding,generation:valid ? event.id : null,amount:valid ? amount?.decimal ?? null : null,
+            invalid:Number(!valid || (usage?.cost != null && !amount)),upstream:Number(valid && usage?.is_byok === true)});
+          recording = false;
+        },
+      });
+      const usage = result.usage, amount = personalCost(usage);
+      if (amount && usage.is_byok === false) ledger.tx(() => {
+        if (ledger.generationConflict(session.owner,id,"openrouter",result.id)) return;
+        const count = n => Number.isSafeInteger(n) && n >= 0 ? n : null;
+        db.prepare(`UPDATE mobile_byok_usage SET cost=:cost,input=:input,output=:output,upstreamByok=0,streamEvidence=NULL
+          WHERE ${bound} AND generation=:generation AND streamUSD=:amount AND streamEvidence='streaming' AND upstreamByok IS NULL`)
+          .run({...binding,generation:result.id,amount:amount.decimal,cost:amount.micros,
+            input:count(usage.prompt_tokens),output:count(usage.completion_tokens)});
+      });
+      return result;
+    } finally {
+      if (!recording) db.prepare(`UPDATE mobile_byok_usage SET streamEvidence=NULL WHERE ${bound} AND streamEvidence='streaming'`).run(binding);
     }
-    return result;
   }
   return { info, start, complete, disconnect, run, keyHash:session => personal.get(session.hash)?.keyHash };
 }

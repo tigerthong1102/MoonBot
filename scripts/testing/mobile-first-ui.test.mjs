@@ -455,3 +455,62 @@ it("does not misreport a schedule stop while its own request is pending",async()
   release.resolve();await idle();
   expect(el("aiRoutineList").querySelector("button")).toBeNull();
 });
+
+it("keeps cancellation local and recovers a lost deletion response by private receipt",async()=>{
+ const receipt="x".repeat(43), calls=[];
+ vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+   if(path.endsWith("/threads")) return Response.json({account:"alice",threads:[],accountDeletionReview:true});
+   if(path.includes("account-deletion")) {
+     calls.push(path);
+     if(path.endsWith("/start")) return Response.json({receipt});
+     if(path.endsWith("/confirm")) throw TypeError("lost response");
+     expect(JSON.parse(init.body).receipt).toBe(receipt);
+     return Response.json({state:"external_review_required",id:"private-reference"});
+   }
+   return Response.json({});
+ }));
+ await import("../../apps/ai-pilot/mobile-ui.js");
+ await vi.waitFor(()=>expect(el("deletionPanel").hidden).toBe(false));
+ const start=async()=>{
+   el("deletionPanel").open=true;
+   el("deletionStart").click();
+   await vi.waitFor(()=>expect(el("deletionToken").value).toBe(receipt));
+ };
+ await start();
+ el("deletionCancel").click();
+ expect(el("deletionToken").value).toBe("");
+ expect(calls).toHaveLength(1);
+ await start();
+ el("deletionOtp").value="12345678";
+ el("receiptSave").click();
+ expect(el("deletionToken").value).toBe("");
+ el("receiptRepeat").value="y".repeat(43);
+ el("deletionForm").requestSubmit();
+ expect(calls).toHaveLength(2);
+ el("receiptRepeat").value=receipt;
+ el("deletionForm").requestSubmit();
+ await vi.waitFor(()=>expect(el("receiptResult").textContent).toContain("private-reference"));
+ el("deletionPanel").dispatchEvent(new Event("toggle"));
+ expect(el("receiptResult").textContent).toContain("private-reference");
+ expect(el("chat").hidden).toBe(true);
+ expect(calls.filter(x=>x.endsWith("/confirm"))).toHaveLength(1);
+});
+
+it("checks a saved receipt on a fresh signed-out page without putting the key in the URL",async()=>{
+ const receipt="r".repeat(43);
+ el("receiptPanel").hidden=false;
+ vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+   expect(path).not.toContain(receipt);
+   if(path.endsWith("/receipt")){
+     expect(JSON.parse(init.body).receipt).toBe(receipt);
+     return Response.json({state:"external_review_required",id:"persisted-reference"});
+   }
+   return Response.json({error:{code:"signed_out"}},{status:401});
+ }));
+ await import("../../apps/ai-pilot/mobile-ui.js");
+ await vi.waitFor(()=>expect(el("login").hidden).toBe(false));
+ el("receiptLookup").value=receipt;
+ el("receiptCheck").click();
+ await vi.waitFor(()=>expect(el("receiptResult").textContent).toContain("persisted-reference"));
+ expect(el("receiptLookup").value).toBe("");
+});

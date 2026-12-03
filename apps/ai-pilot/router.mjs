@@ -144,6 +144,7 @@ export function router(ledger, settings, http = fetch) {
       throw e;
     }
     const claimed = ledger.tx(() => {
+      if (db.prepare("SELECT 1 FROM account_deletions WHERE owner=?").get(owner)) return false;
       const now=Date.now();
       if (routine && (!db.prepare("SELECT 1 FROM inference_attempts WHERE owner=? AND id=? AND token=? AND preparing=1 AND expires>?")
         .get(owner,id,token,now) || !routine.dispatch())) return false;

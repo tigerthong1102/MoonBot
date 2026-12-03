@@ -148,3 +148,65 @@ Hàm yêu cầu cấp rõ hàm HTTP, tín hiệu hủy và callback nhận từn
 Thời hạn tối đa 90 giây gồm cả lúc chờ callback. Bộ đọc giới hạn dữ liệu nhận từ HTTP ở 2 MiB, mỗi khung ở 192 KiB và chỉ nhận tập con SSE dùng dòng dữ liệu, bình luận, LF hoặc CRLF. Bộ giải mã giới hạn văn bản đầu ra ở 128 KiB. Đây là giới hạn tại bộ đọc, không khống chế bộ nhớ nội bộ của HTTP hay buộc nhà cung cấp ngừng tính phí. Hàm gọi `onDelta(event, signal)` với cùng tín hiệu tổng hợp mà HTTP nhận, bao gồm hủy từ bên gọi và hết thời hạn nội bộ. Callback phải kiểm lại phiên và `signal.throwIfAborted()` sau mỗi `await`, ngay trước khi hiển thị hoặc lưu dữ liệu. Không thể cưỡng bức dừng một callback bỏ qua tín hiệu. Lỗi sau khi bắt đầu gửi luôn trả trạng thái chưa rõ. Không tự hoàn dự phòng, thử lại hay chuyển nguồn thanh toán. Thành công cũng chưa xác minh được phí.
 
 Fingerprint không phải khóa chống gửi trùng. Đường sản phẩm vẫn cần kiểm quyền và giữ dự phòng trong giao dịch bền vững trước khi gọi, ghi generation theo lượt, xử lý đăng xuất, hủy, mất kết nối, khởi động lại và đối soát chi phí riêng cho OpenAI.
+
+### Account deletion review (isolated pilot only)
+
+No production operator or external deletion worker is configured. The server CLI
+does not enable submission. Only an embedding with an assigned private reviewer
+may explicitly set `settings.accountDeletionReview=true`. The web account tools
+then show the scope, a warning to export and resolve credit first, and a separate
+confirmation. Do not enable this for customers until there is a staffed process,
+purpose-specific verification mail, a retention decision, a way to record external
+outcomes and a tested restore procedure that reapplies revocations.
+
+This review depends on the integrated reminder, excerpt, model and AI schedule
+tables. Do not apply it to a history-only gateway. Before any rollout, integrate
+and retest current session, payer and provider-ledger changes together. Drain
+old gateway writers before migration. Closing a session removes its personal
+provider key. A later reconciliation that requires the original session and key
+cannot run after closure. Define how outstanding holds will be reviewed before
+taking requests. Do not infer a charge or release from missing credentials.
+
+Both `/mobile/account-deletion/` and `/api/account-deletion/` accept POST.
+`start` uses the verified session address and the existing issuer sign-in OTP.
+Save the private receipt key separately and re-enter it after hiding the original. Lost keys cannot be reissued. `confirm` checks the explicit
+action, fresh issuer identity and original identity. Under the SQLite write lock
+it checks the session again, the five-minute challenge, owner, address digest,
+receipt digest and outstanding billing. Pending orders and live subscriptions
+block closure. A committed request returns 202. After a lost response, submit
+the key in the body to `receipt`, including after logout. This status capability
+cannot authorize deletion. A missing receipt does not prove an in-flight
+confirmation failed. Never log the key.
+
+The receipt field `gateway=access_revoked_active_chat_removed` describes the
+local access and active chat changes only. Accounting and the issuer subject
+can remain. Neither this field nor HTTP 202 confirms account-wide erasure.
+
+The transaction fences gateway login and managed dispatch, removes active
+private chat, excerpts, reminders, schedules and gateway sessions, and preserves
+accounting. Already admitted inference can still settle. A managed secret may
+remain while requests need reconciliation. The deletion marker prevents reuse
+of the same issuer subject at this gateway. Logical deletion does not scrub
+SQLite pages, WAL, copies, devices or backups.
+
+Run `node apps/ai-pilot/server.mjs account-deletion-queue` against the intended
+pilot database in a private operator environment. Protect the output containing
+issuer subjects. Track the reference in a restricted case record. Each receipt
+stays `external_review_required`. No automatic notification or completion is
+implemented. Verify each identity binding separately before any external action.
+
+* Inventory installations and provider grants before revoking the credentials
+  required for cleanup. The existing Composio broker erase operation needs
+  installation authority. Retry its 202 response and honor shared-user retention.
+* Revoke issuer sessions and installation access and verify endpoint, tunnel
+  and DNS cleanup independently. Review devices, local transcripts and caches.
+* Inbox has separate identity and storage. Never join by email or cascade a room
+  owner deletion through other members' posts. Review memberships, saved copies,
+  files and continuing shared rights.
+* Resolve holds, credit, subscriptions, refunds and disputes. Review retained
+  accounting fields for minimization and revoke remote keys when safe. No store
+  cancellation or retention deadline is implied. Review providers and backups.
+
+[OpenMausBot's published guidance](https://github.com/milind-soni/OpenMausBot/blob/f146eefbcc51e51c776625180c288b33c8b84a3f/docs/ios-privacy.md#L93-L113)
+separates privately verified hosted requests from local computer data. Its
+support channel does not operate this fork.

@@ -1,3 +1,4 @@
+import { accountDeletion } from "./account-deletion.mjs";
 import { mobileExcerpts } from "./mobile-excerpts.mjs";
 import { mobileModels } from "./mobile-models.mjs";
 import { nativeChat, nativePath } from "./native-chat.mjs";
@@ -20,6 +21,7 @@ import { catalog, digest, Fault } from "./ledger.mjs";
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const inboxPublic = "../../cloudflare/control-plane/inbox/public/";
 const assets = new Map([
+  ["/mobile/mobile-account-deletion-ui.js", ["./mobile-account-deletion-ui.js", "application/javascript"]],
   ["/mobile/inbox.css", [inboxPublic + "inbox.css", "text/css"]],
   ["/mobile/callback", ["./mobile.html", "text/html"]],
   ["/mobile", ["./mobile.html", "text/html"]],
@@ -42,6 +44,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const db = ledger.db;
   const clipboard = stripTypeScriptTypes(readFileSync(new URL("../../src/lib/clipboard-write.ts", import.meta.url), "utf8"));
   const sessions = mobileSessions(db);
+  function issueSession(res,owner,...args) {
+    return ledger.tx(()=>{
+      ledger.requireOpen(owner);
+      return sessions.issue(res,owner,...args);
+    });
+  }
+  const deletion=accountDeletion(ledger,accounts);
   const textSkills = mobileTextSkills();
   db.exec(`
     CREATE TABLE IF NOT EXISTS mobile_history_generations(owner TEXT PRIMARY KEY,generation INTEGER NOT NULL);
@@ -133,17 +142,19 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       const source = readFileSync(new URL(file, import.meta.url), "utf8");
       if (type === "text/html") {
         const tag = new URL(req.url, origin).searchParams.get("lang") || preferredMobileLanguage(req.headers["accept-language"]);
-        const page = renderMobilePage(source, mobileCatalog(tag));
+        const receipts=settings.accountDeletionReview===true || db.prepare("SELECT 1 FROM account_deletions LIMIT 1").get();
+        const page = renderMobilePage(receipts ? source.replace('id="receiptPanel" hidden','id="receiptPanel"') : source, mobileCatalog(tag));
         res.writeHead(200, { "content-type": "text/html; charset=utf-8", vary: "Accept-Language" });
         return res.end(page);
       }
       res.writeHead(200, { "content-type": type + "; charset=utf-8" });
       return res.end(source);
     }
+    const deletionRoute=/^\/(?:mobile|api)\/account-deletion\/(start|confirm|receipt)$/.exec(path);
     const aiRoutineRoute=/^\/(?:mobile|api)\/ai-routines\/(list|quote|enable|revoke|receipt)$/.exec(path);
     const excerptRoute = /^\/(?:api|mobile)\/excerpts\/(list|citation|prepare|save|forget)$/.exec(path);
     const nativeReminderEdit = path === "/api/reminders/create" || path === "/api/reminders/remove";
-    const hasBody = method === "PATCH" || (method === "POST" && (!companion || aiRoutineRoute || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (!companion || deletionRoute || aiRoutineRoute || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     let owner, session, initialGeneration;
     function requireCurrentSession() {
@@ -172,16 +183,20 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           if (!bearer) throw new Fault(401, "signed_out");
           const user = await accounts.me(bearer, { requireVerifiedEmail:true });
           if (!body.email || user.email !== body.email || user.id !== body.account) throw new Fault(401, "signed_out");
-          sessions.issue(res, user.id, bearer);
+          issueSession(res, user.id, bearer);
           return json(200, { ok:true });
         }
         const { accountToken, user } = await accounts.verifyOTP(body.email, body.otp);
         if (body.client === "companion") {
-          const token = sessions.issue(res, user.id, accountToken, true, settings.mobileDesktopHandoff && body.desktopDrafts === "allow");
+          const token = issueSession(res, user.id, accountToken, true, settings.mobileDesktopHandoff && body.desktopDrafts === "allow");
           return json(200, { token, connectionId:"mobile-" + digest(JSON.stringify([origin.origin,user.id])), environment: native.environment });
         }
-        sessions.issue(res, user.id, accountToken);
+        issueSession(res, user.id, accountToken);
         return json(200, { ok: true });
+      }
+      if (method==="POST" && deletionRoute) {
+        if (deletionRoute[1]==="receipt") return json(200,deletion.receipt(body.receipt));
+        if (settings.accountDeletionReview!==true) throw new Fault(404,"not_found");
       }
       session = sessions.read(req, companion);
       if (method === "POST" && (path === "/mobile/logout" || path === "/api/auth/logout")) {
@@ -197,6 +212,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (method==="POST" && deletionRoute) {
+        if (body.account!==owner) throw new Fault(409,"account_changed");
+        if (deletionRoute[1]==="start") return json(200,await deletion.start(user,session,requireCurrentSession));
+        const accepted=await deletion.confirm(user,session,body,requireCurrentSession);
+        native.changed(owner);
+        return json(202,accepted);
+      }
       if (method === "POST" && ["/mobile/sessions", "/mobile/sessions/revoke", "/mobile/sessions/logout-all"].includes(path)) {
         if (body.account !== owner) throw new Fault(409, "account_changed");
         if (path === "/mobile/sessions") {
@@ -318,7 +340,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const threadList = () => {
       const disabledSkills = catalog(settings.catalog).disabledMobileSkills ?? [];
       const desktopHandoff = settings.mobileDesktopHandoff === true && !disabledSkills.includes("desktop");
-      return {account:owner,historyGeneration:historyGeneration(owner),desktopHandoff,
+      return {account:owner,historyGeneration:historyGeneration(owner),desktopHandoff,...(settings.accountDeletionReview===true?{accountDeletionReview:true}:{}),
         transferFromHistory:settings.mobileAccountChat === true && desktopHandoff,
         provider:personalAI.info(session),threads:lists.all(owner),disabledSkills};
     };

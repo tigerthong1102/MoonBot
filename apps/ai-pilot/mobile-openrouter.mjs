@@ -96,7 +96,7 @@ export function mobileOpenRouter(ledger, settings, http) {
     if (!response.ok) {
       if (response.status === 402 || response.status === 429) {
         ledger.tx(() => {
-          db.prepare("INSERT INTO mobile_byok_rejections(owner,id,created,keyHash,model,fingerprint,httpStatus) VALUES (?,?,?,?,?,?,?)")
+          if (!db.prepare("SELECT 1 FROM account_deletions WHERE owner=?").get(session.owner)) db.prepare("INSERT INTO mobile_byok_rejections(owner,id,created,keyHash,model,fingerprint,httpStatus) VALUES (?,?,?,?,?,?,?)")
             .run(session.owner,id,now,expectedKeyHash,config.model,fingerprint,response.status);
           db.prepare("DELETE FROM mobile_byok_usage WHERE owner=? AND id=?").run(session.owner,id);
         });

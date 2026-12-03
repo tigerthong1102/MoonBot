@@ -250,10 +250,10 @@ it("withholds conflicting answers written on the same line as an unlabelled ques
   expect(view.examples).toEqual([]);
 });
 
-it("withholds an inline answer when a later reply explicitly corrects an intermediate follow-up", () => {
+it.each(["Correction: The invoice is payable Monday afternoon.", "Answer: Monday afternoon."])("withholds an inline answer after an explicit reply to an intermediate follow-up: %s", text => {
   const original = sample("original", "Q: When is payment due?\nA: Friday.\nThe bank closes early.", 1);
   const followup = { ...sample("followup", "The invoice is payable Friday afternoon.", 2), replyToId: "original" };
-  const correction = { ...sample("correction", "Correction: The invoice is payable Monday afternoon.", 3), replyToId: "followup" };
+  const correction = { ...sample("correction", text, 3), replyToId: "followup" };
   const view = twinLearningView([], [], [original, followup, correction], { thread: "private", message: "original" });
   expect(view.incompleteSources).toContain("private");
   expect(view.examples).toEqual([]);

@@ -305,7 +305,7 @@ export function twinLearningView(
     if (hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text) && row.replyToId && byMessage.get(row.thread + ":" + row.replyToId)?.replyToId) return true;
     const correctionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;
     const mayCorrectQuestion = hasTwinQuestionAncestor(correctionParent, id => byMessage.get(row.thread + ":" + id), questionAncestors);
-    if (mayCorrectQuestion && hasCorrectionLabel(row.text) && correctionParent?.replyToId) {
+    if (mayCorrectQuestion && (hasCorrectionLabel(row.text) || hasAnswerLabel(row.text)) && correctionParent?.replyToId) {
       const previous = byMessage.get(row.thread + ":" + correctionParent.replyToId);
       const pair = previous && longInline(previous.text);
       const unanswered = previous && (pair ? !pair.answer.trim() : !/[\r\n]/u.test(previous.text) && !hasAnswerLabel(previous.text) && !hasCorrectionLabel(previous.text) && (hasQuestionLabel(previous.text) || /[?？]$/u.test(previous.text)));

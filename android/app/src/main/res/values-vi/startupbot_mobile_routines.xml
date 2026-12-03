@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_routines_unavailable">Lịch AI cần kết nối với không gian làm việc</string>
+    <string name="mobile_routines_connect_host">Trong Cài đặt, kết nối StartupBot Desktop hoặc không gian StartupBot Cloud mà bạn có quyền truy cập, rồi chọn kết nối đó.</string>
+    <string name="mobile_routines_notifications_unavailable">Chat độc lập chưa có thông báo nhắc lịch hoặc kết quả từ Lịch AI.</string>
+    <string name="mobile_routines_background_limits">Cài đặt này có thể giữ kết nối chat hoạt động. Chat độc lập vẫn chưa có Lịch AI hoặc thông báo từ tính năng này.</string>
+</resources>

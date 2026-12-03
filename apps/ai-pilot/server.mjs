@@ -194,6 +194,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     openRouterOAuth: process.env.STARTUPBOT_MOBILE_OPENROUTER_OAUTH === "1",
     mobileAccountChat: process.env.STARTUPBOT_MOBILE_ACCOUNT_CHAT === "1",
     mobileDesktopHandoff: process.env.STARTUPBOT_MOBILE_DESKTOP_HANDOFF === "1",
+    mobileReminderEditing: process.env.STARTUPBOT_MOBILE_REMINDER_EDITING === "1",
     mobileOrigin: process.env.STARTUPBOT_MOBILE_ORIGIN,
     accountOrigin: process.env.STARTUPBOT_PILOT_ACCOUNT_ORIGIN,
     stripeKey: process.env.STRIPE_TEST_KEY,

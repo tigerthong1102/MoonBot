@@ -7,7 +7,7 @@ import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
 let f, alice, bob;
-beforeEach(async () => { f=await startMobileFixture(); alice=await f.login("alice"); bob=await f.login("bob"); });
+beforeEach(async () => { f=await startMobileFixture({mobileReminderEditing:true}); alice=await f.login("alice"); bob=await f.login("bob"); });
 afterEach(async () => f.close());
 const make = (extra={}) => ({id:randomUUID(),account:"alice",title:"Fixture reminder",time:"08:05",timeZone:"Asia/Ho_Chi_Minh",revision:0,...extra});
 const read = (path,cookie=alice,account="alice") => f.call(path,cookie,{account,since:0});
@@ -273,4 +273,20 @@ it("edits at capacity and uses the shared spring-forward policy", async () => {
     expect(result.reminders).toHaveLength(24);
     expect(result.reminders.find(row=>row.id===input.id).nextAt).toBe(Date.parse("2027-03-14T07:30:00Z"));
   } finally { clock.mockRestore(); }
+});
+
+it("keeps editing unavailable during a mixed gateway rollout, including direct update requests", async () => {
+  const old=await startMobileFixture();
+  try {
+    const email="alice@example.test";
+    await old.call("/code",null,{email});
+    const {token}=await (await old.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
+    const headers={authorization:"Bearer "+token,"content-type":"application/json"};
+    const base=old.url+"/api/reminders";
+    const input=make();
+    const saved=await (await fetch(base+"/create",{method:"POST",headers,body:JSON.stringify(input)})).json();
+    expect(saved.canEdit).toBe(false);
+    expect((await fetch(base+"/update",{method:"POST",headers,body:JSON.stringify({...input,title:"Changed",revision:1})})).status).toBe(501);
+    expect(await (await fetch(base,{headers})).json()).toEqual(saved);
+  } finally { await old.close(); }
 });

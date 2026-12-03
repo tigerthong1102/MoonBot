@@ -125,7 +125,7 @@ Web tải biên nhận và các phản hồi AI đã hoàn tất khi mở mục 
 
 Trên iOS và Android standalone, mở **Cài đặt → Hôm nay và lời nhắc** để xem phản hồi đã hoàn tất trong ngày địa phương, các lời nhắc đã ghi nhận và lần hẹn tiếp theo. Ứng dụng đọc lại mỗi 15 giây khi màn hình đang mở. Cả ba thao tác tạo, sửa và xóa gửi tài khoản cùng phiên bản danh sách vừa xem qua `POST /api/reminders/create`, `POST /api/reminders/update` và `POST /api/reminders/remove`. Khi máy chủ trả `canEdit: true`, người dùng có thể sửa tên, giờ và múi giờ. Nếu chưa xác nhận được thay đổi, hãy mở lại mục sửa của lời nhắc còn tồn tại để so bản nháp với lịch hiện tại và xác nhận lại. Bản nháp chỉ giữ trong màn hình này.
 
-Khi sửa, gateway ghi nhận mốc cũ đã đến hạn trước khi áp dụng lịch mới. Đổi tên vẫn giữ tên gốc trên biên nhận cũ. Bảng bổ sung lưu tên gốc khi cần và tự dọn cùng biên nhận. Cập nhật tất cả tiến trình gateway trước khi cho phép sửa vì phiên bản cũ đọc tên hiện tại cho mọi biên nhận.
+Khi sửa, gateway ghi nhận mốc cũ đã đến hạn trước khi áp dụng lịch mới. Đổi tên vẫn giữ tên gốc trên biên nhận cũ. Bảng bổ sung lưu tên gốc khi cần và tự dọn cùng biên nhận. Mặc định máy chủ ẩn và từ chối sửa. Chỉ đặt `STARTUPBOT_MOBILE_REMINDER_EDITING=1` và khởi động lại sau khi cập nhật tất cả tiến trình gateway. Tránh hạ cấp về phiên bản cũ sau lần sửa đầu tiên vì phiên bản cũ đọc tên hiện tại cho mọi biên nhận.
 
 
 ### Hợp đồng thử nghiệm OpenAI trực tiếp

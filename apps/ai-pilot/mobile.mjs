@@ -35,6 +35,7 @@ const instructions = "You are StartupBot on a phone. Answer in the user's langua
 
 export function mobileService(ledger, settings, gateway, http, readObject, reminders,routines) {
   if (!settings.mobileOrigin) return null;
+  const canEdit = settings.mobileReminderEditing === true;
   const origin = new URL(settings.mobileOrigin);
   if (origin.origin !== settings.mobileOrigin || origin.protocol !== "https:") throw new Error("Invalid mobile HTTPS origin");
   const skin = inboxSkinCSS(readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8"));
@@ -264,15 +265,16 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     });
     if (method === "GET" && path === "/api/today")
       return json(200,today(new URL(req.url,origin).searchParams.get("since")));
-    if (method === "GET" && path === "/api/reminders") return json(200,{account:owner,canEdit:true,...withSession(() => reminders.listing(owner))});
+    if (method === "GET" && path === "/api/reminders") return json(200,{account:owner,canEdit,...withSession(() => reminders.listing(owner))});
     if (method === "POST" && (path === "/mobile/today" || path === "/mobile/reminders")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       return json(200,path.endsWith("/today") ? today(body.since) : withSession(() => reminders.listing(owner)));
     }
     if (method === "POST" && (nativeReminderEdit || path === "/mobile/reminders/create" || path === "/mobile/reminders/remove")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
+      if (path === "/api/reminders/update" && !canEdit) throw new Fault(501,"reminder_edit_unavailable");
       const result = reminders.edit(owner,body,path.split("/").pop(),requireCurrentSession);
-      return json(200,nativeReminderEdit ? {account:owner,canEdit:true,...result} : result);
+      return json(200,nativeReminderEdit ? {account:owner,canEdit,...result} : result);
     }
     if (path === "/api/routines" || path.startsWith("/api/routines/")) throw new Fault(501,"ai_routines_unavailable");
     if (method === "GET" && path === "/api/mobile-history") return json(200,{account:owner,historyGeneration:historyGeneration(owner),savedExcerpts:true});

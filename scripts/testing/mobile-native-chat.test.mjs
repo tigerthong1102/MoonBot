@@ -672,7 +672,7 @@ it("keeps a retired worker's buffered and late supplier text out of fresh native
 it("binds companion history confirmation to its signed-in account and original generation", async () => {
   const alice = await signIn("alice"), bob = await signIn("bob");
   const scope = await (await request(alice,"/api/mobile-history")).json();
-  expect(scope).toEqual({account:"alice",historyGeneration:0});
+  expect(scope).toEqual({account:"alice",historyGeneration:0,savedExcerpts:true});
   const {bots:[original]} = await (await request(alice,"/api/bots")).json();
   const erase = (token, changes = {}) => request(token,"/api/mobile-history/erase",{
     ...scope,confirm:"erase-standalone-history",...changes,

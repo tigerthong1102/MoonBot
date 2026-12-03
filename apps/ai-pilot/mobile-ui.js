@@ -1,3 +1,4 @@
+import { installExcerpts } from "./mobile-excerpt-ui.js";
 import { installInboxSelects } from "./inbox-select.js";
 import { installReminders } from "./mobile-reminder-ui.js";
 import { copyText } from "./clipboard-write.js";
@@ -33,7 +34,9 @@ function status(message = "", announcement = message) {
   if (live.textContent !== announcement) live.textContent = announcement;
 }
 const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
+const excerpts=installExcerpts({el,t,api,action,owner:()=>account,conversation:()=>thread,status});
 function signedOut() {
+  excerpts.clear();
   clearReminders();
   clearTimeout(syncTimer);
   syncRevision = undefined;
@@ -156,6 +159,7 @@ function formatAnswer(element, text) {
   const copy = document.createElement("button");
   copy.className = "ui-button";
   copy.type = "button";
+  copy.dataset.copyAnswer = "";
   copy.textContent = t("copy");
   copy.onclick = async () => {
     if (await copyText(text) === "failed") status(t("error"));
@@ -254,6 +258,8 @@ function appendTurns(turns, container) {
     user.closest("article").dataset.turn = answer.closest("article").dataset.turn = turn.id;
     answer.dataset.answer = turn.id;
     renderAnswer(answer, turn);
+    excerpts.attach(user,turn,"prompt");
+    excerpts.attach(answer,turn,"answer");
   }
 }
 async function loadHistory(replace = false) {
@@ -290,6 +296,7 @@ async function refreshAccountChat() {
   syncing = true;
   let delay = 4000;
   try {
+    await excerpts.sync();
     const data = await (await api("sync", { thread, revision:syncRevision })).json();
     if (owner !== account || busy || version !== viewVersion || data.unchanged) return;
     const selected = conversations.some(item => item.id === thread);
@@ -462,12 +469,14 @@ el("rename").onclick = () => action(async () => {
 el("eraseHistory").onclick = () => action(async () => {
   if (!window.confirm(t("eraseHistoryConfirm"))) return;
   await api("history/erase", {confirm:"erase-standalone-history"});
+  excerpts.clear();
   channel?.postMessage("changed");
   location.reload();
 });
 el("remove").onclick = () => action(async () => {
   if (el("threads").value && window.confirm(t("confirm"))) {
     await api("delete", { thread });
+    excerpts.clear();
     drafts.delete(thread);
     thread = pending = undefined;
     await list();
@@ -542,7 +551,7 @@ el("compose").onsubmit = event => {
       const history = el("history");
       const nearBottom = () => history.scrollHeight - history.clientHeight - history.scrollTop < 64;
       const following = nearBottom();
-      bubble(t("you"), prompt);
+      const user=bubble(t("you"), prompt);
       const answer = bubble(t("bot"), "");
       if (following) history.scrollTop = history.scrollHeight;
       let buffer = "", state, computerNeeded = false;
@@ -567,6 +576,11 @@ el("compose").onsubmit = event => {
       }
       if (answer.textContent) formatAnswer(answer, answer.textContent);
       if (computerNeeded) addTransferButton(answer,id);
+      else {
+        const turn={id,state,prompt,answer:answer.textContent};
+        excerpts.attach(user,turn,"prompt");
+        excerpts.attach(answer,turn,"answer");
+      }
       pending = undefined;
       const notice = state === "complete" ? "" : t(state) || t("interrupted");
       const reply = state === "complete" || state === "limited" ? answer.textContent.trim() : "";

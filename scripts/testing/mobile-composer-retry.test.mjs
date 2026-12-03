@@ -96,10 +96,10 @@ it.each([true, false])("copies a mobile answer through the legacy fallback when 
   vi.stubGlobal("navigator", { get clipboard() { throw new Error("denied"); } });
   Object.defineProperty(document, "execCommand", { configurable:true, value:legacy });
   try {
-    await el("transcript").querySelector("button").onclick();
+    await el("transcript").querySelector("[data-copy-answer]").onclick();
     expect(legacy).toHaveBeenCalledWith("copy");
     expect(el("status").textContent.length > 0).toBe(!copied);
-    expect(document.querySelector("textarea[readonly]")).toBeNull();
+    expect(document.querySelector("textarea[readonly]:not(#excerptContent)")).toBeNull();
   } finally {
     delete document.execCommand;
   }

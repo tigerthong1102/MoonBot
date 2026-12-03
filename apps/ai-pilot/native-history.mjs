@@ -3,7 +3,9 @@ import { Fault } from "./ledger.mjs";
 export function nativeHistory(db) {
   const latestTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? ORDER BY created DESC,id DESC LIMIT 1");
   const cursorTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? AND id=?");
-  const precedingTurns = db.prepare(`SELECT id,prompt,answer,created FROM mobile_turns WHERE owner=? AND thread=? AND (created,id)<=(?,?)
+  const precedingTurns = db.prepare(`SELECT id,prompt,answer,created,
+    CASE WHEN state IN ('complete','limited') THEN COALESCE((SELECT generation FROM mobile_history_generations g WHERE g.owner=mobile_turns.owner),0) END AS generation
+    FROM mobile_turns WHERE owner=? AND thread=? AND (created,id)<=(?,?)
     ORDER BY created DESC,id DESC LIMIT ?`);
   function threadPage(owner, thread, session, limit, before, around) {
     const latest = latestTurn.get(owner,thread);
@@ -20,12 +22,13 @@ export function nativeHistory(db) {
     let parentId;
     const messages = [];
     for (const turn of turns) {
-      const user = { id:turn.id, role:"user", kind:"text", at:turn.created, text:turn.prompt, parentId };
+      const generation=turn.generation==null ? {} : {historyGeneration:turn.generation};
+      const user = { ...generation,id:turn.id, role:"user", kind:"text", at:turn.created, text:turn.prompt, parentId };
       messages.push(user);
       parentId = user.id;
       if (turn.answer) {
         parentId = turn.id + "-answer";
-        messages.push({ id:parentId, parentId:user.id, role:"bot", kind:"text", text:turn.answer, at:turn.created });
+        messages.push({ ...generation,id:parentId, parentId:user.id, role:"bot", kind:"text", text:turn.answer, at:turn.created });
       }
     }
     if (choice && (!anchor || anchor === choiceId)) messages.push({ id:choiceId, parentId, role:"bot",kind:"options",at:choice.expires-120000,

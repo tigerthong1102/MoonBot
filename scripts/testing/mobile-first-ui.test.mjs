@@ -255,3 +255,95 @@ it("offers a desktop draft from a synced notice only after its receiver is chose
   expect(el("transcript").textContent).toContain("Draft opened");
   expect(document.querySelector("[data-transfer]")).toBeNull();
 });
+
+it("waits for an explicit selection, saves only its offsets, opens the cited source and forgets it",async()=>{
+  const id=crypto.randomUUID(),turn=crypto.randomUUID(),content="before 🌱 after";
+  const item={id,thread:saved,turn,title:"Saved",part:"answer",quote:"🌱",start:7,end:9};
+  const writes=[];
+  let kept=false;
+  vi.stubGlobal("fetch",async(path,init)=>{
+    if (path.endsWith("/threads")) return Response.json({account:"alice",threads:[{id:saved,title:"Saved"}]});
+    if (path.endsWith("/history")) return Response.json({turns:[{id:turn,prompt:"hello",answer:content,state:"complete"}]});
+    if (path.endsWith("/prepare")) return Response.json({content,instance:"fixture",fingerprint:"hash",revision:0});
+    if (path.endsWith("/save")) {kept=true;writes.push(JSON.parse(init.body));return Response.json({id,revision:1});}
+    if (path.endsWith("/forget")) {kept=false;return Response.json({revision:2});}
+    if (path.endsWith("/citation")) return Response.json({...item,content});
+    if (path.endsWith("/list")) return Response.json({revision:kept?1:0,items:kept?[item]:[]});
+    throw Error(path);
+  });
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  const select=[...el("transcript").querySelectorAll("button")].findLast(b=>b.textContent==="Select excerpt");
+  select.click();await idle();
+  el("excerptClose").click();
+  expect(writes).toEqual([]);
+  select.click();await idle();
+  el("excerptContent").setSelectionRange(7,9);
+  el("excerptConfirm").click();await idle();
+  expect(writes).toEqual([{account:"alice",thread:saved,turn,part:"answer",instance:"fixture",fingerprint:"hash",revision:0,start:7,end:9,consent:"save-selected-excerpt"}]);
+  el("excerptPanel").open=true;
+  el("excerptPanel").dispatchEvent(new Event("toggle"));
+  await idle();
+  expect(el("excerptList").textContent).toContain("🌱");
+  el("excerptList").querySelector("button").click();await idle();
+  expect(el("excerptContent").value).toBe(content);
+  expect(el("excerptContent").selectionStart).toBe(7);
+  el("excerptClose").click();
+  el("excerptList").querySelectorAll("button")[1].click();await idle();
+  expect(kept).toBe(false);
+});
+
+it.each(["local","peer"])("clears visible saved excerpt text and citation after %s deletion",async actor=>{
+  const id=crypto.randomUUID(),turn=crypto.randomUUID();
+  const content="source text",item={id,thread:saved,turn,title:"Saved",part:"answer",quote:"source",start:0,end:6};
+  let deleted=false;
+  vi.stubGlobal("confirm",()=>true);
+  vi.stubGlobal("fetch",async path=>{
+    if (path.endsWith("/threads")) return Response.json({account:"alice",threads:deleted?[]:[{id:saved,title:"Saved"}]});
+    if (path.endsWith("/history")) return Response.json({turns:[{id:turn,prompt:"hello",answer:content,state:"complete"}]});
+    if (path.endsWith("/list")) return Response.json({items:deleted?[]:[item],revision:0});
+    if (path.endsWith("/citation")) return Response.json({...item,content});
+    if (path.endsWith("/delete")) {deleted=true;return Response.json({ok:true});}
+    if (path.endsWith("/sync")) return Response.json({unchanged:true});
+    throw Error(path);
+  });
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  el("tools").open=el("excerptPanel").open=true;
+  el("excerptPanel").dispatchEvent(new Event("toggle"));
+  await vi.waitFor(()=>expect(el("excerptList").innerText).toContain("source"));
+  if(actor==="local") el("remove").click();
+  else {
+    el("excerptList").querySelector("button").click(); await idle();
+    expect(el("excerptContent").value).toBe(content);
+    deleted=true; window.dispatchEvent(new Event("focus"));
+  }
+  await vi.waitFor(()=>expect(el("excerptList").innerText).not.toContain("source"));
+  expect(el("excerptContent").value).toBe("");
+  expect(el("excerptDialog").open).toBe(false);
+});
+
+it("discards a delayed source preview after the page hides and returns",async()=>{
+  const turn=crypto.randomUUID(),entered=Promise.withResolvers(),release=Promise.withResolvers();
+  vi.stubGlobal("fetch",async path=>{
+    if (path.endsWith("/threads")) return Response.json({account:"alice",threads:[{id:saved,title:"Saved"}]});
+    if (path.endsWith("/history")) return Response.json({turns:[{id:turn,prompt:"hello",answer:"fixture",state:"complete"}]});
+    if (path.endsWith("/prepare")) {entered.resolve();await release.promise;return Response.json({content:"private source",instance:"test",fingerprint:"hash",revision:0});}
+    if (path.endsWith("/sync")) return Response.json({unchanged:true});
+    throw Error(path);
+  });
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  [...el("transcript").querySelectorAll("button")].find(b=>b.textContent==="Select excerpt").click();
+  await entered.promise;
+  Object.defineProperty(document,"hidden",{configurable:true,value:true});
+  try {
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pagehide"));
+  } finally {delete document.hidden;}
+  document.dispatchEvent(new Event("visibilitychange"));
+  release.resolve();
+  await idle();
+  expect(el("excerptDialog").open).toBe(false);
+  expect(el("excerptContent").value).toBe("");
+});

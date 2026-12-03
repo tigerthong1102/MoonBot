@@ -117,22 +117,32 @@ export function router(ledger, settings, http = fetch) {
     const request = boundedRequest(body, config, owner);
     const reserve = maximumCost(request, config);
     if (settings.mobileOrigin && !config.managedLimits) throw new Fault(503, "managed_ai_paused");
-    ledger.reserve(owner, id, digest(JSON.stringify(request)), reserve, request.model, config.managedLimits);
+    // An expired reservation also consumes the shared managed budget.
+    ledger.recoverPreparing();
+    const token = randomUUID();
+    ledger.reserve(owner, id, digest(JSON.stringify(request)), reserve, request.model, config.managedLimits, { token, mobileThread:stream?.mobileThread ?? null });
     try {
-      return await dispatch(owner, id, request, config, stream);
+      return await dispatch(owner, id, request, config, stream, token);
     } finally {
-      db.prepare("DELETE FROM active_requests WHERE owner=? AND id=?").run(owner, id);
+      db.prepare(`DELETE FROM active_requests WHERE owner=? AND id=?
+        AND EXISTS (SELECT 1 FROM inference_attempts WHERE owner=? AND id=? AND token=?)`).run(owner,id,owner,id,token);
     }
   }
-  async function dispatch(owner, id, request, config, stream) {
+  async function dispatch(owner, id, request, config, stream, token) {
     let key;
     try {
       stream?.signal.throwIfAborted();
       key = await keyFor(owner, config);
       stream?.signal.throwIfAborted();
     } catch (e) {
-      ledger.settle(owner, id, "unsent-" + randomUUID(), 0, {}, true);
+      if (!ledger.tx(() => ledger.releasePreparing(owner,id,token,false))) throw new Fault(409,"request_attempt_expired");
       throw e;
+    }
+    const claimed = db.prepare(`UPDATE inference_attempts SET preparing=0
+      WHERE owner=? AND id=? AND token=? AND preparing=1 AND expires>?`).run(owner,id,token,Date.now());
+    if (!claimed.changes) {
+      ledger.recoverPreparing(owner,id);
+      throw new Fault(409,"request_attempt_expired");
     }
     let result;
     try {
@@ -163,7 +173,11 @@ export function router(ledger, settings, http = fetch) {
     return result;
   }
   async function reconcile(owner, id, suppliedGeneration) {
-    const row = db.prepare("SELECT generation,state FROM requests WHERE owner=? AND id=?").get(owner, id);
+    if (!suppliedGeneration && ledger.recoverPreparing(owner,id)) return;
+    const lookup = db.prepare(`SELECT r.generation,r.state,a.token,a.preparing FROM requests r
+      LEFT JOIN inference_attempts a ON a.owner=r.owner AND a.id=r.id WHERE r.owner=? AND r.id=?`);
+    const row = lookup.get(owner,id);
+    if (row?.preparing) throw new Fault(409,"request_preparing");
     const generation = row?.generation || suppliedGeneration;
     if (!row || !generation) throw new Fault(409, "generation_id_required");
     if (suppliedGeneration && row.generation && suppliedGeneration !== row.generation)
@@ -182,7 +196,7 @@ export function router(ledger, settings, http = fetch) {
     ledger.settle(owner, id, generation, Math.ceil(data.total_cost * 1000000), {
       input: data.native_tokens_prompt ?? data.tokens_prompt,
       output: data.native_tokens_completion ?? data.tokens_completion,
-    });
+    }, false, row.token);
   }
   return { run, reconcile };
 }

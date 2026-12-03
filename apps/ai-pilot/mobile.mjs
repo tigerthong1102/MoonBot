@@ -80,7 +80,10 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
   }
   const native = nativeChat(ledger, lists, origin.origin);
   function recover(owner) {
-    db.prepare("UPDATE mobile_turns SET state='interrupted' WHERE owner=? AND state='running' AND created<?")
+    ledger.recoverPreparing(owner);
+    db.prepare(`UPDATE mobile_turns SET state='interrupted' WHERE owner=? AND state='running' AND created<?
+      AND NOT EXISTS (SELECT 1 FROM inference_attempts a WHERE a.owner=mobile_turns.owner AND a.id=mobile_turns.id
+        AND a.mobileThread=mobile_turns.thread AND a.preparing=1)`)
       .run(owner, Date.now() - 5 * 60000);
   }
   async function handle(req, res, path, json) {
@@ -387,7 +390,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     };
     res.setHeader("x-request-id", body.id);
     try {
-      const stream = { signal:controller.signal, delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }) };
+      const stream = { mobileThread:thread, signal:controller.signal, delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }) };
       const request = { model:config.model, messages };
       const result = ownKey ? await personalAI.run(session, body.id, request, config, stream)
         : await gateway.run(owner, body.id, request, config, stream);
@@ -401,6 +404,10 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       frame({ state });
       res.end();
     } catch (error) {
+      if (error instanceof Fault && error.message === "request_attempt_expired") {
+        if (companion && controller.signal.aborted) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
+        throw error;
+      }
       if (companion && controller.signal.aborted) {
         // Leave the provider ledger authoritative for settled, unsent and uncertain charges.
         db.prepare("UPDATE mobile_turns SET state='stopped' WHERE owner=? AND id=? AND state='stopping'").run(owner,body.id);

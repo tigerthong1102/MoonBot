@@ -304,6 +304,29 @@ it("keeps a stopped native turn interrupted if a supplier finishes and charges i
     .get("alice",body.sendId).state).toBe("settled");
 });
 
+it("recovers the pre-dispatch wallet hold while preserving an acknowledged native Stop", async () => {
+  const token = await signIn("alice");
+  fixture.grant("alice");
+  const balance = fixture.ledger.summary("alice").purchased;
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const base = "/api/bots/" + bot.id;
+  const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Stop before inference"};
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  fixture.behavior.beforeKey = async () => { started.resolve(); await resume.promise; };
+  const sending = request(token,base + "/messages",send);
+  try {
+    await started.promise;
+    expect((await request(token,base + "/interrupt",{threadId:bot.threadId,turnId:send.sendId})).status).toBe(200);
+    fixture.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE id=?").run(send.sendId);
+    expect(fixture.ledger.summary("alice").purchased).toBe(balance);
+    expect(fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(send.sendId).state).toBe("stopped");
+    resume.resolve();
+    expect((await sending).status).toBe(200);
+    expect((await request(token,base + "/messages",send)).status).toBe(200);
+    expect(fixture.generations).toHaveLength(0);
+  } finally { resume.resolve(); await sending; }
+});
+
 it("restores an acknowledged stop from SQLite before the old supplier or handler finishes", async () => {
   fixture.behavior.ignoreProviderAbort = true;
   fixture.behavior.delay = 2500;

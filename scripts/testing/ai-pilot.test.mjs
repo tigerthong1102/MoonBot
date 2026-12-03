@@ -267,6 +267,13 @@ it("holds ambiguous calls across reopen and settles each allocation to its origi
   try {
     const row = reopened.summary("account-a").recent[0];
     expect(row.state).toBe("held");
+    reopened.db.prepare("UPDATE inference_attempts SET expires=0 WHERE id=?").run(row.id);
+    expect(reopened.recoverPreparing("account-a",row.id)).toBe(false);
+    await expect(router(reopened,settings,http).reconcile("account-a",row.id)).rejects.toThrow("generation_id_required");
+    // A hold created by an older binary has no evidence about dispatch.
+    reopened.db.prepare("DELETE FROM inference_attempts WHERE id=?").run(row.id);
+    expect(reopened.recoverPreparing("account-a",row.id)).toBe(false);
+    await expect(router(reopened,settings,http).reconcile("account-a",row.id)).rejects.toThrow("generation_id_required");
     reopened.db.prepare("UPDATE requests SET generation=? WHERE id=?").run("gen-known", row.id);
     remote.set("/api/v1/generation", { data: { id: "gen-known", total_cost: 0.001 } });
     await router(reopened, settings, http).reconcile("account-a", row.id);

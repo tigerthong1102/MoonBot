@@ -74,6 +74,10 @@ export class Ledger {
       CREATE INDEX IF NOT EXISTS by_payment ON reversals(payment);
       CREATE TABLE IF NOT EXISTS requests(id TEXT NOT NULL, owner TEXT NOT NULL REFERENCES users(id), fingerprint TEXT NOT NULL,
         state TEXT NOT NULL, generation TEXT UNIQUE, cost INTEGER, created INTEGER NOT NULL, PRIMARY KEY(owner,id));
+      CREATE TABLE IF NOT EXISTS inference_attempts(owner TEXT NOT NULL,id TEXT NOT NULL,token TEXT NOT NULL,
+        preparing INTEGER NOT NULL,expires INTEGER NOT NULL,mobileThread TEXT,PRIMARY KEY(owner,id),
+        FOREIGN KEY(owner,id) REFERENCES requests(owner,id) ON DELETE CASCADE);
+      CREATE INDEX IF NOT EXISTS preparing_expiry ON inference_attempts(expires) WHERE preparing=1;
       CREATE TABLE IF NOT EXISTS usage_details(owner TEXT NOT NULL, requestId TEXT NOT NULL, model TEXT, input INTEGER, output INTEGER,
         PRIMARY KEY(owner,requestId), FOREIGN KEY(owner,requestId) REFERENCES requests(owner,id));
       CREATE TABLE IF NOT EXISTS allocations(owner TEXT NOT NULL, request TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES grants(id),
@@ -214,6 +218,7 @@ export class Ledger {
     });
   }
   summary(owner, trialPaused = false) {
+    this.recoverPreparing(owner);
     const buckets = this.balances(owner, Date.now(), trialPaused);
     const spendExtras = !!this.db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner).spendExtras;
     const recent = this.db
@@ -251,7 +256,7 @@ export class Ledger {
       orders,
     };
   }
-  reserve(owner, id, fingerprint, amount, model = null, limits = null) {
+  reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
     this.tx(() => {
       const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
@@ -274,6 +279,8 @@ export class Ledger {
       this.db
         .prepare("INSERT INTO requests(id,owner,fingerprint,state,created) VALUES (?,?,?,'held',?)")
         .run(id, owner, fingerprint, Date.now());
+      if (attempt) this.db.prepare("INSERT INTO inference_attempts VALUES (?,?,?,1,?,?)")
+        .run(owner, id, attempt.token, Date.now() + 5 * 60000, attempt.mobileThread);
       this.db.prepare("INSERT INTO usage_details(owner,requestId,model) VALUES (?,?,?)").run(owner, id, model);
       for (const b of buckets) {
         const held = Math.min(amount, Math.max(0, b.available));
@@ -285,6 +292,36 @@ export class Ledger {
       }
     });
   }
+  // Called under BEGIN IMMEDIATE so refund, retry eligibility and the dispatch fence change together.
+  releasePreparing(owner, id, token, recovering) {
+    const attempt = this.db.prepare(`SELECT a.mobileThread FROM inference_attempts a JOIN requests r USING(owner,id)
+      WHERE a.owner=? AND a.id=? AND a.token=? AND a.preparing=1 AND r.state='held' AND r.generation IS NULL`).get(owner,id,token);
+    if (!attempt) return false;
+    this.settleInTransaction(owner,id,"unsent-" + token,0,{},true);
+    this.db.prepare("DELETE FROM inference_attempts WHERE owner=? AND id=?").run(owner,id);
+    if (recovering && attempt.mobileThread != null) {
+      this.db.prepare("UPDATE mobile_turns SET state='stopped' WHERE owner=? AND id=? AND thread=? AND state='stopping'")
+        .run(owner,id,attempt.mobileThread);
+      this.db.prepare(`DELETE FROM mobile_turns WHERE owner=? AND id=? AND thread=? AND state='running'
+        AND NOT EXISTS (SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?)`).run(owner,id,attempt.mobileThread,owner,id);
+    }
+    return true;
+  }
+
+  recoverPreparing(owner = null, id = null) {
+    const find = this.db.prepare(`SELECT owner,id,token FROM inference_attempts WHERE preparing=1
+      AND expires<=? AND (? IS NULL OR owner=?) AND (? IS NULL OR id=?)`);
+    const expired = find.all(Date.now(),owner,owner,id,id);
+    if (!expired.length) return false;
+    return this.tx(() => {
+      let released = false;
+      for (const row of expired) {
+        if (this.releasePreparing(row.owner,row.id,row.token,true)) released = true;
+      }
+      return released;
+    });
+  }
+
   checkManagedLimits(owner, amount, limits) {
     if (!limits.enabled) throw new Fault(503, "managed_ai_paused");
     const now = Date.now();
@@ -298,34 +335,42 @@ export class Ledger {
     if (exposure.day + amount > limits.dailyMicros || exposure.month + amount > limits.monthlyMicros)
       throw new Fault(429, "managed_budget_exhausted");
   }
-  settle(owner, id, generation, cost, tokens = {}, retryable = false) {
+  settle(owner, id, generation, cost, tokens = {}, retryable = false, expectedAttempt = undefined) {
     if (!Number.isSafeInteger(cost) || cost < 0 || !generation || (retryable && cost !== 0)) throw new Fault(503, "reconciliation_required");
     this.tx(() => {
-      const row = this.db.prepare("SELECT * FROM requests WHERE owner=? AND id=?").get(owner, id);
-      if (!row || (row.generation && generation !== row.generation)) throw new Fault(409, "generation_conflict");
-      if (row.state !== "held") {
-        if (row.cost !== cost) throw new Fault(409, "cost_conflict");
-        return;
+      if (expectedAttempt !== undefined) {
+        const current = this.db.prepare("SELECT token FROM inference_attempts WHERE owner=? AND id=?").get(owner,id);
+        if ((current?.token ?? null) !== expectedAttempt) throw new Fault(409,"request_attempt_expired");
       }
-      const parts = this.db
-        .prepare(
-          `SELECT a.* FROM allocations a JOIN grants g ON g.id=a.grantId
-        WHERE a.owner=? AND a.request=? ORDER BY g.end IS NULL,g.end,g.start,g.id`,
-        )
-        .all(owner, id);
-      let remaining = cost;
-      for (const [i, p] of parts.entries()) {
-        const used = i === parts.length - 1 ? remaining : Math.min(remaining, p.held);
-        this.db.prepare("UPDATE grants SET spent=spent+? WHERE id=?").run(used - p.held, p.grantId);
-        remaining -= used;
-      }
-      const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : null);
-      this.db
-        .prepare("UPDATE usage_details SET input=?,output=? WHERE owner=? AND requestId=?")
-        .run(count(tokens.input), count(tokens.output), owner, id);
-      this.db
-        .prepare("UPDATE requests SET state=?,generation=?,cost=? WHERE owner=? AND id=?")
-        .run(retryable ? "retryable" : "settled",generation, cost, owner, id);
+      this.settleInTransaction(owner,id,generation,cost,tokens,retryable);
     });
+  }
+  settleInTransaction(owner, id, generation, cost, tokens, retryable) {
+    const row = this.db.prepare("SELECT * FROM requests WHERE owner=? AND id=?").get(owner, id);
+    if (!row || (row.generation && generation !== row.generation)) throw new Fault(409, "generation_conflict");
+    if (row.state !== "held") {
+      if (row.cost !== cost) throw new Fault(409, "cost_conflict");
+      return;
+    }
+    const parts = this.db
+      .prepare(
+        `SELECT a.* FROM allocations a JOIN grants g ON g.id=a.grantId
+      WHERE a.owner=? AND a.request=? ORDER BY g.end IS NULL,g.end,g.start,g.id`,
+      )
+      .all(owner, id);
+    this.db.prepare("DELETE FROM active_requests WHERE owner=? AND id=?").run(owner,id);
+    let remaining = cost;
+    for (const [i, p] of parts.entries()) {
+      const used = i === parts.length - 1 ? remaining : Math.min(remaining, p.held);
+      this.db.prepare("UPDATE grants SET spent=spent+? WHERE id=?").run(used - p.held, p.grantId);
+      remaining -= used;
+    }
+    const count = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : null);
+    this.db
+      .prepare("UPDATE usage_details SET input=?,output=? WHERE owner=? AND requestId=?")
+      .run(count(tokens.input), count(tokens.output), owner, id);
+    this.db
+      .prepare("UPDATE requests SET state=?,generation=?,cost=? WHERE owner=? AND id=?")
+      .run(retryable ? "retryable" : "settled",generation, cost, owner, id);
   }
 }

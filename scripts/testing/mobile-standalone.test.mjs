@@ -114,6 +114,46 @@ it("directs desktop work to pairing without enqueueing, charging or claiming com
   expect(f.generations).toHaveLength(0);
 });
 
+it("recovers expired pre-dispatch holds once and fences the suspended worker before inference", async () => {
+  const body = message();
+  const original = f.ledger.summary("alice").purchased;
+  const paused = Promise.withResolvers(), resume = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { paused.resolve(); await resume.promise; };
+  const first = f.call("/send",cookie,body);
+  await paused.promise;
+  const snapshot = f.dir + "/crash.sqlite";
+  f.ledger.db.prepare("VACUUM INTO ?").run(snapshot);
+  const crashed = new Ledger(snapshot), second = new Ledger(f.file);
+  try {
+    for (const other of [crashed, second]) {
+      expect(other.summary("alice").purchased).toBeLessThan(original);
+      expect(other.recoverPreparing("alice",body.id)).toBe(false);
+      other.db.prepare("UPDATE inference_attempts SET expires=0 WHERE id=?").run(body.id);
+      expect(other.recoverPreparing("alice",body.id)).toBe(true);
+      expect(other.recoverPreparing("alice",body.id)).toBe(false);
+      expect(other.summary("alice").purchased).toBe(original);
+      expect(other.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toMatchObject({state:"retryable",cost:0});
+      expect(other.db.prepare("SELECT id FROM mobile_turns WHERE id=?").get(body.id)).toBeUndefined();
+      expect(other.db.prepare("SELECT id FROM active_requests WHERE id=?").get(body.id)).toBeUndefined();
+    }
+    expect(f.generations).toHaveLength(0);
+    // Provisioning may have reached the supplier. Keep that key quarantined until the original response arrives.
+    expect((await f.call("/send",cookie,body)).status).toBe(503);
+    expect(f.behavior.keyCalls).toBe(1);
+    resume.resolve();
+    expect((await first).status).toBe(409);
+    expect(f.generations).toHaveLength(0);
+    expect(await (await f.call("/send",cookie,body)).text()).toContain('"state":"complete"');
+    expect(f.generations).toHaveLength(1);
+    expect(f.ledger.summary("alice").purchased).toBe(original - 100);
+  } finally {
+    resume.resolve();
+    crashed.db.close();
+    second.db.close();
+    await first;
+  }
+});
+
 it("holds ambiguous charges across reopen and frees the concurrency slot on truncated streams", async () => {
   f.config.managedLimits.concurrent = 1;
   f.save();

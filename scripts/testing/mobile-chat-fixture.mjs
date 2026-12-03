@@ -87,6 +87,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     if (url.pathname === "/api/v1/key") return Response.json({ data:{ limit_remaining:behavior.oauthLimit } });
     if (url.pathname.endsWith("/keys")) {
       behavior.keyCalls++;
+      if (behavior.beforeKey) await behavior.beforeKey();
       return Response.json({ key:randomUUID(), data:{ hash:randomUUID() } });
     }
     if (!url.pathname.endsWith("/chat/completions")) throw Error("Unexpected fixture route");

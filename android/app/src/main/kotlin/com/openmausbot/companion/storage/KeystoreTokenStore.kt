@@ -56,10 +56,13 @@ class KeystoreTokenStore(
 
     override suspend fun remove(connectionId: String) {
         try {
-            withContext(io) { prefs.edit().remove(key(connectionId)).commit() }
+            withContext(io) {
+                check(prefs.edit().remove(key(connectionId)).commit()) { "The device token removal did not land." }
+            }
         } catch (cancellation: CancellationException) {
             throw cancellation
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            throw TokenStoreException(locked = isLocked(error), cause = error)
         }
     }
 

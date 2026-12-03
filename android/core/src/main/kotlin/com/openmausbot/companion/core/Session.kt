@@ -399,41 +399,23 @@ class Session(
         return "$base Start pairing again on your computer and rescan the new QR code."
     }
 
-    fun signOut() {
-        attachmentSendIds.clear()
-        streamJob?.cancel()
-        streamJob = null
-        scope.launch {
-            gate.withLock { unpairLocked() }
-            connect()
-        }
+    enum class LogoutNotice { LOCAL_REMOVAL_FAILED, REMOTE_UNCONFIRMED, PREVIOUS_SESSION_UNCONFIRMED }
+
+    private val _logoutNotice = MutableStateFlow<LogoutNotice?>(null)
+    val logoutNotice = _logoutNotice.asStateFlow()
+
+    fun dismissLogoutNotice() { _logoutNotice.value = null }
+
+    fun signOut() = signOut(_connection.value?.id ?: registry.activeConnectionId)
+
+    fun signOut(id: String?) {
+        val captured = id?.let(::capturedMobileSession)
+        scope.launch { removeConnection(id, captured, signOut = true) }
     }
 
     suspend fun signOutAndAwait() {
-        streamJob?.cancel()
-        streamJob = null
-        gate.withLock { unpairLocked() }
-        connect()
-    }
-
-    private suspend fun unpairLocked() {
         val id = _connection.value?.id ?: registry.activeConnectionId
-        stopActiveRuntimeLocked()
-        if (id != null) tokenStore.remove(id)
-        registry = id?.let(registry::remove) ?: ConnectionRegistry()
-        _connections.value = registry.connections
-        connectionStore.saveRegistry(registry)
-        if (registry.connections.isEmpty()) {
-            onboardingStore.setNotificationOnboardingPending(false)
-        }
-        _connection.value = null
-        _status.value = Status.Unpaired
-        _restoreState.value = RestoreState.Unpaired
-        restoreSelectedConnectionLocked()
-        emptyInviteQueue()
-        if (id == null) {
-            _pairingRequested.value = false
-        }
+        removeConnection(id, id?.let(::capturedMobileSession), signOut = true)
     }
 
     // A runtime cannot switch to a computer whose credential is unreadable.
@@ -471,26 +453,83 @@ class Session(
         }
     }
 
+    private class MobileSession(val connection: Connection, val bearer: String)
+
+    private fun capturedMobileSession(id: String): MobileSession? {
+        val active = _connection.value ?: return null
+        val bearer = token ?: return null
+        return if (active.id == id && active.isMobileAccount && bearer.startsWith("sb_mobile_")) {
+            MobileSession(active, bearer)
+        } else null
+    }
+
     fun forgetConnection(id: String) {
-        scope.launch {
-            awaitRestored()
-            gate.withLock {
-                if (registry.connection(id) == null) return@withLock
-                val wasActive = registry.activeConnectionId == id
-                if (wasActive) stopActiveRuntimeLocked()
+        val captured = capturedMobileSession(id)
+        scope.launch { removeConnection(id, captured) }
+    }
+
+    private suspend fun removeConnection(id: String?, captured: MobileSession?, signOut: Boolean = false) {
+        awaitRestored()
+        val (mobile, logoutClient) = gate.withLock {
+            if (id == null) {
+                if (registry.activeConnectionId == null) {
+                    emptyInviteQueue()
+                    _pairingRequested.value = false
+                }
+                return
+            }
+            val saved = registry.connection(id) ?: return
+            val wasActive = registry.activeConnectionId == id
+            val mobile = saved.isMobileAccount
+            val savedToken = if (mobile) {
+                token.takeIf { wasActive } ?: (tokenStore.read(id) as? TokenStore.ReadResult.Found)?.token
+            } else null
+            if (captured != null && savedToken != captured.bearer) {
+                return@withLock true to clientFactory(captured.connection, captured.bearer)
+            }
+            val revoke = savedToken?.takeIf { it.startsWith("sb_mobile_") }?.let { clientFactory(saved, it) }
+            val updated = registry.remove(id)
+            try {
                 tokenStore.remove(id)
-                registry = registry.remove(id)
-                _connections.value = registry.connections
-                connectionStore.saveRegistry(registry)
-                if (registry.connections.isEmpty()) onboardingStore.setNotificationOnboardingPending(false)
-                if (wasActive) {
-                    _connection.value = null
-                    _status.value = Status.Unpaired
-                    _restoreState.value = RestoreState.Unpaired
-                    restoreSelectedConnectionLocked()
+                connectionStore.saveRegistry(updated)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                _logoutNotice.value = LogoutNotice.LOCAL_REMOVAL_FAILED
+                return
+            }
+            if (wasActive) {
+                stopActiveRuntimeLocked()
+                if (signOut) {
+                    attachmentSendIds.clear()
+                    emptyInviteQueue()
                 }
             }
-            connect()
+            registry = updated
+            _connections.value = registry.connections
+            if (registry.connections.isEmpty()) onboardingStore.setNotificationOnboardingPending(false)
+            if (wasActive) {
+                _connection.value = null
+                _status.value = Status.Unpaired
+                _restoreState.value = RestoreState.Unpaired
+                restoreSelectedConnectionLocked()
+            }
+            mobile to revoke
+        }
+        connect()
+        if (mobile) {
+            val confirmed = try {
+                logoutClient != null && withTimeoutOrNull(8_000) { logoutClient.logoutMobileSession(); true } == true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                false
+            }
+            if (!confirmed) {
+                _logoutNotice.value = if (_connections.value.any { it.id == id }) {
+                    LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED
+                } else LogoutNotice.REMOTE_UNCONFIRMED
+            }
         }
     }
 

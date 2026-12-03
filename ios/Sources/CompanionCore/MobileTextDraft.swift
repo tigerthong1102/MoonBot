@@ -14,7 +14,7 @@ public enum MobileTextDraft {
     }
 
     public static func read(_ url: URL) async throws -> String {
-        guard url.isFileURL, ["txt", "md"].contains(url.pathExtension.lowercased()) else {
+        guard url.isFileURL, ["txt", "md", "csv"].contains(url.pathExtension.lowercased()) else {
             throw Problem.invalidFile
         }
         try Task.checkCancellation()

@@ -10,7 +10,9 @@ import java.nio.charset.CharacterCodingException
 
 internal object MobileTextImport {
     private const val MAX_PROMPT_BYTES = 8 * 1024
-    val mimeTypes = setOf("text/plain", "text/markdown", "text/x-markdown")
+    private val markdownMimeTypes = setOf("text/plain", "text/markdown", "text/x-markdown")
+
+    val mimeTypes = markdownMimeTypes + "text/csv"
 
     class Destination(private val connectionId: String, private val threadId: String) {
         fun saveRequest() = arrayListOf(connectionId, threadId)
@@ -47,7 +49,8 @@ internal object MobileTextImport {
 
     fun accepts(name: String?, mime: String?): Boolean = when (name?.substringAfterLast('.', "")?.lowercase()) {
         "txt" -> mime.equals("text/plain", ignoreCase = true)
-        "md" -> mime?.lowercase() in mimeTypes
+        "md" -> mime?.lowercase() in markdownMimeTypes
+        "csv" -> mime.equals("text/csv", ignoreCase = true) || mime.equals("text/plain", ignoreCase = true)
         else -> false
     }
 

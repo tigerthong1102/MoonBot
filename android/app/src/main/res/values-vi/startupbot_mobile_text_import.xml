@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="mobile_import_text">Nhập văn bản</string>
-    <string name="mobile_import_text_description">Thêm nội dung từ file .txt hoặc .md vào bản nháp</string>
-    <string name="mobile_import_text_format">Chọn file .txt hoặc .md có văn bản UTF-8 hợp lệ.</string>
+    <string name="mobile_import_text_description">Thêm nội dung từ file .txt, .md hoặc .csv vào bản nháp</string>
+    <string name="mobile_import_text_format">Chọn file .txt, .md hoặc .csv có văn bản UTF-8 hợp lệ.</string>
     <string name="mobile_import_text_limit">Tổng dung lượng file và bản nháp không được quá 8 KB.</string>
     <string name="mobile_import_text_failed">Không đọc được file này.</string>
 </resources>

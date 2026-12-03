@@ -567,7 +567,7 @@ struct ChatView: View {
             ) { showingPhotoPicker = true },
             session.isMobileAccount ? PlusAction(
                 id: "import-text", systemImage: "doc.text", title: "Import text",
-                subtitle: "Preview a .txt or .md file", disabled: sendingMessage || dictation.isListening || dictation.isStarting
+                subtitle: "Preview a .txt, .md or .csv file", disabled: sendingMessage || dictation.isListening || dictation.isStarting
             ) {
                 guard let connectionID = session.connection?.id else { return }
                 textImport = TextImportTarget(connectionID: connectionID, threadID: threadId)

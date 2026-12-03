@@ -12033,6 +12033,7 @@
   "mobileChat.desktopReceived": "Draft opened on your computer. Review it there and press Send.",
   "mobileChat.desktopUnconfirmed": "Delivery unconfirmed. Check your computer before trying again.",
   "mobileChat.desktop_unavailable": "No computer is ready. Open an empty personal chat in StartupBot on your computer and select “Receive work from my phone”.",
+  "mobileChat.turn_changed": "This turn has changed. Refresh and try again.",
   "mobileChat.desktopConsent": "For work that needs my computer, send this request as a private draft to my receiving computer.",
   "zaloOfficial.title": "Official Zalo Bot",
   "zaloOfficial.privacy": "This check sends the token to Zalo to identify your bot and inspect its webhook. StartupBot uses the token once and does not save it or read messages.",

@@ -16,7 +16,6 @@ export function nativeLive() {
     active.set(thread,turn);
     changed(owner);
     return {
-      // consumeMobileStream limits the whole supplier answer to 128 KiB before invoking this callback.
       append(text) { if (!controller.signal.aborted) turn.text += text; },
       end() {
         if (active.get(thread) !== turn) return;
@@ -37,7 +36,6 @@ export function nativeLive() {
     const write = frame => res.write("data: " + JSON.stringify(frame) + "\n\n");
     function hydrate() {
       revision = group.revision;
-      // The mobile client discards its previous preview on a full roster hydration.
       offsets.clear();
       write({kind:"hello",cursor:randomUUID(),resumed:false});
     }

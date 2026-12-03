@@ -337,3 +337,22 @@ describe("phone push relay, FCM", () => {
     expect(readFcmConfig(env)).toBeNull();
   });
 });
+
+it("sends a short-lived Vietnamese Today reminder with an opaque device tag", async () => {
+  forgetFcmAccessToken();
+  const base = testEnv({ FCM_SERVICE_ACCOUNT: (await serviceAccount()).json });
+  const providers = fakeProviders();
+  const worker = createWorker(fetch, providers.fetch);
+  const mine = await installation(worker, base, "today-fcm@example.test");
+  const enabled = { ...base, REMINDER_PUSH_INSTALLATION: mine.id };
+  await registerFcm(worker, base, mine.credential);
+  const body = { v: 1, token: FCM_TOKEN, occurrence: crypto.randomUUID(), scheduledFor: Date.now() - 60000, language: "vi" };
+  const response = await call(worker, enabled, "/v1/installations/self/push/reminder", { token: mine.credential, body });
+  expect(response.status).toBe(202);
+  const { message } = JSON.parse(providers.fcm()[0]!.text);
+  expect(message.data.event).toMatch(/^[a-f0-9]{64}$/);
+  expect(message.data).toEqual({ kind: "reminder", destination: "today", title: "Bạn có lời nhắc trong Hôm nay",
+    event: message.data.event, tag: message.data.event });
+  expect(message.android.ttl).toMatch(/^\d+s$/);
+  expect(parseInt(message.android.ttl)).toBeLessThanOrEqual(240);
+});

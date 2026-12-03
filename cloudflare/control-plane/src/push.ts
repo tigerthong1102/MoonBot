@@ -53,7 +53,7 @@ const TOKEN = /^[0-9a-f]{64,200}$/;
 /** An FCM registration token: today `<instance id>:<token>`, about 160 characters; the format is Google's to change. */
 const FCM_TOKEN = /^[A-Za-z0-9_:-]{64,4096}$/;
 /** Either kind; the stored registration says which. */
-const ANY_TOKEN = FCM_TOKEN;
+export const ANY_TOKEN = FCM_TOKEN;
 /** APNs takes at most 64 bytes. The phone uses the same string as its own notification's identifier, so the push and
  * the notification the live stream would have posted replace each other instead of showing twice. */
 const COLLAPSE_ID = /^[A-Za-z0-9._:-]{1,64}$/;
@@ -103,7 +103,7 @@ const sendSchema = z.strictObject({
   pairing: z.string().regex(PAIRING).optional(),
   collapseId: z.string().regex(COLLAPSE_ID).optional(),
   notification: z.strictObject({
-    kind: z.string().regex(KIND),
+    kind: z.string().regex(KIND).refine(kind => kind !== "reminder"),
     title: oneLine(200),
     botId: z.string().regex(ID),
     botName: oneLine(80),
@@ -359,7 +359,8 @@ export async function sendToRegistered<T extends { token: string }>(
   pushFetch: typeof fetch,
   requestId: string,
   schema: z.ZodType<T>,
-  plan: (body: T, row: DeviceRow, config: PushConfig, now: number) => Promise<PlannedDelivery | Response>,
+  plan: (body: T, row: DeviceRow, config: PushConfig, now: number, installationId: string) => Promise<PlannedDelivery | Response>,
+  claim?: (body: T, row: DeviceRow, installationId: string, lookup: string, tokenHash: string) => Promise<Response | null>,
 ): Promise<Response> {
   let body: T | null = null;
   let parseError: HTTPError | null = null;
@@ -381,7 +382,7 @@ export async function sendToRegistered<T extends { token: string }>(
   if (!row || row.token !== body.token) return errorResponse(404, "push_device_unknown");
 
   const now = Date.now();
-  const planned = await plan(body, row, config, now);
+  const planned = await plan(body, row, config, now, installation.installation_id);
   if (planned instanceof Response) return planned;
   // Read both windows before taking from either, so a send refused by one limit does not spend the other.
   const limits = [
@@ -397,6 +398,10 @@ export async function sendToRegistered<T extends { token: string }>(
   const taken = await env.DB.batch(limits.map(({ action, limit }) => limitStatement(env, installation.installation_id, action, limit, now)));
   if (taken.some((result) => result.meta.changes === 0)) return rateLimited(60);
 
+  if (claim) {
+    const refused = await claim(body, row, installation.installation_id, installation.lookup_id, tokenHash);
+    if (refused) return refused;
+  }
   const outcome = planned.kind === "apns"
     ? await deliverApns(planned, row.environment, body.token, pushFetch, now)
     : await deliverFcm(planned.config, JSON.stringify(planned.payload), pushFetch, now);
@@ -416,7 +421,7 @@ export async function sendToRegistered<T extends { token: string }>(
     ).run();
     return errorResponse(410, "push_device_unregistered");
   }
-  console.error(JSON.stringify({ message: `${row.platform} push failed`, requestId, status: outcome.status, reason: outcome.reason }));
+  console.error(JSON.stringify({ message: `${row.platform} push failed`, requestId, status: outcome.status, reason: claim ? outcome.kind : outcome.reason }));
   if (outcome.kind === "throttled") return rateLimited(60);
   if (outcome.kind === "credentials") return errorResponse(503, "push_unavailable");
   return errorResponse(502, "push_failed");

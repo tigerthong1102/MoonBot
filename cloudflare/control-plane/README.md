@@ -942,3 +942,35 @@ only its tunnel connector token, which can run that one remotely managed tunnel.
 The public companion service still enforces its own pairing and application
 authentication; the tunnel is transport, not user authentication. This control
 plane does not collect marketing consent.
+
+### Standalone reminder relay (disabled by default)
+
+Apply migration 0021 before testing. Only the dedicated installation named by
+`REMINDER_PUSH_INSTALLATION` may POST to `/v1/installations/self/push/reminder`
+with its installation bearer. Leave this unset until the gateway and native
+clients implement the checks below. Never give the installation bearer to a phone.
+
+The strict request takes `v: 1`, a registered alert device token, a lowercase
+random UUIDv4 `occurrence`, the original epoch millisecond `scheduledFor` and
+optional `language` (en by default, or vi). Persist the same occurrence and
+timestamp across retries. The relay rejects future and five-minute-old requests.
+APNs expiration uses the original deadline. FCM gets a short relative TTL based
+on remaining time at planning, so transit and provider delays can extend it.
+Neither service guarantees delivery or immediate recall.
+
+The relay authenticates an installation. The gateway still needs durable opt-in,
+owner/session/device binding, rotation, revocation and a transactional outbox.
+Recheck those bindings before sending. Use one occurrence per scheduled reminder
+and a single delivery path per device. A token change needs gateway reconciliation.
+Keep tokens out of logs. Existing relay registration stores tokens in D1.
+
+The phone receives a generic title and an opaque per-installation/device/event
+hash. APNs uses that hash for collapse. Android must handle the data message
+and deduplicate by its tag. On tap, authenticate and refresh Today in the
+current account. Do not infer an account from a notification.
+
+D1 claims an attempt before contacting the provider. A crash or uncertain result
+can lose an alert. Never manufacture a new occurrence to retry it. HTTP 409
+means no new claim, including duplicate or revoked registration. Only HTTP 202
+reports provider acceptance. Claims become eligible for pruning after a day on
+the next claim. The relay has no evidence that a phone displayed an alert.

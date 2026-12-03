@@ -359,3 +359,58 @@ describe("phone push relay", () => {
     expect(readApnsConfig(await pushEnv(key.privateKeyPem, { APNS_ENVIRONMENTS: "" }))?.environments).toEqual(new Set(["production"]));
   });
 });
+
+it("admits only the configured installation and claims one anonymous reminder across concurrent retries", async () => {
+  const base = await pushEnv((await apnsKey()).privateKeyPem);
+  const apns = fakeApns();
+  const worker = createWorker(fetch, apns.fetch);
+  const mine = await installation(worker, base, "reminder@example.test");
+  const peer = await installation(worker, base, "other-reminder@example.test");
+  const enabled = { ...base, REMINDER_PUSH_INSTALLATION: mine.id };
+  const body = { v: 1, token: TOKEN_A, occurrence: crypto.randomUUID(), scheduledFor: Date.now() - 2000 };
+  const path = "/v1/installations/self/push/reminder";
+  const post = (token = mine.credential, change = {}, environment: Env = enabled) =>
+    call(worker, environment, path, { token, body: { ...body, ...change } });
+  expect((await post(mine.accountToken)).status).toBe(401);
+  expect((await post()).status).toBe(404);
+  await register(worker, base, mine.credential);
+  await register(worker, base, peer.credential);
+  expect((await send(worker, base, mine.credential, { notification: { ...notification, kind: "reminder" } })).status).toBe(400);
+  expect((await post(peer.credential)).status).toBe(503);
+  expect((await post(mine.credential, {}, base)).status).toBe(503);
+  for (const change of [{ owner: "private" }, { title: "private" }, { occurrence: "owner" },
+    { scheduledFor: Date.now() - 301000 }, { scheduledFor: Date.now() + 60000 }]) {
+    expect((await post(mine.credential, change)).status).toBe(400);
+  }
+  const results = await Promise.all([post(), post()]);
+  expect(results.map(r => r.status).sort()).toEqual([202, 409]);
+  expect(await results.find(r => r.status === 202)!.json()).toEqual({ sent: true });
+  expect(apns.calls).toHaveLength(1);
+  const first = apns.calls[0]!;
+  const event = first.headers["apns-collapse-id"];
+  expect(event).toMatch(/^[a-f0-9]{64}$/);
+  expect(Number(first.headers["apns-expiration"])).toBe(Math.floor(body.scheduledFor / 1000) + 300);
+  expect(first.body).toEqual({ aps: { alert: { title: "You have a reminder in Today" }, sound: "default" },
+    omb: { kind: "reminder", destination: "today", event } });
+  await register(worker, base, mine.credential, TOKEN_B);
+  expect((await post(mine.credential, { token: TOKEN_B })).status).toBe(202);
+  expect(apns.calls[1]!.headers["apns-collapse-id"]).not.toBe(event);
+  await call(worker, base, "/v1/installations/self/push/unregister", { token: mine.credential, body: { v: 1, token: TOKEN_A } });
+  expect((await post()).status).toBe(404);
+});
+
+it("keeps an uncertain provider attempt claimed without reporting acceptance", async () => {
+  const base = await pushEnv((await apnsKey()).privateKeyPem);
+  const apns = fakeApns([{ status: 500, reason: TOKEN_A }]);
+  const worker = createWorker(fetch, apns.fetch);
+  const mine = await installation(worker, base, "uncertain-reminder@example.test");
+  const enabled = { ...base, REMINDER_PUSH_INSTALLATION: mine.id };
+  await register(worker, base, mine.credential);
+  const body = { v: 1, token: TOKEN_A, occurrence: crypto.randomUUID(), scheduledFor: Date.now() };
+  const post = () => call(worker, enabled, "/v1/installations/self/push/reminder", { token: mine.credential, body });
+  const failed = await post();
+  expect(failed.status).toBe(502);
+  expect(await failed.text()).not.toContain(TOKEN_A);
+  expect((await post()).status).toBe(409);
+  expect(apns.calls).toHaveLength(1);
+});

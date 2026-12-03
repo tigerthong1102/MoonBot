@@ -6,14 +6,20 @@ import { routedWorkMarker } from "./delta-context.ts";
 import { twinLessonKey } from "./ai-twin-lessons.ts";
 import type { Message } from "./store.ts";
 
-export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string };
+export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true };
 
-export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(row => row.text.length >= 12);
+export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(row => !row.evidenceOnly && row.text.length >= 12);
 
 export function twinLearningText(line: Message, parent?: Message, allowShort = false): string | undefined {
   if (line.replyToId && (!parent || routedWorkMarker(parent))) return;
   if (line.role !== "user" || line.kind !== "text" || line.automated || line.relayed || line.via
       || routedWorkMarker(line) || line.fromApp || line.aside || line.peerAsk || line.automation || line.dataContext || line.attachments?.length || line.pointed?.length) return;
+  if (allowShort && line.text && line.text.trim().length > 2_000) {
+    if (line.replyToId) return "\u0000";
+    const question = /^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][ \t]*([^\r\n]{1,1000})\r?\n(?:A|Answer|Đáp|Trả lời)[ \t]*[:：]/iu.exec(line.text)?.[1];
+    const safeQuestion = twinLearningSample(question, true);
+    return safeQuestion ? `Q: ${safeQuestion}\nA: \u0000` : undefined;
+  }
   return twinLearningSample(line.text, allowShort);
 }
 
@@ -42,7 +48,7 @@ function newestFirst(a: TwinLearningRow, b: TwinLearningRow): number {
 }
 
 export function recentTwinStyle(rows: TwinLearningRow[]): AiTwinLearnedStyle | undefined {
-  return twinLearnedStyle(rows.filter(row => row.text.length >= 12).sort(newestFirst).slice(0, TWIN_STYLE_SAMPLE_LIMIT));
+  return twinLearnedStyle(twinSourceRows(rows).sort(newestFirst).slice(0, TWIN_STYLE_SAMPLE_LIMIT));
 }
 
 export function twinLearningView(
@@ -51,13 +57,13 @@ export function twinLearningView(
   target?: { thread: string; message: string },
 ): AiTwinLearningView {
   const ordered = rows.sort(newestFirst);
-  const recent = ordered.filter(row => row.text.length >= 12).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
-  const byMessage = new Map(twinSourceRows(ordered).map((row) => [row.thread + ":" + row.message, row]));
+  const recent = twinSourceRows(ordered).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
+  const byMessage = new Map(ordered.filter(row => !row.evidenceOnly).map((row) => [row.thread + ":" + row.message, row]));
   const examples: AiTwinLearningExample[] = [];
   const paired = new Set<string>();
   const suggestedText = new Set<string>();
   const candidates = new Map<string, { question: string; candidate?: AiTwinLearningExample; target?: AiTwinLearningExample; answer: string; conflict: boolean }>();
-  for (const { thread, message, replyToId, text } of ordered) {
+  for (const { thread, message, replyToId, text, evidenceOnly } of ordered) {
     const pair = /^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][ \t]*([^\r\n]+)\r?\n(?:A|Answer|Đáp|Trả lời)[ \t]*[:：][ \t]*([\s\S]+)$/iu.exec(text);
     const answered = replyToId && byMessage.get(thread + ":" + replyToId)?.text;
     const question = pair?.[1]?.trim() ?? (answered && !/[\r\n]/.test(answered) && /[?？]$/u.test(answered) ? answered : undefined);
@@ -68,7 +74,7 @@ export function twinLearningView(
     if (!key) continue;
     const normalizedAnswer = answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim();
     const previous = candidates.get(key);
-    const candidate = question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
+    const candidate = !evidenceOnly && (!replyToId || !answered || answered.length >= 12) && question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
       ? { thread, message, question, text: answer } : undefined;
     const isTarget = target && thread === target.thread && message === target.message;
     if (previous) {

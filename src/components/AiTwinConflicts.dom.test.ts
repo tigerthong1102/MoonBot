@@ -43,3 +43,18 @@ it("reloads the open learning panel when a lesson review is rejected", async () 
     expect(host.textContent).not.toContain("Approved fixture answer.");
   } finally { await act(async () => root.unmount()); host.remove(); vi.mocked(api).mockReset(); }
 });
+
+it("disables source removal while source labels are unavailable", async () => {
+  const host = document.createElement("div"); document.body.append(host);
+  const root = createRoot(host);
+  const view: AiTwinView = { twin: { id: "twin", name: "Twin", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 },
+    creationEpoch: "initial", controls: { sourceIds: ["one", "two"], delegations: [], phone: false }, lessons: [] };
+  vi.mocked(api).mockImplementationOnce(() => new Promise(() => {}));
+  try {
+    await act(async () => root.render(createElement(AiTwinControls, { view, changed: vi.fn(), refresh: vi.fn(), reviewExample: vi.fn() })));
+    await act(async () => [...host.querySelectorAll("button")].find(node => node.textContent?.trim() === "Sources and access")!.click());
+    const removals = [...host.querySelectorAll("button")].filter(node => node.textContent?.trim() === "Stop learning");
+    expect(removals).toHaveLength(2);
+    expect(removals.every(button => button.disabled)).toBe(true);
+  } finally { await act(async () => root.unmount()); host.remove(); vi.mocked(api).mockReset(); }
+});

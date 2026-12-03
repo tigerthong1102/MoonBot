@@ -376,7 +376,7 @@ it("learns writing habits only from selected private chat rows and revokes by re
     const addSecond = await request(AI_TWIN_LEARNING_PATH, "PATCH", { ...version, revision: learned.twin!.revision, thread: excluded.threadId, enabled: true });
     expect(addSecond.status).toBe(200);
     learned = await addSecond.json() as AiTwinView;
-    await send(excluded, `Hỏi: ${faq.question}\nĐáp: Chốt sổ vào thứ Hai.`);
+    await send(excluded, `Hỏi: ${faq.question}\nĐáp: Chốt sổ vào thứ Hai. ${"x".repeat(2_001)}`);
     await expect.poll(async () => (await learning()).conflictingQuestions, { timeout: 20_000 }).toContain(faq.question);
     const staleSuggestion = await request(AI_TWIN_LESSONS_PATH, "POST", { ...version, revision: learned.twin!.revision, ...lessonFromExample });
     expect(staleSuggestion.status).toBe(409);

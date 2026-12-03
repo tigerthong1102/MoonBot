@@ -91,6 +91,21 @@ it("counts short replies and overlong equivalent questions as conflict evidence"
   expect(longView.conflictingQuestions).toHaveLength(1);
 });
 
+it("withholds an answer when a short parent has a short or overlong correction", () => {
+  const question = sample("question", "Due date?", 1);
+  const old = sample("old", "Q: Due date?\nA: Friday.", 2);
+  const short = { ...sample("short", "Monday.", 3), replyToId: "question" };
+  const long = { ...sample("long", "\u0000", 4), replyToId: "question", evidenceOnly: true as const };
+  for (const correction of [short, long]) {
+    const view = twinLearningView([], [], [question, old, correction]);
+    expect(view.examples).toEqual([]);
+    expect(view.conflictingQuestions).toEqual(["Due date?"]);
+  }
+  const inline = { ...sample("inline", "Q: Due date?\nA: \u0000", 5), evidenceOnly: true as const };
+  expect(twinLearningView([], [], [old, inline]).conflictingQuestions).toEqual(["Due date?"]);
+  expect(twinSourceRows([inline])).toEqual([]);
+});
+
 it("keeps existing source digests stable when short replies are read as conflict evidence", () => {
   const parent = { ...sample("parent", "Monday?", 1), replyToId: "earlier" };
   const reply = { ...sample("reply", "The date is Friday afternoon.", 2), replyToId: "parent" };
@@ -115,4 +130,7 @@ it("filters automated messages, provider text, attachments and recognized secret
   expect(twinLearningText({ ...message, text: "Please call 090 000 0000 to continue." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Monday." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Monday." }, undefined, true)).toBe("Monday.");
+  expect(twinLearningText({ ...reply, text: "x".repeat(2_001) }, parent, true)).toBe("\u0000");
+  expect(twinLearningText({ ...message, text: "Q: Due date?\nA: " + "x".repeat(2_001) }, undefined, true)).toBe("Q: Due date?\nA: \u0000");
+  expect(twinLearningText({ ...message, text: "Q: fixture@example.test?\nA: " + "x".repeat(2_001) }, undefined, true)).toBeUndefined();
 });

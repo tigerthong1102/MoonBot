@@ -82,7 +82,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         </button></div>
         {controls.sourceIds.map((id) => <div key={id} className="flex flex-wrap items-center gap-2 text-[13px]">
           <span>{sourceLabels.get(id) ?? t("settings.aiTwin.unavailableSource")}</span>
-          <button type="button" className="ui-button" disabled={pending}
+          <button type="button" className="ui-button" disabled={pending || !scopes}
             onClick={() => void patch(AI_TWIN_LEARNING_PATH, { thread: id, enabled: false })}>{t("settings.aiTwin.removeSource")}</button>
         </div>)}
         {scopes?.style && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.observedStyle", {
@@ -96,7 +96,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
           <div className="text-ink-secondary">{sourceLabels.get(example.thread)}</div>
           {example.question && <p dir="auto" className="break-words font-medium text-ink">{example.question}</p>}
           <p dir="auto" className="whitespace-pre-wrap break-words">{example.text}</p>
-          <button type="button" className="ui-button" disabled={pending}
+          <button type="button" className="ui-button" disabled={pending || !scopes}
             onClick={() => reviewExample(example)}>{t("settings.aiTwin.reviewExample")}</button>
         </div>)}
       </section>
@@ -120,7 +120,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
           onClick={() => void patch(AI_TWIN_DELEGATION_PATH, { room, lesson, enabled: true })}>{t("settings.aiTwin.allowRoom")}</button></div>
         {controls.delegations.map((grant) => <div key={grant.room + ":" + grant.lesson} className="flex flex-wrap items-center gap-2 text-[13px]">
           <span>{roomLabels.get(grant.room) ?? t("settings.aiTwin.unavailableSource")} · {lessonLabels.get(grant.lesson)}</span>
-          <button type="button" className="ui-button" disabled={pending}
+          <button type="button" className="ui-button" disabled={pending || !scopes}
             onClick={() => void patch(AI_TWIN_DELEGATION_PATH, { ...grant, enabled: false })}>{t("settings.aiTwin.removeGrant")}</button>
         </div>)}
       </section>

@@ -1,16 +1,44 @@
 // Operator-only fixture. Requires a local Linux Docker daemon with cgroup v2 and
 // a preloaded Node 24 image. No gateway process or mobile client controls Docker.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdtempSync, rmSync, writeFileSync, realpathSync, statSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { buildZip } from "../../server/testing/zip-fixture.ts";
 
-const image = process.env.XLSX_FIXTURE_NODE_IMAGE || "node:24.22.2-bookworm";
+import { setTimeout as delay } from "node:timers/promises";
+
+const image = "node@sha256:8fa96264f302f58bbb13aa7339c541547b56975766ce956c875da149452a3e40";
+const ownerKey = "ai.startupbot.xlsx-fixture";
+const env = {...process.env};
+for (const key of ["DOCKER_CONTEXT","DOCKER_HOST","DOCKER_TLS","DOCKER_TLS_VERIFY","DOCKER_CERT_PATH","DOCKER_API_VERSION"]) delete env[key];
+
+function cli(args, options = {}) {
+  return spawnSync("docker", args, {env, encoding:"utf8", timeout:10_000, maxBuffer:128 * 1024, ...options});
+}
+function output(result, purpose) {
+  assert.equal(result.status, 0, purpose);
+  return result.stdout.trim();
+}
+function endpoint() {
+  let host = process.env.DOCKER_HOST;
+  if (process.env.DOCKER_CONTEXT || !host) {
+    const context = process.env.DOCKER_CONTEXT || output(cli(["context","show"]), "Cannot inspect local Docker context");
+    assert.match(context, /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/);
+    host = output(cli(["context","inspect","--format","{{.Endpoints.docker.Host}}",context]), "Cannot resolve Docker endpoint");
+  }
+  assert.match(host, /^unix:\/\/\/[^?#]+$/, "This fixture requires a local Unix Docker socket");
+  const socket = realpathSync(host.slice(7));
+  const paths = ["/var/run/docker.sock", join(homedir(),".docker/run/docker.sock"), `/run/user/${process.getuid()}/docker.sock`];
+  assert.ok(paths.some(path => { try { return realpathSync(path) === socket; } catch { return false; } }) &&
+    statSync(socket).isSocket(), "Unsupported local Docker socket");
+  return "unix://" + socket;
+}
+const host = endpoint();
 const dir = mkdtempSync(join(tmpdir(), "xlsx-worker-fixture-"));
 const bundle = join(dir, "worker.mjs");
 const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -32,42 +60,126 @@ const profile = ["--pull=never", "--network=none", "--read-only", "--user=65534:
   "--security-opt=no-new-privileges", "--memory=192m", "--memory-swap=192m", "--cpus=0.5",
   "--pids-limit=32", "--ulimit=core=0:0", "--log-driver=none", "--mount", `type=bind,source=${bundle},target=/worker.mjs,readonly`];
 
-function docker(args, options) {
-  return spawnSync("docker", args, {encoding:"utf8", timeout:10_000, maxBuffer:16 * 1024, ...options});
+function docker(args, options) { return cli(["--host",host,...args], options); }
+function inspect(id) {
+  const [container] = JSON.parse(output(docker(["container","inspect",id]), "Could not inspect fixture container"));
+  return container;
 }
-
-function run(command, {input, timeout = 8000, expectTimeout = false} = {}) {
-  const name = "xlsx-fixture-" + randomUUID();
-  const created = docker(["create", "-i", "--name", name, ...profile, image, ...command]);
-  assert.equal(created.status, 0, "Could not create fixture container. Check the local image and Docker daemon.");
+function listed(filters) {
+  const ids = output(docker(["container","ls","-aq","--no-trunc",...filters.flatMap(f => ["--filter",f])]),
+    "Cannot query fixture ownership; Docker daemon state is unconfirmed");
+  return ids ? ids.split("\n") : [];
+}
+function owned(id, token, name) {
+  assert.match(id, /^[0-9a-f]{64}$/);
+  const c = inspect(id);
+  assert.ok(c.Id === id && c.Name === "/" + name && c.Config.Labels?.[ownerKey] === token,
+    "Container ownership could not be confirmed");
+  return c;
+}
+function checkProfile(c) {
+  const h = c.HostConfig;
+  assert.equal(h.NetworkMode,"none");
+  assert.equal(h.ReadonlyRootfs,true);
+  assert.equal(h.Privileged,false);
+  assert.deepEqual(h.CapDrop,["ALL"]);
+  assert.ok(!h.CapAdd?.length && !h.Devices?.length && !h.VolumesFrom?.length);
+  assert.ok(h.SecurityOpt.includes("no-new-privileges"));
+  assert.equal(h.LogConfig.Type,"none");
+  assert.deepEqual([h.Memory,h.MemorySwap,h.NanoCpus,h.PidsLimit],[201326592,201326592,500000000,32]);
+  assert.ok(h.Ulimits.some(x => x.Name === "core" && x.Hard === 0 && x.Soft === 0));
+  assert.equal(c.Config.User,"65534:65534");
+  assert.deepEqual(c.Config.Entrypoint,["/usr/local/bin/node"]);
+  assert.equal(c.Config.Image,image);
+  assert.equal(c.Mounts.length,1);
+  const m = c.Mounts[0];
+  assert.equal(m.Type,"bind");
+  assert.equal(m.Destination,"/worker.mjs");
+  assert.equal(m.RW,false);
+  assert.ok([bundle,realpathSync(bundle)].some(p => m.Source === p || m.Source === "/host_mnt" + p), "Unexpected mounted source");
+}
+async function container(command, execute) {
+  const token = randomUUID(), name = "xlsx-fixture-" + token;
+  let id;
   try {
-    const result = docker(["start", "-ai", name], {input, timeout, killSignal:"SIGKILL"});
-    if (expectTimeout) assert.equal(result.error?.code, "ETIMEDOUT");
-    else assert.equal(result.status, 0, "Sandbox fixture failed");
-    return result.stdout;
+    const created = docker(["create","-i","--name",name,"--label",ownerKey+"="+token,
+      "--entrypoint=/usr/local/bin/node",...profile,image,...command]);
+    if (created.status !== 0 || !/^[0-9a-f]{64}$/.test(created.stdout.trim())) {
+      // A timed-out create can have succeeded at the daemon. Only recover an
+      // instance whose unique label AND exact name the daemon confirms.
+      for (let attempt=0; attempt<4; attempt++) {
+        const ids = listed(["label="+ownerKey+"="+token,"name=^/"+name+"$"]);
+        if (ids.length === 1) { owned(ids[0],token,name); id = ids[0]; break; }
+        assert.equal(ids.length,0,"Ambiguous fixture ownership");
+        await delay(250);
+      }
+      throw new Error("Create failed; if the daemon completes late, inspect fixture label "+ownerKey+"="+token);
+    }
+    id = created.stdout.trim();
+    checkProfile(owned(id,token,name));
+    return await execute(id);
   } finally {
-    // Killing only the Docker client would leave a blocked parser running.
-    assert.equal(docker(["rm", "-f", name]).status, 0, "Could not remove fixture container");
-    assert.equal(docker(["inspect", name]).status, 1, "Fixture container still exists");
+    if (id && listed(["id="+id]).includes(id)) {
+      owned(id,token,name);
+      output(docker(["rm","-f",id]),"Could not remove owned fixture "+id);
+      assert.deepEqual(listed(["id="+id]),[], "Owned fixture still exists");
+    }
+  }
+}
+async function expireActiveParser(id) {
+  const child = spawn("docker",["--host",host,"start","-ai",id],{env,stdio:["pipe","pipe","ignore"]});
+  const exited = new Promise(resolve => { child.once("error",resolve); child.once("close",resolve); });
+  try {
+    const ready = new Promise((resolve,reject) => {
+      let data = "";
+      child.stdout.on("data", chunk => {
+        data += chunk.toString();
+        if (data === "waiting-for-eof\n") resolve();
+        else if (data.length > 64) reject(new Error("Unexpected worker handshake"));
+      });
+      child.once("error",reject);
+      child.once("close",() => reject(new Error("Parser exited before handshake")));
+      child.stdin.on("error",reject);
+    });
+    child.stdin.write(input);
+    const stopTimer = new AbortController();
+    try {
+      await Promise.race([ready, delay(8000, null, {signal:stopTimer.signal}).then(() => { throw new Error("Worker handshake timed out"); })]);
+    } finally { stopTimer.abort(); }
+    assert.equal(inspect(id).State.Running,true);
+    await delay(1000);
+    assert.equal(inspect(id).State.Running,true,"Parser exited before the measured deadline");
+  } finally {
+    child.kill("SIGKILL");
+    await exited;
   }
 }
 
 try {
   const entry = fileURLToPath(new URL("../../server/reconciliation-document.worker.ts", import.meta.url));
-  const output = await build({entryPoints:[entry], platform:"node", target:"node24", format:"esm", bundle:true, write:false});
-  writeFileSync(bundle, output.outputFiles[0].contents, {mode:0o644});
-  const report = JSON.parse(run(["node", "-e", `
+  const built = await build({entryPoints:[entry], platform:"node", target:"node24", format:"esm", bundle:true, write:false});
+  writeFileSync(bundle, built.outputFiles[0].contents, {mode:0o644});
+  const report = JSON.parse(await container(["-e", `
     const fs = require('node:fs');
     const get = f => fs.readFileSync('/sys/fs/cgroup/'+f,'utf8').trim();
     const result = require('node:child_process').spawnSync(process.execPath, ['--max-old-space-size=96','/worker.mjs','xlsx-cell'], {stdio:[0,'pipe','pipe'], encoding:'utf8'});
     if (result.status !== 0) process.exit(1);
     const status = fs.readFileSync('/proc/self/status','utf8');
     console.log(JSON.stringify({value:JSON.parse(result.stdout),uid:process.getuid(), noPrivileges:/NoNewPrivs:\\s+1/.test(status), noCaps:/CapEff:\\s+0+\\n/.test(status), dockerSocket:fs.existsSync('/var/run/docker.sock'), memory:get('memory.max'), swap:get('memory.swap.max'), cpu:get('cpu.max'), pids:get('pids.max'), peak:get('memory.peak')}));
-  `], {input}));
+  `], id => output(docker(["start","-ai",id],{input}), "Worker fixture failed")));
   assert.deepEqual(report.value, {workbookSha256:createHash("sha256").update(workbook).digest("hex"), sheet:"Fixture", address:"B2", kind:"number", value:"-0012.50"});
   assert.deepEqual([report.uid, report.noPrivileges, report.noCaps, report.dockerSocket], [65534, true, true, false]);
   assert.deepEqual([report.memory, report.swap, report.cpu, report.pids], ["201326592", "0", "50000 100000", "32"]);
-  run(["node", "-e", "process.stdin.resume(); setInterval(() => {}, 1000)"], {timeout:1000, expectTimeout:true});
+  await container(["--input-type=module","-e",`
+    const iterate = process.stdin[Symbol.asyncIterator].bind(process.stdin);
+    process.stdin[Symbol.asyncIterator] = async function* () {
+      for await (const chunk of iterate()) {
+        yield chunk;
+        process.stdout.write('waiting-for-eof\\n');
+      }
+    };
+    await import('/worker.mjs');
+  `,"worker","xlsx-cell"], expireActiveParser);
   console.log(JSON.stringify({fixture:"offline-workbook-isolation", exactValue:true, deadlineCleanup:true,
     cgroupMemoryBytes:Number(report.memory), cgroupPeakBytes:Number(report.peak), swapBytes:Number(report.swap), pids:Number(report.pids)}));
 } finally {

@@ -68,7 +68,7 @@ export function createAiTwinHost(deps: {
     if ((!sources.length && !allPersonal) || !deps.mayLearn()) return [];
     const visible = deps.visible(auth);
     const selected = allPersonal ? [...new Set([...sources, ...store.bots.flatMap(bot => store.tasks(bot.id)
-      .filter(task => eligible(visible, bot, task) && deps.ownerThread(task.threadId)).map(task => task.threadId))])] : sources;
+      .filter(task => !task.botApi && !task.outside && eligible(visible, bot, task) && deps.ownerThread(task.threadId)).map(task => task.threadId))])] : sources;
     return selected.flatMap((thread) => {
       const bot = store.botByThread(thread);
       const task = bot && store.taskByThread(bot.id, thread);

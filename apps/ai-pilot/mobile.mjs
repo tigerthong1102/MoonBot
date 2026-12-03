@@ -122,7 +122,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       res.writeHead(200, { "content-type": type + "; charset=utf-8" });
       return res.end(source);
     }
-    const hasBody = method === "PATCH" || (method === "POST" && (!companion || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (!companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     let owner, session, initialGeneration;
     function writeHistory(work) {
@@ -202,6 +202,25 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (error.status >= 500 || ["network_unavailable", "control_plane_unavailable", "invalid_response"].includes(error.code)) throw new Fault(503, "account_unavailable");
       throw new Fault(401, "signed_out");
     }
+    if (method === "GET" && path === "/api/mobile-history") return json(200,{account:owner,historyGeneration:historyGeneration(owner)});
+    if (method === "POST" && (path === "/mobile/history/erase" || path === "/api/mobile-history/erase")) {
+      if (body.account !== owner) throw new Fault(409,"account_changed");
+      if (body.confirm !== "erase-standalone-history" || !Number.isSafeInteger(body.historyGeneration) || body.historyGeneration < 0)
+        throw new Fault(400,"invalid_confirmation");
+      const generation = ledger.tx(() => {
+        const current = historyGeneration(owner);
+        if (body.historyGeneration < current) return current;
+        if (body.historyGeneration !== current) throw new Fault(409,"history_changed");
+        recover(owner);
+        if (db.prepare("SELECT 1 FROM mobile_history_writers WHERE owner=? AND expires>?").get(owner,Date.now()) || db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND state IN ('running','stopping')").get(owner))
+          throw new Fault(409,"turn_in_progress");
+        db.prepare("DELETE FROM mobile_threads WHERE owner=?").run(owner);
+        db.prepare("INSERT OR REPLACE INTO mobile_history_generations VALUES (?,?)").run(owner,current+1);
+        return current+1;
+      });
+      native.changed(owner);
+      return json(200,{historyGeneration:generation});
+    }
     recover(owner);
     if (path === "/mobile/send" || (companion && method === "POST" && /\/(messages|respond)$/.test(path))) {
       request.writer = randomUUID();
@@ -242,22 +261,6 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         FROM mobile_byok_usage WHERE owner=? AND created>=?`).get(owner, start);
       return json(200, { unit:"microUSD", available:buckets.reduce((sum,b) => sum+b.available,0),
         expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage });
-    }
-    if (path === "/mobile/history/erase") {
-      if (body.confirm !== "erase-standalone-history" || !Number.isSafeInteger(body.historyGeneration) || body.historyGeneration < 0)
-        throw new Fault(400,"invalid_confirmation");
-      const generation = ledger.tx(() => {
-        const current = historyGeneration(owner);
-        if (body.historyGeneration < current) return current;
-        if (body.historyGeneration !== current) throw new Fault(409,"history_changed");
-        if (db.prepare("SELECT 1 FROM mobile_history_writers WHERE owner=? AND expires>?").get(owner,Date.now()) || db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND state IN ('running','stopping')").get(owner))
-          throw new Fault(409,"turn_in_progress");
-        db.prepare("DELETE FROM mobile_threads WHERE owner=?").run(owner);
-        db.prepare("INSERT OR REPLACE INTO mobile_history_generations VALUES (?,?)").run(owner,current+1);
-        return current+1;
-      });
-      native.changed(owner);
-      return json(200,{historyGeneration:generation});
     }
     if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
       throw new Fault(409,"history_changed");

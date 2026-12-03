@@ -86,6 +86,26 @@
           }
         }
       }
+    },
+    "Erase standalone chat history": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa lịch sử chat độc lập"
+          }
+        }
+      }
+    },
+    "Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa vĩnh viễn mọi hội thoại chat độc lập của tài khoản này khỏi cơ sở dữ liệu chat đang hoạt động? Hộp thư, sổ giao dịch ví và bản sao lưu nằm ngoài phạm vi xóa."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

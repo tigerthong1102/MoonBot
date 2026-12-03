@@ -667,3 +667,21 @@ it("keeps a retired worker's buffered and late supplier text out of fresh native
     peer.db.close();
   }
 });
+
+it("binds companion history confirmation to its signed-in account and original generation", async () => {
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  const scope = await (await request(alice,"/api/mobile-history")).json();
+  expect(scope).toEqual({account:"alice",historyGeneration:0});
+  const {bots:[original]} = await (await request(alice,"/api/bots")).json();
+  const erase = (token, changes = {}) => request(token,"/api/mobile-history/erase",{
+    ...scope,confirm:"erase-standalone-history",...changes,
+  });
+  expect((await erase(bob)).status).toBe(409);
+  expect((await erase(alice,{confirm:""})).status).toBe(400);
+  expect((await erase(alice)).status).toBe(200);
+  expect((await request(alice,"/api/threads/"+original.threadId+"/messages")).status).toBe(404);
+  const {bots:[fresh]} = await (await request(alice,"/api/bots")).json();
+  expect(fresh.threadId).not.toBe(original.threadId);
+  expect((await erase(alice)).status).toBe(200);
+  expect((await request(alice,"/api/threads/"+fresh.threadId+"/messages")).status).toBe(200);
+});

@@ -671,6 +671,21 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: MobileLogin.self)
     }
 
+    public struct MobileHistoryScope: Decodable, Sendable {
+        public let account: String
+        public let historyGeneration: Int
+    }
+
+    public func mobileHistoryScope() async throws -> MobileHistoryScope {
+        try await send(makeRequest("GET", "/api/mobile-history"), as: MobileHistoryScope.self)
+    }
+
+    public func eraseMobileHistory(_ scope: MobileHistoryScope) async throws {
+        let body: [String: Any] = ["account": scope.account, "historyGeneration": scope.historyGeneration,
+                                   "confirm": "erase-standalone-history"]
+        try await send(makeRequest("POST", "/api/mobile-history/erase", body: body))
+    }
+
     public func logout() async throws {
         try await send(makeRequest("POST", "/api/auth/logout"))
     }

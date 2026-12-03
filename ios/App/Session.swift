@@ -549,6 +549,26 @@ final class Session: ObservableObject {
         }
     }
 
+    func prepareMobileHistoryErasure() async -> (() async -> Void)? {
+        guard isMobileAccount, let client else { return nil }
+        let generation = runtimeGeneration
+        do {
+            let scope = try await client.mobileHistoryScope()
+            try requireCurrent(client, generation: generation)
+            return { [weak self] in
+                guard let self, self.isCurrent(client, generation: generation) else { return }
+                await self.perform { active in
+                    try await active.eraseMobileHistory(scope)
+                    try self.requireCurrent(client, generation: generation)
+                    await self.refresh()
+                }
+            }
+        } catch {
+            if isCurrent(client, generation: generation) { actionError = error.localizedDescription }
+            return nil
+        }
+    }
+
     func refresh() async {
         restartStream()
         connect()

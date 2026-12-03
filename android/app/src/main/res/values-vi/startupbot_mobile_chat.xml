@@ -9,4 +9,6 @@
     <string name="mobile_sign_in_again">Đăng nhập lại để tiếp tục trò chuyện</string>
     <string name="mobile_save_history">Lưu lịch sử chat vào tài khoản của tôi</string>
     <string name="mobile_allow_drafts">Gửi việc cần máy tính dưới dạng bản nháp đến máy đang nhận của tôi</string>
+    <string name="mobile_erase_history">Xóa lịch sử chat độc lập</string>
+    <string name="mobile_erase_history_confirm">Xóa vĩnh viễn mọi hội thoại chat độc lập của tài khoản này khỏi cơ sở dữ liệu chat đang hoạt động? Hộp thư, sổ giao dịch ví và bản sao lưu nằm ngoài phạm vi xóa.</string>
 </resources>

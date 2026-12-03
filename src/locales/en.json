@@ -12005,6 +12005,8 @@
   "mobileChat.change": "Change email",
   "mobileChat.message": "Your message",
   "mobileChat.consent": "Save this conversation to my StartupBot account and send its recent messages to OpenRouter and the model provider it selects.",
+  "mobileChat.eraseHistory": "Erase all account chat history",
+  "mobileChat.eraseHistoryConfirm": "Permanently erase all standalone chat conversations for this account from the active chat database? Your Inbox, wallet records and backups are outside this action.",
   "mobileChat.confirm": "Delete this conversation from your account?",
   "mobileChat.bot": "StartupBot",
   "mobileChat.waiting": "Waiting for StartupBot…",

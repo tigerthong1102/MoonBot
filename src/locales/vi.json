@@ -12005,6 +12005,8 @@
   "mobileChat.change": "Đổi email",
   "mobileChat.message": "Tin nhắn của bạn",
   "mobileChat.consent": "Lưu hội thoại vào tài khoản StartupBot của tôi và gửi các tin nhắn gần nhất đến OpenRouter và nhà cung cấp chạy model do OpenRouter chọn.",
+  "mobileChat.eraseHistory": "Xóa toàn bộ lịch sử chat tài khoản",
+  "mobileChat.eraseHistoryConfirm": "Xóa vĩnh viễn tất cả hội thoại chat độc lập của tài khoản này khỏi cơ sở dữ liệu chat đang hoạt động? Hộp thư, sổ giao dịch ví và bản sao lưu nằm ngoài phạm vi xóa.",
   "mobileChat.confirm": "Xóa hội thoại này khỏi tài khoản?",
   "mobileChat.bot": "StartupBot",
   "mobileChat.waiting": "Đang chờ StartupBot…",

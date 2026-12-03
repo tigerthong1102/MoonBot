@@ -549,3 +549,36 @@ it("enforces the effective desktop skill pause before routing or charging",async
   }
   expect(f.generations).toHaveLength(0);
 });
+
+it("erases only the confirmed owner's chat, fences stale writes and preserves newer chats on retry", async () => {
+  const bob = await f.login("bob");
+  f.grant("bob");
+  const send = (auth,extra) => f.call("/send",auth,message(extra));
+  await (await send(cookie,{})).text();
+  await (await send(bob,{account:"bob"})).text();
+  const ledgerRows = () => f.ledger.db.prepare("SELECT * FROM requests ORDER BY owner,id").all();
+  const billing = ledgerRows();
+  expect(billing.length).toBe(2);
+  const erase = {account:"alice",historyGeneration:0,confirm:"erase-standalone-history"};
+  expect((await f.call("/history/erase",bob,erase)).status).toBe(409);
+  expect((await f.call("/history/erase",cookie,{...erase,confirm:false})).status).toBe(400);
+  let acknowledge;
+  const started = new Promise(resolve => { f.behavior.onProviderStream = stream => { acknowledge = stream.finish; resolve(); }; });
+  f.behavior.delay = 5000;
+  const pending = send(cookie,{});
+  await started;
+  expect((await f.call("/history/erase",cookie,erase)).status).toBe(409);
+  acknowledge();
+  await (await pending).text();
+  f.behavior.delay = 5;
+  const settled = ledgerRows();
+  expect((await f.call("/history/erase",cookie,erase)).status).toBe(200);
+  expect(ledgerRows()).toEqual(settled);
+  expect((await (await f.call("/threads",cookie)).json()).threads).toEqual([]);
+  expect((await (await f.call("/threads",bob)).json()).threads).toHaveLength(1);
+  expect((await send(cookie,{})).status).toBe(409);
+  const fresh = randomUUID();
+  await (await send(cookie,{thread:fresh,historyGeneration:1})).text();
+  expect((await f.call("/history/erase",cookie,erase)).status).toBe(200);
+  expect((await (await f.call("/threads",cookie)).json()).threads.map(t=>t.id)).toEqual([fresh]);
+});

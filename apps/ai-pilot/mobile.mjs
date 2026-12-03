@@ -38,6 +38,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
   const sessions = mobileSessions(db);
   const textSkills = mobileTextSkills();
   db.exec(`
+    CREATE TABLE IF NOT EXISTS mobile_history_generations(owner TEXT PRIMARY KEY,generation INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS mobile_threads(owner TEXT NOT NULL,id TEXT NOT NULL,title TEXT NOT NULL,updated INTEGER NOT NULL,
       PRIMARY KEY(owner,id));
     CREATE TABLE IF NOT EXISTS mobile_turns(owner TEXT NOT NULL,thread TEXT NOT NULL,id TEXT NOT NULL,prompt TEXT NOT NULL,
@@ -80,6 +81,8 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     }
   }
   const native = nativeChat(ledger, lists, origin.origin);
+  const historyGeneration = owner => db.prepare("SELECT generation FROM mobile_history_generations WHERE owner=?").get(owner)?.generation ?? 0;
+  const writers = new Map();
   function recover(owner) {
     ledger.recoverPreparing(owner);
     db.prepare(`UPDATE mobile_turns SET state='interrupted' WHERE owner=? AND state='running' AND created<?
@@ -87,7 +90,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         AND a.mobileThread=mobile_turns.thread AND a.preparing=1)`)
       .run(owner, Date.now() - 5 * 60000);
   }
-  async function handle(req, res, path, json) {
+  async function handle(req, res, path, json, request) {
     const method = req.method;
     const companion = nativePath(path);
     if (method === "GET" && path === "/.well-known/openmausbot/environment") return json(200, native.environment);
@@ -150,7 +153,9 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         }
         return json(200, { ok: true });
       }
+      const initialGeneration = historyGeneration(session.owner);
       const user = await accounts.me(session.token, { requireVerifiedEmail: true });
+      if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
       if (method === "POST" && ["/mobile/sessions", "/mobile/sessions/revoke", "/mobile/sessions/logout-all"].includes(path)) {
@@ -190,6 +195,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       throw new Fault(401, "signed_out");
     }
     recover(owner);
+    if (path === "/mobile/send" || (companion && method === "POST" && /\/(messages|respond)$/.test(path))) writers.set(request,owner);
     if (companion) {
       // A hello frame contains no account data; a batch of generated text requires a still-valid session.
       const authorizePreview = async () => {
@@ -202,7 +208,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       body = input;
       path = "/mobile/send";
     }
-    const threadList = () => ({ account: owner, desktopHandoff:settings.mobileDesktopHandoff === true, provider: personalAI.info(session), threads: lists.all(owner), disabledSkills:catalog(settings.catalog).disabledMobileSkills ?? [] });
+    const threadList = () => ({ account: owner, historyGeneration:historyGeneration(owner), desktopHandoff:settings.mobileDesktopHandoff === true, provider: personalAI.info(session), threads: lists.all(owner), disabledSkills:catalog(settings.catalog).disabledMobileSkills ?? [] });
     if (method === "GET" && path === "/mobile/threads") return json(200, threadList());
     if (method !== "POST") throw new Fault(404, "not_found");
     if (body.account !== owner) throw new Fault(409, "account_changed");
@@ -222,6 +228,24 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       return json(200, { unit:"microUSD", available:buckets.reduce((sum,b) => sum+b.available,0),
         expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage });
     }
+    if (path === "/mobile/history/erase") {
+      if (body.confirm !== "erase-standalone-history" || !Number.isSafeInteger(body.historyGeneration) || body.historyGeneration < 0)
+        throw new Fault(400,"invalid_confirmation");
+      const generation = ledger.tx(() => {
+        const current = historyGeneration(owner);
+        if (body.historyGeneration < current) return current;
+        if (body.historyGeneration !== current) throw new Fault(409,"history_changed");
+        if ([...writers.values()].includes(owner) || db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND state IN ('running','stopping')").get(owner))
+          throw new Fault(409,"turn_in_progress");
+        db.prepare("DELETE FROM mobile_threads WHERE owner=?").run(owner);
+        db.prepare("INSERT OR REPLACE INTO mobile_history_generations VALUES (?,?)").run(owner,current+1);
+        return current+1;
+      });
+      native.changed(owner);
+      return json(200,{historyGeneration:generation});
+    }
+    if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
+      throw new Fault(409,"history_changed");
     const thread = body.thread;
     if (!uuid.test(thread)) throw new Fault(400, "invalid_thread");
     if (path === "/mobile/sync") {
@@ -442,12 +466,15 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     }
   }
   return async (req,res,path,json) => {
+    const request = Symbol();
     try {
-      return await handle(req,res,path,json);
+      return await handle(req,res,path,json,request);
     } catch (error) {
       if (!(error instanceof Fault) || !(nativePath(path) || req.headers["x-startupbot-client"] === "companion")) throw error;
       const messages = mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages;
       json(error.status, {error:messages[error.message] ?? error.message});
+    } finally {
+      writers.delete(request);
     }
   };
 }

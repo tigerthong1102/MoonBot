@@ -19,6 +19,7 @@ if (catalog) {
   for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
   for (const node of document.querySelectorAll("[data-t-label]")) node.setAttribute("aria-label", t(node.dataset.tLabel));
 }
+let transferFromHistory = false;
 let historyGeneration, account, thread, busy = false, active, pending, connection;
 let conversations = [], before, newThread, syncRevision, syncTimer, syncing = false, viewVersion = 0, explicitNew = false;
 const drafts = new Map();
@@ -44,6 +45,7 @@ function signedOut() {
   active?.abort();
   status();
   historyGeneration = undefined;
+  transferFromHistory = false;
   account = undefined;
   thread = undefined;
   conversations = [];
@@ -87,6 +89,7 @@ function applyList(data) {
   if (account && account !== data.account) { location.reload(); return; }
   if (historyGeneration !== undefined && historyGeneration !== data.historyGeneration) { location.reload(); return []; }
   historyGeneration = data.historyGeneration;
+  transferFromHistory = data.transferFromHistory === true;
   account = data.account;
   conversations = data.threads;
   if (conversations.some(item => item.id === newThread)) newThread = undefined;
@@ -189,12 +192,61 @@ async function show(id) {
   el("older").hidden = true;
   if (id) { await loadHistory(); el("history").scrollTop = el("history").scrollHeight; }
 }
+function addTransferButton(answer,source) {
+  if (!transferFromHistory) return;
+  const conversation = thread, originOwner = account;
+  const controls = document.createElement("div");
+  controls.dataset.transfer = source;
+  function button(label,work) {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.className = "ui-button";
+    node.textContent = label;
+    node.onclick = () => action(work);
+    return node;
+  }
+  const current = () => controls.isConnected && conversation === thread && originOwner === account;
+  async function offer(selection) {
+    if (!current()) return;
+    const request = {thread:conversation,source,selection,language:locale};
+    const send = async () => (await (await api("desktop-draft",request)).json()).desktop;
+    let result = await send();
+    if (!current()) return;
+    if (result.state === "choose") {
+      const label = document.createElement("p");
+      label.textContent = t("transferTarget");
+      controls.replaceChildren(label,...result.devices.map(device=>button(device.label,()=>offer(device.selection))),
+        button(t("cancel"),async () => reset()));
+      return;
+    }
+    for (let i=0; result.state === "waiting" && i<8 && current(); i++) {
+      status(t("desktopWaiting"));
+      await new Promise(resolve=>setTimeout(resolve,1000));
+      if (!current()) return;
+      result = await send();
+    }
+    if (!current()) return;
+    if (result.state === "received") {
+      status(t("desktopReceived"));
+      await loadHistory(true);
+    } else {
+      reset();
+      status(t(["expired","waiting"].includes(result.state) ? "desktopUnconfirmed" : "desktop_unavailable"));
+    }
+  }
+  function reset() { controls.replaceChildren(button(t("transferDraft"),()=>offer())); }
+  reset();
+  answer.parentElement.append(controls);
+}
 function renderAnswer(answer, turn) {
+  answer.parentElement.querySelector("[data-transfer]")?.remove();
   answer.parentElement.querySelector("button")?.remove();
   answer.replaceChildren();
   if (turn.answer) formatAnswer(answer, turn.answer);
   if (t(turn.state)) answer.append(document.createTextNode(t(turn.state)));
   answer.dataset.state = turn.state;
+  answer.dataset.draftReceived = String(Boolean(turn.draftReceived));
+  if (turn.state === "computer_needed" && !turn.draftReceived) addTransferButton(answer,turn.id);
 }
 function appendTurns(turns, container) {
   for (const turn of turns) {
@@ -273,7 +325,7 @@ async function refreshAccountChat() {
       } else {
         for (const turn of data.turns) {
           const answer = transcript.querySelector('[data-answer="' + turn.id + '"]');
-          if (answer && answer.dataset.state !== turn.state) renderAnswer(answer,turn);
+          if (answer && (answer.dataset.state !== turn.state || answer.dataset.draftReceived !== String(Boolean(turn.draftReceived)))) renderAnswer(answer,turn);
         }
       }
       if (following) history.scrollTop = history.scrollHeight;
@@ -493,7 +545,7 @@ el("compose").onsubmit = event => {
       bubble(t("you"), prompt);
       const answer = bubble(t("bot"), "");
       if (following) history.scrollTop = history.scrollHeight;
-      let buffer = "", state;
+      let buffer = "", state, computerNeeded = false;
       while (true) {
         const chunk = await reader.read();
         active.signal.throwIfAborted();
@@ -510,9 +562,11 @@ el("compose").onsubmit = event => {
             status();
           }
           if (frame.state) state = frame.state;
+          if (frame.computerNeeded === true) computerNeeded = true;
         }
       }
       if (answer.textContent) formatAnswer(answer, answer.textContent);
+      if (computerNeeded) addTransferButton(answer,id);
       pending = undefined;
       const notice = state === "complete" ? "" : t(state) || t("interrupted");
       const reply = state === "complete" || state === "limited" ? answer.textContent.trim() : "";

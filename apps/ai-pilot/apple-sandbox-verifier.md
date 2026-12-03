@@ -8,10 +8,17 @@ Call `appleSandboxVerifier({enabled:true,productId,appAppleId})` with the one co
 
 - `verifyTransaction(signedTransactionInfo, {transactionId,appAccountToken})` compares both identifiers to the expected values. A future caller must take the account token from durable server state bound to the authenticated owner. A token supplied by the caller alone proves no ownership.
 - `verifyNotification(signedPayload)` verifies the outer V2 signature, app ID, bundle and environment, then independently verifies the enclosed transaction. It returns a signed account token for server lookup. It has no authenticated owner context.
-- The narrow profile accepts one purchased consumable, quantity one, a decimal transaction identifier equal to its original identifier, a UUID account token and consistent dates. Only ONE_TIME_CHARGE and full REFUND notifications are supported. Refunds require an explicit REFUND_FULL classification and retain the revocation date. Subscriptions, expiry-bearing payloads, partial refunds, reversals, ambiguous or missing fields and unsupported notification types require separate reconciliation. A rejected event must never be interpreted as an active purchase.
+- The narrow profile accepts one purchased consumable, quantity one, a decimal transaction identifier equal to its original identifier, a UUID account token and consistent dates. Only ONE_TIME_CHARGE and full REFUND notifications are supported. Refunds require an explicit REFUND_FULL classification, allow an omitted percentage or exactly 100000, and retain the revocation date. Subscriptions, expiry-bearing payloads, partial refunds, reversals, ambiguous or missing fields and unsupported notification types require separate reconciliation. A rejected event must never be interpreted as an active purchase.
 - Signed dates are historical evidence. The five-minute future clock allowance does not limit replay age. A signed purchase may have been refunded since signing. Never use these results alone to grant credit, finish a transaction or acknowledge a notification as processed.
 
-Before a purchase path can be enabled, verify a real sandbox transaction and notification, fetch current store state, persist owner and product bindings, deduplicate deliveries, retain refunds that arrive first, reconcile unsupported events, and commit accounting atomically. Isolate sandbox credits from real inference costs. Keep raw payloads, account identifiers and credentials out of logs.
+## Required before granting credit
+
+These steps remain unimplemented. Verify a real sandbox purchase and notification first. Keep sandbox credits isolated from real inference costs and exclude payloads, account identifiers and credentials from logs.
+
+1. Before checkout, bind a server-issued account token to the authenticated owner, store, environment, bundle, product and credit terms. Reject conflicting ownership or terms.
+2. Fetch current signed transaction information from Apple in Sandbox and verify it again. Hold unavailable, ambiguous or unsupported states for reconciliation. A valid earlier charge still verifies after a refund.
+3. Deduplicate deliveries by notification UUID and purchases separately by store, environment, bundle and transaction ID. Persist refund evidence even before a matching purchase arrives. A late or repeated charge must never undo that refund.
+4. After the remote lookup, recheck owner and evidence version inside one write transaction. Retry reconciliation if newer evidence arrived. Commit the purchase record, grant or reversal and processed delivery together. Recover interrupted work idempotently. Finish or acknowledge processing only after durable commit.
 
 ## Trust and dependency review
 

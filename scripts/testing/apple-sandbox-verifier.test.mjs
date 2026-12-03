@@ -126,3 +126,21 @@ it("verifies both notification signatures and keeps full refunds distinguishable
   ];
   for (const item of invalid) await expect(v.verifyNotification(signed(item))).rejects.toThrow("apple_sandbox_unverified");
 });
+
+it("accepts a signed full refund without a percentage and preserves historical facts across replay", async () => {
+  const v = localVerifier();
+  const full = {...refund};
+  delete full.revocationPercentage;
+  const transaction = signed(full);
+  expect(await v.verifyTransaction(transaction,expected)).toMatchObject({...expected,revocationDate:full.revocationDate});
+  const charge = notification(signed({...purchase,signedDate:purchase.purchaseDate}),{signedDate:purchase.purchaseDate});
+  const reversal = notification(transaction,{notificationType:"REFUND",notificationUUID:randomUUID()});
+  const deliveries = [signed(reversal),signed(charge)];
+  for (const index of [0,1,1,0]) {
+    const event = index === 0 ? reversal : charge;
+    expect(await v.verifyNotification(deliveries[index])).toMatchObject({
+      ...expected,notificationUUID:event.notificationUUID,notificationType:event.notificationType,
+      revocationDate:index === 0 ? full.revocationDate : null,
+    });
+  }
+});

@@ -4,7 +4,11 @@ import CompanionCore
 import UIKit
 
 struct SettingsView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
+    @State private var eraseHistory: (() async -> Void)?
+    @State private var showingEraseConfirmation = false
+    @State private var erasing = false
     @State private var enablingNotifications = false
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.oncePerBot.rawValue
@@ -50,6 +54,32 @@ struct SettingsView: View {
             }
 
             MobileChatButton()
+            if session.isMobileAccount {
+                Section {
+                    Button(role: .destructive) {
+                        erasing = true
+                        Task {
+                            eraseHistory = await session.prepareMobileHistoryErasure(language: locale.identifier.replacingOccurrences(of: "_", with: "-"))
+                            showingEraseConfirmation = eraseHistory != nil
+                            erasing = false
+                        }
+                    } label: {
+                        Text("Erase standalone chat history", tableName: "StartupBotMobile")
+                    }
+                    .disabled(erasing)
+                    .alert(Text("Erase standalone chat history", tableName: "StartupBotMobile"), isPresented: $showingEraseConfirmation) {
+                        Button("Cancel", role: .cancel) { eraseHistory = nil }
+                        Button(role: .destructive) {
+                            let confirmed = eraseHistory
+                            eraseHistory = nil
+                            erasing = true
+                            Task { await confirmed?(); erasing = false }
+                        } label: { Text("Erase standalone chat history", tableName: "StartupBotMobile") }
+                    } message: {
+                        Text("Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.", tableName: "StartupBotMobile")
+                    }
+                }
+            }
             Section {
                 if notificationsAreEnabled {
                     notificationRow

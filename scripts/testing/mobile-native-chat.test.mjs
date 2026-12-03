@@ -608,3 +608,125 @@ it("exports a whole private mobile conversation in the formats the original shar
   expect((await request(alice,route+"?format=zip")).status).toBe(400);
   expect((await request(await signIn("bob"),route)).status).toBe(404);
 });
+
+it("fences late web and native writes across two gateway connections", async () => {
+  fixture.settings.mobileDesktopHandoff = true;
+  const token = await signIn("alice","allow"), cookie = await fixture.login("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const input = {threadId:bot.threadId,sendId:randomUUID(),text:"Mở MISA trên máy tính"};
+  const peer = new Ledger(fixture.file), server = pilotServer(peer,fixture.settings,fixture.http);
+  let releaseDraft, releaseWeb;
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    const erase = () => fetch("http://127.0.0.1:"+server.address().port+"/mobile/history/erase",{
+      method:"POST",headers:{cookie,origin:fixture.settings.mobileOrigin,"content-type":"application/json"},
+      body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"}),
+    });
+    const draftGate = new Promise(resolve => { releaseDraft = resolve; });
+    const draftEntered = new Promise(resolve => {
+      fixture.behavior.desktopDraft = async () => {
+        resolve();
+        await draftGate;
+        return {state:"choose",devices:[{id:randomUUID(),name:"Fixture",code:"fixture"}]};
+      };
+    });
+    const native = request(token,"/api/bots/"+bot.id+"/messages",input);
+    await draftEntered;
+    expect((await erase()).status).toBe(409);
+    const authGate = new Promise(resolve => { releaseWeb = resolve; });
+    const webEntered = new Promise(resolve => {
+      fixture.behavior.beforeMe = async () => {
+        delete fixture.behavior.beforeMe;
+        resolve();
+        await authGate;
+      };
+    });
+    const web = fixture.call("/send",cookie,{account:"alice",thread:bot.threadId,id:randomUUID(),save:true,prompt:"old"});
+    await webEntered;
+    peer.db.prepare("UPDATE mobile_history_writers SET expires=0 WHERE owner='alice'").run();
+    expect((await erase()).status).toBe(200);
+    releaseWeb();
+    releaseDraft();
+    expect((await web).status).toBe(409);
+    expect((await native).status).toBe(409);
+    expect(peer.db.prepare("SELECT * FROM mobile_native_choices").all()).toEqual([]);
+    expect(peer.db.prepare("SELECT * FROM mobile_threads").all()).toEqual([]);
+  } finally {
+    releaseWeb?.();
+    releaseDraft?.();
+    await new Promise(resolve => server.close(resolve));
+    peer.db.close();
+  }
+});
+
+it("keeps a retired worker's buffered and late supplier text out of fresh native feeds and web streams", async () => {
+  const token = await signIn("alice"), cookie = await fixture.login("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const peer = new Ledger(fixture.file), server = pilotServer(peer,fixture.settings,fixture.http);
+  const streams = [];
+  let feed;
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    fixture.behavior.delay = 15000;
+    fixture.behavior.onProviderStream = stream => streams.push(stream);
+    const native = request(token,"/api/bots/"+bot.id+"/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"native"});
+    await expect.poll(() => streams.length).toBe(1);
+    streams[0].delta("retired prefix");
+    const web = await fixture.call("/send",cookie,{account:"alice",thread:randomUUID(),id:randomUUID(),save:true,prompt:"web"});
+    expect(web.status).toBe(200);
+    peer.db.exec("UPDATE mobile_history_writers SET expires=0; UPDATE mobile_turns SET created=0");
+    const erased = await fetch("http://127.0.0.1:"+server.address().port+"/mobile/history/erase",{
+      method:"POST",headers:{cookie,origin:fixture.settings.mobileOrigin,"content-type":"application/json"},
+      body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"}),
+    });
+    expect(erased.status).toBe(200);
+    feed = await previewFeed(token);
+    expect((await feed.next()).kind).toBe("hello");
+    streams[0].delta("late native");
+    streams[1].delta("late web");
+    const next = feed.next();
+    expect(await Promise.race([next,new Promise(resolve => setTimeout(()=>resolve("silent"),1100))])).toBe("silent");
+    streams.forEach(stream => stream.finish());
+    expect((await native).status).toBe(409);
+    expect(await web.text()).not.toContain("late web");
+    expect(peer.db.prepare("SELECT state,cost FROM requests WHERE owner='alice'").all()).toEqual([{state:"settled",cost:100},{state:"settled",cost:100}]);
+    expect((await next)?.kind).not.toBe("runtime");
+  } finally {
+    await feed?.close();
+    await new Promise(resolve => server.close(resolve));
+    peer.db.close();
+  }
+});
+
+it("binds companion history confirmation to its signed-in account and original generation", async () => {
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  const scope = await (await request(alice,"/api/mobile-history")).json();
+  expect(scope).toEqual({account:"alice",historyGeneration:0});
+  const {bots:[original]} = await (await request(alice,"/api/bots")).json();
+  const erase = (token, changes = {}) => request(token,"/api/mobile-history/erase",{
+    ...scope,confirm:"erase-standalone-history",...changes,
+  });
+  expect((await erase(bob)).status).toBe(409);
+  expect((await erase(alice,{confirm:""})).status).toBe(400);
+  expect((await erase(alice)).status).toBe(200);
+  expect((await request(alice,"/api/threads/"+original.threadId+"/messages")).status).toBe(404);
+  const {bots:[fresh]} = await (await request(alice,"/api/bots")).json();
+  expect(fresh.threadId).not.toBe(original.threadId);
+  expect((await erase(alice)).status).toBe(200);
+  expect((await request(alice,"/api/threads/"+fresh.threadId+"/messages")).status).toBe(200);
+});
+
+it("returns the active-turn erasure instruction in the mobile client's requested language", async () => {
+  const token = await signIn("alice");
+  fixture.ledger.db.prepare("INSERT INTO mobile_history_writers VALUES (?,?,?)").run(randomUUID(),"alice",Date.now()+60000);
+  for (const [language,notice] of [["vi","Hãy chờ lượt chat hiện tại hoàn tất rồi thử lại."],["en","Wait for the current chat request to finish, then try again."]]) {
+    const response = await fetch(fixture.url+"/api/mobile-history/erase",{method:"POST",
+      headers:{authorization:"Bearer "+token,"content-type":"application/json","accept-language":language},
+      body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"})});
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({error:notice});
+  }
+});

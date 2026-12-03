@@ -46,8 +46,10 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
         return Response.json(await behavior.desktopDraft(url.pathname,body));
       }
       if (url.pathname === "/v1/installations" && tokens.has(token)) {
+        const owner=tokens.get(token).id;
+        if (behavior.beforeInstallations) await behavior.beforeInstallations();
         return Response.json({ installations:[{ id:randomUUID(), clientInstanceId:randomUUID(),
-          name:tokens.get(token).id + " laptop", platform:"darwin", appVersion:"1.0.0" }] });
+          name:owner + " laptop", platform:"darwin", appVersion:"1.0.0" }] });
       }
       if (tokens.has(token) && url.pathname.endsWith("/get-session")) {
         const id = "id-" + token.slice(0,8);
@@ -56,6 +58,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       }
       if (tokens.has(token) && url.pathname.endsWith("/list-sessions")) {
         const sessions = [...tokens].filter(([,user]) => user.id === tokens.get(token).id);
+        if (behavior.beforeListSessions) await behavior.beforeListSessions();
         return Response.json(sessions.map(([raw]) => ({ id:"id-" + raw.slice(0,8), token:raw,
           createdAt:new Date().toISOString(), expiresAt:new Date(Date.now()+3600000).toISOString() })));
       }
@@ -99,7 +102,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     const stream = new ReadableStream({
       start(controller) {
         const emit = (payload) => controller.enqueue(encoder.encode("data: " + JSON.stringify({ id, ...payload }) + "\r\n\r\n"));
-        emit({ choices:[{ delta:{ content:"Xin " } }] });
+        if (!behavior.deferFirstDelta) emit({ choices:[{ delta:{ content:"Xin " } }] });
         const finish = () => {
           if (cancelled || finished) return;
           finished = true;

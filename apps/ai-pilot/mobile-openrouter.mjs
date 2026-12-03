@@ -39,11 +39,11 @@ export function mobileOpenRouter(ledger, settings, http) {
       limit:"1.00", expiration:"1-day", key_label:"StartupBot Mobile" }).toString();
     return { url:url.href };
   }
-  async function complete(session, body) {
+  async function complete(session, body,withSession) {
     if (!settings.openRouterOAuth || typeof body.code !== "string" || !body.code || body.code.length > 1024 ||
         typeof body.state !== "string" || body.state.length !== 43) throw new Fault(400, "invalid_callback");
-    const pending = db.prepare("UPDATE mobile_pkce SET expires=0 WHERE session=? AND state=? AND expires>? RETURNING verifier")
-      .get(session.hash, digest(body.state), Date.now());
+    const pending = withSession(() => db.prepare("UPDATE mobile_pkce SET expires=0 WHERE session=? AND state=? AND expires>? RETURNING verifier")
+      .get(session.hash, digest(body.state), Date.now()));
     if (!pending) throw new Fault(409, "invalid_callback");
     const response = await http(base + "auth/keys", { method:"POST", redirect:"error", signal:AbortSignal.timeout(15000),
       headers:{ "content-type":"application/json" }, body:JSON.stringify({ code:body.code,
@@ -53,7 +53,7 @@ export function mobileOpenRouter(ledger, settings, http) {
     const access = await http(base + "key", { headers:{ authorization:"Bearer " + key }, redirect:"error", signal:AbortSignal.timeout(15000) });
     const data = access.ok && (await access.json()).data;
     if (!Number.isFinite(data?.limit_remaining) || data.limit_remaining <= 0) throw new Fault(402, "provider_limit_required");
-    ledger.tx(() => {
+    withSession(() => {
       if (!db.prepare("DELETE FROM mobile_pkce WHERE session=? AND state=? AND expires=0").run(session.hash, digest(body.state)).changes)
         throw new Fault(409, "invalid_callback");
       db.prepare("INSERT OR REPLACE INTO mobile_provider_keys VALUES (?,?,?)")

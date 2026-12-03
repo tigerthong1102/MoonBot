@@ -699,7 +699,7 @@ it("returns the active-turn erasure instruction in the mobile client's requested
   }
 });
 
-it("pins each task model, prices the actual request, and rejects changed replay terms", async () => {
+it("pins and prices each task model and replays its receipt independently of current settings", async () => {
   const alice = await signIn("alice"), bob = await signIn("bob");
   fixture.grant("alice");
   const initial = fixture.config.model;
@@ -733,11 +733,26 @@ it("pins each task model, prices the actual request, and rejects changed replay 
   expect(fixture.generations[0]).toMatchObject({model:alternative.model,max_tokens:37,provider:{max_price:{prompt:0.5,completion:2}}});
   expect((await request(alice,path + "/messages",send)).status).toBe(200);
   expect((await request(alice,path + "/messages",{...send,model:initial})).status).toBe(409);
+  const changedTask = {...taskPatch,modelSelection:{...selection,model:initial}};
+  const secondDevice = await signIn("alice");
+  expect((await patch(secondDevice,"/tasks/" + bot.threadId,changedTask)).status).toBe(200);
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
+  expect((await request(alice,path + "/messages",{...send,model:initial})).status).toBe(409);
+  expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(200);
   fixture.config.mobileModels[0].maxOutput = 38;
   fixture.save();
-  expect((await request(alice,path + "/messages",send)).status).toBe(409);
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
   fixture.config.mobileModels = [];
   fixture.save();
+  for (const retry of [send,{...send,model:alternative.model}]) {
+    const receipt = await request(alice,path + "/messages",retry);
+    expect(receipt.status).toBe(200);
+    expect(await receipt.json()).toEqual({ok:true,threadId:bot.threadId});
+  }
+  expect((await request(alice,path + "/messages",{...send,text:"Different"})).status).toBe(409);
+  expect((await request(alice,path + "/messages",{...send,threadId:withTask.threadId})).status).toBe(409);
+  expect(fixture.ledger.db.prepare("SELECT count(*) n,sum(cost) cost FROM requests WHERE owner='alice'").get())
+    .toEqual({n:1,cost:100});
   const next = {...send,sendId:randomUUID()};
   expect((await request(alice,path + "/messages",next)).status).toBe(409);
   expect(fixture.ledger.db.prepare("SELECT id FROM requests WHERE id=?").get(next.sendId)).toBeUndefined();

@@ -229,14 +229,12 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
         json(200,{ok:true,threadId:thread.id}); return;
       }
       if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopping","stopped"].includes(previous.state)) {
-        const recorded = models.turn.get(owner,body.sendId);
-        if (recorded) {
-          const config = models.readCatalog();
-          const policy = models.resolve(config,body.model === undefined ? models.selected(owner,thread.id,config) : body.model);
-          if (recorded.policy !== models.signature(policy)) throw new Fault(409,"request_conflict");
-        } else if (body.model !== undefined) throw new Fault(409,"request_conflict");
+        // A receipt acknowledges the original turn even after its model or price is retired.
+        if (body.model !== undefined && models.turn.get(owner,body.sendId)?.model !== body.model)
+          throw new Fault(409,"request_conflict");
         json(200,{ok:true,threadId:thread.id}); return;
       }
+      if (previous) throw new Fault(409,"request_exists");
       return { account:owner, thread:thread.id, id:body.sendId, prompt:body.text, save:true, provider:thread.provider, model:body.model };
     }
     throw new Fault(404, "not_found");

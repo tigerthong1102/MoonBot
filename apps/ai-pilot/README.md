@@ -138,3 +138,13 @@ Trên iOS và Android standalone, mở **Cài đặt → Hôm nay và lời nh�
 Trước khi nối vào app, cần lưu ràng buộc lượt và dự phòng nguyên tử trong sổ chung, kiểm lại phiên và khóa ngay khi cho phép gửi, chặn trùng giữa các nguồn tiền, hỗ trợ Stop và phục hồi sau khi tiến trình dừng. Cần xác minh chính sách giá theo model, loại token và mức dịch vụ, cùng cách đối soát khoản chưa rõ. Lớp vận chuyển phải cố định đích, chặn chuyển hướng, giới hạn thời gian và kích thước từ trước khi tách khung, bảo vệ khóa và không ghi nội dung yêu cầu vào log. `store:false` không phải cam kết về mọi hoạt động lưu giữ dữ liệu của nhà cung cấp.
 
 Kiểm thử bằng `pnpm exec vitest run scripts/testing/mobile-openai-direct.test.mjs`. Fixture chỉ dùng sự kiện tổng hợp.
+
+### Bộ gửi thử nghiệm cho OpenAI trực tiếp
+
+`mobile-openai-transport.mjs` dùng hợp đồng trên. Không có route, cấu hình triển khai, giao diện hay đường thanh toán gọi bộ gửi này. Không truyền khóa thật. Kiểm thử bằng `pnpm exec vitest run scripts/testing/mobile-openai-transport.test.mjs` với dữ liệu và HTTP giả.
+
+Hàm yêu cầu cấp rõ hàm HTTP, tín hiệu hủy và callback nhận từng phần văn bản. Không mặc định dùng mạng. Nếu sau này truyền HTTP thật, một lần gọi có thể phát sinh phí. Mỗi lần gọi kiểm lại fingerprint và hash khóa, chỉ yêu cầu một POST tới Chat Completions của OpenAI, cấm chuyển hướng và không thử lại. Lớp HTTP được cấp phải tuân thủ các tùy chọn này, không tự gửi lại, không ghi khóa hoặc nội dung vào log. Không chuyển callback, khóa hay cấu hình cho máy khách.
+
+Thời hạn tối đa 90 giây gồm cả lúc chờ callback. Bộ đọc giới hạn dữ liệu nhận từ HTTP ở 2 MiB, mỗi khung ở 192 KiB và chỉ nhận tập con SSE dùng dòng dữ liệu, bình luận, LF hoặc CRLF. Bộ giải mã giới hạn văn bản đầu ra ở 128 KiB. Đây là giới hạn tại bộ đọc, không khống chế bộ nhớ nội bộ của HTTP hay buộc nhà cung cấp ngừng tính phí. Hàm gọi `onDelta(event, signal)` với cùng tín hiệu tổng hợp mà HTTP nhận, bao gồm hủy từ bên gọi và hết thời hạn nội bộ. Callback phải kiểm lại phiên và `signal.throwIfAborted()` sau mỗi `await`, ngay trước khi hiển thị hoặc lưu dữ liệu. Không thể cưỡng bức dừng một callback bỏ qua tín hiệu. Lỗi sau khi bắt đầu gửi luôn trả trạng thái chưa rõ. Không tự hoàn dự phòng, thử lại hay chuyển nguồn thanh toán. Thành công cũng chưa xác minh được phí.
+
+Fingerprint không phải khóa chống gửi trùng. Đường sản phẩm vẫn cần kiểm quyền và giữ dự phòng trong giao dịch bền vững trước khi gọi, ghi generation theo lượt, xử lý đăng xuất, hủy, mất kết nối, khởi động lại và đối soát chi phí riêng cho OpenAI.

@@ -3,9 +3,14 @@ function numbers(text: string): string {
   const normalized = normalizeUnits(text.normalize("NFKC").replaceAll("−", "-").replaceAll("\u0000", " "));
   let ambiguous = false;
   const compact = (normalized.match(/\d+(?:[.,]\d+)*(?:-\d+(?:[.,]\d+)*)+/gu) ?? []).join(" ");
-  const units = [...normalized.matchAll(/(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s*(kg|g|lb|oz|cm|mm|km|usd|vnd|eur|%|₫|đ)(?![\p{L}\p{N}])/giu)].map(match => `${match[1]}:${match[2]!.toLowerCase()}`).join(" ");
-  const identifiers = [...normalized.matchAll(/\b(\d+-?([a-z]+))\b/giu)]
-    .filter(match => !/^(?:days?|weeks?|months?|years?|kg|g|lb|oz|cm|mm|km|usd|vnd|eur)$/iu.test(match[2]!))
+  const units = [...normalized.matchAll(/(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)(?:\s*|-\s*)(kg|g|lb|oz|cm|mm|km|usd|vnd|eur|days?|weeks?|months?|years?|hours?|minutes?|seconds?|%|₫|đ|[$€£])(?![\p{L}\p{N}])/giu)].map(match => `${match[1]}:${match[2]!.toLowerCase().replace(/^(days|weeks|months|years|hours|minutes|seconds)$/u, value => value.slice(0, -1))}`).join(" ");
+  if (/\d\s*-\s*[$€£₫]/u.test(normalized)) ambiguous = true;
+  const currencyPrefixes = [...normalized.matchAll(/([+-]?)\s*([$€£₫])\s*([+-]?)\s*(\d+(?:[.,]\d+)*)/gu)].map(match => `${match[1]}:${match[2]}:${match[3]}:${match[4]}`).join(" ");
+  const currencyCodes = [...normalized.matchAll(/([+-]?)\s*\b(usd|eur|vnd)\s*([+-]?)\s*(\d+(?:[.,]\d+)*)/giu)].map(match => `${match[1]}:${match[2]!.toLowerCase()}:${match[3]}:${match[4]}`).join(" ");
+  const identifierText = normalized.replace(/\b(account|invoice|document|order|receipt|ticket|room|policy|contract|reservation|flight|booking)\s+no(?=\d)/giu, "$1 number ").replace(/\b(usd|eur|vnd)(?=\d)/giu, "$1 ");
+  const prefixedIdentifiers = [...identifierText.matchAll(/\b([a-z]{1,12}-?\d+[a-z0-9-]*)\b/giu)].map(match => match[1]!.toLowerCase()).join(" ");
+  const identifiers = [...identifierText.matchAll(/\b(\d+-?([a-z]+))\b/giu)]
+    .filter(match => !/^(?:days?|weeks?|months?|years?|hours?|minutes?|seconds?|kg|g|lb|oz|cm|mm|km|usd|vnd|eur)$/iu.test(match[2]!))
     .map(match => match[1]!.toLowerCase()).join(" ");
   const separatedSigns = normalized.replace(/([+-])\s+(?=\d)/gu, (match, sign: string, offset: number) => {
     const prefix = normalized.slice(0, offset).trimEnd();
@@ -14,7 +19,7 @@ function numbers(text: string): string {
     return sign;
   });
   const signature = (separatedSigns.match(/[+-]?\d+(?:[.,]\d+)*/g) ?? []).join(" ");
-  const qualified = `${signature}${compact ? `\u0000${compact}` : ""}${identifiers ? `\u0000id:${identifiers}` : ""}${units ? `\u0000unit:${units}` : ""}`;
+  const qualified = `${signature}${compact ? `\u0000${compact}` : ""}${identifiers ? `\u0000id:${identifiers}` : ""}${prefixedIdentifiers ? `\u0000prefix:${prefixedIdentifiers}` : ""}${currencyPrefixes ? `\u0000currency:${currencyPrefixes}` : ""}${currencyCodes ? `\u0000code:${currencyCodes}` : ""}${units ? `\u0000unit:${units}` : ""}`;
   return ambiguous ? `${qualified}\u0000${normalized.trim().toLowerCase()}` : qualified;
 }
 
@@ -30,7 +35,8 @@ function explicitNegation(text: string): string {
     .map(value => value.replace(/(\d)-(?=\p{L})/gu, "$1 ").replace(/\s+/gu, " ").replace(/\b(refunds?|returns?|payments?|discounts?|credits?|guarantees?|deliver(?:y|ies))\s+(?:available|offered|allowed|for|to|from|in|on|this|last|next|left|remaining|today|yesterday|tomorrow|yet|currently)$/u, "$1").replace(/\b(refund|return|payment|discount|credit|guarantee)s$/u, "$1").replace(/\bdeliveries$/u, "delivery")).join("|");
   const vietnamese = normalized.match(/(?:^|[^\p{L}\p{N}])(?:không|chẳng)\s+(?!(?:(?:ạ|vậy|nhỉ|nhé|nha|anh|chị|em|bạn|shop|ad|admin|mình|ơi)\s*)+[?.!？。！]*\s*$)(?=\p{L})/gu)?.length ?? 0;
   const portuguese = normalized.match(/(?:^|[^\p{L}\p{N}])(?:não|nunca|jamais)(?![\p{L}\p{N}])/gu)?.length ?? 0;
-  return `${english}:${noNouns}:${vietnamese}:${portuguese}`;
+  const without = normalized.match(/\bwithout\b/gu)?.length ?? 0;
+  return `${english}:${noNouns}:${vietnamese}:${portuguese}:${without}`;
 }
 
 function asksForReason(text: string): boolean {
@@ -41,6 +47,12 @@ function asksForReason(text: string): boolean {
 export function twinQuestionsCompatible(a: string, b: string): boolean {
   a = a.replace(/\s+/gu, " ");
   b = b.replace(/\s+/gu, " ");
+  const comparisonText = (text: string) => text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
+  if ((/\bwithout\b/iu.test(a) || /\bwithout\b/iu.test(b)) && comparisonText(a) !== comparisonText(b)) {
+    const condition = (text: string) => /^(?:(?!\b(?:with|without)\b).)*\bwithout\s+(?:(?:a|an|the)\s+)?([\p{L}]+)[?.!]*$/iu.exec(text.trim())?.[1]?.toLowerCase();
+    const first = condition(a);
+    if (!first || first !== condition(b)) return false;
+  }
   const combinedPolicy = (text: string) => /\bno\s+(?:\d|\p{L})[^?？\n]{0,160}\b(?:and|or)\b/iu.test(text) && /\bno\s+(?:\d|\p{L})/u.test(explicitNegation(text));
   const simpleCombinedPolicy = (text: string) => {
     const match = /^(?:is|are)\s+(?:there\s+)?no\s+(refunds?|returns?|discounts?|credits?)\s+(and|or)\s+(refunds?|returns?|discounts?|credits?)(?:\s+available)?[?.!]*$/iu.exec(text.trim());

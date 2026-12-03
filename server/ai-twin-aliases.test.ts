@@ -21,12 +21,22 @@ it("recognizes an unqualified combined policy without allowing a changed policy"
   expect(twinQuestionsCompatible("Are there no refunds or returns?", "Are no refunds or returns available on Monday?")).toBe(false);
 });
 
+it("preserves a simple exclusion while withholding changed conditions", () => {
+  expect(twinQuestionsCompatible("Are returns allowed without a receipt?", "Can I return without a receipt?")).toBe(true);
+  expect(twinQuestionsCompatible("Can I return without proof of purchase?", "Can I return without proof of purchase")).toBe(true);
+  expect(twinQuestionsCompatible("Are returns allowed without a receipt?", "Can I return without tags?")).toBe(false);
+  expect(twinQuestionsCompatible("Are returns allowed without a receipt?", "Can I return with tags without a receipt?")).toBe(false);
+});
+
 it.each([
   ["Is delivery on 2026-12-03?", "Will it arrive on 2026-12-03?"],
   ["Is account No. 10 active?", "Is account 10 active?"],
   ["Is ticket No. 10 active?", "Is ticket 10 active?"],
   ["Is ticket no. 10 active?", "Is ticket 10 active?"],
   ["Is ticket No 10 active?", "Is ticket 10 active?"],
+  ["Is ticket No10 active?", "Is ticket 10 active?"],
+  ["Is ticket No10A active?", "Is ticket 10A active?"],
+  ["Is the amount USD10?", "Is the amount USD 10?"],
   ["Is ticket No. 10-20 active?", "Is ticket 10-20 active?"],
   ["Is ticket No. 10A active?", "Is ticket 10A active?"],
   ["Is ticket No. 10A active?", "Is ticket number 10A active?"],
@@ -49,6 +59,8 @@ it.each([
   ["Are there no 2026 refunds for members?", "For members, are there no 2026 refunds?"],
   ["Are there no 10% discounts?", "Are there no 10 % discounts?"],
   ["Are there no 30-day refunds?", "Are there no 30 day refunds?"],
+  ["Is the deadline 30 days?", "Is the deadline 30 day?"],
+  ["Is the deadline 30-hour?", "Is the deadline 30 hours?"],
   ["Are there no 2026 refunds available?", "Are there no 2026 refunds?"],
   ["Are there no 2026 refunds left?", "Are there no 2026 refunds remaining?"],
   ["Are there no 2026 refunds today?", "Today, are there no 2026 refunds?"],
@@ -156,6 +168,19 @@ it("rejects duplicate and oversized alias lists", () => {
 
 it.each([
   ["Is invoice 10 paid?", "Is invoice 20 paid?"],
+  ["Is the deadline 30 days?", "Is the deadline 30 months?"],
+  ["Is the deadline 30-day?", "Is the deadline 30-month?"],
+  ["Is the amount $10?", "Is the amount €10?"],
+  ["Is the amount 10$?", "Is the amount 10€?"],
+  ["Is the balance -USD10?", "Is the balance +USD10?"],
+  ["Is the balance $-10?", "Is the balance €-10?"],
+  ["Is ticket No10A active?", "Is ticket 10 active?"],
+  ["Is the balance -$10?", "Is the balance +$10?"],
+  ["Is the range $10 - $20?", "Is the range $10 to -$20?"],
+  ["Is ticket AB10 paid?", "Is ticket CD10 paid?"],
+  ["Is ticket AB-10 paid?", "Is ticket CD-10 paid?"],
+  ["Are returns allowed without a receipt?", "Are returns allowed with a receipt?"],
+  ["Are returns allowed without a receipt with tags?", "Are returns allowed with a receipt without tags?"],
   ["Is the refund allowed?", "Why is the refund allowed?"],
   ["The refund is allowed?", "The refund is not allowed?"],
   ["Cancellation is allowed?", "Cancellation is  not allowed?"],

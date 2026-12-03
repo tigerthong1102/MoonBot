@@ -698,3 +698,45 @@ it("returns the active-turn erasure instruction in the mobile client's requested
     expect(await response.json()).toEqual({error:notice});
   }
 });
+
+it("pins each task model, prices the actual request, and rejects changed replay terms", async () => {
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  fixture.grant("alice");
+  const initial = fixture.config.model;
+  const alternative = {model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternative];
+  fixture.save();
+  const list = await (await request(alice,"/api/instances")).json();
+  const [instance] = list.instances;
+  expect(instance.models.options.map(m => m.id)).toEqual([initial,alternative.model]);
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const path = "/api/bots/" + bot.id;
+  const patch = (token,suffix,body) => fetch(fixture.url + path + suffix,{method:"PATCH",
+    headers:{authorization:"Bearer " + token,"content-type":"application/json"},body:JSON.stringify(body)});
+  const selection = {instanceId:instance.instanceId,model:alternative.model};
+  const taskPatch = {modelSelection:selection,requireAvailableModel:true};
+  expect((await patch(bob,"/tasks/" + bot.threadId,taskPatch)).status).toBe(404);
+  expect((await patch(alice,"/model",{...selection,instanceId:"openrouter"})).status).toBe(400);
+  expect((await patch(alice,"/model",selection)).status).toBe(200);
+  const {bot:withTask} = await (await request(alice,path + "/tasks",{title:"Other"})).json();
+  expect(withTask.modelSelection).toEqual(selection);
+  expect((await patch(alice,"/tasks/" + withTask.threadId,{...taskPatch,modelSelection:{...selection,model:initial}})).status).toBe(200);
+  fixture.behavior.delay = 200;
+  const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Hello"};
+  const sending = request(alice,path + "/messages",send);
+  await expect.poll(() => fixture.generations.length).toBe(1);
+  expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(409);
+  expect((await sending).status).toBe(200);
+  expect(fixture.generations[0]).toMatchObject({model:alternative.model,max_tokens:37,provider:{max_price:{prompt:0.5,completion:2}}});
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
+  expect((await request(alice,path + "/messages",{...send,model:initial})).status).toBe(409);
+  fixture.config.mobileModels[0].maxOutput = 38;
+  fixture.save();
+  expect((await request(alice,path + "/messages",send)).status).toBe(409);
+  fixture.config.mobileModels = [];
+  fixture.save();
+  const next = {...send,sendId:randomUUID()};
+  expect((await request(alice,path + "/messages",next)).status).toBe(409);
+  expect(fixture.ledger.db.prepare("SELECT id FROM requests WHERE id=?").get(next.sendId)).toBeUndefined();
+  expect(fixture.generations).toHaveLength(1);
+});

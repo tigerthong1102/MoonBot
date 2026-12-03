@@ -603,3 +603,37 @@ it("recovers an expired pre-dispatch hold before erasing its history", async () 
     await sending;
   }
 });
+
+it("honors an explicit mobile model and reconstructs historical model identity after a default change", async () => {
+  const firstModel = f.config.model;
+  const next = {model:"fixture/new",maxOutput:32,maxPromptUsdPerMillion:1,maxOutputUsdPerMillion:1};
+  f.config.mobileModels = [next];
+  f.save();
+  const send = message({model:firstModel});
+  expect(await (await f.call("/send",cookie,send)).text()).toContain('"state":"complete"');
+  // Simulate the schema before thread choices and per-turn signatures existed.
+  f.ledger.db.exec("DELETE FROM mobile_thread_models; DELETE FROM mobile_turn_models");
+  f.config.mobileModels = [{model:firstModel,maxOutput:17,maxPromptUsdPerMillion:0.8,maxOutputUsdPerMillion:1.5}];
+  Object.assign(f.config,next);
+  f.save();
+  expect(await (await f.call("/send",cookie,message())).text()).toContain('"state":"complete"');
+  expect(f.generations.at(-1)).toMatchObject({model:firstModel,max_tokens:17});
+  expect(await (await f.call("/send",cookie,message({model:next.model}))).text()).toContain('"state":"complete"');
+  expect(f.generations.at(-1)).toMatchObject({model:next.model,max_tokens:32});
+  expect((await f.call("/send",cookie,message({model:"unlisted/model"}))).status).toBe(409);
+  f.config.mobileModels = [{model:firstModel,maxOutput:10}];
+  f.save();
+  expect((await f.call("/send",cookie,message())).status).toBe(503);
+  expect(f.generations).toHaveLength(3);
+});
+
+it("rejects a selected model whose own cost bound exceeds the shared budget", async () => {
+  const costly = {model:"fixture/costly",maxOutput:32768,maxPromptUsdPerMillion:100,maxOutputUsdPerMillion:100};
+  f.config.mobileModels = [costly];
+  f.save();
+  const response = await f.call("/send",cookie,message({model:costly.model}));
+  expect(response.status).toBe(429);
+  expect((await response.json()).error.code).toBe("managed_budget_exhausted");
+  expect(f.generations).toHaveLength(0);
+  expect(f.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+});

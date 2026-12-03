@@ -76,6 +76,10 @@ Khi nâng cấp ledger lớn, lần mở đầu tiên dựng tổng quyết toá
 
 ## Kiểm soát phiên và hạn mức Mobile
 
+Catalog cũ tiếp tục dùng `model`, `maxOutput`, `maxPromptUsdPerMillion` và `maxOutputUsdPerMillion` ở cấp gốc. Để người dùng chọn thêm mô hình, khai báo `mobileModels` là mảng có tối đa 31 mục. Mỗi mục cần cả bốn trường trên. Ví dụ cấu trúc: `{"model":"vendor/model-id","maxOutput":512,"maxPromptUsdPerMillion":0.5,"maxOutputUsdPerMillion":2}`. Hai mức giá là trần USD trên một triệu token mà gateway chấp nhận. Quản trị viên xác nhận model và trần chi phí trước khi bật. Ví và khóa OpenRouter riêng dùng cùng danh sách; việc chọn mô hình giữ nguyên nguồn thanh toán.
+
+Ứng dụng lưu mô hình theo tài khoản và cuộc trò chuyện. Với hội thoại cũ, gateway tìm model ở lượt gần nhất có bản ghi sử dụng ví hoặc khóa riêng. Nếu chưa có bằng chứng, lượt văn bản kế tiếp dùng và lưu mặc định hiện tại. Khi một model đã ghim bị gỡ khỏi catalog, người dùng cần chọn model đang được cung cấp.
+
 Trong catalog, đặt `managedLimits.trialPaused` thành `true` để dừng cả cấp lẫn chi credit dùng thử hiện hữu. Người có số dư trả phí đủ vẫn sử dụng được; khi mở lại, ngày hết hạn cũ vẫn áp dụng. `disabledMobileSkills` là danh sách ID ví dụ `["campaign-plan","draft-outreach"]`; gateway đọc lại ở mỗi request và kiểm trước khi gọi model. Người dùng có thể xem credit khả dụng và chi phí OpenRouter cá nhân đã ghi nhận/tạm giữ trong ngày UTC. Đây là số liệu gateway, hóa đơn nhà cung cấp là nguồn đối soát cuối.
 
 Mục Phiên đăng nhập hiển thị phiên tài khoản do issuer xác minh. Thu hồi một phiên tác động tới bearer issuer và phiên ví liên kết. Phiên ví cũ thiếu liên kết issuer được thu hồi theo owner khi có yêu cầu thu hồi riêng; đăng xuất mọi thiết bị thu hồi phiên issuer và các phiên Mobile/ví email trên ledger này. Credential máy đã được cấp riêng cần đi qua quản lý installation. Cookie Mobile giới hạn tám giờ và người dùng xác minh lại email khi hết hạn. Tạm dừng ingress trước khi rollback sang code không hiểu cờ dừng trial hoặc không kiểm thế hệ phiên ví.

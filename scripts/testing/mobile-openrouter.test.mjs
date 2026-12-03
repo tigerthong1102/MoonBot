@@ -47,6 +47,20 @@ it("charges the user's key with no managed entitlement and pins the payer even a
   expect(f.generations).toHaveLength(1);
 });
 
+it("prices a selected model on the personal key and preserves the thread payer", async () => {
+  f.settings.openRouterOAuth = true;
+  const alternative = {model:"fixture/personal",maxOutput:9,maxPromptUsdPerMillion:0.25,maxOutputUsdPerMillion:1};
+  f.config.mobileModels = [alternative];
+  f.save();
+  await complete(await begin());
+  const body = {thread,id:randomUUID(),prompt:"translate hello",save:true,provider:"openrouter",model:alternative.model};
+  expect(await (await post("/send",body)).text()).toContain('"state":"complete"');
+  expect(f.generations[0]).toMatchObject({model:alternative.model,max_tokens:9,provider:{max_price:{prompt:0.25,completion:1}}});
+  expect(f.ledger.db.prepare("SELECT model,cost FROM mobile_byok_usage").get()).toEqual({model:alternative.model,cost:100});
+  expect(f.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+  expect((await post("/send",{...body,id:randomUUID(),provider:"managed"})).status).toBe(409);
+});
+
 it("requires a capped provider key and drops key material on logout", async () => {
   f.settings.openRouterOAuth = true;
   f.behavior.oauthLimit = null;

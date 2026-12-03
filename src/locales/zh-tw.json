@@ -10876,6 +10876,7 @@
   "mobileChat.currentSession": "目前的工作階段",
   "mobileChat.usage": "AI 額度與用量",
   "mobileChat.balance": "可用的 StartupBot 額度",
+  "mobileChat.byokCarried": "OpenRouter 前幾日待結算金額（UTC）",
   "mobileChat.byokUsage": "OpenRouter 今日（UTC）已結算／待結算",
   "mobileChat.runtime_unavailable": "所需的執行環境無法使用，尚未啟動工作。",
   "mobileChat.skill_paused": "此技能已暫停。",

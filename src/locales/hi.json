@@ -4171,6 +4171,7 @@
   "mobileChat.currentSession": "मौजूदा सत्र",
   "mobileChat.usage": "AI क्रेडिट और उपयोग",
   "mobileChat.balance": "उपलब्ध StartupBot क्रेडिट",
+  "mobileChat.byokCarried": "पिछले दिनों की लंबित OpenRouter लागत (UTC)",
   "mobileChat.byokUsage": "आज का OpenRouter खर्च (UTC), तय / लंबित",
   "mobileChat.runtime_unavailable": "ज़रूरी रनटाइम उपलब्ध नहीं है। कोई काम शुरू नहीं हुआ।",
   "mobileChat.skill_paused": "यह स्किल अभी रुकी हुई है।",

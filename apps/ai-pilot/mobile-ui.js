@@ -345,7 +345,8 @@ el("usage").ontoggle = async () => {
     const usd = micros => (micros/1000000).toLocaleString(locale, { style:"currency", currency:"USD", maximumFractionDigits:6 });
     el("usageText").textContent = [t("balance") + " · " + usd(usage.available),
       usage.expires && t("expires") + " · " + new Date(usage.expires).toLocaleDateString(locale),
-      t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending)].filter(Boolean).join("\n");
+      t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending),
+      usage.byokPendingBeforeTodayUTC > 0 && t("byokCarried") + " · " + usd(usage.byokPendingBeforeTodayUTC)].filter(Boolean).join("\n");
   } catch (error) { status(error.message); }
 };
 async function showSessions() {

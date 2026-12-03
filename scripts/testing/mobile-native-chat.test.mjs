@@ -762,7 +762,7 @@ it("returns the active-turn erasure instruction in the mobile client's requested
   }
 });
 
-it.each(["cancel","replace","expire","repin"])("preserves the personal payer when another connection changes a native wallet choice (%s)", async change => {
+it.each(["cancel","replace","expire","repin","provider"])("preserves the personal payer when another connection changes a native wallet choice (%s)", async change => {
   fixture.settings.openRouterOAuth = true;
   const account = "alice", web = await fixture.login(account), thread = randomUUID();
   const post = (path,body) => fixture.call(path,web,{account,...body});
@@ -791,6 +791,7 @@ it.each(["cancel","replace","expire","repin"])("preserves the personal payer whe
         cancel:"DELETE FROM mobile_native_choices WHERE owner=? AND thread=?",
         replace:"UPDATE mobile_native_choices SET prompt=? WHERE owner=? AND thread=?",
         expire:"UPDATE mobile_native_choices SET expires=0 WHERE owner=? AND thread=?",
+        provider:"UPDATE mobile_byok_threads SET provider='future' WHERE owner=? AND thread=?",
         repin:"UPDATE mobile_byok_threads SET keyHash='replacement' WHERE owner=? AND thread=?",
       }[change];
       const args = change === "replace" ? [earlier.prompt,account,thread] : [account,thread];
@@ -967,6 +968,11 @@ it("binds a wallet confirmation across gateways to its offer, payer and model te
     repin.run("replacement",thread);
     expect((await answer(fresh)).status).toBe(409);
     repin.run(pin.keyHash,thread);
+    const changeProvider = db.prepare("UPDATE mobile_byok_threads SET provider=? WHERE thread=?");
+    changeProvider.run("future",thread);
+    expect((await answer(fresh)).status).toBe(409);
+    expect(db.prepare("SELECT provider FROM mobile_byok_threads WHERE thread=?").get(thread).provider).toBe("future");
+    changeProvider.run("openrouter",thread);
     db.prepare("UPDATE mobile_thread_models SET model=? WHERE thread=?").run(alternate.model,thread);
     expect((await answer(fresh)).status).toBe(409);
     const devices = JSON.parse(db.prepare("SELECT devices FROM mobile_native_choices").get().devices);

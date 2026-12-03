@@ -4549,6 +4549,7 @@
   "mobileChat.currentSession": "Aktuelle Sitzung",
   "mobileChat.usage": "KI-Guthaben und Nutzung",
   "mobileChat.balance": "Verfügbares StartupBot-Guthaben",
+  "mobileChat.byokCarried": "Offene OpenRouter-Kosten früherer Tage (UTC)",
   "mobileChat.byokUsage": "OpenRouter heute (UTC), abgerechnet / ausstehend",
   "mobileChat.runtime_unavailable": "Die benötigte Laufzeitumgebung ist nicht verfügbar. Es wurde keine Aufgabe gestartet.",
   "mobileChat.skill_paused": "Diese Fähigkeit ist pausiert.",

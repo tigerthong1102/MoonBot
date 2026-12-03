@@ -266,9 +266,9 @@ export class Ledger {
       orders,
     };
   }
-  assertPersonalRetry(owner,id,keyHash,fingerprint) {
-    if (this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? AND (keyHash<>? OR fingerprint<>?) LIMIT 1")
-      .get(owner,id,keyHash,fingerprint)) throw new Fault(409,"request_conflict");
+  assertPersonalRetry(owner,id,provider,keyHash,fingerprint) {
+    if (this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? AND provider=? AND (keyHash<>? OR fingerprint<>?) LIMIT 1")
+      .get(owner,id,provider,keyHash,fingerprint)) throw new Fault(409,"request_conflict");
   }
   assertRequestPayer(owner, id, provider) {
     if (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=?").get(owner,id))
@@ -276,10 +276,11 @@ export class Ledger {
     if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_usage'").get()) return;
     if (this.db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(owner,id))
       throw new Fault(409,"request_exists");
-    if (provider === "managed" &&
-        this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_rejections'").get() &&
-        this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(owner,id))
-      throw new Fault(409,"request_conflict");
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_rejections'").get()) return;
+    const conflict = provider === "managed"
+      ? this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(owner,id)
+      : this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? AND provider<>? LIMIT 1").get(owner,id,provider);
+    if (conflict) throw new Fault(409,"request_conflict");
   }
   reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");

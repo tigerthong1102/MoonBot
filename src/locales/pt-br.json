@@ -11967,6 +11967,7 @@
   "mobileChat.currentSession": "Sessão atual",
   "mobileChat.usage": "Crédito e uso de IA",
   "mobileChat.balance": "Crédito StartupBot disponível",
+  "mobileChat.byokCarried": "OpenRouter pendente de dias anteriores (UTC)",
   "mobileChat.byokUsage": "OpenRouter hoje (UTC), liquidado / pendente",
   "mobileChat.runtime_unavailable": "O ambiente solicitado está indisponível. Nenhuma tarefa foi iniciada.",
   "mobileChat.skill_paused": "Esta habilidade está pausada.",

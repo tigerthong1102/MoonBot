@@ -2,6 +2,8 @@ import { Fault } from "./ledger.mjs";
 
 const instanceId = "startupbot-text";
 
+export const mobileModelPolicy = p => JSON.stringify([p.model,p.maxOutput,p.maxPromptUsdPerMillion,p.maxOutputUsdPerMillion]);
+
 export function mobileModels(db, readCatalog) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS mobile_thread_models(owner TEXT NOT NULL,thread TEXT NOT NULL,model TEXT NOT NULL,
@@ -11,7 +13,7 @@ export function mobileModels(db, readCatalog) {
   `);
   const stored = db.prepare("SELECT model FROM mobile_thread_models WHERE owner=? AND thread=?");
   const previouslyUsed = db.prepare(`SELECT coalesce(b.model,d.model) model FROM mobile_turns t
-    LEFT JOIN mobile_byok_usage b ON b.owner=t.owner AND b.id=t.id
+    LEFT JOIN mobile_byok_usage b ON b.owner=t.owner AND b.id=t.id AND b.provider='openrouter'
     LEFT JOIN requests r ON r.owner=t.owner AND r.id=t.id AND r.state<>'retryable'
     LEFT JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id
     WHERE t.owner=? AND t.thread=? AND t.state NOT IN ('desktop','computer_needed')
@@ -46,8 +48,7 @@ export function mobileModels(db, readCatalog) {
     const options = [config,...(config.mobileModels ?? [])].map(({model}) => ({id:model,label:model}));
     return [{instanceId,driverKind:"openrouter",displayName:"StartupBot",snapshot:{state:"available"},models:{default:config.model,options}}];
   }
-  const signature = p => JSON.stringify([p.model,p.maxOutput,p.maxPromptUsdPerMillion,p.maxOutputUsdPerMillion]);
   const turn = db.prepare("SELECT model,policy FROM mobile_turn_models WHERE owner=? AND id=?");
   const record = db.prepare("INSERT INTO mobile_turn_models VALUES (?,?,?,?)");
-  return {readCatalog,instanceId,validate,selected,selection,resolve,change,instances,turn,record,save,signature};
+  return {readCatalog,instanceId,validate,selected,selection,resolve,change,instances,turn,record,save,signature:mobileModelPolicy};
 }

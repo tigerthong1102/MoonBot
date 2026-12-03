@@ -22,7 +22,7 @@
 <form hidden id="deletionForm"><label for="deletionToken" data-t="receiptKey"></label><input readonly id="deletionToken" autocomplete="off">
 <button class="ui-button" type="button" id="receiptSave" data-t="receiptSaved"></button>
 <div id="deletionVerify" hidden><label for="receiptRepeat" data-t="receiptRepeat"></label><input id="receiptRepeat" type="password" autocomplete="off" required maxlength="43">
-<label for="deletionOtp" data-t="otp"></label><input id="deletionOtp" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric" autocomplete="one-time-code">
+<label for="deletionOtp" data-t="otp"></label><input id="deletionOtp" aria-describedby="deletionCopies" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric" autocomplete="one-time-code">
 <p id="deletionCopies" data-t="deletionCopies"></p>
 <button class="ui-button" aria-describedby="deletionCopies" data-t="deletionConfirm"></button></div><button class="ui-button" type="button" id="deletionCancel" data-t="deletionCancel"></button></form></details>
 <details id="excerptPanel"><summary data-t="savedExcerpts"></summary><ul id="excerptList"></ul></details>

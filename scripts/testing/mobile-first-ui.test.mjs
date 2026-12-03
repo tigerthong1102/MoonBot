@@ -568,6 +568,7 @@ it.each([
   el("receiptSave").click();
   const confirm=el("deletionForm").querySelector('[data-t="deletionConfirm"]');
   const warning=el(confirm.getAttribute("aria-describedby"));
+  expect(el("deletionOtp").getAttribute("aria-describedby")?.split(/\s+/)).toContain(warning.id);
   expect(warning.textContent).toContain(phrase);
   expect(warning.closest("[hidden]")).toBeNull();
   expect(warning.nextElementSibling).toBe(confirm);

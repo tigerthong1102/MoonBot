@@ -1,0 +1,184 @@
+import { TODAY_MAX_LINES } from "../../shared/today.ts";
+import { randomUUID } from "node:crypto";
+import { digest, Fault } from "./ledger.mjs";
+import { boundedRequest, maximumCost } from "./router.mjs";
+import { nextDaily } from "./mobile-reminders.mjs";
+import { budgetExposure } from "./managed-budget.mjs";
+
+const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+const day = 86_400_000;
+function localDay(at,timeZone) {
+  return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(at);
+}
+const changed = () => new Fault(409,"routine_changed");
+function input(body,config,owner) {
+  if (typeof body.prompt!=="string" || !body.prompt.trim() || body.prompt.length>2000 ||
+      !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) || typeof body.timeZone!=="string" || !body.timeZone.length || body.timeZone.length>100 ||
+      !Number.isSafeInteger(body.runs) || body.runs<1 || body.runs>30) throw new Fault(400,"invalid_routine");
+  if (!config.managedLimits?.enabled) throw new Fault(503,"managed_ai_paused");
+  const request={model:config.model,messages:[{role:"user",content:body.prompt}],max_tokens:Math.min(512,config.maxOutput)};
+  const perRunMicros=maximumCost(boundedRequest(request,config,owner),config);
+  return {request,model:config.model,perRunMicros,totalMicros:perRunMicros*body.runs,
+    nextAt:nextDaily(body.time,body.timeZone,Date.now())};
+}
+
+export function mobileAiRoutines(ledger,gateway,readConfig) {
+  const {db}=ledger;
+  db.exec(`CREATE TABLE IF NOT EXISTS ai_schedule_quotes(owner TEXT NOT NULL,id TEXT NOT NULL,fingerprint TEXT NOT NULL,
+    firstAt INTEGER NOT NULL,expires INTEGER NOT NULL,validUntil INTEGER NOT NULL,PRIMARY KEY(owner,id));
+    CREATE TABLE IF NOT EXISTS ai_schedules(
+    owner TEXT NOT NULL,id TEXT NOT NULL,prompt TEXT NOT NULL,time TEXT NOT NULL,timeZone TEXT NOT NULL,
+    model TEXT NOT NULL,cap INTEGER NOT NULL,remaining INTEGER NOT NULL,nextAt INTEGER NOT NULL,
+    intent TEXT NOT NULL,consent TEXT NOT NULL,expires INTEGER NOT NULL,version INTEGER NOT NULL,active INTEGER NOT NULL,PRIMARY KEY(owner,id));
+    CREATE INDEX IF NOT EXISTS ai_schedule_due ON ai_schedules(active,nextAt);
+    CREATE TABLE IF NOT EXISTS ai_schedule_runs(
+    owner TEXT NOT NULL,id TEXT NOT NULL,routine TEXT NOT NULL,version INTEGER NOT NULL,due INTEGER NOT NULL,
+    claimed INTEGER NOT NULL,status TEXT NOT NULL,output TEXT,finished INTEGER,reconcileAt INTEGER,PRIMARY KEY(owner,id),UNIQUE(owner,routine,due));`);
+  const schedule=db.prepare("SELECT * FROM ai_schedules WHERE owner=? AND id=?");
+  function listing(owner) {
+    return {schedules:db.prepare("SELECT id,prompt,time,timeZone,model,cap,remaining,nextAt,expires,version,active FROM ai_schedules WHERE owner=? ORDER BY rowid DESC LIMIT 32").all(owner),
+      runs:db.prepare(`SELECT j.routine,j.due,j.finished,CASE WHEN j.status='received' AND r.state='settled' THEN 'completed'
+        WHEN j.status IN ('planned','reserved') AND j.claimed<? THEN 'skipped'
+        WHEN j.status='dispatched' AND j.claimed<? THEN 'unconfirmed' ELSE j.status END status,
+        CASE WHEN j.status='received' AND r.state='settled' THEN j.output END output FROM ai_schedule_runs j LEFT JOIN requests r USING(owner,id)
+        WHERE j.owner=? ORDER BY j.due DESC LIMIT 32`).all(Date.now()-300000,Date.now()-300000,owner)};
+  }
+  function edit(owner,op,body) {
+    if (op==="list") return listing(owner);
+    if (op==="quote") {
+      const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner);
+      const now=Date.now(),expires=now+31*day,quoteId=randomUUID();
+      db.prepare("DELETE FROM ai_schedule_quotes WHERE validUntil<=?").run(now);
+      if (db.prepare("SELECT count(*) n FROM ai_schedule_quotes WHERE owner=?").get(owner).n>=32) throw new Fault(429,"account_rate_limit");
+      const fingerprint=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs,model,perRunMicros,nextAt,expires]));
+      db.prepare("INSERT INTO ai_schedule_quotes VALUES (?,?,?,?,?,?)").run(owner,quoteId,fingerprint,nextAt,expires,Math.min(nextAt,now+300000));
+      return {model,perRunMicros,totalMicros,nextAt,expires,quoteId};
+    }
+    if (!uuid.test(body.id)) throw new Fault(400,"invalid_routine");
+    const prior=schedule.get(owner,body.id);
+    if (op==="receipt") return {schedule:prior ? {id:prior.id,model:prior.model,cap:prior.cap,nextAt:prior.nextAt,expires:prior.expires,remaining:prior.remaining,active:prior.active} : null};
+    if (op==="revoke") {
+      if (!prior || (prior.version!==body.version && !(prior.active===0 && prior.version===body.version+1))) throw changed();
+      if (!prior.active) return listing(owner);
+      db.prepare("UPDATE ai_schedules SET active=0,version=version+1 WHERE owner=? AND id=?").run(owner,body.id);
+      return listing(owner);
+    }
+    const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner);
+    if (op!=="enable" || body.consent!=="schedule-managed-ai" || body.model!==model ||
+      body.perRunMicros!==perRunMicros || body.totalMicros!==totalMicros) throw changed();
+    const intent=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs]));
+    const fingerprint=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs,model,perRunMicros,body.nextAt,body.expires]));
+    if (!Number.isSafeInteger(body.expires) || !uuid.test(body.quoteId)) throw changed();
+    if (prior) {
+      if (!prior.active || prior.consent!==fingerprint) throw changed();
+      return listing(owner);
+    }
+    const quote=db.prepare("SELECT fingerprint,firstAt,expires,validUntil FROM ai_schedule_quotes WHERE owner=? AND id=?").get(owner,body.quoteId);
+    const now=Date.now();
+    if (!quote || quote.fingerprint!==fingerprint || quote.expires!==body.expires || quote.validUntil<=now || quote.firstAt!==nextAt || body.nextAt!==nextAt ||
+      quote.expires<=now || quote.expires>now+31*day) throw changed();
+    db.prepare("DELETE FROM ai_schedule_quotes WHERE owner=? AND id=?").run(owner,body.quoteId);
+    if (db.prepare("SELECT 1 FROM ai_schedules WHERE owner=? AND intent=? AND active=1 AND expires>? AND remaining>0").get(owner,intent,Date.now()))
+      throw changed();
+    if (db.prepare("SELECT count(*) n FROM ai_schedules WHERE owner=? AND expires>?").get(owner,Date.now()).n>=32)
+      throw new Fault(409,"routine_limit");
+    if (db.prepare("SELECT count(*) n FROM ai_schedules WHERE owner=? AND active=1 AND expires>? AND remaining>0").get(owner,Date.now()).n>=4)
+      throw new Fault(409,"routine_limit");
+    db.prepare("INSERT INTO ai_schedules VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,1)").run(owner,body.id,body.prompt,body.time,body.timeZone,
+      model,perRunMicros,body.runs,nextAt,intent,fingerprint,quote.expires);
+    return listing(owner);
+  }
+  function today(owner,since,until) {
+    const count=db.prepare("SELECT count(*) n FROM ai_schedules WHERE owner=? AND active=1 AND expires>? AND remaining>0").get(owner,until).n;
+    const completed=`FROM ai_schedule_runs j JOIN requests r USING(owner,id) WHERE j.owner=? AND r.state='settled' AND j.status='received' AND j.finished BETWEEN ? AND ?`;
+    const ok=db.prepare("SELECT count(*) n "+completed).get(owner,since,until).n;
+    const runs=db.prepare("SELECT j.routine,j.due,j.finished,'completed' status,j.output "+completed+" ORDER BY j.finished DESC LIMIT ?").all(owner,since,until,TODAY_MAX_LINES);
+    return {count,ok,runs};
+  }
+  function claim(now) {
+    return ledger.tx(()=>{
+      const row=db.prepare("SELECT * FROM ai_schedules WHERE active=1 AND remaining>0 AND nextAt<=? AND expires>? ORDER BY nextAt,owner,id LIMIT 1").get(now,now);
+      if (!row) return;
+      if (localDay(row.nextAt,row.timeZone)!==localDay(now,row.timeZone)) {
+        db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner=? AND id=?").run(nextDaily(row.time,row.timeZone,now),row.owner,row.id);
+        return;
+      }
+      const run=randomUUID();
+      db.prepare("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,'planned',NULL,NULL,NULL)").run(row.owner,run,row.id,row.version,row.nextAt,now);
+      db.prepare("UPDATE ai_schedules SET remaining=remaining-1,nextAt=? WHERE owner=? AND id=?")
+        .run(nextDaily(row.time,row.timeZone,now),row.owner,row.id);
+      return {...row,run};
+    });
+  }
+  async function recover() {
+    ledger.recoverPreparing();
+    const now=Date.now();
+    const pending=ledger.tx(()=>{
+      const row=db.prepare(`SELECT j.owner,j.id FROM ai_schedule_runs j JOIN requests r USING(owner,id)
+        WHERE r.state='held' AND r.generation IS NOT NULL AND j.reconcileAt<=?
+        ORDER BY j.reconcileAt LIMIT 1`).get(now);
+      if (row) db.prepare("UPDATE ai_schedule_runs SET reconcileAt=? WHERE owner=? AND id=?").run(now+300000,row.owner,row.id);
+      return row;
+    });
+    if (pending) {
+      try { await gateway.reconcile(pending.owner,pending.id); }
+      catch (error) { if (!(error instanceof Fault)) throw error; }
+    }
+  }
+  async function tick() {
+    await recover();
+    const row=claim(Date.now());
+    if (!row) return false;
+    const {owner,run}=row;
+    function authorized(amount) {
+      const current=schedule.get(owner,row.id);
+      const config=readConfig(),limits=config.managedLimits;
+      return localDay(Date.now(),row.timeZone)===localDay(row.nextAt,row.timeZone) && current?.active && current.version===row.version && current.expires>Date.now() &&
+        config.model===row.model && limits?.enabled && amount<=row.cap &&
+        !db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner);
+    }
+    function transition(from,to) {
+      return db.prepare("UPDATE ai_schedule_runs SET status=? WHERE owner=? AND id=? AND status=?").run(to,owner,run,from).changes;
+    }
+    let hold;
+    try {
+      const config=readConfig();
+      const {request}=input({...row,runs:1},config,owner);
+      await gateway.run(owner,run,request,config,undefined,{
+        reserve(amount) {
+          if (!authorized(amount) || !transition("planned","reserved")) throw changed();
+          hold=amount;
+        },
+        dispatch() {
+          const limits=readConfig().managedLimits;
+          if (!authorized(hold) || !limits) return false;
+          const active=db.prepare("SELECT count(*) n FROM active_requests WHERE owner=? AND expires>?").get(owner,Date.now()).n;
+          const rate=db.prepare("SELECT count FROM managed_rate WHERE owner=? AND start>?").get(owner,Date.now()-60000)?.count ?? 0;
+          if (active>limits.concurrent || rate>limits.requestsPerMinute) return false;
+          const disallowed=db.prepare(`SELECT 1 FROM allocations a JOIN grants g ON a.grantId=g.id JOIN users u ON u.id=a.owner JOIN orders o ON o.id=g.orderId
+            WHERE a.owner=? AND a.request=? AND (EXISTS(SELECT 1 FROM reversals WHERE payment=g.payment AND amount>0) OR
+            EXISTS(SELECT 1 FROM disputes WHERE payment=g.payment AND held>0) OR (g.end IS NOT NULL AND g.end<=?) OR
+            (g.end IS NULL AND u.spendExtras=0) OR (?=1 AND o.sku='mobile_trial'))`).get(owner,run,Date.now(),Number(Boolean(limits.trialPaused)));
+          if (disallowed) return false;
+          const exposure=budgetExposure(db);
+          return exposure.day<=limits.dailyMicros && exposure.month<=limits.monthlyMicros && transition("reserved","dispatched");
+        },
+        received(result) {
+          db.prepare("UPDATE ai_schedule_runs SET reconcileAt=? WHERE owner=? AND id=?").run(Date.now()+300000,owner,run);
+          const choice=result.choices?.[0],output=choice?.message?.content;
+          if (choice?.finish_reason==="stop" && typeof output==="string" && output.trim() && output.length<=16000)
+            db.prepare("UPDATE ai_schedule_runs SET status='received',output=?,finished=? WHERE owner=? AND id=? AND status='dispatched'").run(output,Date.now(),owner,run);
+          else transition("dispatched","incomplete");
+        }
+      });
+    } catch {
+      ledger.tx(()=>{
+        transition("planned","skipped");
+        transition("reserved","skipped");
+        transition("dispatched","unconfirmed");
+      });
+    }
+    return true;
+  }
+  return {edit,tick,listing,today};
+}

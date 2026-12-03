@@ -707,7 +707,9 @@ class Session(
         connectionStore.saveRegistry(registry)
     }
 
-    suspend fun <T> excerptRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
+    suspend fun <T> excerptRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? = mobileAccountRequest(connectionId, operation)
+
+    suspend fun <T> mobileAccountRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
         val origin = mobileClient(connectionId) ?: return null
         return requestCurrent(origin, quietly = true, request = operation)
     }

@@ -7,6 +7,7 @@ import { accountSignIn, invite, validateWalletIssuer } from "./accounts.mjs";
 import { Ledger, Fault, catalog, digest } from "./ledger.mjs";
 import { budgetExposure } from "./managed-budget.mjs";
 import { nativePath } from "./native-chat.mjs";
+import { mobileAiRoutines } from "./mobile-ai-routines.mjs";
 import { mobileReminders } from "./mobile-reminders.mjs";
 import { mobileService } from "./mobile.mjs";
 import { payments } from "./payments.mjs";
@@ -43,7 +44,8 @@ export function pilotServer(ledger, settings, http = fetch) {
   const gateway = router(ledger, settings, http),
     pay = payments(ledger, settings, http);
   const reminders = settings.mobileOrigin && mobileReminders(ledger);
-  const mobile = mobileService(ledger, settings, gateway, http, readObject, reminders);
+  const routines = settings.mobileOrigin && mobileAiRoutines(ledger,gateway,() => catalog(settings.catalog));
+  const mobile = mobileService(ledger, settings, gateway, http, readObject, reminders,routines);
   const server = createServer(async (req, res) => {
     const json = (status, value) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -167,7 +169,15 @@ export function pilotServer(ledger, settings, http = fetch) {
   });
   if (reminders) {
     server.on("listening",reminders.start);
-    server.on("close",reminders.stop);
+    let timer, running=false;
+    const tick = async () => {
+      if (running) return;
+      running=true;
+      try { await routines.tick(); } catch (error) { console.error("AI routine scheduler:",error.name); }
+      finally { running=false; }
+    };
+    server.on("listening",() => { void tick(); timer=setInterval(tick,15000); timer.unref(); });
+    server.on("close",() => { clearInterval(timer); reminders.stop(); });
   }
   return server;
 }

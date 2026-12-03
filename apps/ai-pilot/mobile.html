@@ -17,6 +17,11 @@
 <div class="controls"><button class="ui-button" id="new" data-t="new"></button><button class="ui-button" id="rename" data-t="rename"></button><button class="ui-button" id="remove" data-t="remove"></button></div>
 <button class="ui-button" id="eraseHistory" data-t="eraseHistory"></button>
 <details id="excerptPanel"><summary data-t="savedExcerpts"></summary><ul id="excerptList"></ul></details>
+<details id="aiRoutinePanel"><summary data-t="aiSchedule"></summary><ul id="aiRoutineList"></ul>
+<form id="aiRoutineForm"><label for="aiPrompt" data-t="aiPrompt"></label><textarea id="aiPrompt" maxlength="2000" required></textarea>
+<label for="aiTime" data-t="dailyAt"></label><input type="time" id="aiTime" required>
+<label for="aiRuns" data-t="aiRuns"></label><input type="number" id="aiRuns" min="1" max="30" value="1" required>
+<button type="submit" class="ui-button" data-t="aiReview"></button></form></details>
 <details id="reminderPanel"><summary data-t="todayAndReminders"></summary>
 <ul id="todayList"></ul><p data-t="reminderNote"></p><ul id="reminderList"></ul>
 <form id="reminderForm"><label for="reminderTitle" data-t="reminderLabel"></label>

@@ -1,0 +1,25 @@
+<resources>
+    <string name="ai_schedule_title">AI theo lịch</string>
+    <string name="ai_schedule_error">Chưa xác nhận được thao tác. Hãy xem lại lịch trước khi thử lại.</string>
+    <string name="ai_schedule_remaining">Số lượt còn lại: %1$d</string>
+    <string name="ai_schedule_expiry">Quyền chi hết hạn: %1$s</string>
+    <string name="ai_schedule_first">Lượt chạy đầu tiên: %1$s</string>
+    <string name="ai_schedule_revoke">Dừng các lượt sau</string>
+    <string name="ai_schedule_prompt">Yêu cầu dành cho AI</string>
+    <string name="ai_schedule_runs">Số lượt tối đa (1–30)</string>
+    <string name="ai_schedule_recovered">Yêu cầu trước đã lưu lịch. Hãy xem lại danh sách.</string>
+    <string name="ai_schedule_review">Xem lại lịch và chi phí</string>
+    <string name="ai_schedule_consent">Cho phép StartupBot gửi yêu cầu này tới nhà cung cấp AI bên ngoài và trừ tiền trong ví theo lịch, kể cả khi điện thoại ngoại tuyến? Bạn có thể dừng các lượt sau tại đây.</string>
+    <string name="ai_schedule_count">Số lượt tối đa: %1$d</string>
+    <string name="ai_schedule_per">Tối đa mỗi lượt: %1$s</string>
+    <string name="ai_schedule_total">Tổng tối đa: %1$s</string>
+    <string name="ai_schedule_enable">Cho phép chạy theo lịch</string>
+    <string name="ai_run_planned">Đã lên lịch</string>
+    <string name="ai_run_reserved">Đã giữ tiền</string>
+    <string name="ai_run_dispatched">Đã gửi nhà cung cấp</string>
+    <string name="ai_run_received">Đang đối soát</string>
+    <string name="ai_run_skipped">Đã bỏ qua</string>
+    <string name="ai_run_completed">Đã hoàn thành</string>
+    <string name="ai_run_incomplete">Chưa hoàn thành</string>
+    <string name="ai_run_unconfirmed">Chưa xác nhận kết quả</string>
+</resources>

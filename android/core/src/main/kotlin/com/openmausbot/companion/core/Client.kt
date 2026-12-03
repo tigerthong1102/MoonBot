@@ -775,6 +775,33 @@ class CompanionClient(
         sendUnit(makeRequest("POST", "/api/groups/${segment(roomId)}/read", body = jsonBody("threadId" to threadId)))
     }
 
+    @Serializable data class AiSchedule(val id: String, val prompt: String, val time: String, val timeZone: String,
+        val model: String, val remaining: Int, val active: Int, val version: Int, val expires: Long, val cap: Long)
+    @Serializable data class AiRun(val routine: String, val due: Long, val status: String, val output: String? = null)
+    @Serializable data class AiScheduleList(val schedules: List<AiSchedule>, val runs: List<AiRun>)
+    @Serializable data class AiQuote(val model: String, val perRunMicros: Long, val totalMicros: Long,
+        val nextAt: Long, val expires: Long, val quoteId: String)
+    @Serializable data class AiReceipt(val schedule: Entry?) {
+        @Serializable data class Entry(val id: String, val model: String, val cap: Long, val expires: Long, val active: Int)
+    }
+    data class AiInstruction(val prompt: String, val time: String, val timeZone: String, val runs: Int)
+    private fun aiScheduleRequest(op: String, account: String, input: AiInstruction? = null,
+        fields: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit = {}) = makeRequest("POST", "/api/ai-routines/$op", body = buildJsonObject {
+        put("account", account)
+        input?.let { put("prompt", it.prompt); put("time", it.time); put("timeZone", it.timeZone); put("runs", it.runs) }
+        fields()
+    })
+    suspend fun aiSchedules(account: String): AiScheduleList = send(aiScheduleRequest("list",account))
+    suspend fun aiReceipt(account: String,id: String): AiReceipt = send(aiScheduleRequest("receipt",account) { put("id",id) })
+    suspend fun aiQuote(account: String,input: AiInstruction): AiQuote = send(aiScheduleRequest("quote",account,input))
+    suspend fun enableAiSchedule(account: String,input: AiInstruction,id: String,q: AiQuote): AiScheduleList =
+        send(aiScheduleRequest("enable",account,input) {
+            put("id",id); put("consent","schedule-managed-ai"); put("model",q.model); put("perRunMicros",q.perRunMicros)
+            put("totalMicros",q.totalMicros); put("nextAt",q.nextAt); put("expires",q.expires); put("quoteId",q.quoteId)
+        })
+    suspend fun revokeAiSchedule(account: String,row: AiSchedule): AiScheduleList =
+        send(aiScheduleRequest("revoke",account) { put("id",row.id); put("version",row.version) })
+
     @Serializable data class TodayReply(val id: String, val title: String, val at: Long)
     @Serializable data class TodayReceipt(val id: String, val title: String, val scheduledFor: Long, val recordedAt: Long)
     @Serializable data class TodayActivity(val lines: List<TodayReply>, val moreLines: Int, val reminders: List<TodayReceipt>)

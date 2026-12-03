@@ -246,6 +246,7 @@ fun SettingsScreen(
                     connection?.id?.let { id ->
                         key(id) {
                             NativeTodayButton(session, id)
+                            ManagedAiScheduleButton(session, id)
                             EraseMobileHistoryButton(session)
                         }
                     }

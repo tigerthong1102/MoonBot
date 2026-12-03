@@ -1,5 +1,4 @@
-import { existsSync, readFileSync, mkdirSync, rmSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { existsSync, readFileSync, mkdirSync, rmSync } from "node:fs"; import { createHash } from "node:crypto"; import { boundedActivePath } from "./bounded-active-path.ts";
 import { persistedPin, tightenRegistryFile } from "./store-persistence-helpers.ts";
 import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
 import { OwnedFile, writeFileAtomic } from "./atomic.ts"; import { saveLater, saveSoon, supersedeLaterSave } from "./save-batch.ts"; import { discardTranscriptFiles, messagesFile, resetTranscriptState } from "./transcript-cleanup.ts";
@@ -1100,25 +1099,7 @@ export class Store {
     }
     return path.reverse();
   }
-
-  boundedActivePath(threadId: string, limit: number, maxRowBytes: number): Message[] | null {
-    const cached = this.threads.get(threadId);
-    const state = cached ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes);
-    if (("hasMore" in state && state.hasMore) || state.messages.length > limit) return null;
-    if (!state.activeLeafId) return state.messages.length ? null : [];
-    const byId = new Map(state.messages.map(message => [message.id, message]));
-    const path: Message[] = [], seen = new Set<string>();
-    let id: string | null = state.activeLeafId;
-    while (id) {
-      if (seen.has(id)) return null;
-      seen.add(id);
-      const line = byId.get(id);
-      if (!line || line.parentId === undefined) return null;
-      path.push(line);
-      id = line.parentId;
-    }
-    return path.reverse();
-  }
+  boundedActivePath(threadId: string, limit: number, maxRowBytes: number): Message[] | null { return boundedActivePath(this.threads.get(threadId) ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes), limit); }
 
   markTerminalAssistantMessage(threadId: string, turnId: string): Message | null {
     const path = this.activePath(threadId);

@@ -111,7 +111,11 @@ final class MobileFixtureUITests: XCTestCase {
         let review = button("Xem lại lịch và chi phí")
         tap(review)
         let warning = "Cho phép StartupBot gửi yêu cầu này tới nhà cung cấp AI bên ngoài và trừ tiền trong ví theo lịch, kể cả khi điện thoại ngoại tuyến? Bạn có thể dừng các lượt sau tại đây."
-        let sheet = app.collectionViews.containing(.staticText, identifier: warning).element
+        let disclosure = NSPredicate(format: "label BEGINSWITH %@", "Cho phép StartupBot gửi yêu cầu này")
+        let sheet = app.collectionViews.containing(disclosure).element
+        let notice = sheet.staticTexts.matching(disclosure).element
+        shown(notice)
+        XCTAssertEqual(notice.label, warning)
         shown(sheet.staticTexts[prompt])
         shown(sheet.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "openai/gpt-4.1-mini")).firstMatch)
         func requireValue(_ label: String, prefix: String? = nil) {
@@ -133,6 +137,8 @@ final class MobileFixtureUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
         XCTAssertFalse(button("Dừng các lượt sau").exists)
         tap(review)
+        shown(notice)
+        XCTAssertEqual(notice.label, warning)
         tap(sheet.buttons["Cho phép chạy theo lịch"])
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
         let revoke = button("Dừng các lượt sau")

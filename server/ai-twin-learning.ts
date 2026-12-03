@@ -21,7 +21,7 @@ function longInline(text: string): { question: string; answer: string } | undefi
   if (!question || second < 0 || !/^(?:A|Answer|Đáp|Trả lời)$/iu.test(rest.slice(0, second).trim())) return;
   return { question, answer: rest.slice(second + 1) };
 }
-export function twinLongEvidenceHash(text: string): string { return answerHash(longInline(text)?.answer ?? text); }
+export function twinEvidenceHash(text: string): string { return answerHash(longInline(text)?.answer ?? text); }
 
 export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(row => !row.evidenceOnly && row.text.length >= 12);
 
@@ -29,16 +29,15 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
   if (line.replyToId && (!parent || routedWorkMarker(parent))) return;
   if (line.role !== "user" || line.kind !== "text" || line.automated || line.relayed || line.via
       || routedWorkMarker(line) || line.fromApp || line.aside || line.peerAsk || line.automation || line.dataContext || line.attachments?.length || line.pointed?.length) return;
-  if (allowShort && line.text && line.text.trim().length > 2_000) {
-    const text = line.text.trim();
-    const pair = longInline(text);
-    if (pair) {
-      const safeQuestion = twinLearningSample(pair.question, true);
-      return safeQuestion ? `Q: ${safeQuestion}\nA: \u0000` : undefined;
-    }
-    return line.replyToId && !/[?？]$/u.test(text) ? "\u0000" : undefined;
+  const sample = twinLearningSample(line.text, allowShort);
+  if (sample !== undefined || !allowShort || !line.text?.trim()) return sample;
+  const text = line.text.trim();
+  const pair = longInline(text);
+  if (pair) {
+    const safeQuestion = twinLearningSample(pair.question, true);
+    return safeQuestion ? `Q: ${safeQuestion}\nA: \u0000` : undefined;
   }
-  return twinLearningSample(line.text, allowShort);
+  return line.replyToId && !/[?？]$/u.test(text) ? "\u0000" : undefined;
 }
 
 export function twinLearningSample(value?: string, allowShort = false): string | undefined {

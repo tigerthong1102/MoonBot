@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { twinLearningText, twinLearningView, twinLongEvidenceHash, twinSourceRows, type TwinLearningRow } from "./ai-twin-learning.ts";
+import { twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, type TwinLearningRow } from "./ai-twin-learning.ts";
 import { twinSourceIndex } from "./ai-twin-lesson-sources.ts";
 
 const sample = (message: string, text: string, ts: number, thread = "private"): TwinLearningRow => ({ thread, message, text, ts });
@@ -95,16 +95,16 @@ it("withholds an answer when a short parent has a short or overlong correction",
   const question = sample("question", "Due date?", 1);
   const old = sample("old", "Q: Due date?\nA: Friday.", 2);
   const short = { ...sample("short", "Monday.", 3), replyToId: "question" };
-  const long = { ...sample("long", "\u0000", 4), replyToId: "question", evidenceOnly: true as const, evidenceHash: twinLongEvidenceHash("Monday. " + "x".repeat(2_001)) };
+  const long = { ...sample("long", "\u0000", 4), replyToId: "question", evidenceOnly: true as const, evidenceHash: twinEvidenceHash("Monday. " + "x".repeat(2_001)) };
   for (const correction of [short, long]) {
     const view = twinLearningView([], [], [question, old, correction]);
     expect(view.examples).toEqual([]);
     expect(view.conflictingQuestions).toEqual(["Due date?"]);
   }
-  const inline = { ...sample("inline", "Q: Due date?\nA: \u0000", 5), evidenceOnly: true as const, evidenceHash: twinLongEvidenceHash("Monday " + "x".repeat(2_001)) };
+  const inline = { ...sample("inline", "Q: Due date?\nA: \u0000", 5), evidenceOnly: true as const, evidenceHash: twinEvidenceHash("Monday " + "x".repeat(2_001)) };
   expect(twinLearningView([], [], [old, inline]).conflictingQuestions).toEqual(["Due date?"]);
   expect(twinSourceRows([inline])).toEqual([]);
-  const other = { ...inline, message: "other", evidenceHash: twinLongEvidenceHash("Tuesday " + "x".repeat(2_001)) };
+  const other = { ...inline, message: "other", evidenceHash: twinEvidenceHash("Tuesday " + "x".repeat(2_001)) };
   expect(twinLearningView([], [], [inline, other]).conflictingQuestions).toEqual(["Due date?"]);
   const acknowledgement = sample("ack", "Noted.", 1);
   const explicit = { ...sample("explicit", "Q: Due date?\nA: Friday.", 2), replyToId: "ack" };
@@ -143,4 +143,6 @@ it("filters automated messages, provider text, attachments and recognized secret
   expect(twinLearningText({ ...reply, text: "  Q: Due date?\nA: " + "x".repeat(2_001) }, parent, true)).toBe("Q: Due date?\nA: \u0000");
   expect(twinLearningText({ ...reply, text: "x".repeat(2_001) + "?" }, parent, true)).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Q: fixture@example.test?\nA: " + "x".repeat(2_001) }, undefined, true)).toBeUndefined();
+  expect(twinLearningText({ ...message, text: "Q: Due date?\nA: Email fixture@example.test" }, undefined, true)).toBe("Q: Due date?\nA: \u0000");
+  expect(twinLearningText({ ...reply, text: "Contact fixture@example.test" }, parent, true)).toBe("\u0000");
 });

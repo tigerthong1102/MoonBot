@@ -377,7 +377,9 @@ it("learns writing habits only from selected private chat rows and revokes by re
     expect(addSecond.status).toBe(200);
     learned = await addSecond.json() as AiTwinView;
     await send(excluded, `Hỏi: ${faq.question}\nĐáp: Chốt sổ vào thứ Hai. ${"x".repeat(2_001)}`);
+    await send(excluded, `Hỏi: ${faq.question}\nĐáp: Liên hệ fixture@example.test để xác nhận.`);
     await expect.poll(async () => (await learning()).conflictingQuestions, { timeout: 20_000 }).toContain(faq.question);
+    expect(JSON.stringify(await learning())).not.toContain("fixture@example.test");
     const staleSuggestion = await request(AI_TWIN_LESSONS_PATH, "POST", { ...version, revision: learned.twin!.revision, ...lessonFromExample });
     expect(staleSuggestion.status).toBe(409);
     expect(await staleSuggestion.json()).toEqual({ error: "twin_source_review_needed" });

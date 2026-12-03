@@ -38,7 +38,7 @@ export function AiTwinSettings() {
   const draftVersion = draft?.version;
   const activeDraft = draftVersion === version ? draft : null;
   const confirming = deleteVersion !== null && deleteVersion === version;
-  const reviewableExample = example && twin && !twin.paused && view?.controls?.sourceIds.includes(example.thread) ? example : null;
+  const reviewableExample = example && twin && !twin.paused && (view?.controls?.allPersonal || view?.controls?.sourceIds.includes(example.thread)) ? example : null;
 
   useEffect(() => { if (!reviewableExample) setExample(null); }, [reviewableExample]);
 

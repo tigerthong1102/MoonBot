@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import {
-  AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_PHONE_PATH, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView,
+  AI_TWIN_ALL_PERSONAL_PATH, AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_PHONE_PATH, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView,
 } from "../../shared/ai-twin";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
@@ -67,6 +67,12 @@ export function AiTwinControls({ view, changed, refresh, reviewExample }: {
       <section className="flex flex-col gap-2">
         <h3 className="text-[13px] font-medium">{t("settings.aiTwin.learning")}</h3>
         <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.learningDisclosure")}</p>
+        <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.allPersonalDisclosure")}</p>
+        <div><button type="button" className="ui-button" disabled={pending}
+          onClick={() => void patch(AI_TWIN_ALL_PERSONAL_PATH, { enabled: !controls.allPersonal })}>
+          {t(controls.allPersonal ? "settings.aiTwin.disableAllPersonal" : "settings.aiTwin.enableAllPersonal")}
+        </button></div>
+        {controls.allPersonal && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.allPersonalOverlap")}</p>}
         <SettingsField label={t("settings.aiTwin.conversation")}>
           <Select value={source} onChange={(event) => setSource(event.target.value)} disabled={!scopes || pending}>
             <option value="">{t("settings.aiTwin.chooseConversation")}</option>
@@ -80,7 +86,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample }: {
         </button></div>
         {controls.sourceIds.map((id) => <div key={id} className="flex flex-wrap items-center gap-2 text-[13px]">
           <span>{sourceLabels.get(id) ?? t("settings.aiTwin.unavailableSource")}</span>
-          <button type="button" className="ui-button" disabled={pending}
+          <button type="button" className="ui-button" disabled={pending || controls.allPersonal}
             onClick={() => void patch(AI_TWIN_LEARNING_PATH, { thread: id, enabled: false })}>{t("settings.aiTwin.removeSource")}</button>
         </div>)}
         {scopes?.style && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.observedStyle", {

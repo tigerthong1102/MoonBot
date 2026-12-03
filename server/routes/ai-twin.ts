@@ -5,14 +5,14 @@ import type { TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { z } from "zod";
 import { holdsCredential, redactSecretsInText } from "../../shared/redact.ts";
 import {
-  AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_LOOKUP_PATH,
+  AI_TWIN_ALL_PERSONAL_PATH, AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_LOOKUP_PATH,
   AI_TWIN_PATH, AI_TWIN_PHONE_PATH, AI_TWIN_PREVIEW_PATH, AI_TWIN_QUESTION_MAX,
   AI_TWIN_FORGET_MANY_PATH,
   type AiTwinLearningView, type AiTwinView,
 } from "../../shared/ai-twin.ts";
 import {
   createTwinInput, deleteTwinLessonInput, forgetTwinLessonsInput, lookupTwinLessonInput, saveTwinLessonInput, twinDelegationInput,
-  twinLearningInput, twinPhoneInput, twinVersionInput, updateTwinInput, createAiTwinStore, TwinConflict, TwinLessonConflict,
+  twinAllPersonalInput, twinLearningInput, twinPhoneInput, twinVersionInput, updateTwinInput, createAiTwinStore, TwinConflict, TwinLessonConflict,
 } from "../ai-twin.ts";
 import { twinLessonKey } from "../ai-twin-lessons.ts";
 import { createAiTwinPreview, TwinPreviewError } from "../ai-twin-preview.ts";
@@ -39,6 +39,7 @@ const paths = new Map([
   [AI_TWIN_LESSONS_PATH, ["POST", "DELETE"]],
   [AI_TWIN_FORGET_MANY_PATH, ["DELETE"]],
   [AI_TWIN_LEARNING_PATH, ["GET", "PATCH"]],
+  [AI_TWIN_ALL_PERSONAL_PATH, ["PATCH"]],
   [AI_TWIN_DELEGATION_PATH, ["PATCH"]],
   [AI_TWIN_PHONE_PATH, ["PATCH"]],
 ]);
@@ -64,8 +65,8 @@ export function createAiTwinRoutes(deps: {
   phone: (auth: RequestAuth) => boolean;
   canEnablePhone: boolean;
   desktop?: boolean;
-  learning: (auth: RequestAuth, sources: readonly string[]) => AiTwinLearningView;
-  learnedStyle: (auth: RequestAuth, sources: readonly string[]) => AiTwinLearningView["style"];
+  learning: (auth: RequestAuth, sources: readonly string[], allPersonal?: boolean) => AiTwinLearningView;
+  learnedStyle: (auth: RequestAuth, sources: readonly string[], allPersonal?: boolean) => AiTwinLearningView["style"];
   blocked: () => boolean;
 }): RouteHandler {
   const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, getTwin: () => deps.store.get().twin, blocked: deps.blocked, assertUnattended: deps.assertUnattended }) : null;
@@ -115,7 +116,7 @@ export function createAiTwinRoutes(deps: {
       if (method === "GET" && path === AI_TWIN_PATH) return replyProfile(200, store.get());
       if (method === "GET" && path === AI_TWIN_LEARNING_PATH) {
         const view = store.get();
-        return json(res, 200, deps.learning(auth, view.twin?.paused ? [] : view.controls?.sourceIds ?? []));
+        return json(res, 200, deps.learning(auth, view.twin?.paused ? [] : view.controls?.sourceIds ?? [], !view.twin?.paused && view.controls?.allPersonal === true));
       }
       if (!allowed.includes(method)) {
         res.setHeader("allow", allowed.join(", "));
@@ -142,7 +143,7 @@ export function createAiTwinRoutes(deps: {
           const { thread, message } = next.data.example;
           source = deps.source(auth, thread, message);
           const current = store.get();
-          if (!current.twin || current.twin.paused || !current.controls?.sourceIds.includes(thread) || !source || source.digest !== next.data.example.digest ||
+          if (!current.twin || current.twin.paused || (!current.controls?.sourceIds.includes(thread) && !current.controls?.allPersonal) || !source || source.digest !== next.data.example.digest ||
               !deps.learning(auth, [thread]).examples.some((example) => example.message === message)) {
             throw new TwinConflict();
           }
@@ -151,12 +152,15 @@ export function createAiTwinRoutes(deps: {
         drafts.cancel();
         return replyProfile(200, view);
       }
-      if (path === AI_TWIN_LEARNING_PATH || path === AI_TWIN_DELEGATION_PATH || path === AI_TWIN_PHONE_PATH) {
+      if (path === AI_TWIN_LEARNING_PATH || path === AI_TWIN_ALL_PERSONAL_PATH || path === AI_TWIN_DELEGATION_PATH || path === AI_TWIN_PHONE_PATH) {
         const learning = path === AI_TWIN_LEARNING_PATH ? twinLearningInput.safeParse(body) : undefined;
+        const allPersonal = path === AI_TWIN_ALL_PERSONAL_PATH ? twinAllPersonalInput.safeParse(body) : undefined;
         const delegation = path === AI_TWIN_DELEGATION_PATH ? twinDelegationInput.safeParse(body) : undefined;
         const mobile = path === AI_TWIN_PHONE_PATH ? twinPhoneInput.safeParse(body) : undefined;
         let view: AiTwinView;
-        if (learning?.success && (!learning.data.enabled || deps.learning(auth, []).conversations.some(({ id }) => id === learning.data.thread))) {
+        if (allPersonal?.success) {
+          view = store.setAllPersonal(allPersonal.data);
+        } else if (learning?.success && (!learning.data.enabled || deps.learning(auth, []).conversations.some(({ id }) => id === learning.data.thread))) {
           view = store.setLearning(learning.data);
         } else if (delegation?.success && (!delegation.data.enabled || deps.learning(auth, []).rooms.some(({ id }) => id === delegation.data.room))) {
           view = store.setDelegation(delegation.data);
@@ -208,10 +212,10 @@ export function createAiTwinRoutes(deps: {
           assertCurrent();
           if (isLookup) return json(res, 200, { lesson, ...(lesson && !exactMatch ? { match: "semantic" } : {}) });
 
-          const style = useMemory ? deps.learnedStyle(auth, current.controls?.sourceIds ?? []) : undefined;
+          const style = useMemory ? deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal) : undefined;
           const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence });
           assertCurrent();
-          if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? []))) {
+          if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal))) {
             throw new TwinConflict();
           }
           return json(res, 200, { draft, ...(lesson ? { lesson, match: exactMatch ? "exact" : "semantic" } : {}) });

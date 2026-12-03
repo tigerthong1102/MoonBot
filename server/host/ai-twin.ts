@@ -64,10 +64,12 @@ export function createAiTwinHost(deps: {
     return rows;
   }
 
-  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false) {
-    if (!sources.length || !deps.mayLearn()) return [];
+  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, allPersonal = false) {
+    if ((!sources.length && !allPersonal) || !deps.mayLearn()) return [];
     const visible = deps.visible(auth);
-    return sources.flatMap((thread) => {
+    const selected = allPersonal ? [...new Set([...sources, ...store.bots.flatMap(bot => store.tasks(bot.id)
+      .filter(task => eligible(visible, bot, task) && deps.ownerThread(task.threadId)).map(task => task.threadId))])] : sources;
+    return selected.flatMap((thread) => {
       const bot = store.botByThread(thread);
       const task = bot && store.taskByThread(bot.id, thread);
       if (!bot || !task || !eligible(visible, bot, task) || !deps.ownerThread(thread)) return [];
@@ -99,14 +101,14 @@ export function createAiTwinHost(deps: {
     });
   });
 
-  function learning(auth: RequestAuth, sources: readonly string[]) {
+  function learning(auth: RequestAuth, sources: readonly string[], allPersonal = false) {
     const visible = deps.visible(auth);
     const conversations = deps.mayLearn() ? store.bots.flatMap((bot) => store.tasks(bot.id)
       .filter((task) => eligible(visible, bot, task))
       .map((task) => ({ id: task.threadId, label: [bot.name, task.title].filter(Boolean).join(" · ") }))) : [];
     const rooms = store.groups.filter((group) => visible.group(group.id) && deps.roomReady(group))
       .map((group) => ({ id: group.id, label: group.name }));
-    const rows = learnedRows(auth, sources);
+    const rows = learnedRows(auth, sources, false, allPersonal);
     const view = twinLearningView(conversations, rooms, rows);
     const index = twinSourceIndex(rows);
     return { ...view, examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
@@ -180,7 +182,7 @@ export function createAiTwinHost(deps: {
       store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
       source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread])(thread, message),
       preview: deps.preview, zaloRecipe: deps.zaloRecipe, owner, phone, canEnablePhone: desktop, desktop, learning,
-      learnedStyle: (auth, sources) => recentTwinStyle(learnedRows(auth, sources, true)),
+      learnedStyle: (auth, sources, allPersonal) => recentTwinStyle(learnedRows(auth, sources, true, allPersonal)),
       blocked: deps.blocked,
     }),
   };

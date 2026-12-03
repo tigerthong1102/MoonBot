@@ -325,7 +325,7 @@ it("recalls a Vietnamese paraphrase on request, abstains on different amounts, a
 }, 90_000);
 
 it("learns writing habits only from selected private chat rows and revokes by revision", async () => {
-  const { fixture, url, owner, call } = await launchTwin();
+  const { fixture, url, owner, phone, call } = await launchTwin();
   try {
     const request = async (path: string, method = "GET", body?: unknown) => fetch(url + path, {
       method, headers: { ...owner, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -393,6 +393,21 @@ it("learns writing habits only from selected private chat rows and revokes by re
     expect(revokedView.lessons).toEqual(approvedView.lessons);
     expect(await learning()).toMatchObject({ examples: [] });
     expect((await learning()).style).toBeUndefined();
+    const allPath = AI_TWIN_LEARNING_PATH + "/all-personal";
+    const phoneGrant = await fetch(url + allPath, { method: "PATCH", headers: { ...phone, "content-type": "application/json" },
+      body: JSON.stringify({ id: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: true }) });
+    expect(phoneGrant.status).toBe(403);
+    const allGrant = await request(allPath, "PATCH", { id: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: true });
+    expect(allGrant.status).toBe(200);
+    const allView = await allGrant.json() as AiTwinView;
+    expect(allView.controls?.allPersonal).toBe(true);
+    const future = await named("Future personal chat");
+    await send(future, "Hội thoại cá nhân được tạo sau khi cấp quyền.");
+    await expect.poll(async () => JSON.stringify((await learning()).examples), { timeout: 20_000 }).toContain("Hội thoại cá nhân được tạo sau khi cấp quyền.");
+    expect(JSON.stringify((await learning()).examples)).toContain("Nội dung riêng từ cuộc trò chuyện khác.");
+    const allRevoke = await request(allPath, "PATCH", { id: allView.twin!.id, revision: allView.twin!.revision, enabled: false });
+    expect(allRevoke.status).toBe(200);
+    expect((await learning()).examples).toEqual([]);
     expect((await request(`/api/bots/${selected.id}`, "DELETE")).status).toBe(200);
     const afterDelete = await (await call()).json() as AiTwinView;
     expect(afterDelete.lessons).toEqual([]);

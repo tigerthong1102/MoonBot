@@ -35,6 +35,7 @@ export const forgetTwinLessonsInput = twinVersionInput.extend({
 export const lookupTwinLessonInput = twinVersionInput.extend(twinLessonLookupFields);
 
 export const twinLearningInput = twinVersionInput.extend({ thread: scopeId, enabled: z.boolean() });
+export const twinAllPersonalInput = twinVersionInput.extend({ enabled: z.boolean() });
 export const twinDelegationInput = twinVersionInput.extend({ room: scopeId, lesson: id, enabled: z.boolean() });
 export const twinPhoneInput = twinVersionInput.extend({ enabled: z.boolean() });
 const storedControls = z.strictObject({
@@ -61,7 +62,7 @@ const storedState = z.strictObject({
   creationEpoch: epoch,
   twin: storedTwin.nullable(),
 });
-type StoredState = z.infer<typeof storedState>;
+type StoredState = z.infer<typeof storedState> & { allPersonal?: boolean };
 
 export class TwinConflict extends Error {}
 export class TwinLessonConflict extends Error {
@@ -76,6 +77,7 @@ export class TwinLessonConflict extends Error {
 export function createAiTwinStore(dataDir: string, workspace: string, checkSources?: CheckTwinSources, onWrite?: () => void) {
   const directory = join(dataDir, AI_TWIN_PRIVATE_DIR);
   const file = join(directory, "profile.json");
+  const scopeFile = join(directory, "personal-scope.json");
 
   function directoryExists(): boolean {
     try {
@@ -110,10 +112,26 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       }
       const uid = process.getuid?.();
       if (uid !== undefined && (stat.uid !== uid || (stat.mode & 0o077) !== 0)) throw new Error("Invalid Twin file permissions");
-      const state = storedState.parse(JSON.parse(readFileSync(fd, "utf8")));
+      const state: StoredState = storedState.parse(JSON.parse(readFileSync(fd, "utf8")));
       if (state.workspace !== workspace) throw new Error("Twin belongs to another workspace");
       if (state.schemaVersion === 1) {
         for (const lesson of state.twin?.lessons ?? []) delete lesson.origin;
+      }
+      if (state.twin) {
+        let scopeFd: number | undefined;
+        try {
+          const originalScope = lstatSync(scopeFile);
+          if (!originalScope.isFile()) throw new Error("Invalid Twin scope file");
+          const noFollow = process.platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK;
+          scopeFd = openSync(scopeFile, constants.O_RDONLY | noFollow);
+          const scopeStat = fstatSync(scopeFd), uid = process.getuid?.();
+          if (!scopeStat.isFile() || scopeStat.nlink !== 1 || scopeStat.dev !== originalScope.dev || scopeStat.ino !== originalScope.ino || scopeStat.size > 1024 ||
+              (uid !== undefined && (scopeStat.uid !== uid || (scopeStat.mode & 0o077) !== 0))) throw new Error("Invalid Twin scope file");
+          const scope = JSON.parse(readFileSync(scopeFd, "utf8")) as unknown;
+          const parsed = z.strictObject({ twin: id, revision, enabled: z.literal(true) }).safeParse(scope);
+          state.allPersonal = parsed.success && parsed.data.twin === state.twin.id && parsed.data.revision === state.twin.revision;
+        } catch { state.allPersonal = false; }
+        finally { if (scopeFd !== undefined) closeSync(scopeFd); }
       }
       return state;
     } finally {
@@ -138,16 +156,18 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     const controls = twin.controls ?? emptyControls;
     return {
       twin: publicProfile(twin), creationEpoch, lessons,
-      controls: { ...controls, delegations: controls.delegations.filter(grant => manual.has(grant.lesson)) },
+      controls: { ...controls, ...(state.allPersonal ? { allPersonal: true } : {}), delegations: controls.delegations.filter(grant => manual.has(grant.lesson)) },
       ...(unavailableLessonIds.length ? { unavailableLessonIds } : {}),
     };
   }
 
   function save(state: StoredState): AiTwinView {
     if (!directoryExists()) mkdirSync(directory, { mode: 0o700 });
-    const content = JSON.stringify({ ...state, schemaVersion: 2 });
+    const { allPersonal, ...profile } = state;
+    const content = JSON.stringify({ ...profile, schemaVersion: 2 });
     if (Buffer.byteLength(content) > MAX_FILE_BYTES) throw new TwinLessonConflict("twin_lessons_full");
     writeFileAtomic(file, content, { mode: 0o600 });
+    writeFileAtomic(scopeFile, JSON.stringify(allPersonal && state.twin ? { twin: state.twin.id, revision: state.twin.revision, enabled: true } : {}), { mode: 0o600 });
     onWrite?.();
     return view(state);
   }
@@ -192,9 +212,15 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       } });
     },
     setLearning(input: z.infer<typeof twinLearningInput>) {
+      if (!input.enabled && read().allPersonal) throw new TwinConflict("Disable all-personal learning before removing a source");
       return updateControls(input, (controls) => ({
         ...controls, sourceIds: [...controls.sourceIds.filter((id) => id !== input.thread), ...(input.enabled ? [input.thread] : [])],
       }));
+    },
+    setAllPersonal(input: z.infer<typeof twinAllPersonalInput>) {
+      const state = read();
+      const twin = matching(state, input);
+      return save({ ...state, allPersonal: input.enabled, twin: { ...twin, revision: twin.revision + 1, updatedAt: Date.now() } });
     },
     setDelegation(input: z.infer<typeof twinDelegationInput>) {
       return updateControls(input, (controls, twin) => {

@@ -10,7 +10,7 @@ import type { Message } from "./store.ts";
 export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true; evidenceHash?: string; incompleteEvidence?: true; multipleQuestions?: true; sourceEligible?: boolean };
 
 const answerHash = (answer: string) => {
-  let normalized = answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim();
+  let normalized = withoutAnswerLabel(answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim());
   if (normalized.endsWith(".")) {
     const prefix = normalized.slice(0, -1);
     const final = Array.from(prefix.slice(-8)).slice(-2);
@@ -207,6 +207,12 @@ export function twinLearningView(
   }
   const bundledMessages = new Set(ordered.filter(row => row.multipleQuestions || (!row.evidenceOnly && twinHasMultipleQuestions(row.text))).map(row => row.thread + ":" + row.message));
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
+  function independentCorrectionQuestion(row: TwinLearningRow): boolean {
+    if (!hasCorrectionLabel(row.text) || !/[?？]$/u.test(row.text)) return false;
+    if (!row.replyToId) return true;
+    const parent = byMessage.get(row.thread + ":" + row.replyToId);
+    return Boolean(parent && !parent.replyToId && !longInline(parent.text) && !hasQuestionLabel(parent.text) && !/[?？]$/u.test(parent.text));
+  }
   const referenced = new Set(ordered.flatMap(row => row.replyToId && !isTwinAcknowledgment(row.text) && !isIndependentTwinQuestion(row.text) ? [row.thread + ":" + row.replyToId] : []));
   const explicitlyAnswered = new Set(ordered.flatMap(row => row.replyToId && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text)) ? [row.thread + ":" + row.replyToId] : []));
   const incompleteSources = [...new Set(ordered.filter(row => {
@@ -247,12 +253,12 @@ export function twinLearningView(
       if (isTwinAcknowledgment(row.text)) break;
       const inline = longInline(row.text);
       const question = inline?.question ?? withoutQuestionLabel(row.text);
-      if (question && !/[\r\n]/u.test(question) && (inline || hasQuestionLabel(row.text) || (!hasAnswerLabel(row.text) && (!hasCorrectionLabel(row.text) || !row.replyToId) && /[?？]$/u.test(question)))) { found = question; break; }
+      if (question && !/[\r\n]/u.test(question) && (inline || hasQuestionLabel(row.text) || (!hasAnswerLabel(row.text) && (!hasCorrectionLabel(row.text) || independentCorrectionQuestion(row)) && /[?？]$/u.test(question)))) { found = question; break; }
       const supplementalQuestion = !bundledMessages.has(key) ? supplementalByParent.get(key) : undefined;
       if (supplementalQuestion?.length === 1) { found = longInline(supplementalQuestion[0]!.text)?.question; if (found) break; }
       const parent = row.replyToId ? byMessage.get(thread + ":" + row.replyToId) : undefined;
       const parentPair = parent && longInline(parent.text);
-      const directUnansweredQuestion = parent && (parentPair ? !parentPair.answer.trim() : !/[\r\n]/u.test(parent.text) && !hasAnswerLabel(parent.text) && (!hasCorrectionLabel(parent.text) || !parent.replyToId) && (hasQuestionLabel(parent.text) || /[?？]$/u.test(parent.text)));
+      const directUnansweredQuestion = parent && (parentPair ? !parentPair.answer.trim() : !/[\r\n]/u.test(parent.text) && !hasAnswerLabel(parent.text) && (!hasCorrectionLabel(parent.text) || independentCorrectionQuestion(parent)) && (hasQuestionLabel(parent.text) || /[?？]$/u.test(parent.text)));
       if (!hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text) && !directUnansweredQuestion) break;
       key = row.replyToId ? thread + ":" + row.replyToId : undefined;
     }
@@ -270,7 +276,7 @@ export function twinLearningView(
     if (!pair && supplementalByParent.has(thread + ":" + message)) { paired.add(thread + ":" + message); continue; }
     const parent = replyToId ? byMessage.get(thread + ":" + replyToId) : undefined;
     const answered = parent?.text;
-    const directQuestion = answered && (longInline(answered) || (!/[\r\n]/u.test(answered) && (hasQuestionLabel(answered) || (!hasAnswerLabel(answered) && (!hasCorrectionLabel(answered) || !parent?.replyToId) && /[?？]$/u.test(answered)))));
+    const directQuestion = answered && (longInline(answered) || (!/[\r\n]/u.test(answered) && (hasQuestionLabel(answered) || (!hasAnswerLabel(answered) && (!hasCorrectionLabel(answered) || (parent && independentCorrectionQuestion(parent))) && /[?？]$/u.test(answered)))));
     const parentQuestion = replyToId ? sourceQuestion(thread, replyToId) : undefined;
     if (!pair && parentQuestion && answered && (!directQuestion || Boolean(longInline(answered)?.answer.trim())) && !hasAnswerLabel(text) && !hasCorrectionLabel(text)) { paired.add(thread + ":" + message); continue; }
     const question = pair?.question.trim() ?? parentQuestion;

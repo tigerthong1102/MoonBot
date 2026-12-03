@@ -502,6 +502,15 @@ it("preserves actually as prose in answers and as a standalone question", () => 
   const view = twinLearningView([], [], [old, question, reply]);
   expect(view.conflictingQuestions).toContain("Actually, when is payment due?");
   expect(view.examples).toEqual([]);
+  const unrelated = sample("unrelated", "We discussed shipping.", 5, "two");
+  const linkedQuestion = { ...question, replyToId: "unrelated" };
+  const linkedView = twinLearningView([], [], [old, unrelated, linkedQuestion, reply]);
+  expect(linkedView.conflictingQuestions).toContain("Actually, when is payment due?");
+  expect(twinLearningView([], [], [old, unrelated, linkedQuestion, reply], { thread: "one", message: "old" }).examples).toEqual([]);
+  const inline = sample("inline", "Q: Is shipping free?\nA: Actually, shipping costs five dollars.", 6, "one");
+  const parent = sample("parent", "Is shipping free?", 7, "two");
+  const linked = { ...sample("linked", "Actually, shipping costs five dollars.", 8, "two"), replyToId: "parent" };
+  expect(twinLearningView([], [], [inline, parent, linked]).conflictingQuestions).toBeUndefined();
 });
 
 it("pauses multiline linked questions before accepting contradictory answers", () => {

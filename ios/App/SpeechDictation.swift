@@ -40,7 +40,7 @@ final class SpeechDictation: ObservableObject {
     init(activateAudio: @escaping () throws -> Void = {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.record, mode: .measurement)
-        try session.setActive(true, options: .notifyOthersOnDeactivation)
+        try session.setActive(true)
     }, deactivateAudio: @escaping () -> Void = {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }) {

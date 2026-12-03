@@ -96,9 +96,9 @@ it("withholds reply chains through a masked parent", async () => {
   expect(view.examples).toEqual([]);
 });
 
-it("withholds a masked multiline correction to an existing answer", async () => {
+it.each(["See https://example.test\nCorrection: Monday afternoon.", "See https://example.test\nCorrection: Monday instead. Can you confirm?"])("withholds a masked multiline correction to an existing answer", async text => {
   const f = await fixture();
-  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "See https://example.test\nCorrection: Monday afternoon.", replyToId: f.a.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text, replyToId: f.a.id });
   const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
   expect(view.incompleteSources).toContain(f.thread);
   expect(JSON.stringify(view)).not.toContain("example.test");

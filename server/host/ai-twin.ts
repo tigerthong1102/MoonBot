@@ -81,7 +81,7 @@ export function createAiTwinHost(deps: {
         if (line.text.length > 2_000 || containsProtected(line.text)) rows.push({ ...row, incompleteEvidence: true });
         else {
           const supplemental = twinSupplementalEvidence(row, line.text);
-          if (referenced.has(line.id) || (twinHasQuestionMarker(line.text) && /(?:^|[\r\n])[^\S\r\n]*(?:A|Answer|Đáp|Trả lời)[^\S\r\n]*[:：]/iu.test(line.text.normalize("NFC")))) rows.push({ ...row, incompleteEvidence: true });
+          if (referenced.has(line.id) || (twinHasQuestionMarker(line.text) && /(?:^|[\r\n])[^\S\r\n]*(?:A|Answer|Đáp|Trả lời)[^\S\r\n]*[:：]/iu.test(line.text.normalize("NFC"))) || (line.replyToId && /[\r\n][^\S\r\n]*(?:A|Answer|Đáp|Trả lời|Correction|Actually|Đính chính|Sửa lại)[^\S\r\n]*[:：,，]/iu.test(line.text.normalize("NFC")))) rows.push({ ...row, incompleteEvidence: true });
           else if (supplemental.length || twinHasMultipleQuestions(line.text)) rows.push({ ...row, ...(twinHasMultipleQuestions(line.text) ? { multipleQuestions: true as const } : {}) });
           rows.push(...supplemental);
         }

@@ -59,3 +59,19 @@ it("uses the reviewed revision and asks for refresh if the Twin changed", async 
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   expect(document.activeElement).toBe(button(host, "Teach a lesson"));
 });
+
+it("keeps the failed draft and error when another review arrives during save", async () => {
+  const host = document.createElement("div"); document.body.append(host);
+  const root = createRoot(host); roots.push(root);
+  const first = { thread: "one", message: "first", question: "Old question?", text: "Old answer." };
+  const next = { thread: "one", message: "next", question: "New question?", text: "New answer." };
+  const props = { twin, lessons: [], changed: vi.fn(), refresh: vi.fn() };
+  let fail: (reason: unknown) => void = () => {};
+  vi.mocked(api).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: first })));
+  await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: next })));
+  await act(async () => fail(new Error("offline")));
+  expect(host.querySelector<HTMLInputElement>('input:not([type="checkbox"])')?.value).toBe("Old question?");
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+});

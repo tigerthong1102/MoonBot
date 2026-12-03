@@ -47,6 +47,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
       return;
     }
     if (active.current || processedExample.current === example) return;
+    if (error && form) { processedExample.current = example; return; }
     processedExample.current = example;
     setOpen(true);
     setError(null);
@@ -59,7 +60,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
       allowProvider: false,
       example: { thread: example.thread, message: example.message, digest: example.digest },
     });
-  }, [example, pending]);
+  }, [example, pending, error, form]);
 
   const reviewingExample = Boolean(form?.example);
   useEffect(() => { if (reviewingExample) questionInput.current?.focus(); }, [reviewingExample]);

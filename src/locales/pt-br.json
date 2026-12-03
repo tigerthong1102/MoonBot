@@ -12017,7 +12017,7 @@
   "mobileChat.deletionConfirm": "Apagar dados do gateway e solicitar análise da conta",
   "mobileChat.deletionCancel": "Cancelar",
   "mobileChat.deletionPending": "Acesso ao gateway revogado. Exclusão da conta pendente de análise de identidade, dispositivos, arquivos compartilhados, provedores, pagamentos e backups. Referência",
-  "mobileChat.deletion_usage_pending": "A exclusão está bloqueada até a confirmação do custo de uso da sua conta pessoal no provedor. Mantenha esta sessão ativa e o provedor conectado para a conferência. Depois da confirmação, faça um novo pedido de exclusão.",
+  "mobileChat.deletion_usage_pending": "O pedido de exclusão não foi enviado porque ainda há um custo do provedor a confirmar. Se você ainda tiver a sessão e a conexão com o provedor usadas na ocasião, mantenha ambas ativas. Se perdeu acesso a alguma delas, entre em contato com o suporte do StartupBot para solicitar uma análise. Após a confirmação do custo, faça um novo pedido de exclusão.",
   "mobileChat.deletionUnknown": "Resultado incerto. Consulte o recibo salvo antes de tentar novamente.",
   "mobileChat.eraseHistoryConfirm": "Apagar permanentemente todas as conversas do chat independente desta conta do banco de dados de conversas ativo? A caixa de entrada, os registros da carteira e as cópias de segurança serão preservados.",
   "mobileChat.turn_in_progress": "Aguarde a conclusão da solicitação atual do chat e tente novamente.",

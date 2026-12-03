@@ -172,11 +172,15 @@ test("a personal reservation during verification blocks closure, survives restar
  expect(f.generations).toHaveLength(1);
 }));
 
-test("start rechecks the owner after sending mail and before persisting the challenge",()=>setup(async({f,db})=>{
+for(const schema of ["current","other-provider"]) test("start rechecks the owner after sending mail with "+schema+" usage",()=>setup(async({f,db})=>{
  const session={hash:db.prepare("SELECT handle FROM mobile_sessions WHERE owner='alice'").get().handle,owner:"alice"};
- db.exec("ALTER TABLE mobile_byok_usage ADD COLUMN provider TEXT NOT NULL DEFAULT 'fixture-other-provider'");
+ if (schema==="other-provider" && !db.prepare("PRAGMA table_info(mobile_byok_usage)").all().some(row=>row.name==="provider"))
+   db.exec("ALTER TABLE mobile_byok_usage ADD COLUMN provider TEXT NOT NULL DEFAULT 'openrouter'");
  const service=accountDeletion(f.ledger,{requestOTP(){
-   db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES ('alice','prior',0,'fixture','fixture',1)").run();
+   if (schema==="other-provider")
+     db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,provider) VALUES ('alice','prior',0,'fixture','fixture',1,'fixture-other-provider')").run();
+   else
+     db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES ('alice','prior',0,'fixture','fixture',1)").run();
  }});
  await expect(service.start({id:"alice",email:"alice@example.test"},session,()=>{})).rejects.toThrow("deletion_usage_pending");
  expect(db.prepare("SELECT count(*) n FROM deletion_challenges").get().n).toBe(0);

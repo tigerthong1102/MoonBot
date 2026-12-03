@@ -3,6 +3,7 @@ import { posix } from "node:path";
 import { SaxesParser, type SaxesTagNS } from "saxes";
 import { validatedWorkbookSources } from "./reconciliation-workbook.ts";
 
+const unsafeDisplay = /[\p{Cf}\p{Cc}\p{Zl}\p{Zp}\ufffd]/u;
 const spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const fail = (): never => { throw new Error("Unable to read the selected value-only worksheet cell."); };
@@ -30,7 +31,7 @@ function worksheet(parts: Map<string, string>, sheet: string) {
     if (node.local === "workbookView" && attr(node, "visibility") && attr(node, "visibility") !== "visible") fail();
     if (node.local !== "sheet") return;
     const name = attr(node, "name") ?? fail();
-    if (path !== "workbook/sheets/sheet" || !name || seen.has(name.toUpperCase())) fail();
+    if (path !== "workbook/sheets/sheet" || !name || unsafeDisplay.test(name) || seen.has(name.toUpperCase())) fail();
     seen.add(name.toUpperCase());
     if (name !== sheet) return;
     if (attr(node, "state") && attr(node, "state") !== "visible") fail();
@@ -65,7 +66,14 @@ function readCell(xml: string, address: string) {
     if (node.uri !== spreadsheet) fail();
     if (node.local === "sheetData" && (path !== "worksheet/sheetData" || ++sheets !== 1)) fail();
     if (["mergeCell", "autoFilter", "col"].includes(node.local)) fail();
-    if (node.local === "sheetFormatPr" && (!isFalse(attr(node,"zeroHeight")) || Number(attr(node,"defaultRowHeight")) === 0)) fail();
+    if (node.local === "sheetView" && ![undefined, "1", "true"].includes(attr(node, "showZeros"))) fail();
+    if (node.local === "sheetFormatPr") {
+      if (!isFalse(attr(node, "zeroHeight"))) fail();
+      for (const key of ["defaultRowHeight", "defaultColWidth", "baseColWidth"]) {
+        const size = attr(node, key);
+        if (size !== undefined && !(Number(size) > 0 && Number.isFinite(Number(size)))) fail();
+      }
+    }
     if (node.local === "row") {
       row = attr(node, "r") ?? fail();
       if (path !== rowPath || !row || seenRows.has(row)) fail();
@@ -94,20 +102,18 @@ function readCell(xml: string, address: string) {
       if (Buffer.byteLength(text) > 2048) fail();
     } else if (active && path.startsWith(cellPath) && chunk.trim()) fail();
   });
-  if (!kind || count !== 1 || leafCount !== 1 || !text.length || /_x[0-9a-f]{4}_/i.test(text)) return fail();
+  if (!kind || count !== 1 || leafCount !== 1 || !text.length || unsafeDisplay.test(text) || /_x[0-9a-f]{4}_/i.test(text)) return fail();
   if (kind === "number" && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/.test(text)) fail();
   return { kind, value: text };
 }
 
 export function extractWorkbookCell(bytes: Buffer, sheet: string, address: string) {
-  if (!sheet || sheet.length > 31 || /[\u0000-\u001f]/.test(sheet)) fail();
+  if (!sheet || sheet.length > 31 || unsafeDisplay.test(sheet)) fail();
   rowOf(address);
   const parts = validatedWorkbookSources(bytes);
-  const styles = parts.get("xl/styles.xml");
-  if (styles) visit(styles, (node, path) => {
-    if (node.uri !== spreadsheet || node.local === "numFmt" ||
-        (node.local === "xf" && (!["styleSheet/cellXfs/xf","styleSheet/cellStyleXfs/xf"].includes(path) || attr(node,"numFmtId") !== "0"))) fail();
-  });
+  // Even a cell without an explicit style inherits the workbook’s default XF.
+  // The extraction profile only handles workbooks with no styles part.
+  if (parts.has("xl/styles.xml")) fail();
   const cell = readCell(worksheet(parts, sheet), address);
   return { workbookSha256: createHash("sha256").update(bytes).digest("hex"), sheet, address, ...cell };
 }

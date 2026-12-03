@@ -49,12 +49,13 @@ function xmlParts(bytes: Buffer, sources?: Map<string, string>) {
   const central = bytes.subarray(directory.directoryOffset, directory.directoryOffset + directory.directoryBytes);
   const parts = new Map<string, SaxesTagNS[]>();
   let total = 0, previousEnd = 0;
-  const members = zipMembers(central, directory.entryCount).sort((a,b) => a.localHeaderOffset - b.localHeaderOffset);
+  const members = zipMembers(central, directory.entryCount, sources !== undefined).sort((a,b) => a.localHeaderOffset - b.localHeaderOffset);
   const expandedLimit = sources ? 2 * 1024 * 1024 : 16 * 1024 * 1024;
   for (const member of members) {
     const { name, compression, compressedBytes, uncompressedBytes, localHeaderOffset: offset } = member;
     if (!partType(name) || parts.has(name) || uncompressedBytes > 6 * 1024 * 1024 || (total += uncompressedBytes) > expandedLimit) invalid();
     const header = bytes.subarray(offset, offset + 30);
+    if (sources && header.readUInt16LE(28) !== 0) invalid();
     if (offset !== previousEnd || header.length !== 30 || header.readUInt32LE(0) !== 0x04034b50 || header.readUInt16LE(8) !== compression || (header.readUInt16LE(6) & 1)) invalid();
     const start = offset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
     previousEnd = start + compressedBytes;

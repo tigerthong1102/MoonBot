@@ -55,12 +55,15 @@ export async function readWorkbookCell(bytes: Buffer, sheet: string, address: st
   if (readingCell) throw denied();
   readingCell = true;
   return new Promise<Cell>((resolve, reject) => {
-    const child = execFile(process.execPath, [...args("xlsx-cell"), sheet, address],
+    const header = Buffer.from(JSON.stringify({ sheet, address }));
+    const size = Buffer.alloc(2);
+    size.writeUInt16BE(header.length);
+    const child = execFile(process.execPath, args("xlsx-cell"),
       { ...options, killSignal: "SIGKILL", maxBuffer: 16 * 1024 }, (error, stdout) => {
         if (error) { reject(denied()); return; }
         try { resolve(JSON.parse(stdout) as Cell); } catch { reject(denied()); }
       });
-    child.stdin?.on("error", () => reject(denied()));
-    child.stdin?.end(bytes);
+    child.stdin?.on("error", () => child.kill("SIGKILL"));
+    child.stdin?.end(Buffer.concat([size, header, bytes]));
   }).finally(() => { readingCell = false; });
 }

@@ -53,7 +53,7 @@ export function zipDirectoryLocation(tail: Buffer, tailOffset: number, maxEntrie
   return { directoryOffset, directoryBytes, entryCount };
 }
 
-export function zipMembers(directory: Buffer, entryCount: number): ZipMember[] {
+export function zipMembers(directory: Buffer, entryCount: number, rejectExtraFields = false): ZipMember[] {
   const entries: ZipMember[] = [];
   let cursor = 0;
   while (cursor < directory.length) {
@@ -72,7 +72,7 @@ export function zipMembers(directory: Buffer, entryCount: number): ZipMember[] {
     const localHeaderOffset = directory.readUInt32LE(cursor + 42);
     const next = cursor + 46 + nameBytes + extraBytes + commentBytes;
     if (
-      next > directory.length || startDisk !== 0 || (flags & 1) !== 0
+      next > directory.length || (rejectExtraFields && extraBytes !== 0) || startDisk !== 0 || (flags & 1) !== 0
       || (compression !== 0 && compression !== 8)
       || compressedBytes === 0xffffffff || uncompressedBytes === 0xffffffff
       || localHeaderOffset === 0xffffffff

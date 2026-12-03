@@ -1,5 +1,5 @@
 const cellMode = process.argv[2] === "xlsx-cell";
-const maximum = cellMode ? 512 * 1024 : 4 * 1024 * 1024;
+const maximum = cellMode ? 512 * 1024 + 258 : 4 * 1024 * 1024;
 try {
   const chunks: Buffer[] = [];
   let length = 0;
@@ -11,7 +11,11 @@ try {
   const bytes = Buffer.concat(chunks, length);
   if (cellMode) {
     const { extractWorkbookCell } = await import("./reconciliation-cell.ts");
-    const result = extractWorkbookCell(bytes, process.argv[3] ?? "", process.argv[4] ?? "");
+    const size = bytes.readUInt16BE(0);
+    if (size > 256 || 2 + size >= bytes.length) throw new Error("Invalid request");
+    const { sheet, address } = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(2, 2 + size)));
+    if (typeof sheet !== "string" || typeof address !== "string") throw new Error("Invalid request");
+    const result = extractWorkbookCell(bytes.subarray(2 + size), sheet, address);
     process.stdout.write(JSON.stringify(result));
   } else {
     const valid = process.argv[2] === "xlsx"

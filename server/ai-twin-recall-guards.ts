@@ -42,7 +42,14 @@ export function twinQuestionsCompatible(a: string, b: string): boolean {
   a = a.replace(/\s+/gu, " ");
   b = b.replace(/\s+/gu, " ");
   const combinedPolicy = (text: string) => /\bno\s+(?:\d|\p{L})[^?？\n]{0,160}\b(?:and|or)\b/iu.test(text) && /\bno\s+(?:\d|\p{L})/u.test(explicitNegation(text));
-  if ((combinedPolicy(a) || combinedPolicy(b)) && a.normalize("NFC").toLowerCase() !== b.normalize("NFC").toLowerCase()) return false;
+  const simpleCombinedPolicy = (text: string) => {
+    const match = /^(?:is|are)\s+(?:there\s+)?no\s+(refunds?|returns?|discounts?|credits?)\s+(and|or)\s+(refunds?|returns?|discounts?|credits?)(?:\s+available)?[?.!]*$/iu.exec(text.trim());
+    return match ? [match[1]!.toLowerCase().replace(/s$/u, ""), match[2]!.toLowerCase(), match[3]!.toLowerCase().replace(/s$/u, "")].join(":") : undefined;
+  };
+  if ((combinedPolicy(a) || combinedPolicy(b)) && a.normalize("NFC").toLowerCase() !== b.normalize("NFC").toLowerCase()) {
+    const policy = simpleCombinedPolicy(a);
+    if (!policy || policy !== simpleCombinedPolicy(b)) return false;
+  }
   const ambiguousCharge = (text: string) => /\bno(?:\s+\p{L}+){0,3}\s+(?:charges?|costs?|fees?)\b/iu.test(text.replace(/\b(?:at|for)\s+no\s+(?:charge|cost|fee)\b/giu, ""));
   if (ambiguousCharge(a) !== ambiguousCharge(b)) return false;
   return numbers(a) === numbers(b) && explicitNegation(a) === explicitNegation(b) && asksForReason(a) === asksForReason(b);

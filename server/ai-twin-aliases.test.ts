@@ -14,6 +14,13 @@ it("accepts equivalent singular and plural negative policy questions", () => {
   expect(twinQuestionsCompatible("Is there no delivery on Sunday?", "Are there no deliveries on Sunday?")).toBe(true);
 });
 
+it("recognizes an unqualified combined policy without allowing a changed policy", () => {
+  expect(twinQuestionsCompatible("Are there no refunds or returns?", "Are no refunds or returns available?")).toBe(true);
+  expect(twinQuestionsCompatible("Are there no refunds or returns?", "Are no refunds or discounts available?")).toBe(false);
+  expect(twinQuestionsCompatible("Are there no refunds or returns?", "Are no refunds and returns available?")).toBe(false);
+  expect(twinQuestionsCompatible("Are there no refunds or returns?", "Are no refunds or returns available on Monday?")).toBe(false);
+});
+
 it.each([
   ["Is delivery on 2026-12-03?", "Will it arrive on 2026-12-03?"],
   ["Is account No. 10 active?", "Is account 10 active?"],

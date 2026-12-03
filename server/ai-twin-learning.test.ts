@@ -264,6 +264,14 @@ it("does not treat a URL query string as an answer", () => {
   expect(twinLearningView([], [], [original, link]).incompleteSources).toBeUndefined();
 });
 
+it("withholds a URL-only inline answer as conflicting evidence", () => {
+  const original = sample("original", "Q: Where is the form?\nA: In the office.", 1);
+  const update = sample("update", "Where is the form? https://example.com/new", 2);
+  const view = twinLearningView([], [], [original, update], { thread: "private", message: "original" });
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
+});
+
 it("detects dash-separated corrections to an inline answer", () => {
   const original = sample("original", "Q: When is payment due?\nA: Friday.", 1);
   const correction = { ...sample("correction", "Correction — Monday.", 2), replyToId: "original" };

@@ -93,7 +93,7 @@ export const hasWrappedTwinQuestion = (text: string) => /(?:^|\n)[^\S\n]*(?:Q|Qu
 export function hasUnlabeledTwinPair(value: string): boolean {
   const lines = normalizeLearningText(value).split("\n");
   if (lines.some(line => {
-    const questionText = line.replace(/https?:\/\/[^\s]+/giu, "");
+    const questionText = line.replace(/https?:\/\/[^\s]+/giu, " URL ");
     const tail = questionText.split(/[?？]/u).slice(1).join("?").trim();
     return Boolean(tail && /[\p{L}\p{N}]/u.test(tail) && !isTwinAcknowledgment(tail) && (!/[?？]\s*$/u.test(questionText) || /[?？]\s+[^?？]*[.!。！]\s+\S/u.test(questionText) || /[?？]\s+[^?？]+[,，]\s*(?:correct|right|ok|okay|agreed|đúng không|được không)\s*[?？]$/iu.test(questionText)));
   })) return true;

@@ -45,6 +45,8 @@ it("withholds an answer when a correction replies to that answer", () => {
   expect(twinLearningView([], [], [question, answer, protectedCorrection]).conflictingQuestions).toEqual([question.text]);
   const namedCorrection = { ...sample("c", "Correction: payment is due Monday.", 3), replyToId: "a" };
   expect(twinLearningView([], [], [question, answer, namedCorrection]).conflictingQuestions).toEqual([question.text]);
+  const commaCorrection = { ...sample("c", "Actually, payment is due Monday.", 3), replyToId: "a" };
+  expect(twinLearningView([], [], [question, answer, commaCorrection]).conflictingQuestions).toEqual([question.text]);
 });
 
 it("ignores unlabeled follow-ups to answered pairs and recognizes prose punctuation", () => {
@@ -60,9 +62,22 @@ it("ignores unlabeled follow-ups to answered pairs and recognizes prose punctuat
   const acknowledged = twinLearningView([], [], [sample("q", "When is the invoice due?", 1), acknowledgment, pair]);
   expect(acknowledged.conflictingQuestions).toBeUndefined();
   expect(acknowledged.examples.some(example => example.message === "thanks")).toBe(false);
+  for (const text of ["Thank you very much!", "Cảm ơn bạn!"]) {
+    const thanks = { ...sample("thanks", text, 4), replyToId: "q" };
+    expect(twinLearningView([], [], [sample("q", "When is the invoice due?", 1), thanks, pair]).conflictingQuestions).toBeUndefined();
+  }
   const calendar = { ...sample("calendar", "Please put it on my calendar.", 5), replyToId: "a" };
   const calendarReply = { ...sample("done", "A: The calendar event has been added.", 6), replyToId: "calendar" };
   expect(twinLearningView([], [], [pair, calendar, calendarReply]).conflictingQuestions).toBeUndefined();
+});
+
+it("handles unanswered labels and separates multiple inline answers", () => {
+  const original = sample("old", "Q: When is the invoice due?\nA: Friday afternoon.", 1);
+  const incomplete = sample("p", "Q: When is the invoice due?\nA:", 2);
+  const reply = { ...sample("reply", "Monday afternoon.", 3), replyToId: "p" };
+  expect(twinLearningView([], [], [original, incomplete, reply]).conflictingQuestions).toEqual(["When is the invoice due?"]);
+  const bundled = sample("bundled", "Q: When is the invoice due?\nA: Friday afternoon.\nQ: Who approves?\nA: The accounts team.", 4);
+  expect(twinLearningView([], [], [original, bundled]).conflictingQuestions).toBeUndefined();
 });
 
 it("retains standalone suggestions in replies without a question chain", () => {

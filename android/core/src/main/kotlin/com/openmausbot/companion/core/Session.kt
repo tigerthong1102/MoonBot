@@ -506,7 +506,7 @@ class Session(
                 if (captured != null) return@withLock captured
                 val stored = tokenStore.read(saved.id)
                 if (stored is TokenStore.ReadResult.Unavailable) {
-                    if (stored.locked || capturedMobileSession(saved.id) != null) throw java.io.IOException(stored.message)
+                    if (stored.locked || !stored.damaged || capturedMobileSession(saved.id) != null) throw java.io.IOException(stored.message)
                     finishRemovalLocked(saved, null, signOut, confirmed = !saved.isMobileAccount, invite)
                     connect()
                     return
@@ -532,7 +532,11 @@ class Session(
                         configureActiveConnectionLocked(saved, persistedBearer)
                         connect()
                     }
-                    _logoutNotice.value = if (confirmed) LogoutNotice.REPLACEMENT_RETAINED else LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED
+                    _logoutNotice.value = when {
+                        !confirmed -> LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED
+                        target != null && persistedBearer == target.bearer -> LogoutNotice.LOCAL_REMOVAL_FAILED
+                        else -> LogoutNotice.REPLACEMENT_RETAINED
+                    }
                     return
                 }
                 finishRemovalLocked(saved, persistedBearer, signOut, confirmed, invite)

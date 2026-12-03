@@ -614,6 +614,62 @@ class MultiComputerSessionTest {
     }
 
     @Test
+    fun failedLoginDuringConfirmedLogoutReportsRetryWhenTheBearerWasUnchanged() = runTest {
+        val origin = "https://mobile.example.invalid"
+        val environment = "startupbot-mobile:$origin"
+        val base = requireNotNull(Connection.parse(origin))
+        val mobile = base.copy(id = "failed-write-race", serverEnvironmentId = environment)
+        val saved = Tokens(mapOf(mobile.id to "sb_mobile_old"))
+        val tokens = object : TokenStore by saved {
+            override suspend fun save(connectionId: String, token: String) {
+                if (token == "sb_mobile_new") throw java.io.IOException("fixture write failed")
+                saved.save(connectionId, token)
+            }
+        }
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val json = when (request.url.encodedPath) {
+                "/api/auth/logout" -> {
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    """{"ok":true}"""
+                }
+                "/mobile/login" -> """{"token":"sb_mobile_new","connectionId":"${mobile.id}","environment":{"environmentId":"$environment","label":"Fixture"}}"""
+                else -> """{"environmentId":"$environment","label":"Fixture"}"""
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            tokens, InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.signOut()
+        runCurrent()
+        try {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!entered.await(10, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline) runCurrent()
+            assertEquals(0L, entered.count)
+            val login = backgroundScope.async { runCatching { session.signInToMobile(base, "user@example.invalid", "123456", false) } }
+            val loginDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4)
+            while (!login.isCompleted && System.nanoTime() < loginDeadline) { runCurrent(); Thread.sleep(10) }
+            assertTrue(login.isCompleted)
+            assertTrue(login.await().exceptionOrNull() is java.io.IOException)
+        } finally { release.countDown() }
+        awaitLogoutNotice(session)
+        assertEquals("sb_mobile_old", saved.tokens[mobile.id])
+        assertEquals(Session.LogoutNotice.LOCAL_REMOVAL_FAILED, session.logoutNotice.value)
+        session.dismissLogoutNotice()
+        session.signOut()
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (session.connections.value.any { it.id == mobile.id } && System.nanoTime() < deadline) { runCurrent(); Thread.sleep(10) }
+        assertNull(saved.tokens[mobile.id])
+        assertTrue(session.connections.value.none { it.id == mobile.id })
+    }
+
+    @Test
     fun unreadableReplacementAfterFailedLoginIsNotDeletedByAnOlderLogout() = runTest {
         val origin = "https://mobile.example.invalid"
         val environment = "startupbot-mobile:$origin"
@@ -743,7 +799,7 @@ class MultiComputerSessionTest {
         )
         val saved = Tokens(mapOf(mobile.id to "unreadable-value"))
         val tokens = object : TokenStore by saved {
-            override suspend fun read(connectionId: String) = TokenStore.ReadResult.Unavailable(false, "corrupted")
+            override suspend fun read(connectionId: String) = TokenStore.ReadResult.Unavailable(false, "corrupted", damaged = true)
         }
         val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), null)),
             tokens, InMemoryOnboardingStore(), { "Pixel" },
@@ -754,6 +810,37 @@ class MultiComputerSessionTest {
         runCurrent()
         assertTrue(session.connections.value.none { it.id == mobile.id })
         assertEquals(null, saved.tokens[mobile.id])
+        assertEquals(Session.LogoutNotice.REMOTE_UNCONFIRMED, session.logoutNotice.value)
+    }
+
+    @Test
+    fun transientCredentialReadFailureDoesNotDeleteAValidCredential() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "temporary-read-error", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val saved = Tokens(mapOf(air.id to "desktop", mobile.id to "sb_mobile_valid"))
+        var unavailable = true
+        val tokens = object : TokenStore by saved {
+            override suspend fun read(connectionId: String): TokenStore.ReadResult =
+                if (connectionId == mobile.id && unavailable) TokenStore.ReadResult.Unavailable(false, "temporary I/O failure")
+                else saved.read(connectionId)
+        }
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(air, mobile), air.id)),
+            tokens, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.forgetConnection(mobile.id)
+        runCurrent()
+        assertEquals("sb_mobile_valid", saved.tokens[mobile.id])
+        assertTrue(session.connections.value.any { it.id == mobile.id })
+        assertEquals(Session.LogoutNotice.LOCAL_REMOVAL_FAILED, session.logoutNotice.value)
+        unavailable = false
+        session.dismissLogoutNotice()
+        session.forgetConnection(mobile.id)
+        awaitLogoutNotice(session)
+        assertNull(saved.tokens[mobile.id])
+        assertTrue(session.connections.value.none { it.id == mobile.id })
         assertEquals(Session.LogoutNotice.REMOTE_UNCONFIRMED, session.logoutNotice.value)
     }
 

@@ -161,6 +161,16 @@ class KeystoreTokenStoreTest {
         )
     }
 
+    @Test
+    fun `store initialization failures are not classified as damaged credentials`() = runBlocking {
+        suspend fun readFailure(error: Exception): TokenStore.ReadResult.Unavailable {
+            val store = KeystoreTokenStore(prefsProvider = { throw error }, io = kotlin.coroutines.EmptyCoroutineContext)
+            return store.read("c1") as TokenStore.ReadResult.Unavailable
+        }
+        assertFalse(readFailure(SecurityException("failed", javax.crypto.AEADBadTagException("bad tag"))).damaged)
+        assertFalse(readFailure(java.io.IOException("temporary read failure")).damaged)
+    }
+
     private fun store(prefs: SharedPreferences) = KeystoreTokenStore(
         prefsProvider = { prefs },
         io = kotlin.coroutines.EmptyCoroutineContext,

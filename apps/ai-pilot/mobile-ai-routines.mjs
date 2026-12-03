@@ -1,3 +1,4 @@
+import { TODAY_MAX_LINES } from "../../shared/today.ts";
 import { randomUUID } from "node:crypto";
 import { digest, Fault } from "./ledger.mjs";
 import { boundedRequest, maximumCost } from "./router.mjs";
@@ -6,6 +7,9 @@ import { budgetExposure } from "./managed-budget.mjs";
 
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const day = 86_400_000;
+function localDay(at,timeZone) {
+  return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(at);
+}
 const changed = () => new Fault(409,"routine_changed");
 function input(body,config,owner) {
   if (typeof body.prompt!=="string" || !body.prompt.trim() || body.prompt.length>2000 ||
@@ -27,7 +31,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
     CREATE INDEX IF NOT EXISTS ai_schedule_due ON ai_schedules(active,nextAt);
     CREATE TABLE IF NOT EXISTS ai_schedule_runs(
     owner TEXT NOT NULL,id TEXT NOT NULL,routine TEXT NOT NULL,version INTEGER NOT NULL,due INTEGER NOT NULL,
-    claimed INTEGER NOT NULL,status TEXT NOT NULL,output TEXT,finished INTEGER,PRIMARY KEY(owner,id),UNIQUE(owner,routine,due));`);
+    claimed INTEGER NOT NULL,status TEXT NOT NULL,output TEXT,finished INTEGER,reconcileAt INTEGER,PRIMARY KEY(owner,id),UNIQUE(owner,routine,due));`);
   const schedule=db.prepare("SELECT * FROM ai_schedules WHERE owner=? AND id=?");
   function listing(owner) {
     return {schedules:db.prepare("SELECT id,prompt,time,timeZone,model,cap,remaining,nextAt,expires,version,active FROM ai_schedules WHERE owner=? ORDER BY rowid DESC LIMIT 32").all(owner),
@@ -59,6 +63,8 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
       if (!prior.active || prior.consent!==fingerprint) throw changed();
       return listing(owner);
     }
+    if (db.prepare("SELECT 1 FROM ai_schedules WHERE owner=? AND consent=? AND active=1 AND expires>? AND remaining>0").get(owner,fingerprint,Date.now()))
+      throw changed();
     if (db.prepare("SELECT count(*) n FROM ai_schedules WHERE owner=? AND expires>?").get(owner,Date.now()).n>=32)
       throw new Fault(409,"routine_limit");
     if (db.prepare("SELECT count(*) n FROM ai_schedules WHERE owner=? AND active=1 AND expires>? AND remaining>0").get(owner,Date.now()).n>=4)
@@ -67,25 +73,52 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
       model,perRunMicros,body.runs,nextAt,fingerprint,Date.now()+31*day);
     return listing(owner);
   }
+  function today(owner,since,until) {
+    const count=db.prepare("SELECT count(*) n FROM ai_schedules WHERE owner=? AND active=1 AND expires>? AND remaining>0").get(owner,until).n;
+    const completed=`FROM ai_schedule_runs j JOIN requests r USING(owner,id) WHERE j.owner=? AND r.state='settled' AND j.status='received' AND j.finished BETWEEN ? AND ?`;
+    const ok=db.prepare("SELECT count(*) n "+completed).get(owner,since,until).n;
+    const runs=db.prepare("SELECT j.routine,j.due,j.finished,'completed' status,j.output "+completed+" ORDER BY j.finished DESC LIMIT ?").all(owner,since,until,TODAY_MAX_LINES);
+    return {count,ok,runs};
+  }
   function claim(now) {
     return ledger.tx(()=>{
       const row=db.prepare("SELECT * FROM ai_schedules WHERE active=1 AND remaining>0 AND nextAt<=? AND expires>? ORDER BY nextAt,owner,id LIMIT 1").get(now,now);
       if (!row) return;
+      if (localDay(row.nextAt,row.timeZone)!==localDay(now,row.timeZone)) {
+        db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner=? AND id=?").run(nextDaily(row.time,row.timeZone,now),row.owner,row.id);
+        return;
+      }
       const run=randomUUID();
-      db.prepare("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,'planned',NULL,NULL)").run(row.owner,run,row.id,row.version,row.nextAt,now);
+      db.prepare("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,'planned',NULL,NULL,NULL)").run(row.owner,run,row.id,row.version,row.nextAt,now);
       db.prepare("UPDATE ai_schedules SET remaining=remaining-1,nextAt=? WHERE owner=? AND id=?")
         .run(nextDaily(row.time,row.timeZone,now),row.owner,row.id);
       return {...row,run};
     });
   }
+  async function recover() {
+    ledger.recoverPreparing();
+    const now=Date.now();
+    const pending=ledger.tx(()=>{
+      const row=db.prepare(`SELECT j.owner,j.id FROM ai_schedule_runs j JOIN requests r USING(owner,id)
+        WHERE r.state='held' AND r.generation IS NOT NULL AND j.reconcileAt<=?
+        ORDER BY j.reconcileAt LIMIT 1`).get(now);
+      if (row) db.prepare("UPDATE ai_schedule_runs SET reconcileAt=? WHERE owner=? AND id=?").run(now+300000,row.owner,row.id);
+      return row;
+    });
+    if (pending) {
+      try { await gateway.reconcile(pending.owner,pending.id); }
+      catch (error) { if (!(error instanceof Fault)) throw error; }
+    }
+  }
   async function tick() {
+    await recover();
     const row=claim(Date.now());
     if (!row) return false;
     const {owner,run}=row;
     function authorized(amount) {
       const current=schedule.get(owner,row.id);
       const config=readConfig(),limits=config.managedLimits;
-      return current?.active && current.version===row.version && current.expires>Date.now() &&
+      return localDay(Date.now(),row.timeZone)===localDay(row.nextAt,row.timeZone) && current?.active && current.version===row.version && current.expires>Date.now() &&
         config.model===row.model && limits?.enabled && amount<=row.cap &&
         !db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner);
     }
@@ -104,10 +137,18 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
         dispatch() {
           const limits=readConfig().managedLimits;
           if (!authorized(hold) || !limits) return false;
+          const active=db.prepare("SELECT count(*) n FROM active_requests WHERE owner=? AND expires>?").get(owner,Date.now()).n;
+          const rate=db.prepare("SELECT count FROM managed_rate WHERE owner=? AND start>?").get(owner,Date.now()-60000)?.count ?? 0;
+          if (active>limits.concurrent || rate>limits.requestsPerMinute) return false;
+          const disallowed=db.prepare(`SELECT 1 FROM allocations a JOIN grants g ON a.grantId=g.id JOIN users u ON u.id=a.owner
+            WHERE a.owner=? AND a.request=? AND (g.reversed>0 OR (g.end IS NOT NULL AND g.end<=?) OR
+            (g.end IS NULL AND u.spendExtras=0) OR (?=1 AND g.sku='mobile_trial'))`).get(owner,run,Date.now(),Number(Boolean(limits.trialPaused)));
+          if (disallowed) return false;
           const exposure=budgetExposure(db);
           return exposure.day<=limits.dailyMicros && exposure.month<=limits.monthlyMicros && transition("reserved","dispatched");
         },
         received(result) {
+          db.prepare("UPDATE ai_schedule_runs SET reconcileAt=? WHERE owner=? AND id=?").run(Date.now()+300000,owner,run);
           const choice=result.choices?.[0],output=choice?.message?.content;
           if (choice?.finish_reason==="stop" && typeof output==="string" && output.trim() && output.length<=16000)
             db.prepare("UPDATE ai_schedule_runs SET status='received',output=?,finished=? WHERE owner=? AND id=? AND status='dispatched'").run(output,Date.now(),owner,run);
@@ -123,5 +164,5 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
     }
     return true;
   }
-  return {edit,tick,listing};
+  return {edit,tick,listing,today};
 }

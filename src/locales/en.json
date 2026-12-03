@@ -1,4 +1,13 @@
 {
+  "mobileChat.aiRemaining": "Runs remaining",
+  "mobileChat.aiState_planned": "Scheduled",
+  "mobileChat.aiState_reserved": "Funds reserved",
+  "mobileChat.aiState_dispatched": "Sent to provider",
+  "mobileChat.aiState_received": "Awaiting settlement",
+  "mobileChat.aiState_skipped": "Skipped",
+  "mobileChat.aiState_unconfirmed": "Outcome unconfirmed",
+  "mobileChat.aiState_completed": "Completed",
+  "mobileChat.aiState_incomplete": "Incomplete",
   "mobileChat.aiSchedule": "Scheduled AI",
   "mobileChat.aiPrompt": "Instruction for the AI",
   "mobileChat.aiRuns": "Maximum daily runs",

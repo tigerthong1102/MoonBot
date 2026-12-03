@@ -93,6 +93,9 @@ export class Ledger {
         PRIMARY KEY(owner,requestId), FOREIGN KEY(owner,requestId) REFERENCES requests(owner,id));
       CREATE TABLE IF NOT EXISTS allocations(owner TEXT NOT NULL, request TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES grants(id),
         held INTEGER NOT NULL, PRIMARY KEY(owner,request,grantId), FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
+      CREATE TABLE IF NOT EXISTS managed_routine_charges(owner TEXT NOT NULL,id TEXT NOT NULL,cap INTEGER NOT NULL,
+        supplierCost INTEGER,created INTEGER NOT NULL,PRIMARY KEY(owner,id),
+        FOREIGN KEY(owner,id) REFERENCES requests(owner,id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS managed_suspensions(owner TEXT PRIMARY KEY REFERENCES users(id));
       CREATE INDEX IF NOT EXISTS mobile_trial_orders ON orders(sku) WHERE sku='mobile_trial';
       CREATE TABLE IF NOT EXISTS managed_rate(owner TEXT PRIMARY KEY REFERENCES users(id),start INTEGER NOT NULL,count INTEGER NOT NULL);
@@ -235,7 +238,8 @@ export class Ledger {
     const spendExtras = !!this.db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner).spendExtras;
     const recent = this.db
       .prepare(
-        `SELECT r.id,r.state,r.cost,r.created,d.model,d.input,d.output FROM requests r
+        `SELECT r.id,r.state,CASE WHEN c.cap IS NULL THEN r.cost ELSE min(r.cost,c.cap) END cost,r.created,d.model,d.input,d.output FROM requests r
+        LEFT JOIN managed_routine_charges c ON c.owner=r.owner AND c.id=r.id
         LEFT JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id WHERE r.owner=? ORDER BY r.created DESC LIMIT 20`,
       )
       .all(owner);
@@ -251,8 +255,9 @@ export class Ledger {
       .all(owner);
     const usage = this.db
       .prepare(
-        `SELECT coalesce(sum(r.cost),0) cost,sum(d.input) input,sum(d.output) output
-      FROM requests r LEFT JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id WHERE r.owner=? AND r.state='settled'`,
+        `SELECT coalesce(sum(CASE WHEN c.cap IS NULL THEN r.cost ELSE min(c.cap,r.cost) END),0) cost,sum(d.input) input,sum(d.output) output
+      FROM requests r LEFT JOIN managed_routine_charges c ON c.owner=r.owner AND c.id=r.id
+      LEFT JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id WHERE r.owner=? AND r.state='settled'`,
       )
       .get(owner);
     const recurring = this.recurringOrder(owner);
@@ -292,6 +297,7 @@ export class Ledger {
       this.db
         .prepare("INSERT INTO requests(id,owner,fingerprint,state,created) VALUES (?,?,?,'held',?)")
         .run(id, owner, fingerprint, Date.now());
+      if (attempt?.authorize) this.db.prepare("INSERT INTO managed_routine_charges VALUES (?,?,?,NULL,?)").run(owner,id,amount,Date.now());
       if (attempt) this.db.prepare("INSERT INTO inference_attempts VALUES (?,?,?,1,?,?)")
         .run(owner, id, attempt.token, Date.now() + 5 * 60000, attempt.mobileThread);
       this.db.prepare("INSERT INTO usage_details(owner,requestId,model) VALUES (?,?,?)").run(owner, id, model);
@@ -363,8 +369,9 @@ export class Ledger {
   settleInTransaction(owner, id, generation, cost, tokens, retryable) {
     const row = this.db.prepare("SELECT * FROM requests WHERE owner=? AND id=?").get(owner, id);
     if (!row || (row.generation && generation !== row.generation)) throw new Fault(409, "generation_conflict");
+    const cap = this.db.prepare("SELECT cap,supplierCost FROM managed_routine_charges WHERE owner=? AND id=?").get(owner,id);
     if (row.state !== "held") {
-      if (row.cost !== cost) throw new Fault(409, "cost_conflict");
+      if ((cap?.supplierCost ?? row.cost) !== cost) throw new Fault(409, "cost_conflict");
       return;
     }
     const parts = this.db
@@ -374,7 +381,10 @@ export class Ledger {
       )
       .all(owner, id);
     this.db.prepare("DELETE FROM active_requests WHERE owner=? AND id=?").run(owner,id);
-    let remaining = cost;
+    if (cap) {
+      this.db.prepare("UPDATE managed_routine_charges SET supplierCost=? WHERE owner=? AND id=?").run(cost,owner,id);
+    }
+    let remaining = cap ? Math.min(cost,cap.cap) : cost;
     for (const [i, p] of parts.entries()) {
       const used = i === parts.length - 1 ? remaining : Math.min(remaining, p.held);
       this.db.prepare("UPDATE grants SET spent=spent+? WHERE id=?").run(used - p.held, p.grantId);

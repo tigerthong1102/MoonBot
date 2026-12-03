@@ -1,4 +1,13 @@
 {
+  "mobileChat.aiRemaining": "Số lượt còn lại",
+  "mobileChat.aiState_planned": "Đã lên lịch",
+  "mobileChat.aiState_reserved": "Đã giữ tiền",
+  "mobileChat.aiState_dispatched": "Đã gửi nhà cung cấp",
+  "mobileChat.aiState_received": "Đang đối soát",
+  "mobileChat.aiState_skipped": "Đã bỏ qua",
+  "mobileChat.aiState_unconfirmed": "Chưa xác nhận kết quả",
+  "mobileChat.aiState_completed": "Đã hoàn thành",
+  "mobileChat.aiState_incomplete": "Chưa hoàn thành",
   "mobileChat.aiSchedule": "AI theo lịch",
   "mobileChat.aiPrompt": "Yêu cầu dành cho AI",
   "mobileChat.aiRuns": "Số lượt chạy hằng ngày tối đa",

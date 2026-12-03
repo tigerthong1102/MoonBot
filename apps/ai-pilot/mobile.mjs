@@ -252,9 +252,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const today = since => admitHistory(() => {
       native.roster(owner);
       const result=reminders.today(owner,since);
-      const runs=routines.listing(owner).runs.filter(run=>run.finished>=result.since && run.finished<=result.until);
-      if (runs.length) result.aiRoutineRuns=runs;
-      result.routines.ok=runs.filter(run=>run.status==="completed").length;
+      const activity=routines.today(owner,result.since,result.until);
+      if (activity.runs.length) result.aiRoutineRuns=activity.runs;
+      result.routines.ok=activity.ok;
+      result.routineCount=activity.count;
       return result;
     });
     if (method === "GET" && path === "/api/today")

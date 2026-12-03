@@ -1,4 +1,13 @@
 {
+  "mobileChat.aiRemaining": "Execuções restantes",
+  "mobileChat.aiState_planned": "Agendada",
+  "mobileChat.aiState_reserved": "Créditos reservados",
+  "mobileChat.aiState_dispatched": "Enviada ao provedor",
+  "mobileChat.aiState_received": "Aguardando conciliação",
+  "mobileChat.aiState_skipped": "Ignorada",
+  "mobileChat.aiState_unconfirmed": "Resultado não confirmado",
+  "mobileChat.aiState_completed": "Concluída",
+  "mobileChat.aiState_incomplete": "Incompleta",
   "mobileChat.aiSchedule": "IA agendada",
   "mobileChat.aiPrompt": "Instrução para a IA",
   "mobileChat.aiRuns": "Máximo de execuções diárias",

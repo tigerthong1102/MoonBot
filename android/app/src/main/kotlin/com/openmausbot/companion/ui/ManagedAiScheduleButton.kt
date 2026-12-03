@@ -60,9 +60,14 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
                 val user=it.mobileHistoryScope().account
                 user to it.aiSchedules(user)
             }
-            if (loaded==null || account!=null && loaded.first!=account) {
-                list=null; account=null;review=null;prompt="";time="09:00";runs="1";feedback=R.string.ai_schedule_error
-            } else {account=loaded.first;list=loaded.second}
+            if (loaded==null) {
+                list=null;review=null;feedback=R.string.ai_schedule_error
+            } else {
+                if (account!=null && loaded.first!=account) {
+                    review=null;prompt="";time="09:00";runs="1";feedback=0
+                }
+                account=loaded.first;list=loaded.second
+            }
             delay(15000)
         }
     }
@@ -75,6 +80,7 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.ai_schedule_title),style=MaterialTheme.typography.titleLarge)
             if (feedback!=0) Text(stringResource(feedback))
+            TextButton(enabled=!busy,onClick={refresh++}) { Text(stringResource(R.string.ui_refresh)) }
             val user=account
             if (user!=null && list!=null) {
                 for (row in list!!.schedules) {

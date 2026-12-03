@@ -133,6 +133,10 @@ it("detects conflicts between labeled inline and linked answers", () => {
   expect(view.conflictingQuestions).toEqual(["When is the invoice due?"]);
   expect(view.examples).toEqual([]);
   expect(twinLearningView([], [], [inline, parent, reply], { thread: "one", message: "inline" }).examples).toEqual([]);
+  const noMark = { ...parent, text: "Q: When is the invoice due" };
+  const withoutMark = twinLearningView([], [], [inline, noMark, reply]);
+  expect(withoutMark.conflictingQuestions).toEqual(["When is the invoice due"]);
+  expect(withoutMark.examples).toEqual([]);
 });
 
 it("keeps nonconflicting short or long parent replies in the recent statements only", () => {

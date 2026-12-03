@@ -87,7 +87,8 @@ export function twinLearningView(
     const pair = longInline(text);
     const answered = replyToId && byMessage.get(thread + ":" + replyToId)?.text;
     const parentQuestion = answered && withoutQuestionLabel(answered);
-    const question = pair?.question.trim() ?? (parentQuestion && !/[\r\n]/.test(parentQuestion) && /[?？]$/u.test(parentQuestion) ? parentQuestion : undefined);
+    const labeledParent = answered && /^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：]/iu.test(answered);
+    const question = pair?.question.trim() ?? (parentQuestion && !/[\r\n]/.test(parentQuestion) && (labeledParent || /[?？]$/u.test(parentQuestion)) ? parentQuestion : undefined);
     const answer = pair?.answer.trim() ?? (/[?？]$/u.test(text) ? "" : withoutAnswerLabel(text));
     if (!question || !answer) continue;
     paired.add(thread + ":" + message);
@@ -123,7 +124,7 @@ export function twinLearningView(
     if (target && (thread !== target.thread || message !== target.message)) continue;
     const messageKey = thread + ":" + message, fallbackKey = fallbackKeys.get(messageKey);
     const available = !paired.has(messageKey) || Boolean(fallbackKey && !candidates.get(fallbackKey)?.conflict);
-    if (!evidenceOnly && text.length >= 12 && !/[?？]$/u.test(text) && text.length <= AI_TWIN_LESSON_ANSWER_MAX && available) {
+    if (!evidenceOnly && text.length >= 12 && !/[?？]$/u.test(text) && !/^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：]/iu.test(text) && text.length <= AI_TWIN_LESSON_ANSWER_MAX && available) {
       const key = text.normalize("NFC").trim();
       if (suggestedText.has(key)) continue;
       suggestedText.add(key);

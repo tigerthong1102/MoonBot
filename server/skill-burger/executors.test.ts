@@ -154,7 +154,11 @@ describe("where a Skill Burger's steps run", () => {
       expect(existsSync(join(cwd, "marker"))).toBe(false);
     } finally {
       controller.abort();
-      writeFileSync(join(cwd, "release"), "");
+      try {
+        writeFileSync(join(cwd, "release"), "");
+      } finally {
+        await running;
+      }
     }
     expect(await running).toMatchObject({ ok: false, error: "the command was stopped" });
     await new Promise((resolve) => setTimeout(resolve, 700));

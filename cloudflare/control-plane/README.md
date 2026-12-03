@@ -945,7 +945,7 @@ plane does not collect marketing consent.
 
 ### Standalone reminder relay (disabled by default)
 
-Apply migration 0021 before testing. Only the dedicated installation named by
+Apply migrations through 0023 before testing. Only the dedicated installation named by
 `REMINDER_PUSH_INSTALLATION` may POST to `/v1/installations/self/push/reminder`
 with its installation bearer. Leave this unset until the gateway and native
 clients implement the checks below. Never give the installation bearer to a phone.
@@ -978,9 +978,19 @@ means no new claim, including duplicate or revoked registration. Only HTTP 202
 reports provider acceptance. Claims become eligible for pruning after a day on
 the next claim. The relay has no evidence that a phone displayed an alert.
 
+For both reminder versions, a single D1 batch admits the occurrence and
+charges both send windows. A duplicate returns 409 even when quota is full.
+Local quota refusal returns 429 without consuming a claim or either window.
+Retry only the original occurrence while it remains timely. A provider can
+also return 429 after admission. That attempt stays claimed, as do uncertain
+outcomes. A later 409 proves no new dispatch and says nothing about earlier
+delivery. Existing claims survive migration. Upgrade all relay workers before
+relying on atomic quota accounting. Valid traffic still shares the installation
+limit across owners.
+
 ### Session-bound reminder grants (disabled by default)
 
-Apply migration 0022 first. Reserve a dedicated gateway installation with
+Apply migrations through 0023 first. Reserve a dedicated gateway installation with
 `REMINDER_GRANT_INSTALLATION`. Keep that ID configured even when pausing sends.
 It prevents this installation from sending legacy reminder, chat and activity
 pushes. Use a separate ID for any legacy relay. Enable issuance and v2 sends

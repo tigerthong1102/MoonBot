@@ -9,6 +9,7 @@ import { createWorker } from "../src/index";
 import {
   APNS_TOKEN_WINDOW_MS,
   PUSH_DEVICE_SEND_LIMIT,
+  PUSH_SEND_LIMIT,
   apnsProviderToken,
   forgetApnsToken,
   readApnsConfig,
@@ -609,4 +610,118 @@ it("refuses plaintext enrollment and oversized account proof without writing a g
   await waitOnExecutionContext(ctx);
   expect((await f.grant({ ...f.request, accountToken: "x".repeat(7000) })).status).toBe(413);
   expect(await env.DB.prepare("SELECT count(*) AS n FROM reminder_grants").first("n")).toBe(0);
+});
+
+async function seedWindow(id: string, action: string, attempts: number, at = Date.now()) {
+  await env.DB.prepare(`INSERT OR REPLACE INTO installation_action_rate_limits
+    (installation_id,action,window_started_at,attempts,updated_at) VALUES (?,?,?,?,?)`)
+    .bind(id, action, at, attempts, at).run();
+}
+
+async function admission(id: string, ...events: { token: string; occurrence: string }[]) {
+  const hashes = await Promise.all(events.map(async event =>
+    sha256(JSON.stringify(["reminder", id, await sha256(event.token), event.occurrence]))));
+  const rows = await env.DB.prepare(`SELECT action,attempts FROM installation_action_rate_limits
+    WHERE installation_id=? AND (action='push_send' OR action LIKE 'push_send:%')`).bind(id)
+    .all<{ action: string; attempts: number }>();
+  return {
+    claims: await env.DB.prepare(`SELECT COUNT(*) AS n FROM reminder_push_attempts WHERE event_hash IN (${hashes.map(() => "?").join(",")})`).bind(...hashes).first<number>("n"),
+    windows: Object.fromEntries(rows.results.map(row => [row.action, row.attempts])),
+  };
+}
+
+async function peerReminder(f: Awaited<ReturnType<typeof grantFixture>>) {
+  await register(f.worker, f.enabled, f.service.credential, TOKEN_B);
+  const grant = await f.issue({ ...f.request, owner: f.peer, accountToken: f.service.accountToken, tokenHash: await sha256(TOKEN_B) });
+  return { ...f.message(grant), owner: f.peer, token: TOKEN_B };
+}
+
+it("leaves the last shared send for the second owner and distinguishes duplicates at capacity", async () => {
+  const f = await grantFixture();
+  const a = f.message(await f.issue()), b = await peerReminder(f);
+  const keyA = "push_send:" + f.request.tokenHash.slice(0,32);
+  const keyB = "push_send:" + (await sha256(TOKEN_B)).slice(0,32);
+  await seedWindow(f.service.id,"push_send",PUSH_SEND_LIMIT-2);
+  expect((await f.post(a)).status).toBe(202);
+  expect((await f.post(a)).status).toBe(409);
+  expect((await f.post(b)).status).toBe(202);
+  expect((await f.post(a)).status).toBe(409);
+  const next = { ...a, occurrence: crypto.randomUUID() };
+  expect((await f.post(next)).status).toBe(429);
+  expect(await admission(f.service.id,a,b,next)).toEqual({ claims: 2, windows: { push_send: PUSH_SEND_LIMIT, [keyA]: 1, [keyB]: 1 } });
+  expect(f.apns.calls).toHaveLength(2);
+  await seedWindow(f.service.id,"push_send",PUSH_SEND_LIMIT,Date.now()-3601000);
+  expect((await f.post(next)).status).toBe(202);
+  expect(await admission(f.service.id,a,b,next)).toEqual({ claims: 3, windows: { push_send: 1, [keyA]: 2, [keyB]: 1 } });
+});
+
+it("serializes independent owners competing for the final installation slot", async () => {
+  const f = await grantFixture();
+  const a = f.message(await f.issue()), b = await peerReminder(f);
+  await seedWindow(f.service.id,"push_send",PUSH_SEND_LIMIT-1);
+  const otherWorker = createWorker(fetch, f.apns.fetch);
+  const results = await Promise.all([f.post(a), call(otherWorker, f.enabled, reminderPath, { token: f.service.credential, body: b })]);
+  expect(results.map(r => r.status).sort()).toEqual([202,429]);
+  const winner = results[0].status === 202 ? TOKEN_A : TOKEN_B;
+  const key = "push_send:" + (await sha256(winner)).slice(0,32);
+  expect(await admission(f.service.id,a,b)).toEqual({ claims: 1, windows: { push_send: PUSH_SEND_LIMIT, [key]: 1 } });
+  expect(f.apns.calls).toHaveLength(1);
+});
+
+it("leaves the installation window untouched when a device is full or a grant expired", async () => {
+  const f = await grantFixture();
+  const a = f.message(await f.issue()), b = await peerReminder(f);
+  const key = "push_send:" + f.request.tokenHash.slice(0,32);
+  await seedWindow(f.service.id,key,PUSH_DEVICE_SEND_LIMIT);
+  expect((await f.post(a)).status).toBe(429);
+  await env.DB.prepare("UPDATE reminder_grants SET expires=0 WHERE grant_id=?").bind(b.grantId).run();
+  expect((await f.post(b)).status).toBe(409);
+  expect(await admission(f.service.id,a,b)).toEqual({ claims: 0, windows: { [key]: PUSH_DEVICE_SEND_LIMIT } });
+  expect(f.apns.calls).toHaveLength(0);
+  await seedWindow(f.service.id,key,PUSH_DEVICE_SEND_LIMIT,Date.now()-3601000);
+  expect((await f.post(a)).status).toBe(202);
+  expect(await admission(f.service.id,a,b)).toEqual({ claims: 1, windows: { push_send: 1, [key]: 1 } });
+});
+
+it("rolls back the claim and first debit on a second debit SQL error, then accepts the same occurrence", async () => {
+  const f = await grantFixture();
+  const a = f.message(await f.issue());
+  await env.DB.prepare(`CREATE TRIGGER fail_device_debit BEFORE INSERT ON installation_action_rate_limits
+    WHEN NEW.action LIKE 'push_send:%' BEGIN SELECT RAISE(ABORT,'fixture debit failure'); END`).run();
+  try {
+    expect((await f.post(a)).status).toBe(500);
+    expect(await admission(f.service.id,a)).toEqual({ claims: 0, windows: {} });
+    expect(f.apns.calls).toHaveLength(0);
+  } finally {
+    await env.DB.prepare("DROP TRIGGER fail_device_debit").run();
+  }
+  expect((await f.post(a)).status).toBe(202);
+  expect(f.apns.calls).toHaveLength(1);
+});
+
+it("preserves pre-migration attempts without charging either window again", async () => {
+  const f = await grantFixture();
+  const a = f.message(await f.issue());
+  const hash = await sha256(JSON.stringify(["reminder", f.service.id, f.request.tokenHash, a.occurrence]));
+  await env.DB.prepare("INSERT INTO reminder_push_attempts(event_hash,expires_at) VALUES (?,?)")
+    .bind(hash, Date.now()+60000).run();
+  expect((await f.post(a)).status).toBe(409);
+  expect(await admission(f.service.id,a)).toEqual({ claims: 1, windows: {} });
+  expect(f.apns.calls).toHaveLength(0);
+});
+
+it("keeps a v1 provider throttle charged and claimed without reporting delivery", async () => {
+  const base = await pushEnv((await apnsKey()).privateKeyPem);
+  const apns = fakeApns([{ status: 429, reason: "TooManyRequests" }]);
+  const worker = createWorker(fetch, apns.fetch);
+  const service = await installation(worker, base, "provider-throttle@example.test");
+  const enabled = { ...base, REMINDER_PUSH_INSTALLATION: service.id };
+  await register(worker, enabled, service.credential);
+  const body = { v: 1, token: TOKEN_A, occurrence: crypto.randomUUID(), scheduledFor: Date.now() };
+  const post = () => call(worker, enabled, reminderPath, { token: service.credential, body });
+  expect((await post()).status).toBe(429);
+  expect((await post()).status).toBe(409);
+  const key = "push_send:" + (await sha256(TOKEN_A)).slice(0,32);
+  expect(await admission(service.id,body)).toEqual({ claims: 1, windows: { push_send: 1, [key]: 1 } });
+  expect(apns.calls).toHaveLength(1);
 });

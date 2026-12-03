@@ -682,6 +682,43 @@ class MultiComputerSessionTest {
     }
 
     @Test
+    fun inviteReceivedDuringRemoteLogoutRemainsAvailable() = runTest {
+        for (code in listOf("654321", "123456")) {
+            val origin = "https://mobile.example.invalid"
+            val environment = "startupbot-mobile:$origin"
+            val mobile = requireNotNull(Connection.parse(origin)).copy(id = "invite-race", serverEnvironmentId = environment)
+            val entered = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val http = OkHttpClient.Builder().addInterceptor { chain ->
+                val request = chain.request()
+                if (request.url.encodedPath == "/api/auth/logout") {
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    throw java.io.IOException("fixture lost response")
+                }
+                Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                    .body("""{"environmentId":"$environment","label":"Fixture"}""".toResponseBody()).build()
+            }.build()
+            val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+                Tokens(mapOf(mobile.id to "sb_mobile_old")), InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
+                eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+            session.awaitRestored()
+            session.receivePairingURL("openmausbot://pair?address=10.0.0.1:8810&code=123456")
+            session.signOut()
+            runCurrent()
+            try {
+                val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+                while (!entered.await(10, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline) runCurrent()
+                assertEquals(0L, entered.count)
+                session.receivePairingURL("openmausbot://pair?address=10.0.0.1:8810&code=$code")
+            } finally { release.countDown() }
+            awaitLogoutNotice(session)
+            assertEquals(code, session.pairingInvite.value?.credential)
+            assertTrue(session.pairingRequested.value)
+        }
+    }
+
+    @Test
     fun activeLogoutFinishesWhenItsStoredCredentialIsAlreadyMissing() = runTest {
         val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
             id = "missing-active", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",

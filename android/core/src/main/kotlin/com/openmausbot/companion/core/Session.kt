@@ -128,6 +128,7 @@ class Session(
     private val spentQrCredentials = mutableSetOf<String>()
 
     private val inviteLock = Any()
+    private var inviteRevision = 0L
     private var pairingInFlight = false
     private var deferredInvite: PairingInvite? = null
 
@@ -318,13 +319,19 @@ class Session(
     ) = pair(invite.connection, invite.credential, pairRequestId)
 
     fun receivePairingURL(url: String) {
+        val revision = synchronized(inviteLock) {
+            val invite = PairingInvite.parse(url)
+            if (invite != null && !(isQrCredential(invite.credential) && invite.credential in spentQrCredentials)) {
+                ++inviteRevision
+            } else null
+        }
         if (restored.isCompleted) {
-            acceptPairingURL(url)
+            acceptPairingURL(url, revision)
             return
         }
         scope.launch {
             restored.await()
-            acceptPairingURL(url)
+            acceptPairingURL(url, revision)
         }
     }
 
@@ -343,8 +350,9 @@ class Session(
         consumePairingInvite()
     }
 
-    private fun acceptPairingURL(url: String) {
+    private fun acceptPairingURL(url: String, revision: Long?) {
         synchronized(inviteLock) {
+            if (revision != null && revision != inviteRevision) return
             val invite = PairingInvite.parse(url)
             if (invite == null) {
                 _actionError.value =
@@ -424,13 +432,15 @@ class Session(
     fun prepareRemoval(id: String?, signOut: Boolean): () -> Unit {
         val version = id?.let { credentialVersions[it] }
         val captured = id?.let(::capturedMobileSession)
-        return { scope.launch { removeConnection(id, captured, version, signOut) } }
+        val invite = synchronized(inviteLock) { inviteRevision }
+        return { scope.launch { removeConnection(id, captured, version, signOut, invite) } }
     }
 
     suspend fun signOutAndAwait() {
         val id = _connection.value?.id ?: registry.activeConnectionId
         val version = id?.let { credentialVersions[it] }
-        removeConnection(id, id?.let(::capturedMobileSession), version, signOut = true)
+        val invite = synchronized(inviteLock) { inviteRevision }
+        removeConnection(id, id?.let(::capturedMobileSession), version, signOut = true, invite)
     }
 
     // A runtime cannot switch to a computer whose credential is unreadable.
@@ -478,14 +488,13 @@ class Session(
 
     fun forgetConnection(id: String) = prepareRemoval(id, signOut = false).invoke()
 
-    private suspend fun removeConnection(id: String?, captured: MobileSession?, version: Any?, signOut: Boolean) {
+    private suspend fun removeConnection(id: String?, captured: MobileSession?, version: Any?, signOut: Boolean, invite: Long) {
         awaitRestored()
         try {
             val target = gate.withLock {
                 if (id == null) {
                     if (registry.activeConnectionId == null) {
-                        emptyInviteQueue()
-                        _pairingRequested.value = false
+                        emptyInviteQueueIfUnchanged(invite, resetPairing = true)
                     }
                     return
                 }
@@ -498,7 +507,7 @@ class Session(
                 val stored = tokenStore.read(saved.id)
                 if (stored is TokenStore.ReadResult.Unavailable) {
                     if (stored.locked || capturedMobileSession(saved.id) != null) throw java.io.IOException(stored.message)
-                    finishRemovalLocked(saved, null, signOut, confirmed = !saved.isMobileAccount)
+                    finishRemovalLocked(saved, null, signOut, confirmed = !saved.isMobileAccount, invite)
                     connect()
                     return
                 }
@@ -526,7 +535,7 @@ class Session(
                     _logoutNotice.value = if (confirmed) LogoutNotice.REPLACEMENT_RETAINED else LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED
                     return
                 }
-                finishRemovalLocked(saved, persistedBearer, signOut, confirmed)
+                finishRemovalLocked(saved, persistedBearer, signOut, confirmed, invite)
             }
         } catch (error: CancellationException) {
             throw error
@@ -536,7 +545,7 @@ class Session(
         connect()
     }
 
-    private suspend fun finishRemovalLocked(saved: Connection, removedBearer: String?, signOut: Boolean, confirmed: Boolean) {
+    private suspend fun finishRemovalLocked(saved: Connection, removedBearer: String?, signOut: Boolean, confirmed: Boolean, invite: Long) {
         val wasActive = registry.activeConnectionId == saved.id
         val updated = registry.remove(saved.id)
         currentCoroutineContext().ensureActive()
@@ -554,7 +563,7 @@ class Session(
                 stopActiveRuntimeLocked()
                 if (signOut) {
                     attachmentSendIds.clear()
-                    emptyInviteQueue()
+                    emptyInviteQueueIfUnchanged(invite)
                 }
                 _connection.value = null
                 _status.value = Status.Unpaired
@@ -605,8 +614,11 @@ class Session(
     }
 
 
-    private fun emptyInviteQueue() = synchronized(inviteLock) {
+    private fun emptyInviteQueueIfUnchanged(invite: Long, resetPairing: Boolean = false) = synchronized(inviteLock) {
+        if (inviteRevision != invite) return@synchronized
+        inviteRevision++
         _pairingInvite.value = null
+        if (resetPairing) _pairingRequested.value = false
     }
 
     fun connect() {

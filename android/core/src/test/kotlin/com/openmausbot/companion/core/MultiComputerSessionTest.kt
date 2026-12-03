@@ -15,6 +15,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
@@ -649,6 +650,69 @@ class MultiComputerSessionTest {
         assertEquals(Session.LogoutNotice.REMOTE_UNCONFIRMED, session.logoutNotice.value)
         assertEquals("fixture onboarding marker unavailable", session.actionError)
     }
+
+    @Test
+    fun cancellingALocalRemovalFinishesItsCommitOrRollbackAcrossRestart() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "mobile", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        for (connection in listOf(air, mobile)) {
+            for (cut in RemovalBoundary.entries) {
+                val bearer = if (connection.isMobileAccount) "sb_mobile_boundary" else "desktop-boundary"
+                val persistedTokens = Tokens(mapOf(connection.id to bearer))
+                val persistedRegistry = RegistryStore(ConnectionRegistry(listOf(connection), connection.id))
+                val entered = CompletableDeferred<Unit>()
+                val release = CompletableDeferred<Unit>()
+                val tokens = object : TokenStore by persistedTokens {
+                    override suspend fun remove(connectionId: String) {
+                        persistedTokens.remove(connectionId)
+                        if (cut == RemovalBoundary.TOKEN_REMOVED) {
+                            entered.complete(Unit)
+                            release.await()
+                        }
+                    }
+
+                    override suspend fun save(connectionId: String, token: String) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        persistedTokens.save(connectionId, token)
+                    }
+                }
+                val store = object : ConnectionStore by persistedRegistry {
+                    override suspend fun saveRegistry(registry: ConnectionRegistry) {
+                        if (cut != RemovalBoundary.TOKEN_REMOVED) {
+                            entered.complete(Unit)
+                            release.await()
+                        }
+                        if (cut == RemovalBoundary.REGISTRY_WRITE_FAILED) throw java.io.IOException("fixture write failed")
+                        persistedRegistry.saveRegistry(registry)
+                    }
+                }
+                val session = Session(backgroundScope, store, tokens, InMemoryOnboardingStore(), { "Pixel" },
+                    httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+                    eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+                session.awaitRestored()
+                val removal = launch { session.signOutAndAwait() }
+                entered.await()
+                removal.cancel()
+                runCurrent()
+                assertFalse(removal.isCompleted)
+                release.complete(Unit)
+                removal.join()
+                val restarted = Session(backgroundScope, persistedRegistry, persistedTokens, InMemoryOnboardingStore(), { "Pixel" })
+                restarted.awaitRestored()
+                if (cut == RemovalBoundary.REGISTRY_WRITE_FAILED) {
+                    assertEquals(connection.id, restarted.connection.value?.id)
+                    assertEquals(bearer, persistedTokens.tokens[connection.id])
+                } else {
+                    assertNull(restarted.connection.value)
+                    assertNull(persistedTokens.tokens[connection.id])
+                    assertTrue(persistedRegistry.registry.connections.isEmpty())
+                }
+            }
+        }
+    }
+
+    private enum class RemovalBoundary { TOKEN_REMOVED, REGISTRY_WRITE, REGISTRY_WRITE_FAILED }
 
     private val sampleBot = Bot(
         id = "bot-1",

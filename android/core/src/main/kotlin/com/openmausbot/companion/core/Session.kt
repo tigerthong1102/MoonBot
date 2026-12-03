@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -21,6 +22,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 
@@ -506,35 +508,39 @@ class Session(
                 val wasActive = registry.activeConnectionId == saved.id
                 val updated = registry.remove(saved.id)
                 val removedBearer = if (target != null) target.bearer else savedBearerLocked(saved.id)
-                tokenStore.remove(saved.id)
-                try {
-                    connectionStore.saveRegistry(updated)
-                } catch (error: Exception) {
-                    // The registry still owns this credential if its write failed.
-                    removedBearer?.let { tokenStore.save(saved.id, it) }
-                    throw error
-                }
-                registry = updated
-                _connections.value = updated.connections
-                if (wasActive) {
-                    stopActiveRuntimeLocked()
-                    if (signOut) {
-                        attachmentSendIds.clear()
-                        emptyInviteQueue()
-                    }
-                    _connection.value = null
-                    _status.value = Status.Unpaired
-                    _restoreState.value = RestoreState.Unpaired
-                    restoreSelectedConnectionLocked()
-                }
-                if (!confirmed) _logoutNotice.value = LogoutNotice.REMOTE_UNCONFIRMED
-                if (updated.connections.isEmpty()) {
+                currentCoroutineContext().ensureActive()
+                // Once the credential write starts, finish the registry change or restore its credential.
+                withContext(NonCancellable) {
+                    tokenStore.remove(saved.id)
                     try {
-                        onboardingStore.setNotificationOnboardingPending(false)
-                    } catch (error: CancellationException) {
-                        throw error
+                        connectionStore.saveRegistry(updated)
                     } catch (error: Exception) {
-                        _actionError.value = storeFailureMessage(error)
+                        // The registry still owns this credential if its write failed.
+                        removedBearer?.let { tokenStore.save(saved.id, it) }
+                        throw error
+                    }
+                    registry = updated
+                    _connections.value = updated.connections
+                    if (wasActive) {
+                        stopActiveRuntimeLocked()
+                        if (signOut) {
+                            attachmentSendIds.clear()
+                            emptyInviteQueue()
+                        }
+                        _connection.value = null
+                        _status.value = Status.Unpaired
+                        _restoreState.value = RestoreState.Unpaired
+                        restoreSelectedConnectionLocked()
+                    }
+                    if (!confirmed) _logoutNotice.value = LogoutNotice.REMOTE_UNCONFIRMED
+                    if (updated.connections.isEmpty()) {
+                        try {
+                            onboardingStore.setNotificationOnboardingPending(false)
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            _actionError.value = storeFailureMessage(error)
+                        }
                     }
                 }
             }

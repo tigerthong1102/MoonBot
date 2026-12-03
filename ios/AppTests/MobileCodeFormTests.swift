@@ -1,0 +1,44 @@
+import XCTest
+import CompanionCore
+@testable import StartupBot
+
+final class MobileCodeFormTests: XCTestCase {
+    func testUncertainDeliveryAcceptsACodeWithFreshConsent() {
+        for reason: MobileAuthFailure? in [.sendUnconfirmed, .unavailable, nil] {
+            var form = MobileCodeForm()
+            form.receivedCodeResponse(desktopHandoff: true)
+            form.code = "123456"
+            form.saveHistory = true
+            form.allowDrafts = true
+            form.failedCodeRequest(reason)
+            XCTAssertTrue(form.acceptsCode)
+            XCTAssertFalse(form.handoffAvailable)
+            XCTAssertFalse(form.allowDrafts)
+            XCTAssertFalse(form.saveHistory)
+            XCTAssertTrue(form.code.isEmpty)
+        }
+    }
+
+    func testRecoveryRetainsSeparateAddressesAndCapabilities() {
+        var recovery = MobileCodeRecovery()
+        recovery.remember("a@example.com", handoff: true)
+        recovery.remember("b@example.com", handoff: false)
+        XCTAssertEqual(recovery.handoff(for: " A@EXAMPLE.COM "), true)
+        XCTAssertEqual(recovery.handoff(for: "b@example.com"), false)
+        XCTAssertNil(recovery.handoff(for: "other@example.com"))
+    }
+
+    func testEmailValidationRejectsMalformedAddresses() {
+        XCTAssertFalse(MobileCodeForm.validEmail("not-an-email"))
+        XCTAssertFalse(MobileCodeForm.validEmail("user@example"))
+        XCTAssertTrue(MobileCodeForm.validEmail(" user@example.com "))
+    }
+
+    func testRateLimitedRequestReturnsToEmail() {
+        var form = MobileCodeForm()
+        form.receivedCodeResponse(desktopHandoff: true)
+        form.failedCodeRequest(.rateLimited)
+        XCTAssertFalse(form.acceptsCode)
+        XCTAssertFalse(form.handoffAvailable)
+    }
+}

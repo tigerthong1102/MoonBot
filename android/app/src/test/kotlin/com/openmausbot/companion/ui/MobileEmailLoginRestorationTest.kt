@@ -10,6 +10,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.MobileAuthError
+import com.openmausbot.companion.core.MobileAuthFailure
 import kotlinx.coroutines.CompletableDeferred
 import java.io.IOException
 import org.junit.After
@@ -112,6 +114,142 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Send email code").performClick()
         compose.onNodeWithText("Email code").assertExists()
         assertEquals(1, requests)
+    }
+
+    @Test
+    @Config(qualifiers = "vi-rVN-w411dp-h891dp-mdpi")
+    fun rateLimitedCodeRequestAllowsEditingAndExplicitRetryInVietnamese() {
+        val requestedEmails = mutableListOf<String>()
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    Box(Modifier.fillMaxSize()) {
+                        MobileChatEntry(connection, requestCode = {
+                            requestedEmails.add(it)
+                            if (requestedEmails.size == 1) throw MobileAuthError(429, MobileAuthFailure.RATE_LIMITED)
+                            false
+                        }, dialog = inlineDialog)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Chat không cần máy tính").performClick()
+        compose.onNodeWithText("Email").performTextInput("user@example.invalid")
+        compose.onNodeWithText("Gửi mã qua email").performClick()
+        compose.onNodeWithText("Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi rồi thử lại.").assertExists()
+        compose.onNodeWithText("Mã xác minh qua email").assertDoesNotExist()
+        compose.onNodeWithText("Email").assertIsEnabled().performTextReplacement("second@example.invalid")
+        assertEquals(listOf("user@example.invalid"), requestedEmails)
+        compose.onNodeWithText("Gửi mã qua email").performClick()
+        compose.onNodeWithText("Mã xác minh qua email").assertExists()
+        assertEquals(listOf("user@example.invalid", "second@example.invalid"), requestedEmails)
+    }
+
+    @Test fun recoveryAddressesSurviveParcelAndNormalizeEmailCase() {
+        val stored = MobileCodeRecovery.remember(arrayListOf(), "User@Example.com", true)
+        val bundle = android.os.Bundle().apply { putStringArrayList("recovery", stored) }
+        val parcel = android.os.Parcel.obtain()
+        try {
+            bundle.writeToParcel(parcel, 0)
+            parcel.setDataPosition(0)
+            val restored = android.os.Bundle.CREATOR.createFromParcel(parcel).getStringArrayList("recovery")!!
+            assertEquals(true, MobileCodeRecovery.handoff(restored, " user@example.COM "))
+            assertEquals(null, MobileCodeRecovery.handoff(restored, "other@example.com"))
+        } finally { parcel.recycle() }
+    }
+
+    @Test fun rateLimitedResendCanReturnToThePreviousCodeWithoutSendingAgain() {
+        var requests = 0
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    Box(Modifier.fillMaxSize()) {
+                        MobileChatEntry(connection, requestCode = {
+                            requests++
+                            if (requests == 2) throw MobileAuthError(429, MobileAuthFailure.RATE_LIMITED)
+                            true
+                        }, dialog = inlineDialog)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Email").performTextInput("user@example.invalid")
+        compose.onNodeWithText("Send email code").performClick()
+        compose.onNodeWithText("Save chats to my account").performClick()
+        compose.onNodeWithText("Send desktop tasks to my receiving computer").performClick()
+        compose.onNodeWithText("Change email or resend").performClick()
+        compose.onNodeWithText("Send email code").performClick()
+        compose.onNodeWithText("Email").assertIsEnabled()
+        compose.onNodeWithText("I already have a code").performClick()
+        compose.onNodeWithText("Email code").assertExists()
+        compose.onNodeWithText("Save chats to my account").assertIsOff()
+        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertIsOff()
+        assertEquals(2, requests)
+    }
+
+    @Test fun interruptedRequestCanReturnToAnEarlierCodeAfterResendIsLimited() {
+        val restoration = StateRestorationTester(compose)
+        val response = CompletableDeferred<Boolean>()
+        var requests = 0
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        restoration.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    Box(Modifier.fillMaxSize()) {
+                        MobileChatEntry(connection, requestCode = {
+                            requests++
+                            if (requests == 1) response.await() else throw MobileAuthError(429, MobileAuthFailure.RATE_LIMITED)
+                        }, dialog = inlineDialog)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Email").performTextInput("user@example.invalid")
+        compose.onNodeWithText("Send email code").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Change email or resend").performClick()
+        compose.onNodeWithText("Send email code").performClick()
+        compose.onNodeWithText("I already have a code").performClick()
+        compose.onNodeWithText("Email code").assertExists()
+        assertEquals(2, requests)
+    }
+
+    @Test fun recoveryRemainsAvailableForAnEarlierEmailAfterAnotherAddressFails() {
+        var requests = 0
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    Box(Modifier.fillMaxSize()) {
+                        MobileChatEntry(connection, requestCode = {
+                            requests++
+                            when (requests) {
+                                1 -> true
+                                2 -> throw IllegalStateException("fixture offline")
+                                else -> throw MobileAuthError(429, MobileAuthFailure.RATE_LIMITED)
+                            }
+                        }, dialog = inlineDialog)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Email").performTextInput("first@example.invalid")
+        compose.onNodeWithText("Send email code").performClick()
+        compose.onNodeWithText("Change email or resend").performClick()
+        compose.onNodeWithText("Email").performTextReplacement("second@example.invalid")
+        compose.onNodeWithText("Send email code").performClick()
+        compose.onNodeWithText("Change email or resend").performClick()
+        compose.onNodeWithText("Email").performTextReplacement("first@example.invalid")
+        compose.onNodeWithText("Send email code").performClick()
+        compose.onNodeWithText("I already have a code").performClick()
+        compose.onNodeWithText("Email code").assertExists()
+        compose.onNodeWithText("Send desktop tasks to my receiving computer").assertExists()
+        assertEquals(3, requests)
     }
 
     @Test fun uncertainRequestRequiresAnExplicitRetry() {

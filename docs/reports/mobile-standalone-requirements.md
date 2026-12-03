@@ -68,6 +68,10 @@ Lỗi `activePackComplete` ở CI cũ của #203/#204/#205 xuất phát từ ba 
 
 Ngày 03/12 đã cài Xcode 27.2 và iOS 27.2 Simulator từ Apple. Với mã tích hợp `6ca246ced` và một sửa test theo ngôn ngữ ở `6e25c4371`, `swift test` đạt 448/448; `xcodebuild test` trên iPhone 17 Simulator đạt 37/37 test app và 1/1 test onboarding tiếng Việt. Build dùng origin giả `mobile.example.invalid` và không xác minh gửi OTP, chat thật hoặc dịch vụ thật. Lượt đầu có một assertion cố định tiếng Anh không phù hợp locale Việt; đã sửa assertion và chạy lại toàn bộ nhóm thành công. Kết quả chi tiết ở `/tmp/startupbot-ios-integration-rerun.xcresult`. Chưa có bằng chứng điện thoại vật lý hoặc ký phát hành.
 
+### Luồng iOS có gateway fixture
+
+Trên iPhone 17 Simulator iOS 27.2, bản Debug QA từ mã `6ca246ced` đã đăng nhập bằng OTP giả qua HTTPS loopback, gửi chat và nhận `Xin chào`, tạo/xóa lời nhắc, lưu một trích đoạn, mở lại nguồn và quên trích đoạn. XCTest chạy lại đạt 1/1 tại `/tmp/startupbot-ios-qa-e2e-third.xcresult`. CA chỉ được tin bởi bản sao Debug Simulator của fixture, không thêm vào trust store máy. Hai lượt trước được sửa selector test (công tắc consent và nút trùng trong biểu mẫu); không tính là pass. Không dùng provider hay tài khoản thật, chưa kiểm thử thiết bị vật lý.
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |

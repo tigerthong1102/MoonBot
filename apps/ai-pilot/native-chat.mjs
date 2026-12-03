@@ -147,12 +147,14 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
       const target = option.id;
       if (!target) throw new Fault(400,"invalid_target");
       if (target === "cancel-wallet" || target === "cancel-transfer") {
+        if (target === "cancel-transfer" && db.prepare("SELECT 1 FROM mobile_handoff_attempts WHERE owner=? AND source=?").get(owner,pending.id))
+          throw new Fault(409,"desktopUnconfirmed");
         clearChoice(session,id,pending.id);
         changed(owner);
         json(200,{ok:true,threadId:id});
         return;
       }
-      if (target === "transfer") return {account:owner,thread:id,source:pending.id,selection:option.selection,
+      if (target === "transfer") return {account:owner,thread:id,source:pending.id,selection:option.selection,choiceRevision:pending.devices,
         prompt:session.open("native-choice:"+pending.id,pending.prompt)};
       if (target === "use-wallet") return {account:owner,thread:id,id:pending.id,save:true,provider:"managed",switchWallet:true,
         prompt:session.open("native-choice:"+pending.id,pending.prompt)};
@@ -227,8 +229,12 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
   function offerTransfer(session,body,messages,devices) {
     if (!devices && db.prepare("SELECT 1 FROM mobile_native_choices WHERE session=? AND thread=? AND id<>? AND expires>?").get(session.hash,body.thread,body.id,Date.now())) return;
     const choices = devices ? devices.map(d=>({id:"transfer",...d})) : [{id:"transfer",label:messages.transferDraft}];
-    choices.push({id:"cancel-transfer",label:messages.cancel});
+    choices.push({id:"cancel-transfer",label:messages.cancel,revision:randomUUID()});
     writeChoice(session,body,choices,devices ? messages.transferTarget : messages.computerNeeded,"desktopChoose");
+  }
+  function requireCurrentTransfer(session,body) {
+    if (!db.prepare("SELECT 1 FROM mobile_native_choices WHERE session=? AND thread=? AND id=? AND devices=? AND expires>?")
+      .get(session.hash,body.thread,body.source,body.choiceRevision,Date.now())) throw new Fault(409,"desktopUnconfirmed");
   }
   function offerWallet(session,body,messages) {
     writeChoice(session,body,[{id:"use-wallet",label:messages.useWallet},{id:"cancel-wallet",label:messages.cancel}],messages.provider_disconnected,"provider_disconnected");
@@ -255,5 +261,5 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
     });
     changed(owner);
   }
-  return { environment, route, changed, startTurn, allowsDrafts, choose, received, offerTransfer, offerWallet, clearChoice };
+  return { environment, route, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
 }

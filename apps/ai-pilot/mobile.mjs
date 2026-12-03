@@ -262,11 +262,16 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         if (catalog(settings.catalog).disabledMobileSkills?.includes("desktop")) throw new Fault(409,"skill_paused");
         if (sessions.read(req,companion).hash !== session.hash) throw new Fault(401,"signed_out");
       };
-      const send = () => handoff.transfer(session,body,writeHistory,authorize,messages.desktopReceived,initialGeneration);
+      const validateChoice = () => { if (companion) native.requireCurrentTransfer(session,body); };
+      const send = () => handoff.transfer(session,body,writeHistory,authorize,messages.desktopReceived,initialGeneration,validateChoice);
       let desktop = await send();
       if (!companion) return json(200,{desktop});
       if (desktop.state === "choose") {
-        writeHistory(() => native.offerTransfer(session,{...body,id:body.source},messages,desktop.devices));
+        writeHistory(() => {
+          authorize();
+          validateChoice();
+          native.offerTransfer(session,{...body,id:body.source},messages,desktop.devices);
+        });
         return json(200,{ok:true,threadId:body.thread});
       }
       for (let attempt=0; desktop.state==="waiting" && attempt<7 && !res.destroyed; attempt++) {

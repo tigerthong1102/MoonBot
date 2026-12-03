@@ -98,3 +98,74 @@ it("uses native opt-in and a per-turn confirmation without calling the broker on
   expect(offers).toBe(1);
   expect((await (await req(granted,messages)).json()).messages.at(-1).text).toContain("Draft opened");
 });
+
+function pauseBroker(predicate) {
+  const original=f.behavior.desktopDraft;
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();
+  f.behavior.desktopDraft=async(path,body)=>{
+    if (predicate(path,body)) {entered.resolve();await release.promise;}
+    return original(path,body);
+  };
+  return {entered:entered.promise,resume:release.resolve};
+}
+
+it.each(["revoke","logout","erase","pause"])("withholds discovered receiver details after %s",async(action)=>{
+  await (await send()).text();
+  const gate=pauseBroker(()=>true);
+  const pending=draft();
+  await gate.entered;
+  if (action==="revoke") f.tokens.clear();
+  if (action==="logout") expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  if (action==="erase") {
+    f.ledger.db.prepare("UPDATE mobile_history_writers SET expires=0").run();
+    expect((await f.call("/history/erase",cookie,{account:"alice",confirm:"erase-standalone-history",historyGeneration:0})).status).toBe(200);
+  }
+  if (action==="pause") {f.config.disabledMobileSkills=["desktop"];f.save();}
+  gate.resume();
+  const response=await pending;
+  expect(response.ok).toBe(false);
+  expect(await response.text()).not.toContain("Fixture desktop");
+});
+
+it.each(["discovery","readiness","claimed","revoke"])("fences native receiver choice while waiting for %s",async(stage)=>{
+  const email="alice@example.test";
+  await f.call("/code",null,{email});
+  const {token}=await (await f.call("/login",null,{client:"companion",email,otp:"12345678",desktopDrafts:"allow"})).json();
+  const req=(path,body)=>fetch(f.url+path,{method:body?"POST":"GET",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});
+  const {bots:[bot]}=await (await req("/api/bots")).json();
+  const base="/api/threads/"+bot.threadId;
+  const read=async()=>(await (await req(base+"/messages")).json()).messages.at(-1).card;
+  await req("/api/bots/"+bot.id+"/messages",{threadId:bot.threadId,sendId:source,text:prompt});
+  let card=await read();
+  const respond=i=>req(base+"/respond",{requestId:card.requestId,message:card.options[i],behavior:"answer"});
+  if (["readiness","claimed"].includes(stage)) {await respond(0);card=await read();}
+  const gate=pauseBroker((path)=>path.endsWith(stage==="claimed"?"/v1/mobile-drafts":"/targets"));
+  status="received";
+  const pending=respond(0);
+  await gate.entered;
+  if (stage==="revoke") f.tokens.clear();
+  else expect((await respond(1)).status).toBe(stage==="claimed"?409:200);
+  gate.resume();
+  expect((await pending).ok).toBe(stage==="claimed");
+  expect(offers).toBe(stage==="claimed"?1:0);
+  if (stage!=="revoke") expect(await read()).toBeUndefined();
+});
+
+it.each(["targets","offer","status"])("rejects a delayed %s callback after the same thread and turn identifiers are recreated",async(stage)=>{
+  await (await send()).text();
+  const selection=(await (await draft()).json()).desktop.devices[0].selection;
+  if (stage==="status") await draft(selection);
+  const suffix=stage==="offer"?"/v1/mobile-drafts":"/"+stage;
+  const gate=pauseBroker(path=>path.endsWith(suffix));
+  status="received";
+  const pending=draft(selection);
+  await gate.entered;
+  expect((await f.call("/delete",cookie,{thread,account:"alice"})).status).toBe(200);
+  expect(await (await send()).text()).toContain("computerNeeded");
+  gate.resume();
+  expect((await pending).ok).toBe(false);
+  expect((await draft(selection)).ok).toBe(false);
+  const {turns}=await (await f.call("/history",cookie,{thread,account:"alice"})).json();
+  expect(turns[0].draftReceived).toBe(0);
+  expect(offers).toBe(stage==="targets"?0:1);
+});

@@ -217,6 +217,24 @@ it("recovers a verified untracked credential after interrupted reauthorization",
   } finally { db.close(); }
 });
 
+it("uses verified unscoped legacy readback after interrupted rotation recovery", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const key = Buffer.alloc(32, 42);
+    const fingerprint = createHmac("sha256", key).update(JSON.stringify(["refresh", "legacy-token"])).digest("hex");
+    db.exec("CREATE TABLE zalo_oa_rotation_key (id INTEGER PRIMARY KEY, secret BLOB NOT NULL); CREATE TABLE zalo_oa_rotation_recovery (fingerprint TEXT PRIMARY KEY)");
+    db.prepare("INSERT INTO zalo_oa_rotation_key VALUES (1, ?)").run(key);
+    db.prepare("INSERT INTO zalo_oa_rotation_recovery VALUES (?)").run(fingerprint);
+    const ledger = createZaloOaRotationLedger(db);
+    const original = ledger.reserve("123", "456", "old-token")!;
+    const pending = ledger.beginRotationRecovery("123", "456", original, "lost-token")!;
+    expect(ledger.attachVerifiedLegacyReadback("123", "456", pending, "legacy-token")).toBe(true);
+    const fresh = ledger.supersedeRotationRecovery("123", "456", pending, { status: "present", token: "legacy-token" }, "fresh-token")!;
+    expect(fresh).toBeTypeOf("string");
+    expect(ledger.completeRotationRecovery("123", "456", fresh, "fresh-token")).toBe(true);
+  } finally { db.close(); }
+});
+
 it("retires a claimed replacement after recovery through a fresh authorization", () => {
   const db = new DatabaseSync(":memory:");
   try {

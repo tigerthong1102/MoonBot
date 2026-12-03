@@ -181,7 +181,8 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
       if (!valid(appId, accountId, storedToken) || !/^[a-f0-9-]{36}$/.test(expectedNonce)) throw new Error("invalid-input");
       const scope = digest("scope", appId, accountId), fingerprint = digest("refresh", storedToken);
       return transaction(() => {
-        if (!db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE scope=? AND nonce=?").get(scope, expectedNonce) ||
+        if ((!db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE scope=? AND nonce=?").get(scope, expectedNonce) &&
+             !db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent WHERE scope=? AND nonce=?").get(scope, expectedNonce)) ||
             !db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery WHERE fingerprint=? AND scope IS NULL").get(fingerprint)) return false;
         makeReadbackRoom(scope, fingerprint);
         db.prepare("INSERT OR IGNORE INTO zalo_oa_rotation_retired VALUES (?)").run(fingerprint);
@@ -195,7 +196,8 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
       if (!valid(appId, accountId, storedToken) || !/^[a-f0-9-]{36}$/.test(expectedNonce)) throw new Error("invalid-input");
       const scope = digest("scope", appId, accountId), fingerprint = digest("refresh", storedToken);
       return transaction(() => {
-        if (!db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE scope=? AND nonce=? AND expected IS NULL").get(scope, expectedNonce) ||
+        if ((!db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE scope=? AND nonce=? AND expected IS NULL").get(scope, expectedNonce) &&
+             !db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent WHERE scope=? AND nonce=?").get(scope, expectedNonce)) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_attempt WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_replacement WHERE fingerprint=?").get(fingerprint) ||

@@ -34,6 +34,9 @@ it("does not attribute a headed FAQ or Portuguese thanks to the parent question"
   expect(view.examples.some(entry => entry.message === "answer")).toBe(true);
   expect(twinEvidenceHash("/srv/reports.")).not.toBe(twinEvidenceHash("/srv/reports"));
   expect(twinEvidenceHash("^report.")).not.toBe(twinEvidenceHash("^report"));
+  const bundle = sample("bundle", "Q: First?\nA: Yes.\nQ: Second?\nA: No.", 5);
+  const independent = { ...faq, replyToId: "bundle" };
+  expect(twinLearningView([], [], [question, answer, bundle, independent]).incompleteSources).toBeUndefined();
 });
 
 it("pauses explicit corrections before supplemental FAQ pairs", () => {

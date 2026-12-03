@@ -54,6 +54,15 @@ final class MobileFixtureUITests: XCTestCase {
         shown(app.staticTexts["Xin chào"])
         tap(button("Quay lại"))
         tap(button("Cài đặt"))
+        tap(button("AI cho cuộc trò chuyện mới"))
+        for value in ["OpenRouter", "Cổng StartupBot", "Ví tài khoản", "Đã cấu hình", "openai/gpt-4.1-mini"] {
+            shown(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", value)).firstMatch)
+        }
+        let refresh = button("Cập nhật thông tin")
+        if !refresh.exists { app.swipeUp() }
+        tap(refresh)
+        shown(app.staticTexts["Mặc định của cổng"])
+        tap(app.navigationBars.buttons.element(boundBy: 0))
         tap(button("Hôm nay và lời nhắc"))
         tap(button("Thêm lời nhắc hằng ngày"))
         let title = app.textFields["Tên lời nhắc"]

@@ -831,6 +831,18 @@ public struct CompanionClient: Sendable {
         return result
     }
 
+    public func mobileProviderCatalog() async throws -> MobileProviderCatalog {
+        guard token?.hasPrefix("sb_mobile_") == true, let base = connection.baseURL, base.scheme == "https" else {
+            throw APIError.badURL
+        }
+        let origin = base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        var request = try makeRequest("GET", "/api/mobile-providers")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, response) = try await perform(request, maximumBytes: 128 * 1024)
+        try Self.check(response, data)
+        return try MobileProviderCatalog(data: data, origin: origin, connectionID: connection.id)
+    }
+
     public func mobileHistoryScope() async throws -> MobileHistoryScope {
         try await send(makeRequest("GET", "/api/mobile-history"), as: MobileHistoryScope.self)
     }

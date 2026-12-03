@@ -10,7 +10,7 @@ import type { Message } from "./store.ts";
 export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true; evidenceHash?: string; incompleteEvidence?: true; multipleQuestions?: true; sourceEligible?: boolean };
 
 const answerHash = (answer: string) => {
-  let normalized = answer.normalize("NFC").replace(/\r\n?|[\u2028\u2029]/gu, "\n").trim().replace(/^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，][^\S\n]*/iu, "");
+  let normalized = answer.normalize("NFC").replace(/\r\n?|[\u2028\u2029]/gu, "\n").trim().replace(/^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，—–-][^\S\n]*/iu, "");
   if (normalized.endsWith(".")) {
     const prefix = normalized.slice(0, -1);
     const final = Array.from(prefix.slice(-8)).slice(-2);
@@ -22,10 +22,10 @@ const answerHash = (answer: string) => {
 };
 const normalizeLearningText = (text: string) => text.normalize("NFC").replace(/\r\n?|[\u2028\u2029]/gu, "\n");
 const withoutQuestionLabel = (text: string) => text.replace(/^(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：][^\S\r\n\u2028\u2029]*/iu, "").trim();
-const withoutAnswerLabel = (text: string) => text.replace(/^(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：][^\S\r\n\u2028\u2029]*|^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，][^\S\r\n\u2028\u2029]*/iu, "").trim();
+const withoutAnswerLabel = (text: string) => text.replace(/^(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：][^\S\r\n\u2028\u2029]*|^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，—–-][^\S\r\n\u2028\u2029]*/iu, "").trim();
 const hasQuestionLabel = (text: string) => /^(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
 const hasAnswerLabel = (text: string) => /^(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
-const hasCorrectionLabel = (text: string) => /^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，]/iu.test(text);
+const hasCorrectionLabel = (text: string) => /^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，—–-]/iu.test(text);
 export function hasTwinAnswerMarker(value: string, afterFirst = false): boolean {
   return normalizeLearningText(value).split("\n").some((line, index) => (!afterFirst || index > 0) && (hasAnswerLabel(line.trimStart()) || hasCorrectionLabel(line.trimStart())));
 }
@@ -93,8 +93,9 @@ export const hasWrappedTwinQuestion = (text: string) => /(?:^|\n)[^\S\n]*(?:Q|Qu
 export function hasUnlabeledTwinPair(value: string): boolean {
   const lines = normalizeLearningText(value).split("\n");
   if (lines.some(line => {
-    const tail = line.split(/[?？]/u).slice(1).join("?").trim();
-    return Boolean(tail && !isTwinAcknowledgment(tail) && (!/[?？]\s*$/u.test(line) || /[?？]\s+[^?？]*[.!。！]\s+\S/u.test(line) || /[?？]\s+[^?？]+[,，]\s*(?:correct|right|ok|okay|agreed|đúng không|được không)\s*[?？]$/iu.test(line)));
+    const questionText = line.replace(/https?:\/\/[^\s]+/giu, "");
+    const tail = questionText.split(/[?？]/u).slice(1).join("?").trim();
+    return Boolean(tail && !isTwinAcknowledgment(tail) && (!/[?？]\s*$/u.test(questionText) || /[?？]\s+[^?？]*[.!。！]\s+\S/u.test(questionText) || /[?？]\s+[^?？]+[,，]\s*(?:correct|right|ok|okay|agreed|đúng không|được không)\s*[?？]$/iu.test(questionText)));
   })) return true;
   for (let index = 0; index < lines.length - 1; index++) {
     const line = lines[index]!.trim();
@@ -309,7 +310,7 @@ export function twinLearningView(
     const correctionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;
     const mayCorrectQuestion = hasTwinQuestionAncestor(correctionParent, id => byMessage.get(row.thread + ":" + id), questionAncestors);
     if (mayCorrectQuestion && hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text)) return true;
-    if (mayCorrectQuestion && (hasCorrectionLabel(row.text) || hasAnswerLabel(row.text)) && correctionParent?.replyToId) {
+    if (mayCorrectQuestion && (hasCorrectionLabel(row.text) || hasAnswerLabel(row.text)) && correctionParent?.replyToId && !isIndependentTwinQuestion(correctionParent.text)) {
       const previous = byMessage.get(row.thread + ":" + correctionParent.replyToId);
       const pair = previous && longInline(previous.text);
       const unanswered = previous && (pair ? !pair.answer.trim() : !/[\r\n]/u.test(previous.text) && !hasAnswerLabel(previous.text) && !hasCorrectionLabel(previous.text) && (hasQuestionLabel(previous.text) || /[?？]$/u.test(previous.text)));

@@ -258,6 +258,29 @@ it("keeps an unrelated question followed by an acknowledgment", () => {
   expect(view.examples.some(entry => entry.message === "original")).toBe(true);
 });
 
+it("does not treat a URL query string as an answer", () => {
+  const original = sample("original", "Q: When is payment due?\nA: Friday.", 1);
+  const link = sample("link", "See https://example.com/search?q=invoice", 2);
+  expect(twinLearningView([], [], [original, link]).incompleteSources).toBeUndefined();
+});
+
+it("detects dash-separated corrections to an inline answer", () => {
+  const original = sample("original", "Q: When is payment due?\nA: Friday.", 1);
+  const correction = { ...sample("correction", "Correction — Monday.", 2), replyToId: "original" };
+  const view = twinLearningView([], [], [original, correction], { thread: "private", message: "original" });
+  expect(view.examples).toEqual([]);
+  expect(view.conflictingQuestions ?? view.incompleteSources).toBeDefined();
+});
+
+it("keeps an independently answered follow-up question", () => {
+  const original = sample("original", "Q: When is payment due?\nA: Friday.", 1);
+  const question = { ...sample("question", "When does shipping start?", 2), replyToId: "original" };
+  const answer = { ...sample("answer", "A: Monday morning.", 3), replyToId: "question" };
+  const view = twinLearningView([], [], [original, question, answer]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(entry => entry.question === "When does shipping start?")).toBe(true);
+});
+
 it.each(["Correction: The invoice is payable Monday afternoon.", "Answer: Monday afternoon."])("withholds an inline answer after an explicit reply to an intermediate follow-up: %s", text => {
   const original = sample("original", "Q: When is payment due?\nA: Friday.\nThe bank closes early.", 1);
   const followup = { ...sample("followup", "The invoice is payable Friday afternoon.", 2), replyToId: "original" };

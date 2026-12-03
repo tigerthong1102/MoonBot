@@ -87,7 +87,11 @@ it("uses native opt-in and a per-turn confirmation without calling the broker on
   expect((await respond(granted,1)).status).toBe(200);
   expect(selectCalls).toBe(0);expect(offers).toBe(0);
   input.sendId=randomUUID();
-  await req(granted,"/api/bots/"+bot.id+"/messages",input);
+  input.model=f.config.model;
+  const replay=async (model=input.model)=>req(granted,"/api/bots/"+bot.id+"/messages",{...input,model});
+  expect((await replay()).status).toBe(200);
+  expect((await replay()).status).toBe(200);
+  expect((await replay("another/model")).status).toBe(409);
   card=await getCard(granted);
   await respond(granted,0);
   expect(selectCalls).toBe(1);expect(offers).toBe(0);
@@ -97,6 +101,10 @@ it("uses native opt-in and a per-turn confirmation without calling the broker on
   expect((await respond(granted,0)).status).toBe(200);
   expect(offers).toBe(1);
   expect((await (await req(granted,messages)).json()).messages.at(-1).text).toContain("Draft opened");
+  expect((await replay()).status).toBe(200);
+  expect((await replay("another/model")).status).toBe(409);
+  expect(offers).toBe(1);
+  expect(f.generations).toEqual([]);
 });
 
 function pauseBroker(predicate) {

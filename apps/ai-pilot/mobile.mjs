@@ -372,6 +372,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           const saved = db.prepare("SELECT thread,prompt,answer,state FROM mobile_turns WHERE owner=? AND id=?").get(owner,body.id);
           if (saved) {
             if (saved.thread !== thread || saved.prompt !== body.prompt || saved.state !== "computer_needed") throw new Fault(409, "request_exists");
+            if (body.model !== undefined && models.turn.get(owner,body.id)?.model !== body.model) throw new Fault(409,"request_conflict");
             return saved.answer;
           }
           const now = Date.now();
@@ -386,6 +387,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           }
           if (db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND thread=?").get(owner,thread).n >= 80) throw new Fault(409,"thread_full");
           db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'computer_needed',?)").run(owner,thread,body.id,body.prompt,notice,now);
+          if (body.model !== undefined) {
+            const policy = models.resolve(config,body.model);
+            models.record.run(owner,body.id,policy.model,models.signature(policy));
+          }
           db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(now,owner,thread);
           if (companion && settings.mobileDesktopHandoff && native.allowsDrafts(session.hash)) {
             native.offerTransfer(session,body,mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages);

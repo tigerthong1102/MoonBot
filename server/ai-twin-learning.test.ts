@@ -472,6 +472,13 @@ it.each(["Correction: Monday.", "A: Monday."])("withholds inline questions with 
   expect(twinLearningView([], [], [question, heading]).incompleteSources).toContain("private");
 });
 
+it("does not mistake comma-separated answer text for an answer label", () => {
+  const row = sample("options", "Q: Which options are supported?\nA: A, B and C.", 1);
+  const view = twinLearningView([], [], [row]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples).toContainEqual(expect.objectContaining({ question: "Which options are supported?", text: "A, B and C." }));
+});
+
 it("pauses multiline linked questions before accepting contradictory answers", () => {
   const old = sample("old", "Q: When is the invoice due?\nA: Friday.", 1, "one");
   const question = sample("question", "When is the\ninvoice due?", 2, "two");

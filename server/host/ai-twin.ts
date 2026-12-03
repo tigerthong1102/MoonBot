@@ -1,7 +1,7 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { hasMultipleTwinAnswers, hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { hasMultipleTwinAnswers, hasTwinAnswerMarker, hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { holdsCredential } from "../../shared/redact.ts";
@@ -84,7 +84,7 @@ export function createAiTwinHost(deps: {
         if (line.text.length > 2_000 || containsProtected(line.text)) rows.push({ ...row, incompleteEvidence: true });
         else {
           const supplemental = twinSupplementalEvidence(row, line.text);
-          if (referenced.has(line.id) || (twinHasQuestionMarker(line.text) && /(?:^|[\r\n])[^\S\r\n]*(?:A|Answer|Đáp|Trả lời)[^\S\r\n]*[:：]/iu.test(line.text.normalize("NFC"))) || (line.replyToId && /[\r\n][^\S\r\n]*(?:A|Answer|Đáp|Trả lời|Correction|Actually|Đính chính|Sửa lại)[^\S\r\n]*[:：,，]/iu.test(line.text.normalize("NFC")))) rows.push({ ...row, incompleteEvidence: true });
+          if (referenced.has(line.id) || (twinHasQuestionMarker(line.text) && hasTwinAnswerMarker(line.text)) || (line.replyToId && hasTwinAnswerMarker(line.text, true))) rows.push({ ...row, incompleteEvidence: true });
           else if (supplemental.length || twinHasMultipleQuestions(line.text)) rows.push({ ...row, ...(twinHasMultipleQuestions(line.text) ? { multipleQuestions: true as const } : {}) });
           rows.push(...supplemental);
         }
@@ -155,7 +155,7 @@ export function createAiTwinHost(deps: {
     const view = twinLearningView(conversations, rooms, rows, target);
     const proofSources = target ? [] : [...new Set(view.examples.map(example => example.thread))];
     const index = twinSourceIndex(twinSourceRows(learnedRows(auth, proofSources, false, true, true)));
-    return { ...view, style: learnedStyle(auth, sources), examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
+    return { ...view, style: target ? undefined : learnedStyle(auth, sources), examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
   }
 
   function roomAnswer(auth: RequestAuth, group: GroupRecord, threadId: string, text: string) {

@@ -26,6 +26,9 @@ const withoutAnswerLabel = (text: string) => text.replace(/^(?:A|Answer|Đáp|Tr
 const hasQuestionLabel = (text: string) => /^(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
 const hasAnswerLabel = (text: string) => /^(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
 const hasCorrectionLabel = (text: string) => /^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，]/iu.test(text);
+export function hasTwinAnswerMarker(value: string, afterFirst = false): boolean {
+  return normalizeLearningText(value).split("\n").some((line, index) => (!afterFirst || index > 0) && (hasAnswerLabel(line.trimStart()) || hasCorrectionLabel(line.trimStart())));
+}
 export const isTwinAcknowledgment = (text: string) => /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help|the update))?|noted|got it|cảm ơn(?: bạn)?|đã rõ|obrigad[oa])[!.\s]*$/iu.test(text.normalize("NFC").trim());
 export function isIndependentTwinQuestion(value: string): boolean {
   const text = normalizeLearningText(value).trim();
@@ -133,7 +136,7 @@ export function twinSupplementalEvidence(row: TwinLearningRow, original: string)
     const pair = longInline(original.slice(start, boundaries[index + 1]));
     const question = pair && twinLearningSample(pair.question, true);
     if (!pair) return [];
-    if (/\n[^\S\n]*(?:A|Answer|Đáp|Trả lời|Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，]/iu.test(pair.answer)) return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts, text: "\u0000", evidenceOnly: true as const, incompleteEvidence: true as const }];
+    if (hasTwinAnswerMarker(pair.answer, true)) return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts, text: "\u0000", evidenceOnly: true as const, incompleteEvidence: true as const }];
     if (!question) return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts, text: "\u0000", evidenceOnly: true as const, incompleteEvidence: true as const }];
     return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts,
       text: `Q: ${question}\nA:${pair.answer.trim() ? " \u0000" : ""}`, evidenceOnly: true as const, ...(pair.answer.trim() ? { evidenceHash: answerHash(pair.answer) } : {}) }];
@@ -197,8 +200,8 @@ export function twinLearningView(
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
     if (hasWrappedTwinQuestion(row.text)) return true;
-    if (/(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời|Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，]/iu.test(longInline(row.text)?.answer ?? "")) return true;
-    if (row.replyToId && !longInline(row.text) && !/^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text) && /\n[^\S\n]*(?:A|Answer|Đáp|Trả lời|Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，]/iu.test(row.text)) return true;
+    if (hasTwinAnswerMarker(longInline(row.text)?.answer ?? "")) return true;
+    if (row.replyToId && !longInline(row.text) && !/^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text) && hasTwinAnswerMarker(row.text, true)) return true;
     if (hasQuestionLabel(row.text) && row.text.includes("\n") && !longInline(row.text) && !/^(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：][^\n]*\n(?:[^\S\n]*\n)*[^\S\n]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]/iu.test(row.text) && /(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]/iu.test(row.text)) return true;
     const key = row.thread + ":" + row.message;
     const questionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;
@@ -207,7 +210,7 @@ export function twinLearningView(
     if (supplementalByParent.has(row.thread + ":" + row.message) && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text))) return true;
     if (supplementalByParent.has(row.thread + ":" + row.message) && /^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text)) {
       const firstQuestion = row.text.search(/\n[^\S\n]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]/iu);
-      return row.replyToId ? /(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời|Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，]/iu.test(row.text.slice(0, firstQuestion)) : false;
+      return row.replyToId ? hasTwinAnswerMarker(row.text.slice(0, firstQuestion)) : false;
     }
     if (row.replyToId && supplementalByParent.has(row.thread + ":" + row.message) && !longInline(row.text)) return true;
     if (row.replyToId && twinHasQuestionMarker(row.text) && !hasQuestionLabel(row.text) && !/^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text)) return true;

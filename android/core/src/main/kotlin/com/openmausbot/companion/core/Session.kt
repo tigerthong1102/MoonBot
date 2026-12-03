@@ -453,14 +453,21 @@ class Session(
         }
     }
 
-    private class MobileSession(val connection: Connection, val bearer: String)
+    private class MobileSession(val connection: Connection, val bearer: String?)
 
     private fun capturedMobileSession(id: String): MobileSession? {
         val active = _connection.value ?: return null
         val bearer = token ?: return null
-        return if (active.id == id && active.isMobileAccount && bearer.startsWith("sb_mobile_")) {
-            MobileSession(active, bearer)
-        } else null
+        return if (active.id == id && active.isMobileAccount) MobileSession(active, bearer) else null
+    }
+
+    private suspend fun mobileSessionLocked(saved: Connection): MobileSession? {
+        if (!saved.isMobileAccount) return null
+        return capturedMobileSession(saved.id) ?: when (val stored = tokenStore.read(saved.id)) {
+            is TokenStore.ReadResult.Found -> MobileSession(saved, stored.token)
+            TokenStore.ReadResult.Missing -> MobileSession(saved, null)
+            is TokenStore.ReadResult.Unavailable -> throw java.io.IOException(stored.message)
+        }
     }
 
     fun forgetConnection(id: String) {
@@ -470,66 +477,80 @@ class Session(
 
     private suspend fun removeConnection(id: String?, captured: MobileSession?, signOut: Boolean = false) {
         awaitRestored()
-        val (mobile, logoutClient) = gate.withLock {
-            if (id == null) {
-                if (registry.activeConnectionId == null) {
-                    emptyInviteQueue()
-                    _pairingRequested.value = false
+        try {
+            val target = gate.withLock {
+                if (id == null) {
+                    if (registry.activeConnectionId == null) {
+                        emptyInviteQueue()
+                        _pairingRequested.value = false
+                    }
+                    return
                 }
-                return
+                val saved = registry.connection(id) ?: return
+                captured ?: mobileSessionLocked(saved)
             }
-            val saved = registry.connection(id) ?: return
-            val wasActive = registry.activeConnectionId == id
-            val mobile = saved.isMobileAccount
-            val savedToken = if (mobile) {
-                token.takeIf { wasActive } ?: (tokenStore.read(id) as? TokenStore.ReadResult.Found)?.token
-            } else null
-            if (captured != null && savedToken != captured.bearer) {
-                return@withLock true to clientFactory(captured.connection, captured.bearer)
-            }
-            val revoke = savedToken?.takeIf { it.startsWith("sb_mobile_") }?.let { clientFactory(saved, it) }
-            val updated = registry.remove(id)
-            try {
-                tokenStore.remove(id)
-                connectionStore.saveRegistry(updated)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                _logoutNotice.value = LogoutNotice.LOCAL_REMOVAL_FAILED
-                return
-            }
-            if (wasActive) {
-                stopActiveRuntimeLocked()
-                if (signOut) {
-                    attachmentSendIds.clear()
-                    emptyInviteQueue()
+            val confirmed = target == null || revokeMobileSession(target)
+            gate.withLock {
+                val saved = id?.let(registry::connection) ?: return
+                if (saved.isMobileAccount != (target != null) ||
+                    (target != null && mobileSessionLocked(saved)?.bearer != target.bearer)
+                ) {
+                    if (!confirmed) _logoutNotice.value = LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED
+                    return
+                }
+                val wasActive = registry.activeConnectionId == saved.id
+                val updated = registry.remove(saved.id)
+                tokenStore.remove(saved.id)
+                try {
+                    connectionStore.saveRegistry(updated)
+                } catch (error: Exception) {
+                    // The registry still owns this credential if its write failed.
+                    target?.bearer?.let { tokenStore.save(saved.id, it) }
+                    throw error
+                }
+                registry = updated
+                _connections.value = updated.connections
+                if (wasActive) {
+                    stopActiveRuntimeLocked()
+                    if (signOut) {
+                        attachmentSendIds.clear()
+                        emptyInviteQueue()
+                    }
+                    _connection.value = null
+                    _status.value = Status.Unpaired
+                    _restoreState.value = RestoreState.Unpaired
+                    restoreSelectedConnectionLocked()
+                }
+                if (!confirmed) _logoutNotice.value = LogoutNotice.REMOTE_UNCONFIRMED
+                if (updated.connections.isEmpty()) {
+                    try {
+                        onboardingStore.setNotificationOnboardingPending(false)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        _actionError.value = storeFailureMessage(error)
+                    }
                 }
             }
-            registry = updated
-            _connections.value = registry.connections
-            if (registry.connections.isEmpty()) onboardingStore.setNotificationOnboardingPending(false)
-            if (wasActive) {
-                _connection.value = null
-                _status.value = Status.Unpaired
-                _restoreState.value = RestoreState.Unpaired
-                restoreSelectedConnectionLocked()
-            }
-            mobile to revoke
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            _logoutNotice.value = LogoutNotice.LOCAL_REMOVAL_FAILED
         }
         connect()
-        if (mobile) {
-            val confirmed = try {
-                logoutClient != null && withTimeoutOrNull(8_000) { logoutClient.logoutMobileSession(); true } == true
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                false
-            }
-            if (!confirmed) {
-                _logoutNotice.value = if (_connections.value.any { it.id == id }) {
-                    LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED
-                } else LogoutNotice.REMOTE_UNCONFIRMED
-            }
+    }
+
+    private suspend fun revokeMobileSession(target: MobileSession): Boolean {
+        val bearer = target.bearer?.takeIf { it.startsWith("sb_mobile_") } ?: return false
+        return try {
+            withTimeoutOrNull(8_000) {
+                clientFactory(target.connection, bearer).logoutMobileSession()
+                true
+            } == true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            false
         }
     }
 

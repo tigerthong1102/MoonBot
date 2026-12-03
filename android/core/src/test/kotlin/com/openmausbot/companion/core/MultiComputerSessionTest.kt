@@ -369,7 +369,7 @@ class MultiComputerSessionTest {
     }
 
     @Test
-    fun mobileLogoutRemovesOnlyTheChosenAccountWhileTheServerReplyIsPending() = runTest {
+    fun mobileLogoutKeepsTheChosenBearerWhileTheServerReplyIsPending() = runTest {
         val environment = "startupbot-mobile:https://mobile.example.invalid"
         val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
             id = "first", serverEnvironmentId = environment,
@@ -410,13 +410,19 @@ class MultiComputerSessionTest {
             val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
             while (!entered.await(10, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline) runCurrent()
             assertEquals(0L, entered.count)
-            assertNull(tokens.tokens[mobile.id])
+            assertEquals(firstToken, tokens.tokens[mobile.id])
             session.switchComputer(second.id)
             runCurrent()
             assertEquals(second.id, session.connection.value?.id)
             assertEquals(secondToken, tokens.tokens[second.id])
             assertEquals("desktop", tokens.tokens[pro.id])
         } finally { release.countDown() }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (tokens.tokens[mobile.id] != null && System.nanoTime() < deadline) {
+            runCurrent()
+            Thread.sleep(10)
+        }
+        assertNull(tokens.tokens[mobile.id])
         assertEquals(listOf("Bearer $firstToken"), accepted)
         assertNull(session.logoutNotice.value)
     }
@@ -531,6 +537,82 @@ class MultiComputerSessionTest {
         assertNull(session.connection.value)
         assertNull(saved.tokens[mobile.id])
         assertEquals(Session.LogoutNotice.REMOTE_UNCONFIRMED, session.logoutNotice.value)
+    }
+
+    @Test
+    fun registryFailureAfterTokenRemovalRetainsInactiveBearerEvenIfLogoutReplyWasLost() = runTest {
+        val environment = "startupbot-mobile:https://mobile.example.invalid"
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "inactive", serverEnvironmentId = environment,
+        )
+        val tokens = Tokens(mapOf(air.id to "desktop", mobile.id to "sb_mobile_old"))
+        val persistentRegistry = RegistryStore(ConnectionRegistry(listOf(air, mobile), air.id))
+        var failSave = true
+        val store = object : ConnectionStore by persistentRegistry {
+            override suspend fun saveRegistry(registry: ConnectionRegistry) {
+                if (failSave) {
+                    assertNull(tokens.tokens[mobile.id])
+                    throw java.io.IOException("fixture registry unavailable")
+                }
+                persistentRegistry.saveRegistry(registry)
+            }
+        }
+        val authorizations = mutableListOf<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val body = if (request.url.encodedPath == "/api/auth/logout") {
+                authorizations.add(requireNotNull(request.header("Authorization")))
+                if (authorizations.size == 1) throw java.io.IOException("fixture lost response")
+                """{"ok":true}"""
+            } else """{"environmentId":"$environment","label":"Fixture"}"""
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(body.toResponseBody()).build()
+        }.build()
+        val session = Session(backgroundScope, store, tokens, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.forgetConnection(mobile.id)
+        awaitLogoutNotice(session)
+        assertEquals(Session.LogoutNotice.LOCAL_REMOVAL_FAILED, session.logoutNotice.value)
+        assertEquals("sb_mobile_old", tokens.tokens[mobile.id])
+        assertTrue(persistentRegistry.registry.connections.any { it.id == mobile.id })
+        failSave = false
+        session.dismissLogoutNotice()
+        session.forgetConnection(mobile.id)
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (tokens.tokens[mobile.id] != null && System.nanoTime() < deadline) {
+            runCurrent()
+            Thread.sleep(10)
+        }
+        assertEquals(listOf("Bearer sb_mobile_old", "Bearer sb_mobile_old"), authorizations)
+        assertNull(tokens.tokens[mobile.id])
+        assertNull(session.logoutNotice.value)
+        assertEquals(air.id, session.connection.value?.id)
+    }
+
+    @Test
+    fun failureToClearOnboardingMarkerDoesNotKeepTheRemovedSessionActive() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "last", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val tokens = Tokens(mapOf(mobile.id to "sb_mobile_last"))
+        val markers = object : OnboardingStore by InMemoryOnboardingStore() {
+            override suspend fun setNotificationOnboardingPending(pending: Boolean) {
+                throw java.io.IOException("fixture onboarding marker unavailable")
+            }
+        }
+        val store = RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id))
+        val session = Session(backgroundScope, store, tokens, markers, { "Pixel" },
+            httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.signOutAndAwait()
+        assertNull(session.connection.value)
+        assertNull(tokens.tokens[mobile.id])
+        assertTrue(store.registry.connections.isEmpty())
+        assertEquals(Session.Status.Unpaired, session.status.value)
+        assertEquals(Session.LogoutNotice.REMOTE_UNCONFIRMED, session.logoutNotice.value)
+        assertEquals("fixture onboarding marker unavailable", session.actionError)
     }
 
     private val sampleBot = Bot(

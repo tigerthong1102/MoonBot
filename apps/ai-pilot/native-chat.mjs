@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { nativeLive } from "./native-live.mjs";
-import { nativeHistory } from "./native-history.mjs";
+import { choiceRequestId, nativeHistory } from "./native-history.mjs";
 import { Fault } from "./ledger.mjs";
 
 export function nativePath(path) {
@@ -180,9 +180,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
       return;
     }
     if (kind === "threads" && post && action === "respond" && !taskId) {
-      const pending = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND thread=? AND id=? AND expires>?")
-        .get(session.hash,id,body.requestId,Date.now());
-      if (!pending || body.behavior !== "answer") throw new Fault(409,"desktopUnconfirmed");
+      const pending = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND expires>?")
+        .get(session.hash,owner,id,Date.now());
+      if (!pending || body.requestId !== choiceRequestId(pending) || body.behavior !== "answer") throw new Fault(409,"desktopUnconfirmed");
       const target = JSON.parse(pending.devices).find(d => d.label === body.message)?.id;
       if (!target) throw new Fault(400,"invalid_target");
       if (target === "cancel-wallet") {
@@ -197,11 +197,10 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
         return {account:owner,thread:id,id:pending.id,save:true,provider:"managed",
           prompt:session.open("native-choice:"+pending.id,pending.prompt),
           consumeWalletChoice() {
-            // Each choice has freshly sealed prompt bytes, even when the same text and ID are offered again.
             const consumed = db.prepare(`DELETE FROM mobile_native_choices
-              WHERE session=? AND owner=? AND thread=? AND id=? AND prompt=? AND devices=? AND expires=? AND expires>?
+              WHERE session=? AND owner=? AND thread=? AND id=? AND prompt=? AND devices=? AND title=? AND expires=? AND expires>?
               AND EXISTS (SELECT 1 FROM mobile_byok_threads WHERE owner=? AND thread=? AND keyHash=?)`)
-              .run(session.hash,owner,id,pending.id,pending.prompt,pending.devices,pending.expires,Date.now(),owner,id,pin.keyHash);
+              .run(session.hash,owner,id,pending.id,pending.prompt,pending.devices,pending.title,pending.expires,Date.now(),owner,id,pin.keyHash);
             if (!consumed.changes) throw new Fault(409,"provider_conflict");
           }};
       }
@@ -298,5 +297,5 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
     });
     changed(owner);
   }
-  return { environment, route, changed, startTurn, allowsDrafts, choose, received, offerWallet };
+  return { environment, route, changed, startTurn, allowsDrafts, choose, received, offerWallet, clearChoice };
 }

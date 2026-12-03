@@ -1,4 +1,11 @@
+import { createHash } from "node:crypto";
 import { Fault } from "./ledger.mjs";
+
+export function choiceRequestId(choice) {
+  // The sealed prompt has fresh randomness on every offer, including repeats of the same send ID and text.
+  const scope = JSON.stringify([choice.session,choice.owner,choice.thread,choice.id,choice.devices,choice.title,choice.expires]);
+  return "offer-" + createHash("sha256").update(scope).update(choice.prompt).digest("hex");
+}
 
 export function nativeHistory(db) {
   const latestTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? ORDER BY created DESC,id DESC LIMIT 1");
@@ -7,8 +14,9 @@ export function nativeHistory(db) {
     ORDER BY created DESC,id DESC LIMIT ?`);
   function threadPage(owner, thread, session, limit, before, around) {
     const latest = latestTurn.get(owner,thread);
-    const choice = db.prepare("SELECT id,devices,title,expires FROM mobile_native_choices WHERE session=? AND thread=? AND expires>?").get(session.hash,thread,Date.now());
-    const choiceId = choice && choice.id+"-choice";
+    const choice = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND expires>?").get(session.hash,owner,thread,Date.now());
+    const requestId = choice && choiceRequestId(choice);
+    const choiceId = choice && requestId+"-choice";
     const activeLeafId = choiceId ?? (latest?.answered ? latest.id+"-answer" : latest?.id);
     let cursor = latest;
     const anchor = before || around;
@@ -29,7 +37,7 @@ export function nativeHistory(db) {
       }
     }
     if (choice && (!anchor || anchor === choiceId)) messages.push({ id:choiceId, parentId, role:"bot",kind:"options",at:choice.expires-120000,
-      card:{title:choice.title,subtitle:"",requestId:choice.id,options:JSON.parse(choice.devices).map(d => d.label)} });
+      card:{title:choice.title,subtitle:"",requestId,options:JSON.parse(choice.devices).map(d => d.label)} });
     const position = anchor ? messages.findIndex(message => message.id === anchor) : messages.length;
     if (position < 0) throw new Fault(404, "message_not_found");
     const end = around && !before ? position + 1 : position;

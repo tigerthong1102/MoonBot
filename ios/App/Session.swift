@@ -595,6 +595,17 @@ final class Session: ObservableObject {
         }
     }
 
+    func mobileAccountRequest<T>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
+        guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
+        let generation = runtimeGeneration
+        let revision = clientRevision
+        let result = try await operation(client)
+        try requireCurrent(client, generation: generation)
+        try Task.checkCancellation()
+        guard revision == clientRevision else { throw CancellationError() }
+        return result
+    }
+
     func accountUsage(connectionID: String, revision: UUID) async throws -> CompanionClient.AccountUsage {
         guard isMobileAccount, connection?.id == connectionID, revision == clientRevision, let client else {
             throw CancellationError()

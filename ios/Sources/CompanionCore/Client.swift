@@ -684,6 +684,51 @@ public struct CompanionClient: Sendable {
         public let reminders: [Receipt]
     }
 
+    public struct AiSchedule: Decodable, Identifiable, Sendable {
+        public let id, prompt, time, timeZone, model: String
+        public let remaining, active, version: Int
+        public let expires, cap: Int64
+    }
+    public struct AiRun: Decodable, Sendable { public let routine, status: String; public let due: Int64; public let output: String? }
+    public struct AiScheduleList: Decodable, Sendable { public let schedules: [AiSchedule]; public let runs: [AiRun] }
+    public struct AiQuote: Decodable, Sendable {
+        public let model, quoteId: String
+        public let perRunMicros, totalMicros, nextAt, expires: Int64
+    }
+    public struct AiReceipt: Decodable, Sendable {
+        public struct Entry: Decodable, Sendable { public let id, model: String; public let cap, expires: Int64; public let active: Int }
+        public let schedule: Entry?
+    }
+    public struct AiInstruction: Sendable {
+        public let prompt, time, timeZone: String
+        public let runs: Int
+        public init(prompt: String, time: String, timeZone: String, runs: Int) {
+            self.prompt=prompt; self.time=time; self.timeZone=timeZone; self.runs=runs
+        }
+    }
+    private func aiScheduleRequest<T: Decodable>(_ op: String, _ account: String, _ input: AiInstruction? = nil,
+                                                 _ fields: [String: Any] = [:], as type: T.Type) async throws -> T {
+        var body = fields
+        body["account"] = account
+        if let input { body["prompt"]=input.prompt; body["time"]=input.time; body["timeZone"]=input.timeZone; body["runs"]=input.runs }
+        return try await send(makeRequest("POST","/api/ai-routines/"+op,body:body),as:type)
+    }
+    public func aiSchedules(_ account: String) async throws -> AiScheduleList { try await aiScheduleRequest("list",account,as:AiScheduleList.self) }
+    public func aiReceipt(_ account: String, id: String) async throws -> AiReceipt {
+        try await aiScheduleRequest("receipt",account,nil,["id":id],as:AiReceipt.self)
+    }
+    public func aiQuote(_ account: String, input: AiInstruction) async throws -> AiQuote {
+        try await aiScheduleRequest("quote",account,input,as:AiQuote.self)
+    }
+    public func enableAiSchedule(_ account: String,input: AiInstruction,id: String,quote: AiQuote) async throws -> AiScheduleList {
+        try await aiScheduleRequest("enable",account,input,["id":id,"consent":"schedule-managed-ai","model":quote.model,
+          "perRunMicros":quote.perRunMicros,"totalMicros":quote.totalMicros,"nextAt":quote.nextAt,"expires":quote.expires,
+          "quoteId":quote.quoteId],as:AiScheduleList.self)
+    }
+    public func revokeAiSchedule(_ account: String,row: AiSchedule) async throws -> AiScheduleList {
+        try await aiScheduleRequest("revoke",account,nil,["id":row.id,"version":row.version],as:AiScheduleList.self)
+    }
+
     public struct ReminderList: Decodable, Sendable {
         public struct Schedule: Decodable, Sendable { public let id, title, time, timeZone: String; public let nextAt: Int64 }
         public let account: String?

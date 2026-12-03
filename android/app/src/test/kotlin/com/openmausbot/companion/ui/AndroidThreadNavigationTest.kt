@@ -264,6 +264,36 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun `managed schedule displays the exact quote and sends consent only on confirmation`() {
+        val empty = """{"schedules":[],"runs":[]}"""
+        answerAction = { request ->
+            when(request.path) {
+                "/api/ai-routines/quote" -> json("""{"model":"fixture-model","quoteId":"grant-quote","perRunMicros":12500,"totalMicros":12500,"nextAt":20000,"expires":90000}""")
+                "/api/ai-routines/receipt" -> json("""{"schedule":null}""")
+                else -> json(empty)
+            }
+        }
+        mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Instruction for the AI").performTextInput("fixture prompt")
+        compose.onNodeWithText("Review schedule and cost").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Maximum total: USD 0.0125").assertExists()
+        compose.onNodeWithText("Authorization expires:",substring=true).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
+        compose.onNodeWithText("Review schedule and cost").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Authorize schedule").performClick()
+        compose.waitUntil(10000) { requests.any {it.path=="/api/ai-routines/enable"} }
+        val saved=org.json.JSONObject(requests.single {it.path=="/api/ai-routines/enable"}.body.readUtf8())
+        assertEquals("alice",saved.getString("account"))
+        assertEquals("schedule-managed-ai",saved.getString("consent"))
+        assertEquals("grant-quote",saved.getString("quoteId"))
+        assertEquals(90000,saved.getInt("expires"))
+    }
+
     @Config(qualifiers = "w390dp-h844dp")
     fun `native Today shows completed chats and defers deletion for Undo and uses the displayed revision`() {
         answerAction = { json("""{"account":"alice","revision":8,"reminders":[]}""") }

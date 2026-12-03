@@ -60,6 +60,9 @@ struct SettingsView: View {
                     NavigationLink { AccountUsageView(connectionID: id) } label: {
                         Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
                     }
+                    NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
+                        Label("Scheduled AI",systemImage:"clock")
+                    }
                     NavigationLink { NativeTodayView(connectionID: id) } label: {
                         Label("Today and reminders", systemImage: "calendar")
                     }

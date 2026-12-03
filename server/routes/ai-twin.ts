@@ -64,7 +64,7 @@ export function createAiTwinRoutes(deps: {
   phone: (auth: RequestAuth) => boolean;
   canEnablePhone: boolean;
   desktop?: boolean;
-  learning: (auth: RequestAuth, sources: readonly string[]) => AiTwinLearningView;
+  learning: (auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string }) => AiTwinLearningView;
   learnedStyle: (auth: RequestAuth, sources: readonly string[]) => AiTwinLearningView["style"];
   blocked: () => boolean;
 }): RouteHandler {
@@ -143,7 +143,7 @@ export function createAiTwinRoutes(deps: {
           source = deps.source(auth, thread, message);
           const current = store.get();
           if (!current.twin || current.twin.paused || !current.controls?.sourceIds.includes(thread) || !source || source.digest !== next.data.example.digest ||
-              !deps.learning(auth, current.controls.sourceIds).examples.some((example) => example.thread === thread && example.message === message)) {
+              !deps.learning(auth, current.controls.sourceIds, { thread, message }).examples.some((example) => example.thread === thread && example.message === message)) {
             throw new TwinConflict();
           }
         }

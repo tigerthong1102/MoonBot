@@ -23,3 +23,21 @@ it("shows source questions that have conflicting answers without offering an ans
     expect([...host.querySelectorAll("button")].some(node => node.textContent?.trim() === "Review as a lesson")).toBe(false);
   } finally { await act(async () => root.unmount()); host.remove(); vi.mocked(api).mockReset(); }
 });
+
+it("reloads the open learning panel when a lesson review is rejected", async () => {
+  const host = document.createElement("div"); document.body.append(host);
+  const root = createRoot(host);
+  const view: AiTwinView = { twin: { id: "twin", name: "Twin", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 },
+    creationEpoch: "initial", controls: { sourceIds: [], delegations: [], phone: false }, lessons: [] };
+  const props = { view, changed: vi.fn(), refresh: vi.fn(), reviewExample: vi.fn() };
+  vi.mocked(api).mockResolvedValueOnce({ conversations: [], rooms: [], examples: [] })
+    .mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], conflictingQuestions: ["Hạn thanh toán?"] });
+  try {
+    await act(async () => root.render(createElement(AiTwinControls, { ...props, learningRefresh: 0 })));
+    const button = [...host.querySelectorAll("button")].find(node => node.textContent?.trim() === "Sources and access")!;
+    await act(async () => button.click());
+    await act(async () => root.render(createElement(AiTwinControls, { ...props, learningRefresh: 1 })));
+    expect(vi.mocked(api)).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Hạn thanh toán?");
+  } finally { await act(async () => root.unmount()); host.remove(); vi.mocked(api).mockReset(); }
+});

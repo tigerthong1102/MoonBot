@@ -99,7 +99,7 @@ export function createAiTwinHost(deps: {
     });
   });
 
-  function learning(auth: RequestAuth, sources: readonly string[]) {
+  function learning(auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string }) {
     const visible = deps.visible(auth);
     const conversations = deps.mayLearn() ? store.bots.flatMap((bot) => store.tasks(bot.id)
       .filter((task) => eligible(visible, bot, task))
@@ -107,7 +107,7 @@ export function createAiTwinHost(deps: {
     const rooms = store.groups.filter((group) => visible.group(group.id) && deps.roomReady(group))
       .map((group) => ({ id: group.id, label: group.name }));
     const rows = learnedRows(auth, sources);
-    const view = twinLearningView(conversations, rooms, rows);
+    const view = twinLearningView(conversations, rooms, rows, target);
     const index = twinSourceIndex(rows);
     return { ...view, examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
   }

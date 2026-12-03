@@ -7,11 +7,12 @@ import { api, ApiError } from "@/state/api";
 import { Select } from "./Select";
 import { SettingsField, SettingsFoldRow } from "./SettingsPrimitives";
 
-export function AiTwinControls({ view, changed, refresh, reviewExample }: {
+export function AiTwinControls({ view, changed, refresh, reviewExample, learningRefresh = 0 }: {
   view: AiTwinView;
   changed: (view: AiTwinView) => void;
   refresh: () => void;
   reviewExample: (example: AiTwinLearningExample) => void;
+  learningRefresh?: number;
 }) {
   const panelId = useId();
   const { twin, controls, lessons, canEnablePhone } = view;
@@ -31,7 +32,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample }: {
       .then((result) => { if (!abort.signal.aborted) setScopes(result); })
       .catch(() => { if (!abort.signal.aborted) setError(true); });
     return () => abort.abort();
-  }, [open, twin?.revision, attempt]);
+  }, [open, twin?.revision, attempt, learningRefresh]);
 
   if (!twin || !controls) return null;
   const roomLabels = new Map((scopes?.rooms ?? []).map((entry) => [entry.id, entry.label]));
@@ -88,7 +89,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample }: {
         })}</p>}
         {!!scopes?.conflictingQuestions?.length && <div role="status" className="text-[13px]">
           <p>{t("settings.aiTwin.conflictingQuestions")}</p>
-          <ul className="list-disc pl-5">{scopes.conflictingQuestions.map((question) => <li key={question} dir="auto" className="break-words">{question}</li>)}</ul>
+          <ul className="list-disc ps-5">{scopes.conflictingQuestions.map((question) => <li key={question}><span dir="auto" className="break-words">{question}</span></li>)}</ul>
         </div>}
         {scopes?.examples.map((example) => <div key={example.thread + ":" + example.message} className="text-[13px]">
           <div className="text-ink-secondary">{sourceLabels.get(example.thread)}</div>

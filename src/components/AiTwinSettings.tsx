@@ -14,6 +14,7 @@ import { Card, SETTINGS_INPUT, SettingsField } from "./SettingsPrimitives";
 export function AiTwinSettings() {
   const [view, setView] = useState<AiTwinView | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [learningRefresh, setLearningRefresh] = useState(0);
   const [example, setExample] = useState<AiTwinLearningExample | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [draft, setDraft] = useState<{ version: string; name: string; style: string } | null>(null);
@@ -220,9 +221,9 @@ export function AiTwinSettings() {
             }}
           />}
           <AiTwinLessons key={"lessons:" + twin.id + ":" + visibleLessons} twin={twin} lessons={view?.lessons ?? []} unavailable={view?.unavailableLessonIds}
-            changed={accept} refresh={() => void reload()} example={reviewableExample} />
+            changed={accept} refresh={() => { setLearningRefresh(value => value + 1); void reload(); }} example={reviewableExample} />
           {view && <AiTwinControls key={"controls:" + twin.id + ":" + visibleLessons} view={view} changed={accept}
-            refresh={() => void reload()} reviewExample={(entry) => setExample({ ...entry })} />}
+            refresh={() => void reload()} learningRefresh={learningRefresh} reviewExample={(entry) => setExample({ ...entry })} />}
           {view?.canReviewOwnerStyle && <AiTwinZaloOwnerStyle twin={twin} refresh={() => void reload()} />}
           {!twin.paused && <AiTwinPreview key={"preview:" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "") + ":" + visibleLessons}
             twin={twin} provider={view?.preview} allowSemantic={view?.lessons?.some((lesson) => lesson.allowProvider) === true} refresh={() => void reload()} />}

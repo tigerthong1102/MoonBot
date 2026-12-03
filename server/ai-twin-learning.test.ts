@@ -57,6 +57,15 @@ it("withholds an old short answer when a later answer exceeds the lesson limit",
   expect(view.conflictingQuestions).toEqual(["Hạn thanh toán?"]);
 });
 
+it("validates a reviewed source outside the display limit and normalizes line endings", () => {
+  const rows = Array.from({ length: 13 }, (_, i) => sample(`message-${i}`, `Q: Question ${i}?\nA: Answer ${i}.`, i));
+  const target = { thread: "private", message: "message-0" };
+  expect(twinLearningView([], [], rows).examples.some(entry => entry.message === target.message)).toBe(false);
+  expect(twinLearningView([], [], rows, target).examples).toEqual([expect.objectContaining(target)]);
+  const same = [sample("first", "Q: Ai duyệt?\nA: Dòng một.\r\nDòng hai.", 1), sample("second", "Q: Ai duyệt?\nA: Dòng một.\nDòng hai.", 2)];
+  expect(twinLearningView([], [], same).conflictingQuestions).toBeUndefined();
+});
+
 it("filters automated messages, provider text, attachments and recognized secrets before extraction", () => {
   const message = { id: "m", at: 0, role: "user", kind: "text", text: "Use this approved synthetic answer." } as const;
   expect(twinLearningText(message)).toBe(message.text);

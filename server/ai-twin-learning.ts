@@ -46,6 +46,7 @@ export function recentTwinStyle(rows: TwinLearningRow[]): AiTwinLearnedStyle | u
 export function twinLearningView(
   conversations: AiTwinLearningView["conversations"], rooms: AiTwinLearningView["rooms"],
   rows: TwinLearningRow[],
+  target?: { thread: string; message: string },
 ): AiTwinLearningView {
   const ordered = rows.sort(newestFirst);
   const recent = ordered.slice(0, TWIN_STYLE_SAMPLE_LIMIT);
@@ -63,18 +64,20 @@ export function twinLearningView(
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
     if (!key) continue;
-    const normalizedAnswer = answer.normalize("NFC").trim();
+    const normalizedAnswer = answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim();
     const previous = candidates.get(key);
     if (previous) previous.conflict ||= previous.answer !== normalizedAnswer;
     else candidates.set(key, { candidate: { thread, message, question, text: answer }, answer: normalizedAnswer, conflict: false });
   }
   for (const { candidate, conflict } of candidates.values()) {
     if (conflict || candidate.text.length > AI_TWIN_LESSON_ANSWER_MAX) continue;
+    if (target && (candidate.thread !== target.thread || candidate.message !== target.message)) continue;
     examples.push(candidate);
-    if (examples.length === 12) break;
+    if (examples.length === (target ? 1 : 12)) break;
   }
-  for (const { thread, message, text } of recent) {
-    if (examples.length === 12) break;
+  for (const { thread, message, text } of target ? ordered : recent) {
+    if (examples.length === (target ? 1 : 12)) break;
+    if (target && (thread !== target.thread || message !== target.message)) continue;
     if (!/[?？]$/u.test(text) && text.length <= AI_TWIN_LESSON_ANSWER_MAX && !paired.has(thread + ":" + message)) {
       const key = text.normalize("NFC").trim();
       if (suggestedText.has(key)) continue;

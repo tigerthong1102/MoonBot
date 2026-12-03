@@ -3,6 +3,9 @@
     <string name="mobile_standalone_chat">Chat without a computer</string>
     <string name="mobile_browser_unavailable">Install a browser to open chat.</string>
     <string name="mobile_otp">Email code</string>
+    <string name="mobile_code_help">Enter the code if it arrives. To request another code, choose Change email.</string>
+    <string name="mobile_invalid_email">Enter a valid email address.</string>
+    <string name="mobile_code_uncertain">We could not confirm that the code was sent. Check your email, or request another code.</string>
     <string name="mobile_change_email">Change email or resend</string>
     <string name="mobile_sign_in">Sign in</string>
     <string name="mobile_send_code">Send email code</string>
@@ -11,4 +14,8 @@
     <string name="mobile_allow_drafts">Send desktop tasks to my receiving computer</string>
     <string name="mobile_erase_history">Erase standalone chat history</string>
     <string name="mobile_erase_history_confirm">Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.</string>
+    <string name="mobile_auth_rate_limited">Too many sign-in attempts. Wait before trying again.</string>
+    <string name="mobile_auth_unavailable">The sign-in service is unavailable. Try again later.</string>
+    <string name="mobile_auth_unverified_code">The code could not be verified. Check the code or request a new one.</string>
+    <string name="mobile_auth_failed">Sign-in failed. Check the code and try again.</string>
 </resources>

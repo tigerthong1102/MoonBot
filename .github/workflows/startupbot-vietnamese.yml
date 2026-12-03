@@ -37,7 +37,7 @@ jobs:
           MOBILE_ORIGIN: ${{ vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || 'https://mobile.example.invalid' }}
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew "-PstartupbotMobileOrigin=$MOBILE_ORIGIN" :app:assemblePreview :core:test :app:testDebugUnitTest --tests '*OnboardingRoutingTest' --tests '*Notification*Test'
+          ./gradlew "-PstartupbotMobileOrigin=$MOBILE_ORIGIN" :app:assemblePreview :core:test :app:testDebugUnitTest --tests '*OnboardingRoutingTest' --tests '*Notification*Test' --tests '*MobileEmailLoginRestorationTest'
       - name: Save the installable Android pilot
         if: vars.STARTUPBOT_MOBILE_PILOT_ORIGIN != '' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -59,6 +59,7 @@ jobs:
       - name: Generate the app and test it on an iPhone simulator
         working-directory: ios
         run: |
+          swift test --filter ServerPairingTests
           command -v xcodegen || brew install xcodegen
           xcodegen generate
           read -r device runtime <<< "$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["deviceTypeIdentifier"]+" "+k for k,ds in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if ".iOS-" in k for d in ds if d["name"].startswith("iPhone")))')"
@@ -66,4 +67,4 @@ jobs:
           xcrun simctl boot "$simulator"
           xcodebuild test -project StartupBot.xcodeproj -scheme StartupBot \
             -destination "platform=iOS Simulator,id=$simulator" -parallel-testing-enabled NO \
-            -only-testing:StartupBotUITests/VietnameseOnboardingTests -only-testing:StartupBotAppTests/VietnameseMessageTests -only-testing:StartupBotAppTests/NotificationPayloadTests -only-testing:StartupBotAppTests/SessionRequestTests STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+            -only-testing:StartupBotUITests/VietnameseOnboardingTests -only-testing:StartupBotAppTests/VietnameseMessageTests -only-testing:StartupBotAppTests/MobileCodeFormTests -only-testing:StartupBotAppTests/NotificationPayloadTests -only-testing:StartupBotAppTests/SessionRequestTests STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=

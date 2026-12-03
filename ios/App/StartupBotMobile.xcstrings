@@ -106,6 +106,86 @@
           }
         }
       }
+    },
+    "Too many sign-in attempts. Wait before trying again.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi rồi thử lại."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Houve muitas tentativas de login. Aguarde antes de tentar novamente."
+          }
+        }
+      }
+    },
+    "The sign-in service is unavailable. Try again later.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dịch vụ đăng nhập tạm thời không khả dụng. Vui lòng thử lại sau."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O serviço de login está indisponível. Tente novamente mais tarde."
+          }
+        }
+      }
+    },
+    "The code could not be verified. Check the code or request a new one.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không xác minh được mã. Hãy kiểm tra lại mã hoặc yêu cầu mã mới."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar o código. Confira o código ou solicite outro."
+          }
+        }
+      }
+    },
+    "We could not confirm that the code was sent. Check your email, or request another code.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa xác nhận được việc gửi mã. Hãy kiểm tra email hoặc yêu cầu mã khác."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível confirmar o envio do código. Confira seu e-mail ou solicite outro código."
+          }
+        }
+      }
+    },
+    "Sign-in failed. Check the code and try again.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đăng nhập thất bại. Hãy kiểm tra lại mã và thử lại."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falha no login. Confira o código e tente novamente."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

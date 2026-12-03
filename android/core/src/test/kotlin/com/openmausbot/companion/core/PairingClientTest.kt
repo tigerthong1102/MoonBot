@@ -33,6 +33,39 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 @OptIn(ExperimentalCoroutinesApi::class)
 class PairingClientTest {
     @Test
+    fun mobileSignInExplainsGatewayErrorsWithoutEchoingResponseBodies() = runBlocking {
+        val connection = requireNotNull(Connection.parse("https://mobile.example.invalid"))
+        val failures = listOf(
+            Triple(401, """{"error":{"code":"signed_out","message":"private fixture detail"}}""",
+                MobileAuthFailure.UNVERIFIED_CODE),
+            Triple(429, """{"error":{"code":"account_rate_limit"}}""",
+                MobileAuthFailure.RATE_LIMITED),
+            Triple(503, """{"error":{"code":"account_unavailable"}}""",
+                MobileAuthFailure.UNAVAILABLE),
+            Triple(401, """{"error":"Hãy đăng nhập để tiếp tục."}""", MobileAuthFailure.UNVERIFIED_CODE),
+            Triple(401, "unparseable private fixture", MobileAuthFailure.UNVERIFIED_CODE),
+            Triple(403, "unparseable private fixture", MobileAuthFailure.SIGN_IN_FAILED),
+        )
+        for ((status, body, expected) in failures) {
+            val stub = PairingStub { StubAction.reply(status, body) }
+            val client = CompanionClient(connection, null, stub.client)
+            val error = assertFailsWith<MobileAuthError> {
+                client.mobileLogin("user@example.invalid", "000000", false)
+            }
+            assertEquals(expected, error.reason)
+            assertEquals(status, error.code)
+        }
+        val stub = PairingStub { StubAction.reply(401, """{"error":"Hãy đăng nhập để tiếp tục."}""") }
+        val error = assertFailsWith<MobileAuthError> {
+            CompanionClient(connection, null, stub.client).requestMobileCode("user@example.invalid")
+        }
+        assertEquals(MobileAuthFailure.SEND_UNCONFIRMED, error.reason)
+
+        val success = PairingStub { StubAction.reply(200, """{"desktopHandoff":true}""") }
+        assertTrue(CompanionClient(connection, null, success.client).requestMobileCode("user@example.invalid").desktopHandoff)
+    }
+
+    @Test
     fun protectedInviteNeverProbesOrRedeemsLanOrBonjour() = runBlocking {
         val stub = PairingStub { request ->
             if (request.url.host == "192.168.1.42") StubAction.reply(200, HEALTH)

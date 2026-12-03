@@ -64,6 +64,10 @@ iOS: [PR #214](https://github.com/tigerthong1102/MoonBot/pull/214) còn BLOCKED 
 
 Lỗi `activePackComplete` ở CI cũ của #203/#204/#205 xuất phát từ ba khóa `pt-BR` còn thiếu. Đã bổ sung và cập nhật các nhánh phụ thuộc; riêng nhánh tích hợp còn bổ sung các khóa lời nhắc, bàn giao và trích đoạn, chạy lại 36/36 test i18n đạt. Kiểm tra cuộn trong browser smoke đã đổi sang chờ chuyển động thực tế, giữ các assertion; test tập trung đã đạt trên Chrome macOS. Các head mới vẫn cần CI Ubuntu, Android và iOS riêng. Lỗi Openbox và mất JPEG trên CI Ubuntu trước đó chưa đủ log để kết luận nguyên nhân hoặc coi là đã sửa.
 
+### Kiểm thử iOS sau khi cài Xcode
+
+Ngày 03/12 đã cài Xcode 27.2 và iOS 27.2 Simulator từ Apple. Với mã tích hợp `6ca246ced` và một sửa test theo ngôn ngữ ở `6e25c4371`, `swift test` đạt 448/448; `xcodebuild test` trên iPhone 17 Simulator đạt 37/37 test app và 1/1 test onboarding tiếng Việt. Build dùng origin giả `mobile.example.invalid` và không xác minh gửi OTP, chat thật hoặc dịch vụ thật. Lượt đầu có một assertion cố định tiếng Anh không phù hợp locale Việt; đã sửa assertion và chạy lại toàn bộ nhóm thành công. Kết quả chi tiết ở `/tmp/startupbot-ios-integration-rerun.xcresult`. Chưa có bằng chứng điện thoại vật lý hoặc ký phát hành.
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |

@@ -3,7 +3,7 @@ import { posix } from "node:path";
 import { SaxesParser, type SaxesTagNS } from "saxes";
 import { validatedWorkbookSources } from "./reconciliation-workbook.ts";
 
-const unsafeDisplay = /[\p{Cf}\p{Cc}\p{Zl}\p{Zp}\ufffd]/u;
+const unsafeDisplay = /[\p{Cf}\p{Cc}\p{Zl}\p{Zp}\ufffd]|_x[0-9a-f]{4}_/iu;
 const spreadsheet = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const relationships = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const fail = (): never => { throw new Error("Unable to read the selected value-only worksheet cell."); };
@@ -27,11 +27,15 @@ function visit(xml: string, enter: (node: SaxesTagNS, path: string) => void,
 function worksheet(parts: Map<string, string>, sheet: string) {
   let id: string | undefined;
   const seen = new Set<string>();
+  const sheetIds = new Set<number>();
   visit(parts.get("xl/workbook.xml")!, (node, path) => {
     if (node.local === "workbookView" && attr(node, "visibility") && attr(node, "visibility") !== "visible") fail();
     if (node.local !== "sheet") return;
     const name = attr(node, "name") ?? fail();
-    if (path !== "workbook/sheets/sheet" || !name || unsafeDisplay.test(name) || seen.has(name.toUpperCase())) fail();
+    const sheetId = attr(node, "sheetId") ?? fail();
+    if (!/^[1-9][0-9]{0,9}$/.test(sheetId) || Number(sheetId) > 0xffffffff || sheetIds.has(Number(sheetId))) fail();
+    sheetIds.add(Number(sheetId));
+    if (path !== "workbook/sheets/sheet" || !name || name.length > 31 || unsafeDisplay.test(name) || seen.has(name.toUpperCase())) fail();
     seen.add(name.toUpperCase());
     if (name !== sheet) return;
     if (attr(node, "state") && attr(node, "state") !== "visible") fail();
@@ -102,7 +106,7 @@ function readCell(xml: string, address: string) {
       if (Buffer.byteLength(text) > 2048) fail();
     } else if (active && path.startsWith(cellPath) && chunk.trim()) fail();
   });
-  if (!kind || count !== 1 || leafCount !== 1 || !text.length || unsafeDisplay.test(text) || /_x[0-9a-f]{4}_/i.test(text)) return fail();
+  if (!kind || count !== 1 || leafCount !== 1 || !text.length || unsafeDisplay.test(text)) return fail();
   if (kind === "number" && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?$/.test(text)) fail();
   return { kind, value: text };
 }

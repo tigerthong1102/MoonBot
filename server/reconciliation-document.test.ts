@@ -95,6 +95,38 @@ describe("passive reconciliation documents", () => {
     }
   });
 
+  it("validates every sheet identity including unselected OOXML escapes and duplicate IDs", async () => {
+    async function twoSheets(name: string, sheetId: string) {
+      const reader = new ZipReader(new Uint8ArrayReader(await plainWorkbook()));
+      const members = [];
+      try {
+        for (const entry of await reader.getEntries()) {
+          if (entry.directory) continue;
+          let data = await entry.getData(new TextWriter());
+          if (entry.filename === "xl/workbook.xml") data = data.replace("</sheets>",
+            `<sheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" name="${name}" sheetId="${sheetId}" r:id="rId17"/></sheets>`);
+          if (entry.filename === "xl/_rels/workbook.xml.rels") data = data.replace("</Relationships>",
+            '<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet17.xml" Id="rId17"/></Relationships>');
+          if (entry.filename === "[Content_Types].xml") data = data.replace("</Types>",
+            '<Override PartName="/xl/worksheets/sheet17.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+          if (entry.filename === "xl/worksheets/sheet1.xml") members.push({name:"xl/worksheets/sheet17.xml", data});
+          members.push({name:entry.filename, data});
+        }
+      } finally { await reader.close(); }
+      return buildZip(members);
+    }
+    expect(await readWorkbookCell(await twoSheets("Ledger", "17"), "Ledger", "B2")).toMatchObject({ value:"700" });
+    for (const name of ["Ledger_x005F_2026", "Ledger_x202E_2026"]) {
+      const unsafe = await twoSheets(name, "17");
+      for (const requested of [name, "Reconciliation"]) await expect(readWorkbookCell(unsafe, requested, "B2")).rejects.toThrow();
+    }
+    await expect(readWorkbookCell(await twoSheets("Ledger", "1"), "Reconciliation", "B2")).rejects.toThrow();
+    for (const id of ["", ' sheetId="4294967296"']) {
+      const invalid = await plainWorkbook("xl/workbook.xml", xml => xml.replace(' sheetId="1"', id));
+      await expect(readWorkbookCell(invalid, "Reconciliation", "B2")).rejects.toThrow();
+    }
+  });
+
   it("accepts only bounded metadata from stdin, keeping source names out of process arguments", async () => {
     const bytes = await plainWorkbook();
     const header = Buffer.from(JSON.stringify({ sheet: "Reconciliation", address: "A2" }));

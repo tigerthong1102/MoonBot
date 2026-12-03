@@ -184,7 +184,7 @@ Chỉ người vận hành được ủy quyền đọc bản sao nhất quán c
 sqlite3 -init /dev/null -readonly -bail "$SNAPSHOT" < byok-holds.sql
 ```
 
-Mỗi khoản chưa rõ xuất hiện đúng một lần theo dấu hiệu đầu tiên. Tổng là dự phòng nội bộ tính bằng micro-USD. Báo cáo không xác minh chủ sở hữu hay phí. Kiểm tra đồng hồ và thời điểm snapshot trước khi đọc hạn. Nếu truy vấn lỗi, dừng và kiểm tra phiên bản. Không diễn giải lỗi thành số dư bằng không.
+Mỗi khoản chưa rõ xuất hiện đúng một lần theo dấu hiệu đầu tiên. Tổng là dự phòng nội bộ tính bằng micro-USD. Báo cáo không xác minh chủ sở hữu hay phí. Kiểm tra đồng hồ và thời điểm snapshot trước khi đọc hạn. Nếu truy vấn lỗi hoặc có nhóm `clock_unavailable`, giữ nguyên dự phòng, kiểm tra phiên bản SQLite và đồng hồ rồi chạy lại. Trạng thái đang chạy được ưu tiên vì dấu stream có thể tạm thời. Kiểm tra lại trên snapshot mới khi lượt kết thúc. Không diễn giải lỗi thành số dư bằng không.
 
 1. Với lượt đang chạy hoặc lease còn hạn, chờ gateway xử lý rồi lấy snapshot mới. Khi nghi tiến trình chết, xác minh trạng thái trên mọi gateway dùng chung sổ. Lease có hạn đã hết có thể trở lại luồng kiểm tra trong phiên gốc. Dấu kiểm tra không hạn có thể che một phản hồi bất lợi chưa kịp ghi. Giữ nguyên kể cả sau khi mọi tiến trình dừng.
 2. Với `check_original_session`, hướng dẫn chủ tài khoản đã xác thực kiểm tra trong trang chi phí của chính phiên gốc. Chỉ dùng nút đối soát nếu gateway còn cho phép. Báo cáo không kiểm tra khóa, issuer hoặc metadata. Đăng nhập lại cùng email không thay thế bằng chứng phiên. Sau thành công đọc lại biên nhận và hạn mức, đối chiếu snapshot mới.

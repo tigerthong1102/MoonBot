@@ -477,10 +477,14 @@ it("triages snapshot holds without exposing identity, settling or contacting the
     expect(row()).toEqual(before);
   };
   expectGroup("check_original_session");
-  db.exec("UPDATE mobile_turns SET state='stopping'");
-  expectGroup("turn_in_progress");
+  db.exec("UPDATE mobile_byok_usage SET streamEvidence='streaming'");
+  for (const state of ["running","stopping"]) {
+    db.prepare("UPDATE mobile_turns SET state=?").run(state);
+    expectGroup("turn_in_progress");
+  }
   db.exec("UPDATE mobile_turns SET state='interrupted'");
-  db.exec("UPDATE mobile_byok_usage SET reviewToken='fixture',reviewUntil=NULL");
+  expectGroup("stream_marker");
+  db.exec("UPDATE mobile_byok_usage SET streamEvidence=NULL,reviewToken='fixture',reviewUntil=NULL");
   expectGroup("review_without_deadline");
   db.prepare("UPDATE mobile_byok_usage SET reviewUntil=?").run(Date.now()+60000);
   expectGroup("review_lease");
@@ -513,4 +517,12 @@ it("counts each hold once across owners and both generation indexes", () => {
   f.ledger.settle(account,managed,"managed-first",100);
   db.prepare("UPDATE mobile_byok_usage SET generation='managed-first' WHERE owner=?").run(account);
   expect(report.all()).toEqual([{first_observation:"generation_collision",holds:1,reserved_micro_usd:reserved}]);
+});
+
+it("keeps a finite review lease out of session checks when SQLite cannot read subsecond time", () => {
+  const db = f.ledger.db;
+  db.exec("UPDATE mobile_byok_usage SET reviewToken='fixture',reviewUntil=1");
+  db.function("unixepoch",(_time,_modifier) => null);
+  const report = db.prepare(readFileSync(new URL("../../apps/ai-pilot/byok-holds.sql",import.meta.url),"utf8"));
+  expect(report.all()).toEqual([{first_observation:"clock_unavailable",holds:1,reserved_micro_usd:row().reserved}]);
 });

@@ -2,7 +2,24 @@
 
 import argparse
 import plistlib
+import re
 from pathlib import Path
+
+
+def is_domain(value):
+    if not isinstance(value, str):
+        return False
+    try:
+        host = value.encode("idna").decode("ascii")
+    except UnicodeError:
+        return False
+    labels = host.split(".")
+    return (
+        len(host) <= 253
+        and len(labels) >= 2
+        and not labels[-1].isdigit()
+        and all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label) for label in labels)
+    )
 
 
 def check(path):
@@ -10,8 +27,8 @@ def check(path):
         manifest = plistlib.load(stream)
     tracking = manifest["NSPrivacyTracking"]
     domains = manifest.get("NSPrivacyTrackingDomains", [])
-    if not isinstance(domains, list) or any(not isinstance(d, str) or not d.strip() for d in domains):
-        raise ValueError("Tracking domains must be nonempty strings in an array")
+    if not isinstance(domains, list) or not all(is_domain(domain) for domain in domains):
+        raise ValueError("Use an array of bare tracking domain names without URLs, ports, paths or queries")
     if type(tracking) is not bool or tracking != bool(domains):
         raise ValueError("Tracking requires domains and nontracking must omit them or use an empty list")
     entries = manifest["NSPrivacyCollectedDataTypes"]

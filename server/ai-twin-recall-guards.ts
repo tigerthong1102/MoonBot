@@ -1,5 +1,6 @@
+const normalizeUnits = (text: string) => text.replace(/(\d)\s*(?:kilograms?|kilos?)(?![\p{L}\p{N}])/giu, "$1 kg");
 function numbers(text: string): string {
-  const normalized = text.normalize("NFKC").replaceAll("−", "-").replaceAll("\u0000", " ");
+  const normalized = normalizeUnits(text.normalize("NFKC").replaceAll("−", "-").replaceAll("\u0000", " "));
   let ambiguous = false;
   const compact = (normalized.match(/\d+(?:[.,]\d+)*(?:-\d+(?:[.,]\d+)*)+/gu) ?? []).join(" ");
   const units = [...normalized.matchAll(/(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s*(kg|g|lb|oz|cm|mm|km|usd|vnd|eur|%|₫|đ)(?![\p{L}\p{N}])/giu)].map(match => `${match[1]}:${match[2]!.toLowerCase()}`).join(" ");
@@ -18,7 +19,7 @@ function numbers(text: string): string {
 }
 
 function explicitNegation(text: string): string {
-  const numbered = text.normalize("NFC").replaceAll("’", "'").replace(/([\p{L}]+)\s+no\.(?=\s*\d+(?:-\d+)*(?![\p{L}\p{N}-]))/giu, (match, previous: string) =>
+  const numbered = normalizeUnits(text.normalize("NFC")).replaceAll("’", "'").replace(/([\p{L}]+)\s+no\.(?=\s*\d+(?:-\d+)*(?![\p{L}\p{N}-]))/giu, (match, previous: string) =>
     /^(?:a|an|and|are|do|does|had|has|have|is|not|or|the|there|was|were)$/iu.test(previous) ? match : `${previous} number`);
   const normalized = numbered.toLowerCase().replace(/(\d)\s+%/gu, "$1%").replace(/(\d)\s*(kg|g|lb|oz|cm|mm|km)(?![\p{L}\p{N}])/gu, "$1 $2");
   const englishNo = normalized.replace(/\b(account|invoice|document|order|receipt|ticket|room|policy|contract|reservation|flight|booking)\s+no\.?(?=\s*\d+(?:-?(?!(?:days?|weeks?|months?|years?)\b)[a-z]+|(?:-\d+)*)?(?![\p{L}\p{N}-]))/gu, "$1 number").replace(/\bno\.(?=\s*\d)/gu, "no ").replace(/\b(?:at|for) no (?:charge|cost|fee)\b/gu, "").replace(/\bno-(?:charge|cost|fee)\b/gu, "free").replace(/\bno longer\b/gu, "");

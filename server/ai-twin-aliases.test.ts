@@ -33,6 +33,8 @@ it.each([
   ["Is booking No 10 active?", "Is booking 10 active?"],
   ["Is ticket No 10 paid and active?", "Is ticket 10 paid and active?"],
   ["Is shipping limited to 10kg?", "Is shipping limited to 10 kg?"],
+  ["Is shipping limited to 10 kg?", "Is shipping limited to 10 kilograms?"],
+  ["Is shipping limited to 10 kilograms?", "Is shipping limited to 10 kilos?"],
   ["Are there no 10kg parcels?", "Are there no 10 kg parcels?"],
   ["Is ticket No. 10-A active?", "Is ticket 10-A active?"],
   ["Are there no 2026 deliveries on Sunday?", "On Sunday, are there no 2026 deliveries?"],

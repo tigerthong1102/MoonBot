@@ -60,6 +60,7 @@ android {
 
     defaultConfig {
         applicationId = "ai.startupbot.android"
+        testInstrumentationRunner = "com.openmausbot.companion.pdf.PdfPreviewInstrumentation"
         minSdk = 26
         targetSdk = 37
         versionCode = appVersionCode

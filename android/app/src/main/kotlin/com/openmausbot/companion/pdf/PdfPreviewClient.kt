@@ -13,6 +13,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SharedMemory
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -30,30 +31,35 @@ internal class PdfPreviewClient(
     private var api: IPdfWorker? = null
     private var bound = false
     private var closed = false
-    private var expected = 0
+    private val outstanding = AtomicReference<Any?>()
     private val timeout = Runnable { fail() }
 
     private fun fail() {
         if (!closed) { close(); deliver(null) }
     }
-    private val result = object : IPdfPage.Stub() {
-        override fun failed() { main.post(::fail) }
-        override fun ready(index: Int,count: Int,width: Int,height: Int,pixels: SharedMemory,text: String,clipped: Boolean) {
-            val preview = try {
-                pixels.use {
-                    require(count in 1..PDF_PAGES && index in 0 until count && width in 1..PDF_SIDE && height in 1..PDF_SIDE)
-                    require(text.length <= PDF_TEXT && pixels.size == width * height * 4)
-                    val image = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
-                    val data = pixels.mapReadOnly()
-                    try { image.copyPixelsFromBuffer(data) } finally { SharedMemory.unmap(data) }
-                    PdfPagePreview(index,count,image,text,clipped)
+    private fun receiver(expected: Int): IPdfPage {
+        val ticket = Any()
+        check(outstanding.compareAndSet(null,ticket))
+        return object : IPdfPage.Stub() {
+            override fun failed() { if (outstanding.compareAndSet(ticket,null)) main.post(::fail) }
+            override fun ready(index: Int,count: Int,width: Int,height: Int,pixels: SharedMemory,text: String,clipped: Boolean) {
+                if (!outstanding.compareAndSet(ticket,null)) { pixels.close(); return }
+                val preview = try {
+                    pixels.use {
+                        require(index == expected && count in 1..PDF_PAGES && index in 0 until count && width in 1..PDF_SIDE && height in 1..PDF_SIDE)
+                        require(text.length <= PDF_TEXT && pixels.size == width * height * 4)
+                        val image = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+                        val data = pixels.mapReadOnly()
+                        try { image.copyPixelsFromBuffer(data) } finally { SharedMemory.unmap(data) }
+                        PdfPagePreview(index,count,image,text,clipped)
+                    }
+                } catch (_: Exception) { null }
+                main.post {
+                    if (closed) return@post
+                    if (preview == null) { fail(); return@post }
+                    main.removeCallbacks(timeout)
+                    deliver(preview)
                 }
-            } catch (_: Exception) { null }
-            main.post {
-                if (closed) return@post
-                if (preview == null || expected != preview.index) { fail(); return@post }
-                main.removeCallbacks(timeout)
-                deliver(preview)
             }
         }
     }
@@ -71,11 +77,12 @@ internal class PdfPreviewClient(
         if (closed) return
         val worker = IPdfWorker.Stub.asInterface(binder)
         api = worker
+        val callback = receiver(0)
         try {
             opener.execute {
                 try {
                     context.contentResolver.openFileDescriptor(uri,"r",signal)?.use {
-                        if (!signal.isCanceled) worker.open(it,result)
+                        if (!signal.isCanceled) worker.open(it,callback)
                     } ?: error("Missing PDF descriptor")
                 } catch (_: Exception) { main.post(::fail) }
             }
@@ -85,15 +92,15 @@ internal class PdfPreviewClient(
     override fun onBindingDied(name: ComponentName) = fail()
     override fun onNullBinding(name: ComponentName) = fail()
 
-    fun page(index: Int) {
+    fun page(index: Int, zoom: Int, column: Int, row: Int) {
         if (closed) return
-        expected = index
         main.postDelayed(timeout, 7000)
-        try { requireNotNull(api).page(index) } catch (_: Exception) { fail() }
+        try { requireNotNull(api).page(index, zoom, column, row,receiver(index)) } catch (_: Exception) { fail() }
     }
     fun close() {
         if (closed) return
         closed = true
+        outstanding.set(null)
         main.removeCallbacks(timeout)
         try { api?.cancel() } catch (_: Exception) { }
         if (bound) { context.unbindService(this); bound=false }

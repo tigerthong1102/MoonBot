@@ -3,6 +3,6 @@ import android.os.ParcelFileDescriptor;
 import com.openmausbot.companion.pdf.IPdfPage;
 oneway interface IPdfWorker {
     void open(in ParcelFileDescriptor source, IPdfPage listener);
-    void page(int index);
+    void page(int index, int zoom, int column, int row, IPdfPage listener);
     void cancel();
 }

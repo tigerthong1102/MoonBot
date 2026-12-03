@@ -4,6 +4,7 @@ import android.annotation.TargetApi
 import android.app.Service
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -67,10 +68,11 @@ class PdfPreviewService : Service() {
         } finally { Os.close(memory) }
     }
 
-    private fun render(index: Int) {
+    private fun render(index: Int, zoom: Int = 1, column: Int = 0, row: Int = 0) {
         val pdf = requireNotNull(renderer)
         val count = pdf.pageCount
         require(count in 1..PDF_PAGES && index in 0 until count)
+        require(zoom in listOf(1,2,4) && column in 0 until zoom && row in 0 until zoom)
         pdf.openPage(index).use { page ->
             require(page.width > 0 && page.height > 0)
             val scale = PDF_SIDE.toDouble() / maxOf(page.width, page.height)
@@ -79,7 +81,11 @@ class PdfPreviewService : Service() {
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             try {
                 bitmap.eraseColor(Color.WHITE)
-                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                val transform = Matrix().apply {
+                    setScale(w.toFloat() * zoom / page.width, h.toFloat() * zoom / page.height)
+                    postTranslate(-w.toFloat() * column, -h.toFloat() * row)
+                }
+                page.render(bitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 val text = StringBuilder()
                 var clipped = false
                 for (part in page.textContents) {
@@ -108,7 +114,10 @@ class PdfPreviewService : Service() {
             renderer = PdfRenderer(snapshot(source))
             render(0)
         }
-        override fun page(index: Int) = runOperation { render(index) }
+        override fun page(index: Int,zoom: Int,column: Int,row: Int,listener: IPdfPage) = runOperation {
+            client = listener
+            render(index,zoom,column,row)
+        }
         override fun cancel() = terminate()
     }
     override fun onBind(intent: Intent) = if (Process.isIsolated()) api else null

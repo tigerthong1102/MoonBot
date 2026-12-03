@@ -56,6 +56,10 @@ iOS: [PR #214](https://github.com/tigerthong1102/MoonBot/pull/214) còn BLOCKED 
 
 Để nhận XLSX thật, còn thiếu adapter production có xác thực tiến trình qua socket, quota người dùng/toàn hệ thống trước khi đọc nội dung, và bằng chứng ingress không đệm hoặc ghi tệp vào log/đĩa. Chưa có giao diện đồng ý gửi workbook hay luồng ô hoàn chỉnh. Fixture Node `da7d50c19` chỉ trả 501 trước `100 Continue`; chưa ghép vì không xử lý được tài liệu. Không tính XLSX là hoàn tất.
 
+### CI và bản dịch
+
+Lỗi `activePackComplete` ở CI cũ của #203/#204/#205 xuất phát từ ba khóa `pt-BR` còn thiếu. Đã bổ sung và cập nhật các nhánh phụ thuộc; riêng nhánh tích hợp còn bổ sung các khóa lời nhắc, bàn giao và trích đoạn, chạy lại 36/36 test i18n đạt. Kiểm tra cuộn trong browser smoke đã đổi sang chờ chuyển động thực tế, giữ các assertion; test tập trung đã đạt trên Chrome macOS. Các head mới vẫn cần CI Ubuntu, Android và iOS riêng. Lỗi Openbox và mất JPEG trên CI Ubuntu trước đó chưa đủ log để kết luận nguyên nhân hoặc coi là đã sửa.
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |

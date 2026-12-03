@@ -83,7 +83,18 @@ export function twinLearningView(
   rows: TwinLearningRow[],
   target?: { thread: string; message: string },
 ): AiTwinLearningView {
-  const ordered = rows.sort(newestFirst);
+  const supplemental = rows.flatMap((row): TwinLearningRow[] => {
+    if (row.evidenceOnly) return [];
+    const parts = row.text.split(/\r?\n(?=[ \t]*(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：])/iu);
+    if (parts.length < 2 || !longInline(parts[0]!)) return [];
+    return parts.slice(1).flatMap((part, index) => {
+      const pair = longInline(part);
+      if (!pair?.answer.trim()) return [];
+      return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts,
+        text: `Q: ${pair.question}\nA: \u0000`, evidenceOnly: true as const, evidenceHash: answerHash(pair.answer) }];
+    });
+  });
+  const ordered = [...rows, ...supplemental].sort(newestFirst);
   const recent = twinSourceRows(ordered).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
   const questionByMessage = new Map<string, string | undefined>();
@@ -125,7 +136,7 @@ export function twinLearningView(
     const question = pair?.question.trim() ?? parentQuestion;
     const answer = pair?.answer.trim() ?? (hasQuestionLabel(text) || (!hasAnswerLabel(text) && !hasCorrectionLabel(text) && /[?？]$/u.test(text)) ? "" : withoutAnswerLabel(text));
     if (!question || !answer) continue;
-    if (!pair && !hasAnswerLabel(text) && !hasCorrectionLabel(text) && /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help))?|noted|cảm ơn(?: bạn)?|đã rõ)[!.\s]*$/iu.test(answer)) { paired.add(thread + ":" + message); continue; }
+    if (!pair && !hasAnswerLabel(text) && !hasCorrectionLabel(text) && /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help))?|noted|got it|cảm ơn(?: bạn)?|đã rõ)[!.\s]*$/iu.test(answer)) { paired.add(thread + ":" + message); continue; }
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
     if (!key) continue;

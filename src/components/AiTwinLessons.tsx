@@ -37,6 +37,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
   const processedExample = useRef<AiTwinLearningExample | null>(null);
   const addLessonButton = useRef<HTMLButtonElement>(null);
   const questionInput = useRef<HTMLInputElement>(null);
+  const errorMessage = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     if (!example) {
@@ -61,6 +62,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
 
   const reviewingExample = Boolean(form?.example);
   useEffect(() => { if (reviewingExample) questionInput.current?.focus(); }, [reviewingExample]);
+  useEffect(() => { if (error === "sourceReview" && !form && !example) errorMessage.current?.focus(); }, [error, form, example]);
 
   async function write(method: "POST" | "DELETE", data: object, path = AI_TWIN_LESSONS_PATH, revision = twin.revision, twinId = twin.id) {
     if (active.current) return;
@@ -182,7 +184,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
           </div>
         )}
         {pending && <p role="status" className="text-[12px] text-ink-secondary">{t("settings.aiTwin.saving")}</p>}
-        {error && <p role="alert" className="text-[12px] text-danger">{t(
+        {error && <p ref={errorMessage} role="alert" tabIndex={-1} className="text-[12px] text-danger">{t(
           error === "sourceReview" ? "settings.aiTwin.sourceReviewNeeded" : error === "duplicate" ? "settings.aiTwin.lessonDuplicate" :
             error === "full" ? "settings.aiTwin.lessonFull" :
               error === "changed" ? "settings.aiTwin.conflict" : "settings.aiTwin.saveError",

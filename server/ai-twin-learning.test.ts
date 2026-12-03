@@ -78,6 +78,10 @@ it("handles unanswered labels and separates multiple inline answers", () => {
   expect(twinLearningView([], [], [original, incomplete, reply]).conflictingQuestions).toEqual(["When is the invoice due?"]);
   const bundled = sample("bundled", "Q: When is the invoice due?\nA: Friday afternoon.\nQ: Who approves?\nA: The accounts team.", 4);
   expect(twinLearningView([], [], [original, bundled]).conflictingQuestions).toBeUndefined();
+  const prior = sample("prior", "Q: Who approves?\nA: The sales team.", 5);
+  const view = twinLearningView([], [], [prior, bundled], { thread: "private", message: "prior" });
+  expect(view.examples).toEqual([]);
+  expect(view.conflictingQuestions).toEqual(["Who approves?"]);
 });
 
 it("retains standalone suggestions in replies without a question chain", () => {

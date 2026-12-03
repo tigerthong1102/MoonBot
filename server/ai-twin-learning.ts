@@ -185,6 +185,7 @@ export function twinLearningView(
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
     if (hasWrappedTwinQuestion(row.text)) return true;
+    if (/(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời|Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，]/iu.test(longInline(row.text)?.answer ?? "")) return true;
     if (hasQuestionLabel(row.text) && row.text.includes("\n") && !longInline(row.text) && /(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]/iu.test(row.text)) return true;
     const key = row.thread + ":" + row.message;
     const questionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;

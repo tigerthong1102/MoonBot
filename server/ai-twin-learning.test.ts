@@ -441,6 +441,12 @@ it("detects conflicts in FAQ messages with carriage-return line endings", () => 
   expect(view.examples).toEqual([]);
 });
 
+it.each(["Correction: Monday.", "A: Monday."])("withholds inline questions with a second answer: %s", second => {
+  const row = sample("mixed", `Q: When is payment due?\nA: Friday.\n${second}`, 1);
+  expect(twinLearningView([], [], [row]).incompleteSources).toContain("private");
+  expect(twinLearningView([], [], [row], { thread: "private", message: "mixed" }).examples).toEqual([]);
+});
+
 it("pauses multiline linked questions before accepting contradictory answers", () => {
   const old = sample("old", "Q: When is the invoice due?\nA: Friday.", 1, "one");
   const question = sample("question", "When is the\ninvoice due?", 2, "two");

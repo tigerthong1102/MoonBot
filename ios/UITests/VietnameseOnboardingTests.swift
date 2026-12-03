@@ -78,8 +78,10 @@ final class VietnameseOnboardingTests: XCTestCase {
     @MainActor
     func testLocalizedLoginHeadingsWithAccessibilityText() {
         checkLoginHeading("Chat without a computer", language: "en", size: .accessibilityExtraLarge)
-        checkLoginHeading("Chat không cần máy tính", language: "vi", size: .accessibilityExtraLarge)
-        checkLoginHeading("Conversar sem computador", language: "pt-BR", size: .accessibilityExtraLarge)
+        checkLoginHeading("Chat không cần máy tính", language: "vi", size: .accessibilityExtraLarge,
+                          sendLabel: "Gửi mã qua email")
+        checkLoginHeading("Conversar sem computador", language: "pt-BR", size: .accessibilityExtraLarge,
+                          sendLabel: "Enviar código por e-mail")
     }
 
     @MainActor
@@ -90,7 +92,7 @@ final class VietnameseOnboardingTests: XCTestCase {
 
     @MainActor
     private func checkLoginHeading(_ title: String, language: String, size: UIContentSizeCategory,
-                                   checkEmailEntry: Bool = false) {
+                                   sendLabel: String = "Send email code", checkEmailEntry: Bool = false) {
         let app = XCUIApplication()
         app.launchArguments = ["--startupbot-test-fresh-welcome", "-companion.prefs.language", language,
                                "-UIPreferredContentSizeCategoryName", size.rawValue]
@@ -104,6 +106,8 @@ final class VietnameseOnboardingTests: XCTestCase {
         }
         chat.tap()
         XCTAssertTrue(app.buttons["mobile-login-cancel"].waitForExistence(timeout: 8))
+        let send = app.buttons[sendLabel]
+        XCTAssertTrue(send.exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Login-\(language)-\(size.rawValue)"
         screenshot.lifetime = .keepAlways
@@ -123,7 +127,6 @@ final class VietnameseOnboardingTests: XCTestCase {
         if !email.isHittable { app.swipeUp() }
         email.tap()
         email.typeText("reader@example.invalid")
-        let send = app.buttons["Send email code"]
         for _ in 0..<4 {
             if send.isHittable { break }
             email.swipeUp()

@@ -174,6 +174,12 @@
             "state": "translated",
             "value": "Gửi mã qua email"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar código por e-mail"
+          }
         }
       }
     },

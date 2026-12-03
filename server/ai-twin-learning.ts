@@ -122,6 +122,7 @@ export function twinSupplementalEvidence(row: TwinLearningRow, original: string)
     const pair = longInline(original.slice(start, boundaries[index + 1]));
     const question = pair && twinLearningSample(pair.question, true);
     if (!pair) return [];
+    if (/\n[^\S\n]*(?:A|Answer|Đáp|Trả lời|Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，]/iu.test(pair.answer)) return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts, text: "\u0000", evidenceOnly: true as const, incompleteEvidence: true as const }];
     if (!question) return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts, text: "\u0000", evidenceOnly: true as const, incompleteEvidence: true as const }];
     return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts,
       text: `Q: ${question}\nA:${pair.answer.trim() ? " \u0000" : ""}`, evidenceOnly: true as const, ...(pair.answer.trim() ? { evidenceHash: answerHash(pair.answer) } : {}) }];
@@ -186,6 +187,7 @@ export function twinLearningView(
     if (row.incompleteEvidence) return true;
     if (hasWrappedTwinQuestion(row.text)) return true;
     if (/(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời|Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，]/iu.test(longInline(row.text)?.answer ?? "")) return true;
+    if (row.replyToId && !longInline(row.text) && !/^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text) && /\n[^\S\n]*(?:A|Answer|Đáp|Trả lời|Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，]/iu.test(row.text)) return true;
     if (hasQuestionLabel(row.text) && row.text.includes("\n") && !longInline(row.text) && /(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]/iu.test(row.text)) return true;
     const key = row.thread + ":" + row.message;
     const questionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;

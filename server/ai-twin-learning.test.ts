@@ -445,6 +445,12 @@ it.each(["Correction: Monday.", "A: Monday."])("withholds inline questions with 
   const row = sample("mixed", `Q: When is payment due?\nA: Friday.\n${second}`, 1);
   expect(twinLearningView([], [], [row]).incompleteSources).toContain("private");
   expect(twinLearningView([], [], [row], { thread: "private", message: "mixed" }).examples).toEqual([]);
+  const question = sample("question", "When is payment due?", 1);
+  const reply = { ...sample("reply", `A: Friday.\n${second}`, 2), replyToId: "question" };
+  expect(twinLearningView([], [], [question, reply]).incompleteSources).toContain("private");
+  expect(twinLearningView([], [], [question, reply], { thread: "private", message: "reply" }).examples).toEqual([]);
+  const heading = { ...sample("heading", `Billing FAQ\nQ: When is payment due?\nA: Friday.\n${second}`, 3), replyToId: "question" };
+  expect(twinLearningView([], [], [question, heading]).incompleteSources).toContain("private");
 });
 
 it("pauses multiline linked questions before accepting contradictory answers", () => {

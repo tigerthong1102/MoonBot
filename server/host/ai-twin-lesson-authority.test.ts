@@ -127,6 +127,14 @@ it("does not let an ineligible automated reply pause unrelated lessons", async (
   expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
 });
 
+it("does not pause unrelated suggestions for an unanswered filtered URL question", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Can you check https://example.com?" });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
+});
+
 it("does not let an acknowledgment to a bot pause unrelated lessons", async () => {
   const f = await fixture();
   const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
@@ -136,6 +144,7 @@ it("does not let an acknowledgment to a bot pause unrelated lessons", async () =
   const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
   expect(view.incompleteSources).toBeUndefined();
   expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
+  expect(view.examples.some(entry => entry.text === "Please send the revised document.")).toBe(true);
 });
 
 it("uses the same parent proof for review suggestions and saves", async () => {

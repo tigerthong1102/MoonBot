@@ -54,8 +54,11 @@ struct SettingsView: View {
             }
 
             MobileChatButton()
-            if session.isMobileAccount {
+            if session.isMobileAccount, let id = session.connection?.id {
                 Section {
+                    NavigationLink { NativeTodayView(connectionID: id) } label: {
+                        Label("Today and reminders", systemImage: "calendar")
+                    }
                     Button(role: .destructive) {
                         erasing = true
                         Task {

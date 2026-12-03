@@ -222,7 +222,7 @@ fun SettingsScreen(
                 )
                 Footnote(
                     if (isStandalone) {
-                        stringResource(R.string.mobile_routines_background_limits)
+                        stringResource(R.string.mobile_routines_background_limits) + " " + stringResource(R.string.today_open_receipts)
                     } else if (alwaysOnEnabled) {
                         "StartupBot keeps a permanent notification while this is on, so scheduled " +
                             "reminders and routine results reach you even with the app fully closed."
@@ -242,7 +242,12 @@ fun SettingsScreen(
                 Footnote(activityDetail.caption)
                 MobileChatButton()
                 if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
-                    key(connection?.id) { EraseMobileHistoryButton(session) }
+                    connection?.id?.let { id ->
+                        key(id) {
+                            NativeTodayButton(session, id)
+                            EraseMobileHistoryButton(session)
+                        }
+                    }
                 }
             }
 
@@ -521,7 +526,7 @@ private fun AddressRow(
 }
 
 @Composable
-private fun SettingsButton(
+internal fun SettingsButton(
     text: String,
     enabled: Boolean = true,
     destructive: Boolean = false,

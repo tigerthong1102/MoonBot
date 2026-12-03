@@ -187,7 +187,9 @@ export function twinLearningView(
     if (hasWrappedTwinQuestion(row.text)) return true;
     if (hasQuestionLabel(row.text) && row.text.includes("\n") && !longInline(row.text) && /(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]/iu.test(row.text)) return true;
     const key = row.thread + ":" + row.message;
-    if (referenced.has(key) && row.text.includes("\n") && (/[?？]$/u.test(row.text) || hasQuestionLabel(row.text) || explicitlyAnswered.has(key)) && !longInline(row.text) && supplementalByParent.get(key)?.length !== 1 && !hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text)) return true;
+    const questionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;
+    const answersParent = questionParent && !questionParent.text.includes("\n") && (hasQuestionLabel(questionParent.text) || /[?？]$/u.test(questionParent.text)) && !isIndependentTwinQuestion(row.text);
+    if (referenced.has(key) && row.text.includes("\n") && (/[?？]$/u.test(row.text) || hasQuestionLabel(row.text) || (explicitlyAnswered.has(key) && !answersParent)) && !longInline(row.text) && supplementalByParent.get(key)?.length !== 1 && !hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text)) return true;
     if (supplementalByParent.has(row.thread + ":" + row.message) && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text))) return true;
     if (supplementalByParent.has(row.thread + ":" + row.message) && /^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text)) return false;
     if (row.replyToId && supplementalByParent.has(row.thread + ":" + row.message) && !longInline(row.text)) return true;

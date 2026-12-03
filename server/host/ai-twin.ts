@@ -146,7 +146,7 @@ export function createAiTwinHost(deps: {
       .map((group) => ({ id: group.id, label: group.name }));
     const rows = learnedRows(auth, sources, false, true);
     const view = twinLearningView(conversations, rooms, rows, target);
-    const proofSources = [...new Set(view.examples.map(example => example.thread))];
+    const proofSources = target ? [] : [...new Set(view.examples.map(example => example.thread))];
     const index = twinSourceIndex(twinSourceRows(learnedRows(auth, proofSources, false, true, true)));
     return { ...view, examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
   }

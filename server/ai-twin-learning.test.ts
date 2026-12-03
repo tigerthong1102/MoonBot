@@ -29,6 +29,17 @@ it("does not follow an acknowledgment as an answer ancestor", () => {
   expect(result.examples.some(entry => entry.message === "answer")).toBe(true);
 });
 
+it("recognizes a correction to a multiline answer without pausing unrelated sources", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const answer = { ...sample("answer", "Friday afternoon.\nPlease notify accounting.", 2), replyToId: "question" };
+  const correction = { ...sample("correction", "Correction: Monday afternoon.", 3), replyToId: "answer" };
+  const unrelated = sample("unrelated", "Q: Who approves?\nA: Finance.", 4, "other");
+  const view = twinLearningView([], [], [question, answer, correction, unrelated]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.conflictingQuestions).toContain("When is payment due?");
+  expect(view.examples.some(entry => entry.message === "unrelated")).toBe(true);
+});
+
 it("does not attribute a headed FAQ or Portuguese thanks to the parent question", () => {
   const question = sample("question", "When will the shipment arrive?", 1);
   const answer = { ...sample("answer", "Friday afternoon.", 2), replyToId: "question" };

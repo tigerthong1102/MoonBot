@@ -977,3 +977,54 @@ can lose an alert. Never manufacture a new occurrence to retry it. HTTP 409
 means no new claim, including duplicate or revoked registration. Only HTTP 202
 reports provider acceptance. Claims become eligible for pruning after a day on
 the next claim. The relay has no evidence that a phone displayed an alert.
+
+### Session-bound reminder grants (disabled by default)
+
+Apply migration 0022 first. Reserve a dedicated gateway installation with
+`REMINDER_GRANT_INSTALLATION`. Keep that ID configured even when pausing sends.
+It prevents this installation from sending legacy reminder, chat and activity
+pushes. Use a separate ID for any legacy relay. Enable issuance and v2 sends
+only with `REMINDER_GRANTS_ENABLED=1`. Revocation stays available while paused.
+Before changing the service ID, revoke the old installation and retire its jobs.
+
+The gateway holds the installation credential. It may serve multiple accounts.
+Its installation owner has no authority to grant another user's session.
+Enrollment requires both that service credential and the verified account's
+current Better Auth bearer. The gateway must obtain explicit native opt-in,
+verify the local owner, session and device, and serialize a strictly increasing
+generation per installation and token across all workers and accounts.
+Keep this feature off until that gateway exists and deployment logs and traces
+are confirmed to exclude bodies and credentials. Use the trusted HTTPS issuer
+origin, reject redirects and never persist or queue the forwarded account bearer.
+
+After registering the alert token, POST JSON to
+`/v1/installations/self/push/reminder-grant` with installation authorization.
+
+- Issue with `{action:"issue", owner, accountToken, tokenHash, generation, expires}`.
+  Use lowercase SHA-256 hex of the exact registered token. Supply the absolute
+  local session deadline in epoch milliseconds. The issuer derives the owner
+  from the verified session and rejects mismatches. It returns
+  `{grantId, generation, issuerSession, expires}`. Expiry is capped by the
+  issuer session, installation credential and eight hours. Retry the same
+  generation after a lost response. Renewal requires a fresh enrollment and
+  a higher generation. Never transfer queued occurrences to a new binding.
+- Revoke with `{action:"revoke", tokenHash, generation}` on logout, disable,
+  account switch or token change. Cancel local jobs first and durably retry
+  revocation. A generation fence survives deletion and rejects delayed
+  enrollment. A stale revoke cannot remove a newer binding. Re-registering a
+  deleted device or rotating credentials requires a higher generation.
+- Send to the existing reminder path with `v:2`, all v1 payload fields and
+  `owner`, `grantId`, `generation`. Recheck local session and consent first.
+  D1 checks the current verified issuer session, grant, installation credential
+  and alert registration in the same statement that claims the occurrence.
+  Occurrences must be scheduled at or after grant issuance. The relay never
+  includes account or grant fields in provider payloads. A successful claim
+  cannot recall an in-flight notification. Provider acceptance does not
+  establish device delivery. Keep the original occurrence on uncertain retries.
+
+The gateway must still bind the actual phone and deliver local revocations.
+An offline logout cannot instantly invalidate a remote claim. D1 retains the
+per-token generation until installation deletion. Existing registration stores
+the provider token. The grant table stores its hash and session ID, never an
+additional account bearer. The service installation retains the existing
+registration quota. Do not enable a shared deployment without checking capacity.

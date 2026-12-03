@@ -2,6 +2,7 @@
 // with a service account of the Firebase project the Android build was registered in.
 import { z } from "zod";
 
+import { checkServicePush } from "./reminder-grant";
 import { errorResponse, HTTPError, json, readBoundedJSON } from "./http";
 import { requireInstallation, requireInstallationAndRead, sha256 } from "./installations";
 import {
@@ -285,6 +286,7 @@ function limitStatement(env: Env, installationId: string, action: string, limit:
 
 export async function registerPushDevice(request: Request, env: Env): Promise<Response> {
   const installation = await requireInstallation(request, env);
+  checkServicePush(request, env, installation.installation_id, false);
   const config = readPushConfig(env) ?? unavailable();
   const body = await parse(request, registerSchema);
   const platform: PushPlatform = body.platform ?? "apns";
@@ -318,6 +320,7 @@ export async function registerPushDevice(request: Request, env: Env): Promise<Re
 
 export async function unregisterPushDevice(request: Request, env: Env): Promise<Response> {
   const installation = await requireInstallation(request, env);
+  checkServicePush(request, env, installation.installation_id, false);
   const body = await parse(request, unregisterSchema);
   await env.DB.prepare("DELETE FROM installation_push_devices WHERE installation_id = ? AND token_hash = ?")
     .bind(installation.installation_id, await sha256(body.token))
@@ -376,6 +379,7 @@ export async function sendToRegistered<T extends { token: string }>(
       "SELECT token, platform, environment, purpose FROM installation_push_devices WHERE installation_id = ? AND token_hash = ?",
     ).bind(installationId, tokenHash)
     : null);
+  checkServicePush(request, env, installation.installation_id, true);
   const config = readPushConfig(env) ?? unavailable();
   if (parseError || !body) throw parseError ?? new HTTPError(400, "invalid_request");
   // Only a token this installation registered, so a relay credential cannot be pointed at somebody else's phone.

@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { sha256 } from "../src/installations";
 import { createAuth } from "../src/auth";
 import { readConfig } from "../src/config";
 import { createWorker } from "../src/index";
@@ -432,4 +433,180 @@ it("keeps legacy reminder frames on the chat route and rejects injected Today fi
   expect(payload.body).toEqual(payload.omb);
   expect(payload.omb).not.toHaveProperty("destination");
   expect(payload.omb).not.toHaveProperty("event");
+});
+
+const grantPath = "/v1/installations/self/push/reminder-grant";
+const reminderPath = "/v1/installations/self/push/reminder";
+
+async function grantFixture() {
+  const base = await pushEnv((await apnsKey()).privateKeyPem);
+  const apns = fakeApns();
+  const worker = createWorker(fetch, apns.fetch);
+  const service = await installation(worker, base, "service@example.test");
+  const phone = await installation(worker, base, "phone@example.test");
+  const user = async (token: string) => {
+    const response = await call(worker, base, "/v1/me", { method: "GET", token });
+    return (await response.json<{ user: { id: string } }>()).user.id;
+  };
+  const owner = await user(phone.accountToken);
+  const peer = await user(service.accountToken);
+  const enabled = { ...base, REMINDER_GRANT_INSTALLATION: service.id, REMINDER_GRANTS_ENABLED: "1" };
+  expect((await register(worker, enabled, service.credential)).status).toBe(200);
+  const tokenHash = await sha256(TOKEN_A);
+  const request = { action: "issue", owner, accountToken: phone.accountToken, tokenHash, generation: 1, expires: Date.now() + 600000 };
+  const grant = (body: unknown = request, token = service.credential, bindings: Env = enabled) =>
+    call(worker, bindings, grantPath, { token, body });
+  const issue = async (body = request) => {
+    const response = await grant(body);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    return response.json<{ grantId: string; generation: number; expires: number; issuerSession: string }>();
+  };
+  const message = ({ grantId, generation }: { grantId: string; generation: number }) => ({
+    v: 2, owner, grantId, generation, token: TOKEN_A, occurrence: crypto.randomUUID(), scheduledFor: Date.now(),
+  });
+  const post = (body: unknown, bindings: Env = enabled) => call(worker, bindings, reminderPath, { token: service.credential, body });
+  return { apns, worker, service, phone, owner, peer, enabled, request, grant, issue, message, post };
+}
+
+it("requires both proofs, keeps service push separate and claims only once across retries", async () => {
+  const f = await grantFixture();
+  const disabled = { ...f.enabled, REMINDER_GRANTS_ENABLED: "0", REMINDER_PUSH_INSTALLATION: f.service.id };
+  expect((await f.grant(f.request, f.service.credential, disabled)).status).toBe(404);
+  expect((await f.grant(f.request, f.phone.credential)).status).toBe(403);
+  expect((await f.grant({ ...f.request, owner: f.peer })).status).toBe(401);
+  expect((await f.grant({ ...f.request, accountToken: f.service.credential })).status).toBe(401);
+  const grant = await f.issue();
+  expect(grant.expires).toBe(f.request.expires);
+  expect(await f.issue()).toEqual(grant);
+  const body = f.message(grant);
+  expect((await f.post(body, disabled)).status).toBe(503);
+  expect((await f.post({ v: 1, token: TOKEN_A, occurrence: body.occurrence, scheduledFor: body.scheduledFor }, disabled)).status).toBe(503);
+  expect((await send(f.worker, disabled, f.service.credential)).status).toBe(403);
+  for (const change of [{ owner: f.peer }, { generation: 2 }, { grantId: crypto.randomUUID() }, { scheduledFor: body.scheduledFor - 60000 }])
+    expect((await f.post({ ...body, ...change })).status).toBe(409);
+  const results = await Promise.all([f.post(body), f.post(body)]);
+  expect(results.map(r => r.status).sort()).toEqual([202,409]);
+  expect(f.apns.calls).toHaveLength(1);
+  expect(JSON.stringify(f.apns.calls[0].body)).not.toContain(f.owner);
+  expect(JSON.stringify(f.apns.calls[0].body)).not.toContain(grant.grantId);
+});
+
+it("fences old enrollments and delayed revokes when the same token switches owners", async () => {
+  const f = await grantFixture();
+  const first = await f.issue();
+  const secondRequest = { ...f.request, owner: f.peer, accountToken: f.service.accountToken, generation: 2 };
+  const second = await f.issue(secondRequest);
+  const revoke = { action: "revoke", tokenHash: f.request.tokenHash, generation: 1 };
+  expect((await f.grant(revoke)).status).toBe(409);
+  expect((await f.grant()).status).toBe(409);
+  expect((await f.post(f.message(first))).status).toBe(409);
+  expect((await f.post(f.message(second))).status).toBe(409);
+  expect((await f.post({ ...f.message(second), owner: f.peer })).status).toBe(202);
+  expect((await f.grant({ ...revoke, generation: 2 }, f.service.credential,
+    { ...f.enabled, REMINDER_GRANTS_ENABLED: "0" } as Env)).status).toBe(200);
+  expect((await f.grant(secondRequest)).status).toBe(409);
+  expect((await f.post({ ...f.message(second), owner: f.peer })).status).toBe(409);
+  await Promise.all([f.grant({ ...revoke, generation: 3 }), f.grant({ ...f.request, generation: 3 })]);
+  expect((await f.grant({ ...f.request, generation: 3 })).status).toBe(409);
+  expect(f.apns.calls).toHaveLength(1);
+});
+
+it.each(["sign-out", "unverified", "session-expired", "grant-expired", "device-replaced", "credential-rotated"])(
+  "checks live authority on dispatch after %s", async reason => {
+    const f = await grantFixture();
+    const grant = await f.issue();
+    const body = f.message(grant);
+    if (reason === "sign-out") {
+      const response = await call(f.worker, f.enabled, "/api/auth/sign-out", { token: f.phone.accountToken, body: {} });
+      expect(response.status).toBe(200);
+    } else if (reason === "unverified") {
+      await env.DB.prepare("UPDATE user SET emailVerified=0 WHERE id=?").bind(f.owner).run();
+    } else if (reason === "session-expired") {
+      await env.DB.prepare("UPDATE session SET expiresAt=? WHERE id=?").bind(new Date(0).toISOString(), grant.issuerSession).run();
+    } else if (reason === "grant-expired") {
+      await env.DB.prepare("UPDATE reminder_grants SET expires=0 WHERE grant_id=?").bind(grant.grantId).run();
+    } else if (reason === "device-replaced") {
+      await env.DB.prepare("DELETE FROM installation_push_devices WHERE installation_id=?").bind(f.service.id).run();
+      await register(f.worker, f.enabled, f.service.credential);
+      expect((await f.grant()).status).toBe(409);
+    } else {
+      const rotated = await call(f.worker, f.enabled, `/v1/installations/${f.service.id}/credentials/rotate`, { token: f.service.accountToken, body: {} });
+      expect(rotated.status).toBe(201);
+      const token = (await rotated.json<{ credential: string }>()).credential;
+      expect((await call(f.worker, f.enabled, reminderPath, { token, body })).status).toBe(409);
+      expect((await f.post(body)).status).toBe(401);
+      expect(f.apns.calls).toHaveLength(0);
+      return;
+    }
+    expect((await f.post(body)).status).toBe(409);
+    expect(f.apns.calls).toHaveLength(0);
+  },
+);
+
+it("does not echo or log the forwarded bearer or persist it in the grant", async () => {
+  const f = await grantFixture();
+  const spies = (["log", "warn", "error", "info", "debug"] as const).map(level => vi.spyOn(console, level));
+  try {
+    const good = await f.grant();
+    const bad = await f.grant({ ...f.request, owner: f.peer });
+    const stored = await env.DB.prepare("SELECT * FROM reminder_grants").all();
+    const observed = JSON.stringify([await good.text(), await bad.text(), stored.results, spies.map(s => s.mock.calls)]);
+    expect(observed).not.toContain(f.phone.accountToken);
+    expect(observed).not.toContain(f.service.credential);
+    expect(observed).not.toContain(TOKEN_A);
+  } finally {
+    spies.forEach(s => s.mockRestore());
+  }
+});
+
+it("bounds grants by the gateway, credential and eight-hour ceiling without extending retries", async () => {
+  const f = await grantFixture();
+  expect((await f.grant({ ...f.request, expires: Date.now() - 1 })).status).toBe(409);
+  const long = { ...f.request, expires: Date.now() + 86400000 };
+  const first = await f.issue(long);
+  expect(first.expires).toBeLessThanOrEqual(Date.now() + 8 * 3600000);
+  expect(await f.issue(long)).toEqual(first);
+  const expires = Date.now() + 60000;
+  await env.DB.prepare("UPDATE installation_credentials SET expires_at=? WHERE installation_id=?")
+    .bind(expires, f.service.id).run();
+  expect((await f.issue({ ...long, generation: 2 })).expires).toBe(expires);
+});
+
+it("checks the same token and rechecks the issuer session after planning, before the D1 claim", async () => {
+  const f = await grantFixture();
+  const grant = await f.issue();
+  await register(f.worker, f.enabled, f.service.credential, TOKEN_B);
+  expect((await f.post({ ...f.message(grant), token: TOKEN_B })).status).toBe(409);
+  let claiming = false;
+  const DB = new Proxy(env.DB, {
+    get(target, key) {
+      if (key === "prepare") return (sql: string) => {
+        if (sql.includes("INSERT OR IGNORE INTO reminder_push_attempts")) claiming = true;
+        return target.prepare(sql);
+      };
+      if (key === "batch") return async (statements: D1PreparedStatement[]) => {
+        if (claiming) await target.prepare("DELETE FROM session WHERE id=?").bind(grant.issuerSession).run();
+        return target.batch(statements);
+      };
+      return Reflect.get(target, key);
+    },
+  });
+  expect((await f.post(f.message(grant), { ...f.enabled, DB })).status).toBe(409);
+  expect(claiming).toBe(true);
+  expect(f.apns.calls).toHaveLength(0);
+});
+
+it("refuses plaintext enrollment and oversized account proof without writing a grant", async () => {
+  const f = await grantFixture();
+  const ctx = createExecutionContext();
+  const req = new Request("http://auth.openmausbot.test" + grantPath, {
+    method: "POST",
+    headers: { authorization: "Bearer " + f.service.credential, "content-type": "application/json" },
+    body: JSON.stringify(f.request),
+  });
+  expect((await f.worker.fetch(req, f.enabled, ctx)).status).toBe(400);
+  await waitOnExecutionContext(ctx);
+  expect((await f.grant({ ...f.request, accountToken: "x".repeat(7000) })).status).toBe(413);
+  expect(await env.DB.prepare("SELECT count(*) AS n FROM reminder_grants").first("n")).toBe(0);
 });

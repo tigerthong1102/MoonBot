@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { ReminderPushRequest, ReminderPushTarget } from "../../../packages/phone-protocol/src/phone-push";
+import { grantFields, liveReminderGrant, reminderGrantsEnabled, reminderService } from "./reminder-grant";
+import { dbNow } from "./session-time";
 import { errorResponse } from "./http";
 import { sha256 } from "./installations";
 import { ANY_TOKEN, sendToRegistered } from "./push";
@@ -11,6 +13,7 @@ const schema = z.strictObject({
   scheduledFor: z.number().int().positive(),
   language: z.enum(["en", "vi"]).optional(),
 }) satisfies z.ZodType<ReminderPushRequest>;
+const requests = z.discriminatedUnion("v", [schema, schema.extend({ v: z.literal(2), ...grantFields })]);
 const windowMs = 300_000;
 
 function eventId(installation: string, tokenHash: string, occurrence: string) {
@@ -19,8 +22,12 @@ function eventId(installation: string, tokenHash: string, occurrence: string) {
 
 export function sendReminderPush(request: Request, env: Env, pushFetch: typeof fetch, requestId: string) {
   const allowed = (env as Env & { REMINDER_PUSH_INSTALLATION?: string }).REMINDER_PUSH_INSTALLATION;
-  return sendToRegistered(request, env, pushFetch, requestId, schema, async (body, row, config, now, installation) => {
-    if (installation !== allowed) return errorResponse(503, "push_unavailable");
+  return sendToRegistered(request, env, pushFetch, requestId, requests, async (body, row, config, now, installation) => {
+    const service = reminderService(env);
+    const admitted = body.v === 2
+      ? installation === service && reminderGrantsEnabled(env)
+      : installation !== service && installation === allowed;
+    if (!admitted) return errorResponse(503, "push_unavailable");
     if (row.purpose !== "alert") return errorResponse(404, "push_device_unknown");
     const ttl = Math.floor((body.scheduledFor + windowMs - now) / 1000);
     if (body.scheduledFor > now || ttl < 1) return errorResponse(400, "invalid_reminder_time");
@@ -41,15 +48,19 @@ export function sendReminderPush(request: Request, env: Env, pushFetch: typeof f
     const event = await eventId(installation, tokenHash, body.occurrence);
     const now = Date.now();
     if (now >= body.scheduledFor + windowMs) return errorResponse(400, "invalid_reminder_time");
+    const scope = body.v === 2 ? [body.grantId, body.generation, body.owner, body.scheduledFor] : [];
     const [, claim] = await env.DB.batch([
       env.DB.prepare("DELETE FROM reminder_push_attempts WHERE expires_at <= ?").bind(now),
       env.DB.prepare(`INSERT OR IGNORE INTO reminder_push_attempts(event_hash,expires_at)
         SELECT ?,? FROM installation_push_devices d
         JOIN installations i ON i.id=d.installation_id
         JOIN installation_credentials c ON c.installation_id=i.id
-        WHERE i.id=? AND i.revoked_at IS NULL AND c.lookup_id=? AND c.revoked_at IS NULL AND c.expires_at>?
-          AND d.token_hash=? AND d.platform=? AND d.environment=? AND d.purpose='alert'`)
-        .bind(event, now + 86_400_000, installation, lookup, now, tokenHash, row.platform, row.environment),
+        ${body.v === 2 ? liveReminderGrant : ""}
+        WHERE i.id=? AND i.revoked_at IS NULL AND c.lookup_id=? AND c.revoked_at IS NULL AND c.expires_at>${dbNow}
+          AND ?>=${dbNow}+1000
+          AND d.token_hash=? AND d.platform=? AND d.environment=? AND d.purpose='alert'
+          ${body.v === 2 ? "AND g.grant_id=? AND g.generation=? AND g.owner=? AND g.issued<=?" : ""}`)
+        .bind(event, now + 86_400_000, installation, lookup, body.scheduledFor + windowMs, tokenHash, row.platform, row.environment, ...scope),
     ]);
     return claim.meta.changes === 1 ? null : errorResponse(409, "reminder_not_claimed");
   });

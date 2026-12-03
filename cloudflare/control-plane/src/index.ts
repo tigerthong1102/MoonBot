@@ -13,6 +13,7 @@ import {
   sweepManagedEndpointCleanup,
 } from "./endpoints";
 import { registerPushDevice, sendPush, unregisterPushDevice } from "./push";
+import { changeReminderGrant, reminderPath } from "./reminder-grant";
 import { sendReminderPush } from "./push-reminder";
 import { sendActivityPush } from "./push-activity";
 import { issueRelayToken, relayAdoption } from "./relay";
@@ -157,7 +158,10 @@ async function route(
   if (request.method === "POST" && url.pathname === "/v1/installations/self/push/send") {
     return sendPush(request, env, pushFetch, requestId);
   }
-  if (request.method === "POST" && url.pathname === "/v1/installations/self/push/reminder") {
+  if (request.method === "POST" && url.pathname === "/v1/installations/self/push/reminder-grant") {
+    return changeReminderGrant(request, env, auth);
+  }
+  if (request.method === "POST" && url.pathname === reminderPath) {
     return sendReminderPush(request, env, pushFetch, requestId);
   }
   if (request.method === "POST" && url.pathname === "/v1/installations/self/push/activity") {

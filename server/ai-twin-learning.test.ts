@@ -430,6 +430,10 @@ it("pauses multiline linked questions before accepting contradictory answers", (
   expect(twinLearningView([], [], rows).incompleteSources).toContain("two");
   expect(twinLearningView([], [], rows).examples).toEqual([]);
   expect(twinLearningView([], [], rows, { thread: "one", message: "old" }).examples).toEqual([]);
+  const labeled = { ...question, text: "Q: When is the\ninvoice due" };
+  const labeledReply = { ...reply, text: "A: Monday afternoon." };
+  expect(twinLearningView([], [], [old, labeled, labeledReply]).incompleteSources).toContain("two");
+  expect(twinLearningView([], [], [old, labeled, labeledReply], { thread: "one", message: "old" }).examples).toEqual([]);
 });
 
 it("retains unrelated examples when safe secondary questions conflict", () => {

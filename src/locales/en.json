@@ -12033,6 +12033,7 @@
   "mobileChat.receiptRepeat": "Enter the full key from your saved copy",
   "mobileChat.receiptMismatch": "The key does not match. Check your saved copy.",
   "mobileChat.deletionRequest": "Request account deletion",
+  "mobileChat.deletionCopies": "Drafts and other content already sent to another device may remain there. This request cannot recall those copies.",
   "mobileChat.deletionScope": "Save a copy first. Confirmation permanently removes private chats, excerpts and schedules from this gateway, stops future scheduled runs and ends gateway access including wallet access. Work already sent may still be billed. Resolve unused credit first. Other systems require separate review with no promised deadline. Shared content remains available to authorized people. Transaction records are retained for reconciliation and disputes pending review. Manage store subscriptions separately.",
   "mobileChat.deletionConfirm": "Erase gateway data and request account review",
   "mobileChat.deletionCancel": "Cancel",

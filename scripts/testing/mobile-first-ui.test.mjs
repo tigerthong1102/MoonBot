@@ -9,11 +9,15 @@ const saved = "970f6a6d-8f24-4331-8400-7d673278185a";
 const el = id => document.getElementById(id);
 const idle = () => vi.waitFor(() => expect(el("send").disabled).toBe(false));
 
+function mountPage(language) {
+  const catalog = mobileCatalog(language);
+  document.documentElement.lang = catalog.locale;
+  document.body.innerHTML = renderMobilePage(html, catalog).split("<body>")[1].split('<script type="module"')[0];
+}
+
 beforeEach(() => {
   vi.resetModules();
-  document.documentElement.lang = "en";
-  const body = renderMobilePage(html, mobileCatalog("en")).split("<body>")[1].split('<script type="module"')[0];
-  document.body.innerHTML = body;
+  mountPage("en");
   vi.stubGlobal("BroadcastChannel", undefined);
   // happy-dom lacks the browser's Option(text, value) constructor.
   vi.stubGlobal("Option", function Option(text, value) {
@@ -542,4 +546,30 @@ it("explains a pending personal charge without retrying closure or displaying pr
  expect(el("receiptRepeat").value).toBe("");
  expect(el("chat").hidden).toBe(false);
  expect(calls).toHaveLength(2);
+});
+
+it.each([
+  ["en","another device may remain there"],
+  ["vi","có thể vẫn còn trên thiết bị đó"],
+  ["pt-BR","podem continuar nele"],
+])("shows the warning about transferred copies before confirmation in %s",async(language,phrase)=>{
+  mountPage(language);
+  const requests=[];
+  vi.stubGlobal("fetch",vi.fn(async path=>{
+    if(path.endsWith("/threads")) return Response.json({account:"alice",threads:[],accountDeletionReview:true});
+    if(path.includes("account-deletion")) requests.push(path);
+    return Response.json({receipt:"x".repeat(43)});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(()=>expect(el("deletionPanel").hidden).toBe(false));
+  el("deletionPanel").open=true;
+  el("deletionStart").click();
+  await vi.waitFor(()=>expect(el("deletionToken").value).toHaveLength(43));
+  el("receiptSave").click();
+  const confirm=el("deletionForm").querySelector('[data-t="deletionConfirm"]');
+  const warning=el(confirm.getAttribute("aria-describedby"));
+  expect(warning.textContent).toContain(phrase);
+  expect(warning.closest("[hidden]")).toBeNull();
+  expect(warning.nextElementSibling).toBe(confirm);
+  expect(requests).toEqual(["/mobile/account-deletion/start"]);
 });

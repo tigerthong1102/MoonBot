@@ -23,7 +23,8 @@
 <button class="ui-button" type="button" id="receiptSave" data-t="receiptSaved"></button>
 <div id="deletionVerify" hidden><label for="receiptRepeat" data-t="receiptRepeat"></label><input id="receiptRepeat" type="password" autocomplete="off" required maxlength="43">
 <label for="deletionOtp" data-t="otp"></label><input id="deletionOtp" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric" autocomplete="one-time-code">
-<button class="ui-button" data-t="deletionConfirm"></button></div><button class="ui-button" type="button" id="deletionCancel" data-t="deletionCancel"></button></form></details>
+<p id="deletionCopies" data-t="deletionCopies"></p>
+<button class="ui-button" aria-describedby="deletionCopies" data-t="deletionConfirm"></button></div><button class="ui-button" type="button" id="deletionCancel" data-t="deletionCancel"></button></form></details>
 <details id="excerptPanel"><summary data-t="savedExcerpts"></summary><ul id="excerptList"></ul></details>
 <details id="aiRoutinePanel"><summary data-t="aiSchedule"></summary><ul id="aiRoutineList"></ul>
 <form id="aiRoutineForm"><label for="aiPrompt" data-t="aiPrompt"></label><textarea id="aiPrompt" maxlength="2000" required></textarea>

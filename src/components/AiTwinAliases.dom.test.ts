@@ -10,7 +10,7 @@ vi.mock("@/state/api", async (load) => ({ ...await load<object>(), api: vi.fn() 
 
 it("shows approved aliases when editing and sends them only on save", async () => {
   const twin: AiTwinProfile = { id: "twin", name: "Twin", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 };
-  const lesson: AiTwinLesson = { id: "lesson", question: "When?", aliases: ["What time?"], answer: "Tomorrow.", source: "owner", updatedAt: 0 };
+  const lesson: AiTwinLesson = { id: "lesson", question: "When?", aliases: ["What\ntime?"], answer: "Tomorrow.", source: "owner", updatedAt: 0 };
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host);
   const button = (text: string) => [...host.querySelectorAll("button")].find(node => node.textContent?.trim() === text)!;
@@ -18,6 +18,13 @@ it("shows approved aliases when editing and sends them only on save", async () =
     await act(async () => root.render(createElement(AiTwinLessons, { twin, lessons: [lesson], changed: vi.fn(), refresh: vi.fn() })));
     await act(async () => button("Private lessons").click());
     await act(async () => button("Edit lesson").click());
+    const disclosure = button("Advanced");
+    const panel = document.getElementById(disclosure.getAttribute("aria-controls")!)!;
+    expect(disclosure.getAttribute("aria-expanded")).toBe("false");
+    expect(panel.hasAttribute("hidden")).toBe(true);
+    await act(async () => disclosure.click());
+    expect(disclosure.getAttribute("aria-expanded")).toBe("true");
+    expect(panel.hasAttribute("hidden")).toBe(false);
     expect([...host.querySelectorAll("textarea")].some(node => node.value === "What time?")).toBe(true);
     expect(api).not.toHaveBeenCalled();
     vi.mocked(api).mockRejectedValueOnce(new ApiError("twin_lesson_empty", 400, { error: "twin_lesson_empty" }));

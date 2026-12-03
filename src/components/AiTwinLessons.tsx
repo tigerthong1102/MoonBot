@@ -26,7 +26,9 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
   example?: AiTwinLearningExample | null;
 }) {
   const panelId = useId();
+  const aliasesPanelId = useId();
   const [open, setOpen] = useState(false);
+  const [aliasesOpen, setAliasesOpen] = useState(false);
   const [form, setForm] = useState<LessonForm | null>(null);
   const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "aliases" | "aliasConflict" | "lessonEmpty" | null>(null);
   const [pending, setPending] = useState(false);
@@ -131,7 +133,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
                 <div dir="auto" className="whitespace-pre-wrap break-words text-ink-secondary">{lesson.answer}</div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="ui-button" disabled={pending || selecting}
-                    onClick={() => { setError(null); setForm({ lessonId: lesson.id, question: lesson.question, answer: lesson.answer, aliasesText: lesson.aliases?.join("\n") ?? "", allowProvider: lesson.allowProvider === true }); }}>
+                    onClick={() => { setError(null); setForm({ lessonId: lesson.id, question: lesson.question, answer: lesson.answer, aliasesText: lesson.aliases?.map(alias => alias.replace(/\s+/gu, " ")).join("\n") ?? "", allowProvider: lesson.allowProvider === true }); }}>
                     {t("settings.aiTwin.editLesson")}
                   </button>
                   <button type="button" className="ui-button" disabled={pending || selecting}
@@ -163,13 +165,14 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
                 maxLength={AI_TWIN_LESSON_ANSWER_MAX} required disabled={pending}
                 onChange={(event) => setForm({ ...form, answer: event.target.value })} />
             </SettingsField>
-            <details>
-              <summary>{t("organization.advanced")}</summary>
+            <button type="button" className="ui-button justify-self-start" aria-expanded={aliasesOpen} aria-controls={aliasesPanelId}
+              onClick={() => setAliasesOpen(value => !value)}>{t("organization.advanced")}</button>
+            <div id={aliasesPanelId} hidden={!aliasesOpen}>
               <SettingsField label={t("settings.aiTwin.lessonAliases")}>
                 <textarea className={`${SETTINGS_INPUT} h-auto min-h-20 py-1.5`} dir="auto" value={form.aliasesText ?? ""} rows={3} disabled={pending}
                   onChange={(event) => setForm({ ...form, aliasesText: event.target.value })} />
               </SettingsField>
-            </details>
+            </div>
             <label className="flex items-start gap-2 text-[13px]">
               <input type="checkbox" checked={form.allowProvider} disabled={pending}
                 onChange={(event) => setForm({ ...form, allowProvider: event.target.checked })} />

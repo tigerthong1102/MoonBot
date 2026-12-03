@@ -9,11 +9,12 @@ function originalOffset(text,offset) {
 export function installExcerpts({el,t,api,action,owner,conversation,status}) {
   const panel=el("excerptPanel"),list=el("excerptList"),dialog=el("excerptDialog");
   const content=el("excerptContent"),confirm=el("excerptConfirm"),label=el("excerptTitle");
-  let generation=0,dialogGeneration=0;
+  let generation=0,dialogGeneration=0,citation,selection;
   function close() {
     dialogGeneration++;
+    citation=selection=undefined;
     if (dialog.open) dialog.close();
-    content.value="";
+    content.value=label.textContent="";
     confirm.onclick=null;
   }
   function clear() { generation++; close(); panel.open=false; list.replaceChildren(); }
@@ -30,6 +31,7 @@ export function installExcerpts({el,t,api,action,owner,conversation,status}) {
     const account=owner(),current=++generation;
     const {items,revision}=await request("list",{});
     if (!account || account!==owner() || current!==generation || !panel.open) return;
+    if (citation && !items.some(item=>item.id===citation)) close();
     list.replaceChildren();
     for (const item of items) {
       const li=document.createElement("li"),quote=document.createElement("blockquote");
@@ -38,6 +40,7 @@ export function installExcerpts({el,t,api,action,owner,conversation,status}) {
         if (current!==generation || account!==owner()) return;
         const cited=await request("citation",{id:item.id});
         if (current!==generation || account!==owner()) return;
+        citation=cited.id;
         label.textContent=cited.title;
         content.value=cited.content;
         confirm.hidden=true;
@@ -57,13 +60,14 @@ export function installExcerpts({el,t,api,action,owner,conversation,status}) {
     const account=owner(),thread=conversation();
     if (!account || !thread || !["complete","limited"].includes(turn.state) || !turn[part]) return;
     const source={thread,turn:turn.id,part};
-    const current=()=>account===owner() && thread===conversation() && node.isConnected;
+    const current=()=>account===owner() && thread===conversation();
     node.parentElement.append(button(t("selectExcerpt"),async()=>{
-      if (!current()) return;
+      if (!current() || !node.isConnected) return;
       const data=await request("prepare",source);
       if (!current()) return;
       close();
       const ticket=dialogGeneration;
+      selection={source,instance:data.instance,fingerprint:data.fingerprint};
       label.textContent=t("selectExcerptRange");
       content.value=data.content;
       confirm.hidden=false;
@@ -83,9 +87,25 @@ export function installExcerpts({el,t,api,action,owner,conversation,status}) {
       content.setSelectionRange(0,0);
     }));
   }
+  async function sync() {
+    const ticket=dialogGeneration,account=owner();
+    try {
+      if (selection) {
+        const snapshot=selection;
+        const current=await request("prepare",snapshot.source);
+        if (ticket===dialogGeneration && (snapshot.instance!==current.instance || snapshot.fingerprint!==current.fingerprint)) close();
+      }
+      if (panel.open && account===owner()) await refresh();
+    } catch (error) {
+      if (account===owner() && ticket===dialogGeneration) clear();
+      throw error;
+    }
+  }
+  el("tools").addEventListener("toggle",()=>{if (!el("tools").open) clear();});
+  document.addEventListener("visibilitychange",()=>{if (document.hidden) clear();});
   panel.ontoggle=()=>{if (panel.open) action(refresh);else list.replaceChildren();};
   el("excerptClose").onclick=close;
   dialog.oncancel=()=>close();
   window.addEventListener("pagehide",clear);
-  return {attach,clear};
+  return {attach,clear,sync};
 }

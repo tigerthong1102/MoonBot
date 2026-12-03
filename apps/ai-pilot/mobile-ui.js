@@ -159,6 +159,7 @@ function formatAnswer(element, text) {
   const copy = document.createElement("button");
   copy.className = "ui-button";
   copy.type = "button";
+  copy.dataset.copyAnswer = "";
   copy.textContent = t("copy");
   copy.onclick = async () => {
     if (await copyText(text) === "failed") status(t("error"));
@@ -295,6 +296,7 @@ async function refreshAccountChat() {
   syncing = true;
   let delay = 4000;
   try {
+    await excerpts.sync();
     const data = await (await api("sync", { thread, revision:syncRevision })).json();
     if (owner !== account || busy || version !== viewVersion || data.unchanged) return;
     const selected = conversations.some(item => item.id === thread);
@@ -467,12 +469,14 @@ el("rename").onclick = () => action(async () => {
 el("eraseHistory").onclick = () => action(async () => {
   if (!window.confirm(t("eraseHistoryConfirm"))) return;
   await api("history/erase", {confirm:"erase-standalone-history"});
+  excerpts.clear();
   channel?.postMessage("changed");
   location.reload();
 });
 el("remove").onclick = () => action(async () => {
   if (el("threads").value && window.confirm(t("confirm"))) {
     await api("delete", { thread });
+    excerpts.clear();
     drafts.delete(thread);
     thread = pending = undefined;
     await list();

@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { afterEach,beforeEach,expect,it } from "vitest";
+import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
-let f,alice,bob,thread,turn,input;
+let f,alice,bob,thread,turn,input,generation;
 const content="Line\r\n🌱 cafe\u0301";
-const call=(op,body={},cookie=alice,account="alice")=>f.call("/excerpts/"+op,cookie,{account,...body});
+const call=(op,body={},cookie=alice,account="alice")=>f.call("/excerpts/"+op,cookie,{account,historyGeneration:account==="alice"?generation:0,...body});
 async function source() {
   const args={thread,turn,part:"answer"};
   const {instance,fingerprint,revision}=await (await call("prepare",args)).json();
@@ -16,7 +17,7 @@ function seed(owner) {
 }
 beforeEach(async()=>{
   f=await startMobileFixture();alice=await f.login("alice");bob=await f.login("bob");
-  thread=randomUUID();turn=randomUUID();seed("alice");seed("bob");
+  generation=0;thread=randomUUID();turn=randomUUID();seed("alice");seed("bob");
   input=await source();
 });
 afterEach(async()=>f.close());
@@ -43,8 +44,10 @@ it.each(["delete","erase"])("cascades %s and rejects old selection against a rec
   const result=kind==="delete"?await f.call("/delete",alice,{account:"alice",thread}):
     await f.call("/history/erase",alice,{account:"alice",historyGeneration:0,confirm:"erase-standalone-history"});
   expect(result.ok).toBe(true);
+  if (kind==="erase") generation++;
   expect((await call("citation",{id:saved.id})).status).toBe(404);
   seed("alice");
+  if (kind==="erase") expect((await call("prepare",{thread,turn,part:"answer",historyGeneration:0})).status).toBe(409);
   const fresh=await source();
   expect(fresh.instance).not.toBe(input.instance);
   expect((await call("save",{...input,revision:fresh.revision})).status).toBe(409);
@@ -71,10 +74,30 @@ it("shares the owner library with an authenticated native companion and displays
   const email="alice@example.test";
   await f.call("/code",null,{email});
   const {token}=await (await f.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
-  const native=(op,body)=>fetch(f.url+"/api/excerpts/"+op,{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify(body)});
+  const native=(op,body)=>fetch(f.url+"/api/excerpts/"+op,{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({historyGeneration:0,...body})});
   const saved=await (await native("save",{...input,account:"alice",start:6,end:content.length})).json();
   expect((await (await call("list")).json()).items[0].quote).toBe("🌱 cafe\u0301");
   expect((await native("citation",{id:saved.id,account:"bob"})).status).toBe(409);
   expect((await native("forget",{...saved,account:"alice"})).ok).toBe(true);
   expect((await (await call("list")).json()).items).toEqual([]);
+});
+
+it("blocks a stale prepare when a peer erases and recreates the same source before transaction admission",async()=>{
+  const peer=new Ledger(f.file),tx=f.ledger.tx.bind(f.ledger);
+  f.ledger.tx=work=>{
+    f.ledger.tx=tx;
+    peer.tx(()=>{
+      peer.db.prepare("DELETE FROM mobile_threads WHERE owner='alice'").run();
+      peer.db.prepare("INSERT OR REPLACE INTO mobile_history_generations VALUES ('alice',1)").run();
+      peer.db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run("alice",thread,"replacement",Date.now());
+      peer.db.prepare("INSERT INTO mobile_turns VALUES (?,?,?,?,?,?,?)").run("alice",thread,turn,"new","private replacement","complete",Date.now());
+    });
+    return tx(work);
+  };
+  try {
+    const response=await call("prepare",{thread,turn,part:"answer"});
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("history_changed");
+    expect(peer.db.prepare("SELECT count(*) n FROM mobile_excerpt_sources WHERE owner='alice'").get().n).toBe(0);
+  } finally {f.ledger.tx=tx;peer.db.close();}
 });

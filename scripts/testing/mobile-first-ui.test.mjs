@@ -292,3 +292,33 @@ it("waits for an explicit selection, saves only its offsets, opens the cited sou
   el("excerptList").querySelectorAll("button")[1].click();await idle();
   expect(kept).toBe(false);
 });
+
+it.each(["local","peer"])("clears visible saved excerpt text and citation after %s deletion",async actor=>{
+  const id=crypto.randomUUID(),turn=crypto.randomUUID();
+  const content="source text",item={id,thread:saved,turn,title:"Saved",part:"answer",quote:"source",start:0,end:6};
+  let deleted=false;
+  vi.stubGlobal("confirm",()=>true);
+  vi.stubGlobal("fetch",async path=>{
+    if (path.endsWith("/threads")) return Response.json({account:"alice",threads:deleted?[]:[{id:saved,title:"Saved"}]});
+    if (path.endsWith("/history")) return Response.json({turns:[{id:turn,prompt:"hello",answer:content,state:"complete"}]});
+    if (path.endsWith("/list")) return Response.json({items:deleted?[]:[item],revision:0});
+    if (path.endsWith("/citation")) return Response.json({...item,content});
+    if (path.endsWith("/delete")) {deleted=true;return Response.json({ok:true});}
+    if (path.endsWith("/sync")) return Response.json({unchanged:true});
+    throw Error(path);
+  });
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  el("tools").open=el("excerptPanel").open=true;
+  el("excerptPanel").dispatchEvent(new Event("toggle"));
+  await vi.waitFor(()=>expect(el("excerptList").innerText).toContain("source"));
+  if(actor==="local") el("remove").click();
+  else {
+    el("excerptList").querySelector("button").click(); await idle();
+    expect(el("excerptContent").value).toBe(content);
+    deleted=true; window.dispatchEvent(new Event("focus"));
+  }
+  await vi.waitFor(()=>expect(el("excerptList").innerText).not.toContain("source"));
+  expect(el("excerptContent").value).toBe("");
+  expect(el("excerptDialog").open).toBe(false);
+});

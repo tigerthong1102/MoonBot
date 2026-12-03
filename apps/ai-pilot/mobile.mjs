@@ -238,7 +238,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     if (method === "POST" && excerptRoute) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
-      return json(200,withSession(() => excerpts(owner,excerptRoute[1],body)));
+      return json(200,admitHistory(() => {
+        if (body.historyGeneration!==initialGeneration) throw new Fault(409,"history_changed");
+        return excerpts(owner,excerptRoute[1],body);
+      }));
     }
     const today = since => admitHistory(() => {
       native.roster(owner);

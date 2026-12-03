@@ -563,12 +563,13 @@ internal fun shortenedAddress(address: String): String {
 @Composable
 private fun EraseMobileHistoryButton(session: Session) {
     val scope = rememberCoroutineScope()
+    val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()
     var busy by remember { mutableStateOf(false) }
     var erase by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
     TextButton(enabled = !busy, onClick = {
         busy = true
         scope.launch {
-            try { erase = session.prepareMobileHistoryErasure() } finally { busy = false }
+            try { erase = session.prepareMobileHistoryErasure(language) } finally { busy = false }
         }
     }) { Text(stringResource(R.string.mobile_erase_history), color = MaterialTheme.colorScheme.error) }
     erase?.let { confirmed ->

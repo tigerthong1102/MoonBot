@@ -627,12 +627,12 @@ class Session(
         connectionStore.saveRegistry(registry)
     }
 
-    suspend fun prepareMobileHistoryErasure(): (suspend () -> Unit)? {
+    suspend fun prepareMobileHistoryErasure(language: String): (suspend () -> Unit)? {
         if (_connection.value?.serverEnvironmentId?.startsWith("startupbot-mobile:") != true) return null
         val origin = client ?: return null
         val snapshot = requestCurrent(origin) { it.mobileHistoryScope() } ?: return null
         return {
-            requestCurrent(origin) { it.eraseMobileHistory(snapshot) }?.let { refresh(origin) }
+            requestCurrent(origin) { it.eraseMobileHistory(snapshot, language) }?.let { refresh(origin) }
         }
     }
 

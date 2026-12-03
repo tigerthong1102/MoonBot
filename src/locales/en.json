@@ -12012,6 +12012,7 @@
   "mobileChat.waiting": "Waiting for StartupBot…",
   "mobileChat.running": "Response in progress",
   "mobileChat.limited": "Output limit reached",
+  "mobileChat.turn_in_progress": "Wait for the current chat request to finish, then try again.",
   "mobileChat.interrupted": "Response interrupted. Check the conversation before sending again.",
   "mobileChat.delivered": "Check your email for the code.",
   "mobileChat.personal_credit_exhausted": "Your account has no available AI credit.",

@@ -582,3 +582,24 @@ it("erases only the confirmed owner's chat, fences stale writes and preserves ne
   expect((await f.call("/history/erase",cookie,erase)).status).toBe(200);
   expect((await (await f.call("/threads",cookie)).json()).threads.map(t=>t.id)).toEqual([fresh]);
 });
+
+it("recovers an expired pre-dispatch hold before erasing its history", async () => {
+  const original = f.ledger.summary("alice").purchased;
+  const paused = Promise.withResolvers(), resume = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { paused.resolve(); await resume.promise; };
+  const body = message(), sending = f.call("/send",cookie,body);
+  try {
+    await paused.promise;
+    f.ledger.db.exec("UPDATE inference_attempts SET expires=0; UPDATE mobile_history_writers SET expires=0");
+    expect((await f.call("/history/erase",cookie,{account:"alice",historyGeneration:0,confirm:"erase-standalone-history"})).status).toBe(200);
+    expect(f.ledger.summary("alice").purchased).toBe(original);
+    expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toEqual({state:"retryable",cost:0});
+    resume.resolve();
+    expect((await sending).status).toBe(409);
+    expect(f.generations).toHaveLength(0);
+    expect(f.ledger.db.prepare("SELECT * FROM mobile_turns").all()).toEqual([]);
+  } finally {
+    resume.resolve();
+    await sending;
+  }
+});

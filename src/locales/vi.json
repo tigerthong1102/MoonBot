@@ -12012,6 +12012,7 @@
   "mobileChat.waiting": "Đang chờ StartupBot…",
   "mobileChat.running": "Đang trả lời",
   "mobileChat.limited": "Đã đạt giới hạn độ dài",
+  "mobileChat.turn_in_progress": "Hãy chờ lượt chat hiện tại hoàn tất rồi thử lại.",
   "mobileChat.interrupted": "Phản hồi bị gián đoạn. Kiểm tra hội thoại trước khi gửi lại.",
   "mobileChat.delivered": "Hãy kiểm tra email để lấy mã.",
   "mobileChat.personal_credit_exhausted": "Tài khoản đã hết hạn mức AI khả dụng.",

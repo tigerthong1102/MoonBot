@@ -780,12 +780,12 @@ class CompanionClient(
 
     suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))
 
-    suspend fun eraseMobileHistory(scope: MobileHistoryScope) {
+    suspend fun eraseMobileHistory(scope: MobileHistoryScope, language: String) {
         sendUnit(makeRequest("POST", "/api/mobile-history/erase", body = buildJsonObject {
             put("account", scope.account)
             put("historyGeneration", scope.historyGeneration)
             put("confirm", "erase-standalone-history")
-        }))
+        }).newBuilder().header("Accept-Language", language).build())
     }
 
     @Serializable

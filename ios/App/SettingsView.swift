@@ -4,6 +4,7 @@ import CompanionCore
 import UIKit
 
 struct SettingsView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
     @State private var eraseHistory: (() async -> Void)?
     @State private var showingEraseConfirmation = false
@@ -58,7 +59,7 @@ struct SettingsView: View {
                     Button(role: .destructive) {
                         erasing = true
                         Task {
-                            eraseHistory = await session.prepareMobileHistoryErasure()
+                            eraseHistory = await session.prepareMobileHistoryErasure(language: locale.identifier.replacingOccurrences(of: "_", with: "-"))
                             showingEraseConfirmation = eraseHistory != nil
                             erasing = false
                         }

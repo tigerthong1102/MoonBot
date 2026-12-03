@@ -207,11 +207,11 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       if (body.confirm !== "erase-standalone-history" || !Number.isSafeInteger(body.historyGeneration) || body.historyGeneration < 0)
         throw new Fault(400,"invalid_confirmation");
+      recover(owner);
       const generation = ledger.tx(() => {
         const current = historyGeneration(owner);
         if (body.historyGeneration < current) return current;
         if (body.historyGeneration !== current) throw new Fault(409,"history_changed");
-        recover(owner);
         if (db.prepare("SELECT 1 FROM mobile_history_writers WHERE owner=? AND expires>?").get(owner,Date.now()) || db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND state IN ('running','stopping')").get(owner))
           throw new Fault(409,"turn_in_progress");
         db.prepare("DELETE FROM mobile_threads WHERE owner=?").run(owner);

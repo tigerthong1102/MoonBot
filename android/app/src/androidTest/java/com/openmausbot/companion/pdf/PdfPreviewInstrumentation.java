@@ -36,7 +36,7 @@ public class PdfPreviewInstrumentation extends Instrumentation {
         Worker() throws Exception {
             Context app=getTargetContext();
             require(app.bindIsolatedService(new Intent(app,PdfPreviewService.class),Context.BIND_AUTO_CREATE,
-                UUID.randomUUID().toString(),app.getMainExecutor(),this),"bind");
+                "pdf" + UUID.randomUUID().toString().replace("-",""),app.getMainExecutor(),this),"bind");
             api=bound.get(10,TimeUnit.SECONDS);
             api.asBinder().linkToDeath(death::countDown,0);
         }

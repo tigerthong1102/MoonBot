@@ -403,7 +403,6 @@ class MultiComputerSessionTest {
             httpClient = http, eventsFn = { _, _, _ -> flow { awaitCancellation() } },
         )
         session.awaitRestored()
-        // Switch before the queued sign-out acquires the registry lock.
         session.switchComputer(pro.id)
         session.signOut()
         runCurrent()
@@ -643,13 +642,34 @@ class MultiComputerSessionTest {
     }
 
     @Test
-    fun forgettingUnreadableMobileCredentialPreservesItLocally() = runTest {
+    fun forgettingUnreadableMobileCredentialRemovesItLocally() = runTest {
         val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
             id = "unreadable", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
         )
         val saved = Tokens(mapOf(mobile.id to "unreadable-value"))
         val tokens = object : TokenStore by saved {
             override suspend fun read(connectionId: String) = TokenStore.ReadResult.Unavailable(false, "corrupted")
+        }
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), null)),
+            tokens, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.forgetConnection(mobile.id)
+        runCurrent()
+        assertTrue(session.connections.value.none { it.id == mobile.id })
+        assertEquals(null, saved.tokens[mobile.id])
+        assertEquals(Session.LogoutNotice.REMOTE_UNCONFIRMED, session.logoutNotice.value)
+    }
+
+    @Test
+    fun forgettingLockedMobileCredentialPreservesItLocally() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "unreadable", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val saved = Tokens(mapOf(mobile.id to "unreadable-value"))
+        val tokens = object : TokenStore by saved {
+            override suspend fun read(connectionId: String) = TokenStore.ReadResult.Unavailable(true, "locked")
         }
         val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), null)),
             tokens, InMemoryOnboardingStore(), { "Pixel" },

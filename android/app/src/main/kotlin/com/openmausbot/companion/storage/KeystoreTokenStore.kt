@@ -7,7 +7,6 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.openmausbot.companion.core.TokenStore
 import java.security.KeyStoreException
-import javax.crypto.AEADBadTagException
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -88,7 +87,6 @@ class KeystoreTokenStore(
             val chain = generateSequence(error) { it.cause }.toList()
             return chain.any {
                 it is KeyStoreException ||
-                    it is AEADBadTagException ||
                     "User not authenticated" in (it.message.orEmpty()) ||
                     "keystore" in (it.message.orEmpty().lowercase()) &&
                     "locked" in (it.message.orEmpty().lowercase())

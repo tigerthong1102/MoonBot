@@ -463,20 +463,6 @@ class Session(
         return if (active.id == id && active.isMobileAccount) MobileSession(active, bearer) else null
     }
 
-    private suspend fun mobileSessionLocked(saved: Connection): MobileSession? {
-        if (!saved.isMobileAccount) return null
-        return MobileSession(saved, savedBearerLocked(saved.id))
-    }
-
-    private suspend fun savedBearerLocked(id: String): String? {
-        if (_connection.value?.id == id) token?.let { return it }
-        return when (val stored = tokenStore.read(id)) {
-            is TokenStore.ReadResult.Found -> stored.token
-            TokenStore.ReadResult.Missing -> null
-            is TokenStore.ReadResult.Unavailable -> throw java.io.IOException(stored.message)
-        }
-    }
-
     fun forgetConnection(id: String) {
         val captured = capturedMobileSession(id)
         scope.launch { removeConnection(id, captured) }
@@ -494,7 +480,17 @@ class Session(
                     return
                 }
                 val saved = registry.connection(id) ?: return
-                captured ?: mobileSessionLocked(saved)
+                if (captured != null) return@withLock captured
+                val stored = tokenStore.read(saved.id)
+                if (stored is TokenStore.ReadResult.Unavailable) {
+                    if (stored.locked || capturedMobileSession(saved.id) != null) throw java.io.IOException(stored.message)
+                    finishRemovalLocked(saved, null, signOut, confirmed = !saved.isMobileAccount)
+                    connect()
+                    return
+                }
+                if (saved.isMobileAccount) capturedMobileSession(saved.id)
+                    ?: MobileSession(saved, (stored as? TokenStore.ReadResult.Found)?.token)
+                else null
             }
             val confirmed = target == null || revokeMobileSession(target)
             gate.withLock {
@@ -516,44 +512,7 @@ class Session(
                     _logoutNotice.value = if (confirmed) LogoutNotice.REPLACEMENT_RETAINED else LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED
                     return
                 }
-                val wasActive = registry.activeConnectionId == saved.id
-                val updated = registry.remove(saved.id)
-                val removedBearer = persistedBearer
-                currentCoroutineContext().ensureActive()
-                // Once the credential write starts, finish the registry change or restore its credential.
-                withContext(NonCancellable) {
-                    try {
-                        tokenStore.remove(saved.id)
-                        connectionStore.saveRegistry(updated)
-                    } catch (error: Exception) {
-                        // The registry still owns this credential if its write failed.
-                        removedBearer?.let { tokenStore.save(saved.id, it) }
-                        throw error
-                    }
-                    registry = updated
-                    _connections.value = updated.connections
-                    if (wasActive) {
-                        stopActiveRuntimeLocked()
-                        if (signOut) {
-                            attachmentSendIds.clear()
-                            emptyInviteQueue()
-                        }
-                        _connection.value = null
-                        _status.value = Status.Unpaired
-                        _restoreState.value = RestoreState.Unpaired
-                        restoreSelectedConnectionLocked()
-                    }
-                    if (!confirmed) _logoutNotice.value = LogoutNotice.REMOTE_UNCONFIRMED
-                    if (updated.connections.isEmpty()) {
-                        try {
-                            onboardingStore.setNotificationOnboardingPending(false)
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (error: Exception) {
-                            _actionError.value = storeFailureMessage(error)
-                        }
-                    }
-                }
+                finishRemovalLocked(saved, persistedBearer, signOut, confirmed)
             }
         } catch (error: CancellationException) {
             throw error
@@ -561,6 +520,44 @@ class Session(
             _logoutNotice.value = LogoutNotice.LOCAL_REMOVAL_FAILED
         }
         connect()
+    }
+
+    private suspend fun finishRemovalLocked(saved: Connection, removedBearer: String?, signOut: Boolean, confirmed: Boolean) {
+        val wasActive = registry.activeConnectionId == saved.id
+        val updated = registry.remove(saved.id)
+        currentCoroutineContext().ensureActive()
+        withContext(NonCancellable) {
+            try {
+                tokenStore.remove(saved.id)
+                connectionStore.saveRegistry(updated)
+            } catch (error: Exception) {
+                removedBearer?.let { tokenStore.save(saved.id, it) }
+                throw error
+            }
+            registry = updated
+            _connections.value = updated.connections
+            if (wasActive) {
+                stopActiveRuntimeLocked()
+                if (signOut) {
+                    attachmentSendIds.clear()
+                    emptyInviteQueue()
+                }
+                _connection.value = null
+                _status.value = Status.Unpaired
+                _restoreState.value = RestoreState.Unpaired
+                restoreSelectedConnectionLocked()
+            }
+            if (!confirmed) _logoutNotice.value = LogoutNotice.REMOTE_UNCONFIRMED
+            if (updated.connections.isEmpty()) {
+                try {
+                    onboardingStore.setNotificationOnboardingPending(false)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    _actionError.value = storeFailureMessage(error)
+                }
+            }
+        }
     }
 
     private suspend fun revokeMobileSession(target: MobileSession): Boolean {

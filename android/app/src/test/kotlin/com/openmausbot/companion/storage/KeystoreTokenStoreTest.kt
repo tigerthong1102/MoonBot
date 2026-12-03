@@ -100,6 +100,20 @@ class KeystoreTokenStoreTest {
     }
 
     @Test
+    fun `a damaged encrypted entry can still be explicitly removed`() = runBlocking {
+        val backing = RecordingPrefs()
+        val prefs = object : SharedPreferences by backing {
+            override fun getString(key: String?, defValue: String?): String? =
+                throw SecurityException("Corrupt entry", javax.crypto.AEADBadTagException())
+        }
+        val store = KeystoreTokenStore({ prefs }, kotlin.coroutines.EmptyCoroutineContext)
+        val read = store.read("c1")
+        assertTrue(read is TokenStore.ReadResult.Unavailable && !read.locked)
+        store.remove("c1")
+        assertEquals(1, backing.commits.get())
+    }
+
+    @Test
     fun `a keystore failure is still reported as a store failure`() = runBlocking {
         val store = KeystoreTokenStore(
             prefsProvider = { throw java.security.KeyStoreException("keystore is locked") },

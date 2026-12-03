@@ -56,6 +56,9 @@ struct SettingsView: View {
             MobileChatButton()
             if session.isMobileAccount, let id = session.connection?.id {
                 Section {
+                    NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
+                        Label("Scheduled AI",systemImage:"clock")
+                    }
                     NavigationLink { NativeTodayView(connectionID: id) } label: {
                         Label("Today and reminders", systemImage: "calendar")
                     }

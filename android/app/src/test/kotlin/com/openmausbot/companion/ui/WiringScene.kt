@@ -38,6 +38,7 @@ internal class WiringScene(
     token: String? = "device-token",
     fleet: Fleet = Fleet(emptyList(), emptyList()),
     voiceNotes: VoiceNotePlayer? = null,
+    beforeConnectionSave: suspend () -> Unit = {},
     private val events: (Int) -> Flow<StreamFrame> = { flow { awaitCancellation() } },
 ) {
     private val context: Context = RuntimeEnvironment.getApplication() as Application
@@ -55,7 +56,7 @@ internal class WiringScene(
 
     val session = Session(
         scope = scope,
-        connectionStore = FakeConnectionStore(connection),
+        connectionStore = FakeConnectionStore(connection, beforeConnectionSave),
         tokenStore = FakeTokenStore(connection?.id, token),
         onboardingStore = onboarding,
         deviceNameProvider = { "Pixel" },
@@ -103,9 +104,10 @@ internal class WiringScene(
         override fun discover(): Flow<DiscoveryState> = emptyFlow()
     }
 
-    private class FakeConnectionStore(private var saved: Connection?) : ConnectionStore {
+    private class FakeConnectionStore(private var saved: Connection?, private val beforeSave: suspend () -> Unit) : ConnectionStore {
         override suspend fun load(): Connection? = saved
         override suspend fun save(connection: Connection) {
+            beforeSave()
             saved = connection
         }
         override suspend fun clear() {

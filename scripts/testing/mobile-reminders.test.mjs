@@ -118,6 +118,44 @@ it("dates completed AI replies by durable finish evidence and keeps desktop rece
     expect(f.ledger.db.prepare("SELECT * FROM mobile_chat_completions").all()).toEqual([]);
   } finally { await sending; }
 });
+
+it("binds native reminder mutations to the bearer owner, schedule revision and original ID", async () => {
+  async function tokenFor(owner) {
+    const email = owner + "@example.test";
+    await f.call("/code",null,{email});
+    return (await (await f.call("/login",null,{client:"companion",email,otp:"12345678"})).json()).token;
+  }
+  const [a,b] = await Promise.all([tokenFor("alice"),tokenFor("bob")]);
+  const api = (token,path,body) => fetch(f.url+"/api/reminders"+path,{
+    method:body ? "POST" : "GET", headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:body && JSON.stringify(body),
+  });
+  expect(await (await api(a,"")).json()).toEqual({account:"alice",revision:0,reminders:[]});
+  const input = make();
+  expect((await api(b,"/create",input)).status).toBe(409);
+  const saved = await (await api(a,"/create",input)).json();
+  expect(saved).toMatchObject({account:"alice",revision:1,reminders:[{id:input.id}]});
+  expect(await (await api(a,"/create",input)).json()).toEqual(saved);
+  expect((await api(a,"/remove",input)).status).toBe(409);
+  expect((await api(b,"/remove",{...input,revision:1})).status).toBe(409);
+  expect(await (await api(a,"")).json()).toEqual(saved);
+  expect(await (await api(a,"/remove",{...input,revision:1})).json()).toEqual({account:"alice",revision:2,reminders:[]});
+  expect(f.generations).toHaveLength(0);
+});
+
+it("removes only the confirmed schedule and its recorded occurrences", async () => {
+  const first = make(), other = make({revision:1}), theirs = make({account:"bob"});
+  await create(first);
+  await create(other);
+  await create(theirs,bob);
+  const now = Date.now();
+  f.ledger.db.prepare("UPDATE mobile_reminders SET nextAt=?").run(now-1000);
+  mobileReminders(f.ledger).tick(now);
+  expect((await (await read("/today")).json()).reminders.map(r=>r.id).sort()).toEqual([first.id,other.id].sort());
+  const deleted = await f.call("/reminders/remove",alice,{account:"alice",id:first.id,revision:2});
+  expect(deleted.status).toBe(200);
+  expect((await (await read("/today")).json()).reminders.map(r=>r.id)).toEqual([other.id]);
+  expect((await (await read("/today",bob,"bob")).json()).reminders.map(r=>r.id)).toEqual([theirs.id]);
+});
 it.each(["/today","/reminders","/reminders/create","/history/erase"])("rejects %s after logout while issuer verification is pending",async path=>{
   const saved=make();
   await create(saved);

@@ -17,7 +17,16 @@ private final class RoutineRequestStub: URLProtocol {
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.response)
+        let data: Data
+        switch request.url?.path {
+        case "/api/today":
+            data = Data(#"{"lines":[{"id":"a","title":"Done","at":11}],"moreLines":0,"reminders":[]}"#.utf8)
+        case "/api/reminders", "/api/reminders/create", "/api/reminders/remove":
+            data = Data(#"{"account":"alice","revision":7,"reminders":[]}"#.utf8)
+        default:
+            data = Self.response
+        }
+        client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -75,6 +84,23 @@ final class RoutineClientTests: XCTestCase {
         session = nil
         client = nil
         super.tearDown()
+    }
+
+    func testNativeTodayAndDailyReminderMutations() async throws {
+        let activity = try await client.mobileToday(since: 10)
+        XCTAssertEqual(activity.lines.first?.title, "Done")
+        XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.query, "since=10")
+        let list = try await client.mobileReminders()
+        for title: String? in ["Morning", nil] {
+            _ = try await client.editMobileReminder(scope: list, id: "fixture", title: title, time: "09:00", timeZone: "UTC")
+            XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.path, title == nil ? "/api/reminders/remove" : "/api/reminders/create")
+            let data = try XCTUnwrap(RoutineRequestStub.capturedBody)
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(body["account"] as? String, "alice")
+            XCTAssertEqual(body["revision"] as? Int, 7)
+            XCTAssertEqual(body["title"] as? String, title)
+            XCTAssertEqual(body["id"] as? String, "fixture")
+        }
     }
 
     func testCreatesAnIntervalRoutineWithItsAnchorAndSafetyTimeout() async throws {

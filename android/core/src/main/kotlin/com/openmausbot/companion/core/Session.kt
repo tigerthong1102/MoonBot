@@ -627,6 +627,21 @@ class Session(
         connectionStore.saveRegistry(registry)
     }
 
+    suspend fun mobileToday(connectionId: String, since: Long): Pair<CompanionClient.TodayActivity, CompanionClient.ReminderList>? {
+        val origin = mobileClient(connectionId) ?: return null
+        return requestCurrent(origin, quietly = true) { it.mobileToday(since) to it.mobileReminders() }
+    }
+
+    private fun mobileClient(connectionId: String): CompanionClient? = client?.takeIf {
+        it.connection.id == connectionId && it.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
+    }
+
+    suspend fun editMobileReminder(connectionId: String, scope: CompanionClient.ReminderList, id: String,
+                                  title: String?, time: String, timeZone: String): CompanionClient.ReminderList? {
+        val origin = mobileClient(connectionId) ?: return null
+        return requestCurrent(origin, quietly = true) { it.editMobileReminder(scope, id, title, time, timeZone) }
+    }
+
     suspend fun prepareMobileHistoryErasure(language: String): (suspend () -> Unit)? {
         if (_connection.value?.serverEnvironmentId?.startsWith("startupbot-mobile:") != true) return null
         val origin = client ?: return null

@@ -31,7 +31,7 @@ jobs:
       - name: Test native stop controls
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew :app:testDebugUnitTest --tests '*TranscriptPresentationTest'
+          ./gradlew :app:testDebugUnitTest --tests '*TranscriptPresentationTest' --tests '*AndroidThreadNavigationTest.native Today*'
       - name: Build the preview and test Vietnamese onboarding
         env:
           MOBILE_ORIGIN: ${{ vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || 'https://mobile.example.invalid' }}
@@ -62,6 +62,7 @@ jobs:
       - name: Test native stop and stream replay
         working-directory: ios
         run: |
+          swift test --filter testNativeTodayAndDailyReminderMutations
           swift test --filter ApprovalClientTests
           swift test --filter testMobileReconnectReplaysOnlyTheCurrentTurnPrefix
       - name: Generate the app and test it on an iPhone simulator

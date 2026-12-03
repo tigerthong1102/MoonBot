@@ -1,6 +1,27 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Removing this daily reminder also deletes its recorded occurrences from your account." : {
+      "localizations" : {
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Xóa lời nhắc hằng ngày này cũng sẽ xóa các lần đã ghi nhận của lời nhắc khỏi tài khoản của bạn." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Remover este lembrete diário também apaga da sua conta as ocorrências registradas dele." } }
+      }
+    },
+    "Next occurrence" : { "localizations" : { "vi" : { "stringUnit" : { "state" : "translated", "value" : "Lần tới" } }, "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Próxima ocorrência" } } } },
+    "Today and reminders" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm nay và lời nhắc"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Hoje e lembretes"}}}},
+    "Completed replies today" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Phản hồi đã hoàn tất hôm nay"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Respostas concluídas hoje"}}}},
+    "No completed replies today." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm nay chưa có phản hồi hoàn tất."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhuma resposta concluída hoje."}}}},
+    "Recorded reminders today" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lời nhắc đã ghi nhận hôm nay"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Lembretes registrados hoje"}}}},
+    "No reminders recorded today." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm nay chưa ghi nhận lời nhắc nào."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhum lembrete registrado hoje."}}}},
+    "Daily reminders" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lời nhắc hằng ngày"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Lembretes diários"}}}},
+    "No daily reminders." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa có lời nhắc hằng ngày."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhum lembrete diário."}}}},
+    "Additional replies: %lld" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Số phản hồi khác: %lld"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Respostas adicionais: %lld"}}}},
+    "Could not load today’s activity." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa tải được hoạt động hôm nay."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível carregar a atividade de hoje."}}}},
+    "Add daily reminder" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm lời nhắc hằng ngày"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicionar lembrete diário"}}}},
+    "Reminder title" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tên lời nhắc"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Título do lembrete"}}}},
+    "Daily time (HH:mm)" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Giờ hằng ngày (HH:mm)"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Horário diário (HH:mm)"}}}},
+    "Remove daily reminder" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xóa lời nhắc hằng ngày"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Remover lembrete diário"}}}},
+    "Could not confirm the change. Review the current list before trying again." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được thay đổi. Hãy kiểm tra danh sách hiện tại trước khi thử lại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível confirmar a alteração. Confira a lista antes de tentar novamente."}}}},
     "AI Twin is paused." : {
       "localizations" : {
         "vi" : { "stringUnit" : { "state" : "translated", "value" : "AI Twin đang tạm dừng." } }

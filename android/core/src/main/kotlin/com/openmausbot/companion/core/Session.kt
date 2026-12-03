@@ -401,7 +401,7 @@ class Session(
         return "$base Start pairing again on your computer and rescan the new QR code."
     }
 
-    enum class LogoutNotice { LOCAL_REMOVAL_FAILED, REMOTE_UNCONFIRMED, PREVIOUS_SESSION_UNCONFIRMED }
+    enum class LogoutNotice { LOCAL_REMOVAL_FAILED, REMOTE_UNCONFIRMED, PREVIOUS_SESSION_UNCONFIRMED, REPLACEMENT_RETAINED }
 
     private val _logoutNotice = MutableStateFlow<LogoutNotice?>(null)
     val logoutNotice = _logoutNotice.asStateFlow()
@@ -499,20 +499,31 @@ class Session(
             val confirmed = target == null || revokeMobileSession(target)
             gate.withLock {
                 val saved = id?.let(registry::connection) ?: return
+                val persistedBearer = when (val stored = tokenStore.read(saved.id)) {
+                    is TokenStore.ReadResult.Found -> stored.token
+                    TokenStore.ReadResult.Missing -> null
+                    is TokenStore.ReadResult.Unavailable -> throw java.io.IOException(stored.message)
+                }
                 if (saved.isMobileAccount != (target != null) ||
-                    (target != null && mobileSessionLocked(saved)?.bearer != target.bearer)
+                    (target != null && persistedBearer != null && persistedBearer != target.bearer)
                 ) {
-                    if (!confirmed) _logoutNotice.value = LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED
+                    if (target != null && persistedBearer != null && persistedBearer != target.bearer &&
+                        _connection.value?.id == saved.id && token == target.bearer) {
+                        stopActiveRuntimeLocked()
+                        configureActiveConnectionLocked(saved, persistedBearer)
+                        connect()
+                    }
+                    _logoutNotice.value = if (confirmed) LogoutNotice.REPLACEMENT_RETAINED else LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED
                     return
                 }
                 val wasActive = registry.activeConnectionId == saved.id
                 val updated = registry.remove(saved.id)
-                val removedBearer = if (target != null) target.bearer else savedBearerLocked(saved.id)
+                val removedBearer = persistedBearer
                 currentCoroutineContext().ensureActive()
                 // Once the credential write starts, finish the registry change or restore its credential.
                 withContext(NonCancellable) {
-                    tokenStore.remove(saved.id)
                     try {
+                        tokenStore.remove(saved.id)
                         connectionStore.saveRegistry(updated)
                     } catch (error: Exception) {
                         // The registry still owns this credential if its write failed.

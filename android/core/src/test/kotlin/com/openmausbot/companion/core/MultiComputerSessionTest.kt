@@ -511,6 +511,182 @@ class MultiComputerSessionTest {
     }
 
     @Test
+    fun activeLogoutDoesNotDeleteAReplacementAlreadyWrittenToStorage() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "replacement-active", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val tokens = Tokens(mapOf(mobile.id to "sb_mobile_old"))
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            tokens, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        tokens.save(mobile.id, "sb_mobile_replacement")
+        session.signOutAndAwait()
+        assertEquals("sb_mobile_replacement", tokens.tokens[mobile.id])
+        assertEquals(mobile.id, session.connection.value?.id)
+        assertEquals(Session.LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED, session.logoutNotice.value)
+        session.dismissLogoutNotice()
+        session.signOutAndAwait()
+        assertNull(tokens.tokens[mobile.id])
+        assertTrue(session.connections.value.none { it.id == mobile.id })
+    }
+
+    @Test
+    fun confirmedOldLogoutReportsThatReplacementRemains() = runTest {
+        val origin = "https://mobile.example.invalid"
+        val environment = "startupbot-mobile:$origin"
+        val mobile = requireNotNull(Connection.parse(origin)).copy(id = "replacement-confirmed", serverEnvironmentId = environment)
+        val tokens = Tokens(mapOf(mobile.id to "sb_mobile_old"))
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val json = if (request.url.encodedPath == "/api/auth/logout") """{"ok":true}"""
+                else """{"environmentId":"$environment","label":"Fixture"}"""
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            tokens, InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        tokens.save(mobile.id, "sb_mobile_new")
+        session.signOut()
+        awaitLogoutNotice(session)
+        assertEquals("sb_mobile_new", tokens.tokens[mobile.id])
+        assertEquals(Session.LogoutNotice.REPLACEMENT_RETAINED, session.logoutNotice.value)
+    }
+
+    @Test
+    fun unreadableReplacementAfterFailedLoginIsNotDeletedByAnOlderLogout() = runTest {
+        val origin = "https://mobile.example.invalid"
+        val environment = "startupbot-mobile:$origin"
+        val base = requireNotNull(Connection.parse(origin))
+        val mobile = base.copy(id = "same-account-race", serverEnvironmentId = environment)
+        val saved = Tokens(mapOf(mobile.id to "sb_mobile_old"))
+        var unreadable = false
+        val tokens = object : TokenStore by saved {
+            override suspend fun read(connectionId: String): TokenStore.ReadResult =
+                if (unreadable) TokenStore.ReadResult.Unavailable(false, "temporarily unreadable") else saved.read(connectionId)
+            override suspend fun save(connectionId: String, token: String) {
+                saved.save(connectionId, token)
+                if (token == "sb_mobile_new") unreadable = true
+            }
+        }
+        val backingRegistry = RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id))
+        var rejectRegistry = false
+        val connections = object : ConnectionStore by backingRegistry {
+            override suspend fun saveRegistry(registry: ConnectionRegistry) {
+                if (rejectRegistry) throw java.io.IOException("registry commit failed")
+                backingRegistry.saveRegistry(registry)
+            }
+        }
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val json = when (request.url.encodedPath) {
+                "/api/auth/logout" -> {
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    throw java.io.IOException("lost logout response")
+                }
+                "/mobile/login" -> """{"token":"sb_mobile_new","connectionId":"${mobile.id}","environment":{"environmentId":"$environment","label":"Fixture"}}"""
+                else -> """{"environmentId":"$environment","label":"Fixture"}"""
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, connections, tokens, InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.signOut()
+        runCurrent()
+        try {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!entered.await(10, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline) runCurrent()
+            assertEquals(0L, entered.count)
+            rejectRegistry = true
+            val login = backgroundScope.async { runCatching { session.signInToMobile(base, "user@example.invalid", "123456", false) } }
+            val loginDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4)
+            while (!login.isCompleted && System.nanoTime() < loginDeadline) { runCurrent(); Thread.sleep(10) }
+            assertTrue(login.isCompleted)
+            assertTrue(login.await().exceptionOrNull() is java.io.IOException)
+        } finally { release.countDown() }
+        awaitLogoutNotice(session)
+        assertEquals("sb_mobile_new", saved.tokens[mobile.id])
+        assertEquals(Session.LogoutNotice.LOCAL_REMOVAL_FAILED, session.logoutNotice.value)
+        assertTrue(session.connections.value.any { it.id == mobile.id })
+        session.dismissLogoutNotice()
+        rejectRegistry = false
+        session.signOutAndAwait()
+        assertEquals("sb_mobile_new", saved.tokens[mobile.id])
+        assertTrue(session.connections.value.any { it.id == mobile.id })
+        assertEquals(Session.LogoutNotice.LOCAL_REMOVAL_FAILED, session.logoutNotice.value)
+    }
+
+    @Test
+    fun activeLogoutFinishesWhenItsStoredCredentialIsAlreadyMissing() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "missing-active", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val tokens = Tokens(mapOf(mobile.id to "sb_mobile_old"))
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            tokens, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        tokens.remove(mobile.id)
+        session.signOutAndAwait()
+        assertNull(session.connection.value)
+        assertTrue(session.connections.value.none { it.id == mobile.id })
+        assertEquals(Session.LogoutNotice.REMOTE_UNCONFIRMED, session.logoutNotice.value)
+    }
+
+    @Test
+    fun forgettingUnreadableMobileCredentialPreservesItLocally() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "unreadable", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val saved = Tokens(mapOf(mobile.id to "unreadable-value"))
+        val tokens = object : TokenStore by saved {
+            override suspend fun read(connectionId: String) = TokenStore.ReadResult.Unavailable(false, "corrupted")
+        }
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), null)),
+            tokens, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.forgetConnection(mobile.id)
+        runCurrent()
+        assertTrue(session.connections.value.any { it.id == mobile.id })
+        assertEquals("unreadable-value", saved.tokens[mobile.id])
+        assertEquals(Session.LogoutNotice.LOCAL_REMOVAL_FAILED, session.logoutNotice.value)
+    }
+
+    @Test
+    fun failedTokenRemovalRestoresTheInMemoryCredential() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "partial-remove", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val saved = Tokens(mapOf(mobile.id to "sb_mobile_retained"))
+        val tokens = object : TokenStore by saved {
+            override suspend fun remove(connectionId: String) {
+                saved.remove(connectionId)
+                throw java.io.IOException("commit failed after in-memory deletion")
+            }
+        }
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            tokens, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.signOutAndAwait()
+        assertEquals("sb_mobile_retained", saved.tokens[mobile.id])
+        assertEquals(mobile.id, session.connection.value?.id)
+        assertEquals(Session.LogoutNotice.LOCAL_REMOVAL_FAILED, session.logoutNotice.value)
+    }
+
+    @Test
     fun localRemovalFailureRetainsConnectionAndCanBeRetried() = runTest {
         val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
             id = "retained", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",

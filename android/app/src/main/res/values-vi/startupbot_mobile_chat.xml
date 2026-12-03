@@ -14,4 +14,5 @@
     <string name="mobile_logout_unconfirmed">Đã gỡ tài khoản khỏi điện thoại này. Máy chủ chưa xác nhận phiên đăng nhập đã kết thúc.</string>
     <string name="mobile_logout_local_failed">Chưa xác nhận được việc gỡ kết nối khỏi điện thoại này. Vui lòng thử lại.</string>
     <string name="mobile_logout_previous_unconfirmed">Máy chủ chưa xác nhận phiên đăng nhập trước đã kết thúc. Phiên hiện tại vẫn được lưu trên điện thoại này.</string>
+    <string name="mobile_logout_replacement_retained">Phiên đăng nhập mới hơn vẫn còn trên điện thoại này. Hãy đăng xuất lại để gỡ phiên đó.</string>
 </resources>

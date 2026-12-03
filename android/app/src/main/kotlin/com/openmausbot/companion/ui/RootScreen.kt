@@ -138,6 +138,7 @@ fun CompanionRoot(
                 Session.LogoutNotice.LOCAL_REMOVAL_FAILED -> R.string.mobile_logout_local_failed
                 Session.LogoutNotice.REMOTE_UNCONFIRMED -> R.string.mobile_logout_unconfirmed
                 Session.LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED -> R.string.mobile_logout_previous_unconfirmed
+                Session.LogoutNotice.REPLACEMENT_RETAINED -> R.string.mobile_logout_replacement_retained
             }
             AlertDialog(
                 onDismissRequest = session::dismissLogoutNotice,

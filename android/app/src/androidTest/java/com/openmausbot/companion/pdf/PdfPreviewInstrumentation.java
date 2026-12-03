@@ -50,7 +50,8 @@ public class PdfPreviewInstrumentation extends Instrumentation {
         File pdf=null;
         try {
             pdf=File.createTempFile("synthetic", ".pdf",getTargetContext().getCacheDir());
-            try (PdfDocument doc=new PdfDocument(); FileOutputStream out=new FileOutputStream(pdf)) {
+            PdfDocument doc=new PdfDocument();
+            try (FileOutputStream out=new FileOutputStream(pdf)) {
                 for (int i=1;i<=2;i++) {
                     PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(360,480,i).create());
                     Paint paint=new Paint(); paint.setTextSize(20);
@@ -59,7 +60,7 @@ public class PdfPreviewInstrumentation extends Instrumentation {
                     doc.finishPage(page);
                 }
                 doc.writeTo(out);
-            }
+            } finally { doc.close(); }
             try (Worker w=new Worker(); ParcelFileDescriptor source=ParcelFileDescriptor.open(pdf,ParcelFileDescriptor.MODE_READ_ONLY)) {
                 w.api.open(source,w.listener);
                 String first=w.next();

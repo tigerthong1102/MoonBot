@@ -392,6 +392,7 @@ it("keeps a user-selected native task when recovering its first turn", async () 
 for (const {recoverBeforeReply, editDuring} of [
   {recoverBeforeReply:false,editDuring:false}, {recoverBeforeReply:true,editDuring:false},
   {recoverBeforeReply:true,editDuring:true},
+  {recoverBeforeReply:true,editDuring:"model"},
 ]) {
   it(`handles an offline handoff (recovery first: ${recoverBeforeReply}, edited: ${editDuring})`, async () => {
     f.settings.mobileDesktopHandoff = true;
@@ -413,14 +414,24 @@ for (const {recoverBeforeReply, editDuring} of [
         method:"POST",headers,body:JSON.stringify({threadId:body.thread,sendId:randomUUID(),text:"Mở MISA trên máy tính"}),
       });
       await offered.promise;
-      if (editDuring) expect((await f.call("/rename",cookie,{account:"alice",thread:body.thread,title:"Keep me"})).status).toBe(200);
+      if (editDuring === true) expect((await f.call("/rename",cookie,{account:"alice",thread:body.thread,title:"Keep me"})).status).toBe(200);
       f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
       if (recoverBeforeReply) expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
+      if (editDuring === "model") {
+        const selected = {instanceId:"startupbot-text",model:f.config.model};
+        const patch = await fetch(f.url + "/api/bots/" + bot.id + "/tasks/" + body.thread,{
+          method:"PATCH",headers,body:JSON.stringify({modelSelection:selected,requireAvailableModel:true}),
+        });
+        expect(patch.status).toBe(200);
+      }
       answer.resolve();
       expect((await handoff).status).toBe(409);
       if (!recoverBeforeReply) expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
       const remaining = f.ledger.db.prepare("SELECT title FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread);
-      if (editDuring) expect(remaining).toEqual({title:"Keep me"});
+      if (editDuring === "model") {
+        expect(f.ledger.db.prepare("SELECT model FROM mobile_thread_models WHERE owner=? AND thread=?").get("alice",body.thread))
+          .toEqual({model:f.config.model});
+      } else if (editDuring) expect(remaining).toEqual({title:"Keep me"});
       else expect(remaining).toBeUndefined();
     } finally {
       answer.resolve(); release.resolve();
@@ -989,6 +1000,38 @@ it("recovers an expired pre-dispatch hold before erasing its history", async () 
   }
 });
 
+it("honors an explicit mobile model and reconstructs historical model identity after a default change", async () => {
+  const firstModel = f.config.model;
+  const next = {model:"fixture/new",maxOutput:32,maxPromptUsdPerMillion:1,maxOutputUsdPerMillion:1};
+  f.config.mobileModels = [next];
+  f.save();
+  const send = message({model:firstModel});
+  expect(await (await f.call("/send",cookie,send)).text()).toContain('"state":"complete"');
+  f.ledger.db.exec("DELETE FROM mobile_thread_models; DELETE FROM mobile_turn_models");
+  f.config.mobileModels = [{model:firstModel,maxOutput:17,maxPromptUsdPerMillion:0.8,maxOutputUsdPerMillion:1.5}];
+  Object.assign(f.config,next);
+  f.save();
+  expect(await (await f.call("/send",cookie,message())).text()).toContain('"state":"complete"');
+  expect(f.generations.at(-1)).toMatchObject({model:firstModel,max_tokens:17});
+  expect(await (await f.call("/send",cookie,message({model:next.model}))).text()).toContain('"state":"complete"');
+  expect(f.generations.at(-1)).toMatchObject({model:next.model,max_tokens:32});
+  expect((await f.call("/send",cookie,message({model:"unlisted/model"}))).status).toBe(409);
+  f.config.mobileModels = [{model:firstModel,maxOutput:10}];
+  f.save();
+  expect((await f.call("/send",cookie,message())).status).toBe(503);
+  expect(f.generations).toHaveLength(3);
+});
+
+it("rejects a selected model whose own cost bound exceeds the shared budget", async () => {
+  const costly = {model:"fixture/costly",maxOutput:32768,maxPromptUsdPerMillion:100,maxOutputUsdPerMillion:100};
+  f.config.mobileModels = [costly];
+  f.save();
+  const response = await f.call("/send",cookie,message({model:costly.model}));
+  expect(response.status).toBe(429);
+  expect((await response.json()).error.code).toBe("managed_budget_exhausted");
+  expect(f.generations).toHaveLength(0);
+  expect(f.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+});
 it.each([true,false])("stops browser delivery on logout and settles admitted work (headers sent %s)", async sent => {
   const started = Promise.withResolvers(), body = message();
   f.behavior.deferFirstDelta = !sent;

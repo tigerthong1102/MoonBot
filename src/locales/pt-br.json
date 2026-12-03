@@ -11990,6 +11990,7 @@
   "mobileChat.connectProvider": "Conectar OpenRouter",
   "mobileChat.disconnectProvider": "Desconectar",
   "mobileChat.providerKeys": "Gerenciar chaves OpenRouter",
+  "mobileChat.walletOfferChanged": "Esta opção de carteira não é mais válida. Cancele e envie sua mensagem novamente para ver uma nova opção.",
   "mobileChat.provider_disconnected": "Reconecte o OpenRouter para continuar.",
   "mobileChat.provider_conflict": "Abra uma nova conversa para mudar o pagador.",
   "mobileChat.provider_daily_limit": "Limite da chave pessoal atingido.",

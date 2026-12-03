@@ -11987,6 +11987,7 @@
   "mobileChat.connectProvider": "Kết nối OpenRouter",
   "mobileChat.disconnectProvider": "Ngắt kết nối",
   "mobileChat.providerKeys": "Quản lý khóa OpenRouter",
+  "mobileChat.walletOfferChanged": "Đề nghị dùng ví không còn hiệu lực. Hãy hủy đề nghị và gửi lại tin nhắn để xem đề nghị mới.",
   "mobileChat.provider_disconnected": "Hãy kết nối lại OpenRouter để tiếp tục hội thoại.",
   "mobileChat.provider_conflict": "Hãy mở hội thoại mới để đổi bên chi trả.",
   "mobileChat.provider_daily_limit": "Tài khoản đã đạt trần sử dụng khóa riêng.",

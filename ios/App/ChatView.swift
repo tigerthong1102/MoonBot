@@ -565,8 +565,8 @@ struct ChatView: View {
                 subtitle: "Switch, rename or remove one"
             ) { showingTasks = true })
             out.append(PlusAction(
-                id: "settings", systemImage: "gearshape", title: "Bot settings",
-                subtitle: "Model, profile, voice and notifications", disabled: session.isMobileAccount
+                id: "settings", systemImage: "gearshape", title: session.isMobileAccount ? "Model" : "Bot settings",
+                subtitle: session.isMobileAccount ? "Choose a model for this thread" : "Model, profile, voice and notifications"
             ) { showingProfile = true })
             out.append(PlusAction(
                 id: "computer", systemImage: "display", title: "Watch computer",

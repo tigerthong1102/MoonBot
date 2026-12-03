@@ -76,6 +76,12 @@ Khi nâng cấp ledger lớn, lần mở đầu tiên dựng tổng quyết toá
 
 ## Kiểm soát phiên và hạn mức Mobile
 
+Catalog cũ tiếp tục dùng `model`, `maxOutput`, `maxPromptUsdPerMillion` và `maxOutputUsdPerMillion` ở cấp gốc. Để người dùng chọn thêm mô hình, khai báo `mobileModels` là mảng có tối đa 31 mục. Mỗi mục cần cả bốn trường trên. Ví dụ cấu trúc: `{"model":"vendor/model-id","maxOutput":512,"maxPromptUsdPerMillion":0.5,"maxOutputUsdPerMillion":2}`. Hai mức giá là trần USD trên một triệu token mà gateway chấp nhận. Quản trị viên xác nhận model và trần chi phí trước khi bật. Ví và khóa OpenRouter riêng dùng cùng danh sách; việc chọn mô hình giữ nguyên nguồn thanh toán.
+
+Khi đề nghị chuyển sang ví, gateway gắn xác nhận với khóa của hội thoại, mô hình đã chọn, mô hình yêu cầu và các trần giá, đầu ra. Nếu thông tin thay đổi hoặc thẻ cũ thiếu bằng chứng, hãy hủy thẻ rồi yêu cầu lại. Dừng toàn bộ worker cũ và đợi các yêu cầu đang chạy kết thúc trước khi nâng cấp. Giữ OpenRouter cá nhân đóng cho đến khi xử lý dự phòng xuyên ngày và đối soát.
+
+Ứng dụng lưu mô hình theo tài khoản và cuộc trò chuyện. Với hội thoại cũ, gateway tìm model ở lượt gần nhất có bản ghi sử dụng ví hoặc khóa riêng. Nếu chưa có bằng chứng, lượt văn bản kế tiếp dùng và lưu mặc định hiện tại. Khi một model đã ghim bị gỡ khỏi catalog, người dùng cần chọn model đang được cung cấp.
+
 Trong catalog, đặt `managedLimits.trialPaused` thành `true` để dừng cả cấp lẫn chi credit dùng thử hiện hữu. Người có số dư trả phí đủ vẫn sử dụng được; khi mở lại, ngày hết hạn cũ vẫn áp dụng. `disabledMobileSkills` là danh sách ID ví dụ `["campaign-plan","draft-outreach"]`; gateway đọc lại ở mỗi request và kiểm trước khi gọi model. Người dùng có thể xem credit khả dụng và chi phí OpenRouter cá nhân đã ghi nhận/tạm giữ trong ngày UTC. Đây là số liệu gateway, hóa đơn nhà cung cấp là nguồn đối soát cuối.
 
 Mỗi ID gửi gắn với một nguồn trả phí trong cùng tài khoản. Xóa lịch sử vẫn giữ sổ phí. Khi ID đã có trên sổ, đổi giữa ví và OpenRouter cá nhân trả HTTP 409, kể cả sau khi qua ngày hoặc khởi động lại. Chỉ thử lại cùng ID và nguồn khi lần trước được xác nhận có thể thử lại, với nội dung và thông tin thanh toán khớp. Không tự đổi ID để gửi lại khi chưa rõ chi phí.

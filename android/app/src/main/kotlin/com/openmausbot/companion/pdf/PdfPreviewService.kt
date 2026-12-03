@@ -14,7 +14,9 @@ import android.system.Os
 import android.system.OsConstants
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
 import kotlin.math.roundToInt
 
 internal const val PDF_SIDE = 640
@@ -24,9 +26,8 @@ private const val MAX_FILE = 4 * 1024 * 1024
 
 @TargetApi(35)
 class PdfPreviewService : Service() {
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,ArrayBlockingQueue(1))
     private val watchdog = Executors.newSingleThreadScheduledExecutor()
-    private val busy = AtomicBoolean()
     private var renderer: PdfRenderer? = null
     private var client: IPdfPage? = null
 
@@ -35,12 +36,13 @@ class PdfPreviewService : Service() {
     }
 
     private fun runOperation(work: () -> Unit) {
-        if (!busy.compareAndSet(false, true)) { terminate(); return }
         val timer = watchdog.schedule(::terminate, 5, TimeUnit.SECONDS)
-        executor.execute {
-            try { work() } catch (_: Exception) { try { client?.failed() } finally { terminate() } }
-            finally { busy.set(false); timer.cancel(false) }
-        }
+        try {
+            executor.execute {
+                try { work() } catch (_: Exception) { try { client?.failed() } finally { terminate() } }
+                finally { timer.cancel(false) }
+            }
+        } catch (_: RejectedExecutionException) { terminate() }
     }
 
     private fun snapshot(source: ParcelFileDescriptor): ParcelFileDescriptor {

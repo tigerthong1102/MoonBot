@@ -58,28 +58,33 @@ export function createAiTwinHost(deps: {
     const lines = sinceFreshStart(path);
     if (evidence && lines.length > MAX_TWIN_EVIDENCE_MESSAGES) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
     const byId = new Map(lines.map(line => [line.id, line]));
+    const referenced = new Set(lines.flatMap(line => line.replyToId && deps.ownerLine(line.sender?.id) && twinLearningText({ ...line, text: "Eligible owner evidence." }, byId.get(line.replyToId), true) ? [line.replyToId] : []));
     const rows: TwinLearningRow[] = [];
     for (let index = lines.length - 1; index >= 0; index--) {
       const line = lines[index]!;
-      if (!deps.ownerLine(line.sender?.id)) continue;
+      if (!deps.ownerLine(line.sender?.id)) {
+        if (evidence && referenced.has(line.id)) rows.push({ thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true, incompleteEvidence: true });
+        continue;
+      }
       const parent = line.replyToId ? byId.get(line.replyToId) : undefined;
       const text = twinLearningText(line, parent, evidence);
-      if (!text && evidence && line.text && line.text.length > 2_000 && !line.replyToId && !twinHasQuestionMarker(line.text)) continue;
+      if (!text && evidence && line.text && line.text.length > 2_000 && !line.replyToId && !referenced.has(line.id) && !twinHasQuestionMarker(line.text)) continue;
       if (!text && evidence && line.text && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) {
         const row = { thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true as const };
         if (line.text.length > 2_000 || holdsCredential(line.text) || redactSecretsInText(line.text) !== line.text) rows.push({ ...row, incompleteEvidence: true });
         else {
           const supplemental = twinSupplementalEvidence(row, line.text);
           if (supplemental.length || twinHasMultipleQuestions(line.text)) rows.push({ ...row, ...(twinHasMultipleQuestions(line.text) ? { multipleQuestions: true as const } : {}) });
-          else if (twinHasQuestionMarker(line.text) || /[?？]$/u.test(line.text.trim())) rows.push({ ...row, incompleteEvidence: true });
+          else if (referenced.has(line.id) || twinHasQuestionMarker(line.text) || /[?？]$/u.test(line.text.trim())) rows.push({ ...row, incompleteEvidence: true });
           rows.push(...supplemental);
         }
-      }
+      } else if (!text && evidence && referenced.has(line.id)) rows.push({ thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true, incompleteEvidence: true });
       if (evidence && rows.length > MAX_TWIN_EVIDENCE_ROWS) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
       const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text === "A: \u0000" || text.endsWith("\nA: \u0000") || (text.endsWith("\nA:") && !twinLearningSample(line.text, true))));
       if (!text || (recent && (evidenceOnly || text.length < 12))) continue;
       const protectedSecret = evidenceOnly && (line.text!.length > 2_000 || holdsCredential(line.text!) || redactSecretsInText(line.text!) !== line.text);
-      rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId, ...(evidence && !protectedSecret && twinHasMultipleQuestions(line.text!) ? { multipleQuestions: true as const } : {}), ...(evidenceOnly ? { evidenceOnly: true as const, ...(protectedSecret ? { incompleteEvidence: true as const } : { evidenceHash: twinEvidenceHash(line.text!) }) } : {}) });
+      const unresolvedParent = evidenceOnly && referenced.has(line.id) && (text === "\u0000" || text === "A: \u0000");
+      rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId, ...(evidence && !protectedSecret && twinHasMultipleQuestions(line.text!) ? { multipleQuestions: true as const } : {}), ...(evidenceOnly ? { evidenceOnly: true as const, ...(protectedSecret || unresolvedParent ? { incompleteEvidence: true as const } : { evidenceHash: twinEvidenceHash(line.text!) }) } : {}) });
       if (evidenceOnly && !protectedSecret) rows.push(...twinSupplementalEvidence(rows[rows.length - 1]!, line.text!));
       if (evidence && rows.length > MAX_TWIN_EVIDENCE_ROWS) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
       if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;

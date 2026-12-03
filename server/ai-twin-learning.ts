@@ -26,12 +26,13 @@ const hasQuestionLabel = (text: string) => /^(?:Q|Question|Hỏi|Câu hỏi)[^\S
 const hasAnswerLabel = (text: string) => /^(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
 const hasCorrectionLabel = (text: string) => /^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，]/iu.test(text);
 const isAcknowledgment = (text: string) => /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help|the update))?|noted|got it|cảm ơn(?: bạn)?|đã rõ)[!.\s]*$/iu.test(text);
-export const twinHasQuestionMarker = (text: string) => /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
+export const twinHasQuestionMarker = (text: string) => /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text.normalize("NFC"));
 export function twinHasMultipleQuestions(text: string): boolean {
   const marker = /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/giu;
+  text = text.normalize("NFC");
   return Boolean(marker.exec(text) && marker.exec(text));
 }
-const nextQuestionBoundary = () => /\r?\n(?=[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：][^\r\n]*\r?\n(?:[^\S\r\n\u2028\u2029]*\r?\n)*[^\S\r\n\u2028\u2029]*(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：])/giu;
+const nextQuestionBoundary = () => /\r?\n(?=[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：][^\r\n]*(?:\r?\n(?:[^\S\r\n\u2028\u2029]*\r?\n)*[^\S\r\n\u2028\u2029]*(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：]|$))/giu;
 function longInline(text: string): { question: string; answer: string } | undefined {
   const start = text.trimStart(), newline = start.indexOf("\n");
   if (newline < 0) return;
@@ -44,7 +45,7 @@ function longInline(text: string): { question: string; answer: string } | undefi
   const nextPair = nextQuestionBoundary().exec(answer);
   return { question, answer: nextPair ? answer.slice(0, nextPair.index) : answer };
 }
-export function twinEvidenceHash(text: string): string { return answerHash(longInline(text)?.answer ?? withoutAnswerLabel(text.trim())); }
+export function twinEvidenceHash(text: string): string { const normalized = text.normalize("NFC"); return answerHash(longInline(normalized)?.answer ?? withoutAnswerLabel(normalized.trim())); }
 
 export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(row => !row.evidenceOnly && row.text.length >= 12);
 
@@ -57,7 +58,7 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
   const text = line.text.trim();
   if (text.length > 2_000) return line.replyToId || twinHasQuestionMarker(text) ? "\u0000" : undefined;
   if (holdsCredential(text) || redactSecretsInText(text) !== text) return "\u0000";
-  const pair = longInline(text);
+  const pair = longInline(text.normalize("NFC"));
   if (pair) {
     const safeQuestion = twinLearningSample(pair.question, true);
     return safeQuestion ? `Q: ${safeQuestion}\nA:${pair.answer.trim() ? " \u0000" : ""}` : undefined;
@@ -101,6 +102,7 @@ function containsEmail(text: string): boolean {
 }
 
 export function twinSupplementalEvidence(row: TwinLearningRow, original: string): TwinLearningRow[] {
+  original = original.normalize("NFC");
   const marker = nextQuestionBoundary();
   const boundaries: number[] = [];
   for (const match of original.matchAll(marker)) {
@@ -145,6 +147,7 @@ export function twinLearningView(
   rows: TwinLearningRow[],
   target?: { thread: string; message: string },
 ): AiTwinLearningView {
+  rows = rows.map(row => ({ ...row, text: row.text.normalize("NFC") }));
   const supplemental: TwinLearningRow[] = [];
   let evidenceCount = rows.filter(row => row.evidenceOnly && row.message.includes("#")).length;
   if (evidenceCount > MAX_TWIN_EVIDENCE_ROWS) {
@@ -170,7 +173,7 @@ export function twinLearningView(
   const bundledMessages = new Set(ordered.filter(row => row.multipleQuestions || (!row.evidenceOnly && twinHasMultipleQuestions(row.text))).map(row => row.thread + ":" + row.message));
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
-    if (!row.replyToId || hasQuestionLabel(row.text) || isAcknowledgment(row.text)) return false;
+    if (!row.replyToId || hasQuestionLabel(row.text) || isAcknowledgment(row.text) || (!hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text))) return false;
     const parent = row.thread + ":" + row.replyToId;
     return bundledMessages.has(parent) || Boolean(supplementalByParent.get(parent)?.some(entry => !longInline(entry.text)?.answer.trim()));
   }).map(row => row.thread))];

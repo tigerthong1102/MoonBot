@@ -69,9 +69,9 @@ it("pauses suggestions and identifies a conversation that exceeds the evidence b
   } finally { spy.mockRestore(); path.mockRestore(); }
 });
 
-it("withholds replies when a private question cannot be used as conflict evidence", async () => {
+it.each(["Q: When do we pay fixture@example.test?", "Payment details for fixture@example.test", "x".repeat(2_001)])("withholds replies when their parent cannot be used as conflict evidence", async text => {
   const f = await fixture();
-  const question = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When do we pay fixture@example.test?" });
+  const question = f.store.appendMessage(f.thread, { role: "user", kind: "text", text });
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "On Friday morning.", replyToId: question.id });
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "On Monday afternoon.", replyToId: question.id });
   const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
@@ -81,6 +81,26 @@ it("withholds replies when a private question cannot be used as conflict evidenc
   const result = await f.call("/lessons", f.approved);
   expect(result.status).toBe(409);
   expect(result.data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
+it("withholds reply chains through a masked parent", async () => {
+  const f = await fixture();
+  const statement = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Payment context for this invoice." });
+  const masked = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Payment details for fixture@example.test", replyToId: statement.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "On Friday morning.", replyToId: masked.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "On Monday afternoon.", replyToId: masked.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(view.examples).toEqual([]);
+});
+
+it("does not let an ineligible automated reply pause unrelated lessons", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "An automated reply.", automated: true, replyToId: bot.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
 });
 
 it("does not run a full ownership scan when complete history exceeds the budget", async () => {

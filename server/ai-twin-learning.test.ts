@@ -321,6 +321,21 @@ it("pauses a headed unanswered FAQ and ignores acknowledgments to complete bundl
   const view = twinLearningView([], [], [old, bundle, thanks]);
   expect(view.incompleteSources).toBeUndefined();
   expect(view.examples.some(entry => entry.message === "old")).toBe(true);
+  const followup = { ...sample("followup", "Could you send the invoice?", 6, "two"), replyToId: "bundle" };
+  expect(twinLearningView([], [], [old, bundle, followup]).incompleteSources).toBeUndefined();
+});
+
+it("recognizes decomposed Vietnamese labels and separates a trailing unanswered question", () => {
+  const first = sample("first", "Hỏi: Ai duyệt?\nĐáp: Kế toán.", 1, "one");
+  const second = sample("second", "Hỏi: Ai duyệt?\nĐáp: Bán hàng.".normalize("NFD"), 2, "two");
+  const conflict = twinLearningView([], [], [first, second]);
+  expect(conflict.conflictingQuestions).toContain("Ai duyệt?");
+  expect(conflict.examples).toEqual([]);
+  const trailing = sample("trailing", "Q: When is it due?\nA: Monday.\nQ: Who approves?", 1);
+  const agreement = sample("agreement", "Q: When is it due?\nA: Monday.", 2, "other");
+  const view = twinLearningView([], [], [trailing, agreement]);
+  expect(view.conflictingQuestions).toBeUndefined();
+  expect(view.examples[0]?.text).toBe("Monday.");
 });
 
 it("retains unrelated examples when safe secondary questions conflict", () => {

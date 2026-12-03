@@ -92,6 +92,7 @@ const nextQuestionBoundary = () => /\r?\n(?=[^\S\r\n\u2028\u2029]*(?:Q|Question|
 export const hasWrappedTwinQuestion = (text: string) => /(?:^|\n)[^\S\n]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：][^\n]*\n(?:[^\S\n]*\n)*[^\S\n]*(?!(?:A|Answer|Đáp|Trả lời|Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：])[^\s\n]/iu.test(normalizeLearningText(text));
 export function hasUnlabeledTwinPair(value: string): boolean {
   const lines = normalizeLearningText(value).split("\n");
+  if (lines.some(line => /[?？]\s+\S/u.test(line) && !/[?？]\s*$/u.test(line))) return true;
   for (let index = 0; index < lines.length - 1; index++) {
     const line = lines[index]!.trim();
     if (!/[?？]$/u.test(line) || hasAnswerLabel(line)) continue;

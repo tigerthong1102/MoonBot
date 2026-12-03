@@ -242,6 +242,14 @@ it.each([
   expect(view.examples).toEqual([]);
 });
 
+it("withholds conflicting answers written on the same line as an unlabelled question", () => {
+  const original = sample("original", "Q: When is payment due?\nA: Friday.", 1);
+  const later = sample("later", "When is payment due? Monday.", 2);
+  const view = twinLearningView([], [], [original, later], { thread: "private", message: "original" });
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
+});
+
 it("withholds an inline answer when a later reply explicitly corrects an intermediate follow-up", () => {
   const original = sample("original", "Q: When is payment due?\nA: Friday.\nThe bank closes early.", 1);
   const followup = { ...sample("followup", "The invoice is payable Friday afternoon.", 2), replyToId: "original" };

@@ -92,7 +92,7 @@ const nextQuestionBoundary = () => /\r?\n(?=[^\S\r\n\u2028\u2029]*(?:Q|Question|
 export const hasWrappedTwinQuestion = (text: string) => /(?:^|\n)[^\S\n]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：][^\n]*\n(?:[^\S\n]*\n)*[^\S\n]*(?!(?:A|Answer|Đáp|Trả lời|Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：])[^\s\n]/iu.test(normalizeLearningText(text));
 export function hasUnlabeledTwinPair(value: string): boolean {
   const lines = normalizeLearningText(value).split("\n");
-  if (lines.some(line => /[?？]\s+\S/u.test(line) && !/[?？]\s*$/u.test(line))) return true;
+  if (lines.some(line => /[?？]\s+\S/u.test(line) && (!/[?？]\s*$/u.test(line) || /[?？]\s+[^?？]*[.!。！]\s+\S/u.test(line)))) return true;
   for (let index = 0; index < lines.length - 1; index++) {
     const line = lines[index]!.trim();
     if (!/[?？]$/u.test(line) || hasAnswerLabel(line)) continue;
@@ -305,6 +305,7 @@ export function twinLearningView(
     if (hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text) && row.replyToId && byMessage.get(row.thread + ":" + row.replyToId)?.replyToId) return true;
     const correctionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;
     const mayCorrectQuestion = hasTwinQuestionAncestor(correctionParent, id => byMessage.get(row.thread + ":" + id), questionAncestors);
+    if (mayCorrectQuestion && hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text)) return true;
     if (mayCorrectQuestion && (hasCorrectionLabel(row.text) || hasAnswerLabel(row.text)) && correctionParent?.replyToId) {
       const previous = byMessage.get(row.thread + ":" + correctionParent.replyToId);
       const pair = previous && longInline(previous.text);

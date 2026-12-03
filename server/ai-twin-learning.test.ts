@@ -242,9 +242,9 @@ it.each([
   expect(view.examples).toEqual([]);
 });
 
-it("withholds conflicting answers written on the same line as an unlabelled question", () => {
+it.each(["When is payment due? Monday.", "When is payment due? Payment is due Monday. Can you notify finance?"])("withholds conflicting answers written on the same line as an unlabelled question: %s", text => {
   const original = sample("original", "Q: When is payment due?\nA: Friday.", 1);
-  const later = sample("later", "When is payment due? Monday.", 2);
+  const later = sample("later", text, 2);
   const view = twinLearningView([], [], [original, later], { thread: "private", message: "original" });
   expect(view.incompleteSources).toContain("private");
   expect(view.examples).toEqual([]);
@@ -255,6 +255,14 @@ it.each(["Correction: The invoice is payable Monday afternoon.", "Answer: Monday
   const followup = { ...sample("followup", "The invoice is payable Friday afternoon.", 2), replyToId: "original" };
   const correction = { ...sample("correction", text, 3), replyToId: "followup" };
   const view = twinLearningView([], [], [original, followup, correction], { thread: "private", message: "original" });
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
+});
+
+it("does not save a correction-prefixed question as an answer", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const followup = { ...sample("followup", "Actually, can we pay by card?", 2), replyToId: "question" };
+  const view = twinLearningView([], [], [question, followup]);
   expect(view.incompleteSources).toContain("private");
   expect(view.examples).toEqual([]);
 });

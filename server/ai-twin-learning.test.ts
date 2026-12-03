@@ -54,6 +54,12 @@ it("uses original text length for source eligibility across Unicode normalizatio
   const expands = sample("expands", "a".repeat(10) + "\u0344", 2);
   const view = twinLearningView([], [], [shrinks, expands]);
   expect(view.examples.map(entry => entry.message)).toEqual(["shrinks"]);
+  const shortQuestion = sample("short-question", "a".repeat(9) + "\u0344?", 3);
+  const shortReply = { ...sample("short-reply", "A sufficiently detailed answer.", 4), replyToId: "short-question" };
+  expect(twinLearningView([], [], [shortQuestion, shortReply]).examples.some(entry => entry.message === "short-reply")).toBe(false);
+  const longQuestion = sample("long-question", "a".repeat(9) + "e\u0301?", 5);
+  const longReply = { ...sample("long-reply", "A sufficiently detailed answer.", 6), replyToId: "long-question" };
+  expect(twinLearningView([], [], [longQuestion, longReply]).examples.some(entry => entry.message === "long-reply")).toBe(true);
 });
 
 it("separates unanswered questions between FAQ pairs", () => {

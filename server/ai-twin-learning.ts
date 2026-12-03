@@ -240,8 +240,8 @@ export function twinLearningView(
     const normalizedAnswer = evidenceOnly ? evidenceHash : answerHash(answer);
     if (!normalizedAnswer) continue;
     const previous = candidates.get(key);
-    const sourceBound = Boolean(pair) || !replyToId || Boolean(parent && !parent.evidenceOnly && parent.text.length >= 12 && directQuestion);
-    const fallback = sourceBound && !pair && (Boolean(answered && answered.length < 12) || question.length > AI_TWIN_LESSON_QUESTION_MAX);
+    const sourceBound = Boolean(pair) || !replyToId || Boolean(parent && !parent.evidenceOnly && parent.sourceEligible && directQuestion);
+    const fallback = sourceBound && !pair && (Boolean(parent && !parent.sourceEligible) || question.length > AI_TWIN_LESSON_QUESTION_MAX);
     if (fallback && (recentKeys.has(thread + ":" + message) || (target?.thread === thread && target.message === message))) fallbackKeys.set(thread + ":" + message, key);
     const candidate = sourceBound && !fallback && !evidenceOnly && (pair || !supplementalByParent.has(thread + ":" + message)) && question.length <= AI_TWIN_LESSON_QUESTION_MAX && sourceEligible && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
       ? { thread, message, question, text: answer } : undefined;

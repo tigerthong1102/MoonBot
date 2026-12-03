@@ -620,6 +620,11 @@ describe("message-db", () => {
     insertMessage("bounded-implicit", msg("new", "new information", { parentId: "fresh" }));
     setActiveLeaf("bounded-implicit", null);
     expect(new Store(selection).boundedActivePath("bounded-implicit", 2, 1_024)?.map(item => item.id)).toEqual(["fresh", "new"]);
+    insertMessage("bounded-implicit-large", msg("old", "x".repeat(2_000), { parentId: null }));
+    insertMessage("bounded-implicit-large", msg("fresh", "", { parentId: "old", role: "bot", kind: "compaction", compaction: { fresh: true } as NonNullable<Message["compaction"]> }));
+    insertMessage("bounded-implicit-large", msg("new", "new information", { parentId: "fresh" }));
+    setActiveLeaf("bounded-implicit-large", null);
+    expect(new Store(selection).boundedActivePath("bounded-implicit-large", 3, 1_024)?.map(item => item.id)).toEqual(["fresh", "new"]);
     expect(fresh.boundedActivePath("bounded-fresh", 2, 1_024, true)).toBeNull();
     fresh.messagesFor("bounded-fresh");
     expect(fresh.boundedActivePath("bounded-fresh", 2, 1_024)?.map(item => item.id)).toEqual(["fresh", "new"]);

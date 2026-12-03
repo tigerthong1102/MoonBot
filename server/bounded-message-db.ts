@@ -28,18 +28,19 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     const hasMore = rows.length > limit;
     if (hasMore) rows.length = limit;
     const state = prepared("SELECT active_leaf_id FROM thread_state WHERE thread_id = ?").get(threadId) as { active_leaf_id: string | null } | undefined;
+    const activeLeafId = state?.active_leaf_id ?? rows[0]?.id ?? null;
     const largeScreens = rows.filter(row => row.size > maxRowBytes && row.kind === "screen" && row.role === "bot").reduce((total, row) => total + row.size, 0);
-    if (largeScreens > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return { messages: [], activeLeafId: state?.active_leaf_id ?? null, hasMore: true };
+    if (largeScreens > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return { messages: [], activeLeafId, hasMore: true };
     const messages: Message[] = [];
     let screenBytes = 0;
     for (const row of rows.reverse()) {
       const result: Bounded | null = row.small_json ? { message: parse(row.small_json), screenBytes: 0 } : boundedMessage(threadId, row.id, row.kind, row.role, row.size, maxRowBytes);
-      if (!result || result.message.kind !== row.kind || result.message.role !== row.role) return { messages: [], activeLeafId: state?.active_leaf_id ?? null, hasMore: true };
+      if (!result || result.message.kind !== row.kind || result.message.role !== row.role) return { messages: [], activeLeafId, hasMore: true };
       screenBytes += result.screenBytes;
-      if (screenBytes > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return { messages: [], activeLeafId: state?.active_leaf_id ?? null, hasMore: true };
+      if (screenBytes > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return { messages: [], activeLeafId, hasMore: true };
       messages.push(result.message);
     }
-    return { messages, activeLeafId: state?.active_leaf_id ?? null, hasMore };
+    return { messages, activeLeafId, hasMore };
   }
 
   function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number): Message[] | null {

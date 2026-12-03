@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { createPersonalSessions } from "./personal.mjs";
+import { createPersonalSessions, createRestoredPersonalSession } from "./personal.mjs";
 
 const { Zalo, GroupMessage, UserMessage } = createRequire(import.meta.url)("zca-js");
 const scope = [{ id: "20", type: "group" }, { id: "30", type: "direct" }];
@@ -113,4 +113,103 @@ test("same conversation and message IDs in two accounts retain distinct provenan
     assert.deepEqual(f.messages.map((m) => m.accountId), [f.accountId]);
     f.session.stop();
   }
+});
+
+test("restored sessions reconnect with a lifetime limit and preserve revoked conversation scope", async () => {
+  const jobs = [], delays = [], fixtures = [];
+  const timer = {
+    set(fn, delay) { const job = { fn, cancelled: false }; jobs.push(job); delays.push(delay); return job; },
+    clear(job) { job.cancelled = true; },
+  };
+  const runNext = () => { const job = jobs.shift(); assert.ok(job && !job.cancelled); job.fn(); };
+  const states = [], messages = [];
+  const client = { login: async () => { const f = fixture(); fixtures.push(f); return f.api; } };
+  let restores = 0;
+  const handle = createRestoredPersonalSession(createPersonalSessions(), { ...opts, client,
+    restoreCredentials: async () => { restores++; return { proof: "fixture" }; },
+    onState: state => states.push(state), onQr: () => assert.fail("unexpected QR"), onMessage: event => messages.push(event),
+  }, timer);
+  await handle.ready();
+  assert.equal(handle.status(), "listening");
+  fixtures[0].listener.emit("closed");
+  assert.equal(handle.status(), "reconnecting");
+  handle.removeConversation("group", "20");
+  runNext(); await handle.ready();
+  fixtures[1].listener.emit("message", new GroupMessage("10", data("20", "30")));
+  fixtures[1].listener.emit("message", new UserMessage("10", data("0", "30")));
+  assert.deepEqual(messages.map(m => m.conversationType), ["direct"]);
+  for (let i = 1; i <= 2; i++) {
+    fixtures[i].listener.emit("closed");
+    runNext(); await handle.ready();
+  }
+  fixtures[3].listener.emit("closed");
+  assert.equal(handle.status(), "reconnect_exhausted");
+  assert.deepEqual(delays, [1_000, 5_000, 30_000]);
+  assert.equal(restores, 4);
+  assert.equal(jobs.length, 0);
+  assert.equal(states.filter(s => s === "coverage_unknown").length, 4);
+  handle.stop();
+});
+
+test("stop cancels a pending retry and missing or mismatched credentials do not retry", async () => {
+  const jobs = [];
+  const timer = { set(fn) { const job = { fn, cancelled: false }; jobs.push(job); return job; }, clear(job) { job.cancelled = true; } };
+  const f = fixture(), callbacks = { ...f.callbacks, restoreCredentials: async () => ({ proof: "fixture" }) };
+  const handle = createRestoredPersonalSession(createPersonalSessions(), { ...opts, ...callbacks, client: { login: async () => f.api } }, timer);
+  await handle.ready();
+  f.listener.emit("closed");
+  handle.stop();
+  assert.equal(jobs[0].cancelled, true);
+  jobs[0].fn();
+  assert.equal(handle.status(), "disconnected");
+  const noCredentials = createRestoredPersonalSession(createPersonalSessions(), { ...opts, ...callbacks,
+    restoreCredentials: async () => null, client: { login: async () => assert.fail("unexpected login") } }, timer);
+  await noCredentials.ready();
+  assert.equal(noCredentials.status(), "authentication_required");
+  const wrong = fixture("99");
+  const mismatch = createRestoredPersonalSession(createPersonalSessions(), { ...opts, ...callbacks, client: { login: async () => wrong.api } }, timer);
+  await mismatch.ready();
+  assert.equal(mismatch.status(), "account_mismatch");
+  assert.equal(jobs.length, 1);
+  noCredentials.stop(); mismatch.stop();
+});
+
+test("scope removed by a state callback during restart stays removed", async () => {
+  const jobs = [], fixtures = [], messages = [];
+  const timer = { set(fn) { jobs.push(fn); return fn; }, clear() {} };
+  const client = { login: async () => { const f = fixture(); fixtures.push(f); return f.api; } };
+  let handle, starting = false;
+  handle = createRestoredPersonalSession(createPersonalSessions(), { ...opts, client, restoreCredentials: async () => ({ proof: "fixture" }),
+    onState: state => { if (starting && state === "restoring") handle.removeConversation("group", "20"); },
+    onQr: () => assert.fail("unexpected QR"), onMessage: event => messages.push(event),
+  }, timer);
+  await handle.ready();
+  fixtures[0].listener.emit("closed");
+  starting = true;
+  jobs.shift()(); await handle.ready();
+  fixtures[1].listener.emit("message", new GroupMessage("10", data("20", "30")));
+  assert.deepEqual(messages, []);
+  handle.stop();
+});
+
+test("a conflicting listener never retries and stopping while credentials load prevents login", async () => {
+  const jobs = [], timer = { set(fn) { jobs.push(fn); return fn; }, clear() {} };
+  const manager = createPersonalSessions(), f = fixture();
+  const callbacks = { ...f.callbacks, restoreCredentials: async () => ({ proof: "fixture" }), client: { login: async () => f.api } };
+  const first = createRestoredPersonalSession(manager, { ...opts, ...callbacks }, timer);
+  await first.ready();
+  const conflict = createRestoredPersonalSession(manager, { ...opts, ...callbacks }, timer);
+  assert.equal(conflict.status(), "listener_conflict");
+  assert.equal(jobs.length, 0);
+  first.stop(); conflict.stop();
+  const credentials = Promise.withResolvers();
+  let logins = 0;
+  const pending = createRestoredPersonalSession(manager, { ...opts, ...callbacks,
+    restoreCredentials: () => credentials.promise, client: { login: async () => { logins++; return f.api; } },
+  }, timer);
+  const ready = pending.ready();
+  pending.stop(); credentials.resolve({ proof: "fixture" });
+  await ready;
+  assert.equal(logins, 0);
+  assert.equal(pending.status(), "disconnected");
 });

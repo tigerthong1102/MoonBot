@@ -116,3 +116,54 @@ export function createPersonalSessions() {
   }
   return { begin };
 }
+
+export function createRestoredPersonalSession(manager, options, timer = { set: setTimeout, clear: clearTimeout }) {
+  if (typeof options.restoreCredentials !== "function") throw new Error("restore_required");
+  const delays = [1_000, 5_000, 30_000];
+  let conversations = Array.isArray(options.conversations) ? options.conversations.map(c => ({ ...c })) : options.conversations;
+  let session, pending, generation = 0, attempts = 0, stopped = false, phase = "restoring";
+  const notify = (next) => { phase = next; options.onState(next); };
+  function start() {
+    if (stopped) return;
+    const current = ++generation;
+    const scopeAtStart = conversations;
+    try {
+      const nextSession = manager.begin({ ...options, conversations: scopeAtStart, onState: (next) => {
+        if (stopped || current !== generation) return;
+        notify(next);
+        if (stopped || current !== generation || !["coverage_unknown", "connector_error"].includes(next)) return;
+        if (attempts === delays.length) { notify("reconnect_exhausted"); return; }
+        const delay = delays[attempts++];
+        notify("reconnecting");
+        if (stopped || current !== generation) return;
+        pending = timer.set(() => { pending = undefined; start(); }, delay);
+      } });
+      if (stopped || current !== generation) { nextSession.stop(); return; }
+      if (Array.isArray(scopeAtStart) && Array.isArray(conversations)) {
+        for (const entry of scopeAtStart) {
+          if (!conversations.some(c => c.type === entry.type && c.id === entry.id)) nextSession.removeConversation(entry.type, entry.id);
+        }
+      }
+      session = nextSession;
+    } catch (error) {
+      if (!stopped && current === generation) notify(error?.message === "listener_conflict" ? "listener_conflict" : "connector_error");
+    }
+  }
+  start();
+  return {
+    status: () => phase,
+    ready: () => session?.ready,
+    removeConversation(type, thread) {
+      if (!Array.isArray(conversations)) return;
+      conversations = conversations.filter(c => c.type !== type || c.id !== thread);
+      session?.removeConversation(type, thread);
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true; generation++;
+      if (pending !== undefined) timer.clear(pending);
+      session?.stop();
+      notify("disconnected");
+    },
+  };
+}

@@ -384,6 +384,17 @@ it("rejects conflicting reviews without loading the unbounded transcript", async
   } finally { path.mockRestore(); }
 });
 
+it.each(["The date is Monday. Can you confirm?", "The date is Monday: can you confirm?", "If paying by card the deadline is Monday, can you confirm?", "When paying by card the deadline is Monday, OK? Can you confirm?"])("rejects a reviewed lesson when a reply includes a conflicting statement and a question: %s", async text => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text, replyToId: f.q.id });
+  const learning = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(learning.incompleteSources).toContain(f.thread);
+  expect(learning.examples).toEqual([]);
+  const result = await f.call("/lessons", f.approved);
+  expect(result.status).toBe(409);
+  expect(result.data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
 it("rejects an edited review question even beyond the displayed conflict limit", async () => {
   const f = await fixture();
   for (let i = 0; i < 13; i++) {

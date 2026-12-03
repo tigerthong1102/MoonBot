@@ -30,6 +30,34 @@ export function hasTwinAnswerMarker(value: string, afterFirst = false): boolean 
   return normalizeLearningText(value).split("\n").some((line, index) => (!afterFirst || index > 0) && (hasAnswerLabel(line.trimStart()) || hasCorrectionLabel(line.trimStart())));
 }
 export const isTwinAcknowledgment = (text: string) => /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help|the update))?|noted|got it|cảm ơn(?: bạn)?|đã rõ|obrigad[oa])[!.\s]*$/iu.test(text.normalize("NFC").trim());
+export function hasAmbiguousTwinAnswerQuestion(value: string): boolean {
+  if (value.length > 2_000) return true;
+  let text = normalizeLearningText(value).replaceAll("’", "'").trim();
+  if (!/[?？]$/u.test(text)) return false;
+  const labeledQuestion = hasQuestionLabel(text);
+  if (labeledQuestion) text = withoutQuestionLabel(text);
+  const first = /^([^.!。！,，\n]{1,80}[.!。！,，])\s+/u.exec(text);
+  if (first && (isTwinAcknowledgment(first[1]!.replace(/[,，]$/u, "")) || /^(?:hi|hello|chào|xin chào)(?:\s+\p{L}+)?[!.。,，]*$/iu.test(first[1]!))) text = text.slice(first[0].length);
+  if (/^(?:(?:next|this)\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow|thứ\s+(?:hai|ba|tư|năm|sáu|bảy)|chủ nhật|hôm nay|ngày mai)(?:\s+(?:morning|afternoon|evening|next week|this week|sáng|chiều|tối|tuần này|tuần tới)){0,3}(?:\s+(?:at|lúc)\s+\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?|giờ)?)?\s*[?？]$/iu.test(text)) return true;
+  text = text.replace(/^actually\s*[,，]\s+(?=(?:(?:can|could|would|will|should)\s+(?:we|i|you)|is|are|do|does|why|what|when|where|who|how)\b)/iu, "");
+  const questionLead = /^(?:can|could|would|will|should|must|is|are|was|were|do|does|did|have|has|had|may|which|why|what|when|where|who|how)\b/iu.test(text);
+  if (questionLead) text = text.replace(/\b(?:Dr|Mr|Mrs|Ms)\.(?=\s+\p{Lu}\p{Ll})/gu, match => match.slice(0, -1));
+  text = text.replace(/\b(?:[A-Za-z]\.){2,}/gu, (match, offset: number, whole: string) => {
+    const following = whole.slice(offset + match.length);
+    return (!questionLead && /^\s+\p{Lu}/u.test(following)) || /^\s+(?:can|could|would|is|are|do|does|should|will|why|what|when|where|who|how|ok|okay|right|correct|agreed|please|confirm)\b/iu.test(following) ? `${match.replaceAll(".", "")}.` : match.replaceAll(".", "");
+  });
+  const clauses = text.split(/[?？]/u).map(clause => clause.trim()).filter(Boolean);
+  if (clauses.length > 1 && clauses.every(clause => /^(?:can|could|would|will|should|must|is|are|was|were|do|does|did|have|has|had|may|which|why|what|when|where|who|how)\b/iu.test(clause) && !/[.!。！;；,:：，\n—–]/u.test(clause.replace(/(?<=\d)\.(?=\d)/gu, "")))) return false;
+  const contextualQuestion = /^(?:for|about|regarding)\s+(?:this|the|your|our)\s+(?:invoice|order|payment|receipt|account|contract|delivery|refund)\s*[,，]\s*(?:can|could|would|will|should|is|are|do|does|why|what|when|where|who|how)\b[^,，]*[?？]$/iu.test(text);
+  const wrappedQuestion = questionLead && /^[^\n]+\n\s*(?:by|with|in|on|at|for|from|to|using|via|the\s+(?:fee|invoice|amount|bill|payment))\b[^\n]*[?？]$/iu.test(text);
+  const politeQuestion = questionLead && /^[^,，\n]+[,，]\s*please\s*[?？]$/iu.test(text);
+  const afterLabel = text.replace(/^(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]/iu, "");
+  const vietnameseQuestion = /(?:^|[^\p{L}\p{N}])(?:bao nhiêu|khi nào|làm sao|thế nào|ở đâu|tại sao|vì sao|ai|gì|được không|có thể)(?=$|[^\p{L}\p{N}])/iu.test(text) || /(?:^|[^\p{L}\p{N}])(?:không|chứ|chưa)(?:\s+ạ)?\s*[?？]$/iu.test(text);
+  const vietnameseAssertion = /(?:^|[^\p{L}\p{N}])(?:là|đã|sẽ|phải|chuyển\s+(?:hạn|sang)|dời\s+sang|thứ\s+(?:hai|ba|tư|năm|sáu|bảy)|chủ nhật)(?=$|[^\p{L}\p{N}])[^?？\n]{0,120}(?:đúng không|được không|phải không|được chứ|ổn không|nhé)(?:\s+ạ)?\s*[?？]$/iu.test(text);
+  const conditionalAssertion = /^(?:if|when|unless|while)\b[^?？]*[,，]\s*(?:thoughts|what do you think|any objections)\s*[?？]$/iu.test(text);
+  const unclearQuestion = !questionLead && !contextualQuestion && !labeledQuestion && !vietnameseQuestion;
+  return vietnameseAssertion || conditionalAssertion || unclearQuestion || /(?:[.!。！;；?？]\s+\S|[.!。！;；?？](?=\p{Lu})|(?<=\s)[-—–]\s+\S)/u.test(text.slice(0, -1)) || /[-—–:：]\s*(?:can|could|would|will|please|is|are|do|does|should|ok|okay|right|correct|agreed|what|why|how|when|where|who|confirm)\b/iu.test(afterLabel) || (!wrappedQuestion && /\n\s*\S/u.test(text)) || (!contextualQuestion && !politeQuestion && /[,，]\s*(?:(?:can|could|would|will|please|is|isn't|are|do|does|should|ok|okay|right|correct|agreed|yes|sounds? good|what|why|how|when|where|who|confirm)\b|(?:bạn|anh|chị|em|vui lòng|đúng không|được không)(?=$|[^\p{L}\p{N}]))/iu.test(text));
+}
 export function isIndependentTwinQuestion(value: string): boolean {
   const text = normalizeLearningText(value).trim();
   return hasQuestionLabel(text) || twinHasQuestionMarker(text) || (!hasAnswerLabel(text) && !hasCorrectionLabel(text) && /[?？]$/u.test(text));
@@ -276,6 +304,7 @@ export function twinLearningView(
     if (hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text) && row.replyToId && byMessage.get(row.thread + ":" + row.replyToId)?.replyToId) return true;
     const correctionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;
     const mayCorrectQuestion = hasTwinQuestionAncestor(correctionParent, id => byMessage.get(row.thread + ":" + id), questionAncestors);
+    if (mayCorrectQuestion && hasAmbiguousTwinAnswerQuestion(row.text)) return true;
     if (hasInlineTwinAnswer(row.text, mayCorrectQuestion && (!isIndependentTwinQuestion(row.text) || hasExplicitTwinCorrection(row.text)))) return true;
     if (hasWrappedTwinQuestion(row.text)) return true;
     if (hasUnlabeledTwinPair(row.text)) return true;

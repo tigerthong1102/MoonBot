@@ -182,6 +182,91 @@ it("pauses an unlabeled answer before a headed FAQ in a reply", () => {
   expect(twinLearningView([], [], [question, old, reply]).incompleteSources).toContain("private");
 });
 
+it.each([
+  "The deadline is Monday. Can you confirm?",
+  "Payment is due Monday at 5 p.m. Can you confirm?",
+  "Payment is due Monday at 5 p.m. OK?",
+  "Payment is due Monday at 5 p.m. Please confirm?",
+  "Payment is due Monday at 5 p.m. agreed?",
+  "Payment is due Monday, is that clear?",
+  "Payment is due Monday, OK?",
+  "Payment is due Monday,OK?",
+  "Payment is due Monday, agreed?",
+  "Payment is due Monday, isn't it?",
+  "Payment is due Monday, what do you think?",
+  "Payment is due Monday, sound good?",
+  "Payment is due Monday, thoughts?",
+  "Hạn thanh toán là thứ Hai, được không?",
+  "Hạn thanh toán là thứ Hai được không?",
+  "Hạn thanh toán là thứ Hai được không ạ?",
+  "Hạn thanh toán là thứ Hai phải không?",
+  "Hạn thanh toán là thứ Hai, được chứ?",
+  "Hạn thanh toán là thứ Hai, ổn không?",
+  "Hạn thanh toán chuyển sang thứ Hai, được chứ?",
+  "Hạn thanh toán dời sang thứ Hai được không?",
+  "Thứ Hai được không?",
+  "Tôi chuyển hạn sang thứ Hai được không?",
+  "If paying by card payment moves to Monday, can you confirm?",
+  "When paying by card payment is due Monday, thoughts?",
+  "When paying by card, payment is due Monday, thoughts?",
+  "When paying by card payment is due Monday: can you confirm? Can we proceed?",
+  "Hạn thanh toán là thứ Hai, có được không?",
+  "Tôi chuyển hạn sang thứ Hai nhé?",
+  "Payment is due Monday, isn’t it?",
+  "Hạn thanh toán là thứ Hai, bạn xác nhận nhé?",
+  "Monday?",
+  "Thứ Hai?",
+  "Thanks, Monday?",
+  "Tomorrow?",
+  "Next Monday?",
+  "Monday afternoon\nCan you confirm?",
+  "Monday afternoon — can you confirm?",
+  "Payment is due Monday - can you confirm?",
+  "Payment is due Monday: can you confirm?",
+  "Payment is due Monday: what do you think?",
+  "If paying by card the deadline is Monday, can you confirm?",
+  "When paying by card the deadline is Monday, OK? Can you confirm?",
+  "Payment is due Monday—can you confirm?",
+  "Payment is due Monday—what do you think?",
+  "Payment is due Monday, confirm?",
+  "For this invoice payment is due Monday, can you confirm?",
+  "Payment is due Monday, yes?",
+  "Monday at 5 pm?",
+  "Monday afternoon, can you confirm?",
+])("withholds a conflicting statement followed by a question: %s", text => {
+  const question = sample("question", "When is payment due?", 1);
+  const old = { ...sample("old", "Friday afternoon.", 2), replyToId: "question" };
+  const reply = { ...sample("reply", text, 3), replyToId: "question" };
+  const view = twinLearningView([], [], [question, old, reply]);
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
+});
+
+it("keeps a standalone question containing a decimal fee", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const followup = { ...sample("followup", "Can we pay the 2.5% processing fee?", 2), replyToId: "question" };
+  const view = twinLearningView([], [], [question, followup]);
+  expect(view.incompleteSources).toBeUndefined();
+});
+
+it("keeps an acknowledged follow-up question", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const followup = { ...sample("followup", "Thanks, can we pay by card?", 2), replyToId: "question" };
+  expect(twinLearningView([], [], [question, followup]).incompleteSources).toBeUndefined();
+});
+
+it("keeps a greeting followed by a question", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const followup = { ...sample("followup", "Hi, can we pay by card?", 2), replyToId: "question" };
+  expect(twinLearningView([], [], [question, followup]).incompleteSources).toBeUndefined();
+});
+
+it.each(["Can Dr. Smith pay by card?", "Can we pay at example.com?", "Can we pay at 5 p.m. Eastern time?", "Can we pay\nby card?", "Can we pay\nvia bank transfer?", "Can we pay\nthe fee by card?", "Can we pay on Monday–Wednesday?", "Can we pay by card, please?", "Can we pay by card? Can we get a receipt?", "Can we pay by card? Is there a 2.5% fee?", "Which payment methods do you accept?", "Have you received my invoice?", "Was my payment received?", "For this invoice, can we pay by card?", "Hi Alex, can we pay by card?", "Chuyển khoản được không?", "Bạn nhận chuyển khoản không?", "Ngày mai bạn có nhận chuyển khoản không?"])("keeps a formatted follow-up question: %s", text => {
+  const question = sample("question", "When is payment due?", 1);
+  const followup = { ...sample("followup", text, 2), replyToId: "question" };
+  expect(twinLearningView([], [], [question, followup]).incompleteSources).toBeUndefined();
+});
+
 it("does not treat a correction word inside a standalone question as a correction", () => {
   expect(hasInlineTwinAnswer("What, actually, is the deadline?")).toBe(false);
   const parent = sample("parent", "Please provide an update.", 1);

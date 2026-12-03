@@ -10,7 +10,7 @@ import type { Message } from "./store.ts";
 export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true; evidenceHash?: string; incompleteEvidence?: true; multipleQuestions?: true; sourceEligible?: boolean };
 
 const answerHash = (answer: string) => {
-  let normalized = withoutAnswerLabel(answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim());
+  let normalized = answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim().replace(/^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，][^\S\n]*/iu, "");
   if (normalized.endsWith(".")) {
     const prefix = normalized.slice(0, -1);
     const final = Array.from(prefix.slice(-8)).slice(-2);
@@ -50,7 +50,7 @@ export function hasUnlabeledTwinPair(value: string): boolean {
     let next = index + 1;
     while (next < lines.length && !lines[next]!.trim()) next++;
     const answer = lines[next]?.trim() ?? "";
-    if (hasCorrectionLabel(answer) || (!hasQuestionLabel(line) && hasAnswerLabel(answer))) return true;
+    if (hasCorrectionLabel(answer) || (!hasQuestionLabel(line) && answer && !hasQuestionLabel(answer) && (hasAnswerLabel(answer) || !/[?？]$/u.test(answer)))) return true;
   }
   return false;
 }

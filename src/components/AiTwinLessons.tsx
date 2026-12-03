@@ -16,6 +16,7 @@ type LessonForm = {
   example?: Pick<AiTwinLearningExample, "thread" | "message" | "digest">;
   requiresReview?: boolean;
   sourceThread?: string;
+  sourceMessage?: string;
 };
 
 export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning, example, unavailable = [], onSourceUnavailable, onPendingChange, allowedSources }: {
@@ -58,13 +59,10 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
     setSelecting(false);
     setSelected([]);
     setConfirmation(null);
-    setForm({
-      question: example.question ?? "",
-      answer: example.text,
-      allowProvider: false,
-      example: { thread: example.thread, message: example.message, digest: example.digest },
-      sourceThread: example.thread,
-    });
+    setForm(current => current?.requiresReview && current.sourceThread === example.thread && current.sourceMessage === example.message
+      ? { ...current, requiresReview: false, example: { thread: example.thread, message: example.message, digest: example.digest } }
+      : { question: example.question ?? "", answer: example.text, allowProvider: false,
+        example: { thread: example.thread, message: example.message, digest: example.digest }, sourceThread: example.thread, sourceMessage: example.message });
   }, [example, pending]);
 
   useEffect(() => {
@@ -116,7 +114,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (form?.question.trim() && form.answer.trim() && !form.requiresReview) {
-      const { sourceThread: _sourceThread, requiresReview: _requiresReview, ...payload } = form;
+      const { sourceThread: _sourceThread, sourceMessage: _sourceMessage, requiresReview: _requiresReview, ...payload } = form;
       void write("POST", { ...payload, saveAsLesson: true });
     }
   }

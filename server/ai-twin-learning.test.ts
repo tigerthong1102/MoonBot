@@ -50,6 +50,7 @@ it("does not attribute a headed FAQ or Portuguese thanks to the parent question"
   expect(view.examples.some(entry => entry.message === "answer")).toBe(true);
   expect(twinEvidenceHash("/srv/reports.")).not.toBe(twinEvidenceHash("/srv/reports"));
   expect(twinEvidenceHash("^report.")).not.toBe(twinEvidenceHash("^report"));
+  expect(twinEvidenceHash("Q: Which path?\nA: A:\\reports")).not.toBe(twinEvidenceHash("Q: Which path?\nA: \\reports"));
   const bundle = sample("bundle", "Q: First?\nA: Yes.\nQ: Second?\nA: No.", 5);
   const independent = { ...faq, replyToId: "bundle" };
   expect(twinLearningView([], [], [question, answer, bundle, independent]).incompleteSources).toBeUndefined();
@@ -472,6 +473,9 @@ it("withholds an unlabeled question followed by an answer", () => {
     expect(twinLearningView([], [], [old, candidate]).incompleteSources).toContain("two");
     expect(twinLearningView([], [], [old, candidate], { thread: "one", message: "old" }).examples).toEqual([]);
   }
+  const plain = { ...other, text: "When is payment due?\nMonday" };
+  expect(twinLearningView([], [], [old, plain]).incompleteSources).toContain("two");
+  expect(twinLearningView([], [], [old, plain], { thread: "one", message: "old" }).examples).toEqual([]);
 });
 
 it.each(["Correction: Monday.", "A: Monday."])("withholds inline questions with a second answer: %s", second => {

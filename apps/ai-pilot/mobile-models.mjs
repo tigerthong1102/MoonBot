@@ -26,10 +26,13 @@ export function mobileModels(db, readCatalog) {
       maxOutputUsdPerMillion:policy.maxOutputUsdPerMillion};
   }
   function selection(owner,thread,config) { return {instanceId,model:selected(owner,thread,config)}; }
-  function change(owner,thread,input,config) {
+  function validate(input,config) {
     if (!input || input.instanceId !== instanceId || Object.keys(input).some(k => !["instanceId","model"].includes(k)))
       throw new Fault(400,"invalid_model");
     resolve(config,input.model);
+  }
+  function change(owner,thread,input,config) {
+    validate(input,config);
     if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner,thread))
       throw new Fault(409,"turn_in_progress");
     save.run(owner,thread,input.model);
@@ -41,5 +44,5 @@ export function mobileModels(db, readCatalog) {
   const signature = p => JSON.stringify([p.model,p.maxOutput,p.maxPromptUsdPerMillion,p.maxOutputUsdPerMillion]);
   const turn = db.prepare("SELECT model,policy FROM mobile_turn_models WHERE owner=? AND id=?");
   const record = db.prepare("INSERT INTO mobile_turn_models VALUES (?,?,?,?)");
-  return {readCatalog,selected,selection,resolve,change,instances,turn,record,save,signature};
+  return {readCatalog,instanceId,validate,selected,selection,resolve,change,instances,turn,record,save,signature};
 }

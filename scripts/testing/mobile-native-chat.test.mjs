@@ -717,9 +717,12 @@ it("pins each task model, prices the actual request, and rejects changed replay 
   const taskPatch = {modelSelection:selection,requireAvailableModel:true};
   expect((await patch(bob,"/tasks/" + bot.threadId,taskPatch)).status).toBe(404);
   expect((await patch(alice,"/model",{...selection,instanceId:"openrouter"})).status).toBe(400);
-  expect((await patch(alice,"/model",selection)).status).toBe(200);
+  const updatedDefault = await (await patch(alice,"/model",selection)).json();
+  expect(updatedDefault.bot.modelSelection).toEqual(selection);
+  expect(updatedDefault.bot.tasks.find(t => t.threadId === bot.threadId).modelSelection.model).toBe(initial);
+  expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(200);
   const {bot:withTask} = await (await request(alice,path + "/tasks",{title:"Other"})).json();
-  expect(withTask.modelSelection).toEqual(selection);
+  expect(withTask.tasks.find(t => t.threadId === withTask.threadId).modelSelection).toEqual(selection);
   expect((await patch(alice,"/tasks/" + withTask.threadId,{...taskPatch,modelSelection:{...selection,model:initial}})).status).toBe(200);
   fixture.behavior.delay = 200;
   const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Hello"};

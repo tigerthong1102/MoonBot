@@ -18,6 +18,10 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS mobile_native_task_groups(owner TEXT NOT NULL,thread TEXT NOT NULL,bot TEXT NOT NULL,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS mobile_bot_models(owner TEXT NOT NULL,bot TEXT NOT NULL,model TEXT NOT NULL,PRIMARY KEY(owner,bot));
+    CREATE TRIGGER IF NOT EXISTS remove_mobile_bot_model AFTER DELETE ON mobile_native_task_groups
+      WHEN NOT EXISTS(SELECT 1 FROM mobile_native_task_groups WHERE owner=OLD.owner AND bot=OLD.bot)
+      BEGIN DELETE FROM mobile_bot_models WHERE owner=OLD.owner AND bot=OLD.bot; END;
     CREATE TABLE IF NOT EXISTS mobile_native_task_preferences(owner TEXT NOT NULL,thread TEXT NOT NULL,value TEXT NOT NULL,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_turn_instances(owner TEXT NOT NULL,id TEXT NOT NULL,instance TEXT NOT NULL,
@@ -61,11 +65,14 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner,thread.id,thread.title,thread.updated);
     return thread;
   }
+  function botDefault(owner,id,config) {
+    return db.prepare("SELECT model FROM mobile_bot_models WHERE owner=? AND bot=?").get(owner,id)?.model ?? config.model;
+  }
   function addTask(owner, id, threads, title) {
     const thread = transaction(() => {
       const created = create(owner,title);
       const config = models.readCatalog();
-      models.save.run(owner,created.id,id ? models.selected(owner,id,config) : config.model);
+      models.save.run(owner,created.id,id ? botDefault(owner,id,config) : config.model);
       assign.run(owner,created.id,id ?? created.id);
       select.run(owner,id ?? created.id,created.id);
       return created;
@@ -84,7 +91,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
         const turn = live.turn(owner,t.id);
         return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,modelSelection:models.selection(owner,t.id,config),busy:Boolean(turn),mobileTurnId:turn?.id};
       }),
-      modelSelection:models.selection(owner,thread.id,config),
+      modelSelection:{instanceId:models.instanceId,model:botDefault(owner,id,config)},
       ...threadPage(owner,thread.id,session,limit) };
   }
   function patchTask(owner,task,body) {
@@ -159,9 +166,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     const threads = kind === "bots" && roster(owner).get(id);
     if (!threads) throw new Fault(404,"not_found");
     if (action === "model" && !taskId && req.method === "PATCH") {
-      const root = threads.find(t => t.id === id);
-      if (!root) throw new Fault(404,"not_found");
-      models.change(owner,id,body,models.readCatalog());
+      models.validate(body,models.readCatalog());
+      db.prepare("INSERT INTO mobile_bot_models VALUES (?,?,?) ON CONFLICT(owner,bot) DO UPDATE SET model=excluded.model")
+        .run(owner,id,body.model);
       changed(owner);
       json(200,{bot:bot(owner,id,threads,limit,session)});
       return;

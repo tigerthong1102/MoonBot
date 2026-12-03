@@ -16,7 +16,7 @@ type LessonForm = {
   example?: Pick<AiTwinLearningExample, "thread" | "message" | "digest">;
 };
 
-export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning, example, unavailable = [], onSourceUnavailable }: {
+export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning, example, unavailable = [], onSourceUnavailable, onPendingChange }: {
   twin: AiTwinProfile;
   lessons: readonly AiTwinLesson[];
   unavailable?: readonly string[];
@@ -24,6 +24,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
   refresh: () => void;
   refreshLearning?: () => void;
   onSourceUnavailable?: () => void;
+  onPendingChange?: (pending: boolean) => void;
   example?: AiTwinLearningExample | null;
 }) {
   const panelId = useId();
@@ -69,6 +70,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
   async function write(method: "POST" | "DELETE", data: object, path = AI_TWIN_LESSONS_PATH, revision = twin.revision, twinId = twin.id) {
     if (active.current) return;
     active.current = true;
+    onPendingChange?.(true);
     setPending(true);
     setError(null);
     try {
@@ -98,6 +100,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
       }
     } finally {
       active.current = false;
+      onPendingChange?.(false);
       setPending(false);
     }
   }

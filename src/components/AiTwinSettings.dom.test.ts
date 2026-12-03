@@ -546,6 +546,7 @@ it.each(["twin_source_review_needed", "twin_source_unavailable"])("does not let 
   await act(async () => button(profile, "Sources and access").click());
   await act(async () => button(profile, "Review as a lesson").click());
   await act(async () => { profile.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  expect(button(profile, "Review as a lesson").disabled).toBe(true);
   await act(async () => window.dispatchEvent(new Event("focus")));
   await act(async () => button(profile, "Sources and access").click());
   await act(async () => button(profile, "Review as a lesson").click());
@@ -555,7 +556,7 @@ it.each(["twin_source_review_needed", "twin_source_unavailable"])("does not let 
   expect(profile.querySelector('[role="alert"]')).toBeNull();
 });
 
-it("keeps a newer lesson review when an earlier save fails after profile editing", async () => {
+it("keeps a pending lesson save visible until its result arrives", async () => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   const view = { twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: ["personal"], delegations: [], phone: false } };
   let learningCalls = 0;
@@ -573,11 +574,11 @@ it("keeps a newer lesson review when an earlier save fails after profile editing
   await act(async () => button(profile, "Sources and access").click());
   await act(async () => button(profile, "Review as a lesson").click());
   await act(async () => { profile.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
-  await act(async () => button(profile, "Edit profile").click());
-  await act(async () => button(profile, "Cancel").click());
-  await act(async () => button(profile, "Sources and access").click());
-  await act(async () => button(profile, "Review as a lesson").click());
-  expect([...profile.querySelectorAll("input")].some(input => input.value === "New question?")).toBe(true);
+  expect(button(profile, "Edit profile").disabled).toBe(true);
+  expect(button(profile, "Review as a lesson").disabled).toBe(true);
   await act(async () => rejectOld(new ApiError("twin_source_review_needed", 409, { error: "twin_source_review_needed" })));
+  expect(button(profile, "Review as a lesson").disabled).toBe(false);
+  expect(profile.querySelector('[role="alert"]')).not.toBeNull();
+  await act(async () => button(profile, "Review as a lesson").click());
   expect([...profile.querySelectorAll("input")].some(input => input.value === "New question?")).toBe(true);
 });

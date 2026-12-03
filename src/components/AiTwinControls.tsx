@@ -7,12 +7,13 @@ import { api, ApiError } from "@/state/api";
 import { Select } from "./Select";
 import { SettingsField, SettingsFoldRow } from "./SettingsPrimitives";
 
-export function AiTwinControls({ view, changed, refresh, reviewExample, learningRefresh = 0 }: {
+export function AiTwinControls({ view, changed, refresh, reviewExample, learningRefresh = 0, reviewDisabled = false }: {
   view: AiTwinView;
   changed: (view: AiTwinView) => void;
   refresh: () => void;
   reviewExample: (example: AiTwinLearningExample) => void;
   learningRefresh?: number;
+  reviewDisabled?: boolean;
 }) {
   const panelId = useId();
   const { twin, controls, lessons, canEnablePhone } = view;
@@ -46,7 +47,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   const lessonLabels = new Map((lessons ?? []).map((entry) => [entry.id, entry.question]));
 
   async function patch(path: string, body: object) {
-    if (!twin || pending) return;
+    if (!twin || pending || reviewDisabled) return;
     setPending(true);
     setError(false);
     try {
@@ -74,19 +75,19 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         <h3 className="text-[13px] font-medium">{t("settings.aiTwin.learning")}</h3>
         <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.learningDisclosure")}</p>
         <SettingsField label={t("settings.aiTwin.conversation")}>
-          <Select value={source} onChange={(event) => setSource(event.target.value)} disabled={!scopes || pending}>
+          <Select value={source} onChange={(event) => setSource(event.target.value)} disabled={!scopes || pending || reviewDisabled}>
             <option value="">{t("settings.aiTwin.chooseConversation")}</option>
             {scopes?.conversations.filter(({ id }) => !controls.sourceIds.includes(id)).map((entry) =>
               <option key={entry.id} value={entry.id}>{entry.label}</option>)}
           </Select>
         </SettingsField>
-        <div><button type="button" className="ui-button" disabled={!readySource || pending}
+        <div><button type="button" className="ui-button" disabled={!readySource || pending || reviewDisabled}
           onClick={() => { void patch(AI_TWIN_LEARNING_PATH, { thread: source, enabled: true }); setSource(""); }}>
           {t("settings.aiTwin.allowLearning")}
         </button></div>
         {controls.sourceIds.map((id) => <div key={id} className="flex flex-wrap items-center gap-2 text-[13px]">
           <span>{sourceLabels.get(id) ?? `${t("settings.aiTwin.unavailableSource")} (${id})`}</span>
-          <button type="button" className="ui-button" disabled={pending}
+          <button type="button" className="ui-button" disabled={pending || reviewDisabled}
             onClick={() => void patch(AI_TWIN_LEARNING_PATH, { thread: id, enabled: false })}>{t("settings.aiTwin.removeSource")}</button>
         </div>)}
         {scopes?.style && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.observedStyle", {
@@ -105,8 +106,8 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
           <div className="text-ink-secondary">{sourceLabels.get(example.thread)}</div>
           {example.question && <p dir="auto" className="break-words font-medium text-ink">{example.question}</p>}
           <p dir="auto" className="whitespace-pre-wrap break-words">{example.text}</p>
-          <button type="button" className="ui-button" disabled={pending || !scopes}
-            onClick={() => reviewExample(example)}>{t("settings.aiTwin.reviewExample")}</button>
+          <button type="button" className="ui-button" disabled={pending || !scopes || reviewDisabled}
+            onClick={() => { if (!reviewDisabled) reviewExample(example); }}>{t("settings.aiTwin.reviewExample")}</button>
         </div>)}
         </div>}
       </section>
@@ -114,30 +115,30 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         <h3 className="text-[13px] font-medium">{t("settings.aiTwin.delegation")}</h3>
         <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.delegationDisclosure")}</p>
         <SettingsField label={t("settings.aiTwin.room")}>
-          <Select value={room} onChange={(event) => setRoom(event.target.value)} disabled={!scopes || pending}>
+          <Select value={room} onChange={(event) => setRoom(event.target.value)} disabled={!scopes || pending || reviewDisabled}>
             <option value="">{t("settings.aiTwin.chooseRoom")}</option>
             {scopes?.rooms.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
           </Select>
         </SettingsField>
         <SettingsField label={t("settings.aiTwin.lessonQuestion")}>
-          <Select value={lesson} onChange={(event) => setLesson(event.target.value)} disabled={pending}>
+          <Select value={lesson} onChange={(event) => setLesson(event.target.value)} disabled={pending || reviewDisabled}>
             <option value="">{t("settings.aiTwin.chooseLesson")}</option>
             {manual?.map((entry) => <option key={entry.id} value={entry.id}>{entry.question}</option>)}
           </Select>
         </SettingsField>
         {grantedLesson && <p dir="auto" className="whitespace-pre-wrap break-words text-[13px]">{grantedLesson.answer}</p>}
-        <div><button type="button" className="ui-button" disabled={!readyRoom || pending}
+        <div><button type="button" className="ui-button" disabled={!readyRoom || pending || reviewDisabled}
           onClick={() => void patch(AI_TWIN_DELEGATION_PATH, { room, lesson, enabled: true })}>{t("settings.aiTwin.allowRoom")}</button></div>
         {controls.delegations.map((grant) => <div key={grant.room + ":" + grant.lesson} className="flex flex-wrap items-center gap-2 text-[13px]">
           <span>{roomLabels.get(grant.room) ?? `${t("settings.aiTwin.unavailableSource")} (${grant.room})`} · {lessonLabels.get(grant.lesson) ?? grant.lesson}</span>
-          <button type="button" className="ui-button" disabled={pending}
+          <button type="button" className="ui-button" disabled={pending || reviewDisabled}
             onClick={() => void patch(AI_TWIN_DELEGATION_PATH, { ...grant, enabled: false })}>{t("settings.aiTwin.removeGrant")}</button>
         </div>)}
       </section>
       {canEnablePhone && <section className="flex flex-col gap-2">
         <h3 className="text-[13px] font-medium">{t("settings.aiTwin.phone")}</h3>
         <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.phoneDisclosure")}</p>
-        <div><button type="button" className="ui-button" disabled={pending}
+        <div><button type="button" className="ui-button" disabled={pending || reviewDisabled}
           onClick={() => void patch(AI_TWIN_PHONE_PATH, { enabled: !controls.phone })}>
           {t(controls.phone ? "settings.aiTwin.disablePhone" : "settings.aiTwin.enablePhone")}
         </button></div>

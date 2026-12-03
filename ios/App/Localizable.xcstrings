@@ -1,6 +1,17 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "This removes the saved connection from this device." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thao tác này gỡ kết nối đã lưu trên thiết bị này."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Isso remove a conexão salva deste dispositivo."}}}},
+    "This removes the saved connection from this device. StartupBot will try to end the server session." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thao tác này gỡ kết nối đã lưu trên thiết bị này. StartupBot sẽ thử kết thúc phiên trên máy chủ."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Isso remove a conexão salva deste dispositivo. O StartupBot tentará encerrar a sessão no servidor."}}}},
+    "The server is connected." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã kết nối máy chủ."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O servidor está conectado."}}}},
+    "Your cloud account is connected. You can chat without a computer." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã kết nối tài khoản đám mây. Bạn có thể trò chuyện mà không cần máy tính."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Sua conta na nuvem está conectada. Você pode conversar sem um computador."}}}},
+    "Sign in again" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập lại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entre novamente"}}}},
+    "Only the selected connection is active." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chỉ kết nối được chọn đang hoạt động."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Somente a conexão selecionada está ativa."}}}},
+    "Switches to this connection" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chuyển sang kết nối này"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Muda para esta conexão"}}}},
+    "Connections" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kết nối"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conexões"}}}},
+    "Other connections" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kết nối khác"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Outras conexões"}}}},
+    "Server" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Máy chủ"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Servidor"}}}},
+    "Cloud account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tài khoản đám mây"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conta na nuvem"}}}},
     "Scheduled AI" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "AI theo lịch"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "IA agendada"}}}},
     "Could not confirm this action. Review the current schedule before retrying." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được thao tác. Hãy xem lại lịch trước khi thử lại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível confirmar. Revise a agenda antes de tentar novamente."}}}},
     "Runs remaining" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Số lượt còn lại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Execuções restantes"}}}},

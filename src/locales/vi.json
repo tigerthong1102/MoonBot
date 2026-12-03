@@ -1327,6 +1327,7 @@
   "settings.aiTwin.lessons": "Bài học riêng tư",
   "settings.aiTwin.conflictingQuestions": "Các câu hỏi này có câu trả lời khác nhau trong những hội thoại đã chọn. Hãy kiểm tra hội thoại nguồn trước khi dạy:",
   "settings.aiTwin.incompleteSources": "Đề xuất đang tạm dừng vì các nguồn này chứa nội dung nhạy cảm, chưa rõ hoặc quá lớn nên chưa thể kiểm tra đầy đủ. Hãy kiểm tra hoặc gỡ nguồn trước khi dạy:",
+  "settings.aiTwin.loadingSources": "Đang cập nhật đề xuất học…",
   "settings.aiTwin.sourceReviewNeeded": "Đề xuất từ nguồn không còn khả dụng hoặc có câu trả lời mâu thuẫn. Hãy kiểm tra hội thoại nguồn trước khi dạy.",
   "settings.aiTwin.lessonQuestion": "Câu hỏi cần nhớ",
   "settings.aiTwin.lessonAnswer": "Câu trả lời bạn xác nhận",

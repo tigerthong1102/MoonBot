@@ -140,13 +140,14 @@ export function createAiTwinRoutes(deps: {
         let source: TwinExampleSource | undefined;
         if ("saveAsLesson" in next.data && next.data.example) {
           const { thread, message } = next.data.example;
-          source = deps.source(auth, thread, message);
           const current = store.get();
-          if (!current.twin || current.twin.id !== next.data.id || current.twin.revision !== next.data.revision || current.twin.paused || !current.controls?.sourceIds.includes(thread) || !source || source.digest !== next.data.example.digest) {
+          if (!current.twin || current.twin.id !== next.data.id || current.twin.revision !== next.data.revision || current.twin.paused || !current.controls?.sourceIds.includes(thread)) {
             throw new TwinConflict();
           }
           if (!deps.learning(auth, current.controls.sourceIds, { thread, message }).examples.some((example) => example.thread === thread && example.message === message))
             return json(res, 409, { error: "twin_source_review_needed" });
+          source = deps.source(auth, thread, message);
+          if (!source || source.digest !== next.data.example.digest) throw new TwinConflict();
         }
         const view = "saveAsLesson" in next.data ? store.saveLesson(next.data, source) : store.forgetLesson(next.data);
         drafts.cancel();

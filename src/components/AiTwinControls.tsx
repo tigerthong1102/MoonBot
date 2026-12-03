@@ -92,7 +92,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         {scopes?.style && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.observedStyle", {
           samples: scopes.style.samples, words: scopes.style.typicalWords,
         })}</p>}
-        {loading ? <div aria-hidden="true" style={{ height: resultsHeight }} /> : <div ref={results}>
+        {loading ? <><span role="status" className="sr-only">{t("settings.aiTwin.loadingSources")}</span><div aria-hidden="true" style={{ height: resultsHeight }} /></> : <div ref={results}>
         {!!scopes?.incompleteSources?.length && <div role="status" className="text-[13px]">
           <p>{t("settings.aiTwin.incompleteSources")}</p>
           <ul className="list-disc ps-5">{scopes.incompleteSources.map(id => <li key={id}>{sourceLabels.get(id) ?? id}</li>)}</ul>

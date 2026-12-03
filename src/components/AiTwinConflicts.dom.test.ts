@@ -90,5 +90,6 @@ it("keeps known source names while refreshing but removes stale suggestions", as
     await act(async () => root.render(createElement(AiTwinControls, { ...props, learningRefresh: 1 })));
     expect(host.textContent).toContain("Named source");
     expect(host.textContent).not.toContain("Stale fixture answer.");
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Refreshing learning suggestions");
   } finally { await act(async () => root.unmount()); host.remove(); vi.mocked(api).mockReset(); }
 });

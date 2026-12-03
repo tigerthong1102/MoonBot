@@ -56,14 +56,26 @@ async function fixture() {
 
 it("pauses suggestions and identifies a conversation that exceeds the evidence budget", async () => {
   const f = await fixture();
-  const spy = vi.spyOn(f.store, "activePath").mockReturnValue(Array.from({ length: 2_001 }, () => f.q));
+  const spy = vi.spyOn(f.store, "boundedActivePath").mockReturnValue(null);
+  const path = vi.spyOn(f.store, "activePath");
   try {
     const response = await f.call("/learning");
     const learning = response.data as unknown as AiTwinLearningView;
     expect(response.status).toBe(200);
     expect(learning.examples).toEqual([]);
     expect(learning.incompleteSources).toEqual([f.thread]);
-  } finally { spy.mockRestore(); }
+    expect(path).not.toHaveBeenCalled();
+  } finally { spy.mockRestore(); path.mockRestore(); }
+});
+
+it("rejects a stale review before reading its source history", async () => {
+  const f = await fixture();
+  const path = vi.spyOn(f.store, "activePath");
+  try {
+    const result = await f.call("/lessons", { ...f.approved, revision: f.version().revision + 1 });
+    expect(result.status).toBe(409);
+    expect(path).not.toHaveBeenCalled();
+  } finally { path.mockRestore(); }
 });
 
 it("withholds credential fragments and identifies their source until learning is revoked", async () => {

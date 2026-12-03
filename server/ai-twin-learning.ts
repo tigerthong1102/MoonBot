@@ -25,6 +25,7 @@ const withoutAnswerLabel = (text: string) => text.replace(/^(?:A|Answer|Đáp|Tr
 const hasQuestionLabel = (text: string) => /^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：]/iu.test(text);
 const hasAnswerLabel = (text: string) => /^(?:A|Answer|Đáp|Trả lời)[ \t]*[:：]/iu.test(text);
 const hasCorrectionLabel = (text: string) => /^(?:Correction|Actually|Đính chính|Sửa lại)[ \t]*[:：,，]/iu.test(text);
+export const twinHasQuestionMarker = (text: string) => /(?:^|\n)[ \t]*(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：]/iu.test(text);
 function longInline(text: string): { question: string; answer: string } | undefined {
   const start = text.trimStart(), newline = start.indexOf("\n");
   if (newline < 0) return;
@@ -48,7 +49,7 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
   const sample = twinLearningSample(line.text, allowShort);
   if (sample !== undefined || !allowShort || !line.text?.trim()) return sample;
   const text = line.text.trim();
-  if (text.length > 2_000) return "\u0000";
+  if (text.length > 2_000) return line.replyToId || twinHasQuestionMarker(text) ? "\u0000" : undefined;
   if (holdsCredential(text) || redactSecretsInText(text) !== text) return "\u0000";
   const pair = longInline(text);
   if (pair) {
@@ -61,7 +62,7 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
 export function twinLearningSample(value?: string, allowShort = false): string | undefined {
   const text = value?.trim();
   if (!text || (!allowShort && text.length < 12) || text.length > 2_000 || holdsCredential(text) || redactSecretsInText(text) !== text) return;
-  if (/(?:https?:\/\/|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:\d[\s().+-]*){7,})/i.test(text)) return;
+  if (/(?:https?:\/\/|\S@\S|(?:\d[\s().+-]*){7,})/iu.test(text)) return;
   return text;
 }
 
@@ -73,12 +74,13 @@ export function twinSupplementalEvidence(row: TwinLearningRow, original: string)
     if (boundaries.length > 128) return [{ ...row, text: "\u0000", evidenceOnly: true, incompleteEvidence: true }];
   }
   if (!boundaries.length || !longInline(original.slice(0, boundaries[0]))) return [];
-  return boundaries.flatMap((start, index) => {
+  return boundaries.flatMap<TwinLearningRow>((start, index) => {
     const pair = longInline(original.slice(start, boundaries[index + 1]));
     const question = pair && twinLearningSample(pair.question, true);
-    if (!question || !pair?.answer.trim()) return [];
+    if (!pair) return [];
+    if (!question) return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts, text: "\u0000", evidenceOnly: true as const, incompleteEvidence: true as const }];
     return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts,
-      text: `Q: ${question}\nA: \u0000`, evidenceOnly: true as const, evidenceHash: answerHash(pair.answer) }];
+      text: `Q: ${question}\nA:${pair.answer.trim() ? " \u0000" : ""}`, evidenceOnly: true as const, ...(pair.answer.trim() ? { evidenceHash: answerHash(pair.answer) } : {}) }];
   });
 }
 
@@ -142,7 +144,7 @@ export function twinLearningView(
   const paired = new Set<string>();
   const fallbackKeys = new Map<string, string>();
   const suggestedText = new Set<string>();
-  const candidates = new Map<string, { question: string; candidate?: AiTwinLearningExample; target?: AiTwinLearningExample; answer: string; conflict: boolean }>();
+  const candidates = new Map<string, { question: string; candidate?: AiTwinLearningExample; target?: AiTwinLearningExample; answer: string; conflict: boolean; sources: Set<string> }>();
   for (const { thread, message, replyToId, text, evidenceOnly, evidenceHash } of ordered) {
     const pair = longInline(text);
     const parent = replyToId ? byMessage.get(thread + ":" + replyToId) : undefined;
@@ -153,7 +155,7 @@ export function twinLearningView(
     const question = pair?.question.trim() ?? parentQuestion;
     const answer = pair?.answer.trim() ?? (hasQuestionLabel(text) || (!hasAnswerLabel(text) && !hasCorrectionLabel(text) && /[?？]$/u.test(text)) ? "" : withoutAnswerLabel(text));
     if (!question || !answer) continue;
-    if (!pair && !hasAnswerLabel(text) && !hasCorrectionLabel(text) && /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help))?|noted|got it|cảm ơn(?: bạn)?|đã rõ)[!.\s]*$/iu.test(answer)) { paired.add(thread + ":" + message); continue; }
+    if (!pair && !hasAnswerLabel(text) && !hasCorrectionLabel(text) && /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help|the update))?|noted|got it|cảm ơn(?: bạn)?|đã rõ)[!.\s]*$/iu.test(answer)) { paired.add(thread + ":" + message); continue; }
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
     if (!key) continue;
@@ -167,10 +169,11 @@ export function twinLearningView(
       ? { thread, message, question, text: answer } : undefined;
     const isTarget = target && thread === target.thread && message === target.message;
     if (previous) {
+      previous.sources.add(thread);
       previous.conflict ||= previous.answer !== normalizedAnswer;
       if (!previous.candidate || (!previous.candidate.question && candidate?.question)) previous.candidate = candidate;
       if (isTarget) previous.target = candidate;
-    } else candidates.set(key, { question, candidate, ...(isTarget ? { target: candidate } : {}), answer: normalizedAnswer, conflict: false });
+    } else candidates.set(key, { question, candidate, ...(isTarget ? { target: candidate } : {}), answer: normalizedAnswer, conflict: false, sources: new Set([thread]) });
   }
   for (const entry of candidates.values()) {
     const candidate = target ? entry.target : entry.candidate;
@@ -195,6 +198,7 @@ export function twinLearningView(
       examples.push({ thread, message, text });
     }
   }
-  const conflictingQuestions = [...candidates.values()].filter(entry => entry.conflict).slice(0, 12).map(entry => entry.question);
+  const conflictingQuestions = [...candidates.values()].filter(entry => entry.conflict).flatMap(entry => entry.candidate?.question ? [entry.candidate.question] : []).slice(0, 12);
+  for (const entry of candidates.values()) if (entry.conflict && !entry.candidate?.question) for (const source of entry.sources) if (!incompleteSources.includes(source)) incompleteSources.push(source);
   return { conversations, rooms, style: twinLearnedStyle(recent), examples: incompleteSources.length ? [] : examples, ...(conflictingQuestions.length ? { conflictingQuestions } : {}), ...(incompleteSources.length ? { incompleteSources } : {}) };
 }

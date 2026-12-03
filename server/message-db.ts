@@ -330,6 +330,15 @@ export interface ThreadTailRows extends ThreadRows {
   hasMore?: boolean;
 }
 
+export function readBoundedThreadTail(threadId: string, legacyFile: string, limit: number, maxRowBytes: number): ThreadTailRows {
+  const rows = prepared("SELECT CASE WHEN length(CAST(json AS BLOB)) <= ? THEN json ELSE NULL END AS json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?")
+    .all(maxRowBytes, threadId, limit + 1) as Array<{ json: string | null }>;
+  if (!rows.length) return { messages: [], activeLeafId: null, hasMore: existsSync(legacyFile) };
+  if (rows.length > limit || rows.some(row => row.json === null)) return { messages: [], activeLeafId: null, hasMore: true };
+  const state = prepared(ACTIVE_LEAF).get(threadId) as { active_leaf_id: string | null } | undefined;
+  return { messages: rows.reverse().map(row => rowToMessage(row as { json: string })), activeLeafId: state?.active_leaf_id ?? null, hasMore: false };
+}
+
 export function readThreadTail(threadId: string, legacyFile: string, limit: number): ThreadTailRows {
   const rows = prepared("SELECT json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?").all(threadId, limit + 1) as Array<{ json: string }>;
   if (rows.length) {

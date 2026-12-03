@@ -1101,6 +1101,25 @@ export class Store {
     return path.reverse();
   }
 
+  boundedActivePath(threadId: string, limit: number, maxRowBytes: number): Message[] | null {
+    const cached = this.threads.get(threadId);
+    const state = cached ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes);
+    if (("hasMore" in state && state.hasMore) || state.messages.length > limit) return null;
+    if (!state.activeLeafId) return state.messages.length ? null : [];
+    const byId = new Map(state.messages.map(message => [message.id, message]));
+    const path: Message[] = [], seen = new Set<string>();
+    let id: string | null = state.activeLeafId;
+    while (id) {
+      if (seen.has(id)) return null;
+      seen.add(id);
+      const line = byId.get(id);
+      if (!line || line.parentId === undefined) return null;
+      path.push(line);
+      id = line.parentId;
+    }
+    return path.reverse();
+  }
+
   markTerminalAssistantMessage(threadId: string, turnId: string): Message | null {
     const path = this.activePath(threadId);
     for (let i = path.length - 1; i >= 0; i -= 1) {

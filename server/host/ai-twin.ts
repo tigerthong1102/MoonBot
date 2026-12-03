@@ -1,7 +1,7 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { holdsCredential } from "../../shared/redact.ts";
@@ -52,7 +52,9 @@ export function createAiTwinHost(deps: {
   }
 
   function threadRows(thread: string, recent = false, evidence = false): TwinLearningRow[] {
-    const lines = sinceFreshStart(store.activePath(thread));
+    const path = evidence ? store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384) : store.activePath(thread);
+    if (!path) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
+    const lines = sinceFreshStart(path);
     if (evidence && lines.length > MAX_TWIN_EVIDENCE_MESSAGES) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
     const byId = new Map(lines.map(line => [line.id, line]));
     const rows: TwinLearningRow[] = [];
@@ -61,6 +63,7 @@ export function createAiTwinHost(deps: {
       if (!deps.ownerLine(line.sender?.id)) continue;
       const parent = line.replyToId ? byId.get(line.replyToId) : undefined;
       const text = twinLearningText(line, parent, evidence);
+      if (!text && evidence && line.text && line.text.length > 2_000 && !line.replyToId && !twinHasQuestionMarker(line.text)) continue;
       if (!text && evidence && line.text && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) {
         const row = { thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true as const };
         if (line.text.length > 2_000 || holdsCredential(line.text) || redactSecretsInText(line.text) !== line.text) rows.push({ ...row, incompleteEvidence: true });

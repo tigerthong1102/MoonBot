@@ -38,6 +38,7 @@ import { closeMessageDb,
   removeMemoryFile,
   readThread,
   readThreadTail,
+  readBoundedThreadTail,
   recallMessages,
   searchMessages,
   setActiveLeaf,
@@ -580,6 +581,28 @@ describe("message-db", () => {
     expect(imported.messages.map((m) => m.id)).toEqual(["a", "b", "c"]);
     expect(imported.hasMore).toBeUndefined();
     expect(existsSync(legacy("tail-legacy"))).toBe(false);
+  });
+
+  it("bounds evidence reads without importing legacy data or loading oversized rows", () => {
+    const legacyPath = legacy("bounded-legacy");
+    writeFileSync(legacyPath, JSON.stringify([msg("old", "legacy information")]));
+    expect(readBoundedThreadTail("bounded-legacy", legacyPath, 2, 1_024).hasMore).toBe(true);
+    expect(existsSync(legacyPath)).toBe(true);
+    expect(new Store(selection).boundedActivePath("bounded-legacy", 2, 1_024)).toBeNull();
+    expect(existsSync(legacyPath)).toBe(true);
+    insertMessage("bounded", msg("one", "first", { parentId: null }));
+    insertMessage("bounded", msg("two", "second", { parentId: "one" }));
+    setActiveLeaf("bounded", "two");
+    expect(readBoundedThreadTail("bounded", legacy("bounded"), 1, 1_024).hasMore).toBe(true);
+    expect(readBoundedThreadTail("bounded", legacy("bounded"), 2, 1_024).messages.map(item => item.id)).toEqual(["one", "two"]);
+    const store = new Store(selection);
+    expect(store.boundedActivePath("bounded", 2, 1_024)?.map(item => item.id)).toEqual(["one", "two"]);
+    insertMessage("bounded-large", msg("large", "x".repeat(2_000), { parentId: null }));
+    expect(readBoundedThreadTail("bounded-large", legacy("bounded-large"), 2, 1_024).hasMore).toBe(true);
+    expect(new Store(selection).boundedActivePath("bounded-large", 2, 1_024)).toBeNull();
+    insertMessage("bounded-cycle", msg("cycle", "circular", { parentId: "cycle" }));
+    setActiveLeaf("bounded-cycle", "cycle");
+    expect(new Store(selection).boundedActivePath("bounded-cycle", 2, 1_024)).toBeNull();
   });
 
   it("lastRowAt reads the time on the row the Store holds last, without loading the conversation", () => {

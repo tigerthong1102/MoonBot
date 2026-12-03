@@ -44,6 +44,16 @@ it("pauses explicit corrections before supplemental FAQ pairs", () => {
   const correction = { ...sample("correction", "Correction: Payment is due Monday.\nQ: Who approves?\nA: Finance.", 2), replyToId: "old" };
   expect(twinLearningView([], [], [old, correction]).incompleteSources).toContain("private");
   expect(twinLearningView([], [], [old, correction], { thread: "private", message: "old" }).examples).toEqual([]);
+  const plain = { ...correction, text: "Monday morning.\nQ: Who approves?\nA: Finance." };
+  expect(twinLearningView([], [], [old, plain]).incompleteSources).toContain("private");
+  expect(twinLearningView([], [], [old, plain], { thread: "private", message: "old" }).examples).toEqual([]);
+});
+
+it("uses original text length for source eligibility across Unicode normalization", () => {
+  const shrinks = sample("shrinks", "a".repeat(10) + "e\u0301", 1);
+  const expands = sample("expands", "a".repeat(10) + "\u0344", 2);
+  const view = twinLearningView([], [], [shrinks, expands]);
+  expect(view.examples.map(entry => entry.message)).toEqual(["shrinks"]);
 });
 
 it("separates unanswered questions between FAQ pairs", () => {

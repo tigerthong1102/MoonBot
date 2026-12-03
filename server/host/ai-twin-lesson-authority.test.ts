@@ -153,6 +153,28 @@ it("does not pause unrelated suggestions for an unanswered filtered URL question
   expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
 });
 
+it("withholds a long bot reply containing unlabeled conflicting evidence", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `When are units inspected?\nA: Monday.\n${"x".repeat(2_001)}`, replyToId: bot.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect((await f.call("/lessons", f.approved)).status).toBe(409);
+});
+
+it("bounds total retained history across selected sources", async () => {
+  const f = await fixture();
+  const other = f.store.createBot({ name: "Other" }).threadId;
+  f.disk.setLearning({ ...f.version(), thread: other, enabled: true });
+  const large = Array.from({ length: 1_000 }, (_, index) => ({ id: `m-${index}`, at: index, role: "user", kind: "text", text: "x".repeat(9_000), parentId: null } as const));
+  const scan = vi.spyOn(f.store, "boundedActivePath").mockReturnValue(large);
+  try {
+    const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(view.incompleteSources).toContain(other);
+    expect(view.examples).toEqual([]);
+  } finally { scan.mockRestore(); }
+});
+
 it("does not let an acknowledgment to a bot pause unrelated lessons", async () => {
   const f = await fixture();
   const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });

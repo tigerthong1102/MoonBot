@@ -14,6 +14,7 @@ type LessonForm = {
   answer: string;
   allowProvider: boolean;
   example?: Pick<AiTwinLearningExample, "thread" | "message" | "digest">;
+  requiresReview?: boolean;
 };
 
 export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning, example, unavailable = [], onSourceUnavailable, onPendingChange }: {
@@ -65,7 +66,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
 
   const reviewingExample = Boolean(form?.example);
   useEffect(() => { if (reviewingExample) questionInput.current?.focus(); }, [reviewingExample]);
-  useEffect(() => { if (error === "sourceReview" && !form && !example) errorMessage.current?.focus(); }, [error, form, example]);
+  useEffect(() => { if (error === "sourceReview") errorMessage.current?.focus(); }, [error]);
 
   async function write(method: "POST" | "DELETE", data: object, path = AI_TWIN_LESSONS_PATH, revision = twin.revision, twinId = twin.id) {
     if (active.current) return;
@@ -87,7 +88,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
       if (code === "twin_changed" || code === "twin_source_review_needed" || code === "twin_source_unavailable" || code === "twin_source_incomplete") {
         setError((code === "twin_source_unavailable" || code === "twin_source_incomplete") && onSourceUnavailable ? null : code === "twin_changed" ? "changed" : "sourceReview");
         if (code === "twin_source_unavailable" || code === "twin_source_incomplete") onSourceUnavailable?.();
-        setForm(null);
+        setForm(current => code === "twin_source_review_needed" && current?.example ? { ...current, example: undefined, requiresReview: true } : null);
         setConfirmation(null);
         setSelecting(false);
         setSelected([]);
@@ -107,7 +108,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (form?.question.trim() && form.answer.trim()) void write("POST", { ...form, saveAsLesson: true });
+    if (form?.question.trim() && form.answer.trim() && !form.requiresReview) void write("POST", { ...form, saveAsLesson: true });
   }
 
   const selectedLessons = lessons.filter((lesson) => selected.includes(lesson.id));
@@ -173,7 +174,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
               {t("settings.aiTwin.allowProviderLesson")}
             </label>
             <div className="flex flex-wrap gap-2">
-              <button type="submit" className="ui-button ui-button-primary" disabled={pending || !form.question.trim() || !form.answer.trim()}>
+              <button type="submit" className="ui-button ui-button-primary" disabled={pending || form.requiresReview || !form.question.trim() || !form.answer.trim()}>
                 {t("settings.aiTwin.saveLesson")}
               </button>
               <button type="button" className="ui-button" disabled={pending} onClick={() => { setForm(null); setError(null); }}>

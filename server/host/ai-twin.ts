@@ -14,8 +14,9 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
-type LearningSnapshot = Map<string, { path: Message[] | null; owner: boolean }>;
+type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean }>; bytes: number };
 const MAX_TWIN_EVIDENCE_MESSAGES = 2_000;
+const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => holdsCredential(value) || redactSecretsInText(value) !== value);
 
 export function createAiTwinHost(deps: {
@@ -69,7 +70,7 @@ export function createAiTwinHost(deps: {
         continue;
       }
       const parent = line.replyToId ? byId.get(line.replyToId) : undefined;
-      if (evidence && !proof && parent?.role === "bot" && line.text && line.text.length > 2_000 && !referenced.has(line.id) && !twinHasQuestionMarker(line.text)) continue;
+      if (evidence && !proof && parent?.role === "bot" && line.text && line.text.length > 2_000 && !referenced.has(line.id) && !twinHasQuestionMarker(line.text) && !hasUnlabeledTwinPair(line.text)) continue;
       if (proof) {
         const text = twinLearningText(line, parent);
         if (text) rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId });
@@ -106,16 +107,23 @@ export function createAiTwinHost(deps: {
   function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false, proof = false, snapshot?: LearningSnapshot) {
     if (!sources.length || !deps.mayLearn()) return [];
     const visible = deps.visible(auth);
+    const currentSnapshot = snapshot ?? (evidence ? { sources: new Map(), bytes: 0 } : undefined);
     return sources.flatMap((thread) => {
       const bot = store.botByThread(thread);
       const task = bot && store.taskByThread(bot.id, thread);
       if (!bot || !task || !eligible(visible, bot, task)) return [];
       if (!evidence) return deps.ownerThread(thread) ? threadRows(thread, recent, false, undefined, proof) : [];
-      let checked = snapshot?.get(thread);
+      let checked = currentSnapshot?.sources.get(thread);
       if (!checked) {
-        const path = store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, deps.requiresCompleteOwnerHistory?.() === true);
+        let path = store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, deps.requiresCompleteOwnerHistory?.() === true);
+        let bytes = 0;
+        if (path && currentSnapshot) for (const message of path) {
+          bytes += Buffer.byteLength(JSON.stringify(message));
+          if (currentSnapshot.bytes + bytes > MAX_TWIN_SNAPSHOT_BYTES) { path = null; break; }
+        }
+        if (path && currentSnapshot) currentSnapshot.bytes += bytes;
         checked = { path, owner: Boolean(path && deps.ownerThread(thread)) };
-        snapshot?.set(thread, checked);
+        currentSnapshot?.sources.set(thread, checked);
       }
       if (!checked.path) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
       if (!checked.owner) return [];
@@ -158,7 +166,7 @@ export function createAiTwinHost(deps: {
       .map((task) => ({ id: task.threadId, label: [bot.name, task.title].filter(Boolean).join(" · ") }))) : [];
     const rooms = store.groups.filter((group) => visible.group(group.id) && deps.roomReady(group))
       .map((group) => ({ id: group.id, label: group.name }));
-    const snapshot: LearningSnapshot = new Map();
+    const snapshot: LearningSnapshot = { sources: new Map(), bytes: 0 };
     const rows = learnedRows(auth, sources, false, true, false, snapshot);
     const view = twinLearningView(conversations, rooms, rows, target);
     const proofSources = target ? [] : [...new Set(view.examples.map(example => example.thread))];

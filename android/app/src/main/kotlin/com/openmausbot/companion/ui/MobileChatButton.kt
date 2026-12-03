@@ -2,6 +2,8 @@ package com.openmausbot.companion.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
@@ -13,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.Row
@@ -34,32 +37,59 @@ internal fun mobileChatOrigin() = personalInboxOrigin(stringResource(R.string.st
 internal fun MobileChatButton() {
     val origin = mobileChatOrigin() ?: return
     val connection = remember(origin) { Connection.parse(origin.toString()) } ?: return
-    var showing by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.mobile_standalone_chat))
-    }
-    if (showing) MobileEmailLogin(connection) { showing = false }
+    MobileChatEntry(connection)
 }
 
 @Composable
-private fun MobileEmailLogin(connection: Connection, close: () -> Unit) {
+internal fun MobileChatEntry(
+    connection: Connection,
+    requestCode: suspend (String) -> Boolean = { CompanionClient(connection, null).requestMobileCode(it).desktopHandoff },
+    dialog: LoginDialogHost = { close, body, confirm, dismiss ->
+        AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.mobile_standalone_chat)) },
+            text = body, confirmButton = confirm, dismissButton = dismiss)
+    },
+) {
+    var showing by rememberSaveable { mutableStateOf(false) }
+    OutlinedButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.mobile_standalone_chat))
+    }
+    if (showing) MobileEmailLogin(connection, requestCode, dialog) { showing = false }
+}
+
+internal typealias LoginDialogHost = @Composable (
+    close: () -> Unit,
+    body: @Composable () -> Unit,
+    confirm: @Composable () -> Unit,
+    dismiss: @Composable () -> Unit,
+) -> Unit
+
+@Composable
+internal fun MobileEmailLogin(
+    connection: Connection,
+    requestCode: suspend (String) -> Boolean,
+    dialog: LoginDialogHost,
+    close: () -> Unit,
+) {
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
-    var email by remember { mutableStateOf("") }
+    val invalidEmailMessage = stringResource(R.string.mobile_invalid_email)
+    val codeUncertainMessage = stringResource(R.string.mobile_code_uncertain)
+    var email by rememberSaveable { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
-    var handoffAvailable by remember { mutableStateOf(false) }
+    var handoffAvailable by rememberSaveable { mutableStateOf(false) }
     var allowDrafts by remember { mutableStateOf(false) }
     var saveHistory by remember { mutableStateOf(false) }
-    var sent by remember { mutableStateOf(false) }
+    var sent by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.mobile_standalone_chat)) },
-        text = {
-            Column {
+    dialog(close,
+        {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(email, { email = it }, enabled = !busy && !sent, singleLine = true,
                     label = { Text("Email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                 if (sent) {
+                    Text(stringResource(R.string.mobile_code_help))
                     if (handoffAvailable) {
                         Row(Modifier.toggleable(value = allowDrafts, onValueChange = { allowDrafts = it }),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -82,27 +112,38 @@ private fun MobileEmailLogin(connection: Connection, close: () -> Unit) {
                 error?.let { Text(it) }
             }
         },
-        confirmButton = {
-            TextButton(enabled = !busy && email.isNotBlank() && (!sent || (code.isNotBlank() && saveHistory)), onClick = {
+        {
+            TextButton(enabled = !busy && email.isNotBlank() && (!sent || (code.isNotBlank() && saveHistory)), onClick = click@{
+                if (busy || email.isBlank() || (sent && (code.isBlank() || !saveHistory))) return@click
+                val verifying = sent
+                if (!verifying && (email.length > 254 || !EMAIL_PATTERN.matches(email.trim()))) {
+                    error = invalidEmailMessage
+                    return@click
+                }
                 busy = true
                 error = null
+                if (!verifying) {
+                    handoffAvailable = false
+                    allowDrafts = false
+                    saveHistory = false
+                    sent = true
+                }
                 scope.launch {
                     try {
-                        if (sent) {
+                        if (verifying) {
                             session.signInToMobile(connection, email.trim(), code.trim(), allowDrafts)
                             close()
                         } else {
-                            handoffAvailable = CompanionClient(connection, null).requestMobileCode(email.trim()).desktopHandoff
-                            allowDrafts = false
-                            saveHistory = false
-                            sent = true
+                            handoffAvailable = requestCode(email.trim())
                         }
                     } catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { error = e.localizedMessage }
+                    catch (e: Exception) { error = if (verifying) e.localizedMessage else codeUncertainMessage }
                     finally { busy = false }
                 }
             }) { Text(stringResource(if (sent) R.string.mobile_sign_in else R.string.mobile_send_code)) }
         },
-        dismissButton = { TextButton(onClick = close) { Text(stringResource(android.R.string.cancel)) } },
+        { TextButton(onClick = close) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
+
+private val EMAIL_PATTERN = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")

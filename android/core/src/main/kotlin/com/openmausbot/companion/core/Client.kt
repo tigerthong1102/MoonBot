@@ -7,6 +7,7 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.URI
 import java.net.UnknownHostException
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -759,8 +760,9 @@ class CompanionClient(
         makeRequest("DELETE", "/api/groups/${segment(groupId)}/tasks/${segment(threadId)}"),
     ).group
 
-    suspend fun interrupt(botId: String, threadId: String? = null) {
-        sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/interrupt", body = jsonBody("threadId" to threadId)))
+    suspend fun interrupt(botId: String, threadId: String? = null, turnId: String? = null) {
+        sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/interrupt", body = jsonBody("threadId" to threadId, "turnId" to turnId))
+            .newBuilder().header("Accept-Language", Locale.getDefault().toLanguageTag()).build())
     }
 
     suspend fun cloudDesktop(botId: String): CloudDesktopSession = send(

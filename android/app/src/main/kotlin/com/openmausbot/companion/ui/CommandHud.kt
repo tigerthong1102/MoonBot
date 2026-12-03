@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -47,6 +48,7 @@ fun CommandSkillHud(
     draft: String,
     onSelect: (SlashCommand) -> Unit,
     onClose: () -> Unit,
+    disabled: (SlashCommand) -> Boolean = { false },
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
@@ -90,14 +92,14 @@ fun CommandSkillHud(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             visible.forEach { command ->
-                CommandCard(command = command, onSelect = { onSelect(command) })
+                CommandCard(command = command, enabled = !disabled(command), onSelect = { onSelect(command) })
             }
         }
     }
 }
 
 @Composable
-private fun CommandCard(command: SlashCommand, onSelect: () -> Unit) {
+private fun CommandCard(command: SlashCommand, enabled: Boolean, onSelect: () -> Unit) {
     Row(
         modifier = Modifier
             .width(COMMAND_CARD_WIDTH)
@@ -105,7 +107,8 @@ private fun CommandCard(command: SlashCommand, onSelect: () -> Unit) {
             .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .clickable(role = Role.Button, onClick = onSelect),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onSelect)
+            .alpha(if (enabled) 1f else 0.45f),
     ) {
         Box(
             modifier = Modifier

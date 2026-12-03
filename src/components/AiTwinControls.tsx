@@ -35,7 +35,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
     setLoading(true);
     void api<AiTwinLearningView>(AI_TWIN_LEARNING_PATH, { signal: abort.signal, timeoutMs: 8_000 })
       .then((result) => { if (!abort.signal.aborted) { setScopes(result); setLoading(false); } })
-      .catch(() => { if (!abort.signal.aborted) { setScopes(previous => previous ? { ...previous, examples: [], conflictingQuestions: undefined, incompleteSources: undefined } : null); setError(true); setLoading(false); } });
+      .catch(() => { if (!abort.signal.aborted) { setScopes(previous => previous ? { ...previous, style: undefined, examples: [], conflictingQuestions: undefined, incompleteSources: undefined } : null); setError(true); setLoading(false); } });
     return () => abort.abort();
   }, [open, twin?.revision, attempt, learningRefresh]);
 

@@ -179,8 +179,10 @@ export function twinLearningView(
   }
   const bundledMessages = new Set(ordered.filter(row => row.multipleQuestions || (!row.evidenceOnly && twinHasMultipleQuestions(row.text))).map(row => row.thread + ":" + row.message));
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
+  const referenced = new Set(ordered.flatMap(row => row.replyToId ? [row.thread + ":" + row.replyToId] : []));
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
+    if (referenced.has(row.thread + ":" + row.message) && row.text.includes("\n") && /[?？]$/u.test(row.text) && !longInline(row.text) && !hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text)) return true;
     if (supplementalByParent.has(row.thread + ":" + row.message) && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text))) return true;
     if (supplementalByParent.has(row.thread + ":" + row.message) && /^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text)) return false;
     if (row.replyToId && supplementalByParent.has(row.thread + ":" + row.message) && !longInline(row.text)) return true;

@@ -422,6 +422,16 @@ it("detects conflicts in FAQ messages with carriage-return line endings", () => 
   expect(view.examples).toEqual([]);
 });
 
+it("pauses multiline linked questions before accepting contradictory answers", () => {
+  const old = sample("old", "Q: When is the invoice due?\nA: Friday.", 1, "one");
+  const question = sample("question", "When is the\ninvoice due?", 2, "two");
+  const reply = { ...sample("reply", "Monday afternoon.", 3, "two"), replyToId: "question" };
+  const rows = [old, question, reply];
+  expect(twinLearningView([], [], rows).incompleteSources).toContain("two");
+  expect(twinLearningView([], [], rows).examples).toEqual([]);
+  expect(twinLearningView([], [], rows, { thread: "one", message: "old" }).examples).toEqual([]);
+});
+
 it("retains unrelated examples when safe secondary questions conflict", () => {
   const first = sample("first", "Q: Due date?\nA: Friday.\nQ: Who approves?\nA: Finance.", 1, "one");
   const second = sample("second", "Q: Due date?\nA: Friday.\nQ: Who approves?\nA: Sales.", 2, "two");

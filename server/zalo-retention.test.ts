@@ -44,20 +44,39 @@ it("purges expired rows on startup and on an idle timer without reads, ingress o
   } finally { db.close(); }
 });
 
-it("does not schedule work on a remote host or disabled pilot and never creates a missing inbox", () => {
+it("does not schedule work on a remote host and never creates a missing inbox", () => {
   const server = createServer(), getHome = vi.fn(() => home);
+  if (process.platform !== "win32") chmodSync(home, 0o775);
   const initialListeners = server.listenerCount("listening");
   attachZaloRetention(server, false, getHome);
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT", "0");
-  attachZaloRetention(server, true, getHome);
   expect(server.listenerCount("listening")).toBe(initialListeners);
-  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT", "1");
   attachZaloRetention(server, true, getHome);
   server.emit("listening");
-  expect(getHome).toHaveBeenCalledOnce();
+  expect(getHome).toHaveBeenCalledTimes(process.platform === "win32" ? 0 : 1);
   expect(existsSync(join(home, ".startupbot-qualification"))).toBe(false);
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT", "0");
   vi.advanceTimersByTime(10 * 60_000);
-  expect(getHome).toHaveBeenCalledOnce();
+  expect(getHome).toHaveBeenCalledTimes(process.platform === "win32" ? 0 : 3);
   server.emit("close");
+});
+
+it("only purges disabled-pilot data on platforms with private file ownership checks", () => {
+  const dir = join(home, ".startupbot-qualification", "zalo-official");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const file = join(dir, "inbox.sqlite"), db = new DatabaseSync(file); chmodSync(file, 0o600);
+  const server = createServer();
+  try {
+    const earlier = Date.now() - DAY - 10;
+    const inbox = createZaloInbox(db, () => earlier);
+    const scope = { adapter: "official", accountId: "fixture", conversationId: "chat", conversationType: "direct", senderId: "person" } as const;
+    const grant = inbox.enroll({ ...scope, retentionDays: 1 });
+    expect(inbox.accept({ ...scope, messageId: "m", timestamp: earlier + 1, text: "expired", direction: "incoming" }, grant)).toBe("persisted");
+    vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT", "0");
+    vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT", "0");
+    attachZaloRetention(server, true, () => home);
+    server.emit("listening");
+    expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_events").get()!.n).toBe(process.platform === "win32" ? 1 : 0);
+    server.emit("close");
+  } finally { db.close(); }
 });

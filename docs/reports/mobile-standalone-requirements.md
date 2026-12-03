@@ -8,6 +8,8 @@ Khi đồng bộ MausBot, màn hình hội thoại, ô soạn tin và thẻ ch�
 
 Kiểm thử bàn phím hệ thống và trình đọc màn hình trên thiết bị vật lý vẫn còn mở.
 
+Các trạng thái trong bảng dưới đây là kết quả lịch sử của đợt trước, không tự động chứng nhận commit hoặc bản phát hành hiện tại.
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |
@@ -19,7 +21,7 @@ Kiểm thử bàn phím hệ thống và trình đọc màn hình trên thiết 
 | 5. Audit | Đã kiểm tra source native, Desktop, issuer, ví, registry, Inbox, giấy phép và upstream. | Chưa chứng nhận mọi bản phát hành hay khả năng phục hồi trên máy khách. |
 | 6. Phản biện | ADR ghi lựa chọn shared gateway, native/browser, phân quyền, guest, chi phí và rollback. | Chất lượng model, tỷ lệ quay lại và hiệu quả kinh doanh cần pilot thật. |
 | 7. Universal Account | OTP, ID bất biến, owner được issuer xác minh, nhiều phiên, liệt kê và thu hồi một hoặc tất cả phiên. Xác minh lại email sau hết hạn. | Chưa có refresh token riêng ở Mobile, quy trình mất quyền truy cập email, liên kết SSO, MFA hoặc xóa account xuyên subsystem. |
-| 8. Onboarding | Email vào chat, credit hoặc trial, điều khiển provider trong phần tùy chọn. 78 nhãn web dùng catalog chung của 16 ngôn ngữ. | Native cần kiểm tra thực địa, đọc màn hình, bàn phím và xoay màn hình. |
+| 8. Onboarding | Email vào chat, credit hoặc trial, điều khiển provider trong phần tùy chọn. Ngày 03/12: Android giữ hộp đăng nhập, email và bước chờ mã sau khi tạo lại; OTP và sự đồng ý không được lưu. Khi kết quả gửi chưa rõ, người dùng có thể nhập mã đã nhận hoặc chủ động yêu cầu lại; không tự gửi lại. Bốn ca `MobileEmailLoginRestorationTest` đạt với host inline và gateway giả. APK preview đã được cài trên emulator Android 35: sau lỗi mạng và xoay ngang, email được giữ, có thể cuộn đến ô OTP và mở bàn phím; nút đăng nhập vẫn hiển thị. Một fixture TCP cô lập giữ kết nối TLS đang chờ khi xoay: màn hình khôi phục bước nhập mã và fixture chỉ ghi nhận một kết nối trong lần quan sát. | Fixture TCP dừng trước khi có request HTTP và không chứng minh gửi email; cần kiểm tra sau phản hồi gateway thành công, đọc màn hình và thiết bị vật lý. Chưa có bằng chứng dịch vụ thật hay CI trên commit cuối. |
 | 9. Chat | Stream, stop, retry có định danh, code block, copy, rename/delete, lịch sử theo trang, tìm và mở tin nhắn tiếng Việt, chia sẻ từng hội thoại từ app native dưới dạng Markdown hoặc JSON, bounded context. | Model do operator chọn; regenerate, file, thoại và memory cá nhân chưa có trên bề mặt mới. |
 | 10. Provider | Managed OpenRouter và OAuth PKCE cá nhân có ledger riêng, khóa phiên, cancellation và không tự đổi payer. | ChatGPT cần partner grant, Claude subscription không sử dụng. Chưa có live OAuth/inference, lựa chọn model nâng cao hoặc adapter Mobile cho mọi API. |
 | 11. Execution Router | Text skill allowlist, chặn thao tác Desktop được nhận diện, từ chối runtime không được hỗ trợ trước inference. | Chưa có discovery khả năng host trực tuyến hoặc bộ định tuyến hiểu đầy đủ yêu cầu ngôn ngữ tự nhiên. |
@@ -31,7 +33,7 @@ Kiểm thử bàn phím hệ thống và trình đọc màn hình trên thiết 
 | 17. Entitlement | Ví sandbox có credit, subscription, hủy/hoàn tiền; số dư khả dụng, expiry và chi phí BYOK có thể xem trong chat. | Chưa chốt giá, grace policy, store purchase hoặc restore; không coi đăng nhập là quyền inference. |
 | 18. Local AI | Đánh giá Apple Foundation Models và LiteRT-LM. Đường Mobile hiện không tải model hoặc fallback sang cloud khi yêu cầu runtime local. | Chưa có runtime Mobile hoặc benchmark RAM, nhiệt, pin, tiếng Việt. |
 | 19. Privacy/security | Kiểm owner, mã hóa credential, scope OAuth, consent nêu OpenRouter, giới hạn không có tool, kiểm phụ thuộc. | Retention, export/delete, threat model khi upload, device tests và các dependency advisory còn mở. |
-| 20. Tài liệu | Chat chỉ nhận text; user có thể dán nội dung chủ động. Inbox có hệ file riêng. | Chưa nối parser Mobile. Cần quota, MIME, ownership, expiry, isolation và kiểm phép tính tài chính trước phát hành tính năng. |
+| 20. Tài liệu | Chat chỉ gửi text; Inbox có hệ file riêng. Nhánh Android nhập `.txt`/`.md` UTF-8 từ bộ chọn hệ thống vào bản nháp có thể chỉnh sửa, không tự gửi; kiểm MIME, byte, đổi đích và xung đột mic trong fixture Robolectric. | Chưa kiểm bộ chọn thật trên thiết bị; iOS chưa nối trong nhánh này. Chưa có file đính kèm lưu dài hạn hoặc parser PDF/Excel; cần quota, ownership, expiry, isolation và kiểm phép tính tài chính trước phát hành tính năng. |
 | 21. Quy mô | Đã đo tải HTTP, stream và SQLite, so sánh 3 triệu dòng, ghi P50/P95/P99. | Chưa đo SLO đa vùng, cold start thiết bị, pin, peak auth hoặc backup tại hạ tầng đích. |
 | 22. Growth | Xác định các mốc activation/retention/pairing, chưa thu nội dung chat cho analytics. | Chưa có event pipeline consented hoặc số liệu cohort production. |
 | 23. Vận hành | Request ID và CLI budget-status, tuổi các hold, thông báo lỗi và khóa admission. | Chưa có bảng lỗi/rate/duration theo provider, cảnh báo vận hành trực hay diễn tập khôi phục. |

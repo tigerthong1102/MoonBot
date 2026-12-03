@@ -63,8 +63,9 @@ export function installExcerpts({el,t,api,action,owner,conversation,status}) {
     const current=()=>account===owner() && thread===conversation();
     node.parentElement.append(button(t("selectExcerpt"),async()=>{
       if (!current() || !node.isConnected) return;
+      const opening=dialogGeneration;
       const data=await request("prepare",source);
-      if (!current()) return;
+      if (!current() || opening!==dialogGeneration || document.hidden || !node.isConnected) return;
       close();
       const ticket=dialogGeneration;
       selection={source,instance:data.instance,fingerprint:data.fingerprint};

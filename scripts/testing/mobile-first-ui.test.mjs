@@ -322,3 +322,28 @@ it.each(["local","peer"])("clears visible saved excerpt text and citation after 
   expect(el("excerptContent").value).toBe("");
   expect(el("excerptDialog").open).toBe(false);
 });
+
+it("discards a delayed source preview after the page hides and returns",async()=>{
+  const turn=crypto.randomUUID(),entered=Promise.withResolvers(),release=Promise.withResolvers();
+  vi.stubGlobal("fetch",async path=>{
+    if (path.endsWith("/threads")) return Response.json({account:"alice",threads:[{id:saved,title:"Saved"}]});
+    if (path.endsWith("/history")) return Response.json({turns:[{id:turn,prompt:"hello",answer:"fixture",state:"complete"}]});
+    if (path.endsWith("/prepare")) {entered.resolve();await release.promise;return Response.json({content:"private source",instance:"test",fingerprint:"hash",revision:0});}
+    if (path.endsWith("/sync")) return Response.json({unchanged:true});
+    throw Error(path);
+  });
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  [...el("transcript").querySelectorAll("button")].find(b=>b.textContent==="Select excerpt").click();
+  await entered.promise;
+  Object.defineProperty(document,"hidden",{configurable:true,value:true});
+  try {
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pagehide"));
+  } finally {delete document.hidden;}
+  document.dispatchEvent(new Event("visibilitychange"));
+  release.resolve();
+  await idle();
+  expect(el("excerptDialog").open).toBe(false);
+  expect(el("excerptContent").value).toBe("");
+});

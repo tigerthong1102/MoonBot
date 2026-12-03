@@ -1,5 +1,9 @@
 import { draftKeys, unsealDraft } from "../../electron/mobile-desktop-envelope.mjs";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { join } from "node:path";
+import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
+import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
@@ -171,6 +175,47 @@ it("keeps a stopped native turn interrupted if a supplier finishes and charges i
     .get("alice",body.sendId)).toEqual({state:"stopped",answer:""});
   expect(fixture.ledger.db.prepare("SELECT state FROM requests WHERE owner=? AND id=?")
     .get("alice",body.sendId).state).toBe("settled");
+});
+
+it("restores an acknowledged stop from SQLite before the old supplier or handler finishes", async () => {
+  fixture.behavior.ignoreProviderAbort = true;
+  fixture.behavior.delay = 2500;
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const base = "/api/bots/" + bot.id;
+  const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Hello"};
+  const stop = {threadId:bot.threadId,turnId:send.sendId};
+  const sending = request(alice,base + "/messages",send);
+  const charge = db => db.prepare("SELECT state,generation FROM requests WHERE owner=? AND id=?").get("alice",send.sendId);
+  await expect.poll(() => charge(fixture.ledger.db)?.generation).toBeTruthy();
+  expect((await request(alice,base + "/interrupt",stop)).status).toBe(200);
+  const state = db => db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?").get("alice",send.sendId).state;
+  expect(state(fixture.ledger.db)).toBe("stopping");
+  expect((await request(alice,base + "/messages",{...send,sendId:randomUUID()})).status).toBe(409);
+
+  // Snapshot the precise crash boundary without giving the old request a chance to clean up this copy.
+  const file = join(fixture.dir,"after-ack.sqlite");
+  fixture.ledger.db.prepare("VACUUM INTO ?").run(file);
+  const recovered = new Ledger(file);
+  const server = pilotServer(recovered,fixture.settings,fixture.http);
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    const post = (path,body) => fetch("http://127.0.0.1:" + server.address().port + base + path,{
+      method:"POST",headers:{authorization:"Bearer " + alice,"content-type":"application/json"},body:JSON.stringify(body),
+    });
+    expect(state(recovered.db)).toBe("stopped");
+    expect(charge(recovered.db)).toEqual(charge(fixture.ledger.db));
+    expect(charge(recovered.db).state).toBe("held");
+    expect((await post("/interrupt",stop)).status).toBe(200);
+    expect((await post("/messages",send)).status).toBe(200);
+    expect(fixture.generations).toHaveLength(1);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    recovered.db.close();
+    await sending;
+  }
 });
 
 it("finishes an accepted native turn after the phone disconnects without charging its retry twice", async () => {

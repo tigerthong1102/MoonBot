@@ -53,12 +53,12 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
   const lists = db.prepare(`SELECT t.id,t.title,t.updated,CASE WHEN b.thread IS NULL THEN 'managed' ELSE 'openrouter' END AS provider
     FROM mobile_threads t LEFT JOIN mobile_byok_threads b ON b.owner=t.owner AND b.thread=t.id
     WHERE t.owner=? ORDER BY t.updated DESC,t.id LIMIT 50`);
-  const history = db.prepare(`SELECT id,prompt,answer,CASE state WHEN 'stopped' THEN 'interrupted' ELSE state END AS state,created FROM mobile_turns WHERE owner=? AND thread=?
+  const history = db.prepare(`SELECT id,prompt,answer,CASE WHEN state IN ('stopping','stopped') THEN 'interrupted' ELSE state END AS state,created FROM mobile_turns WHERE owner=? AND thread=?
     AND (created,id)<(?,?) ORDER BY created DESC,id DESC LIMIT 13`);
   const lookup = db.prepare("SELECT id FROM mobile_threads WHERE owner=? AND id=?");
   const finish = db.prepare("UPDATE mobile_turns SET state=?,answer=? WHERE owner=? AND id=? AND state='running'");
   function useWallet(owner,thread) {
-    if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state='running'").get(owner,thread)) throw new Fault(409,"turn_in_progress");
+    if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner,thread)) throw new Fault(409,"turn_in_progress");
     db.prepare("DELETE FROM mobile_byok_threads WHERE owner=? AND thread=?").run(owner,thread);
   }
   async function desktopDraft(session, body, operation) {
@@ -239,7 +239,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     }
     if (path === "/mobile/delete" || path === "/mobile/rename") {
       if (path.endsWith("delete")) {
-        if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state='running'").get(owner,thread))
+        if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner,thread))
           throw new Fault(409,"turn_in_progress");
         db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner, thread);
       } else {
@@ -351,7 +351,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner, thread, body.prompt.trim().slice(0, 80), Date.now());
         if (ownKey) db.prepare("INSERT INTO mobile_byok_threads VALUES (?,?,?)").run(owner, thread, personalAI.keyHash(session));
       }
-      if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state='running'").get(owner, thread))
+      if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner, thread))
         throw new Fault(409, "turn_in_progress");
       const count = db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND thread=?").get(owner, thread).n;
       if (count >= 80) throw new Fault(409, "thread_full");
@@ -397,7 +397,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     } catch (error) {
       if (companion && controller.signal.aborted) {
         // Leave the provider ledger authoritative for settled, unsent and uncertain charges.
-        finish.run("stopped", "", owner, body.id);
+        db.prepare("UPDATE mobile_turns SET state='stopped' WHERE owner=? AND id=? AND state='stopping'").run(owner,body.id);
         return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
       }
       const charge = db.prepare("SELECT state FROM requests WHERE owner=? AND id=?").get(owner, body.id);

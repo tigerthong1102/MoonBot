@@ -134,5 +134,5 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     ledger.db.close();
     rmSync(dir, { recursive:true, force:true });
   }
-  return { dir, file, ledger, config, settings, save, tokens, generations, behavior, grant, server, url, call, login, close };
+  return { dir, file, ledger, config, settings, http, save, tokens, generations, behavior, grant, server, url, call, login, close };
 }

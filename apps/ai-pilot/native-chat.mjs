@@ -38,6 +38,9 @@ export function nativeChat(ledger, lists, origin) {
     CREATE TABLE IF NOT EXISTS mobile_native_selection(owner TEXT NOT NULL,bot TEXT NOT NULL,thread TEXT NOT NULL,
       PRIMARY KEY(owner,bot), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
   `);
+  // Only the previously running gateway owned these controllers. Its accepted stops survive restart.
+  db.prepare("UPDATE mobile_turns SET state='stopped' WHERE state='stopping'").run();
+  const requestStop = db.prepare("UPDATE mobile_turns SET state='stopping' WHERE owner=? AND thread=? AND id=? AND state IN ('running','stopping')");
   const assign = db.prepare("INSERT INTO mobile_native_task_groups VALUES (?,?,?)");
   function roster(owner) {
     const groups = new Map();
@@ -193,7 +196,7 @@ export function nativeChat(ledger, lists, origin) {
       const task = threads.find(t => t.id === taskId);
       if (!task) throw new Fault(404,"not_found");
       if (req.method === "DELETE") {
-        if (threads.length < 2 || db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state='running'").get(owner,taskId))
+        if (threads.length < 2 || db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner,taskId))
           throw new Fault(409,"turn_in_progress");
         db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner,taskId);
         threads.splice(threads.indexOf(task),1);
@@ -223,9 +226,10 @@ export function nativeChat(ledger, lists, origin) {
     if (thread && action === "interrupt") {
       const turn = running.get(runKey(owner,thread.id));
       if (turn && turn.id === body.turnId) {
+        if (!requestStop.run(owner,thread.id,body.turnId).changes) throw new Fault(409,"turn_changed");
         turn.controller.abort();
       } else if (typeof body.turnId !== "string" || !db.prepare(
-        "SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state IN ('stopped','complete','limited','interrupted')",
+        "SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state IN ('stopping','stopped','complete','limited','interrupted')",
       ).get(owner,thread.id,body.turnId)) {
         throw new Fault(409,"turn_changed");
       }
@@ -239,7 +243,7 @@ export function nativeChat(ledger, lists, origin) {
         if (previous.thread !== thread.id || typeof body.text !== "string" || receipt?.fingerprint !== session.draftFingerprint(body.sendId,body.text)) throw new Fault(409,"request_exists");
         json(200,{ok:true,threadId:thread.id}); return;
       }
-      if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopped"].includes(previous.state)) {
+      if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopping","stopped"].includes(previous.state)) {
         json(200,{ok:true,threadId:thread.id}); return;
       }
       return { account:owner, thread:thread.id, id:body.sendId, prompt:body.text, save:true, provider:thread.provider };

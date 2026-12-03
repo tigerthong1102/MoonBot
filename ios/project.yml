@@ -86,8 +86,8 @@ targets:
           StartupBot finds your computer on this network so your bots can
           reach you here.
         NSCameraUsageDescription: >-
-          StartupBot uses the camera only to scan a pairing QR code shown on
-          your computer.
+          Use the camera to scan the pairing QR code on your computer or,
+          when available, take a photo you choose to attach.
         NSMicrophoneUsageDescription: >-
           StartupBot uses the microphone when you dictate text or record a voice message to send in Messages.
         NSSpeechRecognitionUsageDescription: >-

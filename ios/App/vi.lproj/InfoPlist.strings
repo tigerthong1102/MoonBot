@@ -1,4 +1,4 @@
 "NSLocalNetworkUsageDescription" = "StartupBot tìm máy tính của bạn trong mạng này để kết nối với các bot.";
-"NSCameraUsageDescription" = "StartupBot chỉ dùng camera để quét mã QR ghép nối hiển thị trên máy tính của bạn.";
+"NSCameraUsageDescription" = "Dùng camera để quét mã QR ghép nối trên máy tính hoặc chụp ảnh để đính kèm khi có tùy chọn này.";
 "NSMicrophoneUsageDescription" = "StartupBot dùng micrô khi bạn đọc để nhập văn bản hoặc ghi âm tin nhắn thoại để gửi trong mục Tin nhắn.";
 "NSSpeechRecognitionUsageDescription" = "StartupBot chuyển lời nói thành nội dung tin nhắn. Nếu không thể nhận dạng trên thiết bị, âm thanh có thể được gửi đến Apple để chuyển thành văn bản.";

@@ -32,11 +32,15 @@ internal fun rememberPdfImport(guard: () -> (() -> Boolean)?, append: (String) -
     var client by remember { mutableStateOf<PdfPreviewClient?>(null) }
     var valid by remember { mutableStateOf<(() -> Boolean)?>(null) }
     var preview by remember { mutableStateOf<PdfPagePreview?>(null) }
+    var zoom by remember { mutableIntStateOf(1) }
+    var tile by remember { mutableIntStateOf(0) }
     var problem by remember { mutableIntStateOf(0) }
     fun clear() {
         client?.close()
         client = null
         preview = null
+        zoom = 1
+        tile = 0
         valid = null
         problem = 0
     }
@@ -73,15 +77,28 @@ internal fun rememberPdfImport(guard: () -> (() -> Boolean)?, append: (String) -
                     if (page != null) {
                         Text(stringResource(R.string.pdf_page,page.index + 1,page.count))
                         Image(page.image.asImageBitmap(),stringResource(R.string.pdf_image),Modifier.fillMaxWidth().heightIn(max=260.dp))
-                        if (page.count > 1) Row {
-                            fun move(index: Int) {
+                        fun move(index: Int, scale: Int = 1, sector: Int = 0) {
                                 if (valid?.invoke()!=true) { clear(); return }
                                 preview=null
-                                client?.page(index)
+                                zoom=scale
+                                tile=sector
+                                client?.page(index,scale,sector % scale,sector / scale)
+                        }
+                        Row {
+                            TextButton(onClick={move(page.index,if (zoom==4) 1 else zoom*2)}) {
+                                Text(stringResource(R.string.pdf_zoom,if (zoom==4) 1 else zoom*2))
                             }
+                            if (zoom>1) {
+                                TextButton(enabled=tile>0,onClick={move(page.index,zoom,tile-1)}) { Text("◀") }
+                                Text(stringResource(R.string.pdf_tile,tile+1,zoom*zoom))
+                                TextButton(enabled=tile+1<zoom*zoom,onClick={move(page.index,zoom,tile+1)}) { Text("▶") }
+                            }
+                        }
+                        if (page.count > 1) Row {
                             TextButton(enabled=page.index>0,onClick={move(page.index-1)}) { Text(stringResource(R.string.pdf_previous)) }
                             TextButton(enabled=page.index+1<page.count,onClick={move(page.index+1)}) { Text(stringResource(R.string.pdf_next)) }
                         }
+                        Text(stringResource(R.string.pdf_text_scope))
                         Text(page.text.ifBlank { stringResource(R.string.pdf_no_text) })
                         if (page.clipped) Text(stringResource(R.string.pdf_clipped))
                     } else if (problem==0) CircularProgressIndicator()

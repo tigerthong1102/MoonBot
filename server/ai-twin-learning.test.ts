@@ -37,6 +37,12 @@ it("withholds an answer when a correction replies to that answer", () => {
   const result = twinLearningView([], [], [question, answer, correction]);
   expect(result.conflictingQuestions).toEqual([question.text]);
   expect(result.examples).toEqual([]);
+  const uncertainAnswer = { ...sample("a", "A: Should we use Friday instead?", 2), replyToId: "q" };
+  expect(twinLearningView([], [], [question, uncertainAnswer, correction]).conflictingQuestions).toEqual([question.text]);
+  const protectedText = "A: Contact fixture@example.test for Monday.";
+  const safe = twinLearningText({ id: "c", at: 3, role: "user", kind: "text", text: protectedText, replyToId: "a" }, { id: "a", at: 2, role: "user", kind: "text", text: answer.text }, true)!;
+  const protectedCorrection = { ...sample("c", safe, 3), replyToId: "a", evidenceOnly: true as const, evidenceHash: twinEvidenceHash(protectedText) };
+  expect(twinLearningView([], [], [question, answer, protectedCorrection]).conflictingQuestions).toEqual([question.text]);
 });
 
 it("ignores unlabeled follow-ups to answered pairs and recognizes prose punctuation", () => {
@@ -47,6 +53,12 @@ it("ignores unlabeled follow-ups to answered pairs and recognizes prose punctuat
   expect(result.conflictingQuestions).toBeUndefined();
   expect(result.examples).toEqual([expect.objectContaining({ question: "When is the invoice due?" })]);
   expect(twinEvidenceHash("$1.00")).not.toBe(twinEvidenceHash("$1.00."));
+});
+
+it("retains standalone suggestions in replies without a question chain", () => {
+  const update = sample("update", "The shipment has arrived.", 1);
+  const rule = { ...sample("rule", "Notify the customer after delivery.", 2), replyToId: "update" };
+  expect(twinLearningView([], [], [update, rule]).examples).toContainEqual(expect.objectContaining({ message: "rule" }));
 });
 
 it("surfaces established question and answer pairs across the granted history", () => {
@@ -247,6 +259,6 @@ it("filters automated messages, provider text, attachments and recognized secret
   expect(twinLearningText({ ...message, text: "Q: fixture@example.test?\nA: " + "x".repeat(2_001) }, undefined, true)).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Q: Due date?\nA: Email fixture@example.test" }, undefined, true)).toBe("Q: Due date?\nA: \u0000");
   expect(twinLearningText({ ...reply, text: "Contact fixture@example.test" }, parent, true)).toBe("\u0000");
-  expect(twinLearningText({ ...reply, text: "A: Contact fixture@example.test?" }, parent, true)).toBe("\u0000");
+  expect(twinLearningText({ ...reply, text: "A: Contact fixture@example.test?" }, parent, true)).toBe("A: \u0000");
   expect(twinLearningText({ ...reply, text: "Q: Contact fixture@example.test" }, parent, true)).toBeUndefined();
 });

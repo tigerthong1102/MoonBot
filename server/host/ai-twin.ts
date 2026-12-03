@@ -57,7 +57,7 @@ export function createAiTwinHost(deps: {
       const line = lines[index]!;
       if (!deps.ownerLine(line.sender?.id)) continue;
       const text = twinLearningText(line, line.replyToId ? byId.get(line.replyToId) : undefined, evidence);
-      const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text.endsWith("\nA: \u0000")));
+      const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text === "A: \u0000" || text.endsWith("\nA: \u0000")));
       if (!text || (recent && (evidenceOnly || text.length < 12))) continue;
       rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId, ...(evidenceOnly ? { evidenceOnly: true as const, evidenceHash: twinEvidenceHash(line.text!) } : {}) });
       if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;

@@ -96,7 +96,7 @@ class PdfPreviewService : Service() {
                     text.append(part.text, 0, minOf(limit, part.text.length))
                     if (part.text.length > limit) { clipped = true; break }
                 }
-                if (text.lastOrNull()?.isHighSurrogate() == true) text.setLength(text.length - 1)
+                if (clipped && text.lastOrNull()?.isHighSurrogate() == true) text.setLength(text.length - 1)
                 SharedMemory.create("pdf-page", bitmap.byteCount).use { pixels ->
                     val buffer = pixels.mapReadWrite()
                     try { bitmap.copyPixelsToBuffer(buffer) } finally { SharedMemory.unmap(buffer) }

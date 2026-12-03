@@ -59,10 +59,16 @@ final class MobileFixtureUITests: XCTestCase {
         let title = app.textFields["Tên lời nhắc"]
         tap(title)
         title.typeText("Fixture QA")
-        tap(button("Thêm lời nhắc hằng ngày"))
+        let editor = app.collectionViews.containing(.textField, identifier: "Tên lời nhắc").element
+        tap(editor.buttons["Thêm lời nhắc hằng ngày"])
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10))
         shown(app.staticTexts["Fixture QA"])
         tap(button("Xóa lời nhắc hằng ngày"))
-        tap(button("Xóa lời nhắc hằng ngày"))
+        let warning = "Xóa lời nhắc hằng ngày này cũng sẽ xóa các lần đã ghi nhận của lời nhắc khỏi tài khoản của bạn."
+        let confirmation = app.collectionViews.containing(.staticText, identifier: warning).element
+        shown(confirmation.staticTexts["Fixture QA"])
+        tap(confirmation.buttons["Xóa lời nhắc hằng ngày"])
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: 10))
         shown(button("Thêm lời nhắc hằng ngày"))
         XCTAssertTrue(app.staticTexts["Fixture QA"].waitForNonExistence(timeout: 10))
         tap(app.navigationBars.buttons.element(boundBy: 0))

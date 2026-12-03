@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { AI_TWIN_PATH, type AiTwinLesson, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView } from "../../shared/ai-twin.ts";
+import { addHeldSecretScrubber } from "../../shared/redact.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { json, readBody } from "../harness/http.ts";
 import { Store } from "../store.ts";
@@ -92,6 +93,19 @@ it("withholds reply chains through a masked parent", async () => {
   const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
   expect(view.incompleteSources).toContain(f.thread);
   expect(view.examples).toEqual([]);
+});
+
+it("does not lose a normalized held credential when checking conflicts", async () => {
+  const f = await fixture();
+  const secret = "mật-khẩu-fixture";
+  const remove = addHeldSecretScrubber(text => text.replaceAll(secret, "[held]"));
+  try {
+    f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `Q: When are units inspected?\nA: Monday ${secret.normalize("NFD")}` });
+    const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(view.incompleteSources).toContain(f.thread);
+    expect(JSON.stringify(view)).not.toContain(secret);
+    expect((await f.call("/lessons", f.approved)).data).toMatchObject({ error: "twin_source_incomplete" });
+  } finally { remove(); }
 });
 
 it("does not let an ineligible automated reply pause unrelated lessons", async () => {

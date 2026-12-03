@@ -382,8 +382,10 @@ it("learns writing habits only from selected private chat rows and revokes by re
     const staleSuggestion = await request(AI_TWIN_LESSONS_PATH, "POST", { ...version, revision: learned.twin!.revision, ...lessonFromExample });
     expect(staleSuggestion.status).toBe(409);
     expect(await staleSuggestion.json()).toEqual({ error: "twin_source_review_needed" });
-    await send(excluded, `Hỏi: Ai liên hệ fixture@example.test?\nĐáp: Nhóm kế toán.\nHỏi: ${faq.question}\nĐáp: Chốt sổ vào thứ Hai.`);
-    await expect.poll(async () => (await learning()).conflictingQuestions, { timeout: 20_000 }).toContain(faq.question);
+    const secondQuestion = "Ai duyệt báo cáo tháng?";
+    await send(selected, `Hỏi: ${secondQuestion}\nĐáp: Nhóm tài chính.`);
+    await send(excluded, `Hỏi: Ai liên hệ fixture@example.test?\nĐáp: Nhóm kế toán.\nHỏi: ${secondQuestion}\nĐáp: Nhóm bán hàng.`);
+    await expect.poll(async () => (await learning()).conflictingQuestions, { timeout: 20_000 }).toContain(secondQuestion);
     expect(JSON.stringify(await learning())).not.toContain("fixture@example.test");
     await send(excluded, `Hỏi: ${faq.question}\nĐáp: Chốt sổ vào thứ Hai. ${"x".repeat(2_001)}`);
     await expect.poll(async () => (await learning()).incompleteSources, { timeout: 20_000 }).toContain(excluded.threadId);

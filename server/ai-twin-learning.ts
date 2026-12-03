@@ -16,7 +16,7 @@ const answerHash = (answer: string) => {
     const final = Array.from(prefix.slice(-8)).slice(-2);
     const dot = prefix.lastIndexOf(".");
     const domain = dot >= 0 && /^[\p{L}]{2,}$/u.test(prefix.slice(dot + 1));
-    if (final.length === 2 && final.every(char => /^[\p{L}\p{M}]$/u.test(char)) && !domain && !/(?:https?:\/\/|@)/iu.test(prefix)) normalized = prefix;
+    if (final.length === 2 && final.every(char => /^[\p{L}\p{M}]$/u.test(char)) && !domain && !/[/\\^$*+=[\]{}()|<>`@]/u.test(prefix)) normalized = prefix;
   }
   return createHash("sha256").update(normalized).digest("hex");
 };
@@ -25,7 +25,7 @@ const withoutAnswerLabel = (text: string) => text.replace(/^(?:A|Answer|Đáp|Tr
 const hasQuestionLabel = (text: string) => /^(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
 const hasAnswerLabel = (text: string) => /^(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
 const hasCorrectionLabel = (text: string) => /^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，]/iu.test(text);
-export const isTwinAcknowledgment = (text: string) => /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help|the update))?|noted|got it|cảm ơn(?: bạn)?|đã rõ)[!.\s]*$/iu.test(text.normalize("NFC").trim());
+export const isTwinAcknowledgment = (text: string) => /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help|the update))?|noted|got it|cảm ơn(?: bạn)?|đã rõ|obrigad[oa])[!.\s]*$/iu.test(text.normalize("NFC").trim());
 export function isIndependentTwinQuestion(value: string): boolean {
   const text = value.normalize("NFC").trim();
   return hasQuestionLabel(text) || twinHasQuestionMarker(text) || (!hasAnswerLabel(text) && !hasCorrectionLabel(text) && /[?？]$/u.test(text));
@@ -220,6 +220,7 @@ export function twinLearningView(
   const candidates = new Map<string, { question: string; safeQuestion?: string; candidate?: AiTwinLearningExample; target?: AiTwinLearningExample; answer: string; conflict: boolean; sources: Set<string> }>();
   for (const { thread, message, replyToId, text, evidenceOnly, evidenceHash } of ordered) {
     const pair = longInline(text);
+    if (!pair && supplementalByParent.has(thread + ":" + message)) { paired.add(thread + ":" + message); continue; }
     const parent = replyToId ? byMessage.get(thread + ":" + replyToId) : undefined;
     const answered = parent?.text;
     const directQuestion = answered && (longInline(answered) || (!/[\r\n]/u.test(answered) && (hasQuestionLabel(answered) || (!hasAnswerLabel(answered) && !hasCorrectionLabel(answered) && /[?？]$/u.test(answered)))));

@@ -38,7 +38,7 @@ export function boundedActivePath(state: { messages: Message[]; activeLeafId: st
     if (screenBytes > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return null;
   }
   const messages = hasMore ? tail : tail.map((message, index) => message.parentId === undefined ? { ...message, parentId: index ? tail[index - 1]!.id : null } : message);
-  const leaf = state.activeLeafId ?? (!hasMore ? messages.at(-1)?.id : undefined);
+  const leaf = state.activeLeafId ?? messages.at(-1)?.id;
   if (!leaf) return messages.length || hasMore ? null : [];
   const byId = new Map(messages.map(message => [message.id, message]));
   const path: Message[] = [], seen = new Set<string>();

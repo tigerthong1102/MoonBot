@@ -15,6 +15,7 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
 const MAX_TWIN_EVIDENCE_MESSAGES = 2_000;
+const containsProtected = (text: string) => [text, text.normalize("NFC")].some(value => holdsCredential(value) || redactSecretsInText(value) !== value);
 
 export function createAiTwinHost(deps: {
   enabled: boolean;
@@ -76,7 +77,7 @@ export function createAiTwinHost(deps: {
       if (!text && evidence && line.text && line.text.length > 2_000 && !line.replyToId && !referenced.has(line.id) && !twinHasQuestionMarker(line.text)) continue;
       if (!text && evidence && line.text && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) {
         const row = { thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true as const };
-        if (line.text.length > 2_000 || holdsCredential(line.text) || redactSecretsInText(line.text) !== line.text) rows.push({ ...row, incompleteEvidence: true });
+        if (line.text.length > 2_000 || containsProtected(line.text)) rows.push({ ...row, incompleteEvidence: true });
         else {
           const supplemental = twinSupplementalEvidence(row, line.text);
           if (supplemental.length || twinHasMultipleQuestions(line.text)) rows.push({ ...row, ...(twinHasMultipleQuestions(line.text) ? { multipleQuestions: true as const } : {}) });
@@ -87,7 +88,7 @@ export function createAiTwinHost(deps: {
       if (evidence && rows.length > MAX_TWIN_EVIDENCE_ROWS) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
       const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text === "A: \u0000" || text.endsWith("\nA: \u0000") || (text.endsWith("\nA:") && !twinLearningSample(line.text, true))));
       if (!text || (recent && (evidenceOnly || text.length < 12))) continue;
-      const protectedSecret = evidenceOnly && (line.text!.length > 2_000 || holdsCredential(line.text!) || redactSecretsInText(line.text!) !== line.text);
+      const protectedSecret = evidenceOnly && (line.text!.length > 2_000 || containsProtected(line.text!));
       const unresolvedParent = evidenceOnly && referenced.has(line.id) && (text === "\u0000" || text === "A: \u0000");
       rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId, ...(evidence && !protectedSecret && twinHasMultipleQuestions(line.text!) ? { multipleQuestions: true as const } : {}), ...(evidenceOnly ? { evidenceOnly: true as const, ...(protectedSecret || unresolvedParent ? { incompleteEvidence: true as const } : { evidenceHash: twinEvidenceHash(line.text!) }) } : {}) });
       if (evidenceOnly && !protectedSecret) rows.push(...twinSupplementalEvidence(rows[rows.length - 1]!, line.text!));

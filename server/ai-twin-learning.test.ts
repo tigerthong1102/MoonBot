@@ -24,6 +24,18 @@ it("does not follow an acknowledgment as an answer ancestor", () => {
   expect(result.examples.some(entry => entry.message === "answer")).toBe(true);
 });
 
+it("does not attribute a headed FAQ or Portuguese thanks to the parent question", () => {
+  const question = sample("question", "When will the shipment arrive?", 1);
+  const answer = { ...sample("answer", "Friday afternoon.", 2), replyToId: "question" };
+  const faq = { ...sample("faq", "Shipping FAQ\nQ: Who signs for delivery?\nA: The receptionist.", 3), replyToId: "question" };
+  const thanks = { ...sample("thanks", "Obrigada!", 4), replyToId: "question" };
+  const view = twinLearningView([], [], [question, answer, faq, thanks]);
+  expect(view.conflictingQuestions).toBeUndefined();
+  expect(view.examples.some(entry => entry.message === "answer")).toBe(true);
+  expect(twinEvidenceHash("/srv/reports.")).not.toBe(twinEvidenceHash("/srv/reports"));
+  expect(twinEvidenceHash("^report.")).not.toBe(twinEvidenceHash("^report"));
+});
+
 it("detects corrections to inline pairs and ignores acknowledgements", () => {
   const parent = sample("p", "Q: When is the invoice due?\nA: Friday.", 1);
   const correction = { ...sample("c", "A: Monday.", 2), replyToId: "p" };

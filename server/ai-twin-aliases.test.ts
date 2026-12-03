@@ -108,10 +108,12 @@ it.each([
   ["Is the refund allowed?", "Isn’t the refund allowed?"],
   ["Was the invoice paid?", "Wasn’t the invoice paid?"],
   ["Are refunds allowed?", "Are there no refunds?"],
+  ["Can I transfer from account 10 to account 20?", "Can I transfer from account 20 to account 10?"],
   ["Shop có hoàn tiền?", "Shop không hoàn tiền?"],
   ["Shop có hoàn tiền?", "Shop không hoàn tiền!"],
   ["Shop có giao hàng?", "Shop không giao hàng?"],
   ["Aceita devoluções?", "Não aceita devoluções?"],
+  ["Aceita devoluções?", "Nunca aceita devoluções?"],
   ["Aceita devoluções?", "Por que aceita devoluções?"],
   ["Is the refund allowed?", "What’s the reason the refund is allowed?"],
 ])("keeps the existing quantity, reason and negation guards for aliases", (question, alias) => {
@@ -131,7 +133,7 @@ it("preserves positive phrases with no and Vietnamese sentence-final không", ()
     const saved = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "Is the trial free?", aliases: ["Can I try it at no charge?"], answer: "Yes.", saveAsLesson: true });
     expect(store.lookupLesson({ id: saved.twin!.id, revision: saved.twin!.revision, question: "Can I try it at no charge?" })?.answer).toBe("Yes.");
     expect(() => store.saveLesson({ id: saved.twin!.id, revision: saved.twin!.revision, question: "Shop có nhận thẻ?", aliases: ["Shop nhận thẻ không?"], answer: "Có.", saveAsLesson: true })).not.toThrow();
-    expect(() => store.saveLesson({ id: saved.twin!.id, revision: saved.twin!.revision + 1, question: "Shop có giao hàng không?", aliases: ["Shop có giao hàng không ạ?"], answer: "Có.", saveAsLesson: true })).not.toThrow();
+    expect(() => store.saveLesson({ id: saved.twin!.id, revision: saved.twin!.revision + 1, question: "Shop có giao hàng không?", aliases: ["Shop có giao hàng không ạ?", "Shop có giao hàng không anh?"], answer: "Có.", saveAsLesson: true })).not.toThrow();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 

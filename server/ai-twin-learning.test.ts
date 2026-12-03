@@ -27,18 +27,18 @@ it("keeps correction words at the start of a question as prose", () => {
   expect(view.examples).toHaveLength(1);
 });
 
-it.each(["\n", "\n\n"])("keeps answer-like labels inside a question as prose with separator %j", separator => {
+it.each(["\n", "\n\n"])("pauses ambiguous answer-like labels inside a question with separator %j", separator => {
   const view = twinLearningView([], [], [sample("question", `Q: For plan A: what is the monthly fee?${separator}A: $20.`, 1)]);
-  expect(view.incompleteSources).toBeUndefined();
-  expect(view.examples).toHaveLength(1);
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
 });
 
-it("keeps answer-like question prose when its answer is a separate reply", () => {
+it("pauses ambiguous answer-like question prose even when its answer is a separate reply", () => {
   const question = sample("question", "Q: For plan A: what is the monthly fee?", 1);
   const answer = { ...sample("answer", "A: Twenty dollars.", 2), replyToId: "question" };
   const view = twinLearningView([], [], [question, answer]);
-  expect(view.incompleteSources).toBeUndefined();
-  expect(view.examples).toHaveLength(1);
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
 });
 
 it("pauses an inline answer followed by a competing answer line", () => {
@@ -59,6 +59,7 @@ it.each([
   "Q: When is payment due? A: Friday. Correction: Monday.",
   "Q: When is payment due? Correction: Monday.",
   "Q: When is payment due?A: Monday.",
+  "Q: When is payment due A: Monday. Any questions?",
 ])("pauses ambiguous FAQ pairs bundled on one line: %s", text => {
   const prior = sample("old", "Q: When is payment due?\nA: Friday.", 1);
   const bundle = sample("new", text, 2);

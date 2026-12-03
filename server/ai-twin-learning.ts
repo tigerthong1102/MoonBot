@@ -81,14 +81,13 @@ export function hasInlineTwinAnswer(text: string): boolean {
   const lines = normalizeLearningText(text).split("\n");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    const endsWithQuestion = /[?？]\s*$/u.test(line);
     const marker = /(?:^|[^\S\n]|(?<=[?？]))(?:(Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]|(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]|(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，])/giu;
     let cursor = -1, last = "";
     for (const match of line.matchAll(marker)) {
       if (match[1]) { cursor = match.index + match[0].length; last = ""; }
       else if (cursor >= 0) {
         for (; cursor < match.index; cursor++) if (!/\s/u.test(line[cursor]!)) last = line[cursor]!;
-        if (last && (last === "?" || last === "？" || !endsWithQuestion)) return true;
+        if (last) return true;
       }
     }
   }

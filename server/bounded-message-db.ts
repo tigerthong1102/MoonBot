@@ -24,7 +24,7 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
   function readBoundedThreadTail(threadId: string, legacyFile: string, limit: number, maxRowBytes: number): Tail {
     const rows = prepared("SELECT id, kind, role, octet_length(json) AS size, CASE WHEN octet_length(json) <= ? THEN json ELSE NULL END AS small_json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?")
       .all(maxRowBytes, threadId, limit + 1) as Meta[];
-    if (!rows.length) return { messages: [], activeLeafId: null, hasMore: existsSync(legacyFile) };
+    if (!rows.length) return { messages: [], activeLeafId: null, hasMore: !prepared("SELECT 1 FROM cleared_transcripts WHERE thread_id = ?").get(threadId) && existsSync(legacyFile) };
     const hasMore = rows.length > limit;
     if (hasMore) rows.length = limit;
     const state = prepared("SELECT active_leaf_id FROM thread_state WHERE thread_id = ?").get(threadId) as { active_leaf_id: string | null } | undefined;

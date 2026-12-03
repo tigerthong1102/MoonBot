@@ -93,6 +93,18 @@ it("rejects a stale review before reading its source history", async () => {
   } finally { path.mockRestore(); }
 });
 
+it("rejects conflicting reviews without loading the unbounded transcript", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Every Monday morning.", replyToId: f.q.id });
+  const path = vi.spyOn(f.store, "activePath");
+  try {
+    const result = await f.call("/lessons", f.approved);
+    expect(result.status).toBe(409);
+    expect(result.data).toMatchObject({ error: "twin_source_review_needed" });
+    expect(path).not.toHaveBeenCalled();
+  } finally { path.mockRestore(); }
+});
+
 it("requires a profile refresh when source authority disappears during review", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", f.approved)).status).toBe(200);

@@ -16,13 +16,14 @@ type LessonForm = {
   example?: Pick<AiTwinLearningExample, "thread" | "message" | "digest">;
 };
 
-export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning, example, unavailable = [] }: {
+export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning, example, unavailable = [], onSourceUnavailable }: {
   twin: AiTwinProfile;
   lessons: readonly AiTwinLesson[];
   unavailable?: readonly string[];
   changed: (view: AiTwinView) => void;
   refresh: () => void;
   refreshLearning?: () => void;
+  onSourceUnavailable?: () => void;
   example?: AiTwinLearningExample | null;
 }) {
   const panelId = useId();
@@ -81,7 +82,8 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
     } catch (problem) {
       const code = problem instanceof ApiError ? problem.body?.error : undefined;
       if (code === "twin_changed" || code === "twin_source_review_needed" || code === "twin_source_unavailable") {
-        setError(code === "twin_changed" ? "changed" : "sourceReview");
+        setError(code === "twin_source_unavailable" && onSourceUnavailable ? null : code === "twin_changed" ? "changed" : "sourceReview");
+        if (code === "twin_source_unavailable") onSourceUnavailable?.();
         setForm(null);
         setConfirmation(null);
         setSelecting(false);

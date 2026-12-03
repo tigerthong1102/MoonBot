@@ -508,6 +508,26 @@ it.each(["twin_source_review_needed", "twin_source_unavailable"])("clears a reje
   expect([...profile.querySelectorAll("button")].some(node => node.textContent?.trim() === "Review as a lesson")).toBe(false);
 });
 
+it("keeps the rejection notice when a revoked lesson remounts the panels", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const controls = { sourceIds: ["personal"], delegations: [], phone: false };
+  const view = { twin, creationEpoch: "initial", lessons: [{ id: "old", question: "Old?", answer: "Old answer.", allowProvider: false }], controls };
+  apiMock.mockResolvedValueOnce(view);
+  const profile = await mount();
+  apiMock.mockResolvedValueOnce({ conversations: [{ id: "personal", label: "Personal" }], rooms: [], examples: [{ thread: "personal", message: "message", question: "Due?", text: "Thirty days.", digest: "a".repeat(64) }] });
+  await act(async () => button(profile, "Sources and access").click());
+  await act(async () => button(profile, "Review as a lesson").click());
+  apiMock.mockImplementation(async path => {
+    if (path === "/api/ai-twin/lessons") throw new ApiError("twin_source_unavailable", 409, { error: "twin_source_unavailable" });
+    if (path === "/api/ai-twin/learning") return { conversations: [], rooms: [], examples: [] };
+    return { ...view, lessons: [], unavailableLessonIds: ["old"] };
+  });
+  await act(async () => profile.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(profile.querySelector('[role="alert"]')?.textContent).toContain("The source suggestion is no longer available");
+  expect(document.activeElement?.getAttribute("role")).toBe("alert");
+  expect(profile.textContent).not.toContain("Old answer.");
+});
+
 it("does not let an old rejected lesson save clear a new review after refocus", async () => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   const view = { twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: ["personal"], delegations: [], phone: false } };

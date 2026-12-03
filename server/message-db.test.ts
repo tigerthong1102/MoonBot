@@ -590,6 +590,9 @@ describe("message-db", () => {
     expect(existsSync(legacyPath)).toBe(true);
     expect(new Store(selection).boundedActivePath("bounded-legacy", 2, 1_024)).toBeNull();
     expect(existsSync(legacyPath)).toBe(true);
+    clearThreadMessages("bounded-legacy", () => {});
+    expect(readBoundedThreadTail("bounded-legacy", legacyPath, 2, 1_024).hasMore).toBe(false);
+    expect(existsSync(legacyPath)).toBe(true);
     insertMessage("bounded", msg("one", "first", { parentId: null }));
     insertMessage("bounded", msg("two", "second", { parentId: "one" }));
     setActiveLeaf("bounded", "two");

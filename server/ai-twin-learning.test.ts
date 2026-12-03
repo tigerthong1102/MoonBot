@@ -290,6 +290,32 @@ it("detects conflicts between labeled inline and linked answers", () => {
   expect(withoutMark.examples).toEqual([]);
 });
 
+it("does not offer a linked heading containing a conflicting FAQ", () => {
+  const parent = sample("parent", "Please explain the approval policy?", 1, "one");
+  const reply = { ...sample("reply", "FAQ\nQ: Who approves?\nA: Finance.", 2, "one"), replyToId: "parent" };
+  const other = sample("other", "Q: Who approves?\nA: Sales.", 3, "two");
+  const view = twinLearningView([], [], [parent, reply, other]);
+  expect(view.conflictingQuestions).toContain("Who approves?");
+  expect(view.examples.some(entry => entry.message === "reply")).toBe(false);
+  expect(twinLearningView([], [], [parent, reply, other], { thread: "one", message: "reply" }).examples).toEqual([]);
+});
+
+it("retains unrelated examples when safe secondary questions conflict", () => {
+  const first = sample("first", "Q: Due date?\nA: Friday.\nQ: Who approves?\nA: Finance.", 1, "one");
+  const second = sample("second", "Q: Due date?\nA: Friday.\nQ: Who approves?\nA: Sales.", 2, "two");
+  const view = twinLearningView([], [], [first, second]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.conflictingQuestions).toContain("Who approves?");
+  expect(view.examples.some(entry => entry.question === "Due date?")).toBe(true);
+});
+
+it("counts pre-expanded evidence across the request", () => {
+  const rows = Array.from({ length: 4_001 }, (_, i) => ({ ...sample(`parent#${i}`, "Q: Safe?\nA: \u0000", i), evidenceOnly: true as const, evidenceHash: "hash" }));
+  const view = twinLearningView([], [], rows);
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
+});
+
 it("honors explicit answer and question labels before punctuation", () => {
   const inline = sample("inline", "Q: When is the invoice due?\nA: Friday.", 1, "one");
   const parent = sample("parent", "Q: When is the invoice due", 2, "two");

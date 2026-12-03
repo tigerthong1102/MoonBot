@@ -145,10 +145,15 @@ export function twinLearningView(
   target?: { thread: string; message: string },
 ): AiTwinLearningView {
   const supplemental: TwinLearningRow[] = [];
+  let evidenceCount = rows.filter(row => row.evidenceOnly && row.message.includes("#")).length;
+  if (evidenceCount > MAX_TWIN_EVIDENCE_ROWS) {
+    return { conversations, rooms, examples: [], incompleteSources: [...new Set(rows.map(row => row.thread))] };
+  }
   for (const row of rows) {
     if (row.evidenceOnly) continue;
     const extra = twinSupplementalEvidence(row, row.text);
-    if (supplemental.length + extra.length > MAX_TWIN_EVIDENCE_ROWS) {
+    evidenceCount += extra.length;
+    if (evidenceCount > MAX_TWIN_EVIDENCE_ROWS) {
       supplemental.push({ thread: row.thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true });
       break;
     }
@@ -216,10 +221,10 @@ export function twinLearningView(
     const sourceBound = Boolean(pair) || !replyToId || Boolean(parent && !parent.evidenceOnly && parent.text.length >= 12 && directQuestion);
     const fallback = sourceBound && !pair && (Boolean(answered && answered.length < 12) || question.length > AI_TWIN_LESSON_QUESTION_MAX);
     if (fallback && (recentKeys.has(thread + ":" + message) || (target?.thread === thread && target.message === message))) fallbackKeys.set(thread + ":" + message, key);
-    const candidate = sourceBound && !fallback && !evidenceOnly && question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
+    const candidate = sourceBound && !fallback && !evidenceOnly && (pair || !supplementalByParent.has(thread + ":" + message)) && question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
       ? { thread, message, question, text: answer } : undefined;
     const soleParentQuestion = replyToId && !bundledMessages.has(thread + ":" + replyToId) && supplementalByParent.get(thread + ":" + replyToId)?.length === 1;
-    const safeQuestion = !evidenceOnly && (pair || (parent && !parent.evidenceOnly && (directQuestion || soleParentQuestion))) ? question : undefined;
+    const safeQuestion = ((pair && (!evidenceOnly || message.includes("#"))) || (parent && !parent.evidenceOnly && (directQuestion || soleParentQuestion))) ? twinLearningSample(question, true) : undefined;
     const isTarget = target && thread === target.thread && message === target.message;
     if (previous) {
       previous.sources.add(thread);

@@ -156,3 +156,67 @@ it("explains how to retry erasure when a chat request is running", async () => {
   await vi.waitFor(()=>expect(el("status").textContent).toBe(messages.turn_in_progress));
   expect(window.confirm).toHaveBeenCalledWith(messages.eraseHistoryConfirm);
 });
+
+it("refreshes a conflicting reminder list and requires another confirmation before removal", async () => {
+  const removeRevisions = [];
+  let revision = 1;
+  const confirm = vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal("confirm",confirm);
+  vi.stubGlobal("fetch", vi.fn(async (path,init) => {
+    if (path.endsWith("/threads")) return Response.json({account:"alice",threads:[]});
+    if (path.endsWith("/reminders/remove")) {
+      removeRevisions.push(JSON.parse(init.body).revision);
+      if (removeRevisions.length === 1) { revision++; return Response.json({error:{code:"reminders_changed"}},{status:409}); }
+      revision++; return Response.json({});
+    }
+    if (path.endsWith("/reminders")) return Response.json({revision,reminders:revision === 3 ? [] : [{id:saved,title:"My reminder",time:"08:00",timeZone:"UTC"}]});
+    return Response.json({reminders:[],lines:[]});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js"); await idle();
+  el("tools").open = el("reminderPanel").open = true;
+  el("reminderPanel").dispatchEvent(new Event("toggle"));
+  await vi.waitFor(()=>expect(el("reminderList").textContent).toContain("My reminder"));
+  el("reminderList").querySelector("button").click(); await idle();
+  expect(removeRevisions).toEqual([1]);
+  expect(el("status").textContent).toBe(mobileCatalog("en").messages.reminders_changed);
+  el("reminderList").querySelector("button").click(); await idle();
+  expect(removeRevisions).toEqual([1]);
+  el("reminderList").querySelector("button").click(); await idle();
+  expect(removeRevisions).toEqual([1,2]);
+  expect(confirm).toHaveBeenCalledTimes(3);
+  expect(el("reminderList").children.length).toBe(0);
+  el("tools").open=false;
+  el("tools").dispatchEvent(new Event("toggle"));
+});
+
+it("refreshes due receipts only while the reminder panel is visible and preserves its form and focus", async () => {
+  const {installReminders} = await import("../../apps/ai-pilot/mobile-reminder-ui.js");
+  vi.useFakeTimers();
+  try {
+    const t = key => mobileCatalog("en").messages[key];
+    let due=false, reads=0;
+    const api=async path => {
+      if (path==="reminders") return Response.json({revision:1,reminders:[{id:saved,title:"Daily",time:"08:00",timeZone:"UTC"}]});
+      reads++;
+      return Response.json({reminders:due?[{title:"Daily",scheduledFor:1,recordedAt:2}]:[],lines:[]});
+    };
+    const clear=installReminders({el,t,api,action:fn=>fn(),owner:()=>"alice",locale:"en",status:()=>{}});
+    el("tools").open=el("reminderPanel").open=true;
+    el("reminderPanel").dispatchEvent(new Event("toggle"));
+    await vi.advanceTimersByTimeAsync(1);
+    const button=el("reminderList").querySelector("button");
+    button.focus();
+    el("reminderTitle").value="unsaved draft";
+    due=true;
+    await vi.advanceTimersByTimeAsync(15001);
+    expect(el("todayList").textContent).toContain("Daily");
+    expect(el("reminderTitle").value).toBe("unsaved draft");
+    expect(document.activeElement).toBe(button);
+    el("tools").open=false;
+    el("tools").dispatchEvent(new Event("toggle"));
+    const previous=reads;
+    await vi.advanceTimersByTimeAsync(30001);
+    expect(reads).toBe(previous);
+    clear();
+  } finally { vi.useRealTimers(); }
+});

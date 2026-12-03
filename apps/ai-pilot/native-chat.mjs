@@ -270,5 +270,5 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     });
     changed(owner);
   }
-  return { environment, route, changed, startTurn, allowsDrafts, choose, received, offerWallet, clearChoice };
+  return { environment, route, roster, changed, startTurn, allowsDrafts, choose, received, offerWallet, clearChoice };
 }

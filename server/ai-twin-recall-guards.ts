@@ -5,7 +5,7 @@ function numbers(text: string): string {
 function explicitNegation(text: string): boolean {
   const normalized = text.normalize("NFC").toLowerCase();
   return /\b(?:no longer|cannot|can’t|can't|won't|will not|do not|don't|does not|doesn't|is not|isn't|are not|aren't|never)\b/u.test(normalized)
-    || /(?:^|\s)(?:không|chẳng)\s+(?:cho|được|thể|muốn|cung cấp|chấp nhận|hỗ trợ|hoàn tiền|gia hạn)(?:\s|$)/u.test(normalized);
+    || /(?:^|[^\p{L}\p{N}])(?:không|chẳng)\s+(?:cho|được|thể|muốn|cung cấp|chấp nhận|hỗ trợ|hoàn tiền|gia hạn)(?![\p{L}\p{N}])/u.test(normalized);
 }
 
 function asksForReason(text: string): boolean {

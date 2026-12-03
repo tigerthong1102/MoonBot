@@ -58,6 +58,8 @@ it.each([
   ["The refund is allowed?", "The refund is not allowed?"],
   ["Cancellation is allowed?", "Cancellation is  not allowed?"],
   ["Refund is allowed?", "What is  the reason refund is allowed?"],
+  ["Shop có hoàn tiền?", "Shop không hoàn tiền?"],
+  ["Shop có hoàn tiền?", "Shop không hoàn tiền!"],
 ])("keeps the existing quantity, reason and negation guards for aliases", (question, alias) => {
   const directory = mkdtempSync(join(tmpdir(), "omb-twin-alias-guard-"));
   try {

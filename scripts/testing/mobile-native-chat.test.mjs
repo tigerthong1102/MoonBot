@@ -627,3 +627,43 @@ it("fences late web and native writes across two gateway connections", async () 
     peer.db.close();
   }
 });
+
+it("keeps a retired worker's buffered and late supplier text out of fresh native feeds and web streams", async () => {
+  const token = await signIn("alice"), cookie = await fixture.login("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const peer = new Ledger(fixture.file), server = pilotServer(peer,fixture.settings,fixture.http);
+  const streams = [];
+  let feed;
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    fixture.behavior.delay = 15000;
+    fixture.behavior.onProviderStream = stream => streams.push(stream);
+    const native = request(token,"/api/bots/"+bot.id+"/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"native"});
+    await expect.poll(() => streams.length).toBe(1);
+    streams[0].delta("retired prefix");
+    const web = await fixture.call("/send",cookie,{account:"alice",thread:randomUUID(),id:randomUUID(),save:true,prompt:"web"});
+    expect(web.status).toBe(200);
+    peer.db.exec("UPDATE mobile_history_writers SET expires=0; UPDATE mobile_turns SET created=0");
+    const erased = await fetch("http://127.0.0.1:"+server.address().port+"/mobile/history/erase",{
+      method:"POST",headers:{cookie,origin:fixture.settings.mobileOrigin,"content-type":"application/json"},
+      body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"}),
+    });
+    expect(erased.status).toBe(200);
+    feed = await previewFeed(token);
+    expect((await feed.next()).kind).toBe("hello");
+    streams[0].delta("late native");
+    streams[1].delta("late web");
+    const next = feed.next();
+    expect(await Promise.race([next,new Promise(resolve => setTimeout(()=>resolve("silent"),1100))])).toBe("silent");
+    streams[0].finish();
+    expect((await native).status).toBe(409);
+    expect(await web.text()).not.toContain("late web");
+    expect((await next)?.kind).not.toBe("runtime");
+  } finally {
+    await feed?.close();
+    await new Promise(resolve => server.close(resolve));
+    peer.db.close();
+  }
+});

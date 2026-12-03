@@ -82,8 +82,8 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       throw new Fault(503,"desktopUnconfirmed");
     }
   }
-  const native = nativeChat(ledger, lists, origin.origin);
   const historyGeneration = owner => db.prepare("SELECT generation FROM mobile_history_generations WHERE owner=?").get(owner)?.generation ?? 0;
+  const native = nativeChat(ledger, lists, origin.origin, historyGeneration);
   const releaseWriter = db.prepare("DELETE FROM mobile_history_writers WHERE id=?");
   function recover(owner) {
     ledger.recoverPreparing(owner);
@@ -419,7 +419,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       return [{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }];
     });
     const controller = new AbortController();
-    const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller,instance) : null;
+    const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller,instance,initialGeneration) : null;
     if (!companion) {
       res.on("close", () => controller.abort());
       if (res.destroyed) controller.abort();
@@ -427,6 +427,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     const frame = (data) => {
       if (companion) return;
       if (res.destroyed) throw new Error("disconnected");
+      if (initialGeneration !== historyGeneration(owner)) throw new Fault(409,"history_changed");
       if (!res.headersSent) res.writeHead(200, { "content-type": "application/x-ndjson", "x-accel-buffering": "no" });
       res.write(JSON.stringify(data) + "\n");
     };

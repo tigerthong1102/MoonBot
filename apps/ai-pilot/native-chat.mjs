@@ -9,11 +9,11 @@ export function nativePath(path) {
 
 const threadRoute = /^\/api\/(bots|threads)\/([\da-fA-F-]{36})\/(read|messages|tasks|respond|export|interrupt)(?:\/([\da-fA-F-]{36}))?$/;
 
-export function nativeChat(ledger, lists, origin) {
+export function nativeChat(ledger, lists, origin, historyGeneration) {
   const { db } = ledger;
   const transaction = work => db.isTransaction ? work() : ledger.tx(work);
   const environment = { label:"StartupBot", platform:"cloud", environmentId:"startupbot-mobile:" + origin };
-  const live = nativeLive();
+  const live = nativeLive(historyGeneration);
   const { changed, startTurn } = live;
   db.exec(`
     CREATE TABLE IF NOT EXISTS mobile_native_task_groups(owner TEXT NOT NULL,thread TEXT NOT NULL,bot TEXT NOT NULL,

@@ -65,6 +65,7 @@ class AndroidThreadNavigationTest {
     private lateinit var server: MockWebServer
     private lateinit var scene: WiringScene
     private val requests = ConcurrentLinkedQueue<RecordedRequest>()
+    private var instanceCatalog = """{"instances":[]}"""
     private var answerAction: (RecordedRequest) -> MockResponse = { MockResponse().setResponseCode(503) }
     private var answerHistory: () -> MockResponse = { json("""{"messages":[],"hasMore":false}""") }
     private val unavailable = "The computer answered with an error (503)."
@@ -85,7 +86,7 @@ class AndroidThreadNavigationTest {
                 requests.add(request)
                 return when {
                     request.method != "GET" -> answerAction(request)
-                    request.path == "/api/instances" -> json("""{"instances":[]}""")
+                    request.path == "/api/instances" -> json(instanceCatalog)
                     request.path?.startsWith("/api/threads/") == true -> answerHistory()
                     else -> MockResponse().setResponseCode(404)
                 }
@@ -98,6 +99,29 @@ class AndroidThreadNavigationTest {
     fun stopServer() {
         if (::scene.isInitialized) scene.session.disconnect()
         server.shutdown()
+    }
+
+    @Test
+    fun `standalone model sheet applies the chosen model to the opened thread`() {
+        val selection = com.openmausbot.companion.core.ModelSelection("startupbot-text", "fixture/first")
+        val opened = fixture.copy(modelSelection = selection)
+        instanceCatalog = """{"instances":[{"instanceId":"startupbot-text","driverKind":"openrouter",
+            "snapshot":{"state":"available"},"models":{"default":"fixture/first",
+            "options":[{"id":"fixture/first","label":"First model"},{"id":"fixture/second","label":"Second model"}]}}]}"""
+        answerAction = {
+            val result = opened.copy(modelSelection = selection.copy(model = "fixture/second"))
+            json("""{"bot":${CompanionJson.encodeToString(Bot.serializer(), result)}}""")
+        }
+        mount(bot = opened) { AgentProfileSheet(opened, modelOnly = true, onDismiss = {}, onOpenOverview = {}) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("First model").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("First model").performClick()
+        compose.onNodeWithText("Second model").performClick()
+        compose.onNodeWithText("Apply model").performClick()
+        compose.waitUntil(5_000) { requests.any { it.method == "PATCH" } }
+        val patch = requests.single { it.method == "PATCH" }
+        assertEquals("/api/bots/${opened.id}/tasks/first", patch.path)
+        assertTrue(patch.body.readUtf8().contains("fixture/second"))
+        assertTrue(requests.none { it.path == "/api/config" || it.path == "/api/voices" })
     }
 
     @Test

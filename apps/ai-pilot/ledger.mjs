@@ -29,6 +29,17 @@ export function catalog(file) {
   ) {
     throw new Fault(503, "invalid_catalog");
   }
+  if (data.mobileModels != null) {
+    const ids = new Set([data.model]);
+    if (!Array.isArray(data.mobileModels) || data.mobileModels.length > 31) throw new Fault(503,"invalid_catalog");
+    for (const item of data.mobileModels) {
+      if (!item || typeof item.model !== "string" || item.model.length > 160 || !/^[\w.-]+\/[\w.-]+$/.test(item.model)
+        || ids.has(item.model) || !integer(item.maxOutput,32768)
+        || ![item.maxPromptUsdPerMillion,item.maxOutputUsdPerMillion].every(n => Number.isFinite(n) && n > 0 && n <= 100))
+        throw new Fault(503,"invalid_catalog");
+      ids.add(item.model);
+    }
+  }
   if (data.managedLimits != null) {
     for (const field of ["monthlyMicros", "dailyMicros", "requestsPerMinute", "concurrent"]) {
       if (!integer(data.managedLimits[field], Number.MAX_SAFE_INTEGER)) throw new Fault(503, "invalid_catalog");

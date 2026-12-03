@@ -7,6 +7,12 @@
     "Preview a .txt or .md file" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xem trước tệp .txt hoặc .md"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Pré-visualizar um arquivo .txt ou .md"}}}},
     "The file and draft together must fit within 8 KiB." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tổng dung lượng tệp và bản nháp phải từ 8 KiB trở xuống."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O arquivo e o rascunho juntos devem ter até 8 KiB."}}}},
     "Choose a nonempty UTF-8 .txt or .md file." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn tệp .txt hoặc .md dùng UTF-8 và có nội dung."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolha um arquivo .txt ou .md em UTF-8 com conteúdo."}}}},
+    "Choose a model for this thread" : {
+      "localizations" : {
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Chọn mô hình cho cuộc trò chuyện này" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Escolha um modelo para esta conversa" } }
+      }
+    },
     "AI Twin is paused." : {
       "localizations" : {
         "vi" : { "stringUnit" : { "state" : "translated", "value" : "AI Twin đang tạm dừng." } }

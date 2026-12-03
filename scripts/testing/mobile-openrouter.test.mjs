@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
 let f, cookie, thread;
@@ -45,6 +46,20 @@ it("charges the user's key with no managed entitlement and pins the payer even a
   expect((await (await send()).json()).error.code).toBe("provider_disconnected");
   expect((await (await send("managed")).json()).error.code).toBe("provider_conflict");
   expect(f.generations).toHaveLength(1);
+});
+
+it("prices a selected model on the personal key and preserves the thread payer", async () => {
+  f.settings.openRouterOAuth = true;
+  const alternative = {model:"fixture/personal",maxOutput:9,maxPromptUsdPerMillion:0.25,maxOutputUsdPerMillion:1};
+  f.config.mobileModels = [alternative];
+  f.save();
+  await complete(await begin());
+  const body = {thread,id:randomUUID(),prompt:"translate hello",save:true,provider:"openrouter",model:alternative.model};
+  expect(await (await post("/send",body)).text()).toContain('"state":"complete"');
+  expect(f.generations[0]).toMatchObject({model:alternative.model,max_tokens:9,provider:{max_price:{prompt:0.25,completion:1}}});
+  expect(f.ledger.db.prepare("SELECT model,cost FROM mobile_byok_usage").get()).toEqual({model:alternative.model,cost:100});
+  expect(f.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+  expect((await post("/send",{...body,id:randomUUID(),provider:"managed"})).status).toBe(409);
 });
 
 it("requires a capped provider key and drops key material on logout", async () => {
@@ -124,4 +139,41 @@ it("settles personal usage when history is erased before the supplier finishes",
   expect(output).toContain("interrupted");
   expect(f.ledger.db.prepare("SELECT cost,input,output FROM mobile_byok_usage").get()).toEqual({cost:100,input:20,output:3});
   expect(f.ledger.db.prepare("SELECT * FROM mobile_turns").all()).toEqual([]);
+});
+
+it("rejects a different payer installed by a second DB connection after the turn is admitted", async () => {
+  f.settings.openRouterOAuth = true;
+  await complete(await begin());
+  expect(await (await send()).text()).toContain('"state":"complete"');
+  const first = f.ledger.db.prepare("SELECT session,sealed,keyHash FROM mobile_provider_keys").get();
+  await complete(await begin());
+  const second = f.ledger.db.prepare("SELECT sealed,keyHash FROM mobile_provider_keys").get();
+  expect(first.keyHash).not.toBe(second.keyHash);
+  const other = new Ledger(f.file);
+  const replace = other.db.prepare("UPDATE mobile_provider_keys SET sealed=?,keyHash=? WHERE session=?");
+  replace.run(first.sealed,first.keyHash,first.session);
+  const id = randomUUID();
+  const originalTx = f.ledger.tx.bind(f.ledger);
+  let rotated = false;
+  f.ledger.tx = work => {
+    const result = originalTx(work);
+    if (!rotated && other.db.prepare("SELECT id FROM mobile_turns WHERE owner=? AND id=?").get(account,id)) {
+      replace.run(second.sealed,second.keyHash,first.session);
+      rotated = true;
+    }
+    return result;
+  };
+  try {
+    const response = await post("/send",{thread,id,prompt:"translate hello",save:true,provider:"openrouter"});
+    expect(response.status).toBe(409);
+    expect((await response.json()).error.code).toBe("provider_conflict");
+    expect(rotated).toBe(true);
+    expect(f.generations).toHaveLength(1);
+    expect(other.db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(account,id)).toBeUndefined();
+    expect(other.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+    expect(other.db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(account,thread).keyHash).toBe(first.keyHash);
+  } finally {
+    f.ledger.tx = originalTx;
+    other.db.close();
+  }
 });

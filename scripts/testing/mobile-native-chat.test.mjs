@@ -698,3 +698,98 @@ it("returns the active-turn erasure instruction in the mobile client's requested
     expect(await response.json()).toEqual({error:notice});
   }
 });
+
+it("pins and prices each task model and replays its receipt independently of current settings", async () => {
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  fixture.grant("alice");
+  const initial = fixture.config.model;
+  const alternative = {model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternative];
+  fixture.save();
+  const list = await (await request(alice,"/api/instances")).json();
+  const [instance] = list.instances;
+  expect(instance.models.options.map(m => m.id)).toEqual([initial,alternative.model]);
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const path = "/api/bots/" + bot.id;
+  const patch = (token,suffix,body) => fetch(fixture.url + path + suffix,{method:"PATCH",
+    headers:{authorization:"Bearer " + token,"content-type":"application/json"},body:JSON.stringify(body)});
+  const selection = {instanceId:instance.instanceId,model:alternative.model};
+  const taskPatch = {modelSelection:selection,requireAvailableModel:true};
+  expect((await patch(bob,"/tasks/" + bot.threadId,taskPatch)).status).toBe(404);
+  expect((await patch(alice,"/model",{...selection,instanceId:"openrouter"})).status).toBe(400);
+  const updatedDefault = await (await patch(alice,"/model",selection)).json();
+  expect(updatedDefault.bot.modelSelection).toEqual(selection);
+  expect(updatedDefault.bot.tasks.find(t => t.threadId === bot.threadId).modelSelection.model).toBe(initial);
+  expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(200);
+  const {bot:withTask} = await (await request(alice,path + "/tasks",{title:"Other"})).json();
+  expect(withTask.tasks.find(t => t.threadId === withTask.threadId).modelSelection).toEqual(selection);
+  expect((await patch(alice,"/tasks/" + withTask.threadId,{...taskPatch,modelSelection:{...selection,model:initial}})).status).toBe(200);
+  fixture.behavior.delay = 200;
+  const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Hello"};
+  const sending = request(alice,path + "/messages",send);
+  await expect.poll(() => fixture.generations.length).toBe(1);
+  expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(409);
+  expect((await sending).status).toBe(200);
+  expect(fixture.generations[0]).toMatchObject({model:alternative.model,max_tokens:37,provider:{max_price:{prompt:0.5,completion:2}}});
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
+  expect((await request(alice,path + "/messages",{...send,model:initial})).status).toBe(409);
+  const changedTask = {...taskPatch,modelSelection:{...selection,model:initial}};
+  const secondDevice = await signIn("alice");
+  expect((await patch(secondDevice,"/tasks/" + bot.threadId,changedTask)).status).toBe(200);
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
+  expect((await request(alice,path + "/messages",{...send,model:initial})).status).toBe(409);
+  expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(200);
+  fixture.config.mobileModels[0].maxOutput = 38;
+  fixture.save();
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
+  fixture.config.mobileModels = [];
+  fixture.save();
+  for (const retry of [send,{...send,model:alternative.model}]) {
+    const receipt = await request(alice,path + "/messages",retry);
+    expect(receipt.status).toBe(200);
+    expect(await receipt.json()).toEqual({ok:true,threadId:bot.threadId});
+  }
+  expect((await request(alice,path + "/messages",{...send,text:"Different"})).status).toBe(409);
+  expect((await request(alice,path + "/messages",{...send,threadId:withTask.threadId})).status).toBe(409);
+  expect(fixture.ledger.db.prepare("SELECT count(*) n,sum(cost) cost FROM requests WHERE owner='alice'").get())
+    .toEqual({n:1,cost:100});
+  const next = {...send,sendId:randomUUID()};
+  expect((await request(alice,path + "/messages",next)).status).toBe(409);
+  expect(fixture.ledger.db.prepare("SELECT id FROM requests WHERE id=?").get(next.sendId)).toBeUndefined();
+  expect(fixture.generations).toHaveLength(1);
+});
+
+it("serializes a model change on a second gateway against the sending gateway's running turn", async () => {
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const alternative = {model:"fixture/other",maxOutput:10,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternative];
+  fixture.save();
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const base = "/api/bots/" + bot.id;
+  const other = new Ledger(fixture.file);
+  const service = pilotServer(other,fixture.settings,fixture.http);
+  service.listen(0,"127.0.0.1");
+  await once(service,"listening");
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  fixture.behavior.beforeKey = async () => { started.resolve(); await resume.promise; };
+  const patch = () => fetch("http://127.0.0.1:" + service.address().port + base + "/tasks/" + bot.threadId,{
+    method:"PATCH",headers:{authorization:"Bearer " + alice,"content-type":"application/json"},
+    body:JSON.stringify({requireAvailableModel:true,modelSelection:{instanceId:bot.modelSelection.instanceId,model:alternative.model}}),
+  });
+  const sending = request(alice,base + "/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"first"});
+  try {
+    await started.promise;
+    expect((await patch()).status).toBe(409);
+    resume.resolve();
+    expect((await sending).status).toBe(200);
+    expect((await patch()).status).toBe(200);
+    expect((await request(alice,base + "/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"second"})).status).toBe(200);
+    expect(fixture.generations.map(g => g.model)).toEqual([fixture.config.model,alternative.model]);
+  } finally {
+    resume.resolve();
+    await sending;
+    await new Promise(resolve => service.close(resolve));
+    other.db.close();
+  }
+});

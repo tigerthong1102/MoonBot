@@ -7,9 +7,9 @@ export function nativePath(path) {
   return path === "/.well-known/openmausbot/environment" || path?.startsWith("/api/");
 }
 
-const threadRoute = /^\/api\/(bots|threads)\/([\da-fA-F-]{36})\/(read|messages|tasks|respond|export|interrupt)(?:\/([\da-fA-F-]{36}))?$/;
+const threadRoute = /^\/api\/(bots|threads)\/([\da-fA-F-]{36})\/(read|messages|tasks|respond|export|interrupt|model)(?:\/([\da-fA-F-]{36}))?$/;
 
-export function nativeChat(ledger, lists, origin, historyGeneration) {
+export function nativeChat(ledger, lists, origin, historyGeneration, models) {
   const { db } = ledger;
   const transaction = work => db.isTransaction ? work() : ledger.tx(work);
   const environment = { label:"StartupBot", platform:"cloud", environmentId:"startupbot-mobile:" + origin };
@@ -18,6 +18,10 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS mobile_native_task_groups(owner TEXT NOT NULL,thread TEXT NOT NULL,bot TEXT NOT NULL,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS mobile_bot_models(owner TEXT NOT NULL,bot TEXT NOT NULL,model TEXT NOT NULL,PRIMARY KEY(owner,bot));
+    CREATE TRIGGER IF NOT EXISTS remove_mobile_bot_model AFTER DELETE ON mobile_native_task_groups
+      WHEN NOT EXISTS(SELECT 1 FROM mobile_native_task_groups WHERE owner=OLD.owner AND bot=OLD.bot)
+      BEGIN DELETE FROM mobile_bot_models WHERE owner=OLD.owner AND bot=OLD.bot; END;
     CREATE TABLE IF NOT EXISTS mobile_native_task_preferences(owner TEXT NOT NULL,thread TEXT NOT NULL,value TEXT NOT NULL,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_turn_instances(owner TEXT NOT NULL,id TEXT NOT NULL,instance TEXT NOT NULL,
@@ -61,9 +65,14 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
     db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner,thread.id,thread.title,thread.updated);
     return thread;
   }
+  function botDefault(owner,id,config) {
+    return db.prepare("SELECT model FROM mobile_bot_models WHERE owner=? AND bot=?").get(owner,id)?.model ?? config.model;
+  }
   function addTask(owner, id, threads, title) {
     const thread = transaction(() => {
       const created = create(owner,title);
+      const config = models.readCatalog();
+      models.save.run(owner,created.id,id ? botDefault(owner,id,config) : config.model);
       assign.run(owner,created.id,id ?? created.id);
       select.run(owner,id ?? created.id,created.id);
       return created;
@@ -75,13 +84,14 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
     const selected = db.prepare("SELECT thread FROM mobile_native_selection WHERE owner=? AND bot=?").get(owner,id);
     const thread = threads.find(t => t.id === selected?.thread) ?? threads[0];
     const root = threads.find(t => t.id === id) ?? thread;
+    const config = models.readCatalog();
     return { id, threadId:thread.id, name:root.title, title:"", description:"",
       notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:Boolean(live.turn(owner,thread.id)),
       tasks:threads.map(t => {
         const turn = live.turn(owner,t.id);
-        return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,busy:Boolean(turn),mobileTurnId:turn?.id};
+        return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,modelSelection:models.selection(owner,t.id,config),busy:Boolean(turn),mobileTurnId:turn?.id};
       }),
-      modelSelection:{instanceId:thread.provider, model:thread.provider},
+      modelSelection:{instanceId:models.instanceId,model:botDefault(owner,id,config)},
       ...threadPage(owner,thread.id,session,limit) };
   }
   function patchTask(owner,task,body) {
@@ -110,7 +120,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(query.get("limit") || query.get("messages"))) || 50));
     const get = req.method === "GET", post = req.method === "POST";
     if (get && path === "/api/events") return { events:live.events(owner,res,query.get("mobileStream") === "1" ? authorizePreview : null) };
-    if (get && path === "/api/instances") { json(200,{instances:[]}); return; }
+    if (get && path === "/api/instances") { json(200,{instances:models.instances(models.readCatalog())}); return; }
     if (get && path === "/api/search") {
       json(200,{hits:search(owner,query.get("q"),limit,roster(owner))});
       return;
@@ -155,6 +165,14 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
     }
     const threads = kind === "bots" && roster(owner).get(id);
     if (!threads) throw new Fault(404,"not_found");
+    if (action === "model" && !taskId && req.method === "PATCH") {
+      models.validate(body,models.readCatalog());
+      db.prepare("INSERT INTO mobile_bot_models VALUES (?,?,?) ON CONFLICT(owner,bot) DO UPDATE SET model=excluded.model")
+        .run(owner,id,body.model);
+      changed(owner);
+      json(200,{bot:bot(owner,id,threads,limit,session)});
+      return;
+    }
     if (action === "tasks" && taskId && ["DELETE","PATCH"].includes(req.method)) {
       const task = threads.find(t => t.id === taskId);
       if (!task) throw new Fault(404,"not_found");
@@ -163,6 +181,10 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
           throw new Fault(409,"turn_in_progress");
         db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner,taskId);
         threads.splice(threads.indexOf(task),1);
+      } else if ("modelSelection" in body) {
+        if (body.requireAvailableModel !== true || Object.keys(body).some(k => !["modelSelection","requireAvailableModel"].includes(k)))
+          throw new Fault(400,"invalid_model");
+        models.change(owner,task.id,body.modelSelection,models.readCatalog());
       } else {
         patchTask(owner,task,body);
       }
@@ -207,9 +229,13 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
         json(200,{ok:true,threadId:thread.id}); return;
       }
       if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopping","stopped"].includes(previous.state)) {
+        // A receipt acknowledges the original turn even after its model or price is retired.
+        if (body.model !== undefined && models.turn.get(owner,body.sendId)?.model !== body.model)
+          throw new Fault(409,"request_conflict");
         json(200,{ok:true,threadId:thread.id}); return;
       }
-      return { account:owner, thread:thread.id, id:body.sendId, prompt:body.text, save:true, provider:thread.provider };
+      if (previous) throw new Fault(409,"request_exists");
+      return { account:owner, thread:thread.id, id:body.sendId, prompt:body.text, save:true, provider:thread.provider, model:body.model };
     }
     throw new Fault(404, "not_found");
   }

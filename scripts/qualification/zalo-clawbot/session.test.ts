@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { clawbotQualification } from "./session.ts";
 
 describe("Zalo ClawBot qualification session", () => {
-  it("accepts a bounded test login and requires an owner and bot identity", async () => {
+  it("accepts a bounded test login with optional reported identities", async () => {
     const request = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(Response.json({ ok: true, result: { loginUrl: "https://zalo.me/s/fixture", zbsk: "fake-session" } }))
       .mockResolvedValueOnce(Response.json({ error_code: 202, result: {} }))

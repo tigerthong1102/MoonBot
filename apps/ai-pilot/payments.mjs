@@ -184,10 +184,10 @@ export function payments(ledger, settings, http = fetch) {
         throw new Fault(409, "unexpected_dispute");
       const final = ["won", "lost", "warning_closed"].includes(dispute.status);
       const held = ["won", "warning_closed"].includes(dispute.status) ? 0 : dispute.amount;
-      ledger.tx(() => {
+      const deferredError = ledger.tx(() => {
         const previous = ledger.db.prepare("SELECT * FROM disputes WHERE id=?").get(dispute.id);
         if (previous && previous.payment !== payment) throw new Fault(409, "unexpected_dispute");
-        // Only a final loss has a positive hold. A late win must never be undone by an older response.
+        // A final positive hold (loss or unverified win) can only be released by a verified win.
         if (previous?.final && (!previous.held || dispute.status !== "won")) return;
         if (dispute.status === "won") {
           if ((previous && previous.held !== dispute.amount) || !Number.isSafeInteger(charge.amount) ||
@@ -195,13 +195,17 @@ export function payments(ledger, settings, http = fetch) {
             throw new Fault(409, "unexpected_dispute");
           const grant = ledger.db.prepare(`SELECT g.owner,o.owner AS buyer,o.amount,o.currency
             FROM grants g LEFT JOIN orders o ON o.id=g.orderId WHERE g.payment=?`).get(payment);
-          if (grant && (grant.owner !== grant.buyer || grant.amount !== charge.amount || grant.currency !== charge.currency))
-            throw new Fault(409, "unexpected_dispute");
+          if (!grant || grant.owner !== grant.buyer || grant.amount !== charge.amount || grant.currency !== charge.currency) {
+            ledger.db.prepare("INSERT INTO disputes(id,payment,held,final) VALUES (?,?,?,1) ON CONFLICT(id) DO UPDATE SET final=1")
+              .run(dispute.id, payment, dispute.amount);
+            return grant ? new Fault(409, "unexpected_dispute") : new Fault(503, "awaiting_dispute_grant");
+          }
         }
         ledger.db.prepare(`INSERT INTO disputes(id,payment,held,final) VALUES (?,?,?,?)
           ON CONFLICT(id) DO UPDATE SET held=excluded.held,final=excluded.final`)
           .run(dispute.id, payment, held, Number(final));
       });
+      if (deferredError) throw deferredError;
     }
   }
   async function cancel(owner) {

@@ -303,22 +303,33 @@ it("keeps the loss when the provider returns inconsistent dispute, payment or am
   }
 });
 
-it("records the final dispute before checkout delivery and never grants twice", async () => {
+it.each([[true, true], [false, true], [false, false]])("holds a win until checkout matches and Stripe retries (prior loss %s, early %s)", async (priorLoss, early) => {
   const o = await order("topup");
   const charge = { id: "ch_early", payment_intent: "pi_early", amount: 300, currency: "usd", livemode: false };
   const dispute = { id: "dp_early", charge: charge.id, amount: 150, currency: "usd", status: "lost", livemode: false };
   remote.set("/v1/charges/" + charge.id, charge);
   remote.set("/v1/disputes/" + dispute.id, dispute);
-  expect((await notify("charge.dispute.closed", dispute)).status).toBe(200);
+  if (priorLoss) expect((await notify("charge.dispute.closed", dispute)).status).toBe(200);
   dispute.status = "won";
-  expect((await notify("charge.dispute.updated", dispute)).status).toBe(200);
+  charge.amount = 301;
+  const retry = () => notify("charge.dispute.updated", dispute, "same_win");
+  if (early) expect((await retry()).status).toBe(503);
   expect((await summary()).purchased).toBe(0);
   Object.assign(o.session, {
     mode: "payment", payment_status: "paid", payment_intent: charge.payment_intent,
-    created: stamp(), amount_total: charge.amount, currency: charge.currency,
+    created: stamp(), amount_total: 300, currency: charge.currency,
   });
   for (let attempt = 0; attempt < 2; attempt++)
     expect((await notify("checkout.session.completed", o.session)).status).toBe(200);
+  if (early) expect((await summary()).purchased).toBe(500000);
+  expect((await retry()).status).toBe(409);
+  charge.amount = 300;
+  charge.currency = dispute.currency = "eur";
+  expect((await retry()).status).toBe(409);
+  expect((await summary()).purchased).toBe(500000);
+  charge.currency = dispute.currency = "usd";
+  expect((await retry()).status).toBe(200);
+  expect((await retry()).status).toBe(200);
   expect((await summary()).purchased).toBe(1000000);
 });
 

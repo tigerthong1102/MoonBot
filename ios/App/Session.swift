@@ -549,6 +549,17 @@ final class Session: ObservableObject {
         }
     }
 
+    func mobileToday(connectionID: String, since: Int64) async throws -> (CompanionClient.TodayActivity, CompanionClient.ReminderList) {
+        guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
+        let generation = runtimeGeneration
+        async let today = client.mobileToday(since: since)
+        async let schedules = client.mobileReminders()
+        let result = try await (today, schedules)
+        try requireCurrent(client, generation: generation)
+        try Task.checkCancellation()
+        return result
+    }
+
     func prepareMobileHistoryErasure(language: String) async -> (() async -> Void)? {
         guard isMobileAccount, let client else { return nil }
         let generation = runtimeGeneration

@@ -671,6 +671,28 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: MobileLogin.self)
     }
 
+    public struct TodayActivity: Decodable, Sendable {
+        public struct Reply: Decodable, Sendable { public let id, title: String; public let at: Int64 }
+        public struct Receipt: Decodable, Sendable { public let id, title: String; public let scheduledFor, recordedAt: Int64 }
+        public let lines: [Reply]
+        public let moreLines: Int
+        public let reminders: [Receipt]
+    }
+
+    public struct ReminderList: Decodable, Sendable {
+        public struct Schedule: Decodable, Sendable { public let id, title, time, timeZone: String; public let nextAt: Int64 }
+        public let revision: Int
+        public let reminders: [Schedule]
+    }
+
+    public func mobileToday(since: Int64) async throws -> TodayActivity {
+        try await send(makeRequest("GET", "/api/today", query: [URLQueryItem(name: "since", value: String(since))]), as: TodayActivity.self)
+    }
+
+    public func mobileReminders() async throws -> ReminderList {
+        try await send(makeRequest("GET", "/api/reminders"), as: ReminderList.self)
+    }
+
     public struct MobileHistoryScope: Decodable, Sendable {
         public let account: String
         public let historyGeneration: Int

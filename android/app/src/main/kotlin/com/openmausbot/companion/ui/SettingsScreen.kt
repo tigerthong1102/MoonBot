@@ -235,7 +235,12 @@ fun SettingsScreen(
                 Footnote(activityDetail.caption)
                 MobileChatButton()
                 if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
-                    key(connection?.id) { EraseMobileHistoryButton(session) }
+                    connection?.id?.let { id ->
+                        key(id) {
+                            NativeTodayButton(session, id)
+                            EraseMobileHistoryButton(session)
+                        }
+                    }
                 }
             }
 
@@ -494,7 +499,7 @@ private fun AddressRow(
 }
 
 @Composable
-private fun SettingsButton(
+internal fun SettingsButton(
     text: String,
     enabled: Boolean = true,
     destructive: Boolean = false,

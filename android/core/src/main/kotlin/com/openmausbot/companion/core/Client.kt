@@ -775,6 +775,15 @@ class CompanionClient(
         sendUnit(makeRequest("POST", "/api/groups/${segment(roomId)}/read", body = jsonBody("threadId" to threadId)))
     }
 
+    @Serializable data class TodayReply(val id: String, val title: String, val at: Long)
+    @Serializable data class TodayReceipt(val id: String, val title: String, val scheduledFor: Long, val recordedAt: Long)
+    @Serializable data class TodayActivity(val lines: List<TodayReply>, val moreLines: Int, val reminders: List<TodayReceipt>)
+    @Serializable data class ReminderSchedule(val id: String, val title: String, val time: String, val timeZone: String, val nextAt: Long)
+    @Serializable data class ReminderList(val revision: Long, val reminders: List<ReminderSchedule>)
+
+    suspend fun mobileToday(since: Long): TodayActivity = send(makeRequest("GET", "/api/today", query = listOf("since" to since.toString())))
+    suspend fun mobileReminders(): ReminderList = send(makeRequest("GET", "/api/reminders"))
+
     @Serializable
     data class MobileHistoryScope(val account: String, val historyGeneration: Long)
 

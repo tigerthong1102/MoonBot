@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync, realpathSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,6 +41,13 @@ function endpoint() {
 const host = endpoint();
 const dir = mkdtempSync(join(tmpdir(), "xlsx-worker-fixture-"));
 const bundle = join(dir, "worker.mjs");
+// After resolving the local socket, never consult the operator's registry
+// auth, proxy settings or custom headers when creating/attaching containers.
+const cliEnv = {PATH:process.env.PATH, HOME:homedir(), DOCKER_CONFIG:join(dir, "docker-config")};
+const allowedContainerEnv = new Set([
+  "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+  "NODE_VERSION=24.22.2", "YARN_VERSION=1.22.22",
+]);
 const office = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const rels = "http://schemas.openxmlformats.org/package/2006/relationships";
 const ss = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -60,7 +67,7 @@ const profile = ["--pull=never", "--network=none", "--read-only", "--user=65534:
   "--security-opt=no-new-privileges", "--memory=192m", "--memory-swap=192m", "--cpus=0.5",
   "--pids-limit=32", "--ulimit=core=0:0", "--log-driver=none", "--mount", `type=bind,source=${bundle},target=/worker.mjs,readonly`];
 
-function docker(args, options) { return cli(["--host",host,...args], options); }
+function docker(args, options) { return cli(["--host",host,...args], {env:cliEnv, ...options}); }
 function inspect(id) {
   const [container] = JSON.parse(output(docker(["container","inspect",id]), "Could not inspect fixture container"));
   return container;
@@ -88,6 +95,10 @@ function checkProfile(c) {
   assert.equal(h.LogConfig.Type,"none");
   assert.deepEqual([h.Memory,h.MemorySwap,h.NanoCpus,h.PidsLimit],[201326592,201326592,500000000,32]);
   assert.ok(h.Ulimits.some(x => x.Name === "core" && x.Hard === 0 && x.Soft === 0));
+  // Do not stringify or diff unexpected variables: their values may be secrets.
+  const actual = c.Config.Env;
+  assert.ok(Array.isArray(actual) && actual.length === allowedContainerEnv.size &&
+    [...allowedContainerEnv].every(variable => actual.includes(variable)), "Unexpected container environment");
   assert.equal(c.Config.User,"65534:65534");
   assert.deepEqual(c.Config.Entrypoint,["/usr/local/bin/node"]);
   assert.equal(c.Config.Image,image);
@@ -127,7 +138,7 @@ async function container(command, execute) {
   }
 }
 async function expireActiveParser(id) {
-  const child = spawn("docker",["--host",host,"start","-ai",id],{env,stdio:["pipe","pipe","ignore"]});
+  const child = spawn("docker",["--host",host,"start","-ai",id],{env:cliEnv,stdio:["pipe","pipe","ignore"]});
   const exited = new Promise(resolve => { child.once("error",resolve); child.once("close",resolve); });
   try {
     const ready = new Promise((resolve,reject) => {
@@ -156,6 +167,7 @@ async function expireActiveParser(id) {
 }
 
 try {
+  mkdirSync(cliEnv.DOCKER_CONFIG,{mode:0o700});
   const entry = fileURLToPath(new URL("../../server/reconciliation-document.worker.ts", import.meta.url));
   const built = await build({entryPoints:[entry], platform:"node", target:"node24", format:"esm", bundle:true, write:false});
   writeFileSync(bundle, built.outputFiles[0].contents, {mode:0o644});

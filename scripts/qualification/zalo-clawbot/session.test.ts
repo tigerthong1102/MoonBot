@@ -66,4 +66,17 @@ describe("Zalo ClawBot qualification session", () => {
     await expect(client.begin(new AbortController().signal)).rejects.toThrow("unavailable");
     await expect(client.begin(controller.signal)).rejects.toThrow("cancelled");
   });
+
+  it("rejects oversized provider data without returning its contents", async () => {
+    const body = (size: number) => {
+      const base = JSON.stringify({ loginUrl: "https://zalo.me/s/fixture", zbsk: "fake-session", padding: "" });
+      return JSON.stringify({ loginUrl: "https://zalo.me/s/fixture", zbsk: "fake-session", padding: "x".repeat(size - base.length) });
+    };
+    const request = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(body(16_384), { status: 200 }))
+      .mockResolvedValueOnce(new Response(body(16_385), { status: 200 }));
+    const client = clawbotQualification(request);
+    expect((await client.begin(new AbortController().signal)).session).toBe("fake-session");
+    await expect(client.begin(new AbortController().signal)).rejects.toThrow(/^unavailable$/);
+  });
 });

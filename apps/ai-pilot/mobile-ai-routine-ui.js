@@ -14,7 +14,7 @@ export function installAiRoutines({el,t,api,action,owner,locale,status}) {
     if (!visible() || owner()!==account || generation!==version) return;
     for (const schedule of schedules) {
       const li=document.createElement("li");
-      li.textContent=[schedule.prompt,schedule.time,schedule.timeZone,schedule.model,t("aiRemaining")+" "+schedule.remaining].join(" · ");
+      li.textContent=[schedule.prompt,schedule.time,schedule.timeZone,schedule.model,t("aiRemaining")+" "+schedule.remaining,t("aiExpiry")+" "+new Date(schedule.expires).toLocaleString(locale,{timeZone:schedule.timeZone})].join(" · ");
       const busy=runs.some(run=>run.routine===schedule.id && ["planned","reserved"].includes(run.status));
       if (schedule.active && (schedule.remaining>0 || busy) && schedule.expires>Date.now()) {
         const stop=document.createElement("button");
@@ -58,7 +58,7 @@ export function installAiRoutines({el,t,api,action,owner,locale,status}) {
       const quote=await call("quote",input);
       if (version!==generation || account!==owner() || !visible()) return;
       const message=[t("aiConsent"),input.prompt,input.time+" "+zone,quote.model,t("aiRuns")+" "+input.runs,
-        t("aiPerRun")+" "+money(quote.perRunMicros),t("aiTotal")+" "+money(quote.totalMicros)].join("\n");
+        t("aiPerRun")+" "+money(quote.perRunMicros),t("aiTotal")+" "+money(quote.totalMicros),t("aiFirst")+" "+new Date(quote.nextAt).toLocaleString(locale,{timeZone:zone}),t("aiExpiry")+" "+new Date(quote.expires).toLocaleString(locale,{timeZone:zone})].join("\n");
       if (!window.confirm(message) || !current()) return;
       localStorage.setItem(key,id);
       await call("enable",{...input,...quote,id,consent:"schedule-managed-ai"});

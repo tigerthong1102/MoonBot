@@ -1,4 +1,6 @@
 {
+  "mobileChat.aiFirst": "Primeira execução agendada",
+  "mobileChat.aiExpiry": "A autorização expira em",
   "mobileChat.aiPriorConfirmed": "Uma solicitação anterior já salvou esta agenda",
   "mobileChat.aiRemaining": "Execuções restantes",
   "mobileChat.aiState_planned": "Agendada",

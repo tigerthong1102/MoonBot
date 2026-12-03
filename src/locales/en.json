@@ -1,4 +1,6 @@
 {
+  "mobileChat.aiFirst": "First scheduled run",
+  "mobileChat.aiExpiry": "Authorization expires",
   "mobileChat.aiPriorConfirmed": "An earlier request already saved this schedule",
   "mobileChat.aiRemaining": "Runs remaining",
   "mobileChat.aiState_planned": "Scheduled",

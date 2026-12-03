@@ -1,4 +1,6 @@
 {
+  "mobileChat.aiFirst": "Lượt chạy đầu tiên",
+  "mobileChat.aiExpiry": "Quyền chi hết hạn",
   "mobileChat.aiPriorConfirmed": "Yêu cầu trước đã lưu lịch này",
   "mobileChat.aiRemaining": "Số lượt còn lại",
   "mobileChat.aiState_planned": "Đã lên lịch",

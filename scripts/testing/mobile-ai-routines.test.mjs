@@ -122,3 +122,13 @@ it("recovers an existing intent and refuses a second active grant after repricin
   expect((await f.call("/ai-routines/enable",alice,{...body,id:randomUUID(),...quote,consent:"schedule-managed-ai"})).status).toBe(409);
   expect(worker.listing("alice").schedules).toHaveLength(1);
 });
+it("binds the exact 31-day expiry to an owner quote and rejects forged or stale approval",async()=>{
+ const quote=await (await f.call("/ai-routines/quote",alice,body)).json();
+ expect(quote.expires-Date.now()).toBeLessThanOrEqual(31*86400000);
+ const grant={...body,...quote,consent:"schedule-managed-ai"};
+ expect((await f.call("/ai-routines/enable",alice,{...grant,expires:quote.expires+86400000})).status).toBe(409);
+ expect((await f.call("/ai-routines/enable",alice,{...grant,prompt:"different"})).status).toBe(409);
+ expect((await f.call("/ai-routines/enable",alice,{...grant,nextAt:quote.nextAt+60000})).status).toBe(409);
+ peer.db.exec("UPDATE ai_schedule_quotes SET validUntil=0");
+ expect((await f.call("/ai-routines/enable",alice,grant)).status).toBe(409);
+});

@@ -31,7 +31,7 @@ final class MobileFixtureUITests: XCTestCase {
         shown(consent)
         if consent.value as? String != "1" {
             // SwiftUI exposes the entire Form row as a switch. Its trailing thumb accepts the tap.
-            consent.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+            tap(consent.descendants(matching: .switch).firstMatch)
         }
         XCTAssertEqual(consent.value as? String, "1", "Account history consent must be visibly enabled")
         let code = app.textFields["Mã xác minh qua email"]

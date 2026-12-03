@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Fault } from "./ledger.mjs";
 
 export function choiceRequestId(choice) {
-  // The sealed prompt has fresh randomness on every offer, including repeats of the same send ID and text.
+  // A stale answer must never authorize a replacement offer. This relies on sealing the prompt afresh for every offer.
   const scope = JSON.stringify([choice.session,choice.owner,choice.thread,choice.id,choice.devices,choice.title,choice.expires]);
   return "offer-" + createHash("sha256").update(scope).update(choice.prompt).digest("hex");
 }

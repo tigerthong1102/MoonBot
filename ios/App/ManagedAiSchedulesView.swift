@@ -71,7 +71,7 @@ struct ManagedAiSchedulesView: View {
                                 LabeledContent(scheduleStatus(run.status),value:scheduleDate(run.due,row.timeZone))
                                 if run.status == "completed", let output=run.output { Text(verbatim:output) }
                             }
-                            if row.active == 1 && Double(row.expires) > Date().timeIntervalSince1970*1000 &&
+                            if row.active == 1 &&
                                 (row.remaining>0 || history.contains { ["planned","reserved"].contains($0.status) }) {
                                 Button("Stop future runs",role:.destructive) {
                                     perform { ticket in
@@ -99,7 +99,7 @@ struct ManagedAiSchedulesView: View {
         .sheet(item:$review) { item in
             NavigationStack {
                 Form {
-                    Text("Allow daily AI charges from your wallet while offline?")
+                    Text("Allow StartupBot to send this instruction to the external AI provider and charge your wallet on schedule, even while your phone is offline? You can stop future runs here.")
                     Text(verbatim:item.input.prompt)
                     Text(verbatim:"\(item.input.time) · \(item.input.timeZone) · \(item.quote.model)")
                     LabeledContent("Maximum runs",value:String(item.input.runs))

@@ -312,6 +312,7 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Instruction for the AI").performTextInput("fixture prompt")
         compose.onNodeWithText("Review schedule and cost").performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("external AI provider",substring=true).assertExists()
         compose.onNodeWithText("Maximum total: USD 0.0125").assertExists()
         compose.onNodeWithText("Authorization expires:",substring=true).assertExists()
         compose.onNodeWithText("Cancel").performClick()
@@ -325,6 +326,34 @@ class AndroidThreadNavigationTest {
         assertEquals("schedule-managed-ai",saved.getString("consent"))
         assertEquals("grant-quote",saved.getString("quoteId"))
         assertEquals(90000,saved.getInt("expires"))
+    }
+
+    @Test
+    fun `server active grant remains revocable despite device time past expiry`() {
+        answerAction = { json("""{"schedules":[{"id":"r","prompt":"daily","time":"09:00","timeZone":"UTC","model":"fixture","remaining":1,"active":1,"version":2,"expires":1,"cap":100}],"runs":[]}""") }
+        mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Stop future runs").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Stop future runs").performClick()
+        compose.waitUntil(10000) { requests.any {it.path=="/api/ai-routines/revoke"} }
+    }
+
+    @Test
+    fun `replacing the client under the same id closes the old instruction editor`() {
+        answerAction = { json("""{"schedules":[],"runs":[]}""") }
+        val replacing=CompletableDeferred<Unit>()
+        val resume=CompletableDeferred<Unit>()
+        mount(mobile=true,beforeConnectionSave={replacing.complete(Unit);resume.await()}) {
+            ManagedAiScheduleButton(scene.session,"thread-fixture")
+        }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Instruction for the AI").performTextInput("alice private instruction")
+        compose.runOnIdle {assertTrue(scene.session.updateAddress(server.url("/").toString()))}
+        compose.waitUntil(10000) {replacing.isCompleted}
+        compose.runOnIdle {resume.complete(Unit)}
+        compose.waitUntil(10000) { compose.onAllNodesWithText("alice private instruction").fetchSemanticsNodes().isEmpty() }
+        assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
     }
 
     @Test

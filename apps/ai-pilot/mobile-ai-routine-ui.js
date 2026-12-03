@@ -16,7 +16,7 @@ export function installAiRoutines({el,t,api,action,owner,locale,status}) {
       const li=document.createElement("li");
       li.textContent=[schedule.prompt,schedule.time,schedule.timeZone,schedule.model,t("aiRemaining")+" "+schedule.remaining,t("aiExpiry")+" "+new Date(schedule.expires).toLocaleString(locale,{timeZone:schedule.timeZone})].join(" · ");
       const busy=runs.some(run=>run.routine===schedule.id && ["planned","reserved"].includes(run.status));
-      if (schedule.active && (schedule.remaining>0 || busy) && schedule.expires>Date.now()) {
+      if (schedule.active && (schedule.remaining>0 || busy)) {
         const stop=document.createElement("button");
         stop.type="button";stop.className="ui-button";stop.textContent=t("stop");
         stop.onclick=()=>action(async()=>{

@@ -32,10 +32,11 @@ private data class Review(val account: String, val id: String, val key: String, 
 
 @Composable
 internal fun ManagedAiScheduleButton(session: Session, connectionId: String) {
-    var open by remember(connectionId) { mutableStateOf(false) }
-    LifecycleResumeEffect(connectionId) { onPauseOrDispose { open = false } }
+    val epoch by session.clientEpoch.collectAsState()
+    var open by remember(connectionId,epoch) { mutableStateOf(false) }
+    LifecycleResumeEffect(connectionId,epoch) { onPauseOrDispose { open = false } }
     SettingsButton(stringResource(R.string.ai_schedule_title)) { open = true }
-    if (open) key(connectionId) { ManagedAiSheet(session, connectionId) { open = false } }
+    if (open) key(connectionId,epoch) { ManagedAiSheet(session, connectionId) { open = false } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,7 +61,7 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
                 user to it.aiSchedules(user)
             }
             if (loaded==null || account!=null && loaded.first!=account) {
-                list=null; account=null;review=null;feedback=R.string.ai_schedule_error
+                list=null; account=null;review=null;prompt="";time="09:00";runs="1";feedback=R.string.ai_schedule_error
             } else {account=loaded.first;list=loaded.second}
             delay(15000)
         }
@@ -86,7 +87,7 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
                         Text(date(run.due,row.timeZone)+" · "+stringResource(aiRunLabel(run.status)))
                         if (run.status=="completed") run.output?.let { Text(it) }
                     }
-                    if (row.active==1 && row.expires>System.currentTimeMillis() &&
+                    if (row.active==1 &&
                         (row.remaining>0 || history.any { it.status in listOf("planned","reserved") })) {
                         TextButton(enabled=!busy,onClick={perform {
                             feedback=if(session.mobileAccountRequest(connectionId){it.revokeAiSchedule(user,row)}==null) R.string.ai_schedule_error else 0

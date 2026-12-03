@@ -646,6 +646,7 @@ describe("message-db", () => {
     expect(cold?.[1]?.png).toBeUndefined();
     screens.messagesFor("bounded-screen");
     expect(screens.boundedActivePath("bounded-screen", 3, 1_024)?.map(item => item.id)).toEqual(["before", "screen", "after"]);
+    expect(screens.boundedActivePath("bounded-screen", 3, 1_024)?.[1]?.png).toBeUndefined();
     insertMessage("bounded-cycle", msg("cycle", "circular", { parentId: "cycle" }));
     setActiveLeaf("bounded-cycle", "cycle");
     expect(new Store(selection).boundedActivePath("bounded-cycle", 2, 1_024)).toBeNull();

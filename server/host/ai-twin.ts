@@ -141,8 +141,12 @@ export function createAiTwinHost(deps: {
 
   function storeFor(auth: RequestAuth) {
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
-      const index = sourceIndex(auth, [...new Set(sources.map(source => source.thread))], true);
-      return new Set(sources.filter(source => index(source.thread, source.message)?.digest === source.digest).map(source => source.digest));
+      const valid = new Set<string>();
+      for (const thread of new Set(sources.map(source => source.thread))) {
+        const index = sourceIndex(auth, [thread], true);
+        for (const source of sources) if (source.thread === thread && index(thread, source.message)?.digest === source.digest) valid.add(source.digest);
+      }
+      return valid;
     }, refreshWatched);
   }
 

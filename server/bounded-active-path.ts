@@ -28,16 +28,18 @@ export function boundedActivePath(state: { messages: Message[]; activeLeafId: st
   const hasMore = state.hasMore || state.messages.length > limit;
   if (requireComplete && hasMore) return null;
   const tail = state.messages.slice(-limit);
+  const bounded: Message[] = [];
   let screenBytes = 0;
   for (const message of tail) {
-    if (withinRowBytes(message, maxRowBytes)) continue;
+    if (withinRowBytes(message, maxRowBytes)) { bounded.push(message); continue; }
     if (message.kind !== "screen" || message.role !== "bot" || !withinRowBytes(message, MAX_BOUNDED_SCREEN_BYTES)) return null;
     const { png: _png, ...metadata } = message;
     if (!withinRowBytes(metadata, maxRowBytes)) return null;
     screenBytes += Buffer.byteLength(JSON.stringify(message));
     if (screenBytes > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return null;
+    bounded.push(metadata as Message);
   }
-  const messages = hasMore ? tail : tail.map((message, index) => message.parentId === undefined ? { ...message, parentId: index ? tail[index - 1]!.id : null } : message);
+  const messages = hasMore ? bounded : bounded.map((message, index) => message.parentId === undefined ? { ...message, parentId: index ? bounded[index - 1]!.id : null } : message);
   const leaf = state.activeLeafId ?? messages.at(-1)?.id;
   if (!leaf) return messages.length || hasMore ? null : [];
   const byId = new Map(messages.map(message => [message.id, message]));

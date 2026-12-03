@@ -15,9 +15,10 @@ type LessonForm = {
   allowProvider: boolean;
   example?: Pick<AiTwinLearningExample, "thread" | "message" | "digest">;
   requiresReview?: boolean;
+  sourceThread?: string;
 };
 
-export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning, example, unavailable = [], onSourceUnavailable, onPendingChange }: {
+export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning, example, unavailable = [], onSourceUnavailable, onPendingChange, allowedSources }: {
   twin: AiTwinProfile;
   lessons: readonly AiTwinLesson[];
   unavailable?: readonly string[];
@@ -26,6 +27,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
   refreshLearning?: () => void;
   onSourceUnavailable?: () => void;
   onPendingChange?: (pending: boolean) => void;
+  allowedSources?: readonly string[];
   example?: AiTwinLearningExample | null;
 }) {
   const panelId = useId();
@@ -61,8 +63,13 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
       answer: example.text,
       allowProvider: false,
       example: { thread: example.thread, message: example.message, digest: example.digest },
+      sourceThread: example.thread,
     });
   }, [example, pending]);
+
+  useEffect(() => {
+    if (form?.requiresReview && form.sourceThread && (twin.paused || (allowedSources && !allowedSources.includes(form.sourceThread)))) { setForm(null); setError(null); }
+  }, [form?.requiresReview, form?.sourceThread, twin.paused, allowedSources]);
 
   const reviewingExample = Boolean(form?.example);
   useEffect(() => { if (reviewingExample) questionInput.current?.focus(); }, [reviewingExample]);
@@ -108,7 +115,10 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (form?.question.trim() && form.answer.trim() && !form.requiresReview) void write("POST", { ...form, saveAsLesson: true });
+    if (form?.question.trim() && form.answer.trim() && !form.requiresReview) {
+      const { sourceThread: _sourceThread, requiresReview: _requiresReview, ...payload } = form;
+      void write("POST", { ...payload, saveAsLesson: true });
+    }
   }
 
   const selectedLessons = lessons.filter((lesson) => selected.includes(lesson.id));

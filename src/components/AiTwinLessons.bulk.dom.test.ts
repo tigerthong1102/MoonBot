@@ -93,4 +93,6 @@ it("keeps edited text after a conflict and requires renewed review", async () =>
   expect(host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
   expect(props.refreshLearning).toHaveBeenCalledOnce();
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: null, allowedSources: [] })));
+  expect(host.querySelector("textarea")).toBeNull();
 });

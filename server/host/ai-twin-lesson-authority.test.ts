@@ -175,6 +175,21 @@ it("bounds total retained history across selected sources", async () => {
   } finally { scan.mockRestore(); }
 });
 
+it("validates saved lesson origins independently of the review snapshot budget", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  const other = f.store.createBot({ name: "Other" }).threadId;
+  const question = f.store.appendMessage(other, { role: "user", kind: "text", text: "When is delivery expected?" });
+  const answer = f.store.appendMessage(other, { role: "user", kind: "text", text: "Every Wednesday afternoon.", replyToId: question.id });
+  f.disk.setLearning({ ...f.version(), thread: other, enabled: true });
+  const candidate = (await f.call("/learning")).data.examples.find(entry => entry.message === answer.id)!;
+  expect((await f.call("/lessons", { ...f.version(), saveAsLesson: true, question: "When is delivery expected?", answer: "Every Wednesday afternoon.", example: { thread: other, message: answer.id, digest: candidate.digest } })).status).toBe(200);
+  const filler = Array.from({ length: 1_000 }, (_, index) => ({ id: `padding-${index}`, at: index, role: "bot", kind: "text", text: "x".repeat(9_000), parentId: null } as const));
+  const scan = vi.spyOn(f.store, "boundedActivePath").mockImplementation(thread => [...filler, ...(thread === other ? [question, answer] : [f.q, f.a])]);
+  try { expect((await f.call()).data.lessons).toHaveLength(2); }
+  finally { scan.mockRestore(); }
+});
+
 it("does not let an acknowledgment to a bot pause unrelated lessons", async () => {
   const f = await fixture();
   const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });

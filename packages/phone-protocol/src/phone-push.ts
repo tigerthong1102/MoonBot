@@ -193,3 +193,17 @@ export interface PushRelayActivityRequest {
     waiting?: number;
   } & ActivityVisual;
 }
+
+export const REMINDER_PUSH_PATH = "/v1/installations/self/push/reminder" as const;
+export interface ReminderPushRequest {
+  v: 1;
+  token: string;
+  occurrence: string;
+  scheduledFor: number;
+  language?: "en" | "vi";
+}
+export interface ReminderPushTarget {
+  kind: "reminder";
+  destination: "today";
+  event: string;
+}

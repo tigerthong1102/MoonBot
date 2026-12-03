@@ -1,4 +1,5 @@
 {
+  "mobileChat.aiStopBusy": "Chưa thể dừng lịch khi thao tác khác đang chạy. Hãy đợi thao tác hoàn tất rồi thử lại.",
   "mobileChat.aiFirst": "Lượt chạy đầu tiên",
   "mobileChat.aiExpiry": "Quyền chi hết hạn",
   "mobileChat.aiPriorConfirmed": "Yêu cầu trước đã lưu lịch này",

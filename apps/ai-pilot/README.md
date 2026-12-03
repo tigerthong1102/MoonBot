@@ -62,6 +62,19 @@ Dùng `pnpm exec vitest run scripts/testing/mobile-standalone.test.mjs scripts/t
 
 Rollback bằng cách tắt admission, gỡ route thử khỏi proxy và điểm vào native, đợi request đang chạy, sao lưu ledger kèm WAL nhất quán bằng SQLite Backup API. Khi rollback binary, giữ schema bổ sung và đối soát các hold. Bản gateway cũ chưa hiểu global cap/suspension nên phải khóa inference tại ingress đến khi kiểm soát chi phí tương đương được phục hồi.
 
+## Danh mục engine cho chat độc lập
+
+Chuyển tiếp thêm `GET /api/mobile-providers` cho app native và `GET /mobile/providers` cho web. Cả hai yêu cầu phiên hiện tại đã xác minh với issuer. Phản hồi có `version: 1`, `account` và `engines`. Khi đổi tài khoản hoặc phiên, bỏ kết quả cũ. Nếu gateway cũ trả 404, tiếp tục luồng hiện có qua `/api/instances` hoặc `/mobile/threads`.
+
+Mỗi engine có `instanceId`, `driverKind`, nơi chạy `execution`, danh sách `capabilities`, `defaultModel`, `models` và `routes`. Hiện chỉ có `startupbot-text` chạy chat văn bản tại gateway qua OpenRouter. Tên model như `openai/gpt-4.1-mini` không chứng minh có kết nối trực tiếp tới OpenAI. Mỗi model công bố số token đầu ra tối đa và trần giá đầu vào, đầu ra tính bằng USD trên một triệu token. Không suy ra hỗ trợ công cụ, tệp, lịch tự động hay engine trên máy tính từ quyền chat văn bản.
+
+Mỗi route giữ giá trị `provider` của giao thức gửi hiện tại. `payer` cho biết nguồn chi phí và `credentialScope` cho biết phạm vi kết nối.
+
+- `managed` dùng ví tài khoản. Trạng thái `paused` khi thiếu hoặc tắt ngân sách chung, `unconfigured` khi thiếu cấu hình khóa, `configured` khi có cấu hình cục bộ.
+- `openrouter` dùng kết nối cá nhân của phiên web, chỉ xuất hiện khi bật OAuth. Trạng thái là `connectionRequired` hoặc `connected`. Đăng nhập cùng email trên điện thoại không chuyển kết nối từ trình duyệt.
+
+Danh mục chỉ mô tả cấu hình cho chat mới. Việc đọc danh mục không cấp credit, tạo khóa, đổi bên trả phí hay gọi model. Mỗi lần gửi vẫn kiểm tra ràng buộc hội thoại, quyền, ngân sách và hạn mức. Trạng thái cấu hình không xác nhận số dư hay kết nối thực tế. Giữ nguyên lựa chọn khi gặp engine hoặc route chưa hỗ trợ và yêu cầu người dùng quyết định trước khi đổi bên trả phí.
+
 ## OpenRouter của người dùng
 
 Đặt `STARTUPBOT_MOBILE_OPENROUTER_OAUTH=1` trong môi trường thử để hiện mục Nhà cung cấp AI. Mỗi phiên cần người dùng tự chọn kết nối. Gateway dùng callback cố định `/mobile/callback`, state một lần, S256, xác minh phiên và kiểm tra hạn mức còn dương qua API thông tin khóa. Cấu hình reverse proxy phải bỏ toàn bộ query string khỏi access log của callback. Trang callback bỏ mã khỏi URL trước khi xử lý. Không bật trên origin chứa script hoặc analytics bên thứ ba.
@@ -111,3 +124,17 @@ Mỗi 15 giây, gateway kiểm tra lịch đến hạn và ghi một biên nhậ
 Web tải biên nhận và các phản hồi AI đã hoàn tất khi mở mục **Hôm nay và lời nhắc**, sau đó cập nhật mỗi 15 giây khi mục này đang hiển thị. Ngày được xác định theo lúc phản hồi hoàn tất. Các lượt cũ thiếu thời điểm hoàn tất và biên nhận bàn giao cho máy tính không xuất hiện trong danh sách hoàn tất. API native `GET /api/today?since=<epoch_ms>` dùng cấu trúc TodayReport hiện có và bổ sung mảng `reminders`; số routine đã chạy và ước lượng thời gian tiết kiệm chỉ tính khi có bằng chứng. Lời nhắc không khởi chạy Routine AI, không sử dụng ví và không gửi push khi ứng dụng đóng.
 
 Trên iOS và Android standalone, mở **Cài đặt → Hôm nay và lời nhắc** để xem phản hồi đã hoàn tất trong ngày địa phương, các lời nhắc đã ghi nhận và lần hẹn tiếp theo. Ứng dụng đọc lại mỗi 15 giây khi màn hình đang mở. Khi tạo hoặc xóa, ứng dụng gửi tài khoản và phiên bản danh sách vừa xem qua `POST /api/reminders/create` hoặc `POST /api/reminders/remove`. Sau xung đột, người dùng xem danh sách mới rồi xác nhận lại.
+
+
+### Hợp đồng thử nghiệm OpenAI trực tiếp
+
+`mobile-openai-direct.mjs` chỉ xử lý dữ liệu trong bộ nhớ. Không có route, kết nối tài khoản, khóa API, thao tác mạng, mục chọn model hay thay đổi sổ tiền. Không có biến môi trường bật gửi. Chỉ cấu hình nội bộ có `enabled: true` mới tạo được hợp đồng. Đây là chat văn bản qua [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), không chạy Codex hay dùng đăng nhập ChatGPT.
+
+- Máy chủ chọn một model cụ thể và giới hạn đầu ra. Tên model trả về phải khớp chính xác. Không tự đổi bí danh, engine, khóa hoặc bên thanh toán. Phạm vi thử nghiệm chỉ có khóa cá nhân.
+- `openAITextFingerprint` ràng buộc nội dung, tài khoản, bằng chứng phiên, hash khóa, hội thoại, mã lượt, model và hash chính sách. Các giá trị này phải do máy chủ xác định. Fingerprint không phải bằng chứng đăng nhập, quyền chi hay cơ chế chống gửi trùng.
+- `openAITextContract` kiểm tra lại fingerprint đã cấp trước khi tạo nội dung yêu cầu. Mỗi lượt cần một bộ đọc riêng. Đưa từng trường dữ liệu SSE đã tách khung vào `accept`. Chỉ coi kết quả hoàn tất khi có lý do kết thúc, thống kê token và `[DONE]`. Khi lỗi, hủy hoặc mất luồng, bỏ bộ đọc. Không gửi lại tự động. [OpenAI có thể không gửi thống kê cuối khi luồng gián đoạn](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create#stream_options).
+- Kết quả luôn để phí chưa xác minh. Token cache và suy luận là phần trong tổng tương ứng. Thiếu phân loại được ghi là chưa biết. Chỉ nhận số token viết dạng số nguyên JSON không âm trong miền an toàn, không có dấu thập phân hay số mũ. Từ chối thống kê âm thanh hoặc dự đoán khác 0 và cấu trúc phân loại chưa hỗ trợ. Không áp dụng phí hay tra generation của OpenRouter cho OpenAI.
+
+Trước khi nối vào app, cần lưu ràng buộc lượt và dự phòng nguyên tử trong sổ chung, kiểm lại phiên và khóa ngay khi cho phép gửi, chặn trùng giữa các nguồn tiền, hỗ trợ Stop và phục hồi sau khi tiến trình dừng. Cần xác minh chính sách giá theo model, loại token và mức dịch vụ, cùng cách đối soát khoản chưa rõ. Lớp vận chuyển phải cố định đích, chặn chuyển hướng, giới hạn thời gian và kích thước từ trước khi tách khung, bảo vệ khóa và không ghi nội dung yêu cầu vào log. `store:false` không phải cam kết về mọi hoạt động lưu giữ dữ liệu của nhà cung cấp.
+
+Kiểm thử bằng `pnpm exec vitest run scripts/testing/mobile-openai-direct.test.mjs`. Fixture chỉ dùng sự kiện tổng hợp.

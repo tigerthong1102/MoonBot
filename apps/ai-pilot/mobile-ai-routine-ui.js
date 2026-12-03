@@ -1,9 +1,10 @@
-export function installAiRoutines({el,t,api,action,owner,locale,status}) {
+export function installAiRoutines({el,t,api,action,isBusy,owner,locale,status}) {
   const panel=el("aiRoutinePanel"), form=el("aiRoutineForm"), list=el("aiRoutineList");
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const money=micros=>new Intl.NumberFormat(locale,{style:"currency",currency:"USD",maximumFractionDigits:6}).format(micros/1e6);
   const call=async(op,body)=>(await api("ai-routines/"+op,body)).json();
   let generation=0;
+  const pendingStops=new Set();
   const visible=()=>panel.open && el("tools").open && !document.hidden;
   function clear() { generation++; list.replaceChildren(); form.reset();panel.open=false; }
   async function refresh() {
@@ -18,11 +19,24 @@ export function installAiRoutines({el,t,api,action,owner,locale,status}) {
       const busy=runs.some(run=>run.routine===schedule.id && ["planned","reserved"].includes(run.status));
       if (schedule.active && (schedule.remaining>0 || busy)) {
         const stop=document.createElement("button");
+        const key=JSON.stringify([account,schedule.id]);
         stop.type="button";stop.className="ui-button";stop.textContent=t("stop");
-        stop.onclick=()=>action(async()=>{
-          if (!visible() || generation!==version || account!==owner()) return;
-          await call("revoke",{id:schedule.id,version:schedule.version});await refresh();
-        });
+        stop.dataset.scheduleId=schedule.id;
+        stop.disabled=pendingStops.has(key);
+        stop.onclick=()=>{
+          if (!visible() || generation!==version || account!==owner() || pendingStops.has(key)) return;
+          if (isBusy()) { status(t("aiStopBusy")); return; }
+          pendingStops.add(key);stop.disabled=true;
+          return action(async()=>{
+            if (!visible() || generation!==version || account!==owner()) return;
+            await call("revoke",{id:schedule.id,version:schedule.version});await refresh();
+          }).finally(()=>{
+            pendingStops.delete(key);
+            if (owner()===account) for (const button of list.querySelectorAll("button[data-schedule-id]")) {
+              if (button.dataset.scheduleId===schedule.id) button.disabled=false;
+            }
+          });
+        };
         li.append(" ",stop);
       } else li.append(" · ",t("aiScheduleEnded"));
       for (const run of runs.filter(run=>run.routine===schedule.id)) {

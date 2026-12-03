@@ -7,7 +7,7 @@ import { routedWorkMarker } from "./delta-context.ts";
 import { twinLessonKey } from "./ai-twin-lessons.ts";
 import type { Message } from "./store.ts";
 
-export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true; evidenceHash?: string; incompleteEvidence?: true };
+export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true; evidenceHash?: string; incompleteEvidence?: true; multipleQuestions?: true };
 
 const answerHash = (answer: string) => {
   let normalized = answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim();
@@ -26,6 +26,10 @@ const hasQuestionLabel = (text: string) => /^(?:Q|Question|Hỏi|Câu hỏi)[^\S
 const hasAnswerLabel = (text: string) => /^(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
 const hasCorrectionLabel = (text: string) => /^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，]/iu.test(text);
 export const twinHasQuestionMarker = (text: string) => /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
+export function twinHasMultipleQuestions(text: string): boolean {
+  const marker = /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/giu;
+  return Boolean(marker.exec(text) && marker.exec(text));
+}
 const nextQuestionBoundary = () => /\r?\n(?=[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：][^\r\n]*\r?\n(?:[^\S\r\n\u2028\u2029]*\r?\n)*[^\S\r\n\u2028\u2029]*(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：])/giu;
 function longInline(text: string): { question: string; answer: string } | undefined {
   const start = text.trimStart(), newline = start.indexOf("\n");
@@ -81,7 +85,7 @@ function containsEmail(text: string): boolean {
     while (end > at + 1 && text[end - 1] === ".") end--;
     const domain = text.slice(at + 1, end);
     const dot = domain.lastIndexOf(".");
-    if (dot > 0 && /^[\p{L}]{2,}$/u.test(domain.slice(dot + 1))) return true;
+    if (dot > 0 && /^(?:[\p{L}]{2,}|xn--[a-z0-9-]+)$/iu.test(domain.slice(dot + 1))) return true;
   }
   return false;
 }
@@ -93,7 +97,7 @@ export function twinSupplementalEvidence(row: TwinLearningRow, original: string)
     boundaries.push(match.index);
     if (boundaries.length > 128) return [{ ...row, text: "\u0000", evidenceOnly: true, incompleteEvidence: true }];
   }
-  if (!boundaries.length || !longInline(original.slice(0, boundaries[0]))) return [];
+  if (!boundaries.length) return [];
   return boundaries.flatMap<TwinLearningRow>((start, index) => {
     const pair = longInline(original.slice(start, boundaries[index + 1]));
     const question = pair && twinLearningSample(pair.question, true);
@@ -132,7 +136,7 @@ export function twinLearningView(
 ): AiTwinLearningView {
   const supplemental = rows.flatMap((row) => row.evidenceOnly ? [] : twinSupplementalEvidence(row, row.text));
   const ordered = [...rows, ...supplemental].sort(newestFirst);
-  const bundledMessages = new Set(ordered.filter(row => row.evidenceOnly && row.message.includes("#")).map(row => row.thread + ":" + row.message.slice(0, row.message.lastIndexOf("#"))));
+  const bundledMessages = new Set(ordered.flatMap(row => row.multipleQuestions || (!row.evidenceOnly && twinHasMultipleQuestions(row.text)) ? [row.thread + ":" + row.message] : row.evidenceOnly && row.message.includes("#") ? [row.thread + ":" + row.message.slice(0, row.message.lastIndexOf("#"))] : []));
   const incompleteSources = [...new Set(ordered.filter(row => row.incompleteEvidence || (row.replyToId && bundledMessages.has(row.thread + ":" + row.replyToId) && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text)))).map(row => row.thread))];
   const recent = twinSourceRows(ordered).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));

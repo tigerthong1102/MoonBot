@@ -99,6 +99,8 @@ it("handles unanswered labels and separates multiple inline answers", () => {
   const view = twinLearningView([], [], [prior, bundled], { thread: "private", message: "prior" });
   expect(view.examples).toEqual([]);
   expect(view.conflictingQuestions).toEqual(["Who approves?"]);
+  const heading = sample("heading", "Frequently asked questions\nQ: Who approves?\nA: The accounts team.", 6);
+  expect(twinLearningView([], [], [prior, heading], { thread: "private", message: "prior" }).examples).toEqual([]);
   const spaced = sample("spaced", "Q: When is the invoice due?\nA: Friday.\n\u00a0Q: Who approves?\n\n\u00a0A: The accounts team.", 5);
   expect(twinLearningView([], [], [prior, spaced], { thread: "private", message: "prior" }).examples).toEqual([]);
   expect(twinLearningView([], [], [prior, spaced]).conflictingQuestions).toEqual(["Who approves?"]);
@@ -118,6 +120,9 @@ it("handles unanswered labels and separates multiple inline answers", () => {
   const unfinished = sample("unfinished", "Q: First?\nA: Yes.\nQ: Second?\nA:", 8);
   const answer = { ...sample("answer", "A: Monday.", 9), replyToId: "unfinished" };
   expect(twinLearningView([], [], [unfinished, answer]).incompleteSources).toEqual(["private"]);
+  const noAnswerLabel = sample("unlabeled", "Q: First?\nA: Yes.\nQ: Second?", 8);
+  const replyToUnlabeled = { ...sample("reply-unlabeled", "A: Monday.", 9), replyToId: "unlabeled" };
+  expect(twinLearningView([], [], [noAnswerLabel, replyToUnlabeled]).incompleteSources).toEqual(["private"]);
   const raw = "Q: First?\nA: A complete answer.\nQ: Second?\nA: A line\nQ: This is a literal label.";
   const extra = twinSupplementalEvidence(sample("source", raw, 8), raw);
   const repeated = sample("repeated", "Q: Second?\nA: A line\nQ: This is a literal label.", 9);
@@ -324,6 +329,7 @@ it("filters automated messages, provider text, attachments and recognized secret
   expect(twinLearningText({ ...message, workBotRouting: { state: "held_for_review" } })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Contact fixture@example.test to see the memo." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Contact người@vídụ.vn to see the memo." })).toBeUndefined();
+  expect(twinLearningText({ ...message, text: "Contact support@example.xn--p1ai to see the memo." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Run npm install widget@latest before opening it." })).toBe("Run npm install widget@latest before opening it.");
   expect(twinLearningText({ ...message, text: "Please call 090 000 0000 to continue." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Monday." })).toBeUndefined();

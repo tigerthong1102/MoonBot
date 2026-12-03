@@ -623,6 +623,16 @@ describe("message-db", () => {
     expect(branch.boundedActivePath("bounded-branch", 2, 1_024)?.map(item => item.id)).toEqual(["root"]);
     branch.messagesFor("bounded-branch");
     expect(branch.boundedActivePath("bounded-branch", 2, 1_024)?.map(item => item.id)).toEqual(["root"]);
+    insertMessage("bounded-screen", msg("before", "question", { parentId: null }));
+    insertMessage("bounded-screen", msg("screen", "", { parentId: "before", role: "bot", kind: "screen", png: "x".repeat(20_000) }));
+    insertMessage("bounded-screen", msg("after", "answer", { parentId: "screen" }));
+    setActiveLeaf("bounded-screen", "after");
+    const screens = new Store(selection);
+    const cold = screens.boundedActivePath("bounded-screen", 3, 1_024);
+    expect(cold?.map(item => item.id)).toEqual(["before", "screen", "after"]);
+    expect(cold?.[1]?.png).toBeUndefined();
+    screens.messagesFor("bounded-screen");
+    expect(screens.boundedActivePath("bounded-screen", 3, 1_024)?.map(item => item.id)).toEqual(["before", "screen", "after"]);
     insertMessage("bounded-cycle", msg("cycle", "circular", { parentId: "cycle" }));
     setActiveLeaf("bounded-cycle", "cycle");
     expect(new Store(selection).boundedActivePath("bounded-cycle", 2, 1_024)).toBeNull();

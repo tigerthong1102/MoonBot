@@ -144,8 +144,13 @@ export function createAiTwinRoutes(deps: {
           if (!current.twin || current.twin.id !== next.data.id || current.twin.revision !== next.data.revision || current.twin.paused || !current.controls?.sourceIds.includes(thread)) {
             throw new TwinConflict();
           }
-          if (!deps.learning(auth, current.controls.sourceIds, { thread, message }).examples.some((example) => example.thread === thread && example.message === message))
+          const learning = deps.learning(auth, current.controls.sourceIds, { thread, message });
+          if (!learning.examples.some((example) => example.thread === thread && example.message === message)) {
+            if (learning.incompleteSources?.includes(thread)) throw new TwinConflict();
+            source = deps.source(auth, thread, message);
+            if (!source || source.digest !== next.data.example.digest) throw new TwinConflict();
             return json(res, 409, { error: "twin_source_review_needed" });
+          }
           source = deps.source(auth, thread, message);
           if (!source || source.digest !== next.data.example.digest) throw new TwinConflict();
         }

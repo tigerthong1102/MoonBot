@@ -92,6 +92,16 @@ it("rejects a stale review before reading its source history", async () => {
   } finally { path.mockRestore(); }
 });
 
+it("requires a profile refresh when source authority disappears during review", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  f.policy.source = false;
+  const result = await f.call("/lessons", { ...f.approved, ...f.version() });
+  expect(result.status).toBe(409);
+  expect(result.data).toMatchObject({ error: "twin_changed" });
+  expect((await f.call()).data.lessons).toEqual([]);
+});
+
 it("keeps an approved source containing package-version syntax available", async () => {
   const f = await fixture();
   const answer = "Install widget@latest before opening it.";

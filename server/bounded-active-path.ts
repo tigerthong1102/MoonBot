@@ -1,5 +1,6 @@
 import type { Message } from "./store.ts";
 import { isFreshStart } from "./fresh-start.ts";
+import { MAX_BOUNDED_SCREEN_BYTES, MAX_BOUNDED_SCREEN_TOTAL_BYTES } from "./bounded-message-limits.ts";
 
 function withinRowBytes(value: unknown, max: number): boolean {
   let budget = max;
@@ -27,7 +28,15 @@ export function boundedActivePath(state: { messages: Message[]; activeLeafId: st
   const hasMore = state.hasMore || state.messages.length > limit;
   if (requireComplete && hasMore) return null;
   const tail = state.messages.slice(-limit);
-  if (tail.some(message => !withinRowBytes(message, maxRowBytes))) return null;
+  let screenBytes = 0;
+  for (const message of tail) {
+    if (withinRowBytes(message, maxRowBytes)) continue;
+    if (message.kind !== "screen" || message.role !== "bot" || !withinRowBytes(message, MAX_BOUNDED_SCREEN_BYTES)) return null;
+    const { png: _png, ...metadata } = message;
+    if (!withinRowBytes(metadata, maxRowBytes)) return null;
+    screenBytes += Buffer.byteLength(JSON.stringify(message));
+    if (screenBytes > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return null;
+  }
   const messages = hasMore ? tail : tail.map((message, index) => message.parentId === undefined ? { ...message, parentId: index ? tail[index - 1]!.id : null } : message);
   const leaf = state.activeLeafId ?? (!hasMore ? messages.at(-1)?.id : undefined);
   if (!leaf) return messages.length || hasMore ? null : [];

@@ -1,7 +1,7 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { holdsCredential } from "../../shared/redact.ts";
@@ -68,12 +68,15 @@ export function createAiTwinHost(deps: {
       if (!text && evidence && line.text && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) {
         const row = { thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true as const };
         if (line.text.length > 2_000 || holdsCredential(line.text) || redactSecretsInText(line.text) !== line.text) rows.push({ ...row, incompleteEvidence: true });
-        else rows.push(...twinSupplementalEvidence(row, line.text));
+        else {
+          if (twinHasMultipleQuestions(line.text)) rows.push({ ...row, multipleQuestions: true });
+          rows.push(...twinSupplementalEvidence(row, line.text));
+        }
       }
       const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text === "A: \u0000" || text.endsWith("\nA: \u0000") || (text.endsWith("\nA:") && !twinLearningSample(line.text, true))));
       if (!text || (recent && (evidenceOnly || text.length < 12))) continue;
       const protectedSecret = evidenceOnly && (line.text!.length > 2_000 || holdsCredential(line.text!) || redactSecretsInText(line.text!) !== line.text);
-      rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId, ...(evidenceOnly ? { evidenceOnly: true as const, ...(protectedSecret ? { incompleteEvidence: true as const } : { evidenceHash: twinEvidenceHash(line.text!) }) } : {}) });
+      rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId, ...(evidence && !protectedSecret && twinHasMultipleQuestions(line.text!) ? { multipleQuestions: true as const } : {}), ...(evidenceOnly ? { evidenceOnly: true as const, ...(protectedSecret ? { incompleteEvidence: true as const } : { evidenceHash: twinEvidenceHash(line.text!) }) } : {}) });
       if (evidenceOnly && !protectedSecret) rows.push(...twinSupplementalEvidence(rows[rows.length - 1]!, line.text!));
       if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
     }

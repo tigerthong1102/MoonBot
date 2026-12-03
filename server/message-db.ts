@@ -16,7 +16,7 @@ import { createChatFollowupDb, type FollowupPayload } from "./chat-followup-db.t
 import { createSkillUsage, SKILL_USAGE_SCHEMA } from "./learned-skill-usage.ts";
 export type { FollowupPayload, FollowupStatus, ChatFollowup } from "./chat-followup-db.ts";
 import type { Message } from "./store.ts";
-import { isFreshStart } from "./fresh-start.ts";
+import { createBoundedMessageReads } from "./bounded-message-db.ts";
 
 import { BOT_TEXT_MESSAGE_INDEXES_SQL } from "./message-db-bot-text-indexes.ts";
 import { ensureMemoryIndex } from "./message-db-memory-index.ts";
@@ -331,33 +331,7 @@ export interface ThreadTailRows extends ThreadRows {
   hasMore?: boolean;
 }
 
-export function readBoundedThreadTail(threadId: string, legacyFile: string, limit: number, maxRowBytes: number): ThreadTailRows {
-  const rows = prepared("SELECT CASE WHEN length(CAST(json AS BLOB)) <= ? THEN json ELSE NULL END AS json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?")
-    .all(maxRowBytes, threadId, limit + 1) as Array<{ json: string | null }>;
-  if (!rows.length) return { messages: [], activeLeafId: null, hasMore: existsSync(legacyFile) };
-  const hasMore = rows.length > limit;
-  if (hasMore) rows.length = limit;
-  const state = prepared(ACTIVE_LEAF).get(threadId) as { active_leaf_id: string | null } | undefined;
-  if (rows.some(row => row.json === null)) return { messages: [], activeLeafId: state?.active_leaf_id ?? null, hasMore: true };
-  return { messages: rows.reverse().map(row => rowToMessage(row as { json: string })), activeLeafId: state?.active_leaf_id ?? null, hasMore };
-}
-
-export function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number): Message[] | null {
-  const path: Message[] = [], seen = new Set<string>();
-  let id: string | null = leaf;
-  while (id) {
-    if (seen.has(id) || path.length >= limit) return null;
-    seen.add(id);
-    const row = prepared("SELECT CASE WHEN length(CAST(json AS BLOB)) <= ? THEN json ELSE NULL END AS json FROM messages WHERE thread_id = ? AND id = ?").get(maxRowBytes, threadId, id) as { json: string | null } | undefined;
-    if (!row?.json) return null;
-    const message = rowToMessage({ json: row.json });
-    if (message.parentId === undefined) return null;
-    path.push(message);
-    if (isFreshStart(message)) break;
-    id = message.parentId;
-  }
-  return path.reverse();
-}
+export const { readBoundedThreadTail, readBoundedActivePath } = createBoundedMessageReads(prepared);
 
 export function readThreadTail(threadId: string, legacyFile: string, limit: number): ThreadTailRows {
   const rows = prepared("SELECT json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?").all(threadId, limit + 1) as Array<{ json: string }>;

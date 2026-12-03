@@ -1,0 +1,64 @@
+import { existsSync } from "node:fs";
+import type { StatementSync } from "node:sqlite";
+import type { Message } from "./store.ts";
+import { isFreshStart } from "./fresh-start.ts";
+import { MAX_BOUNDED_SCREEN_BYTES, MAX_BOUNDED_SCREEN_TOTAL_BYTES } from "./bounded-message-limits.ts";
+
+type Tail = { messages: Message[]; activeLeafId: string | null; hasMore: boolean };
+type Meta = { id: string; kind: string; role: string; size: number; small_json: string | null };
+type Bounded = { message: Message; screenBytes: number };
+const parse = (json: string): Message => JSON.parse(json) as Message;
+
+export function createBoundedMessageReads(prepared: (sql: string) => StatementSync) {
+  function boundedMessage(threadId: string, id: string, kind: string, role: string, size: number, maxRowBytes: number): Bounded | null {
+    const screen = size > maxRowBytes && kind === "screen" && role === "bot";
+    if (size > maxRowBytes && (!screen || size > MAX_BOUNDED_SCREEN_BYTES)) return null;
+    const sql = screen ? "SELECT json_remove(json, '$.png') AS json FROM messages WHERE thread_id = ? AND id = ?" : "SELECT json FROM messages WHERE thread_id = ? AND id = ?";
+    const row = prepared(sql).get(threadId, id) as { json: string } | undefined;
+    if (!row || Buffer.byteLength(row.json) > maxRowBytes) return null;
+    const message = parse(row.json);
+    if (message.kind !== kind || message.role !== role) return null;
+    return { message, screenBytes: screen ? size : 0 };
+  }
+
+  function readBoundedThreadTail(threadId: string, legacyFile: string, limit: number, maxRowBytes: number): Tail {
+    const rows = prepared("SELECT id, kind, role, length(CAST(json AS BLOB)) AS size, CASE WHEN length(CAST(json AS BLOB)) <= ? THEN json ELSE NULL END AS small_json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?")
+      .all(maxRowBytes, threadId, limit + 1) as Meta[];
+    if (!rows.length) return { messages: [], activeLeafId: null, hasMore: existsSync(legacyFile) };
+    const hasMore = rows.length > limit;
+    if (hasMore) rows.length = limit;
+    const state = prepared("SELECT active_leaf_id FROM thread_state WHERE thread_id = ?").get(threadId) as { active_leaf_id: string | null } | undefined;
+    const largeScreens = rows.filter(row => row.size > maxRowBytes && row.kind === "screen" && row.role === "bot").reduce((total, row) => total + row.size, 0);
+    if (largeScreens > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return { messages: [], activeLeafId: state?.active_leaf_id ?? null, hasMore: true };
+    const messages: Message[] = [];
+    for (const row of rows.reverse()) {
+      const result: Bounded | null = row.small_json ? { message: parse(row.small_json), screenBytes: 0 } : boundedMessage(threadId, row.id, row.kind, row.role, row.size, maxRowBytes);
+      if (!result || result.message.kind !== row.kind || result.message.role !== row.role) return { messages: [], activeLeafId: state?.active_leaf_id ?? null, hasMore: true };
+      messages.push(result.message);
+    }
+    return { messages, activeLeafId: state?.active_leaf_id ?? null, hasMore };
+  }
+
+  function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number): Message[] | null {
+    const path: Message[] = [], seen = new Set<string>();
+    let screenBytes = 0;
+    let id: string | null = leaf;
+    while (id) {
+      if (seen.has(id) || path.length >= limit) return null;
+      seen.add(id);
+      const row = prepared("SELECT kind, role, length(CAST(json AS BLOB)) AS size, CASE WHEN length(CAST(json AS BLOB)) <= ? THEN json ELSE NULL END AS small_json FROM messages WHERE thread_id = ? AND id = ?").get(maxRowBytes, threadId, id) as Omit<Meta, "id"> | undefined;
+      if (!row || (row.size > maxRowBytes && row.kind === "screen" && row.role === "bot" && screenBytes + row.size > MAX_BOUNDED_SCREEN_TOTAL_BYTES)) return null;
+      const bounded: Bounded | null = row.small_json ? { message: parse(row.small_json), screenBytes: 0 } : boundedMessage(threadId, id, row.kind, row.role, row.size, maxRowBytes);
+      if (!bounded || bounded.message.kind !== row.kind || bounded.message.role !== row.role) return null;
+      screenBytes += bounded.screenBytes;
+      const message: Message = bounded.message;
+      if (message.parentId === undefined) return null;
+      path.push(message);
+      if (isFreshStart(message)) break;
+      id = message.parentId;
+    }
+    return path.reverse();
+  }
+
+  return { readBoundedThreadTail, readBoundedActivePath };
+}

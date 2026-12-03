@@ -139,6 +139,18 @@ it("detects conflicts between labeled inline and linked answers", () => {
   expect(withoutMark.examples).toEqual([]);
 });
 
+it("honors explicit answer and question labels before punctuation", () => {
+  const inline = sample("inline", "Q: When is the invoice due?\nA: Friday.", 1, "one");
+  const parent = sample("parent", "Q: When is the invoice due", 2, "two");
+  const answer = { ...sample("answer", "A: Could you send the receipt instead?", 3, "two"), replyToId: "parent" };
+  const followup = { ...sample("followup", "Q: Can you send it", 4, "two"), replyToId: "parent" };
+  const view = twinLearningView([], [], [inline, parent, answer, followup]);
+  expect(view.conflictingQuestions).toEqual(["When is the invoice due"]);
+  expect(view.examples).toEqual([]);
+  const questionOnly = twinLearningView([], [], [inline, parent, followup]);
+  expect(questionOnly.conflictingQuestions).toBeUndefined();
+});
+
 it("keeps nonconflicting short or long parent replies in the recent statements only", () => {
   const short = sample("short", "Due date?", 1);
   const reply = { ...sample("reply", "Invoices are due on Friday.", 2), replyToId: "short" };
@@ -190,4 +202,6 @@ it("filters automated messages, provider text, attachments and recognized secret
   expect(twinLearningText({ ...message, text: "Q: fixture@example.test?\nA: " + "x".repeat(2_001) }, undefined, true)).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Q: Due date?\nA: Email fixture@example.test" }, undefined, true)).toBe("Q: Due date?\nA: \u0000");
   expect(twinLearningText({ ...reply, text: "Contact fixture@example.test" }, parent, true)).toBe("\u0000");
+  expect(twinLearningText({ ...reply, text: "A: Contact fixture@example.test?" }, parent, true)).toBe("\u0000");
+  expect(twinLearningText({ ...reply, text: "Q: Contact fixture@example.test" }, parent, true)).toBeUndefined();
 });

@@ -16,12 +16,13 @@ type LessonForm = {
   example?: Pick<AiTwinLearningExample, "thread" | "message" | "digest">;
 };
 
-export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavailable = [] }: {
+export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning, example, unavailable = [] }: {
   twin: AiTwinProfile;
   lessons: readonly AiTwinLesson[];
   unavailable?: readonly string[];
   changed: (view: AiTwinView) => void;
   refresh: () => void;
+  refreshLearning?: () => void;
   example?: AiTwinLearningExample | null;
 }) {
   const panelId = useId();
@@ -80,7 +81,8 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
         setConfirmation(null);
         setSelecting(false);
         setSelected([]);
-        refresh();
+        if (code === "twin_source_review_needed" && refreshLearning) refreshLearning();
+        else refresh();
       } else if (code === "twin_lesson_duplicate") {
         setError("duplicate");
       } else {

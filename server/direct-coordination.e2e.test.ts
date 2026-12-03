@@ -939,21 +939,26 @@ it("runs the owed direct follow-up while the same bot works in another thread", 
   ] };
   f.plan[f.specialist.id].gateFile = ready;
   f.save();
-  await f.cli("send", "--bot", f.chief.id, "--task", f.chief.activeTaskId, "--text", assignment);
-  const chiefTasks = async () => (await f.api("/api/bots")).bots.find((bot: any) => bot.id === f.chief.id).tasks;
-  const holdBusy = async () => (await chiefTasks()).find((task: any) => task.title === "Independent hold")?.busy;
-  // The self-opened job stays mid-turn at its gate, so the whole-bot busy flag stays up for an unrelated thread.
-  await expect.poll(holdBusy, { timeout: 20_000 }).toBe(true);
-  const root = () => f.nodes().find((node: any) => !node.parentId);
-  await expect.poll(() => root()?.status, { timeout: 15_000 }).toBe("completed");
-  expect(await holdBusy()).toBe(true);
-  const tasks = await chiefTasks();
-  expect(tasks.find((task: any) => task.threadId === f.chief.activeTaskId).busy).toBe(false);
-  writeFileSync(gate, "");
-  await expect.poll(holdBusy, { timeout: 10_000 }).toBe(false);
-  expect(tasks.filter((task: any) => task.title === "Independent hold")).toHaveLength(1);
-  expect(f.evidence().filter((turn: any) => turn.botId === f.chief.id).map((turn: any) => turn.planKey).sort()).toEqual(["assign", "hold", "resume"]);
-  expect((await f.messages(f.chief.activeTaskId)).some((message: any) => message.text === "The follow-up ran while the hold worked")).toBe(true);
+  try {
+    await f.cli("send", "--bot", f.chief.id, "--task", f.chief.activeTaskId, "--text", assignment);
+    const chiefTasks = async () => (await f.api("/api/bots")).bots.find((bot: any) => bot.id === f.chief.id).tasks;
+    const holdBusy = async () => (await chiefTasks()).find((task: any) => task.title === "Independent hold")?.busy;
+    // The self-opened job stays mid-turn at its gate, so the whole-bot busy flag stays up for an unrelated thread.
+    await expect.poll(holdBusy, { timeout: 20_000 }).toBe(true);
+    const root = () => f.nodes().find((node: any) => !node.parentId);
+    await expect.poll(() => root()?.status, { timeout: 15_000 }).toBe("completed");
+    expect(await holdBusy()).toBe(true);
+    const tasks = await chiefTasks();
+    expect(tasks.find((task: any) => task.threadId === f.chief.activeTaskId).busy).toBe(false);
+    writeFileSync(gate, "");
+    await expect.poll(holdBusy, { timeout: 10_000 }).toBe(false);
+    expect(tasks.filter((task: any) => task.title === "Independent hold")).toHaveLength(1);
+    expect(f.evidence().filter((turn: any) => turn.botId === f.chief.id).map((turn: any) => turn.planKey).sort()).toEqual(["assign", "hold", "resume"]);
+    expect((await f.messages(f.chief.activeTaskId)).some((message: any) => message.text === "The follow-up ran while the hold worked")).toBe(true);
+  } finally {
+    writeFileSync(ready, "");
+    writeFileSync(gate, "");
+  }
 }), 45_000);
 
 it("sends each teammate result once in the turn that reviews it", () => fixture(async f => {

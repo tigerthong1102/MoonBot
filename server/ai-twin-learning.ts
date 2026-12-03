@@ -36,7 +36,7 @@ export function twinHasMultipleQuestions(text: string): boolean {
   text = text.normalize("NFC");
   return Boolean(marker.exec(text) && marker.exec(text));
 }
-const nextQuestionBoundary = () => /\r?\n(?=[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：][^\r\n]*(?:\r?\n(?:[^\S\r\n\u2028\u2029]*\r?\n)*[^\S\r\n\u2028\u2029]*(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：]|$))/giu;
+const nextQuestionBoundary = () => /\r?\n(?=[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：][^\r\n]*(?:\r?\n(?:[^\S\r\n\u2028\u2029]*\r?\n)*[^\S\r\n\u2028\u2029]*(?:A|Answer|Đáp|Trả lời|Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]|$))/giu;
 function longInline(text: string): { question: string; answer: string } | undefined {
   const start = text.trimStart(), newline = start.indexOf("\n");
   if (newline < 0) return;
@@ -180,6 +180,7 @@ export function twinLearningView(
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
+    if (supplementalByParent.has(row.thread + ":" + row.message) && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text))) return true;
     if (!row.replyToId || hasQuestionLabel(row.text) || isTwinAcknowledgment(row.text) || (!hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text))) return false;
     const parent = row.thread + ":" + row.replyToId;
     const parentRow = byMessage.get(parent);

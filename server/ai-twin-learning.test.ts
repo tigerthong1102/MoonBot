@@ -36,6 +36,21 @@ it("does not attribute a headed FAQ or Portuguese thanks to the parent question"
   expect(twinEvidenceHash("^report.")).not.toBe(twinEvidenceHash("^report"));
 });
 
+it("pauses explicit corrections before supplemental FAQ pairs", () => {
+  const old = sample("old", "Q: When is payment due?\nA: Friday.", 1);
+  const correction = { ...sample("correction", "Correction: Payment is due Monday.\nQ: Who approves?\nA: Finance.", 2), replyToId: "old" };
+  expect(twinLearningView([], [], [old, correction]).incompleteSources).toContain("private");
+  expect(twinLearningView([], [], [old, correction], { thread: "private", message: "old" }).examples).toEqual([]);
+});
+
+it("separates unanswered questions between FAQ pairs", () => {
+  const first = sample("first", "Q: When?\nA: Friday.\nQ: Who approves?\nQ: Where?\nA: London.", 1);
+  const second = sample("second", "Q: When?\nA: Friday.", 2, "other");
+  const view = twinLearningView([], [], [first, second]);
+  expect(view.conflictingQuestions).toBeUndefined();
+  expect(view.examples.some(entry => entry.question === "When?" && entry.text === "Friday.")).toBe(true);
+});
+
 it("detects corrections to inline pairs and ignores acknowledgements", () => {
   const parent = sample("p", "Q: When is the invoice due?\nA: Friday.", 1);
   const correction = { ...sample("c", "A: Monday.", 2), replyToId: "p" };

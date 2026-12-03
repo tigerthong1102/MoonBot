@@ -102,7 +102,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     const stream = new ReadableStream({
       start(controller) {
         const emit = (payload) => controller.enqueue(encoder.encode("data: " + JSON.stringify({ id, ...payload }) + "\r\n\r\n"));
-        emit({ choices:[{ delta:{ content:"Xin " } }] });
+        if (!behavior.deferFirstDelta) emit({ choices:[{ delta:{ content:"Xin " } }] });
         const finish = () => {
           if (!behavior.disconnect) {
             emit({ choices:[{ delta:{ content:"chào" }, finish_reason:behavior.finish }], usage:{ cost:0.0001, prompt_tokens:20, completion_tokens:3 } });

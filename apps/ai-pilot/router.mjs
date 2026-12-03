@@ -72,9 +72,13 @@ export function maximumCost(request, config) {
 }
 export function router(ledger, settings, http = fetch) {
   const db = ledger.db;
-  function master() {
+  function configuredMaster() {
     const bytes = Buffer.from(settings.masterKey ?? "", "base64");
-    if (bytes.length !== 32 || !settings.managementKey) throw new Fault(503, "pilot_router_not_configured");
+    return bytes.length === 32 && settings.managementKey ? bytes : null;
+  }
+  function master() {
+    const bytes = configuredMaster();
+    if (!bytes) throw new Fault(503, "pilot_router_not_configured");
     return bytes;
   }
   async function api(path, key, body, signal) {
@@ -209,7 +213,7 @@ export function router(ledger, settings, http = fetch) {
       output: data.native_tokens_completion ?? data.tokens_completion,
     }, false, row.token);
   }
-  return { run, reconcile };
+  return { run, reconcile, configured:() => configuredMaster() !== null };
 }
 
 export function asEventStream(result) {

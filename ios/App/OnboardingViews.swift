@@ -5,51 +5,83 @@ struct CompanionWelcomeView: View {
     let onConnect: () -> Void
     let onSkip: () -> Void
 
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 28) {
-                Spacer(minLength: 28)
+    private var connectButton: some View {
+        Button(action: onConnect) {
+            Text("Connect my computer")
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .controlSize(.large)
+    }
 
-                ZStack {
-                    RoundedRectangle(cornerRadius: 32, style: .continuous)
-                        .fill(MausPalette.color("blue").opacity(0.12))
-                        .frame(width: 148, height: 148)
-                    MausAvatar(color: "blue", size: 108, state: .happy, animated: false)
-                        .accessibilityHidden(true)
-                }
+    var body: some View {
+        let standalone = MobileChatButton.configuredConnection != nil
+        ScrollView {
+            VStack(spacing: 20) {
+                MausAvatar(color: "blue", size: 80, state: .happy, animated: false)
+                    .accessibilityHidden(true)
 
                 VStack(spacing: 12) {
                     Text("Welcome to StartupBot")
                         .font(.largeTitle.bold())
-                        .multilineTextAlignment(.center)
-                    Text("Open chats, approve actions, and send new work from this device.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
+                    Group {
+                        if standalone {
+                            Text("Sign in with your email to chat with AI on this phone.")
+                        } else {
+                            Text("Open chats, approve actions, and send new work from this device.")
+                        }
+                    }
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+                VStack(spacing: 12) {
+                    if standalone {
+                        MobileChatButton(prominent: true)
+                        Text("You can also connect a computer to use its chats and review approvals.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        connectButton.buttonStyle(.bordered)
+                    } else {
+                        connectButton.buttonStyle(.borderedProminent)
+                    }
+                    Button(action: onSkip) {
+                        Text("Not now")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .foregroundStyle(.secondary)
                 }
 
-                VStack(spacing: 18) {
-                    WelcomeBenefit(
-                        icon: "bubble.left.and.bubble.right.fill",
-                        title: "Your chats, in your pocket",
-                        detail: "Pick up the same conversations from your computer."
-                    )
-                    WelcomeBenefit(
-                        icon: "checkmark.circle.fill",
-                        title: "Respond when a bot needs you",
-                        detail: "Review approvals without going back to your desk."
-                    )
-                    WelcomeBenefit(
-                        icon: "lock.shield.fill",
-                        title: "Private by design",
-                        detail: "You choose which trusted computer this device connects to."
-                    )
-                }
-                .padding(.top, 4)
+                if !standalone {
+                    VStack(spacing: 18) {
+                        WelcomeBenefit(
+                            icon: "bubble.left.and.bubble.right.fill",
+                            title: "Your chats, in your pocket",
+                            detail: "Pick up the same conversations from your computer."
+                        )
+                        WelcomeBenefit(
+                            icon: "checkmark.circle.fill",
+                            title: "Respond when a bot needs you",
+                            detail: "Review approvals without going back to your desk."
+                        )
+                        WelcomeBenefit(
+                            icon: "lock.shield.fill",
+                            title: "Private by design",
+                            detail: "You choose which trusted computer this device connects to."
+                        )
+                    }
+                    .padding(.top, 4)
 
-                Spacer(minLength: 10)
+                }
             }
-            .padding(.horizontal, 28)
+            .padding(24)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
@@ -60,25 +92,6 @@ struct CompanionWelcomeView: View {
                 endPoint: .center
             )
             .ignoresSafeArea()
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
-                MobileChatButton()
-                Button(action: onConnect) {
-                    Text("Connect my computer")
-                        .frame(maxWidth: .infinity)
-                }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                Button("Not now", action: onSkip)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 14)
-            .padding(.bottom, 8)
-            .background(.ultraThinMaterial)
         }
     }
 }

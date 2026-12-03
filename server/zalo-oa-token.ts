@@ -4,7 +4,7 @@ import type { createZaloOaRotationLedger } from "./zalo-oa-rotation-ledger.ts";
 const opaque = z.string().min(1).max(4096).regex(/^[^\p{Cc}\p{Cf}\p{Cs}\s]+$/u);
 const headerSecret = z.string().min(1).max(4096).regex(/^[\x21-\x7e]+$/);
 const tokens = z.object({
-  access_token: opaque,
+  access_token: headerSecret,
   refresh_token: opaque,
   expires_in: z.union([z.string().regex(/^[1-9][0-9]{0,7}$/), z.number().int().positive().max(31_536_000)]),
   error: z.union([z.literal(0), z.literal("0")]).optional(),

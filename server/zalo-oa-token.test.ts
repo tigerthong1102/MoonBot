@@ -26,6 +26,7 @@ it.each([
   async () => new Response("x".repeat(16_385)),
   async () => new Response(Buffer.concat([Buffer.from('{"access_token":"'), Buffer.from([0xff]), Buffer.from('","refresh_token":"refresh","expires_in":"90000"}')])),
   async () => Response.json({ access_token: "access", refresh_token: "refresh", expires_in: "0" }),
+  async () => Response.json({ access_token: "khóa", refresh_token: "refresh", expires_in: "90000" }),
   async () => Response.json({ access_token: "access", expires_in: "90000" }),
   async () => Response.json({ access_token: "access", refresh_token: "refresh", expires_in: "90000", error: -1 }),
 ])("does not leak or retry an ambiguous exchange", async response => {

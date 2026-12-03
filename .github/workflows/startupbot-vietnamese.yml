@@ -46,6 +46,10 @@ jobs:
           path: android/app/build/outputs/apk/preview/*universal*.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Test Android mobile sign-out recovery
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew :app:testDebugUnitTest --tests '*KeystoreTokenStoreTest' --tests '*SettingsReconnectWiringTest'
   ios:
     runs-on: macos-26-intel
     timeout-minutes: 35

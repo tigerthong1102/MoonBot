@@ -125,6 +125,27 @@ it("uses the same indented Q&A format for ordinary suggestions and protected evi
   expect(result.conflictingQuestions).toEqual(["Due date?"]);
 });
 
+it("detects conflicts between labeled inline and linked answers", () => {
+  const inline = sample("inline", "Q: When is the invoice due?\nA: Friday.", 1, "one");
+  const parent = sample("parent", "Q: When is the invoice due?", 2, "two");
+  const reply = { ...sample("reply", "A: Monday.", 3, "two"), replyToId: "parent" };
+  const view = twinLearningView([], [], [inline, parent, reply]);
+  expect(view.conflictingQuestions).toEqual(["When is the invoice due?"]);
+  expect(view.examples).toEqual([]);
+  expect(twinLearningView([], [], [inline, parent, reply], { thread: "one", message: "inline" }).examples).toEqual([]);
+});
+
+it("keeps nonconflicting short or long parent replies in the recent statements only", () => {
+  const short = sample("short", "Due date?", 1);
+  const reply = { ...sample("reply", "Invoices are due on Friday.", 2), replyToId: "short" };
+  const later = Array.from({ length: 130 }, (_, i) => sample(`later-${i}`, `Recent standalone statement ${i}.`, i + 3));
+  expect(twinLearningView([], [], [short, reply, ...later]).examples.some(entry => entry.message === "reply")).toBe(false);
+  expect(twinLearningView([], [], [short, reply, ...later], { thread: "private", message: "reply" }).examples).toEqual([expect.objectContaining({ message: "reply" })]);
+  const long = sample("long", "A".repeat(251) + "?", 1);
+  const longReply = { ...sample("long-reply", "A sufficiently detailed answer.", 2), replyToId: "long" };
+  expect(twinLearningView([], [], [long, longReply]).examples).toEqual([expect.objectContaining({ message: "long-reply" })]);
+});
+
 it("prefers a full question over an agreeing questionless reply", () => {
   const parent = sample("q", "Due date?", 1);
   const explicit = sample("explicit", "Q: Due date?\nA: Friday afternoon.", 2);

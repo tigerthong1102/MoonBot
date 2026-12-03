@@ -10,6 +10,8 @@ import type { Message } from "./store.ts";
 export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true; evidenceHash?: string };
 
 const answerHash = (answer: string) => createHash("sha256").update(answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim()).digest("hex");
+const withoutQuestionLabel = (text: string) => text.replace(/^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][ \t]*/iu, "").trim();
+const withoutAnswerLabel = (text: string) => text.replace(/^(?:A|Answer|Đáp|Trả lời)[ \t]*[:：][ \t]*/iu, "").trim();
 function longInline(text: string): { question: string; answer: string } | undefined {
   const start = text.trimStart(), newline = start.indexOf("\n");
   if (newline < 0) return;
@@ -20,7 +22,7 @@ function longInline(text: string): { question: string; answer: string } | undefi
   if (!question || second < 0 || !/^(?:A|Answer|Đáp|Trả lời)$/iu.test(rest.slice(0, second).trim())) return;
   return { question, answer: rest.slice(second + 1) };
 }
-export function twinEvidenceHash(text: string): string { return answerHash(longInline(text)?.answer ?? text); }
+export function twinEvidenceHash(text: string): string { return answerHash(longInline(text)?.answer ?? withoutAnswerLabel(text)); }
 
 export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(row => !row.evidenceOnly && row.text.length >= 12);
 
@@ -75,15 +77,18 @@ export function twinLearningView(
   const ordered = rows.sort(newestFirst);
   const recent = twinSourceRows(ordered).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
   const byMessage = new Map(ordered.filter(row => !row.evidenceOnly).map((row) => [row.thread + ":" + row.message, row]));
+  const recentKeys = new Set(recent.map(row => row.thread + ":" + row.message));
   const examples: AiTwinLearningExample[] = [];
   const paired = new Set<string>();
+  const fallbackKeys = new Map<string, string>();
   const suggestedText = new Set<string>();
   const candidates = new Map<string, { question: string; candidate?: AiTwinLearningExample; target?: AiTwinLearningExample; answer: string; conflict: boolean }>();
   for (const { thread, message, replyToId, text, evidenceOnly, evidenceHash } of ordered) {
     const pair = longInline(text);
     const answered = replyToId && byMessage.get(thread + ":" + replyToId)?.text;
-    const question = pair?.question.trim() ?? (answered && !/[\r\n]/.test(answered) && /[?？]$/u.test(answered) ? answered : undefined);
-    const answer = pair?.answer.trim() ?? (/[?？]$/u.test(text) ? "" : text);
+    const parentQuestion = answered && withoutQuestionLabel(answered);
+    const question = pair?.question.trim() ?? (parentQuestion && !/[\r\n]/.test(parentQuestion) && /[?？]$/u.test(parentQuestion) ? parentQuestion : undefined);
+    const answer = pair?.answer.trim() ?? (/[?？]$/u.test(text) ? "" : withoutAnswerLabel(text));
     if (!question || !answer) continue;
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
@@ -91,9 +96,10 @@ export function twinLearningView(
     const normalizedAnswer = evidenceOnly ? evidenceHash : answerHash(answer);
     if (!normalizedAnswer) continue;
     const previous = candidates.get(key);
-    const shortParent = !pair && Boolean(answered && answered.length < 12);
-    const candidate = !evidenceOnly && question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
-      ? { thread, message, ...(!shortParent ? { question } : {}), text: answer } : undefined;
+    const fallback = !pair && (Boolean(answered && answered.length < 12) || question.length > AI_TWIN_LESSON_QUESTION_MAX);
+    if (fallback && (recentKeys.has(thread + ":" + message) || (target?.thread === thread && target.message === message))) fallbackKeys.set(thread + ":" + message, key);
+    const candidate = !fallback && !evidenceOnly && question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
+      ? { thread, message, question, text: answer } : undefined;
     const isTarget = target && thread === target.thread && message === target.message;
     if (previous) {
       previous.conflict ||= previous.answer !== normalizedAnswer;
@@ -115,7 +121,9 @@ export function twinLearningView(
   for (const { thread, message, text, evidenceOnly } of target ? ordered : recent) {
     if (examples.length === (target ? 1 : 12)) break;
     if (target && (thread !== target.thread || message !== target.message)) continue;
-    if (!evidenceOnly && text.length >= 12 && !/[?？]$/u.test(text) && text.length <= AI_TWIN_LESSON_ANSWER_MAX && !paired.has(thread + ":" + message)) {
+    const messageKey = thread + ":" + message, fallbackKey = fallbackKeys.get(messageKey);
+    const available = !paired.has(messageKey) || Boolean(fallbackKey && !candidates.get(fallbackKey)?.conflict);
+    if (!evidenceOnly && text.length >= 12 && !/[?？]$/u.test(text) && text.length <= AI_TWIN_LESSON_ANSWER_MAX && available) {
       const key = text.normalize("NFC").trim();
       if (suggestedText.has(key)) continue;
       suggestedText.add(key);

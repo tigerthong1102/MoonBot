@@ -13,6 +13,13 @@ it("accepts equivalent singular and plural negative policy questions", () => {
   expect(twinQuestionsCompatible("Is there no refund?", "Are there no refunds?")).toBe(true);
   expect(twinQuestionsCompatible("Is there no delivery on Sunday?", "Are there no deliveries on Sunday?")).toBe(true);
 });
+
+it.each([
+  ["Is the range 10 to − 20?", "Is the range 10 to -20?"],
+  ["Khoảng từ 10 đến − 20?", "Khoảng từ 10 đến -20?"],
+])("recognizes a separated negative sign after a range connector", (question, alias) => {
+  expect(twinQuestionsCompatible(question, alias)).toBe(true);
+});
 vi.mock("./atomic.ts", async (load) => {
   const original = await load<typeof import("./atomic.ts")>();
   return { ...original, writeFileAtomic: (...args: Parameters<typeof original.writeFileAtomic>) => {

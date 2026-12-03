@@ -4,7 +4,7 @@ function numbers(text: string): string {
   const separatedSigns = normalized.replace(/([+-])\s+(?=\d)/gu, (match, sign: string, offset: number) => {
     const prefix = normalized.slice(0, offset).trimEnd();
     if (/\d(?:\s*(?:%|₫|đ|kg|g|lb|oz|usd|vnd|eur))?$/iu.test(prefix)) return match;
-    if (sign === "-" && /\d/u.test(prefix)) ambiguous = true;
+    if (sign === "-" && /\d/u.test(prefix) && !/(?:^|[^\p{L}\p{N}])(?:to|đến|tới)$/iu.test(prefix)) ambiguous = true;
     return sign;
   });
   const signature = (separatedSigns.match(/[+-]?\d+(?:[.,]\d+)*/g) ?? []).join(" ");

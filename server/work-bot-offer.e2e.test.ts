@@ -257,12 +257,24 @@ it.each(["deny", "allow", "queued", "codex", "unsupported"])("the main helper of
         await expect.poll(async () => (await api<{ messages: Message[] }>(`/api/threads/${added[0]!.threadId}/messages`)).messages.some(row => row.role === "user" && row.text === clarification), { timeout: 15000 }).toBe(true);
         expect((await messages()).some(row => row.role === "user" && row.text === clarification)).toBe(false);
       }
-      if (!codex) await expect.poll(async () => (await api<{ messages: Message[] }>(`/api/threads/${added[0]!.threadId}/messages`)).messages.filter(row => row.role === "bot" && row.kind === "text" && row.text === "hello from fake claude").length, { timeout: 15000 }).toBe(1);
+      if (!codex) {
+        const targetMessages = async () => (await api<{ messages: Message[] }>(`/api/threads/${added[0]!.threadId}/messages`)).messages;
+        const isReply = (row: Message) => row.role === "bot" && row.kind === "text" && row.text === "hello from fake claude";
+        await expect.poll(async () => (await targetMessages()).find(row => row.role === "user" && row.text === work)?.requestPending, { timeout: 15000 }).toBe(false);
+        const replies = (await targetMessages()).filter(isReply);
+        expect(replies).toHaveLength(queued ? 2 : 1);
+        expect(replies.filter(row => !row.workBotCopy)).toHaveLength(1);
+        if (queued) {
+          const originals = (await messages()).filter(isReply);
+          expect(originals).toHaveLength(1);
+          expect(replies.filter(row => row.workBotCopy).map(row => row.workBotCopy?.sourceMessageId)).toEqual([originals[0]!.id]);
+        }
+        expect(workPrompts()).toHaveLength(1);
+      }
       if (scenario === "allow") await expect.poll(async () => {
         const rows = (await api<{ messages: Message[] }>(`/api/threads/${added[0]!.threadId}/messages`)).messages;
         return rows.find(row => row.role === "user" && row.text === work)?.requestPending === false && rows.find(row => row.text === clarification)?.workBotRecoveryPending !== true;
       }, { timeout: 15000 }).toBe(true);
-      if (!queued && !codex) expect(workPrompts()).toHaveLength(1);
       if (scenario === "allow") expect(JSON.stringify(workPrompts()[0]).split(clarification)).toHaveLength(2);
       if (scenario === "allow") {
         const conflict = await fetch(url + sendPath, { method: "POST", headers: { origin: url, "content-type": "application/json" }, body: JSON.stringify({ threadId: helper.threadId, text: "Different text", sendId: clarificationSendId }) });

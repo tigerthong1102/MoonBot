@@ -30,6 +30,12 @@ Trên `f7a10853c`, benchmark SQLite với 3 triệu lượt đã quyết toán t
 
 Mô phỏng giá trong script, với 30 lượt/người/tháng, 1.000 token vào, 250 token ra và 80% dùng ví managed, tính 19,20 USD/1.000 MAU/tháng chỉ cho inference managed. Đây không phải hóa đơn thật và chưa gồm hạ tầng, đối soát, thuế hoặc store fee. Chưa đo thời gian mở app, bấm gửi tới chữ đầu trên điện thoại qua WAN, pin hay chi phí provider thật. [Script mô phỏng](../../scripts/testing/mobile-cost-simulation.mjs)
 
+### Trích đoạn có nguồn trên bản tích hợp `e1733aec7`
+
+Web, Android và iOS có thể cho người dùng chủ động chọn một đoạn trong lượt chat standalone đã hoàn tất, xác nhận lưu, mở lại nguồn và quên từng đoạn. Dữ liệu được ràng buộc theo tài khoản, phiên bản lịch sử và nguồn; xóa nguồn xóa trích dẫn liên quan. Các màn hình đang mở kiểm tra lại quyền/nguồn định kỳ; khi xác minh thất bại, nội dung cũ bị ẩn. Review độc lập đã kiểm tra các trường hợp xóa/tạo lại nguồn, đổi tài khoản, đưa app xuống nền và khoảng UTF-16/emoji. Mất mạng tạm thời có thể yêu cầu đóng và mở lại bộ chọn. Các đoạn này không tự huấn luyện, không tự đồng bộ dữ liệu tổ chức và không thay thế toàn bộ AI Twin hay Second Brain.
+
+Trên mã `e1733aec7`, 180 test mobile/gateway, 652 test Android core và 1.021 test Android app đạt; build APK debug và Swift core đạt, các màn hình Swift thay đổi qua kiểm tra cú pháp. Chưa có XCTest/simulator iOS, thiết bị vật lý, live provider hoặc CI cuối cho tổ hợp mã này. [PR backend/web #210](https://github.com/tigerthong1102/MoonBot/pull/210) · [PR native #211](https://github.com/tigerthong1102/MoonBot/pull/211)
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |

@@ -20,6 +20,7 @@ const assets = new Map([
   ["/mobile/inbox.css", [inboxPublic + "inbox.css", "text/css"]],
   ["/mobile/callback", ["./mobile.html", "text/html"]],
   ["/mobile", ["./mobile.html", "text/html"]],
+  ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
   ["/mobile/app.js", ["./mobile-ui.js", "application/javascript"]],
   ["/mobile/inbox-select.js", [inboxPublic + "inbox-select.js", "application/javascript"]],
   ["/mobile/inbox-select-template.js", [inboxPublic + "inbox-select-template.js", "application/javascript"]],
@@ -27,7 +28,7 @@ const assets = new Map([
 ]);
 const instructions = "You are StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. If a request needs them, explain that it needs a connected computer. Never state that an external action was performed.";
 
-export function mobileService(ledger, settings, gateway, http, readObject) {
+export function mobileService(ledger, settings, gateway, http, readObject, reminders) {
   if (!settings.mobileOrigin) return null;
   const origin = new URL(settings.mobileOrigin);
   if (origin.origin !== settings.mobileOrigin || origin.protocol !== "https:") throw new Error("Invalid mobile HTTPS origin");
@@ -202,6 +203,22 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (error.status >= 500 || ["network_unavailable", "control_plane_unavailable", "invalid_response"].includes(error.code)) throw new Fault(503, "account_unavailable");
       throw new Fault(401, "signed_out");
     }
+    const today = since => writeHistory(() => {
+      native.roster(owner);
+      return reminders.today(owner,since);
+    });
+    if (method === "GET" && path === "/api/today")
+      return json(200,today(new URL(req.url,origin).searchParams.get("since")));
+    if (method === "GET" && path === "/api/reminders") return json(200,reminders.listing(owner));
+    if (method === "POST" && (path === "/mobile/today" || path === "/mobile/reminders")) {
+      if (body.account !== owner) throw new Fault(409,"account_changed");
+      return json(200,path.endsWith("/today") ? today(body.since) : reminders.listing(owner));
+    }
+    if (method === "POST" && (path === "/mobile/reminders/create" || path === "/mobile/reminders/remove")) {
+      if (body.account !== owner) throw new Fault(409,"account_changed");
+      return json(200,reminders.edit(owner,body,path.endsWith("/remove")));
+    }
+    if (path === "/api/routines" || path.startsWith("/api/routines/")) throw new Fault(501,"ai_routines_unavailable");
     if (method === "GET" && path === "/api/mobile-history") return json(200,{account:owner,historyGeneration:historyGeneration(owner)});
     if (method === "POST" && (path === "/mobile/history/erase" || path === "/api/mobile-history/erase")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");

@@ -97,3 +97,11 @@ Worker kiểm tra phiên email và chủ sở hữu installation. Mỗi ô soạ
 ### Chat đồng bộ theo tài khoản
 
 Bật `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1` ở gateway để iPhone và máy tính đọc cùng hội thoại sau khi đăng nhập. Khi cửa sổ đang hiển thị, danh sách hội thoại và nội dung mới được cập nhật tự động. Yêu cầu cần ứng dụng trên máy tính hiện một thông báo trong hội thoại và có thể đọc lại khi máy lên mạng. Trong pilot Electron, đặt `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` bằng origin HTTPS đã cấu hình trong `OMB_CONTROL_PLANE_URL` để mở chat tài khoản bằng phiên đăng nhập desktop hiện tại.
+
+### Lời nhắc hằng ngày và trang Hôm nay
+
+Trong phần lịch sử của web `/mobile`, người dùng đã đăng nhập có thể đặt tối đa 24 lời nhắc hằng ngày. Gateway lưu giờ địa phương cùng múi giờ IANA của trình duyệt. Bộ tính lịch Croner của dự án xử lý cả ngày chuyển giờ mùa hè. Cài dependency của workspace bằng `pnpm install --frozen-lockfile` khi triển khai tính năng này.
+
+Mỗi 15 giây, gateway kiểm tra lịch đến hạn và ghi một biên nhận SQLite cho từng lời nhắc, kể cả khi điện thoại ngoại tuyến. Khi gateway hoạt động trở lại sau nhiều ngày, nó ghi một biên nhận cho mốc đến hạn đầu tiên bị bỏ lỡ rồi chuyển đến lần kế tiếp trong tương lai. Mỗi lời nhắc giữ tối đa 32 biên nhận. Xóa lời nhắc cũng xóa các biên nhận của nó. Việc xóa lịch sử chat có phạm vi riêng.
+
+Web hiển thị biên nhận và hoạt động chat khi mở mục **Hôm nay và lời nhắc**. API native `GET /api/today?since=<epoch_ms>` dùng cấu trúc TodayReport hiện có và bổ sung mảng `reminders`; số routine đã chạy và ước lượng thời gian tiết kiệm chỉ tính khi có bằng chứng. Lời nhắc không khởi chạy Routine AI, không sử dụng ví và không gửi push khi ứng dụng đóng.

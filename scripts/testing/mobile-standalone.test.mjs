@@ -704,3 +704,35 @@ it.each([true,false])("stops browser delivery on logout and settles admitted wor
     expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(body.id).state).toBe("complete");
   });
 });
+
+it("withholds a truncated provider error after logout and keeps the uncertain charge held", async () => {
+  const started = Promise.withResolvers(), body = message();
+  Object.assign(f.behavior,{deferFirstDelta:true,disconnect:true,delay:60000,onProviderStream:started.resolve});
+  const pending = f.call("/send",cookie,body);
+  const stream = await started.promise;
+  try {
+    expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  } finally { stream.finish(); }
+  const response = await pending;
+  expect(response.status).toBe(401);
+  expect(await response.text()).toBe("");
+  expect(f.generations).toHaveLength(1);
+  expect(f.ledger.db.prepare("SELECT state FROM requests WHERE id=?").get(body.id).state).toBe("held");
+  expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(body.id).state).toBe("interrupted");
+});
+
+it("withholds a preparation failure after logout and releases the unsent charge", async () => {
+  const paused = Promise.withResolvers(), resume = Promise.withResolvers(), body = message();
+  f.behavior.beforeKey = async () => { paused.resolve(); await resume.promise; throw Error("fixture unavailable"); };
+  const pending = f.call("/send",cookie,body);
+  await paused.promise;
+  try {
+    expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  } finally { resume.resolve(); }
+  const response = await pending;
+  expect(response.status).toBe(401);
+  expect(await response.text()).toBe("");
+  expect(f.generations).toHaveLength(0);
+  expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toEqual({state:"retryable",cost:0});
+  expect(f.ledger.db.prepare("SELECT id FROM mobile_turns WHERE id=?").get(body.id)).toBeUndefined();
+});

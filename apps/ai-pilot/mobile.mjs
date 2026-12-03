@@ -603,6 +603,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       // Once the turn is released another process may have accepted the same send ID.
       if (preparingReleased || (error instanceof Fault && error.message === "request_attempt_expired")) {
         native.changed(owner);
+        if (!companion && !canDeliver()) return;
         if (companion && controller.signal.aborted) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
         throw error;
       }
@@ -621,7 +622,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       } else writeHistory(() => finish.run("interrupted", "", owner, body.id));
       native.changed(owner);
       if (res.destroyed || revoked) return;
-      if (!res.headersSent) throw error;
+      if (!res.headersSent) {
+        if (!companion && !canDeliver()) return;
+        throw error;
+      }
       frame({ state: "interrupted" });
       if (!revoked) res.end();
     } finally {

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_import_text">Import text</string>
+    <string name="mobile_import_text_description">Add text from a .txt or .md file to your draft</string>
+    <string name="mobile_import_text_format">Choose a .txt or .md file with valid UTF-8 text.</string>
+    <string name="mobile_import_text_limit">The file and draft must fit within 8 KB together.</string>
+    <string name="mobile_import_text_failed">Couldn’t read this file.</string>
+</resources>

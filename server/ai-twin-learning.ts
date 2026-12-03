@@ -99,15 +99,21 @@ function longInline(text: string): { question: string; answer: string } | undefi
 }
 export function hasInlineTwinAnswer(text: string, directReply = false): boolean {
   const lines = normalizeLearningText(text).split("\n");
+  const followedByAnswer: boolean[] = Array.from({ length: lines.length });
+  let nextLine = "";
+  for (let i = lines.length - 1; i >= 0; i--) {
+    followedByAnswer[i] = hasAnswerLabel(nextLine);
+    if (lines[i]!.trim()) nextLine = lines[i]!.trimStart();
+  }
   let answerContinuation = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    const marker = /(?:^|[^\S\n]|(?<=[?？]))(?:(Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]|(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]|(Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，])/giu;
+    const marker = /(?:(?:^|[^\S\n]|(?<=[?？:：—–]))(?:(Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]|(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]|(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，])|(?<=[;；.!。！])(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，])/giu;
     let cursor = 0, last = "", question = false, questionMark = false;
     let answer: boolean = answerContinuation;
     for (const match of line.matchAll(marker)) {
       for (; cursor < match.index; cursor++) if (!/\s/u.test(line[cursor]!)) { last = line[cursor]!; if (last === "?" || last === "？") questionMark = true; }
-      if (match[1]) { if (question && last) return true; question = true; answer = false; last = ""; questionMark = false; cursor = match.index + match[0].length; }
+      if (match[1]) { if (last && (question || (!answer && followedByAnswer[i]))) return true; question = true; answer = false; last = ""; questionMark = false; cursor = match.index + match[0].length; }
       else if ((question || answer) && !last) continue;
       else if (((question || answer) && last) || (!question && !answer && (questionMark || (directReply && last)))) return true;
       else { answer = true; last = ""; questionMark = false; cursor = match.index + match[0].length; }
@@ -115,6 +121,10 @@ export function hasInlineTwinAnswer(text: string, directReply = false): boolean 
     answerContinuation = answer;
   }
   return false;
+}
+export function hasExplicitTwinCorrection(text: string): boolean {
+  const match = /(?:^|[^\S\n]|(?<=[;；.!。！]))(?:(?:Correction|Đính chính|Sửa lại)[^\S\n]*[:：,，]|Actually[^\S\n]*[:：])/iu.exec(text);
+  return Boolean(match && text.slice(0, match.index).trim());
 }
 export function twinEvidenceHash(text: string): string { const normalized = normalizeLearningText(text); return answerHash(longInline(normalized)?.answer ?? withoutAnswerLabel(normalized.trim())); }
 
@@ -260,7 +270,7 @@ export function twinLearningView(
     if (hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text) && row.replyToId && byMessage.get(row.thread + ":" + row.replyToId)?.replyToId) return true;
     const correctionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;
     const mayCorrectQuestion = hasTwinQuestionAncestor(correctionParent, id => byMessage.get(row.thread + ":" + id), questionAncestors);
-    if (hasInlineTwinAnswer(row.text, mayCorrectQuestion && !isIndependentTwinQuestion(row.text))) return true;
+    if (hasInlineTwinAnswer(row.text, mayCorrectQuestion && (!isIndependentTwinQuestion(row.text) || hasExplicitTwinCorrection(row.text)))) return true;
     if (hasWrappedTwinQuestion(row.text)) return true;
     if (hasUnlabeledTwinPair(row.text)) return true;
     if (hasTwinAnswerMarker(longInline(row.text)?.answer ?? "", true)) return true;

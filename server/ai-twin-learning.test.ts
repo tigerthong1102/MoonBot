@@ -54,6 +54,10 @@ it.each([
   "Q: When is payment due?\u2028A: Friday. Correction: Monday.",
   "Q: When is payment due?\nA: Friday\nbefore noon. Correction: Monday.",
   "Q: Who approves? Q: When is payment due?\nA: Monday.",
+  "FAQ: Q: When is payment due?\nA: Monday.",
+  "FAQ — Q: When is payment due?\nA: Monday.",
+  "FAQ:Q: When is payment due?\nA: Monday.",
+  "Billing: Q: When is payment due?\nA: Monday.",
 ])("pauses additional conflicting inline evidence: %s", text => {
   const view = twinLearningView([], [], [sample("old", "Q: When is payment due?\nA: Friday.", 1), sample("new", text, 2)]);
   expect(view.incompleteSources).toContain("private");
@@ -64,6 +68,42 @@ it("pauses a correction embedded in an unlabeled reply", () => {
   const question = sample("question", "Q: When is payment due?", 1);
   const answer = { ...sample("answer", "Friday. Correction: Monday.", 2), replyToId: "question" };
   expect(twinLearningView([], [], [question, answer]).incompleteSources).toContain("private");
+});
+
+it("pauses a reply with a correction followed by a question", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const old = { ...sample("old", "Friday afternoon.", 2), replyToId: "question" };
+  const answer = { ...sample("answer", "Friday. Correction: Monday. OK?", 3), replyToId: "question" };
+  expect(twinLearningView([], [], [question, old, answer]).incompleteSources).toContain("private");
+});
+
+it("pauses a correction after a dash followed by a question", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const answer = { ...sample("answer", "Friday — Correction: Monday. OK?", 2), replyToId: "question" };
+  expect(twinLearningView([], [], [question, answer]).incompleteSources).toContain("private");
+});
+
+it("pauses a correction after a semicolon followed by a question", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const answer = { ...sample("answer", "Friday; Correction: Monday. OK?", 2), replyToId: "question" };
+  expect(twinLearningView([], [], [question, answer]).incompleteSources).toContain("private");
+});
+
+it("pauses a correction without spacing after punctuation", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const answer = { ...sample("answer", "Friday;Correction: Monday. OK?", 2), replyToId: "question" };
+  expect(twinLearningView([], [], [question, answer]).incompleteSources).toContain("private");
+});
+
+it("does not treat a hyphenated term as another answer label", () => {
+  const view = twinLearningView([], [], [sample("adapter", "Q: Which adapter?\nA: USB-A: use the black cable.", 1)]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples).toHaveLength(1);
+});
+
+it.each(["FAQ — Q: Payment deadline\nA: Monday.", "FAQ:Q: Payment deadline\nA: Monday."])("pauses a prefixed FAQ without a question mark: %s", text => {
+  const view = twinLearningView([], [], [sample("old", "Q: Payment deadline\nA: Friday.", 1), sample("new", text, 2)]);
+  expect(view.incompleteSources).toContain("private");
 });
 
 it("pauses an embedded answer label in an unlabeled reply", () => {
@@ -106,6 +146,16 @@ it("does not treat a correction word inside a standalone question as a correctio
   const parent = sample("parent", "Please provide an update.", 1);
   const question = { ...sample("question", "What, actually, is the deadline?", 2), replyToId: "parent" };
   const answer = { ...sample("answer", "Friday afternoon.", 3), replyToId: "question" };
+  const view = twinLearningView([], [], [parent, question, answer]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(example => example.message === "answer")).toBe(true);
+});
+
+it("preserves ordinary prefixed and follow-up questions", () => {
+  expect(hasInlineTwinAnswer("One more question: When is payment due?")).toBe(false);
+  const parent = sample("parent", "When is payment due?", 1);
+  const question = { ...sample("question", "Thanks. Actually, who approves the invoice?", 2), replyToId: "parent" };
+  const answer = { ...sample("answer", "The finance team.", 3), replyToId: "question" };
   const view = twinLearningView([], [], [parent, question, answer]);
   expect(view.incompleteSources).toBeUndefined();
   expect(view.examples.some(example => example.message === "answer")).toBe(true);

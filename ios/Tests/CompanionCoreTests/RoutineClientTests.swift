@@ -62,6 +62,25 @@ private final class RoutineRequestStub: URLProtocol {
 }
 
 final class RoutineClientTests: XCTestCase {
+    func testNativeTodayPreservesChangesAfterDelayedAcknowledgement() {
+        var original = DailyReminderDraft(zone: "UTC")
+        original.title = "First"
+        for change in ["title", "time", "none"] {
+            var draft = original
+            if change == "title" { draft.title = "Second" }
+            if change == "time" { draft.time = "12:30" }
+            let edited = draft
+            draft.acknowledge(id: original.id, title: original.title, time: original.time, zone: original.zone)
+            XCTAssertNotEqual(draft.id, original.id)
+            XCTAssertEqual(draft.title, change == "none" ? "" : edited.title)
+            XCTAssertEqual(draft.time, edited.time)
+            let next = draft.id
+            draft.acknowledge(id: original.id, title: edited.title, time: edited.time, zone: edited.zone)
+            XCTAssertEqual(draft.id, next)
+            XCTAssertEqual(draft.title, change == "none" ? "" : edited.title)
+        }
+    }
+
     private var session: URLSession!
     private var client: CompanionClient!
 

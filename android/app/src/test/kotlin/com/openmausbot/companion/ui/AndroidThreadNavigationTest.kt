@@ -107,6 +107,18 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun `native Today preserves newer edits on delayed acknowledgement and rotates the consumed ID once`() {
+        val original = DailyReminderDraft("UTC", title = "First")
+        for (edited in listOf(original, original.copy(title = "Second"), original.copy(time = "12:30"))) {
+            val next = edited.acknowledge(original.id, original.title, original.time, original.zone)
+            kotlin.test.assertNotEquals(original.id, next.id)
+            assertEquals(if (edited == original) "" else edited.title, next.title)
+            assertEquals(edited.time, next.time)
+            assertEquals(next, next.acknowledge(original.id, edited.title, edited.time, edited.zone))
+        }
+    }
+
+    @Test
     fun `native Today shows completed chats and requires confirmation using the displayed revision`() {
         answerAction = { json("""{"account":"alice","revision":8,"reminders":[]}""") }
         mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }

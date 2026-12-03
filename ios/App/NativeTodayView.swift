@@ -10,10 +10,7 @@ struct NativeTodayView: View {
 
     @State private var editing: CompanionClient.ReminderList?
     @State private var removal: CompanionClient.ReminderList.Schedule?
-    @State private var draftID = UUID().uuidString
-    @State private var title = ""
-    @State private var clock = "09:00"
-    @State private var zone = TimeZone.current.identifier
+    @State private var draft = DailyReminderDraft(zone: TimeZone.current.identifier)
     @State private var saving = false
     @State private var review = false
     @State private var refresh = UUID()
@@ -79,9 +76,9 @@ struct NativeTodayView: View {
                         Text("Removing this daily reminder also deletes its recorded occurrences from your account.")
                     }
                     else {
-                        TextField("Reminder title", text: $title)
-                        TextField("Daily time (HH:mm)", text: $clock)
-                        Text(verbatim: zone)
+                        TextField("Reminder title", text: $draft.title).disabled(saving)
+                        TextField("Daily time (HH:mm)", text: $draft.time).disabled(saving)
+                        Text(verbatim: draft.zone)
                     }
                     Button(action: save) {
                         if removal == nil { Text("Add daily reminder") } else { Text("Remove daily reminder") }
@@ -104,10 +101,11 @@ struct NativeTodayView: View {
             while !Task.isCancelled {
                 do {
                     let since = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
-                    snapshot = try await session.mobileToday(connectionID: connectionID, since: Int64(since * 1000))
-                    if snapshot?.1.reminders.contains(where: { $0.id == draftID }) == true {
-                        draftID = UUID().uuidString
-                        title = ""
+                    let latest = try await session.mobileToday(connectionID: connectionID, since: Int64(since * 1000))
+                    guard !Task.isCancelled, !saving else { return }
+                    snapshot = latest
+                    if let row = latest.1.reminders.first(where: { $0.id == draft.id }) {
+                        draft.acknowledge(id: row.id, title: row.title, time: row.time, zone: row.timeZone)
                     }
                     failed = false
                 } catch {
@@ -123,21 +121,24 @@ struct NativeTodayView: View {
     private struct PollKey: Equatable { let active: Bool; let refresh: UUID; let saving: Bool }
 
     private var validDraft: Bool {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
         return !trimmed.isEmpty && trimmed.utf8.count <= 480 &&
-            clock.range(of: #"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"#, options: .regularExpression) != nil
+            draft.time.range(of: #"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"#, options: .regularExpression) != nil
     }
 
     private func save() {
         guard !saving, let scope = editing, session.connection?.id == connectionID else { return }
-        let id = removal?.id ?? draftID
-        let value = removal == nil ? title.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+        let submitted = draft
+        let id = removal?.id ?? submitted.id
+        let value = removal == nil ? submitted.title.trimmingCharacters(in: .whitespacesAndNewlines) : nil
         saving = true
         Task {
             do {
                 _ = try await session.editMobileReminder(connectionID: connectionID, scope: scope, id: id,
-                                                         title: value, time: clock, timeZone: zone)
-                if value != nil { draftID = UUID().uuidString; title = "" }
+                                                         title: value, time: submitted.time, timeZone: submitted.zone)
+                if value != nil {
+                    draft.acknowledge(id: id, title: submitted.title, time: submitted.time, zone: submitted.zone)
+                }
                 review = false
             } catch { review = true }
             editing = nil

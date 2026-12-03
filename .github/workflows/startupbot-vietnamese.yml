@@ -62,7 +62,7 @@ jobs:
       - name: Test native stop and stream replay
         working-directory: ios
         run: |
-          swift test --filter testNativeTodayAndDailyReminderMutations
+          swift test --filter testNativeToday
           swift test --filter ApprovalClientTests
           swift test --filter testMobileReconnectReplaysOnlyTheCurrentTurnPrefix
       - name: Generate the app and test it on an iPhone simulator

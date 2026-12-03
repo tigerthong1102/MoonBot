@@ -28,6 +28,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
+internal data class DailyReminderDraft(
+    val zone: String,
+    val title: String = "",
+    val time: String = "09:00",
+    val id: String = UUID.randomUUID().toString(),
+) {
+    fun acknowledge(id: String, title: String, time: String, zone: String): DailyReminderDraft {
+        if (this.id != id) return this
+        val unchanged = this.title.trim() == title.trim() && this.time == time && this.zone == zone
+        return copy(id = UUID.randomUUID().toString(), title = if (unchanged) "" else this.title)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NativeTodayButton(session: Session, connectionId: String) {
@@ -38,10 +51,8 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
     var failed by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CompanionClient.ReminderList?>(null) }
     var removal by remember { mutableStateOf<CompanionClient.ReminderSchedule?>(null) }
-    var draftId by remember { mutableStateOf(UUID.randomUUID().toString()) }
-    var title by remember { mutableStateOf("") }
-    var time by remember { mutableStateOf("09:00") }
-    val zone = remember { ZoneId.systemDefault().id }
+    var draft by remember { mutableStateOf(DailyReminderDraft(ZoneId.systemDefault().id)) }
+    val (zone, title, time) = draft
     var saving by remember { mutableStateOf(false) }
     var review by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -57,9 +68,9 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
                     null
                 }
                 failed = snapshot == null
-                if (snapshot?.second?.reminders?.any { it.id == draftId } == true) {
-                    draftId = UUID.randomUUID().toString()
-                    title = ""
+                currentCoroutineContext().ensureActive()
+                if (!saving) snapshot?.second?.reminders?.firstOrNull { it.id == draft.id }?.let {
+                    draft = draft.acknowledge(it.id, it.title, it.time, it.timeZone)
                 }
                 delay(15_000)
             }
@@ -110,9 +121,9 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
                 Text(stringResource(R.string.today_remove_scope))
             }
             else Column {
-                OutlinedTextField(title, { title = it }, singleLine = true, enabled = !saving,
+                OutlinedTextField(title, { draft = draft.copy(title = it) }, singleLine = true, enabled = !saving,
                     label = { Text(stringResource(R.string.today_name)) })
-                OutlinedTextField(time, { time = it }, singleLine = true, enabled = !saving,
+                OutlinedTextField(time, { draft = draft.copy(time = it) }, singleLine = true, enabled = !saving,
                     label = { Text(stringResource(R.string.today_clock)) })
                 Text(zone)
             }
@@ -121,15 +132,15 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
         confirmButton = {
             TextButton(enabled = !saving && (target != null || valid), onClick = {
                 if (!saving) {
+                    val submitted = draft
                     saving = true
                     scope.launch {
                         try {
-                            val result = session.editMobileReminder(connectionId, editScope, target?.id ?: draftId,
-                                if (target == null) title.trim() else null, time, zone)
+                            val result = session.editMobileReminder(connectionId, editScope, target?.id ?: submitted.id,
+                                if (target == null) submitted.title.trim() else null, submitted.time, submitted.zone)
                             review = result == null
                             if (result != null && target == null) {
-                                draftId = UUID.randomUUID().toString()
-                                title = ""
+                                draft = draft.acknowledge(submitted.id, submitted.title, submitted.time, submitted.zone)
                             }
                         } catch (error: CancellationException) {
                             currentCoroutineContext().ensureActive()

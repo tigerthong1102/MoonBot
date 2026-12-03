@@ -1584,3 +1584,22 @@ public struct CompanionClient: Sendable {
         return eventStream(request: streamRequest, session: streamingSession ?? Self.streaming, beforeConnect: { try await validateServerIdentity() })
     }
 }
+
+public struct DailyReminderDraft {
+    public private(set) var id = UUID().uuidString
+    public var title = ""
+    public var time = "09:00"
+    public let zone: String
+
+    public init(zone: String) { self.zone = zone }
+
+    public mutating func acknowledge(id: String, title: String, time: String, zone: String) {
+        guard self.id == id else { return }
+        self.id = UUID().uuidString
+        let current = self.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let saved = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if current.utf8.elementsEqual(saved.utf8), self.time == time, self.zone == zone {
+            self.title = ""
+        }
+    }
+}

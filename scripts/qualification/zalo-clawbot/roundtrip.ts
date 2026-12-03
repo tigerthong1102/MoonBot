@@ -44,5 +44,7 @@ export async function qualifyClawbotRoundtrip(options: {
   }
   if (signal.aborted) return "cancelled";
   if (now() >= options.expires) return "expired";
-  return runOfficialRoundtrip({ accountId, token: candidate.botToken, db: options.db, announce: options.announce, request: guardedRequest, signal: sessionSignal });
+  return runOfficialRoundtrip({ accountId, token: candidate.botToken, db: options.db, announce: options.announce, request: guardedRequest, signal: sessionSignal,
+    beforeArm: () => { if (sessionSignal.aborted || now() >= options.expires) throw new Error("expired"); },
+  });
 }

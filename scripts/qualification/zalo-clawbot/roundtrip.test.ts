@@ -97,3 +97,26 @@ it("stops before a reply when the session expires while polling", async () => {
     expect(f.sends).toEqual([]);
   } finally { f.db.close(); }
 });
+
+it("does not arm a send receipt when expiry occurs while reading the final webhook response", async () => {
+  const first = fixture(), next = fixture();
+  let now = 1, webhooks = 0;
+  const request: typeof fetch = async (input, init) => {
+    const result = await first.options.request(input, init);
+    if (new URL(String(input)).pathname.endsWith("/getWebhookInfo") && ++webhooks === 4) {
+      await result.body?.cancel();
+      const stream = new ReadableStream<Uint8Array>({ pull(controller) {
+        now = 60_000;
+        controller.enqueue(new TextEncoder().encode(JSON.stringify({ ok: true, result: { url: "" } })));
+        controller.close();
+      } }, { highWaterMark: 0 });
+      return new Response(stream);
+    }
+    return result;
+  };
+  try {
+    expect(await qualifyClawbotRoundtrip({ ...first.options, request, now: () => now, expires: 60_000 })).toBe("stopped");
+    expect(first.sends).toEqual([]);
+    expect(await qualifyClawbotRoundtrip({ ...next.options, db: first.db })).toBe("provider-acknowledged");
+  } finally { first.db.close(); next.db.close(); }
+});

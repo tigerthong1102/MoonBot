@@ -293,17 +293,19 @@ export class Ledger {
     });
   }
   // Called under BEGIN IMMEDIATE so refund, retry eligibility and the dispatch fence change together.
-  releasePreparing(owner, id, token, recovering) {
+  releasePreparing(owner, id, token, removeEmptyThread = false) {
     const attempt = this.db.prepare(`SELECT a.mobileThread FROM inference_attempts a JOIN requests r USING(owner,id)
       WHERE a.owner=? AND a.id=? AND a.token=? AND a.preparing=1 AND r.state='held' AND r.generation IS NULL`).get(owner,id,token);
     if (!attempt) return false;
     this.settleInTransaction(owner,id,"unsent-" + token,0,{},true);
     this.db.prepare("DELETE FROM inference_attempts WHERE owner=? AND id=?").run(owner,id);
-    if (recovering && attempt.mobileThread != null) {
+    if (attempt.mobileThread != null) {
       this.db.prepare("UPDATE mobile_turns SET state='stopped' WHERE owner=? AND id=? AND thread=? AND state='stopping'")
         .run(owner,id,attempt.mobileThread);
       this.db.prepare(`DELETE FROM mobile_turns WHERE owner=? AND id=? AND thread=? AND state='running'
         AND NOT EXISTS (SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?)`).run(owner,id,attempt.mobileThread,owner,id);
+      if (removeEmptyThread) this.db.prepare(`DELETE FROM mobile_threads WHERE owner=? AND id=?
+        AND NOT EXISTS (SELECT 1 FROM mobile_turns WHERE owner=? AND thread=?)`).run(owner,attempt.mobileThread,owner,attempt.mobileThread);
     }
     return true;
   }
@@ -316,7 +318,7 @@ export class Ledger {
     return this.tx(() => {
       let released = false;
       for (const row of expired) {
-        if (this.releasePreparing(row.owner,row.id,row.token,true)) released = true;
+        if (this.releasePreparing(row.owner,row.id,row.token)) released = true;
       }
       return released;
     });

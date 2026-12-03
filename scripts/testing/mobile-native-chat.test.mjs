@@ -304,6 +304,55 @@ it("keeps a stopped native turn interrupted if a supplier finishes and charges i
     .get("alice",body.sendId).state).toBe("settled");
 });
 
+it("rejects Stop on the old gateway and honors Stop on the replacement before inference", async () => {
+  const token = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const base = "/api/bots/" + bot.id;
+  const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Try again"};
+  const stop = {threadId:bot.threadId,turnId:send.sendId};
+  const gates = [Promise.withResolvers(),Promise.withResolvers()];
+  const entered = [Promise.withResolvers(),Promise.withResolvers()];
+  let keys = 0;
+  fixture.behavior.beforeKey = async () => {
+    const i = keys++;
+    entered[i].resolve();
+    await gates[i].promise;
+  };
+  const other = new Ledger(fixture.file);
+  const server = pilotServer(other,fixture.settings,fixture.http);
+  server.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  const second = (path,body) => fetch("http://127.0.0.1:" + server.address().port + base + path,{
+    method:"POST",headers:{authorization:"Bearer " + token,"content-type":"application/json"},body:JSON.stringify(body),
+  });
+  const first = request(token,base + "/messages",send);
+  let replacement;
+  try {
+    await entered[0].promise;
+    other.db.prepare("UPDATE inference_attempts SET expires=0 WHERE id=?").run(send.sendId);
+    expect(other.recoverPreparing("alice",send.sendId)).toBe(true);
+    // The mock has not issued either key. Model an operator clearing that separate provisioning quarantine.
+    other.db.prepare("UPDATE users SET keyState=NULL WHERE id='alice' AND keyState='provisioning'").run();
+    replacement = second("/messages",send);
+    await entered[1].promise;
+    expect((await request(token,base + "/interrupt",stop)).status).toBe(409);
+    expect(other.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(send.sendId).state).toBe("running");
+    expect((await second("/interrupt",stop)).status).toBe(200);
+    gates.forEach(g => g.resolve());
+    expect((await first).status).toBe(409);
+    expect((await replacement).status).toBe(200);
+    expect(fixture.generations).toHaveLength(0);
+    expect(other.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(send.sendId).state).toBe("stopped");
+    expect(other.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(send.sendId)).toEqual({state:"retryable",cost:0});
+  } finally {
+    gates.forEach(g => g.resolve());
+    await Promise.all([first,replacement]);
+    await new Promise(resolve => server.close(resolve));
+    other.db.close();
+  }
+});
+
 it("recovers the pre-dispatch wallet hold while preserving an acknowledged native Stop", async () => {
   const token = await signIn("alice");
   fixture.grant("alice");

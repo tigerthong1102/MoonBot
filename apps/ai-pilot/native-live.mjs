@@ -9,9 +9,9 @@ export function nativeLive() {
     const group = subscribers.get(owner);
     if (group) group.revision++;
   }
-  function startTurn(owner, thread, id, controller) {
+  function startTurn(owner, thread, id, controller, instance) {
     const active = turns.get(owner) ?? new Map();
-    const turn = { id, controller, text:"" };
+    const turn = { id, instance, controller, text:"" };
     turns.set(owner,active);
     active.set(thread,turn);
     changed(owner);

@@ -135,13 +135,18 @@ export function router(ledger, settings, http = fetch) {
       key = await keyFor(owner, config);
       stream?.signal.throwIfAborted();
     } catch (e) {
-      if (!ledger.tx(() => ledger.releasePreparing(owner,id,token,false))) throw new Fault(409,"request_attempt_expired");
+      if (!ledger.tx(() => ledger.releasePreparing(owner,id,token,stream?.newMobileThread))) throw new Fault(409,"request_attempt_expired");
+      stream?.onPreparingReleased?.();
       throw e;
     }
-    const claimed = db.prepare(`UPDATE inference_attempts SET preparing=0
-      WHERE owner=? AND id=? AND token=? AND preparing=1 AND expires>?`).run(owner,id,token,Date.now());
-    if (!claimed.changes) {
-      ledger.recoverPreparing(owner,id);
+    const claimed = ledger.tx(() => {
+      if (stream?.mobileThread && !db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state='running'")
+        .get(owner,stream.mobileThread,id)) return false;
+      return db.prepare(`UPDATE inference_attempts SET preparing=0
+        WHERE owner=? AND id=? AND token=? AND preparing=1 AND expires>?`).run(owner,id,token,Date.now()).changes;
+    });
+    if (!claimed) {
+      ledger.tx(() => ledger.releasePreparing(owner,id,token,stream?.newMobileThread));
       throw new Fault(409,"request_attempt_expired");
     }
     let result;

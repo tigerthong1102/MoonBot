@@ -1,6 +1,7 @@
 import { nativeChat, nativePath } from "./native-chat.mjs";
 import { needsDesktop } from "./mobile-desktop-task.mjs";
 import { sealDraft } from "../../electron/mobile-desktop-envelope.mjs";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { createControlPlaneClient, ControlPlaneError } from "../../electron/control-plane-client.mjs";
@@ -348,6 +349,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (!db.prepare("SELECT 1 FROM users WHERE id=?").get(owner) ||
           !ledger.balances(owner).some(b => b.available > 0)) throw new Fault(402, "personal_credit_exhausted");
     }
+    const instance = companion ? randomUUID() : null;
     const messages = ledger.tx(() => {
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get(owner, body.id))
         throw new Fault(409, "request_exists");
@@ -373,11 +375,12 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         context.unshift({ role: "user", content: turn.prompt }, { role: "assistant", content: turn.answer });
       }
       db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,'running',?)").run(owner, thread, body.id, body.prompt, Date.now());
+      if (instance) db.prepare("INSERT INTO mobile_native_turn_instances VALUES (?,?,?)").run(owner,body.id,instance);
       db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(Date.now(), owner, thread);
       return [{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }];
     });
     const controller = new AbortController();
-    const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller) : null;
+    const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller,instance) : null;
     if (!companion) {
       res.on("close", () => controller.abort());
       if (res.destroyed) controller.abort();
@@ -389,8 +392,13 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       res.write(JSON.stringify(data) + "\n");
     };
     res.setHeader("x-request-id", body.id);
+    let preparingReleased = false;
     try {
-      const stream = { mobileThread:thread, signal:controller.signal, delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }) };
+      const stream = {
+        mobileThread:thread, newMobileThread:isNew, signal:controller.signal,
+        onPreparingReleased() { preparingReleased = true; },
+        delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }),
+      };
       const request = { model:config.model, messages };
       const result = ownKey ? await personalAI.run(session, body.id, request, config, stream)
         : await gateway.run(owner, body.id, request, config, stream);
@@ -404,7 +412,9 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       frame({ state });
       res.end();
     } catch (error) {
-      if (error instanceof Fault && error.message === "request_attempt_expired") {
+      // Once the turn is released another process may have accepted the same send ID.
+      if (preparingReleased || (error instanceof Fault && error.message === "request_attempt_expired")) {
+        native.changed(owner);
         if (companion && controller.signal.aborted) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
         throw error;
       }
@@ -427,6 +437,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       frame({ state: "interrupted" });
       res.end();
     } finally {
+      if (instance) db.prepare("DELETE FROM mobile_native_turn_instances WHERE owner=? AND id=? AND instance=?").run(owner,body.id,instance);
       nativeTurn?.end();
     }
   }

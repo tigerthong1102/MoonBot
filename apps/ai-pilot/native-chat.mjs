@@ -19,6 +19,8 @@ export function nativeChat(ledger, lists, origin) {
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_task_preferences(owner TEXT NOT NULL,thread TEXT NOT NULL,value TEXT NOT NULL,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS mobile_native_turn_instances(owner TEXT NOT NULL,id TEXT NOT NULL,instance TEXT NOT NULL,
+      PRIMARY KEY(owner,id), FOREIGN KEY(owner,id) REFERENCES mobile_turns(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_receipts(owner TEXT NOT NULL,id TEXT NOT NULL,session TEXT NOT NULL REFERENCES mobile_sessions(handle) ON DELETE CASCADE,
       fingerprint TEXT NOT NULL,PRIMARY KEY(owner,id), FOREIGN KEY(owner,id) REFERENCES mobile_turns(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_choices(session TEXT NOT NULL REFERENCES mobile_sessions(handle) ON DELETE CASCADE,
@@ -29,7 +31,8 @@ export function nativeChat(ledger, lists, origin) {
   `);
   // Only the previously running gateway owned these controllers. Its accepted stops survive restart.
   db.prepare("UPDATE mobile_turns SET state='stopped' WHERE state='stopping'").run();
-  const requestStop = db.prepare("UPDATE mobile_turns SET state='stopping' WHERE owner=? AND thread=? AND id=? AND state IN ('running','stopping')");
+  const requestStop = db.prepare(`UPDATE mobile_turns SET state='stopping' WHERE owner=? AND thread=? AND id=? AND state IN ('running','stopping')
+    AND EXISTS (SELECT 1 FROM mobile_native_turn_instances i WHERE i.owner=mobile_turns.owner AND i.id=mobile_turns.id AND i.instance=?)`);
   const assign = db.prepare("INSERT INTO mobile_native_task_groups VALUES (?,?,?)");
   function roster(owner) {
     const groups = new Map();
@@ -185,7 +188,7 @@ export function nativeChat(ledger, lists, origin) {
     if (thread && action === "interrupt") {
       const turn = live.turn(owner,thread.id);
       if (turn && turn.id === body.turnId) {
-        if (!requestStop.run(owner,thread.id,body.turnId).changes) throw new Fault(409,"turn_changed");
+        if (!requestStop.run(owner,thread.id,body.turnId,turn.instance).changes) throw new Fault(409,"turn_changed");
         turn.controller.abort();
       } else if (typeof body.turnId !== "string" || !db.prepare(
         "SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state IN ('stopping','stopped','complete','limited','interrupted')",

@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { once } from "node:events";
+import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { invite } from "../../apps/ai-pilot/accounts.mjs";
@@ -112,6 +114,53 @@ it("directs desktop work to pairing without enqueueing, charging or claiming com
     expect((await res.json()).error.code).toBe("desktop_required");
   }
   expect(f.generations).toHaveLength(0);
+});
+
+it("commits the refund and turn cleanup before the failing HTTP handler can touch a replacement", async () => {
+  const body = message();
+  const balance = f.ledger.summary("alice").purchased;
+  const snapshot = f.dir + "/after-unsent.sqlite";
+  const managementKey = f.settings.managementKey;
+  f.settings.managementKey = "";
+  const originalTx = f.ledger.tx.bind(f.ledger);
+  let captured = false;
+  f.ledger.tx = work => {
+    const result = originalTx(work);
+    if (!captured && f.ledger.db.prepare("SELECT 1 FROM requests WHERE id=? AND state='retryable'").get(body.id)) {
+      captured = true;
+      f.ledger.db.prepare("VACUUM INTO ?").run(snapshot);
+      // A second handler may already have claimed the released ID when the first handler resumes.
+      originalTx(() => {
+        f.ledger.db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run("alice",thread,"replacement",Date.now());
+        f.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,'running',?)")
+          .run("alice",thread,body.id,body.prompt,Date.now());
+      });
+    }
+    return result;
+  };
+  try { expect((await f.call("/send",cookie,body)).status).toBe(503); }
+  finally { f.ledger.tx = originalTx; f.settings.managementKey = managementKey; }
+  expect(captured).toBe(true);
+  expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(body.id).state).toBe("running");
+  const recovered = new Ledger(snapshot);
+  const server = pilotServer(recovered,f.settings,f.http);
+  server.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  try {
+    expect(recovered.summary("alice").purchased).toBe(balance);
+    expect(recovered.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toEqual({state:"retryable",cost:0});
+    expect(recovered.db.prepare("SELECT id FROM mobile_turns WHERE id=?").get(body.id)).toBeUndefined();
+    expect(f.generations).toHaveLength(0);
+    const response = await fetch("http://127.0.0.1:" + server.address().port + "/mobile/send",{
+      method:"POST",headers:{cookie,origin:f.settings.mobileOrigin,"content-type":"application/json"},body:JSON.stringify(body),
+    });
+    expect(await response.text()).toContain('"state":"complete"');
+    expect(recovered.summary("alice").purchased).toBe(balance - 100);
+    expect(f.generations).toHaveLength(1);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    recovered.db.close();
+  }
 });
 
 it("recovers expired pre-dispatch holds once and fences the suspended worker before inference", async () => {

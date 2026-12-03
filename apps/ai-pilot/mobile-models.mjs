@@ -1,6 +1,7 @@
 import { Fault } from "./ledger.mjs";
 
 const instanceId = "startupbot-text";
+const driverKind = "openrouter";
 
 export function mobileModels(db, readCatalog) {
   db.exec(`
@@ -37,12 +38,31 @@ export function mobileModels(db, readCatalog) {
       throw new Fault(409,"turn_in_progress");
     save.run(owner,thread,input.model);
   }
+  function policies(config) {
+    return [config,...(config.mobileModels ?? [])];
+  }
+  function providerCatalog(account,config,managedConfigured,personal) {
+    const routes = [{
+      provider:"managed", payer:"accountWallet", credentialScope:"account",
+      state:!config.managedLimits?.enabled ? "paused" : managedConfigured ? "configured" : "unconfigured",
+    }];
+    if (personal?.enabled) routes.push({
+      provider:"openrouter", payer:"personal", credentialScope:"session",
+      state:personal.connected ? "connected" : "connectionRequired",
+    });
+    const models = policies(config).map(({model,maxOutput,maxPromptUsdPerMillion,maxOutputUsdPerMillion}) =>
+      ({model,maxOutput,maxPromptUsdPerMillion,maxOutputUsdPerMillion}));
+    return {version:1,account,engines:[{
+      instanceId,driverKind,execution:"gateway",capabilities:["textChat"],
+      defaultModel:config.model,models,routes,
+    }]};
+  }
   function instances(config) {
-    const options = [config,...(config.mobileModels ?? [])].map(({model}) => ({id:model,label:model}));
-    return [{instanceId,driverKind:"openrouter",displayName:"StartupBot",snapshot:{state:"available"},models:{default:config.model,options}}];
+    const options = policies(config).map(({model}) => ({id:model,label:model}));
+    return [{instanceId,driverKind,displayName:"StartupBot",snapshot:{state:"available"},models:{default:config.model,options}}];
   }
   const signature = p => JSON.stringify([p.model,p.maxOutput,p.maxPromptUsdPerMillion,p.maxOutputUsdPerMillion]);
   const turn = db.prepare("SELECT model,policy FROM mobile_turn_models WHERE owner=? AND id=?");
   const record = db.prepare("INSERT INTO mobile_turn_models VALUES (?,?,?,?)");
-  return {readCatalog,instanceId,validate,selected,selection,resolve,change,instances,turn,record,save,signature};
+  return {readCatalog,providerCatalog,instanceId,validate,selected,selection,resolve,change,instances,turn,record,save,signature};
 }

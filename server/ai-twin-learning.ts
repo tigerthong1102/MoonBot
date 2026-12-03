@@ -257,6 +257,7 @@ export function twinLearningView(
   const explicitlyAnswered = new Set(ordered.flatMap(row => row.replyToId && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text)) ? [row.thread + ":" + row.replyToId] : []));
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
+    if (hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text) && row.replyToId && byMessage.get(row.thread + ":" + row.replyToId)?.replyToId) return true;
     const correctionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;
     const mayCorrectQuestion = hasTwinQuestionAncestor(correctionParent, id => byMessage.get(row.thread + ":" + id), questionAncestors);
     if (hasInlineTwinAnswer(row.text, mayCorrectQuestion && !isIndependentTwinQuestion(row.text))) return true;
@@ -272,7 +273,7 @@ export function twinLearningView(
     if (supplementalByParent.has(row.thread + ":" + row.message) && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text))) return true;
     if (supplementalByParent.has(row.thread + ":" + row.message) && /^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text)) {
       const firstQuestion = row.text.search(/\n[^\S\n]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]/iu);
-      return row.replyToId ? hasTwinAnswerMarker(row.text.slice(0, firstQuestion)) : false;
+      return row.replyToId ? Boolean(row.text.slice(row.text.indexOf("\n") + 1, firstQuestion).trim()) : false;
     }
     if (row.replyToId && supplementalByParent.has(row.thread + ":" + row.message) && !longInline(row.text)) return true;
     if (row.replyToId && twinHasQuestionMarker(row.text) && !hasQuestionLabel(row.text) && !/^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text)) return true;

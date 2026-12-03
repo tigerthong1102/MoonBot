@@ -85,6 +85,22 @@ it("pauses a correction to a correction-prefixed question following a status", (
   expect(twinLearningView([], [], [status, question, answer]).incompleteSources).toContain("private");
 });
 
+it("pauses nested correction-prefixed questions when ancestry is ambiguous", () => {
+  const old = sample("old", "Q: When is payment due?\nA: Friday.", 1);
+  const first = sample("first", "We discussed shipping.", 2);
+  const second = { ...sample("second", "The report is ready.", 3), replyToId: "first" };
+  const question = { ...sample("question", "Actually, when is payment due?", 4), replyToId: "second" };
+  const answer = { ...sample("answer", "A: Monday afternoon.", 5), replyToId: "question" };
+  expect(twinLearningView([], [], [old, first, second, question, answer]).incompleteSources).toContain("private");
+});
+
+it("pauses an unlabeled answer before a headed FAQ in a reply", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const old = { ...sample("old", "Friday afternoon.", 2), replyToId: "question" };
+  const reply = { ...sample("reply", "Billing FAQ\nMonday afternoon.\nQ: Who approves?\nA: Finance.", 3), replyToId: "question" };
+  expect(twinLearningView([], [], [question, old, reply]).incompleteSources).toContain("private");
+});
+
 it("does not treat a correction word inside a standalone question as a correction", () => {
   expect(hasInlineTwinAnswer("What, actually, is the deadline?")).toBe(false);
   const parent = sample("parent", "Please provide an update.", 1);

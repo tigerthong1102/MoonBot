@@ -50,6 +50,12 @@ Android 14/API 34: cùng APK `8296cf3fd` cài, mở và đăng nhập thành cô
 
 iOS: [PR #214](https://github.com/tigerthong1102/MoonBot/pull/214) còn BLOCKED sau review vì chưa chứng minh giới hạn tài nguyên khi PDFKit mở/vẽ tài liệu và khả năng đọc bảng ở ảnh thu nhỏ. Chưa ghép vào nhánh tích hợp. Việc xem PDF bằng trình hệ thống không tương đương trích xuất và kiểm toán chứng từ.
 
+### XLSX: nền tảng ngoại tuyến, mobile chưa hoàn tất
+
+[PR #216](https://github.com/tigerthong1102/MoonBot/pull/216) đọc một ô có nguồn trong tập con XLSX chỉ có giá trị, giữ số nguyên văn và SHA-256 của workbook, từ chối công thức, styles và các trường hợp hiển thị/nguồn chưa chứng minh. Trên `21a1bae3b`, 16 test và kiểm tra TypeScript server đạt; review độc lập 11 test. Không có API hoặc giao diện mobile. [PR #217](https://github.com/tigerthong1102/MoonBot/pull/217) chỉ thử worker cô lập với dữ liệu giả: không mạng, rootfs chỉ đọc, cgroup 192 MiB, swap 0 và 32 PID; giá trị `-0012.50` được giữ nguyên. Không suy ra trần bộ nhớ trong mọi tình huống hay trạng thái production từ fixture này.
+
+Để nhận XLSX thật, còn thiếu adapter production có xác thực tiến trình qua socket, quota người dùng/toàn hệ thống trước khi đọc nội dung, và bằng chứng ingress không đệm hoặc ghi tệp vào log/đĩa. Chưa có giao diện đồng ý gửi workbook hay luồng ô hoàn chỉnh. Fixture Node `da7d50c19` chỉ trả 501 trước `100 Continue`; chưa ghép vì không xử lý được tài liệu. Không tính XLSX là hoàn tất.
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |

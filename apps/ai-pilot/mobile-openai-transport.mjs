@@ -22,7 +22,13 @@ async function consume(response, contract, check, onDelta, signal) {
   const line = Buffer.alloc(maxFrame);
   let used = 0, frame = 0, total = 0, chunks = 0, events = 0;
   const data = [];
-  const stop = () => cancel(reader);
+  let released = false;
+  const stop = () => {
+    if (released) return;
+    released = true;
+    cancel(reader);
+    reader.releaseLock();
+  };
   signal.addEventListener("abort",stop,{once:true});
   try {
     while (true) {
@@ -54,15 +60,24 @@ async function consume(response, contract, check, onDelta, signal) {
         data.length = 0;
         if (event.kind === "complete") return event;
         if (event.kind === "delta") {
-          await onDelta(event,signal);
+          const interrupted = Promise.withResolvers();
+          const abort = () => interrupted.reject(signal.reason);
+          signal.addEventListener("abort",abort,{once:true});
+          try {
+            await Promise.race([interrupted.promise,Promise.resolve().then(() => {
+              signal.throwIfAborted();
+              return onDelta(event,signal);
+            })]);
+          } finally {
+            signal.removeEventListener("abort",abort);
+          }
           check();
         }
       }
     }
   } finally {
     signal.removeEventListener("abort",stop);
-    cancel(reader);
-    reader.releaseLock();
+    stop();
   }
 }
 

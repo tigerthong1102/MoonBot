@@ -85,8 +85,11 @@ it.each(["read","callback"])("aborts during a stalled %s without waiting for the
   }),{headers}));
   const pending = run({http,signal:stop.signal,onDelta:()=>{entered.resolve();return stalled.promise;}});
   await entered.promise;
+  const body = http.mock.results[0].value.body;
+  expect(body.locked).toBe(true);
   stop.abort(Error(key));
   await expect(pending).rejects.toThrow(unknown);
+  expect(body.locked).toBe(false);
   expect(cancelled).toHaveBeenCalledOnce();
   expect(http).toHaveBeenCalledOnce();
   stalled.resolve();
@@ -113,6 +116,7 @@ it("signals the internal timeout to a paused consumer before it can publish a la
     await vi.advanceTimersByTimeAsync(100);
     await rejected;
     expect(signal.aborted).toBe(true);
+    expect(http.mock.results[0].value.body.locked).toBe(false);
     release.resolve();
     await finished.promise;
     expect(writes).toEqual([]);

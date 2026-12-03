@@ -17,6 +17,7 @@ type LessonForm = {
   requiresReview?: boolean;
   sourceThread?: string;
   sourceMessage?: string;
+  sourceDigest?: string;
 };
 
 export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning, example, unavailable = [], onSourceUnavailable, onPendingChange, allowedSources }: {
@@ -54,6 +55,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
     if (active.current) { processedExample.current = example; return; }
     if (processedExample.current === example) return;
     processedExample.current = example;
+    if (form?.requiresReview && form.sourceThread === example.thread && form.sourceMessage === example.message && (!form.sourceDigest || form.sourceDigest !== example.digest)) { setError("sourceReview"); return; }
     setOpen(true);
     setError(null);
     setSelecting(false);
@@ -62,7 +64,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
     setForm(current => current?.requiresReview && current.sourceThread === example.thread && current.sourceMessage === example.message
       ? { ...current, requiresReview: false, example: { thread: example.thread, message: example.message, digest: example.digest } }
       : { question: example.question ?? "", answer: example.text, allowProvider: false,
-        example: { thread: example.thread, message: example.message, digest: example.digest }, sourceThread: example.thread, sourceMessage: example.message });
+        example: { thread: example.thread, message: example.message, digest: example.digest }, sourceThread: example.thread, sourceMessage: example.message, sourceDigest: example.digest });
   }, [example, pending]);
 
   useEffect(() => {
@@ -114,7 +116,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (form?.question.trim() && form.answer.trim() && !form.requiresReview) {
-      const { sourceThread: _sourceThread, sourceMessage: _sourceMessage, requiresReview: _requiresReview, ...payload } = form;
+      const { sourceThread: _sourceThread, sourceMessage: _sourceMessage, sourceDigest: _sourceDigest, requiresReview: _requiresReview, ...payload } = form;
       void write("POST", { ...payload, saveAsLesson: true });
     }
   }

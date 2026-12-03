@@ -82,7 +82,7 @@ it("keeps the failed draft and error when another review arrives during save", a
 it("keeps edited text after a conflict and requires renewed review", async () => {
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host); roots.push(root);
-  const example = { thread: "one", message: "first", question: "Question?", text: "Original answer." };
+  const example = { thread: "one", message: "first", question: "Question?", text: "Original answer.", digest: "a".repeat(64) };
   const props = { twin, lessons: [], changed: vi.fn(), refresh: vi.fn(), refreshLearning: vi.fn() };
   await act(async () => root.render(createElement(AiTwinLessons, { ...props, example })));
   const answer = host.querySelector("textarea")!;
@@ -93,6 +93,10 @@ it("keeps edited text after a conflict and requires renewed review", async () =>
   expect(host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
   expect(props.refreshLearning).toHaveBeenCalledOnce();
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: null, allowedSources: ["one"] })));
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: { ...example, digest: "b".repeat(64) }, allowedSources: ["one"] })));
+  expect(host.querySelector("textarea")?.value).toBe("My edited answer.");
+  expect(host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
   await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: null, allowedSources: ["one"] })));
   await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: { ...example, digest: "a".repeat(64) }, allowedSources: ["one"] })));
   expect(host.querySelector("textarea")?.value).toBe("My edited answer.");

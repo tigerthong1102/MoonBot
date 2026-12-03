@@ -5,6 +5,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { launchVerificationServer, runControlOmb, type VerificationServer } from "../scripts/control-omb.ts";
@@ -48,18 +49,40 @@ async function turn(botId: string, calls: unknown[]): Promise<Dump> {
 }
 
 /** Settings backups contain the credentials in config.json and require the same protection. */
-function filesHolding(secret: string): string[] {
-  const found: string[] = [];
+function filesToScan() {
+  const files = new Map<string, { ino: number; size: number; ctimeMs: number; mtimeMs: number }>();
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       const stat = statSync(path);
       if (stat.isDirectory()) walk(path);
-      else if (stat.isFile() && stat.size < 20_000_000 && path !== fixture.fixtureDumpPath && !name.startsWith(CONFIG_BACKUP_PREFIX) && readFileSync(path).includes(secret)) found.push(relative(fixture.info.dataDir, path));
+      else if (stat.isFile() && stat.size < 20_000_000 && path !== fixture.fixtureDumpPath && !name.startsWith(CONFIG_BACKUP_PREFIX)) {
+        const { ino, size, ctimeMs, mtimeMs } = stat;
+        files.set(path, { ino, size, ctimeMs, mtimeMs });
+      }
     }
   };
   walk(fixture.info.dataDir);
-  return found.sort();
+  return files;
+}
+
+function filesHolding(secret: string): string[] {
+  const found = new Set<string>();
+  const maxAttempts = 5;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const before = filesToScan();
+      for (const path of before.keys()) {
+        if (readFileSync(path).includes(secret)) found.add(relative(fixture.info.dataDir, path));
+      }
+      if (isDeepStrictEqual(before, filesToScan())) {
+        return [...found].sort();
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT" || attempt === maxAttempts) throw error;
+    }
+  }
+  throw new Error("The fixture data kept changing during the Postiz credential scan");
 }
 
 const draft = { socialPost: [{ integrationId: "int_linkedin", date: "2026-11-02T09:00:00.000Z", type: "draft", shortLink: false, isPremium: false, settings: [],

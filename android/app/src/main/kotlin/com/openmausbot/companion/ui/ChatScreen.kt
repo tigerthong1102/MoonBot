@@ -1,6 +1,7 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import android.content.ActivityNotFoundException
 import android.view.KeyCharacterMap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -60,11 +61,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -111,6 +114,7 @@ import com.openmausbot.companion.core.LocalMessageLink
 import com.openmausbot.companion.core.Message
 import com.openmausbot.companion.core.PendingMessageAttachment
 import com.openmausbot.companion.core.QueuedSend
+import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.ThreadRef
 import com.openmausbot.companion.core.TranscriptRow
 import com.openmausbot.companion.core.target
@@ -120,6 +124,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -422,6 +427,59 @@ private fun LoadedChat(
         hudOpen = SlashCommands.opensOnDraft(composerDraft.text)
     }
 
+    val textImportDestination = remember(connection?.id, composer, desktopControls) {
+        connection?.id?.takeUnless { desktopControls }?.let { MobileTextImport.Destination(it, threadId) }
+    }
+    val currentTextImportDestination by rememberUpdatedState(textImportDestination)
+    var requestedTextImport by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    val restoreState by session.restoreState.collectAsState()
+    var importConnectionResolved by remember { mutableStateOf(false) }
+    SideEffect {
+        if (restoreState != Session.RestoreState.Pending) importConnectionResolved = true
+        requestedTextImport = MobileTextImport.retainPickerSlot(
+            requestedTextImport, textImportDestination, importConnectionResolved,
+        )
+    }
+    val textImportJob = remember(textImportDestination) { mutableStateOf<Job?>(null) }
+    DisposableEffect(textImportJob) {
+        onDispose { textImportJob.value?.cancel() }
+    }
+    val pickTextFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val request = requestedTextImport
+        requestedTextImport = null
+        val destination = currentTextImportDestination
+        if (uri == null || destination == null || !destination.matchesRequest(request) ||
+            !destination.isCurrent(textImportDestination, session.connection.value?.id) ||
+            preparingAttachments || sendingMessage
+        ) return@rememberLauncherForActivityResult
+        preparingAttachments = true
+        attachmentError = null
+        dictation.stop()
+        textImportJob.value = scope.launch {
+            try {
+                val text = runInterruptible(Dispatchers.IO) { MobileTextImport.read(context.contentResolver, uri) }
+                if (destination.isCurrent(currentTextImportDestination, session.connection.value?.id)) {
+                    composer.onTypedChange(MobileTextImport.append(composer.text, text))
+                    publishFrom(composer)
+                }
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                if (destination.isCurrent(currentTextImportDestination, session.connection.value?.id)) {
+                    val message = when ((error as? MobileTextImport.Rejected)?.problem) {
+                        MobileTextImport.Problem.FORMAT -> R.string.mobile_import_text_format
+                        MobileTextImport.Problem.TOO_LARGE -> R.string.mobile_import_text_limit
+                        else -> R.string.mobile_import_text_failed
+                    }
+                    attachmentError = context.getString(message)
+                }
+            } finally {
+                preparingAttachments = false
+            }
+        }
+    }
+    val canImportText = textImportDestination != null && requestedTextImport == null &&
+        !preparingAttachments && !sendingMessage && !dictationLocked
+
     DisposableEffect(lifecycleOwner, threadId) {
         dictation.bind(lifecycleOwner)
         onDispose { dictation.unbind(lifecycleOwner) }
@@ -435,13 +493,14 @@ private fun LoadedChat(
         }
     }
 
-    LaunchedEffect(threadId, dictation) {
+    LaunchedEffect(threadId, dictation, textImportJob) {
         var first = true
         dictation.transcript.collect { next ->
             if (first) {
                 first = false
                 return@collect
             }
+            if (textImportJob.value?.isActive == true) return@collect
             val merged = Dictation.draft(base = dictation.base, transcript = next)
             composer.onDictation(merged)
             publishFrom(composer)
@@ -512,10 +571,20 @@ private fun LoadedChat(
                 )
             }
             ChatActionId.FILES -> {
-                pickerDraft = attachmentDraft
-                pickFiles.launch(
-                (AttachmentPolicy.IMAGE_MIME_TYPES + AttachmentPolicy.DOCUMENT_MIME_TYPES).toTypedArray(),
-                )
+                if (desktopControls) {
+                    pickerDraft = attachmentDraft
+                    pickFiles.launch(
+                        (AttachmentPolicy.IMAGE_MIME_TYPES + AttachmentPolicy.DOCUMENT_MIME_TYPES).toTypedArray(),
+                    )
+                } else if (canImportText) {
+                    requestedTextImport = textImportDestination?.saveRequest()
+                    try {
+                        pickTextFile.launch(MobileTextImport.mimeTypes.toTypedArray())
+                    } catch (_: ActivityNotFoundException) {
+                        requestedTextImport = null
+                        attachmentError = context.getString(R.string.mobile_import_text_failed)
+                    }
+                }
             }
             ChatActionId.NEW_TASK -> if (!creatingThread && TaskRules.canCreate(chat)) {
                 creatingThread = true
@@ -838,6 +907,7 @@ private fun LoadedChat(
                     publishFrom(composer)
                 },
                 onToggleDictation = {
+                    if (preparingAttachments) return@Composer
                     focusManager.clearFocus()
                     dictation.toggle(capturing = draft)
                 },
@@ -858,8 +928,8 @@ private fun LoadedChat(
 
         PlusSheet(
             open = showingPlus,
-            actions = remember(chat, pendingApproval, canAddAttachment, desktopControls) {
-                ChatActions.sheet(chat, hasPendingApproval = pendingApproval, canAddAttachment = canAddAttachment, desktopControls = desktopControls)
+            actions = remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText) {
+                ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText)
             },
             onDismiss = { showingPlus = false },
             onAction = {
@@ -1501,6 +1571,7 @@ private fun Composer(
 
                 TouchTarget(
                     onClick = onToggleDictation,
+                    enabled = !preparing,
                     contentDescription = if (dictationListening) {
                         stringResource(R.string.ui_stop_dictation)
                     } else {

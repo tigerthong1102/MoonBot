@@ -132,7 +132,7 @@ export function createAiTwinHost(deps: {
       if (!watched.has(change.threadId + ":" + change.message.id)) return;
     } else if (change.type !== "thread.reset") return;
     privateStore.discardConversation(change.threadId, () => {
-      const index = twinSourceIndex(twinSourceRows(threadRows(change.threadId)));
+      const index = twinSourceIndex(twinSourceRows(threadRows(change.threadId, false, false, undefined, true)));
       return message => index(change.threadId, message)?.digest;
     });
   });
@@ -146,7 +146,7 @@ export function createAiTwinHost(deps: {
       .map((group) => ({ id: group.id, label: group.name }));
     const rows = learnedRows(auth, sources, false, true);
     const view = twinLearningView(conversations, rooms, rows, target);
-    const index = twinSourceIndex(twinSourceRows(rows));
+    const index = twinSourceIndex(twinSourceRows(learnedRows(auth, sources, false, true, true)));
     return { ...view, examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
   }
 

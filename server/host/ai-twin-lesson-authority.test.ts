@@ -7,6 +7,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { AI_TWIN_PATH, type AiTwinLesson, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView } from "../../shared/ai-twin.ts";
 import { addHeldSecretScrubber } from "../../shared/redact.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
+import { twinSourceIndex } from "../ai-twin-lesson-sources.ts";
 import { json, readBody } from "../harness/http.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
@@ -126,6 +127,28 @@ it("does not let an acknowledgment to a bot pause unrelated lessons", async () =
   const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
   expect(view.incompleteSources).toBeUndefined();
   expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
+});
+
+it("uses the same parent proof for review suggestions and saves", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
+  const parent = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please review the schedule.", replyToId: bot.id });
+  const answer = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: Which day?\nA: Wednesday afternoon.", replyToId: parent.id });
+  const candidate = (await f.call("/learning")).data.examples.find(entry => entry.message === answer.id)!;
+  expect(candidate?.digest).toBeDefined();
+  const result = await f.call("/lessons", { ...f.version(), saveAsLesson: true, question: "Which day?", answer: "Wednesday afternoon.", example: { thread: f.thread, message: answer.id, digest: candidate.digest } });
+  expect(result.status).toBe(200);
+});
+
+it("preserves an approved bot-reply lesson when its source is patched unchanged", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
+  const line = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please review the schedule.", replyToId: bot.id });
+  const source = twinSourceIndex([{ thread: f.thread, message: line.id, text: line.text!, ts: line.at, replyToId: bot.id }])(f.thread, line.id)!;
+  const trusted = createAiTwinStore(f.dir, "fixture", sources => new Set(sources.map(item => item.digest)));
+  trusted.saveLesson({ ...f.version(), saveAsLesson: true, question: "What should I review?", answer: "The schedule.", example: { thread: f.thread, message: line.id, digest: source.digest } }, source);
+  f.store.patchMessage(f.thread, line.id, { text: line.text });
+  expect((await f.call()).data.lessons.some(lesson => lesson.question === "What should I review?")).toBe(true);
 });
 
 it("does not run a full ownership scan when complete history exceeds the budget", async () => {

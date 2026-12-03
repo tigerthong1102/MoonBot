@@ -275,8 +275,9 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
     const requestId = randomUUID();
     ada = await newBot("Ada", { ...model("uses"), section: "Ops" });
     ben = await newBot("Ben", { ...model("slow"), section: "Ops", computer: "off" });
-    const stop = Promise.withResolvers<void>();
-    teamStop = stop.promise.then(() => pause(1_200));
+    let releaseStop!: () => void;
+    const stop = new Promise<void>(resolve => { releaseStop = resolve; });
+    teamStop = stop.then(() => pause(1_200));
     try {
       await apiOk("POST", "/api/team-computers", { requestId, name: "Ops desktop", acknowledgeCost: true });
       expect(teamBox).toBeTruthy();
@@ -292,12 +293,12 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
           break;
         }
         conflicts++;
-        stop.resolve();
+        releaseStop();
         await pause(40);
       }
       expect(conflicts).toBeGreaterThan(0);
     } finally {
-      stop.resolve();
+      releaseStop();
       teamStop = undefined;
     }
 

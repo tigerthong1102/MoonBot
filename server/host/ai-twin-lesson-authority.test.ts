@@ -160,6 +160,7 @@ it("does not let an acknowledgment to a bot pause unrelated lessons", async () =
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Could you send the invoice?", replyToId: bot.id });
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please send the revised document.", replyToId: bot.id });
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please check this.\nhttps://example.test", replyToId: bot.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "x".repeat(2_001), replyToId: bot.id });
   const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
   expect(view.incompleteSources).toBeUndefined();
   expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);

@@ -87,6 +87,11 @@ it("separates unanswered questions between FAQ pairs", () => {
   const view = twinLearningView([], [], [first, second]);
   expect(view.conflictingQuestions).toBeUndefined();
   expect(view.examples.some(entry => entry.question === "When?" && entry.text === "Friday.")).toBe(true);
+  const leading = sample("leading", "Q: Who approves?\nQ: Where?\nA: London.", 3);
+  const unrelated = sample("unrelated", "Q: When?\nA: Friday.", 4, "other");
+  const result = twinLearningView([], [], [leading, unrelated]);
+  expect(result.incompleteSources).toBeUndefined();
+  expect(result.examples.some(entry => entry.message === "unrelated")).toBe(true);
 });
 
 it("detects corrections to inline pairs and ignores acknowledgements", () => {

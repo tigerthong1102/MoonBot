@@ -1,4 +1,4 @@
-import { accountDeletion } from "./account-deletion.mjs";
+import { accountDeletion, deletionPreflight } from "./account-deletion.mjs";
 import { mobileExcerpts } from "./mobile-excerpts.mjs";
 import { mobileModels } from "./mobile-models.mjs";
 import { nativeChat, nativePath } from "./native-chat.mjs";
@@ -164,11 +164,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       res.writeHead(200, { "content-type": type + "; charset=utf-8" });
       return res.end(source);
     }
+    const preflight=path==="/api/account-deletion/preflight";
     const deletionRoute=/^\/(?:mobile|api)\/account-deletion\/(start|confirm|receipt)$/.exec(path);
     const aiRoutineRoute=/^\/(?:mobile|api)\/ai-routines\/(list|quote|enable|revoke|receipt)$/.exec(path);
     const excerptRoute = /^\/(?:api|mobile)\/excerpts\/(list|citation|prepare|save|forget)$/.exec(path);
     const nativeReminderEdit = path === "/api/reminders/update" || path === "/api/reminders/create" || path === "/api/reminders/remove";
-    const hasBody = method === "PATCH" || (method === "POST" && (!companion || deletionRoute || aiRoutineRoute || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (!companion || preflight || deletionRoute || aiRoutineRoute || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     let owner, session, initialGeneration;
     function requireCurrentSession() {
@@ -212,6 +213,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (deletionRoute[1]==="receipt") return json(200,deletion.receipt(body.receipt));
         if (settings.accountDeletionReview!==true) throw new Fault(404,"not_found");
       }
+      if (preflight && (method!=="POST" || settings.accountDeletionReview!==true)) throw new Fault(404,"not_found");
       session = sessions.read(req, companion);
       if (method === "POST" && (path === "/mobile/logout" || path === "/api/auth/logout")) {
         sessions.revoke(res, session.hash);
@@ -226,6 +228,16 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (preflight) {
+        const result=withSession(()=>{
+          if (settings.accountDeletionReview!==true) throw new Fault(404,"not_found");
+          if (Object.keys(body).length!==1 || typeof body.account!=="string") throw new Fault(400,"invalid_request");
+          if (body.account!==owner) throw new Fault(409,"account_changed");
+          ledger.requireOpen(owner);
+          return deletionPreflight(user.email);
+        });
+        return json(200,result);
+      }
       if (method==="POST" && deletionRoute) {
         if (body.account!==owner) throw new Fault(409,"account_changed");
         if (deletionRoute[1]==="start") return json(200,await deletion.start(user,session,requireCurrentSession));

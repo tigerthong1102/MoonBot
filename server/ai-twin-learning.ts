@@ -20,6 +20,7 @@ const answerHash = (answer: string) => {
   }
   return createHash("sha256").update(normalized).digest("hex");
 };
+const normalizeLearningText = (text: string) => text.normalize("NFC").replace(/\r\n?/gu, "\n");
 const withoutQuestionLabel = (text: string) => text.replace(/^(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：][^\S\r\n\u2028\u2029]*/iu, "").trim();
 const withoutAnswerLabel = (text: string) => text.replace(/^(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：][^\S\r\n\u2028\u2029]*|^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，][^\S\r\n\u2028\u2029]*/iu, "").trim();
 const hasQuestionLabel = (text: string) => /^(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
@@ -27,13 +28,13 @@ const hasAnswerLabel = (text: string) => /^(?:A|Answer|Đáp|Trả lời)[^\S\r\
 const hasCorrectionLabel = (text: string) => /^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，]/iu.test(text);
 export const isTwinAcknowledgment = (text: string) => /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help|the update))?|noted|got it|cảm ơn(?: bạn)?|đã rõ|obrigad[oa])[!.\s]*$/iu.test(text.normalize("NFC").trim());
 export function isIndependentTwinQuestion(value: string): boolean {
-  const text = value.normalize("NFC").trim();
+  const text = normalizeLearningText(value).trim();
   return hasQuestionLabel(text) || twinHasQuestionMarker(text) || (!hasAnswerLabel(text) && !hasCorrectionLabel(text) && /[?？]$/u.test(text));
 }
-export const twinHasQuestionMarker = (text: string) => /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text.normalize("NFC"));
+export const twinHasQuestionMarker = (text: string) => /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(normalizeLearningText(text));
 export function twinHasMultipleQuestions(text: string): boolean {
   const marker = /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/giu;
-  text = text.normalize("NFC");
+  text = normalizeLearningText(text);
   return Boolean(marker.exec(text) && marker.exec(text));
 }
 const nextQuestionBoundary = () => /\r?\n(?=[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：][^\r\n]*(?:\r?\n(?:[^\S\r\n\u2028\u2029]*\r?\n)*[^\S\r\n\u2028\u2029]*(?:A|Answer|Đáp|Trả lời|Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]|$))/giu;
@@ -49,7 +50,7 @@ function longInline(text: string): { question: string; answer: string } | undefi
   const nextPair = nextQuestionBoundary().exec(answer);
   return { question, answer: nextPair ? answer.slice(0, nextPair.index) : answer };
 }
-export function twinEvidenceHash(text: string): string { const normalized = text.normalize("NFC"); return answerHash(longInline(normalized)?.answer ?? withoutAnswerLabel(normalized.trim())); }
+export function twinEvidenceHash(text: string): string { const normalized = normalizeLearningText(text); return answerHash(longInline(normalized)?.answer ?? withoutAnswerLabel(normalized.trim())); }
 
 export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(row => !row.evidenceOnly && row.text.length >= 12);
 
@@ -59,7 +60,7 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
       || routedWorkMarker(line) || line.fromApp || line.aside || line.peerAsk || line.automation || line.dataContext || line.attachments?.length || line.pointed?.length) return;
   const sample = twinLearningSample(line.text, allowShort);
   if (sample !== undefined || !allowShort || !line.text?.trim()) return sample;
-  const text = line.text.trim().normalize("NFC");
+  const text = normalizeLearningText(line.text.trim());
   if (text.length > 2_000) return line.replyToId || twinHasQuestionMarker(text) ? "\u0000" : undefined;
   if (holdsCredential(text) || redactSecretsInText(text) !== text) return "\u0000";
   const pair = longInline(text.normalize("NFC"));
@@ -73,7 +74,7 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
 export function twinLearningSample(value?: string, allowShort = false): string | undefined {
   const text = value?.trim();
   if (!text || (!allowShort && text.length < 12) || text.length > 2_000 || holdsCredential(text) || redactSecretsInText(text) !== text) return;
-  const normalized = text.normalize("NFC");
+  const normalized = normalizeLearningText(text);
   if (holdsCredential(normalized) || redactSecretsInText(normalized) !== normalized) return;
   if (/(?:https?:\/\/|(?:\d[\s().+-]*){7,})/iu.test(text) || containsEmail(text)) return;
   return text;
@@ -108,7 +109,7 @@ function containsEmail(text: string): boolean {
 }
 
 export function twinSupplementalEvidence(row: TwinLearningRow, original: string): TwinLearningRow[] {
-  original = original.normalize("NFC");
+  original = normalizeLearningText(original);
   const marker = nextQuestionBoundary();
   const boundaries: number[] = [];
   for (const match of original.matchAll(marker)) {
@@ -153,7 +154,7 @@ export function twinLearningView(
   rows: TwinLearningRow[],
   target?: { thread: string; message: string },
 ): AiTwinLearningView {
-  rows = rows.map(row => ({ ...row, text: row.text.normalize("NFC") }));
+  rows = rows.map(row => ({ ...row, text: normalizeLearningText(row.text) }));
   const supplemental: TwinLearningRow[] = [];
   let evidenceCount = rows.filter(row => row.evidenceOnly && row.message.includes("#")).length;
   if (evidenceCount > MAX_TWIN_EVIDENCE_ROWS) {

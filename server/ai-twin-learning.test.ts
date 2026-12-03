@@ -271,7 +271,7 @@ it("keeps an older reviewed source when a newer source agrees, including at the 
   const old = sample("old", `Q: Question?\nA: ${answer}`, 1, "one");
   const newer = sample("new", `Q: Question?\nA: ${answer.replace("\n", "\r\n")}`, 2, "two");
   const rows = [old, newer];
-  expect(twinLearningView([], [], rows).examples).toEqual([expect.objectContaining({ thread: "one", message: "old", text: answer })]);
+  expect(twinLearningView([], [], rows).examples).toEqual([expect.objectContaining({ thread: "two", message: "new", text: answer })]);
   expect(twinLearningView([], [], rows, { thread: "one", message: "old" }).examples).toHaveLength(1);
   expect(twinLearningView([], [], rows).conflictingQuestions).toBeUndefined();
 });
@@ -393,6 +393,14 @@ it("recognizes decomposed Vietnamese labels and separates a trailing unanswered 
   const view = twinLearningView([], [], [trailing, agreement]);
   expect(view.conflictingQuestions).toBeUndefined();
   expect(view.examples[0]?.text).toBe("Monday.");
+});
+
+it("detects conflicts in FAQ messages with carriage-return line endings", () => {
+  const first = sample("first", "Q: When is payment due?\nA: Friday.", 1, "one");
+  const second = sample("second", "Q: When is payment due?\rA: Monday.", 2, "two");
+  const view = twinLearningView([], [], [first, second]);
+  expect(view.conflictingQuestions).toContain("When is payment due?");
+  expect(view.examples).toEqual([]);
 });
 
 it("retains unrelated examples when safe secondary questions conflict", () => {

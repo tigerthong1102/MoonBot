@@ -15,7 +15,7 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
 const MAX_TWIN_EVIDENCE_MESSAGES = 2_000;
-const containsProtected = (text: string) => [text, text.normalize("NFC")].some(value => holdsCredential(value) || redactSecretsInText(value) !== value);
+const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => holdsCredential(value) || redactSecretsInText(value) !== value);
 
 export function createAiTwinHost(deps: {
   enabled: boolean;
@@ -59,7 +59,7 @@ export function createAiTwinHost(deps: {
     const lines = sinceFreshStart(path);
     if (evidence && lines.length > MAX_TWIN_EVIDENCE_MESSAGES) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
     const byId = new Map(lines.map(line => [line.id, line]));
-    const referenced = new Set(evidence && !proof ? lines.flatMap(line => line.replyToId && !isTwinAcknowledgment(line.text ?? "") && !isIndependentTwinQuestion(line.text ?? "") && deps.ownerLine(line.sender?.id) && twinLearningText({ ...line, text: "Eligible owner evidence." }, byId.get(line.replyToId), true) ? [line.replyToId] : []) : []);
+    const referenced = new Set(evidence && !proof ? lines.flatMap(line => line.replyToId && byId.get(line.replyToId)?.role !== "bot" && !isTwinAcknowledgment(line.text ?? "") && !isIndependentTwinQuestion(line.text ?? "") && deps.ownerLine(line.sender?.id) && twinLearningText({ ...line, text: "Eligible owner evidence." }, byId.get(line.replyToId), true) ? [line.replyToId] : []) : []);
     const rows: TwinLearningRow[] = [];
     for (let index = lines.length - 1; index >= 0; index--) {
       const line = lines[index]!;
@@ -68,6 +68,7 @@ export function createAiTwinHost(deps: {
         continue;
       }
       const parent = line.replyToId ? byId.get(line.replyToId) : undefined;
+      if (!proof && parent?.role === "bot" && !isIndependentTwinQuestion(line.text ?? "")) continue;
       if (proof) {
         const text = twinLearningText(line, parent);
         if (text) rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId });

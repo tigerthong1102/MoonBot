@@ -52,6 +52,7 @@ it.each([
   "When is payment due? — A: Monday.",
   "When is payment due? Correction: Monday.",
   "Q: When is payment due?\u2028A: Friday. Correction: Monday.",
+  "Q: When is payment due?\nA: Friday\nbefore noon. Correction: Monday.",
   "Q: Who approves? Q: When is payment due?\nA: Monday.",
 ])("pauses additional conflicting inline evidence: %s", text => {
   const view = twinLearningView([], [], [sample("old", "Q: When is payment due?\nA: Friday.", 1), sample("new", text, 2)]);
@@ -62,6 +63,12 @@ it.each([
 it("pauses a correction embedded in an unlabeled reply", () => {
   const question = sample("question", "Q: When is payment due?", 1);
   const answer = { ...sample("answer", "Friday. Correction: Monday.", 2), replyToId: "question" };
+  expect(twinLearningView([], [], [question, answer]).incompleteSources).toContain("private");
+});
+
+it("pauses an embedded answer label in an unlabeled reply", () => {
+  const question = sample("question", "Q: When is payment due?", 1);
+  const answer = { ...sample("answer", "Friday afternoon. A: Monday.", 2), replyToId: "question" };
   expect(twinLearningView([], [], [question, answer]).incompleteSources).toContain("private");
 });
 

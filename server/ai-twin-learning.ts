@@ -99,17 +99,20 @@ function longInline(text: string): { question: string; answer: string } | undefi
 }
 export function hasInlineTwinAnswer(text: string, directReply = false): boolean {
   const lines = normalizeLearningText(text).split("\n");
+  let answerContinuation = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const marker = /(?:^|[^\S\n]|(?<=[?？]))(?:(Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]|(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]|(Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，])/giu;
-    let cursor = 0, last = "", question = false, answer = false, questionMark = false;
+    let cursor = 0, last = "", question = false, questionMark = false;
+    let answer: boolean = answerContinuation;
     for (const match of line.matchAll(marker)) {
       for (; cursor < match.index; cursor++) if (!/\s/u.test(line[cursor]!)) { last = line[cursor]!; if (last === "?" || last === "？") questionMark = true; }
       if (match[1]) { if (question && last) return true; question = true; answer = false; last = ""; questionMark = false; cursor = match.index + match[0].length; }
       else if ((question || answer) && !last) continue;
-      else if (((question || answer) && last) || (!question && !answer && (questionMark || (directReply && match[2] && last)))) return true;
+      else if (((question || answer) && last) || (!question && !answer && (questionMark || (directReply && last)))) return true;
       else { answer = true; last = ""; questionMark = false; cursor = match.index + match[0].length; }
     }
+    answerContinuation = answer;
   }
   return false;
 }

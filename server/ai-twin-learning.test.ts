@@ -43,6 +43,8 @@ it("withholds an answer when a correction replies to that answer", () => {
   const safe = twinLearningText({ id: "c", at: 3, role: "user", kind: "text", text: protectedText, replyToId: "a" }, { id: "a", at: 2, role: "user", kind: "text", text: answer.text }, true)!;
   const protectedCorrection = { ...sample("c", safe, 3), replyToId: "a", evidenceOnly: true as const, evidenceHash: twinEvidenceHash(protectedText) };
   expect(twinLearningView([], [], [question, answer, protectedCorrection]).conflictingQuestions).toEqual([question.text]);
+  const namedCorrection = { ...sample("c", "Correction: payment is due Monday.", 3), replyToId: "a" };
+  expect(twinLearningView([], [], [question, answer, namedCorrection]).conflictingQuestions).toEqual([question.text]);
 });
 
 it("ignores unlabeled follow-ups to answered pairs and recognizes prose punctuation", () => {
@@ -53,6 +55,12 @@ it("ignores unlabeled follow-ups to answered pairs and recognizes prose punctuat
   expect(result.conflictingQuestions).toBeUndefined();
   expect(result.examples).toEqual([expect.objectContaining({ question: "When is the invoice due?" })]);
   expect(twinEvidenceHash("$1.00")).not.toBe(twinEvidenceHash("$1.00."));
+  expect(twinEvidenceHash("Payment is due in 30 days.")).toBe(twinEvidenceHash("Payment is due in 30 days"));
+  const acknowledgment = { ...sample("thanks", "Thanks for checking.", 4), replyToId: "q" };
+  expect(twinLearningView([], [], [sample("q", "When is the invoice due?", 1), acknowledgment, pair]).conflictingQuestions).toBeUndefined();
+  const calendar = { ...sample("calendar", "Please put it on my calendar.", 5), replyToId: "a" };
+  const calendarReply = { ...sample("done", "A: The calendar event has been added.", 6), replyToId: "calendar" };
+  expect(twinLearningView([], [], [pair, calendar, calendarReply]).conflictingQuestions).toBeUndefined();
 });
 
 it("retains standalone suggestions in replies without a question chain", () => {

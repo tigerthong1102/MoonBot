@@ -1,4 +1,12 @@
 {
+  "mobileChat.aiSchedule": "IA agendada",
+  "mobileChat.aiPrompt": "Instrução para a IA",
+  "mobileChat.aiRuns": "Máximo de execuções diárias",
+  "mobileChat.aiReview": "Revisar agenda e custo",
+  "mobileChat.aiConsent": "Permitir que o StartupBot envie esta instrução ao provedor de IA e cobre sua carteira uma vez por dia agendado, mesmo com seu telefone offline? Você pode interromper as próximas execuções aqui.",
+  "mobileChat.aiPerRun": "Máximo por execução",
+  "mobileChat.aiTotal": "Máximo total",
+  "mobileChat.aiScheduleEnded": "Encerrada",
   "zaloStyle.title": "Estilo de escrita no Zalo a partir de uma nova amostra",
   "zaloStyle.input": "Escreva aqui uma resposta privada fictícia e nova",
   "zaloStyle.scope": "Use um exemplo próprio (12–750 caracteres), com detalhes fictícios. A proposta local contém apenas características da escrita. O texto é descartado.",

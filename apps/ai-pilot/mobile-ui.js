@@ -1,3 +1,4 @@
+import { installAiRoutines } from "./mobile-ai-routine-ui.js";
 import { installExcerpts } from "./mobile-excerpt-ui.js";
 import { installInboxSelects } from "./inbox-select.js";
 import { installReminders } from "./mobile-reminder-ui.js";
@@ -33,11 +34,13 @@ function status(message = "", announcement = message) {
   const live = el("announcement");
   if (live.textContent !== announcement) live.textContent = announcement;
 }
+const clearAiRoutines=installAiRoutines({el,t,api,action,owner:()=>account,locale,status});
 const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
 const excerpts=installExcerpts({el,t,api,action,owner:()=>account,conversation:()=>thread,status});
 function signedOut() {
   excerpts.clear();
   clearReminders();
+  clearAiRoutines();
   clearTimeout(syncTimer);
   syncRevision = undefined;
   explicitNew = false;

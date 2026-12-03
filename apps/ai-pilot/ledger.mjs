@@ -271,6 +271,7 @@ export class Ledger {
   reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
     this.tx(() => {
+      attempt?.authorize?.(amount);
       const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
       if (old) {
         if (old.fingerprint !== fingerprint) throw new Fault(409,"request_conflict");

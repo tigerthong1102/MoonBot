@@ -1,4 +1,12 @@
 {
+  "mobileChat.aiSchedule": "Scheduled AI",
+  "mobileChat.aiPrompt": "Instruction for the AI",
+  "mobileChat.aiRuns": "Maximum daily runs",
+  "mobileChat.aiReview": "Review schedule and cost",
+  "mobileChat.aiConsent": "Allow StartupBot to send this instruction to the managed AI provider and charge your wallet once per scheduled day, even when your phone is offline? You can stop future runs here.",
+  "mobileChat.aiPerRun": "Maximum per run",
+  "mobileChat.aiTotal": "Maximum total",
+  "mobileChat.aiScheduleEnded": "Ended",
   "zaloStyle.title": "Zalo writing style from a new sample",
   "zaloStyle.input": "Write a new, fictional private reply here",
   "zaloStyle.scope": "This editor accepts your own example (12–750 characters). Use fictional details. The local proposal contains only writing traits; the sample is discarded.",

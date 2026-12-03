@@ -1,4 +1,5 @@
 import os
+import struct
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,23 @@ class ReleaseSmoke(unittest.TestCase):
                     result = subprocess.run([sys.executable, SCRIPTS / "verify-unsigned-android-bundle.py", bundle],
                                             capture_output=True)
                     self.assertEqual(result.returncode == 0, valid)
+
+    def test_bundle_with_apk_signing_block_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory) / "fixture.aab"
+            with ZipFile(bundle, "w") as archive:
+                archive.writestr("BundleConfig.pb", b"fixture")
+                archive.writestr("base/manifest/AndroidManifest.xml", b"fixture")
+            raw = bytearray(bundle.read_bytes())
+            end = raw.rindex(b"PK\x05\x06")
+            central = struct.unpack_from("<I", raw, end + 16)[0]
+            block = struct.pack("<QQ", 24, 24) + b"APK Sig Block 42"
+            struct.pack_into("<I", raw, end + 16, central + len(block))
+            bundle.write_bytes(raw[:central] + block + raw[central:])
+            result = subprocess.run([sys.executable, SCRIPTS / "verify-unsigned-android-bundle.py", bundle],
+                                    capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"Unexpected APK signing block", result.stderr)
 
     def test_unrelated_emulator_is_never_modified(self):
         with tempfile.TemporaryDirectory() as directory:

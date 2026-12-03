@@ -80,7 +80,7 @@ Trong catalog, đặt `managedLimits.trialPaused` thành `true` để dừng c�
 
 Mỗi ID gửi gắn với một nguồn trả phí trong cùng tài khoản. Xóa lịch sử vẫn giữ sổ phí. Khi ID đã có trên sổ, đổi giữa ví và OpenRouter cá nhân trả HTTP 409, kể cả sau khi qua ngày hoặc khởi động lại. Chỉ thử lại cùng ID và nguồn khi lần trước được xác nhận có thể thử lại, với nội dung và thông tin thanh toán khớp. Không tự đổi ID để gửi lại khi chưa rõ chi phí.
 
-Chưa triển khai đồng thời hai nguồn trả phí cho người dùng thật khi hạn mức OpenRouter cho ID mới vẫn bỏ qua khoản tạm giữ từ ngày UTC trước. Cần tính cả khoản này, hiển thị cho người dùng và có cách đối soát trước khi mở. Khi nâng cấp, dừng nhận yêu cầu trên toàn bộ worker cũ trước khi mở lại để mọi worker cùng kiểm tra hai sổ. Bản này không sửa các giao dịch cũ đã trùng ID.
+Chưa mở OpenRouter cá nhân cho người dùng thật khi hạn mức OpenRouter cho ID mới vẫn bỏ qua khoản tạm giữ từ ngày UTC trước. Cần tính cả khoản này, hiển thị cho người dùng và có cách đối soát trước khi mở. Khi nâng cấp, dừng nhận yêu cầu trên toàn bộ worker cũ trước khi mở lại để mọi worker cùng kiểm tra hai sổ. Bản này không sửa các giao dịch cũ đã trùng ID.
 
 Mục Phiên đăng nhập hiển thị phiên tài khoản do issuer xác minh. Thu hồi một phiên tác động tới bearer issuer và phiên ví liên kết. Phiên ví cũ thiếu liên kết issuer được thu hồi theo owner khi có yêu cầu thu hồi riêng; đăng xuất mọi thiết bị thu hồi phiên issuer và các phiên Mobile/ví email trên ledger này. Credential máy đã được cấp riêng cần đi qua quản lý installation. Cookie Mobile giới hạn tám giờ và người dùng xác minh lại email khi hết hạn. Tạm dừng ingress trước khi rollback sang code không hiểu cờ dừng trial hoặc không kiểm thế hệ phiên ví.
 

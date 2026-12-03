@@ -185,3 +185,61 @@ it("allows another owner to use the same ID with their wallet", async () => {
   expect(await response.text()).toContain("complete");
   expect(f.generations).toHaveLength(2);
 });
+
+it.each(["key","pin"])("rejects a changed %s between admission and personal reservation", async change => {
+  const body = message();
+  const db = f.ledger.db;
+  const original = db.prepare("SELECT sealed,keyHash FROM mobile_provider_keys").get();
+  const {url} = await (await post("provider/start")).json();
+  expect((await post("provider/complete",{state:new URL(url).searchParams.get("state"),code:"fixture-code"})).status).toBe(200);
+  const replacement = db.prepare("SELECT sealed,keyHash FROM mobile_provider_keys").get();
+  db.prepare("UPDATE mobile_provider_keys SET sealed=?,keyHash=?").run(original.sealed,original.keyHash);
+  const other = new Ledger(f.file);
+  const tx = f.ledger.tx.bind(f.ledger);
+  let changed = false;
+  f.ledger.tx = work => {
+    const result = tx(work);
+    if (!changed && other.db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get(account,body.id)) {
+      if (change === "key") other.db.prepare("UPDATE mobile_provider_keys SET sealed=?,keyHash=?").run(replacement.sealed,replacement.keyHash);
+      else other.db.prepare("UPDATE mobile_byok_threads SET keyHash=? WHERE owner=? AND thread=?").run(replacement.keyHash,account,body.thread);
+      changed = true;
+    }
+    return result;
+  };
+  try {
+    expect((await post("send",body)).status).toBe(409);
+    expect(changed).toBe(true);
+    expect(db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(0);
+    expect(db.prepare("SELECT count(*) n FROM mobile_turns").get().n).toBe(0);
+    expect(f.generations).toHaveLength(0);
+  } finally {
+    other.db.close();
+  }
+});
+
+it("rechecks a wallet thread created by another gateway before personal admission", async () => {
+  const body = message(), other = new Ledger(f.file);
+  const check = f.ledger.assertRequestPayer.bind(f.ledger);
+  const tx = f.ledger.tx.bind(f.ledger);
+  let checked = false, created = false;
+  f.ledger.assertRequestPayer = (...args) => {
+    check(...args);
+    checked = true;
+  };
+  f.ledger.tx = work => {
+    if (checked && !created) {
+      other.db.prepare("INSERT INTO mobile_threads(owner,id,title,updated) VALUES (?,?,?,?)").run(account,body.thread,"wallet",Date.now());
+      created = true;
+    }
+    return tx(work);
+  };
+  try {
+    expect((await post("send",body)).status).toBe(409);
+    expect(created).toBe(true);
+    expect(other.db.prepare("SELECT title FROM mobile_threads WHERE owner=? AND id=?").get(account,body.thread).title).toBe("wallet");
+    expect(other.db.prepare("SELECT count(*) n FROM mobile_turns").get().n).toBe(0);
+    expect(f.generations).toHaveLength(0);
+  } finally {
+    other.db.close();
+  }
+});

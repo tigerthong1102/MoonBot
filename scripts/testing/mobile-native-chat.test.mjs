@@ -175,6 +175,13 @@ it("continues a web OpenRouter conversation natively only after its owner select
   expect((await (await fixture.call("/threads",web)).json()).threads[0].provider).toBe("openrouter");
   expect((await request(token,route,send)).status).toBe(409);
   card=await currentCard();
+  fixture.config.managedLimits.enabled = false;
+  fixture.save();
+  expect((await request(token,respond,choice(card.options[0]))).status).toBe(503);
+  expect((await currentCard()).requestId).toBe(card.requestId);
+  expect((await (await fixture.call("/threads",web)).json()).threads[0].provider).toBe("openrouter");
+  fixture.config.managedLimits.enabled = true;
+  fixture.save();
   expect((await request(token,respond,choice(card.options[0]))).status).toBe(200);
   expect((await request(token,route,send)).status).toBe(200);
   expect((await (await fixture.call("/threads",web)).json()).threads[0].provider).toBe("managed");
@@ -730,5 +737,52 @@ it("returns the active-turn erasure instruction in the mobile client's requested
       body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"})});
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({error:notice});
+  }
+});
+
+it.each(["cancel","replace","expire","repin"])("preserves the personal payer when another connection changes a native wallet choice (%s)", async change => {
+  fixture.settings.openRouterOAuth = true;
+  const account = "alice", web = await fixture.login(account), thread = randomUUID();
+  const post = (path,body) => fixture.call(path,web,{account,...body});
+  const {url} = await (await post("/provider/start",{})).json();
+  expect((await post("/provider/complete",{state:new URL(url).searchParams.get("state"),code:"fixture-code"})).status).toBe(200);
+  expect(await (await post("/send",{thread,id:randomUUID(),prompt:"Hello",provider:"openrouter",save:true})).text()).toContain("complete");
+  fixture.grant(account);
+  const token = await signIn(account);
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const sendId = randomUUID();
+  const offer = () => request(token,"/api/bots/"+bot.id+"/messages",{threadId:thread,sendId,text:"More"});
+  expect((await offer()).status).toBe(409);
+  const earlier = fixture.ledger.db.prepare("SELECT prompt FROM mobile_native_choices").get();
+  expect((await offer()).status).toBe(409);
+  const {messages} = await (await request(token,"/api/threads/"+thread+"/messages")).json();
+  const card = messages.at(-1).card;
+  const other = new Ledger(fixture.file);
+  const tx = fixture.ledger.tx.bind(fixture.ledger);
+  let changed = false;
+  fixture.ledger.tx = work => {
+    const result = tx(work);
+    if (!changed && result?.id === sendId && result.provider === "managed") {
+      const sql = {
+        cancel:"DELETE FROM mobile_native_choices WHERE owner=? AND thread=?",
+        replace:"UPDATE mobile_native_choices SET prompt=? WHERE owner=? AND thread=?",
+        expire:"UPDATE mobile_native_choices SET expires=0 WHERE owner=? AND thread=?",
+        repin:"UPDATE mobile_byok_threads SET keyHash='replacement' WHERE owner=? AND thread=?",
+      }[change];
+      const args = change === "replace" ? [earlier.prompt,account,thread] : [account,thread];
+      changed = other.db.prepare(sql).run(...args).changes === 1;
+    }
+    return result;
+  };
+  try {
+    const response = await request(token,"/api/threads/"+thread+"/respond",{requestId:card.requestId,behavior:"answer",message:card.options[0]});
+    expect(changed).toBe(true);
+    expect(response.status).toBe(409);
+    expect(other.db.prepare("SELECT count(*) n FROM mobile_native_choices").get().n).toBe(Number(change !== "cancel"));
+    expect(other.db.prepare("SELECT count(*) n FROM mobile_byok_threads").get().n).toBe(1);
+    expect(other.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+    expect(fixture.generations).toHaveLength(1);
+  } finally {
+    other.db.close();
   }
 });

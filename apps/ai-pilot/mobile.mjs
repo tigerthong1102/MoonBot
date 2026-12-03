@@ -475,15 +475,16 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         throw new Fault(409,"request_exists");
     };
     checkPayer();
+    const expectedKeyHash = ownKey ? personalAI.keyHash(session) : null;
     const isNew = !lookup.get(owner, thread);
     if (!isNew) {
       const pinned = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(owner, thread);
-      const current = ownKey && personalAI.keyHash(session);
+      const current = expectedKeyHash;
       if (companion && pinned && ownKey && current !== pinned.keyHash) {
         admitHistory(() => native.offerWallet(session,body,mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages));
         throw new Fault(409,"provider_disconnected");
       }
-      if (!(companion && body.switchWallet) && (Boolean(pinned) !== ownKey || (pinned && current && pinned.keyHash !== current))) throw new Fault(409, "provider_conflict");
+      if (!(companion && body.consumeWalletChoice) && (Boolean(pinned) !== ownKey || (pinned && current && pinned.keyHash !== current))) throw new Fault(409, "provider_conflict");
     }
     if (ownKey) {
       const connection = personalAI.info(session);
@@ -495,21 +496,26 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get(owner, body.id))
         throw new Fault(409, "request_exists");
       checkPayer();
+      if (ownKey && (!expectedKeyHash || personalAI.keyHash(session) !== expectedKeyHash)) throw new Fault(409,"provider_conflict");
+      const existingThread = lookup.get(owner,thread);
+      if (companion && body.consumeWalletChoice) {
+        body.consumeWalletChoice();
+        useWallet(owner,thread);
+      } else if (existingThread) {
+        const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(owner,thread);
+        if (Boolean(pin) !== ownKey || (pin && pin.keyHash !== expectedKeyHash)) throw new Fault(409,"provider_conflict");
+      }
       if (!ownKey) {
         if (!config.managedLimits?.enabled) throw new Fault(503, "managed_ai_paused");
         ledger.claimMobileTrialInTransaction(owner,config);
         if (!db.prepare("SELECT 1 FROM users WHERE id=?").get(owner) ||
             !ledger.balances(owner).some(b => b.available > 0)) throw new Fault(402, "personal_credit_exhausted");
       }
-      if (companion && body.switchWallet) {
-        useWallet(owner,thread);
-        native.clearChoice(session,thread,body.id);
-      }
-      if (!lookup.get(owner, thread)) {
+      if (!existingThread) {
         createdHere = true;
         if (lists.all(owner).length >= 50) throw new Fault(409, "history_full");
         db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner, thread, body.prompt.trim().slice(0, 80), Date.now());
-        if (ownKey) db.prepare("INSERT INTO mobile_byok_threads VALUES (?,?,?)").run(owner, thread, personalAI.keyHash(session));
+        if (ownKey) db.prepare("INSERT INTO mobile_byok_threads VALUES (?,?,?)").run(owner, thread, expectedKeyHash);
       }
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner, thread))
         throw new Fault(409, "turn_in_progress");
@@ -568,7 +574,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }),
       };
       const request = { model:config.model, messages };
-      const result = ownKey ? await personalAI.run(session, body.id, request, config, stream)
+      const result = ownKey ? await personalAI.run(session, body.id, request, config, stream, expectedKeyHash)
         : await gateway.run(owner, body.id, request, config, stream);
       // Accounting may complete even if the supplier answers after acknowledging Stop locally.
       if (companion) controller.signal.throwIfAborted();

@@ -66,16 +66,17 @@ export function mobileOpenRouter(ledger, settings, http) {
     db.prepare("DELETE FROM mobile_provider_keys WHERE session=?").run(session.hash);
     return info(session);
   }
-  async function run(session, id, body, config, stream) {
-    const key = settings.openRouterOAuth && personal.get(session.hash);
-    if (!key) throw new Fault(409, "provider_disconnected");
+  async function run(session, id, body, config, stream, expectedKeyHash) {
     const request = boundedRequest(body, config, session.owner), reserve = maximumCost(request, config);
     const fingerprint = digest(JSON.stringify(request));
-    const now = Date.now(), day = new Date(now);
-    day.setUTCHours(0,0,0,0);
-    const bearer = session.open("openrouter-key", key.sealed);
     stream.signal.throwIfAborted();
-    ledger.tx(() => {
+    const {bearer,now} = ledger.tx(() => {
+      const now = Date.now(), day = new Date(now);
+      day.setUTCHours(0,0,0,0);
+      const key = settings.openRouterOAuth && personal.get(session.hash);
+      if (!key) throw new Fault(409,"provider_disconnected");
+      const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(session.owner,stream.mobileThread);
+      if (key.keyHash !== expectedKeyHash || pin?.keyHash !== expectedKeyHash) throw new Fault(409,"provider_conflict");
       ledger.assertRequestPayer(session.owner,id,"openrouter");
       const exposure = db.prepare("SELECT coalesce(sum(coalesce(cost,reserved)),0) n FROM mobile_byok_usage WHERE owner=? AND created>=?").get(session.owner, +day).n;
       const prior = db.prepare("SELECT keyHash,fingerprint FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(session.owner,id);
@@ -86,6 +87,7 @@ export function mobileOpenRouter(ledger, settings, http) {
       if (exposure + reserve > 250000) throw new Fault(429, "provider_daily_limit");
       db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES (?,?,?,?,?,?)")
         .run(session.owner, id, now, config.model, key.keyHash, reserve);
+      return {bearer:session.open("openrouter-key",key.sealed),now};
     });
     const response = await http(base + "chat/completions", { method:"POST", redirect:"error",
       signal:AbortSignal.any([stream.signal, AbortSignal.timeout(90000)]),
@@ -95,7 +97,7 @@ export function mobileOpenRouter(ledger, settings, http) {
       if (response.status === 402 || response.status === 429) {
         ledger.tx(() => {
           db.prepare("INSERT INTO mobile_byok_rejections(owner,id,created,keyHash,model,fingerprint,httpStatus) VALUES (?,?,?,?,?,?,?)")
-            .run(session.owner,id,now,key.keyHash,config.model,fingerprint,response.status);
+            .run(session.owner,id,now,expectedKeyHash,config.model,fingerprint,response.status);
           db.prepare("DELETE FROM mobile_byok_usage WHERE owner=? AND id=?").run(session.owner,id);
         });
         throw new Fault(response.status, "provider_connection_failed");

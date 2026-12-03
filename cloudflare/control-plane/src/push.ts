@@ -103,7 +103,7 @@ const sendSchema = z.strictObject({
   pairing: z.string().regex(PAIRING).optional(),
   collapseId: z.string().regex(COLLAPSE_ID).optional(),
   notification: z.strictObject({
-    kind: z.string().regex(KIND).refine(kind => kind !== "reminder"),
+    kind: z.string().regex(KIND),
     title: oneLine(200),
     botId: z.string().regex(ID),
     botName: oneLine(80),

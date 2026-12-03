@@ -356,3 +356,20 @@ it("sends a short-lived Vietnamese Today reminder with an opaque device tag", as
   expect(message.android.ttl).toMatch(/^\d+s$/);
   expect(parseInt(message.android.ttl)).toBeLessThanOrEqual(240);
 });
+
+it("keeps legacy FCM reminders distinct even when the chat collapse tag looks like a Today event", async () => {
+  forgetFcmAccessToken();
+  const base = testEnv({ FCM_SERVICE_ACCOUNT: (await serviceAccount()).json });
+  const providers = fakeProviders();
+  const worker = createWorker(fetch, providers.fetch);
+  const mine = await installation(worker, base, "legacy-fcm@example.test");
+  await registerFcm(worker, base, mine.credential);
+  const event = "a".repeat(64);
+  const legacy = { ...notification, kind: "reminder", title: JSON.stringify({ destination: "today", event }) };
+  expect((await send(worker, base, mine.credential, { notification: legacy, collapseId: event })).status).toBe(202);
+  const { data } = JSON.parse(providers.fcm()[0]!.text).message;
+  expect(data.tag).toBe(event);
+  expect(JSON.parse(data.body)).toMatchObject({ kind: "reminder", threadId: legacy.threadId });
+  expect(data).not.toHaveProperty("destination");
+  expect(data).not.toHaveProperty("event");
+});

@@ -375,7 +375,6 @@ it("admits only the configured installation and claims one anonymous reminder ac
   expect((await post()).status).toBe(404);
   await register(worker, base, mine.credential);
   await register(worker, base, peer.credential);
-  expect((await send(worker, base, mine.credential, { notification: { ...notification, kind: "reminder" } })).status).toBe(400);
   expect((await post(peer.credential)).status).toBe(503);
   expect((await post(mine.credential, {}, base)).status).toBe(503);
   for (const change of [{ owner: "private" }, { title: "private" }, { occurrence: "owner" },
@@ -413,4 +412,24 @@ it("keeps an uncertain provider attempt claimed without reporting acceptance", a
   expect(await failed.text()).not.toContain(TOKEN_A);
   expect((await post()).status).toBe(409);
   expect(apns.calls).toHaveLength(1);
+});
+
+it("keeps legacy reminder frames on the chat route and rejects injected Today fields", async () => {
+  const base = await pushEnv((await apnsKey()).privateKeyPem);
+  const apns = fakeApns();
+  const worker = createWorker(fetch, apns.fetch);
+  const mine = await installation(worker, base, "legacy-reminder@example.test");
+  await register(worker, base, mine.credential);
+  const legacy = { ...notification, kind: "reminder" };
+  expect((await send(worker, base, mine.credential, { notification: legacy })).status).toBe(202);
+  const target = { destination: "today", event: "a".repeat(64) };
+  for (const change of [{ ...target, notification: legacy }, { notification: { ...legacy, ...target } }]) {
+    expect((await send(worker, base, mine.credential, change)).status).toBe(400);
+  }
+  expect(apns.calls).toHaveLength(1);
+  const payload = apns.calls[0]!.body;
+  expect(payload.omb).toMatchObject({ kind: "reminder", threadId: legacy.threadId, botId: legacy.botId });
+  expect(payload.body).toEqual(payload.omb);
+  expect(payload.omb).not.toHaveProperty("destination");
+  expect(payload.omb).not.toHaveProperty("event");
 });

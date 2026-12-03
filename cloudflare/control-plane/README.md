@@ -966,7 +966,10 @@ Keep tokens out of logs. Existing relay registration stores tokens in D1.
 
 The phone receives a generic title and an opaque per-installation/device/event
 hash. APNs uses that hash for collapse. Android must handle the data message
-and deduplicate by its tag. On tap, authenticate and refresh Today in the
+and deduplicate by its tag. Route to Today only when APNs `omb` or FCM `data`
+has all three fields `kind: "reminder"`, `destination: "today"` and a lowercase
+64-hex `event`. A legacy chat frame may use the same kind. Never infer the
+destination from a title, serialized text or tag. On tap, authenticate and refresh Today in the
 current account. Do not infer an account from a notification.
 
 D1 claims an attempt before contacting the provider. A crash or uncertain result

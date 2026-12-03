@@ -238,6 +238,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (error.status >= 500 || ["network_unavailable", "control_plane_unavailable", "invalid_response"].includes(error.code)) throw new Fault(503, "account_unavailable");
       throw new Fault(401, "signed_out");
     }
+    if (method === "GET" && (path === "/api/mobile-providers" || path === "/mobile/providers")) {
+      return json(200,withSession(() => models.providerCatalog(owner,models.readCatalog(),gateway.configured(),
+        companion ? null : personalAI.info(session))));
+    }
     if (method === "POST" && excerptRoute) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       return json(200,admitHistory(() => {

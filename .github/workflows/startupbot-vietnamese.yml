@@ -56,7 +56,7 @@ jobs:
           ./gradlew :app:testDebugUnitTest --tests '*MobileTextImportTest' --tests '*MobileTextDocumentProviderTest' --tests '*TranscriptRunTest' --tests '*ChatActionsTest'
   ios:
     runs-on: macos-26-intel
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Test native stop client

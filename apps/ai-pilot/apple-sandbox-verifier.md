@@ -1,0 +1,26 @@
+# Apple sandbox signature evidence
+
+This internal module has no route, checkout, notification listener, wallet mutation or production entry point. Its SDK is a development dependency. No store account, signing key, payment or live Apple receipt was used in the tests.
+
+## What it verifies
+
+Call `appleSandboxVerifier({enabled:true,productId,appAppleId})` with the one configured consumable and numeric App Store app ID. Missing settings and extra options fail closed. The bundle is fixed to `ai.startupbot.ios`. The verifier always requests the Sandbox environment and online certificate status checks from [Apple’s Node library](https://github.com/apple/app-store-server-library-node/releases/tag/v3.1.0). The library may reuse a verified certificate chain from its cache.
+
+- `verifyTransaction(signedTransactionInfo, {transactionId,appAccountToken})` compares both identifiers to the expected values. A future caller must take the account token from durable server state bound to the authenticated owner. A token supplied by the caller alone proves no ownership.
+- `verifyNotification(signedPayload)` verifies the outer V2 signature, app ID, bundle and environment, then independently verifies the enclosed transaction. It returns a signed account token for server lookup. It has no authenticated owner context.
+- The narrow profile accepts one purchased consumable, quantity one, a decimal transaction identifier equal to its original identifier, a UUID account token and consistent dates. Only ONE_TIME_CHARGE and full REFUND notifications are supported. Refunds require an explicit REFUND_FULL classification and retain the revocation date. Subscriptions, expiry-bearing payloads, partial refunds, reversals, ambiguous or missing fields and unsupported notification types require separate reconciliation. A rejected event must never be interpreted as an active purchase.
+- Signed dates are historical evidence. The five-minute future clock allowance does not limit replay age. A signed purchase may have been refunded since signing. Never use these results alone to grant credit, finish a transaction or acknowledge a notification as processed.
+
+Before a purchase path can be enabled, verify a real sandbox transaction and notification, fetch current store state, persist owner and product bindings, deduplicate deliveries, retain refunds that arrive first, reconcile unsupported events, and commit accounting atomically. Isolate sandbox credits from real inference costs. Keep raw payloads, account identifiers and credentials out of logs.
+
+## Trust and dependency review
+
+The PEM contains the public [Apple Root CA G3](https://www.apple.com/certificateauthority/AppleRootCA-G3.cer) listed by [Apple PKI](https://www.apple.com/certificateauthority/). Its DER SHA-256 is `63343abfb89a6a03ebb57e9b3f5fa7be7c4f5c756f3017b3a8c488c3653e9179`. Rotation requires reviewing and updating both the file and the pin. No private key is included.
+
+The lockfile pins the npm integrity of Apple SDK 3.1.0. Its MIT license credits Apple Inc. The transitive jsrsasign 11.1.5 package is also MIT. Preserve the respective copyright and license notices if distributing either library. The [maintainer announced end of support](https://github.com/kjur/jsrsasign/blob/master/ChangeLog.txt). Resolve that maintenance risk before exposing a verifier to public input.
+
+On 2026-12-03, comparing `pnpm audit --json` with base `f9bf6e510` gave the same 91 npm advisory IDs across 17 affected module names and 77 distinct GHSA IDs. By unique npm ID there were 6 low, 33 moderate, 51 high and 1 critical. Counting reported dependency paths gave 93 entries, including 35 moderate. No advisory path included the Apple SDK. The [GitHub advisory query for jsrsasign 11.1.5](https://api.github.com/advisories?ecosystem=npm&affects=jsrsasign%4011.1.5) returned no matches. These are point-in-time findings, not a safety guarantee.
+
+## Offline checks
+
+Run `pnpm exec vitest run scripts/testing/apple-sandbox-verifier.test.mjs`. The test harness creates disposable EC keys in memory and signs synthetic payloads. The unchanged verifier rejects the local chain. For policy and signature tests only, Vitest substitutes the test trust anchor and certificate status result on the SDK prototype, then restores both. The SDK still checks chain signatures, dates, certificate extensions and JWS signatures. The module never imports the harness or accepts alternate trust settings. No successful Apple Sandbox or live OCSP exchange has been demonstrated.

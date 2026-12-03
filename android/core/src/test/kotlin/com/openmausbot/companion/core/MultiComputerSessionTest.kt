@@ -15,6 +15,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
@@ -367,6 +368,351 @@ class MultiComputerSessionTest {
             assertNull(session.actionError, "old computer's $status must not raise an error on the new one")
         }
     }
+
+    @Test
+    fun mobileLogoutKeepsTheChosenBearerWhileTheServerReplyIsPending() = runTest {
+        val environment = "startupbot-mobile:https://mobile.example.invalid"
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "first", serverEnvironmentId = environment,
+        )
+        val second = mobile.copy(id = "second")
+        val firstToken = "sb_mobile_first"
+        val secondToken = "sb_mobile_second"
+        val tokens = Tokens(mapOf(mobile.id to firstToken, second.id to secondToken, pro.id to "desktop"))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val accepted = mutableListOf<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val json = if (request.url.encodedPath == "/api/auth/logout") {
+                assertEquals("POST", request.method)
+                accepted.add(requireNotNull(request.header("Authorization")))
+                entered.countDown()
+                check(release.await(5, TimeUnit.SECONDS))
+                """{"ok":true}"""
+            } else {
+                assertNull(request.header("Authorization"))
+                """{"environmentId":"$environment","label":"Fixture"}"""
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(
+            scope = backgroundScope, connectionStore = RegistryStore(ConnectionRegistry(listOf(mobile, pro, second), mobile.id)),
+            tokenStore = tokens, onboardingStore = InMemoryOnboardingStore(), deviceNameProvider = { "Pixel" },
+            httpClient = http, eventsFn = { _, _, _ -> flow { awaitCancellation() } },
+        )
+        session.awaitRestored()
+        // Switch before the queued sign-out acquires the registry lock.
+        session.switchComputer(pro.id)
+        session.signOut()
+        runCurrent()
+        try {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!entered.await(10, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline) runCurrent()
+            assertEquals(0L, entered.count)
+            assertEquals(firstToken, tokens.tokens[mobile.id])
+            session.switchComputer(second.id)
+            runCurrent()
+            assertEquals(second.id, session.connection.value?.id)
+            assertEquals(secondToken, tokens.tokens[second.id])
+            assertEquals("desktop", tokens.tokens[pro.id])
+        } finally { release.countDown() }
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (tokens.tokens[mobile.id] != null && System.nanoTime() < deadline) {
+            runCurrent()
+            Thread.sleep(10)
+        }
+        assertNull(tokens.tokens[mobile.id])
+        assertEquals(listOf("Bearer $firstToken"), accepted)
+        assertNull(session.logoutNotice.value)
+    }
+
+    @Test
+    fun desktopSignOutDoesNotForgetAMobileAccountSelectedBeforeTheQueuedRemoval() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "other", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val tokens = Tokens(mapOf(mobile.id to "sb_mobile_other", air.id to "desktop"))
+        val session = Session(
+            scope = backgroundScope, connectionStore = RegistryStore(ConnectionRegistry(listOf(air, mobile), air.id)),
+            tokenStore = tokens, onboardingStore = InMemoryOnboardingStore(), deviceNameProvider = { "Pixel" },
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } },
+        )
+        session.awaitRestored()
+        session.switchComputer(mobile.id)
+        session.signOut()
+        runCurrent()
+        assertEquals(mobile.id, session.connection.value?.id)
+        assertEquals("sb_mobile_other", tokens.tokens[mobile.id])
+        assertNull(tokens.tokens[air.id])
+    }
+
+    @Test
+    fun offlineMobileForgetDiscardsLocalBearerAndReportsUnconfirmedRevocation() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "offline", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val tokens = Tokens(mapOf(mobile.id to "sb_mobile_fixture", air.id to "desktop"))
+        val http = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build()
+        val session = Session(
+            scope = backgroundScope, connectionStore = RegistryStore(ConnectionRegistry(listOf(air, mobile), air.id)),
+            tokenStore = tokens, onboardingStore = InMemoryOnboardingStore(), deviceNameProvider = { "Pixel" },
+            httpClient = http, eventsFn = { _, _, _ -> flow { awaitCancellation() } },
+        )
+        session.awaitRestored()
+        session.forgetConnection(mobile.id)
+        runCurrent()
+        awaitLogoutNotice(session)
+        assertEquals(Session.LogoutNotice.REMOTE_UNCONFIRMED, session.logoutNotice.value)
+        assertNull(tokens.tokens[mobile.id])
+        assertEquals(air.id, session.connection.value?.id)
+        assertEquals("desktop", tokens.tokens[air.id])
+    }
+
+    @Test
+    fun replacingTheBearerPreservesTheNewSignInAndReportsOnlyThePreviousSession() = runTest {
+        val environment = "startupbot-mobile:https://mobile.example.invalid"
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "same-account", serverEnvironmentId = environment,
+        )
+        val tokens = Tokens(mapOf(mobile.id to "sb_mobile_old", air.id to "desktop"))
+        val logoutBearers = mutableListOf<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            if (request.url.encodedPath == "/api/auth/logout") {
+                logoutBearers.add(requireNotNull(request.header("Authorization")))
+                throw java.io.IOException("fixture lost response")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("""{"environmentId":"$environment","label":"Fixture"}""".toResponseBody()).build()
+        }.build()
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile, air), mobile.id)),
+            tokens, InMemoryOnboardingStore(), { "Pixel" }, httpClient = http,
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.switchComputer(air.id)
+        session.signOut()
+        tokens.save(mobile.id, "sb_mobile_replacement")
+        awaitLogoutNotice(session)
+        assertEquals(listOf("Bearer sb_mobile_old"), logoutBearers)
+        assertEquals(Session.LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED, session.logoutNotice.value)
+        assertEquals("sb_mobile_replacement", tokens.tokens[mobile.id])
+        assertTrue(session.connections.value.any { it.id == mobile.id })
+        assertEquals(air.id, session.connection.value?.id)
+    }
+
+    private fun kotlinx.coroutines.test.TestScope.awaitLogoutNotice(session: Session) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (session.logoutNotice.value == null && System.nanoTime() < deadline) {
+            runCurrent()
+            Thread.sleep(10)
+        }
+    }
+
+    @Test
+    fun localRemovalFailureRetainsConnectionAndCanBeRetried() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "retained", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val saved = Tokens(mapOf(mobile.id to "sb_mobile_retained"))
+        var fail = true
+        val tokens = object : TokenStore by saved {
+            override suspend fun remove(connectionId: String) {
+                if (fail) throw java.io.IOException("fixture storage failure")
+                saved.remove(connectionId)
+            }
+        }
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            tokens, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.signOutAndAwait()
+        assertEquals(Session.LogoutNotice.LOCAL_REMOVAL_FAILED, session.logoutNotice.value)
+        assertEquals(mobile.id, session.connection.value?.id)
+        assertEquals("sb_mobile_retained", saved.tokens[mobile.id])
+        fail = false
+        session.dismissLogoutNotice()
+        session.signOutAndAwait()
+        assertNull(session.connection.value)
+        assertNull(saved.tokens[mobile.id])
+        assertEquals(Session.LogoutNotice.REMOTE_UNCONFIRMED, session.logoutNotice.value)
+    }
+
+    @Test
+    fun registryFailureAfterTokenRemovalRetainsInactiveBearerEvenIfLogoutReplyWasLost() = runTest {
+        val environment = "startupbot-mobile:https://mobile.example.invalid"
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "inactive", serverEnvironmentId = environment,
+        )
+        val tokens = Tokens(mapOf(air.id to "desktop", mobile.id to "sb_mobile_old"))
+        val persistentRegistry = RegistryStore(ConnectionRegistry(listOf(air, mobile), air.id))
+        var failSave = true
+        val store = object : ConnectionStore by persistentRegistry {
+            override suspend fun saveRegistry(registry: ConnectionRegistry) {
+                if (failSave) {
+                    assertNull(tokens.tokens[mobile.id])
+                    throw java.io.IOException("fixture registry unavailable")
+                }
+                persistentRegistry.saveRegistry(registry)
+            }
+        }
+        val authorizations = mutableListOf<String>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val body = if (request.url.encodedPath == "/api/auth/logout") {
+                authorizations.add(requireNotNull(request.header("Authorization")))
+                if (authorizations.size == 1) throw java.io.IOException("fixture lost response")
+                """{"ok":true}"""
+            } else """{"environmentId":"$environment","label":"Fixture"}"""
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(body.toResponseBody()).build()
+        }.build()
+        val session = Session(backgroundScope, store, tokens, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.forgetConnection(mobile.id)
+        awaitLogoutNotice(session)
+        assertEquals(Session.LogoutNotice.LOCAL_REMOVAL_FAILED, session.logoutNotice.value)
+        assertEquals("sb_mobile_old", tokens.tokens[mobile.id])
+        assertTrue(persistentRegistry.registry.connections.any { it.id == mobile.id })
+        failSave = false
+        session.dismissLogoutNotice()
+        session.forgetConnection(mobile.id)
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (tokens.tokens[mobile.id] != null && System.nanoTime() < deadline) {
+            runCurrent()
+            Thread.sleep(10)
+        }
+        assertEquals(listOf("Bearer sb_mobile_old", "Bearer sb_mobile_old"), authorizations)
+        assertNull(tokens.tokens[mobile.id])
+        assertNull(session.logoutNotice.value)
+        assertEquals(air.id, session.connection.value?.id)
+    }
+
+    @Test
+    fun desktopRemovalAfterRegistryFailureCanBeRetriedAfterRestartWithoutRemoteLogout() = runTest {
+        val tokens = Tokens(mapOf(air.id to "desktop-original"))
+        val persistent = RegistryStore(ConnectionRegistry(listOf(air), air.id))
+        var saveFails = true
+        val store = object : ConnectionStore by persistent {
+            override suspend fun saveRegistry(registry: ConnectionRegistry) {
+                if (saveFails) {
+                    assertNull(tokens.tokens[air.id])
+                    throw java.io.IOException("registry unavailable")
+                }
+                persistent.saveRegistry(registry)
+            }
+        }
+        val network = OkHttpClient.Builder().addInterceptor { error("unexpected desktop logout request") }.build()
+        fun restoredSession() = Session(backgroundScope, store, tokens, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = network, eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+
+        val first = restoredSession()
+        first.awaitRestored()
+        first.signOutAndAwait()
+        assertEquals(Session.LogoutNotice.LOCAL_REMOVAL_FAILED, first.logoutNotice.value)
+        assertEquals("desktop-original", tokens.tokens[air.id])
+        assertEquals(air.id, persistent.registry.activeConnectionId)
+
+        saveFails = false
+        val restarted = restoredSession()
+        restarted.awaitRestored()
+        assertEquals(air.id, restarted.connection.value?.id)
+        restarted.signOutAndAwait()
+        assertNull(restarted.logoutNotice.value)
+        assertNull(tokens.tokens[air.id])
+        assertTrue(persistent.registry.connections.isEmpty())
+    }
+
+    @Test
+    fun failureToClearOnboardingMarkerDoesNotKeepTheRemovedSessionActive() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "last", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val tokens = Tokens(mapOf(mobile.id to "sb_mobile_last"))
+        val markers = object : OnboardingStore by InMemoryOnboardingStore() {
+            override suspend fun setNotificationOnboardingPending(pending: Boolean) {
+                throw java.io.IOException("fixture onboarding marker unavailable")
+            }
+        }
+        val store = RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id))
+        val session = Session(backgroundScope, store, tokens, markers, { "Pixel" },
+            httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        session.signOutAndAwait()
+        assertNull(session.connection.value)
+        assertNull(tokens.tokens[mobile.id])
+        assertTrue(store.registry.connections.isEmpty())
+        assertEquals(Session.Status.Unpaired, session.status.value)
+        assertEquals(Session.LogoutNotice.REMOTE_UNCONFIRMED, session.logoutNotice.value)
+        assertEquals("fixture onboarding marker unavailable", session.actionError)
+    }
+
+    @Test
+    fun cancellingALocalRemovalFinishesItsCommitOrRollbackAcrossRestart() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "mobile", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        for (connection in listOf(air, mobile)) {
+            for (cut in RemovalBoundary.entries) {
+                val bearer = if (connection.isMobileAccount) "sb_mobile_boundary" else "desktop-boundary"
+                val persistedTokens = Tokens(mapOf(connection.id to bearer))
+                val persistedRegistry = RegistryStore(ConnectionRegistry(listOf(connection), connection.id))
+                val entered = CompletableDeferred<Unit>()
+                val release = CompletableDeferred<Unit>()
+                val tokens = object : TokenStore by persistedTokens {
+                    override suspend fun remove(connectionId: String) {
+                        persistedTokens.remove(connectionId)
+                        if (cut == RemovalBoundary.TOKEN_REMOVED) {
+                            entered.complete(Unit)
+                            release.await()
+                        }
+                    }
+
+                    override suspend fun save(connectionId: String, token: String) {
+                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                        persistedTokens.save(connectionId, token)
+                    }
+                }
+                val store = object : ConnectionStore by persistedRegistry {
+                    override suspend fun saveRegistry(registry: ConnectionRegistry) {
+                        if (cut != RemovalBoundary.TOKEN_REMOVED) {
+                            entered.complete(Unit)
+                            release.await()
+                        }
+                        if (cut == RemovalBoundary.REGISTRY_WRITE_FAILED) throw java.io.IOException("fixture write failed")
+                        persistedRegistry.saveRegistry(registry)
+                    }
+                }
+                val session = Session(backgroundScope, store, tokens, InMemoryOnboardingStore(), { "Pixel" },
+                    httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+                    eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+                session.awaitRestored()
+                val removal = launch { session.signOutAndAwait() }
+                entered.await()
+                removal.cancel()
+                runCurrent()
+                assertFalse(removal.isCompleted)
+                release.complete(Unit)
+                removal.join()
+                val restarted = Session(backgroundScope, persistedRegistry, persistedTokens, InMemoryOnboardingStore(), { "Pixel" })
+                restarted.awaitRestored()
+                if (cut == RemovalBoundary.REGISTRY_WRITE_FAILED) {
+                    assertEquals(connection.id, restarted.connection.value?.id)
+                    assertEquals(bearer, persistedTokens.tokens[connection.id])
+                } else {
+                    assertNull(restarted.connection.value)
+                    assertNull(persistedTokens.tokens[connection.id])
+                    assertTrue(persistedRegistry.registry.connections.isEmpty())
+                }
+            }
+        }
+    }
+
+    private enum class RemovalBoundary { TOKEN_REMOVED, REGISTRY_WRITE, REGISTRY_WRITE_FAILED }
 
     private val sampleBot = Bot(
         id = "bot-1",

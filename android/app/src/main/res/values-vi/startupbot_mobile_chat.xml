@@ -18,4 +18,9 @@
     <string name="mobile_auth_unavailable">Dịch vụ đăng nhập tạm thời không khả dụng. Vui lòng thử lại sau.</string>
     <string name="mobile_auth_unverified_code">Không xác minh được mã. Hãy kiểm tra lại mã hoặc yêu cầu mã mới.</string>
     <string name="mobile_auth_failed">Đăng nhập thất bại. Hãy kiểm tra lại mã và thử lại.</string>
+    <string name="mobile_sign_out">Đăng xuất</string>
+    <string name="mobile_logout_confirmation">Gỡ tài khoản khỏi điện thoại này và yêu cầu máy chủ kết thúc phiên đăng nhập này?</string>
+    <string name="mobile_logout_unconfirmed">Đã gỡ tài khoản khỏi điện thoại này. Máy chủ chưa xác nhận phiên đăng nhập đã kết thúc.</string>
+    <string name="mobile_logout_local_failed">Chưa xác nhận được việc gỡ kết nối khỏi điện thoại này. Vui lòng thử lại.</string>
+    <string name="mobile_logout_previous_unconfirmed">Máy chủ chưa xác nhận phiên đăng nhập trước đã kết thúc. Phiên hiện tại vẫn được lưu trên điện thoại này.</string>
 </resources>

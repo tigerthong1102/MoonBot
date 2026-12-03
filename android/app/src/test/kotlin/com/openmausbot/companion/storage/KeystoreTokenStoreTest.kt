@@ -79,6 +79,14 @@ class KeystoreTokenStoreTest {
     }
 
     @Test
+    fun `a failed removal commit reports storage failure`() = runBlocking {
+        val failure = assertFailsWith<TokenStoreException> {
+            store(RecordingPrefs(commitSucceeds = false)).remove("c1")
+        }
+        assertEquals("The device token removal did not land.", failure.message)
+    }
+
+    @Test
     fun `a saved token reads back and a missing one reads Missing`() = runBlocking {
         val prefs = RecordingPrefs()
         val store = store(prefs)

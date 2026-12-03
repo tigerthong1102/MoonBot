@@ -489,8 +489,10 @@ it("retains unrelated examples when safe secondary questions conflict", () => {
 it("counts pre-expanded evidence across the request", () => {
   const rows: TwinLearningRow[] = Array.from({ length: 4_001 }, (_, i) => ({ ...sample(`parent#${i}`, "Q: Safe?\nA: \u0000", i), evidenceOnly: true as const, evidenceHash: "hash" }));
   rows.push(...Array.from({ length: 3 }, (_, i) => sample(`style-${i}`, "We send reports on Fridays.", i)));
+  rows.push(sample("unrelated", "An unrelated standalone source.", 0, "other"));
   const view = twinLearningView([], [], rows);
   expect(view.incompleteSources).toContain("private");
+  expect(view.incompleteSources).not.toContain("other");
   expect(view.examples).toEqual([]);
   expect(view.style).toEqual(recentTwinStyle(rows));
 });

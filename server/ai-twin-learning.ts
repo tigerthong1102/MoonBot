@@ -160,7 +160,7 @@ export function twinLearningView(
   const supplemental: TwinLearningRow[] = [];
   let evidenceCount = rows.filter(row => row.evidenceOnly && row.message.includes("#")).length;
   if (evidenceCount > MAX_TWIN_EVIDENCE_ROWS) {
-    return { conversations, rooms, style: recentTwinStyle(rows), examples: [], incompleteSources: [...new Set(rows.map(row => row.thread))] };
+    return { conversations, rooms, style: recentTwinStyle(rows), examples: [], incompleteSources: [...new Set(rows.filter(row => row.evidenceOnly && row.message.includes("#")).map(row => row.thread))] };
   }
   for (const row of rows) {
     if (row.evidenceOnly) continue;

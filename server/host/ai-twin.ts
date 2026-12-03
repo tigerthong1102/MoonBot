@@ -90,7 +90,7 @@ export function createAiTwinHost(deps: {
       const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text === "A: \u0000" || text.endsWith("\nA: \u0000") || (text.endsWith("\nA:") && !twinLearningSample(line.text, true))));
       if (!text || (recent && (evidenceOnly || text.length < 12))) continue;
       const protectedSecret = evidenceOnly && (line.text!.length > 2_000 || containsProtected(line.text!));
-      const unresolvedEvidence = evidenceOnly && ((referenced.has(line.id) && (text === "\u0000" || text === "A: \u0000")) || Boolean(line.replyToId && /[\r\n]/u.test(line.text!)));
+      const unresolvedEvidence = evidenceOnly && ((referenced.has(line.id) && (text === "\u0000" || text === "A: \u0000")) || Boolean(line.replyToId && (parent?.role !== "bot" || isIndependentTwinQuestion(line.text!)) && /[\r\n]/u.test(line.text!)));
       rows.push({ thread, message: line.id, text, ts: line.at, replyToId: parent?.role === "bot" ? undefined : line.replyToId, ...(evidence && !protectedSecret && twinHasMultipleQuestions(line.text!) ? { multipleQuestions: true as const } : {}), ...(evidenceOnly ? { evidenceOnly: true as const, ...(protectedSecret || unresolvedEvidence ? { incompleteEvidence: true as const } : { evidenceHash: twinEvidenceHash(line.text!) }) } : {}) });
       if (evidenceOnly && !protectedSecret) rows.push(...twinSupplementalEvidence(rows[rows.length - 1]!, line.text!));
       if (evidence && rows.length > MAX_TWIN_EVIDENCE_ROWS) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];

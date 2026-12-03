@@ -33,6 +33,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -277,14 +279,14 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Scheduled AI").performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Instruction for the AI").performTextInput("fixture prompt")
-        compose.onNodeWithText("Review schedule and cost").performClick()
+        compose.onNodeWithText("Review schedule and cost").performScrollTo().performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("external AI provider",substring=true).assertExists()
         compose.onNodeWithText("Maximum total: USD 0.0125").assertExists()
         compose.onNodeWithText("Authorization expires:",substring=true).assertExists()
         compose.onNodeWithText("Cancel").performClick()
         assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
-        compose.onNodeWithText("Review schedule and cost").performClick()
+        compose.onNodeWithText("Review schedule and cost").performScrollTo().performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Authorize schedule").performClick()
         compose.waitUntil(10000) { requests.any {it.path=="/api/ai-routines/enable"} }

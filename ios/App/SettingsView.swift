@@ -109,7 +109,7 @@ struct SettingsView: View {
                 }
             } footer: {
                 if session.isMobileAccount {
-                    Text("AI routine reminders and results are unavailable in standalone chat.", tableName: "StartupBotMobile")
+                    Text("View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.", tableName: "StartupBotMobile")
                 } else {
                     Text("Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.")
                 }

@@ -1,0 +1,85 @@
+import XCTest
+
+@MainActor
+final class MobileFixtureUITests: XCTestCase {
+    private let app = XCUIApplication()
+
+    private func shown(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 15), "Missing \(element)", file: file, line: line)
+    }
+
+    private func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        shown(element, file: file, line: line)
+        if !element.isHittable {
+            for _ in 0..<4 where !element.isHittable { app.swipeUp() }
+        }
+        element.tap()
+    }
+
+    private func button(_ label: String) -> XCUIElement { app.buttons[label] }
+
+    func testVietnameseStandaloneJourney() {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN",
+                               "-companion.prefs.language", "vi", "-companion.onboarding.notificationsSeen", "YES"]
+        app.launch()
+        tap(button("Chat không cần máy tính"))
+        tap(app.textFields["Email"])
+        app.textFields["Email"].typeText("iosqa@example.test")
+        tap(button("Gửi mã qua email"))
+        let consent = app.switches["Lưu lịch sử chat vào tài khoản của tôi"]
+        shown(consent)
+        if consent.value as? String != "1" { tap(consent) }
+        let code = app.textFields["Mã xác minh qua email"]
+        tap(code)
+        code.typeText("12345678")
+        tap(button("Đăng nhập"))
+
+        let thread = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "thread.")).firstMatch
+        if !thread.waitForExistence(timeout: 3) {
+            tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "threads-toggle.")).firstMatch)
+        }
+        tap(thread)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        tap(input)
+        input.typeText("NguonQA fixture\n")
+        shown(app.staticTexts["Xin chào"])
+        tap(button("Quay lại"))
+        tap(button("Cài đặt"))
+        tap(button("Hôm nay và lời nhắc"))
+        tap(button("Thêm lời nhắc hằng ngày"))
+        let title = app.textFields["Tên lời nhắc"]
+        tap(title)
+        title.typeText("Fixture QA")
+        tap(button("Thêm lời nhắc hằng ngày"))
+        shown(app.staticTexts["Fixture QA"])
+        tap(button("Xóa lời nhắc hằng ngày"))
+        tap(button("Xóa lời nhắc hằng ngày"))
+        shown(button("Thêm lời nhắc hằng ngày"))
+        XCTAssertTrue(app.staticTexts["Fixture QA"].waitForNonExistence(timeout: 10))
+        tap(app.navigationBars.buttons.element(boundBy: 0))
+        tap(app.navigationBars.buttons.element(boundBy: 0))
+        if !thread.exists {
+            tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "threads-toggle.")).firstMatch)
+        }
+        tap(thread)
+        tap(button("Thêm nữa"))
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Trích dẫn đã lưu")).firstMatch)
+        let answer = button("Xin chào")
+        tap(answer)
+        let source = app.textViews.firstMatch
+        shown(source)
+        // The selectable UITextView starts with “Xin”. Use its local text inset, independent of screen size.
+        source.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 18, dy: 18)).doubleTap()
+        shown(app.staticTexts["Xin"])
+        tap(button("Lưu đoạn đã chọn"))
+        tap(button("Xem nguồn"))
+        shown(app.staticTexts["Xin"])
+        shown(app.staticTexts["Xin chào"])
+        tap(button("Quay lại trích dẫn"))
+        tap(button("Xóa trích dẫn"))
+        tap(button("Xác nhận xóa trích dẫn này"))
+        shown(answer)
+        XCTAssertTrue(button("Xem nguồn").waitForNonExistence(timeout: 10))
+    }
+}

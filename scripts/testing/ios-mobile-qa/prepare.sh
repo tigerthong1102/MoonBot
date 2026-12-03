@@ -46,6 +46,13 @@ export QA_TLS_PORT="$port"
 python3 - "$here" <<'PY'
 from pathlib import Path
 import os,sys
+# Keep the synthetic OTP test out of regular projects and pin this copy to the fixture.
+project=Path("ios/project.yml")
+setting="StartupBotMobileOrigin: $(STARTUPBOT_MOBILE_ORIGIN)"
+assert project.read_text().count(setting)==1
+project.write_text(project.read_text().replace(setting, "StartupBotMobileOrigin: https://127.0.0.1:"+os.environ["QA_TLS_PORT"]))
+test=Path(sys.argv[1])/"MobileFixtureUITests.swift"
+Path("ios/UITests/MobileFixtureUITests.swift").write_bytes(test.read_bytes())
 path=Path("ios/Sources/CompanionCore/RequestTrust.swift")
 text=path.read_text()
 anchor="    static let shared = CompanionRedirectPolicy()"

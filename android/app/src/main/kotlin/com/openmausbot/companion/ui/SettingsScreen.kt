@@ -94,8 +94,8 @@ fun SettingsScreen(
     var showingFullAddress by remember { mutableStateOf(false) }
     var addressCopied by remember { mutableStateOf(false) }
     var reconnecting by remember { mutableStateOf(false) }
-    var confirmingUnpair by remember(connection?.id) { mutableStateOf(false) }
-    var pendingComputerRemoval by remember { mutableStateOf<Connection?>(null) }
+    var confirmingUnpair by remember(connection?.id) { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingComputerRemoval by remember { mutableStateOf<Pair<Connection, () -> Unit>?>(null) }
     var choosingActivity by remember { mutableStateOf(false) }
     var editingQuickReplies by remember { mutableStateOf(false) }
 
@@ -165,7 +165,7 @@ fun SettingsScreen(
                             session.switchComputer(computer.id)
                         }
                         SettingsButton(stringResource(R.string.ui_remove, computer.name), destructive = true) {
-                            pendingComputerRemoval = computer
+                            pendingComputerRemoval = computer to session.prepareRemoval(computer.id, signOut = false)
                         }
                     }
                     Footnote(stringResource(R.string.ui_each_computer_is_paired_separately_only_the_selected_computer_is))
@@ -275,7 +275,7 @@ fun SettingsScreen(
                             else -> R.string.ui_unpair_this_phone
                         }),
                         destructive = true,
-                    ) { confirmingUnpair = true }
+                    ) { confirmingUnpair = session.prepareRemoval(connection?.id, signOut = true) }
                     if (!mobileAccount) Footnote(stringResource(R.string.ui_settingspolicy_unpair_footer))
                 }
             }
@@ -327,10 +327,9 @@ fun SettingsScreen(
         )
     }
 
-    if (confirmingUnpair) {
-        val confirmedConnectionId = connection?.id
+    confirmingUnpair?.let { remove ->
         AlertDialog(
-            onDismissRequest = { confirmingUnpair = false },
+            onDismissRequest = { confirmingUnpair = null },
             title = {
                 Text(when {
                     mobileAccount -> stringResource(R.string.mobile_sign_out)
@@ -352,8 +351,8 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        confirmingUnpair = false
-                        session.signOut(confirmedConnectionId)
+                        confirmingUnpair = null
+                        remove()
                     },
                 ) {
                     Text(
@@ -367,12 +366,12 @@ fun SettingsScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmingUnpair = false }) { Text(stringResource(R.string.ui_cancel)) }
+                TextButton(onClick = { confirmingUnpair = null }) { Text(stringResource(R.string.ui_cancel)) }
             },
         )
     }
 
-    pendingComputerRemoval?.let { computer ->
+    pendingComputerRemoval?.let { (computer, remove) ->
         AlertDialog(
             onDismissRequest = { pendingComputerRemoval = null },
             title = { Text(stringResource(R.string.ui_remove_163, computer.name)) },
@@ -385,7 +384,7 @@ fun SettingsScreen(
                 TextButton(
                     onClick = {
                         pendingComputerRemoval = null
-                        session.forgetConnection(computer.id)
+                        remove()
                     },
                 ) { Text(stringResource(R.string.ui_remove_165), color = MaterialTheme.colorScheme.error) }
             },

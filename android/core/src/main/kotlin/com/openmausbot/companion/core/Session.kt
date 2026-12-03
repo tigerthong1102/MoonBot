@@ -120,6 +120,7 @@ class Session(
     private var reconnectDelaySeconds: Long = 0
     private var screenWatchers = 0
     private val gate = Mutex()
+    private val credentialVersions = java.util.concurrent.ConcurrentHashMap<String, Any>()
     private val notificationGate = Mutex()
     private val attachmentDownloads = AttachmentDownloadCache(scope)
     private val restored = CompletableDeferred<Unit>()
@@ -232,6 +233,14 @@ class Session(
         if (!pairedToken.startsWith("sb_mobile_")) {
             registry.matchingConnection(stored)?.let { existing -> stored = stored.copy(id = existing.id) }
         }
+        try {
+            persistConnectionLocked(stored, pairedToken, qr, winner)
+        } finally {
+            credentialVersions[stored.id] = Any()
+        }
+    }
+
+    private suspend fun persistConnectionLocked(stored: Connection, pairedToken: String, qr: Boolean, winner: CompanionEndpoint?) {
         val firstPairing = registry.connections.isEmpty()
         val updatedRegistry = registry.upsert(stored)
 
@@ -410,14 +419,18 @@ class Session(
 
     fun signOut() = signOut(_connection.value?.id ?: registry.activeConnectionId)
 
-    fun signOut(id: String?) {
+    fun signOut(id: String?) = prepareRemoval(id, signOut = true).invoke()
+
+    fun prepareRemoval(id: String?, signOut: Boolean): () -> Unit {
+        val version = id?.let { credentialVersions[it] }
         val captured = id?.let(::capturedMobileSession)
-        scope.launch { removeConnection(id, captured, signOut = true) }
+        return { scope.launch { removeConnection(id, captured, version, signOut) } }
     }
 
     suspend fun signOutAndAwait() {
         val id = _connection.value?.id ?: registry.activeConnectionId
-        removeConnection(id, id?.let(::capturedMobileSession), signOut = true)
+        val version = id?.let { credentialVersions[it] }
+        removeConnection(id, id?.let(::capturedMobileSession), version, signOut = true)
     }
 
     // A runtime cannot switch to a computer whose credential is unreadable.
@@ -463,12 +476,9 @@ class Session(
         return if (active.id == id && active.isMobileAccount) MobileSession(active, bearer) else null
     }
 
-    fun forgetConnection(id: String) {
-        val captured = capturedMobileSession(id)
-        scope.launch { removeConnection(id, captured) }
-    }
+    fun forgetConnection(id: String) = prepareRemoval(id, signOut = false).invoke()
 
-    private suspend fun removeConnection(id: String?, captured: MobileSession?, signOut: Boolean = false) {
+    private suspend fun removeConnection(id: String?, captured: MobileSession?, version: Any?, signOut: Boolean) {
         awaitRestored()
         try {
             val target = gate.withLock {
@@ -480,6 +490,10 @@ class Session(
                     return
                 }
                 val saved = registry.connection(id) ?: return
+                if (credentialVersions[id] !== version) {
+                    _logoutNotice.value = LogoutNotice.REPLACEMENT_RETAINED
+                    return
+                }
                 if (captured != null) return@withLock captured
                 val stored = tokenStore.read(saved.id)
                 if (stored is TokenStore.ReadResult.Unavailable) {
@@ -500,7 +514,7 @@ class Session(
                     TokenStore.ReadResult.Missing -> null
                     is TokenStore.ReadResult.Unavailable -> throw java.io.IOException(stored.message)
                 }
-                if (saved.isMobileAccount != (target != null) ||
+                if (credentialVersions[saved.id] !== version || saved.isMobileAccount != (target != null) ||
                     (target != null && persistedBearer != null && persistedBearer != target.bearer)
                 ) {
                     if (target != null && persistedBearer != null && persistedBearer != target.bearer &&

@@ -556,6 +556,64 @@ class MultiComputerSessionTest {
     }
 
     @Test
+    fun forgetDuringInactiveReplacementKeepsNewLogin() = runTest {
+        val origin = "https://mobile.example.invalid"
+        val environment = "startupbot-mobile:$origin"
+        val base = requireNotNull(Connection.parse(origin))
+        val mobile = base.copy(id = "pending", serverEnvironmentId = environment)
+        val saved = Tokens(mapOf(mobile.id to "sb_mobile_old"))
+        val backing = RegistryStore(ConnectionRegistry(listOf(mobile), null))
+        val entered = CountDownLatch(1)
+        val release = CompletableDeferred<Unit>()
+        val registry = object : ConnectionStore by backing {
+            override suspend fun saveRegistry(registry: ConnectionRegistry) {
+                entered.countDown()
+                release.await()
+                backing.saveRegistry(registry)
+            }
+        }
+        val revoked = AtomicBoolean()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            if (request.url.encodedPath == "/api/auth/logout") revoked.set(true)
+            val json = if (request.url.encodedPath == "/mobile/login")
+                """{"token":"sb_mobile_new","connectionId":"pending","environment":{"environmentId":"$environment","label":"Fixture"}}"""
+            else """{"environmentId":"$environment","label":"Fixture"}"""
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body(json.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val session = Session(backgroundScope, registry, saved, InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        val delayedConfirmation = session.prepareRemoval(mobile.id, signOut = false)
+        val login = backgroundScope.async { session.signInToMobile(base, "user@example.invalid", "123456", false) }
+        try {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+            while (!entered.await(10, TimeUnit.MILLISECONDS) && System.nanoTime() < deadline) runCurrent()
+            assertEquals(0L, entered.count)
+            assertEquals("sb_mobile_new", saved.tokens[mobile.id])
+            session.forgetConnection(mobile.id)
+            runCurrent()
+        } finally { release.complete(Unit) }
+        login.await()
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!revoked.get() && session.logoutNotice.value == null && System.nanoTime() < deadline) {
+            runCurrent()
+            Thread.sleep(10)
+        }
+        assertFalse(revoked.get())
+        assertEquals(Session.LogoutNotice.REPLACEMENT_RETAINED, session.logoutNotice.value)
+        assertEquals("sb_mobile_new", saved.tokens[mobile.id])
+        assertEquals(mobile.id, backing.registry.activeConnectionId)
+        session.dismissLogoutNotice()
+        delayedConfirmation()
+        runCurrent()
+        assertEquals(Session.LogoutNotice.REPLACEMENT_RETAINED, session.logoutNotice.value)
+        assertFalse(revoked.get())
+        assertEquals("sb_mobile_new", saved.tokens[mobile.id])
+    }
+
+    @Test
     fun unreadableReplacementAfterFailedLoginIsNotDeletedByAnOlderLogout() = runTest {
         val origin = "https://mobile.example.invalid"
         val environment = "startupbot-mobile:$origin"

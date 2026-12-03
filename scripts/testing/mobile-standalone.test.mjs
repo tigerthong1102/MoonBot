@@ -654,3 +654,24 @@ it.each([["/sessions","beforeListSessions"],["/devices","beforeInstallations"],[
   expect((await response.json()).error.code).toBe("signed_out");
   expect((await f.call("/threads",second)).status).toBe(200);
 });
+
+it.each(["targets","status"])("rejects legacy desktop %s after logout while the broker is pending",async operation=>{
+  f.settings.mobileDesktopHandoff=true;
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();
+  let offers=0;
+  f.behavior.desktopDraft=async path=>{
+    if (!path.endsWith("/"+operation)) {offers++;return {state:"waiting"};}
+    entered.resolve();
+    await release.promise;
+    return operation==="status"?{state:"received"}:{state:"ready",id:randomUUID(),listener:randomUUID()};
+  };
+  const pending=operation==="targets"?f.call("/send",cookie,message({prompt:"Mở Excel"}))
+    :f.call("/desktop-status",cookie,{account:"alice",id:randomUUID()});
+  await entered.promise;
+  try {expect((await f.call("/logout",cookie,{})).status).toBe(200);}
+  finally {release.resolve();}
+  const response=await pending;
+  expect(response.status).toBe(401);
+  expect((await response.json()).error.code).toBe("signed_out");
+  expect(offers).toBe(0);
+});

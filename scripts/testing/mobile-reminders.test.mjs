@@ -173,3 +173,27 @@ it.each(["/today","/reminders","/reminders/create","/history/erase"])("rejects %
   expect(f.ledger.db.prepare("SELECT id FROM mobile_reminders WHERE owner=?").all("alice")).toEqual([{id:saved.id}]);
   expect(f.ledger.db.prepare("SELECT generation FROM mobile_history_generations WHERE owner=?").get("alice")).toBeUndefined();
 });
+
+it.each(["/reminders/create","/reminders/remove","/today","/history/erase","/rename","/send"])("honors a peer revocation immediately before the %s transaction",async path=>{
+  const saved=make(),thread=randomUUID();
+  await create(saved);
+  f.ledger.db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run("alice",thread,"Original",Date.now());
+  const peer=new Ledger(f.file),tx=f.ledger.tx.bind(f.ledger);
+  let revoked=0;
+  f.ledger.tx=work=>{
+    f.ledger.tx=tx;
+    revoked=peer.db.prepare("DELETE FROM mobile_sessions WHERE owner=?").run("alice").changes;
+    return tx(work);
+  };
+  try {
+    const response=await f.call(path,alice,{...make(),id:path.endsWith("remove")?saved.id:randomUUID(),thread,title:"Changed",prompt:"Hello",save:true,
+      revision:1,since:0,confirm:"erase-standalone-history",historyGeneration:0});
+    expect(revoked).toBe(1);
+    expect(response.status).toBe(401);
+    expect((await response.json()).error.code).toBe("signed_out");
+    expect(peer.db.prepare("SELECT title FROM mobile_threads WHERE id=?").get(thread).title).toBe("Original");
+    expect(peer.db.prepare("SELECT id FROM mobile_reminders WHERE owner=?").all("alice")).toEqual([{id:saved.id}]);
+    expect(peer.db.prepare("SELECT count(*) AS n FROM mobile_history_writers").get().n).toBe(0);
+    expect(peer.db.prepare("SELECT count(*) AS n FROM mobile_turns").get().n).toBe(0);
+  } finally {f.ledger.tx=tx;peer.db.close();}
+});

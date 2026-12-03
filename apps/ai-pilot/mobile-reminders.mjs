@@ -53,10 +53,11 @@ export function mobileReminders(ledger) {
   function listing(owner) {
     return {revision:version(owner), reminders:list.all(owner)};
   }
-  function edit(owner, body, remove) {
+  function edit(owner, body, remove, authorize) {
     const {id,revision} = body;
     if (!uuid.test(id) || !Number.isSafeInteger(revision) || revision < 0) throw new Fault(400,"invalid_reminder");
     return ledger.tx(() => {
+      authorize();
       const prior = db.prepare("SELECT * FROM mobile_reminders WHERE owner=? AND id=?").get(owner,id);
       if (remove && !prior) return listing(owner);
       if (!remove && prior && prior.title === body.title && prior.time === body.time && prior.timeZone === body.timeZone) return listing(owner);

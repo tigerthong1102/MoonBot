@@ -145,10 +145,11 @@ export class Ledger {
     if (!row) throw new Fault(401, "invalid_pilot_token");
     return row.id;
   }
-  claimMobileTrial(owner, config) {
+  claimMobileTrial(owner, config, authorize) {
     if (!config.mobileTrial || !config.managedLimits?.enabled || config.managedLimits.trialPaused) return;
     const { creditMicros, days, maxAccounts } = config.mobileTrial;
     this.tx(() => {
+      authorize();
       if (this.db.prepare("SELECT 1 FROM grants WHERE owner=? LIMIT 1").get(owner) ||
           this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) return;
       if (this.db.prepare("SELECT count(*) n FROM orders WHERE sku='mobile_trial'").get().n >= maxAccounts) return;

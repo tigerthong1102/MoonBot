@@ -43,16 +43,17 @@ function elements(text: string) {
 }
 function attr(node: SaxesTagNS, name: string) { return node.attributes[name]?.value ?? ""; }
 
-function xmlParts(bytes: Buffer) {
+function xmlParts(bytes: Buffer, sources?: Map<string, string>) {
   const directory = zipDirectoryLocation(bytes, 0, 256);
   if (bytes.length < 22 || bytes.readUInt32LE(bytes.length - 22) !== 0x06054b50 || directory.directoryOffset + directory.directoryBytes !== bytes.length - 22) invalid();
   const central = bytes.subarray(directory.directoryOffset, directory.directoryOffset + directory.directoryBytes);
   const parts = new Map<string, SaxesTagNS[]>();
   let total = 0, previousEnd = 0;
   const members = zipMembers(central, directory.entryCount).sort((a,b) => a.localHeaderOffset - b.localHeaderOffset);
+  const expandedLimit = sources ? 2 * 1024 * 1024 : 16 * 1024 * 1024;
   for (const member of members) {
     const { name, compression, compressedBytes, uncompressedBytes, localHeaderOffset: offset } = member;
-    if (!partType(name) || parts.has(name) || uncompressedBytes > 6 * 1024 * 1024 || (total += uncompressedBytes) > 16 * 1024 * 1024) invalid();
+    if (!partType(name) || parts.has(name) || uncompressedBytes > 6 * 1024 * 1024 || (total += uncompressedBytes) > expandedLimit) invalid();
     const header = bytes.subarray(offset, offset + 30);
     if (offset !== previousEnd || header.length !== 30 || header.readUInt32LE(0) !== 0x04034b50 || header.readUInt16LE(8) !== compression || (header.readUInt16LE(6) & 1)) invalid();
     const start = offset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
@@ -68,6 +69,7 @@ function xmlParts(bytes: Buffer) {
     } else if (header.readUInt32LE(14) !== member.crc32 || header.readUInt32LE(18) !== compressedBytes || header.readUInt32LE(22) !== uncompressedBytes) invalid();
     const text = new TextDecoder("utf-8", { fatal: true }).decode(data);
     parts.set(name, elements(text));
+    sources?.set(name, text);
   }
   if (previousEnd !== directory.directoryOffset) invalid();
   return parts;
@@ -78,7 +80,17 @@ const workbookElements = new Set("workbook fileVersion workbookPr bookViews work
 const stringElements = new Set("sst si t r rPr rFont charset family b i strike outline shadow condense extend color sz u vertAlign scheme phoneticPr rPh".split(" "));
 
 export function passiveWorkbook(bytes: Buffer): boolean {
-  const parts = xmlParts(bytes);
+  return passiveParts(xmlParts(bytes));
+}
+
+export function validatedWorkbookSources(bytes: Buffer) {
+  if (!bytes.length || bytes.length > 512 * 1024) invalid();
+  const sources = new Map<string, string>();
+  if (!passiveParts(xmlParts(bytes, sources))) invalid();
+  return sources;
+}
+
+function passiveParts(parts: Map<string, SaxesTagNS[]>): boolean {
   const workbook = parts.get("xl/workbook.xml"), content = parts.get("[Content_Types].xml");
   const root = parts.get("_rels/.rels"), links = parts.get("xl/_rels/workbook.xml.rels");
   if (!workbook || !content || !root || !links || content[0]!.uri !== contentNs || content[0]!.local !== "Types") return false;

@@ -60,7 +60,10 @@ final class Session: ObservableObject {
     @Published var notificationComputer: NotificationTarget?
     @Published private(set) var notificationChat: Chat?
 
-    private var client: CompanionClient?
+    @Published private(set) var clientRevision = UUID()
+    private var client: CompanionClient? {
+        didSet { clientRevision = UUID() }
+    }
     /// Ciphertext-only operations survive navigation and transient
     /// disconnects so a retry cannot accidentally reseal the same value with
     /// a different HPKE operation id. Nothing here is persisted to disk.
@@ -118,7 +121,9 @@ final class Session: ObservableObject {
     private var registry = CompanionConnectionRegistry()
 
 #if DEBUG && targetEnvironment(simulator)
-    init(fixtureClient: CompanionClient, fleet: Fleet? = nil) {
+    init(fixtureClient: CompanionClient, fleet: Fleet? = nil, fixtureToken: String? = nil) {
+        token = fixtureToken
+        if fixtureToken != nil { saveRegistry = { _ in } }
         client = fixtureClient
         connection = fixtureClient.connection
         status = .live
@@ -516,8 +521,10 @@ final class Session: ObservableObject {
         NotificationCoordinator.shared.setBadge(0)
     }
 
+    private var saveRegistry: (CompanionConnectionRegistry) -> Void = { OpenMausSharedConnectionStore.saveRegistry($0) }
+
     private func persistRegistry() {
-        OpenMausSharedConnectionStore.saveRegistry(registry)
+        saveRegistry(registry)
     }
 
     private func persistActiveConnection(_ updated: Connection) {
@@ -551,6 +558,19 @@ final class Session: ObservableObject {
 
     func excerptRequest<T>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
         try await mobileAccountRequest(connectionID: connectionID, operation: operation)
+    }
+
+    func accountUsage(connectionID: String, revision: UUID) async throws -> CompanionClient.AccountUsage {
+        guard isMobileAccount, connection?.id == connectionID, revision == clientRevision, let client else {
+            throw CancellationError()
+        }
+        let account = try await client.mobileHistoryScope().account
+        try Task.checkCancellation()
+        guard revision == clientRevision else { throw CancellationError() }
+        let result = try await client.accountUsage(account)
+        try Task.checkCancellation()
+        guard revision == clientRevision else { throw CancellationError() }
+        return result
     }
 
     func mobileAccountRequest<T>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {

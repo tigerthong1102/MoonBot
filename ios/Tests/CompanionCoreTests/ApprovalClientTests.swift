@@ -63,6 +63,25 @@ final class ApprovalClientTests: XCTestCase {
         )
     }
 
+    func testAccountUsageRequiresOwnerUnitsAndCompleteAmounts() async throws {
+        let body = #"{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"#
+        ApprovalRequestStub.responseBody = Data(body.utf8)
+        let result = try await client.accountUsage("alice")
+        XCTAssertEqual(result.available, -1)
+        XCTAssertNil(result.expires)
+        XCTAssertEqual(result.byokTodayUTC.pending, 1234567)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.httpMethod, "GET")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/account-usage")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "Authorization"), "Bearer paired-token")
+        for (key, replacement) in [("alice","bob"),("microUSD","USD"),("expires","missing"),("1234567","null"),("-1","0.5")] {
+            ApprovalRequestStub.responseBody = Data(body.replacingOccurrences(of: key, with: replacement).utf8)
+            do {
+                _ = try await client.accountUsage("alice")
+                XCTFail("Unexpected usage accepted for \(key)")
+            } catch {}
+        }
+    }
+
     override func tearDown() {
         session?.invalidateAndCancel()
         session = nil

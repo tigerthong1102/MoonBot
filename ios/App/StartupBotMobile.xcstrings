@@ -1,6 +1,96 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Balance and usage": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Số dư và mức sử dụng"
+          }
+        }
+      }
+    },
+    "Available for AI": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Có thể dùng cho AI"
+          }
+        }
+      }
+    },
+    "Next credit expires": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khoản tín dụng tiếp theo hết hạn"
+          }
+        }
+      }
+    },
+    "Your own API key today (UTC)": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khóa API riêng hôm nay (UTC)"
+          }
+        }
+      }
+    },
+    "Settled usage": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã quyết toán"
+          }
+        }
+      }
+    },
+    "Pending reservation": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khoản tạm giữ đang chờ"
+          }
+        }
+      }
+    },
+    "Balance and usage are unavailable. Try refreshing.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa xem được số dư và mức sử dụng. Hãy thử làm mới."
+          }
+        }
+      }
+    },
+    "Refresh balance and usage": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Làm mới số dư và mức sử dụng"
+          }
+        }
+      }
+    },
+    "Loading balance and usage": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang tải số dư và mức sử dụng"
+          }
+        }
+      }
+    },
     "Workspace routines need a connected workspace": {
       "localizations": {
         "vi": {

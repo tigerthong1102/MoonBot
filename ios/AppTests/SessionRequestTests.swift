@@ -47,6 +47,36 @@ final class DeferredResponseProtocol: URLProtocol {
 }
 
 final class SessionRequestTests: XCTestCase {
+    @MainActor
+    func testAccountUsageDiscardsPendingResultAfterAddressChangeWithSameID() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "same", name: "Fixture", host: "127.0.0.1", port: 19991,
+                                    serverEnvironmentId: "startupbot-mobile:fixture")
+        let client = CompanionClient(connection: connection, token: nil, session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture")
+        let revision = session.clientRevision
+        let scope = expectation(description: "Account scope")
+        DeferredResponseProtocol.started = { scope.fulfill() }
+        let pending = Task { try await session.accountUsage(connectionID: "same", revision: revision) }
+        await fulfillment(of: [scope], timeout: 5)
+        let usage = expectation(description: "Usage request")
+        DeferredResponseProtocol.started = { usage.fulfill() }
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"account":"alice","historyGeneration":0}"#)
+        await fulfillment(of: [usage], timeout: 5)
+        XCTAssertTrue(session.updateAddress("http://127.0.0.1:19992"))
+        session.disconnect()
+        XCTAssertEqual(session.connection?.id, "same")
+        XCTAssertNotEqual(session.clientRevision, revision)
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"account":"alice","unit":"microUSD","available":42,"expires":null,"byokTodayUTC":{"settled":0,"pending":0}}"#)
+        do {
+            _ = try await pending.value
+            XCTFail("The previous address supplied the balance")
+        } catch is CancellationError {}
+    }
+
     private func bot() throws -> Bot {
         try JSONDecoder().decode(Bot.self, from: Data("""
         {"id":"bot","threadId":"thread","name":"Fixture","title":"","description":"",

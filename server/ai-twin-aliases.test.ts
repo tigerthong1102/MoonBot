@@ -159,6 +159,7 @@ it.each([
   ["Are there no 10% discounts?", "Are there 10% discounts?"],
   ["Are there no 10-20% discounts?", "Are there no 10-20% refunds?"],
   ["Are there no 2026 refunds or discounts?", "Are there no 2026 refunds or returns?"],
+  ["Are there no refunds or discounts?", "Are there no refunds or returns?"],
   ["Is shipping limited to 10kg?", "Is shipping limited to 10g?"],
   ["Are there no 30-day refunds?", "Are there no 30-day returns?"],
   ["No 30-day refunds", "30-day refunds"],

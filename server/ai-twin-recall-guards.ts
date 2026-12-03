@@ -40,7 +40,7 @@ function asksForReason(text: string): boolean {
 export function twinQuestionsCompatible(a: string, b: string): boolean {
   a = a.replace(/\s+/gu, " ");
   b = b.replace(/\s+/gu, " ");
-  const combinedPolicy = (text: string) => /\bno\s+\d[^?？\n]{0,160}\b(?:and|or)\b/iu.test(text) && /\bno\s+\d/u.test(explicitNegation(text));
+  const combinedPolicy = (text: string) => /\bno\s+(?:\d|\p{L})[^?？\n]{0,160}\b(?:and|or)\b/iu.test(text) && /\bno\s+(?:\d|\p{L})/u.test(explicitNegation(text));
   if ((combinedPolicy(a) || combinedPolicy(b)) && a.normalize("NFC").toLowerCase() !== b.normalize("NFC").toLowerCase()) return false;
   const ambiguousCharge = (text: string) => /\bno(?:\s+\p{L}+){0,3}\s+(?:charges?|costs?|fees?)\b/iu.test(text.replace(/\b(?:at|for)\s+no\s+(?:charge|cost|fee)\b/giu, ""));
   if (ambiguousCharge(a) !== ambiguousCharge(b)) return false;

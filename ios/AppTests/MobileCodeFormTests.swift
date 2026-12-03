@@ -3,6 +3,16 @@ import CompanionCore
 @testable import StartupBot
 
 final class MobileCodeFormTests: XCTestCase {
+    @MainActor
+    func testWelcomeRequiresUsableStandaloneOrigin() {
+        XCTAssertNotNil(MobileChatButton.connection(for: "https://mobile.example.invalid:39487/"))
+        XCTAssertNil(MobileChatButton.connection(for: nil))
+        for invalid in ["", "http://example.invalid", "https://", "https://user@example.invalid",
+                        "https://example.invalid/login", "https://example.invalid?q=1", "https://example.invalid#fragment"] {
+            XCTAssertNil(MobileChatButton.connection(for: invalid))
+        }
+    }
+
     func testUncertainDeliveryAcceptsACodeWithFreshConsent() {
         for reason: MobileAuthFailure? in [.sendUnconfirmed, .unavailable, nil] {
             var form = MobileCodeForm()

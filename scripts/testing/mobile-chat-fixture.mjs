@@ -99,13 +99,18 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       start(controller) {
         const emit = (payload) => controller.enqueue(encoder.encode("data: " + JSON.stringify({ id, ...payload }) + "\r\n\r\n"));
         emit({ choices:[{ delta:{ content:"Xin " } }] });
-        timer = setTimeout(() => {
+        const finish = () => {
           if (!behavior.disconnect) {
             emit({ choices:[{ delta:{ content:"chào" }, finish_reason:behavior.finish }], usage:{ cost:0.0001, prompt_tokens:20, completion_tokens:3 } });
             controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           }
           controller.close();
-        }, behavior.delay);
+        };
+        timer = setTimeout(finish,behavior.delay);
+        behavior.onProviderStream?.({
+          delta(text) { emit({choices:[{delta:{content:text}}]}); },
+          finish() { clearTimeout(timer); finish(); },
+        });
         if (!behavior.ignoreProviderAbort) {
           init.signal.addEventListener("abort", () => { clearTimeout(timer); try { controller.error(Error("cancelled")); } catch {} }, { once:true });
         }

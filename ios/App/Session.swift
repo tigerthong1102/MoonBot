@@ -642,7 +642,7 @@ final class Session: ObservableObject {
                         log.info("stream live, resumed=\(resumed, privacy: .public)")
                         if !resumed {
                             try await hydrate(using: client)
-                            state.resetCursor(cursor)
+                            state.resetCursor(cursor, replayMobileText: isMobileAccount)
                         }
                         status = .live
                         // Remember what actually carried the stream for

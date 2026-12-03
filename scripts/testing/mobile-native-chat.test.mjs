@@ -26,6 +26,133 @@ function request(token, path, body) {
     body:body && JSON.stringify(body) });
 }
 
+async function previewFeed(token) {
+  const response = await fetch(fixture.url + "/api/events?mobileStream=1",{
+    headers:{authorization:"Bearer " + token},signal:AbortSignal.timeout(10_000),
+  });
+  expect(response.status).toBe(200);
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffered = "";
+  async function next() {
+    while (!buffered.includes("\n\n")) {
+      const {done,value} = await reader.read();
+      if (done) return null;
+      buffered += value;
+    }
+    const boundary = buffered.indexOf("\n\n");
+    const frame = JSON.parse(buffered.slice(6,boundary));
+    buffered = buffered.slice(boundary + 2);
+    return frame;
+  }
+  return {next,close:() => reader.cancel()};
+}
+
+it("streams incremental native text before the send receipt and replays the current prefix on reconnect", async () => {
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const base = "/api/bots/" + (await (await request(alice,"/api/bots")).json()).bots[0].id;
+  const thread = base.slice("/api/bots/".length), turn = randomUUID();
+  fixture.behavior.delay = 12_000;
+  let provider;
+  fixture.behavior.onProviderStream = stream => { provider = stream; };
+  let feed = await previewFeed(alice);
+  let sending, received = false;
+  try {
+    expect(await feed.next()).toMatchObject({kind:"hello",resumed:false});
+    sending = request(alice,base + "/messages",{threadId:thread,sendId:turn,text:"Hello"}).then(response => {
+      received = true;
+      return response;
+    });
+    expect(await feed.next()).toMatchObject({kind:"hello",resumed:false});
+    const expected = delta => ({kind:"runtime",event:{type:"content.delta",threadId:thread,mobileTurnId:turn,streamKind:"assistant_text",delta}});
+    expect(await feed.next()).toEqual(expected("Xin "));
+    expect(received).toBe(false);
+    provider.delta("bạn ");
+    expect(await feed.next()).toEqual(expected("bạn "));
+    expect((await (await request(alice,"/api/threads/" + thread + "/messages")).json()).messages.map(m=>m.role)).toEqual(["user"]);
+    await feed.close();
+    feed = await previewFeed(alice);
+    expect(await feed.next()).toMatchObject({kind:"hello",resumed:false});
+    expect(await feed.next()).toEqual(expected("Xin bạn "));
+    expect(received).toBe(false);
+    provider.finish();
+    expect((await sending).status).toBe(200);
+    expect(await feed.next()).toMatchObject({kind:"hello",resumed:false});
+    const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+    expect(bot.busy).toBe(false);
+    expect(bot.messages.map(m => m.text)).toEqual(["Hello","Xin bạn chào"]);
+    expect(fixture.generations).toHaveLength(1);
+  } finally {
+    await feed.close();
+    if (provider && !received) provider.finish();
+    await sending;
+  }
+},12_000);
+
+it("publishes only the signed-in owner's active turns", async () => {
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  fixture.grant("alice");
+  fixture.grant("bob");
+  fixture.behavior.delay = 10_000;
+  const providers = [];
+  fixture.behavior.onProviderStream = stream => providers.push(stream);
+  const send = async (token,turn) => {
+    const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+    return request(token,"/api/bots/" + bot.id + "/messages",{threadId:bot.threadId,sendId:turn,text:"Hello"});
+  };
+  const aliceTurn = randomUUID(), bobTurn = randomUUID();
+  const first = send(alice,aliceTurn);
+  await expect.poll(() => providers.length).toBe(1);
+  providers[0].delta("Alice private text");
+  const second = send(bob,bobTurn);
+  await expect.poll(() => providers.length).toBe(2);
+  providers[1].delta("Bob private text");
+  const feed = await previewFeed(bob);
+  try {
+    expect(await feed.next()).toMatchObject({kind:"hello"});
+    expect(await feed.next()).toMatchObject({kind:"runtime",event:{mobileTurnId:bobTurn,delta:"Xin Bob private text"}});
+    providers[1].delta(" only");
+    expect(await feed.next()).toMatchObject({kind:"runtime",event:{mobileTurnId:bobTurn,delta:" only"}});
+  } finally {
+    await feed.close();
+    for (const provider of providers) provider.finish();
+    await Promise.all([first,second]);
+  }
+});
+
+it("withholds native preview text when the session is revoked during the issuer check", async () => {
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  fixture.behavior.delay = 10_000;
+  let provider;
+  fixture.behavior.onProviderStream = stream => { provider = stream; };
+  const feed = await previewFeed(alice);
+  const checking = Promise.withResolvers(), release = Promise.withResolvers();
+  let sending;
+  try {
+    expect(await feed.next()).toMatchObject({kind:"hello"});
+    sending = request(alice,"/api/bots/" + bot.id + "/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"Hello"});
+    await expect.poll(() => Boolean(provider)).toBe(true);
+    fixture.behavior.beforeMe = () => {
+      delete fixture.behavior.beforeMe;
+      checking.resolve();
+      return release.promise;
+    };
+    await checking.promise;
+    expect((await request(alice,"/api/auth/logout",{})).status).toBe(200);
+    release.resolve();
+    expect(await feed.next()).toMatchObject({kind:"hello"});
+    expect(await feed.next()).toBeNull();
+  } finally {
+    delete fixture.behavior.beforeMe;
+    release.resolve();
+    await feed.close();
+    provider?.finish();
+    await sending;
+  }
+},12_000);
+
 it("continues a web OpenRouter conversation natively only after its owner selects the wallet", async () => {
   fixture.settings.openRouterOAuth = true;
   const web = await fixture.login("alice"), account = "alice", thread = crypto.randomUUID();

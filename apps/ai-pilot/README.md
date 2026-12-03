@@ -43,6 +43,9 @@ Gateway phục vụ giao diện tài khoản tại `/mobile` khi quản trị c�
 
 Mỗi tệp SQLite của pilot dùng một tiến trình gateway. Tiến trình giữ tín hiệu hủy của các lượt native đang chạy. Khi nhận lệnh dừng, gateway ghi yêu cầu vào SQLite trước khi trả lời điện thoại. Sau khi khởi động lại, gateway khôi phục các lượt đã được yêu cầu dừng và giữ khoản chi phí chưa xác định để đối soát. Triển khai nhiều tiến trình dùng chung một tệp cần thêm cơ chế chuyển lệnh dừng đến tiến trình sở hữu lượt.
 
+App native yêu cầu xem câu trả lời đang sinh qua `/api/events?mobileStream=1`. Gateway giữ phần văn bản tạm trong RAM đến khi lượt kết thúc (tối đa 128 KiB/lượt). Khi có thêm văn bản, gateway xác minh lại phiên với issuer trước khi gửi phần mới. Nhịp kiểm tra là 750 ms cho mỗi kết nối đang nhận token. Khi mở lại kết nối, app tải lại hội thoại rồi nhận phần đang viết của lượt còn chạy. Nội dung hoàn tất được đọc từ lịch sử đã lưu. Phiên bản app cũ tiếp tục nhận thông báo tải lại hội thoại.
+
+
 
 Catalog ví cần thêm đối tượng ví dụ bên dưới. Đây là số cho fixture, không phải ngân sách đã duyệt. Chi phí tính bằng phần triệu USD. Thiếu chính sách thì Mobile từ chối inference. Khi gateway bật Mobile, cả đường engine cũ cũng phải có cùng ngân sách. Credit từ payment sandbox/lời mời thử và entitlement của người dùng vẫn độc lập với trần chung. Mặc định đăng ký email mới không tự cấp credit. Có thể chủ động cấp hạn mức thử một lần cho cohort nhỏ bằng cách thêm `"mobileTrial":{"creditMicros":30000,"days":2,"maxAccounts":10}` vào catalog đã bật giới hạn. Ví dụ này cấp tối đa $0,30 danh nghĩa cho toàn cohort. Cấp ở lần gửi đầu tiên của tài khoản đã xác minh, cùng một giao dịch kiểm số chỗ còn lại. Bỏ trường này sẽ dừng cấp mới. Các khoản đã cấp vẫn hết hạn theo ngày ghi trên sổ. Dùng một gateway/ledger với volume bảo vệ và bản sao lưu mã hóa, giới hạn dung lượng, quota email và prepaid workspace có giới hạn nạp riêng. Không dùng nhiều bản sao ledger cho cùng ngân sách.
 

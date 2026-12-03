@@ -169,6 +169,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       }
       initialGeneration = historyGeneration(session.owner);
       const user = await accounts.me(session.token, { requireVerifiedEmail: true });
+      if (sessions.read(req, companion).hash !== session.hash) throw new Fault(401, "signed_out");
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;

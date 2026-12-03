@@ -156,3 +156,20 @@ it("removes only the confirmed schedule and its recorded occurrences", async () 
   expect((await (await read("/today")).json()).reminders.map(r=>r.id)).toEqual([other.id]);
   expect((await (await read("/today",bob,"bob")).json()).reminders.map(r=>r.id)).toEqual([theirs.id]);
 });
+
+it.each(["/today","/reminders","/reminders/create","/history/erase"])("rejects %s after logout while issuer verification is pending",async path=>{
+  const saved=make();
+  await create(saved);
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  f.behavior.beforeMe=()=>{started.resolve();return release.promise;};
+  const pending=f.call(path,alice,{...make(),revision:1,since:0,confirm:"erase-standalone-history",historyGeneration:0});
+  await started.promise;
+  try {
+    expect((await f.call("/logout",alice,{})).status).toBe(200);
+  } finally {release.resolve();}
+  const response=await pending;
+  expect(response.status).toBe(401);
+  expect((await response.json()).error.code).toBe("signed_out");
+  expect(f.ledger.db.prepare("SELECT id FROM mobile_reminders WHERE owner=?").all("alice")).toEqual([{id:saved.id}]);
+  expect(f.ledger.db.prepare("SELECT generation FROM mobile_history_generations WHERE owner=?").get("alice")).toBeUndefined();
+});

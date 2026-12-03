@@ -9,10 +9,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.lifecycleScope
 import com.openmausbot.companion.core.BotTask
@@ -172,18 +176,23 @@ class TranscriptPresentationTest {
     }
 
     @Test
+    @Config(qualifiers = "w640dp-h360dp-mdpi")
     fun stopInTheChatActionSheetSendsTheObservedTurnToTheGateway() {
         val interrupted = AtomicReference<String>()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 if (request.path == "/api/bots/bot-1/interrupt") interrupted.set(request.body.readUtf8())
-                return MockResponse().setHeader("Content-Type", "application/json").setBody("{}")
+                val body = if (request.path == "/.well-known/openmausbot/environment")
+                    """{"environmentId":"startupbot-mobile:fixture","label":"Fixture"}""" else "{}"
+                return MockResponse().setHeader("Content-Type", "application/json").setBody(body)
             }
         }
-        mount(ActivityDetail.FULL, mobileTurn = "turn-on-screen")
+        mount(ActivityDetail.FULL, mobileTurn = "turn-on-screen", mobile = true)
         compose.onNodeWithText("Xin bạn", substring = true).assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("Keep this draft")
+        compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
         compose.onNodeWithContentDescription("More").performClick()
-        compose.onNodeWithText("Interrupt").performClick()
+        compose.onNodeWithText("Interrupt").performScrollTo().performClick()
         compose.waitUntil(5_000) { interrupted.get() != null }
         assertEquals(mapOf("threadId" to "thread-bot-1","turnId" to "turn-on-screen"),
             CompanionJson.decodeFromString<Map<String,String>>(interrupted.get()))
@@ -230,13 +239,14 @@ class TranscriptPresentationTest {
         compose.onNodeWithText(targetText).assertIsDisplayed()
     }
 
-    private fun mount(detail: ActivityDetail, reasoning: Boolean = false, transcript: List<Message> = messages, mobileTurn: String? = null) {
+    private fun mount(detail: ActivityDetail, reasoning: Boolean = false, transcript: List<Message> = messages, mobileTurn: String? = null, mobile: Boolean = false) {
         val fixture = bot(name = "Scout", busy = reasoning || mobileTurn != null).copy(
             messages = if (reasoning) emptyList() else transcript,
             tasks = mobileTurn?.let { listOf(BotTask("thread-bot-1", "First", 0.0, busy = true, mobileTurnId = it)) },
         )
         scene = WiringScene(
-            connection = Connection(id = "transcript-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port),
+            connection = Connection(id = "transcript-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port,
+                serverEnvironmentId = if (mobile) "startupbot-mobile:fixture" else null),
             fleet = Fleet(listOf(fixture), emptyList()),
         ) {
             flow {
@@ -261,7 +271,14 @@ class TranscriptPresentationTest {
             }
         }
         compose.runOnIdle { scene.session.connect() }
-        compose.waitUntil(5_000) { scene.session.state.value.bot(fixture.id) != null }
+        try {
+            compose.waitUntil(5_000) {
+                compose.waitForIdle()
+                scene.session.state.value.bot(fixture.id) != null
+            }
+        } catch (error: Throwable) {
+            throw AssertionError("Fixture status ${scene.session.status.value}, connection ${scene.session.connection.value}, requests ${server.requestCount}, path ${server.takeRequest(1, java.util.concurrent.TimeUnit.SECONDS)?.path}, action ${scene.session.actionError}", error)
+        }
         compose.waitForIdle()
     }
 

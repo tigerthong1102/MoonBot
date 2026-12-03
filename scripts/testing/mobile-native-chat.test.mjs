@@ -157,8 +157,8 @@ it("stops only the observed native turn and retains the supplier hold for reconc
   let releaseSecond;
   fixture.behavior.chatGate = new Promise(resolve => { releaseSecond = resolve; });
   const second = request(alice,base + "/messages",next);
-  await expect.poll(() => fixture.generations.length).toBe(2);
   try {
+    await expect.poll(() => fixture.generations.length).toBe(2);
     expect((await interrupt(alice,stop)).status).toBe(200);
   } finally {
     releaseSecond();
@@ -178,8 +178,8 @@ it("keeps a stopped native turn interrupted if a supplier finishes and charges i
   const base = "/api/bots/" + bot.id;
   const body = {threadId:bot.threadId,sendId:randomUUID(),text:"Hello"};
   const sending = request(alice,base + "/messages",body);
-  await expect.poll(() => fixture.generations.length).toBe(1);
   try {
+    await expect.poll(() => fixture.generations.length).toBe(1);
     expect((await request(alice,base + "/interrupt",{threadId:bot.threadId,turnId:body.sendId})).status).toBe(200);
   } finally {
     releaseChat();

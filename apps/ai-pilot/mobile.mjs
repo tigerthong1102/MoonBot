@@ -238,6 +238,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (error.status >= 500 || ["network_unavailable", "control_plane_unavailable", "invalid_response"].includes(error.code)) throw new Fault(503, "account_unavailable");
       throw new Fault(401, "signed_out");
     }
+    if (method === "GET" && (path === "/api/mobile-providers" || path === "/mobile/providers")) {
+      return json(200,withSession(() => models.providerCatalog(owner,models.readCatalog(),gateway.configured(),
+        companion ? null : personalAI.info(session))));
+    }
     if (method === "POST" && excerptRoute) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       return json(200,admitHistory(() => {
@@ -545,12 +549,27 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     });
     const controller = new AbortController();
     const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller,instance,initialGeneration) : null;
+    let revoked = false;
     if (!companion) {
-      res.on("close", () => controller.abort());
+      res.on("close", () => { if (!revoked) controller.abort(); });
       if (res.destroyed) controller.abort();
     }
+    function canDeliver() {
+      if (revoked) return false;
+      try {
+        requireCurrentSession();
+        return true;
+      } catch {
+        revoked = true;
+        if (!res.destroyed) {
+          if (!res.headersSent) res.writeHead(401);
+          res.end();
+        }
+        return false;
+      }
+    }
     const frame = (data) => {
-      if (companion) return;
+      if (companion || !canDeliver()) return;
       if (initialGeneration !== historyGeneration(owner)) return;
       if (res.destroyed) throw new Error("disconnected");
       if (!res.headersSent) res.writeHead(200, { "content-type": "application/x-ndjson", "x-accel-buffering": "no" });
@@ -578,15 +597,17 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       native.changed(owner);
       if (companion) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
       frame({ state });
-      res.end();
+      if (!revoked) res.end();
     } catch (error) {
       if (initialGeneration !== historyGeneration(owner)) {
+        if (!companion && !canDeliver()) return;
         if (res.headersSent) return res.end(JSON.stringify({state:"interrupted"})+"\n");
         throw new Fault(409,"history_changed");
       }
       // Once the turn is released another process may have accepted the same send ID.
       if (preparingReleased || (error instanceof Fault && error.message === "request_attempt_expired")) {
         native.changed(owner);
+        if (!companion && !canDeliver()) return;
         if (companion && controller.signal.aborted) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
         throw error;
       }
@@ -604,10 +625,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         });
       } else writeHistory(() => finish.run("interrupted", "", owner, body.id));
       native.changed(owner);
-      if (res.destroyed) return;
-      if (!res.headersSent) throw error;
+      if (res.destroyed || revoked) return;
+      if (!res.headersSent) {
+        if (!companion && !canDeliver()) return;
+        throw error;
+      }
       frame({ state: "interrupted" });
-      res.end();
+      if (!revoked) res.end();
     } finally {
       if (instance) db.prepare("DELETE FROM mobile_native_turn_instances WHERE owner=? AND id=? AND instance=?").run(owner,body.id,instance);
       nativeTurn?.end();

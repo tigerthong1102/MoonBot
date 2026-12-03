@@ -402,3 +402,56 @@ it("shows exhausted runs and uncertain receipts without offering another stop",a
   expect(el("aiRoutineList").textContent).toContain("Runs remaining 0");
   expect(el("aiRoutineList").querySelector("button")).toBeNull();
 });
+
+it("explains that stopping a managed schedule must be retried during another action",async()=>{
+  const id=crypto.randomUUID(),entered=Promise.withResolvers(),release=Promise.withResolvers(),revocations=[];
+  vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+    if(path==="/mobile/threads") return Response.json({account:"alice",threads:[]});
+    if(path.endsWith("/ai-routines/list")) return Response.json({schedules:[{id,prompt:"fixture",time:"09:00",timeZone:"UTC",model:"fixture",remaining:1,active:1,version:1,expires:Date.now()+86400000}],runs:[]});
+    if(path.endsWith("/logout")) {entered.resolve();await release.promise;return Response.json({error:{code:"fixture"}},{status:503});}
+    if(path.endsWith("/ai-routines/revoke")) {revocations.push(JSON.parse(init.body));return Response.json({});}
+    return Response.json({});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");await idle();
+  el("tools").open=el("aiRoutinePanel").open=true;
+  el("aiRoutinePanel").ontoggle();
+  await vi.waitFor(()=>expect(el("aiRoutineList").querySelector("button")).not.toBeNull());
+  el("logout").click();await entered.promise;
+  el("aiRoutineList").querySelector("button").click();
+  expect(revocations).toHaveLength(0);
+  expect(el("announcement").textContent).toContain("Wait for it to finish, then try again");
+  release.resolve();await idle();
+  el("aiRoutineList").querySelector("button").click();
+  await vi.waitFor(()=>expect(revocations).toHaveLength(1));
+  await idle();
+  expect(revocations[0]).toMatchObject({account:"alice",id,version:1});
+});
+
+
+it("does not misreport a schedule stop while its own request is pending",async()=>{
+  const id=crypto.randomUUID(),entered=Promise.withResolvers(),release=Promise.withResolvers();
+  let count=0, active=true;
+  vi.stubGlobal("fetch",vi.fn(async(path)=>{
+    if(path==="/mobile/threads") return Response.json({account:"alice",threads:[]});
+    if(path.endsWith("/ai-routines/list")) return Response.json({schedules:[{id,prompt:"fixture",time:"09:00",timeZone:"UTC",model:"fixture",remaining:1,active:Number(active),version:1,expires:Date.now()+86400000}],runs:[]});
+    if(path.endsWith("/ai-routines/revoke")) {count++;entered.resolve();await release.promise;active=false;return Response.json({});}
+    return Response.json({});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");await idle();
+  el("tools").open=el("aiRoutinePanel").open=true;
+  el("aiRoutinePanel").ontoggle();
+  await vi.waitFor(()=>expect(el("aiRoutineList").querySelector("button")).not.toBeNull());
+  const stop=el("aiRoutineList").querySelector("button");
+  stop.click();await entered.promise;
+  expect(stop.disabled).toBe(true);
+  el("aiRoutinePanel").open=false;el("aiRoutinePanel").ontoggle();
+  el("aiRoutinePanel").open=true;el("aiRoutinePanel").ontoggle();
+  await vi.waitFor(()=>expect(el("aiRoutineList").querySelector("button")).not.toBeNull());
+  const refreshed=el("aiRoutineList").querySelector("button");
+  expect(refreshed.disabled).toBe(true);
+  refreshed.click();
+  expect(count).toBe(1);
+  expect(el("announcement").textContent).not.toContain("try again");
+  release.resolve();await idle();
+  expect(el("aiRoutineList").querySelector("button")).toBeNull();
+});

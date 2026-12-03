@@ -1,4 +1,5 @@
 {
+  "mobileChat.aiStopBusy": "Could not stop this schedule while another action is running. Wait for it to finish, then try again.",
   "mobileChat.aiFirst": "First scheduled run",
   "mobileChat.aiExpiry": "Authorization expires",
   "mobileChat.aiPriorConfirmed": "An earlier request already saved this schedule",

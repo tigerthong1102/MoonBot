@@ -11,9 +11,9 @@ function localDay(at,timeZone) {
   return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(at);
 }
 const changed = () => new Fault(409,"routine_changed");
-function input(body,config,owner) {
+function input(body,config,owner,allowLegacyZone=false) {
   if (typeof body.prompt!=="string" || !body.prompt.trim() || body.prompt.length>2000 ||
-      !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) || typeof body.timeZone!=="string" || !body.timeZone.length || body.timeZone.length>100 ||
+      !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) || typeof body.timeZone!=="string" || !body.timeZone.length || body.timeZone.length>100 || (!allowLegacyZone && body.timeZone!==body.timeZone.trim()) ||
       !Number.isSafeInteger(body.runs) || body.runs<1 || body.runs>30) throw new Fault(400,"invalid_routine");
   if (!config.managedLimits?.enabled) throw new Fault(503,"managed_ai_paused");
   const request={model:config.model,messages:[{role:"user",content:body.prompt}],max_tokens:Math.min(512,config.maxOutput)};
@@ -63,7 +63,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
       db.prepare("UPDATE ai_schedules SET active=0,version=version+1 WHERE owner=? AND id=?").run(owner,body.id);
       return listing(owner);
     }
-    const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner);
+    const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner,op==="enable" && !!prior && prior.timeZone===body.timeZone);
     if (op!=="enable" || body.consent!=="schedule-managed-ai" || body.model!==model ||
       body.perRunMicros!==perRunMicros || body.totalMicros!==totalMicros) throw changed();
     const intent=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs]));

@@ -1,4 +1,5 @@
 {
+  "mobileChat.aiStopBusy": "Não foi possível interromper esta agenda enquanto outra ação está em andamento. Aguarde e tente novamente.",
   "mobileChat.aiFirst": "Primeira execução agendada",
   "mobileChat.aiExpiry": "A autorização expira em",
   "mobileChat.aiPriorConfirmed": "Uma solicitação anterior já salvou esta agenda",

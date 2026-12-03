@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { once } from "node:events";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invite } from "../../apps/ai-pilot/accounts.mjs";
 import { digest, Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
@@ -674,4 +674,65 @@ it.each(["targets","status"])("rejects legacy desktop %s after logout while the 
   expect(response.status).toBe(401);
   expect((await response.json()).error.code).toBe("signed_out");
   expect(offers).toBe(0);
+});
+
+it.each([true,false])("stops browser delivery on logout and settles admitted work (headers sent %s)", async sent => {
+  const started = Promise.withResolvers(), body = message();
+  f.behavior.deferFirstDelta = !sent;
+  f.behavior.delay = 60000;
+  f.behavior.onProviderStream = started.resolve;
+  const pending = f.call("/send", cookie, body);
+  const stream = await started.promise;
+  const reader = sent ? (await pending).body.getReader() : null;
+  if (reader) expect(new TextDecoder().decode((await reader.read()).value)).toContain("Xin ");
+  expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  try {
+    stream.delta("private");
+    if (reader) expect((await reader.read()).done).toBe(true);
+    else {
+      const response = await pending;
+      expect(response.status).toBe(401);
+      expect(await response.text()).toBe("");
+    }
+  } finally {
+    stream.finish();
+  }
+  await vi.waitFor(() => {
+    expect(f.generations).toHaveLength(1);
+    expect(f.ledger.db.prepare("SELECT sum(spent) AS spent FROM grants WHERE owner=?").get("alice").spent).toBe(100);
+    expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toMatchObject({state:"settled",cost:100});
+    expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(body.id).state).toBe("complete");
+  });
+});
+
+it("withholds a truncated provider error after logout and keeps the uncertain charge held", async () => {
+  const started = Promise.withResolvers(), body = message();
+  Object.assign(f.behavior,{deferFirstDelta:true,disconnect:true,delay:60000,onProviderStream:started.resolve});
+  const pending = f.call("/send",cookie,body);
+  const stream = await started.promise;
+  try {
+    expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  } finally { stream.finish(); }
+  const response = await pending;
+  expect(response.status).toBe(401);
+  expect(await response.text()).toBe("");
+  expect(f.generations).toHaveLength(1);
+  expect(f.ledger.db.prepare("SELECT state FROM requests WHERE id=?").get(body.id).state).toBe("held");
+  expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(body.id).state).toBe("interrupted");
+});
+
+it("withholds a preparation failure after logout and releases the unsent charge", async () => {
+  const paused = Promise.withResolvers(), resume = Promise.withResolvers(), body = message();
+  f.behavior.beforeKey = async () => { paused.resolve(); await resume.promise; throw Error("fixture unavailable"); };
+  const pending = f.call("/send",cookie,body);
+  await paused.promise;
+  try {
+    expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  } finally { resume.resolve(); }
+  const response = await pending;
+  expect(response.status).toBe(401);
+  expect(await response.text()).toBe("");
+  expect(f.generations).toHaveLength(0);
+  expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toEqual({state:"retryable",cost:0});
+  expect(f.ledger.db.prepare("SELECT id FROM mobile_turns WHERE id=?").get(body.id)).toBeUndefined();
 });

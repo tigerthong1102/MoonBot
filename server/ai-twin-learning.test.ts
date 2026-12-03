@@ -109,6 +109,9 @@ it("withholds an answer when a short parent has a short or overlong correction",
   const acknowledgement = sample("ack", "Noted.", 1);
   const explicit = { ...sample("explicit", "Q: Due date?\nA: Friday.", 2), replyToId: "ack" };
   expect(twinLearningView([], [], [acknowledgement, explicit]).examples).toEqual([expect.objectContaining({ message: "explicit" })]);
+  const reply = { ...sample("reply", "Invoices are due on Friday.", 3), replyToId: "question" };
+  expect(twinLearningView([], [], [question, reply]).examples).toEqual([expect.objectContaining({ message: "reply", text: reply.text })]);
+  expect(twinLearningView([], [], [question, reply]).examples[0]!.question).toBeUndefined();
 });
 
 it("keeps existing source digests stable when short replies are read as conflict evidence", () => {

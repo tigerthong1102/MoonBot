@@ -11,7 +11,17 @@ export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" |
 
 const inlinePair = /^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][ \t]*([^\r\n]+)\r?\n(?:A|Answer|Đáp|Trả lời)[ \t]*[:：][ \t]*([\s\S]+)$/iu;
 const answerHash = (answer: string) => createHash("sha256").update(answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim()).digest("hex");
-export function twinLongEvidenceHash(text: string): string { return answerHash(inlinePair.exec(text.trim())?.[2] ?? text); }
+function longInline(text: string): { question: string; answer: string } | undefined {
+  const start = text.trimStart(), newline = start.indexOf("\n");
+  if (newline < 0) return;
+  const first = start.slice(0, newline), split = first.search(/[:：]/u);
+  if (split < 0 || !/^(?:Q|Question|Hỏi|Câu hỏi)$/iu.test(first.slice(0, split).trim())) return;
+  const question = first.slice(split + 1).trim();
+  const rest = start.slice(newline + 1), second = rest.search(/[:：]/u);
+  if (!question || second < 0 || !/^(?:A|Answer|Đáp|Trả lời)$/iu.test(rest.slice(0, second).trim())) return;
+  return { question, answer: rest.slice(second + 1) };
+}
+export function twinLongEvidenceHash(text: string): string { return answerHash(longInline(text)?.answer ?? text); }
 
 export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(row => !row.evidenceOnly && row.text.length >= 12);
 
@@ -21,9 +31,9 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
       || routedWorkMarker(line) || line.fromApp || line.aside || line.peerAsk || line.automation || line.dataContext || line.attachments?.length || line.pointed?.length) return;
   if (allowShort && line.text && line.text.trim().length > 2_000) {
     const text = line.text.trim();
-    const pair = inlinePair.exec(text);
+    const pair = longInline(text);
     if (pair) {
-      const safeQuestion = twinLearningSample(pair[1], true);
+      const safeQuestion = twinLearningSample(pair.question, true);
       return safeQuestion ? `Q: ${safeQuestion}\nA: \u0000` : undefined;
     }
     return line.replyToId && !/[?？]$/u.test(text) ? "\u0000" : undefined;
@@ -83,8 +93,9 @@ export function twinLearningView(
     const normalizedAnswer = evidenceOnly ? evidenceHash : answerHash(answer);
     if (!normalizedAnswer) continue;
     const previous = candidates.get(key);
-    const candidate = !evidenceOnly && (pair || !replyToId || !answered || answered.length >= 12) && question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
-      ? { thread, message, question, text: answer } : undefined;
+    const shortParent = !pair && Boolean(answered && answered.length < 12);
+    const candidate = !evidenceOnly && question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
+      ? { thread, message, ...(!shortParent ? { question } : {}), text: answer } : undefined;
     const isTarget = target && thread === target.thread && message === target.message;
     if (previous) {
       previous.conflict ||= previous.answer !== normalizedAnswer;

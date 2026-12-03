@@ -49,15 +49,15 @@ export function createAiTwinHost(deps: {
     return visible.bot(bot.id) && visible.thread(task.threadId) && !task.archivedAt && !task.routineRunId && !task.openedBy;
   }
 
-  function threadRows(thread: string, recent = false) {
+  function threadRows(thread: string, recent = false, evidence = false) {
     const lines = sinceFreshStart(store.activePath(thread));
     const byId = new Map(lines.map(line => [line.id, line]));
     const rows: TwinLearningRow[] = [];
     for (let index = lines.length - 1; index >= 0; index--) {
       const line = lines[index]!;
       if (!deps.ownerLine(line.sender?.id)) continue;
-      const text = twinLearningText(line, line.replyToId ? byId.get(line.replyToId) : undefined, true);
-      const evidenceOnly = Boolean(line.text && line.text.trim().length > 2_000);
+      const text = twinLearningText(line, line.replyToId ? byId.get(line.replyToId) : undefined, evidence);
+      const evidenceOnly = evidence && Boolean(line.text && line.text.trim().length > 2_000);
       if (!text || (recent && (evidenceOnly || text.length < 12))) continue;
       rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId, ...(evidenceOnly ? { evidenceOnly: true as const, evidenceHash: twinLongEvidenceHash(line.text!) } : {}) });
       if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
@@ -65,14 +65,14 @@ export function createAiTwinHost(deps: {
     return rows;
   }
 
-  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false) {
+  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false) {
     if (!sources.length || !deps.mayLearn()) return [];
     const visible = deps.visible(auth);
     return sources.flatMap((thread) => {
       const bot = store.botByThread(thread);
       const task = bot && store.taskByThread(bot.id, thread);
       if (!bot || !task || !eligible(visible, bot, task) || !deps.ownerThread(thread)) return [];
-      return threadRows(thread, recent);
+      return threadRows(thread, recent, evidence);
     });
   }
 
@@ -107,7 +107,7 @@ export function createAiTwinHost(deps: {
       .map((task) => ({ id: task.threadId, label: [bot.name, task.title].filter(Boolean).join(" · ") }))) : [];
     const rooms = store.groups.filter((group) => visible.group(group.id) && deps.roomReady(group))
       .map((group) => ({ id: group.id, label: group.name }));
-    const rows = learnedRows(auth, sources);
+    const rows = learnedRows(auth, sources, false, true);
     const view = twinLearningView(conversations, rooms, rows, target);
     const index = twinSourceIndex(twinSourceRows(rows));
     return { ...view, examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };

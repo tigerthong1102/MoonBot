@@ -166,12 +166,44 @@ it("bounds total retained history across selected sources", async () => {
   const f = await fixture();
   const other = f.store.createBot({ name: "Other" }).threadId;
   f.disk.setLearning({ ...f.version(), thread: other, enabled: true });
+  const later = f.store.createBot({ name: "Later" }).threadId;
+  f.disk.setLearning({ ...f.version(), thread: later, enabled: true });
   const large = Array.from({ length: 1_000 }, (_, index) => ({ id: `m-${index}`, at: index, role: "user", kind: "text", text: "x".repeat(9_000), parentId: null } as const));
   const scan = vi.spyOn(f.store, "boundedActivePath").mockReturnValue(large);
   try {
     const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
     expect(view.incompleteSources).toContain(other);
+    expect(view.incompleteSources).toContain(later);
     expect(view.examples).toEqual([]);
+    expect(scan.mock.calls.some(([thread]) => thread === later)).toBe(false);
+  } finally { scan.mockRestore(); }
+});
+
+it("does not charge pre-reset history against the learning snapshot", async () => {
+  const f = await fixture();
+  f.policy.completeHistory = true;
+  const prior = Array.from({ length: 1_900 }, (_, index) => ({ id: `old-${index}`, at: index, role: "user", kind: "text", text: "x".repeat(9_000), parentId: null } as const));
+  const fresh = { id: "fresh", at: 2_000, role: "bot", kind: "compaction", text: "", compaction: { fresh: true, summary: "", firstKeptId: "fresh", foldedThroughId: "old-1899", tokensBefore: 0, by: "person" }, parentId: null } as const;
+  const history = [...prior, fresh, f.q, f.a];
+  const evidence = vi.spyOn(f.store, "boundedActivePath").mockImplementation((_thread, _limit, _bytes, _complete, onHistory) => { onHistory?.(history); return history; });
+  try {
+    const result = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(result.incompleteSources).toBeUndefined();
+    expect(result.examples.some(example => example.message === f.a.id)).toBe(true);
+  } finally { evidence.mockRestore(); }
+});
+
+it("keeps cached style evidence after another source exceeds the snapshot budget", async () => {
+  const f = await fixture();
+  const extra = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please use a concise and helpful explanation." });
+  const other = f.store.createBot({ name: "Other" }).threadId;
+  f.disk.setLearning({ ...f.version(), thread: other, enabled: true });
+  const padding = Array.from({ length: 1_000 }, (_, index) => ({ id: `padding-${index}`, at: index, role: "bot", kind: "text", text: "x".repeat(9_000), parentId: null } as const));
+  const scan = vi.spyOn(f.store, "boundedActivePath").mockImplementation(thread => thread === f.thread ? [...padding, f.q, f.a, extra] : padding);
+  try {
+    const result = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(result.incompleteSources).toContain(other);
+    expect(result.style?.samples).toBeGreaterThanOrEqual(3);
   } finally { scan.mockRestore(); }
 });
 
@@ -235,7 +267,20 @@ it("does not run a full ownership scan when complete history exceeds the budget"
     const result = (await f.call("/learning")).data as unknown as AiTwinLearningView;
     expect(result.incompleteSources).toEqual([f.thread]);
     expect(f.ownerThread).not.toHaveBeenCalled();
-    expect(spy).toHaveBeenCalledWith(f.thread, 2_000, 16_384, true);
+    expect(spy).toHaveBeenCalledWith(f.thread, 2_000, 16_384, true, expect.any(Function));
+  } finally { spy.mockRestore(); }
+});
+
+it("fails closed when bounded ownership evidence is absent", async () => {
+  const f = await fixture();
+  f.policy.completeHistory = true;
+  f.ownerThread.mockClear();
+  const spy = vi.spyOn(f.store, "boundedActivePath").mockReturnValue([f.q, f.a]);
+  try {
+    const result = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(result.examples).toEqual([]);
+    expect(result.incompleteSources).toContain(f.thread);
+    expect(f.ownerThread).not.toHaveBeenCalled();
   } finally { spy.mockRestore(); }
 });
 
@@ -272,6 +317,19 @@ it("hides saved lessons when source ownership cannot be checked within the budge
     expect(response.data.unavailableLessonIds).toHaveLength(1);
     expect(path).not.toHaveBeenCalled();
   } finally { bounded.mockRestore(); path.mockRestore(); }
+});
+
+it("verifies ownership from bounded complete history without loading the transcript", async () => {
+  const f = await fixture();
+  f.policy.completeHistory = true;
+  f.ownerThread.mockClear();
+  const fullRead = vi.spyOn(f.store, "messagesFor");
+  try {
+    const response = await f.call("/learning");
+    expect(response.status).toBe(200);
+    expect(f.ownerThread).toHaveBeenCalledWith(f.thread, expect.arrayContaining([expect.objectContaining({ id: f.q.id }), expect.objectContaining({ id: f.a.id })]));
+    expect(fullRead).not.toHaveBeenCalled();
+  } finally { fullRead.mockRestore(); }
 });
 
 it("requests a profile refresh if any selected source is incomplete", async () => {

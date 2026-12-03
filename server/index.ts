@@ -917,9 +917,9 @@ function sharedComputerPrincipal(capability: Pick<InternalCapability, "botId" | 
 
 /** The only conversations that may feed a bot's memory, daily log, recall or brief; dropped whenever a session is revoked. */
 const ownerOnlyCache = new Map<string, { length: number; last?: string; owner: boolean }>();
-function cloudOwnerOnlyThread(threadId: string, fresh = false): boolean {
+function cloudOwnerOnlyThread(threadId: string, fresh = false, completeHistory?: readonly Message[]): boolean {
   if (cloudBotOpened(threadId) || cloudThreadStarters(threadId).some((person) => person !== undefined && !cloudProvenOwnerPerson(person))) return false;
-  const thread = store.messagesFor(threadId);
+  const thread = completeHistory ?? store.messagesFor(threadId);
   const last = thread.at(-1);
   const cached = ownerOnlyCache.get(threadId);
   // A card answered later changes the answer too: key on its answerer as well.
@@ -12105,7 +12105,7 @@ const aiTwin = createAiTwinHost({
   zaloRecipe: id => bundledSkills.find(skill => skill.manifest.id === id)?.instructions,
   preview: { selection: () => bootSelection, jobs: sideJobs }, assertUnattended: id => { assertWithinBudget(cfg, DATA_DIR); usageCapGate.assertTurn(id, false); }, blocked: () => workspaceMaintenance.active || moveFreeze.frozen(),
   liveSession: liveSignedIn, sessionRecord: (id) => sessions.record(id), visible: (auth) => visibleTo(viewerFor(auth)), mayLearn: () => CLOUD_PERSONAL || !sharedMembership(), requiresCompleteOwnerHistory: () => CLOUD_PERSONAL,
-  ownerThread: (thread) => !CLOUD_PERSONAL || cloudOwnerOnlyThread(thread, true), ownerLine: (person) => CLOUD_PERSONAL ? cloudProvenOwnerPerson(person) : !person,
+  ownerThread: (thread, history) => !CLOUD_PERSONAL || cloudOwnerOnlyThread(thread, true, history), ownerLine: (person) => CLOUD_PERSONAL ? cloudProvenOwnerPerson(person) : !person,
   roomReady: (group) => !group.dm && !roomSetupPending(group), roomSendRefused: cloudGuestSendRefusal, sender: messageSender,
 });
 ROUTES.push(aiTwin.routes);

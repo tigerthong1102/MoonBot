@@ -57,10 +57,15 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
       screenBytes += bounded.screenBytes;
       if (screenBytes > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return null;
       const message: Message = bounded.message;
-      if (message.parentId === undefined) return null;
-      path.push(message);
+      let parent = message.parentId;
+      if (parent === undefined) {
+        const previous = prepared("SELECT id FROM messages WHERE thread_id = ? AND rowid < (SELECT rowid FROM messages WHERE thread_id = ? AND id = ?) ORDER BY rowid DESC LIMIT 1")
+          .get(threadId, threadId, id) as { id: string } | undefined;
+        parent = previous?.id ?? null;
+      }
+      path.push(message.parentId === undefined ? { ...message, parentId: parent } : message);
       if (isFreshStart(message)) break;
-      id = message.parentId;
+      id = parent;
     }
     return path.reverse();
   }

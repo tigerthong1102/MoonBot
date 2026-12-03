@@ -14,7 +14,7 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
-type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean }>; bytes: number };
+type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean }>; bytes: number; exhausted?: boolean };
 const MAX_TWIN_EVIDENCE_MESSAGES = 2_000;
 const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => holdsCredential(value) || redactSecretsInText(value) !== value);
@@ -34,7 +34,7 @@ export function createAiTwinHost(deps: {
   assertUnattended?: (id: string) => void;
   mayLearn: () => boolean;
   requiresCompleteOwnerHistory?: () => boolean;
-  ownerThread: (threadId: string) => boolean;
+  ownerThread: (threadId: string, completeHistory?: readonly Message[]) => boolean;
   ownerLine: (person?: string) => boolean;
   roomReady: (room: GroupRecord) => boolean;
   roomSendRefused: (auth: RequestAuth, threadId: string) => string | null;
@@ -107,7 +107,7 @@ export function createAiTwinHost(deps: {
   function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false, proof = false, snapshot?: LearningSnapshot) {
     if (!sources.length || !deps.mayLearn()) return [];
     const visible = deps.visible(auth);
-    const currentSnapshot = snapshot ?? (evidence ? { sources: new Map(), bytes: 0 } : undefined);
+    const currentSnapshot: LearningSnapshot | undefined = snapshot ?? (evidence ? { sources: new Map(), bytes: 0 } : undefined);
     return sources.flatMap((thread) => {
       const bot = store.botByThread(thread);
       const task = bot && store.taskByThread(bot.id, thread);
@@ -115,14 +115,20 @@ export function createAiTwinHost(deps: {
       if (!evidence) return deps.ownerThread(thread) ? threadRows(thread, recent, false, undefined, proof) : [];
       let checked = currentSnapshot?.sources.get(thread);
       if (!checked) {
-        let path = store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, deps.requiresCompleteOwnerHistory?.() === true);
+        if (currentSnapshot?.exhausted) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
+        const requireComplete = deps.requiresCompleteOwnerHistory?.() === true;
+        let history: Message[] | undefined;
+        let path = store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, requireComplete, requireComplete ? rows => { history = rows; } : undefined);
+        if (requireComplete && !history) path = null;
+        if (path && !deps.ownerThread(thread, history)) { currentSnapshot?.sources.set(thread, { path: [], owner: false }); return []; }
+        if (path) path = sinceFreshStart(path);
         let bytes = 0;
         if (path && currentSnapshot) for (const message of path) {
           bytes += Buffer.byteLength(JSON.stringify(message));
-          if (currentSnapshot.bytes + bytes > MAX_TWIN_SNAPSHOT_BYTES) { path = null; break; }
+          if (currentSnapshot.bytes + bytes > MAX_TWIN_SNAPSHOT_BYTES) { path = null; currentSnapshot.exhausted = true; break; }
         }
         if (path && currentSnapshot) currentSnapshot.bytes += bytes;
-        checked = { path, owner: Boolean(path && deps.ownerThread(thread)) };
+        checked = { path, owner: Boolean(path) };
         currentSnapshot?.sources.set(thread, checked);
       }
       if (!checked.path) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];

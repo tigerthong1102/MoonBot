@@ -56,3 +56,14 @@ export function boundedActivePath(state: { messages: Message[]; activeLeafId: st
   }
   return path.reverse();
 }
+
+export function boundedCompleteEvidence(state: { messages: Message[]; activeLeafId: string | null; hasMore?: boolean }, limit: number, maxRowBytes: number): { path: Message[]; history: Message[] } | null {
+  const path = boundedActivePath(state, limit, maxRowBytes, true);
+  if (!path) return null;
+  const history = state.messages.map(message => {
+    if (message.kind !== "screen" || message.role !== "bot") return message;
+    const { png: _png, ...metadata } = message;
+    return metadata as Message;
+  });
+  return { path, history };
+}

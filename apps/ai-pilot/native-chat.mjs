@@ -141,14 +141,19 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
       const pending = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND thread=? AND id=? AND expires>?")
         .get(session.hash,id,body.requestId,Date.now());
       if (!pending || body.behavior !== "answer") throw new Fault(409,"desktopUnconfirmed");
-      const target = JSON.parse(pending.devices).find(d => d.label === body.message)?.id;
+      const matches = JSON.parse(pending.devices).filter(d => d.label === body.message);
+      if (matches.length !== 1) throw new Fault(400,"invalid_target");
+      const [option] = matches;
+      const target = option.id;
       if (!target) throw new Fault(400,"invalid_target");
-      if (target === "cancel-wallet") {
+      if (target === "cancel-wallet" || target === "cancel-transfer") {
         clearChoice(session,id,pending.id);
         changed(owner);
         json(200,{ok:true,threadId:id});
         return;
       }
+      if (target === "transfer") return {account:owner,thread:id,source:pending.id,selection:option.selection,
+        prompt:session.open("native-choice:"+pending.id,pending.prompt)};
       if (target === "use-wallet") return {account:owner,thread:id,id:pending.id,save:true,provider:"managed",switchWallet:true,
         prompt:session.open("native-choice:"+pending.id,pending.prompt)};
       return {account:owner,thread:id,id:pending.id,save:true,runtime:"desktop",target,prompt:session.open("native-choice:"+pending.id,pending.prompt)};
@@ -219,6 +224,11 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
   function choose(session, body, devices, title) {
     writeChoice(session,body,devices.map(d => ({id:d.id,label:d.name+" · "+d.code})),title,"desktopChoose");
   }
+  function offerTransfer(session,body,messages,devices) {
+    const choices = devices ? devices.map(d=>({id:"transfer",...d})) : [{id:"transfer",label:messages.transferDraft}];
+    choices.push({id:"cancel-transfer",label:messages.cancel});
+    writeChoice(session,body,choices,devices ? messages.transferTarget : messages.computerNeeded,"desktopChoose");
+  }
   function offerWallet(session,body,messages) {
     writeChoice(session,body,[{id:"use-wallet",label:messages.useWallet},{id:"cancel-wallet",label:messages.cancel}],messages.provider_disconnected,"provider_disconnected");
   }
@@ -244,5 +254,5 @@ export function nativeChat(ledger, lists, origin, historyGeneration) {
     });
     changed(owner);
   }
-  return { environment, route, changed, startTurn, allowsDrafts, choose, received, offerWallet, clearChoice };
+  return { environment, route, changed, startTurn, allowsDrafts, choose, received, offerTransfer, offerWallet, clearChoice };
 }

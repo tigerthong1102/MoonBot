@@ -156,3 +156,38 @@ it("explains how to retry erasure when a chat request is running", async () => {
   await vi.waitFor(()=>expect(el("status").textContent).toBe(messages.turn_in_progress));
   expect(window.confirm).toHaveBeenCalledWith(messages.eraseHistoryConfirm);
 });
+
+it("offers a desktop draft from a synced notice only after its receiver is chosen", async () => {
+  const choices=[];
+  let received=false;
+  vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+    if(path.endsWith("/threads")) return Response.json({account:"alice",transferFromHistory:true,threads:[{id:saved,title:"Saved",provider:"managed"}]});
+    if(path.endsWith("/desktop-draft")) {
+      const body=JSON.parse(init.body);
+      expect(body.thread).toBe(saved);
+      expect(body.source).toBe("turn-id");
+      choices.push(body.selection);
+      if(!body.selection) return Response.json({desktop:{state:"choose",devices:[{label:"Desk · abc123",selection:"fixture-proof"}]}});
+      received=true;
+      return Response.json({desktop:{state:"received"}});
+    }
+    return Response.json({turns:[{id:"turn-id",prompt:"Open Excel",answer:received?"Draft opened":"Needs a computer",state:"computer_needed",draftReceived:received}],next:null});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(()=>expect(document.querySelector("[data-transfer] button")?.textContent).toBe("Transfer draft to a computer"));
+  await idle();
+  const click=async text=>{
+    const button=[...document.querySelectorAll("[data-transfer] button")].find(b=>b.textContent===text);
+    expect(button).toBeTruthy();
+    button.click();await idle();
+  };
+  expect(choices).toEqual([]);
+  await click("Transfer draft to a computer");
+  await click("Cancel");
+  expect(choices).toEqual([undefined]);
+  await click("Transfer draft to a computer");
+  await click("Desk · abc123");
+  expect(choices).toEqual([undefined,undefined,"fixture-proof"]);
+  expect(el("transcript").textContent).toContain("Draft opened");
+  expect(document.querySelector("[data-transfer]")).toBeNull();
+});

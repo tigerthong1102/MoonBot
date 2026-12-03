@@ -68,7 +68,7 @@ it("fences concurrent refreshes and commits only after replacement credentials a
     const started = new Promise<void>(resolve => { began = resolve; });
     const wait = new Promise<void>(resolve => { release = resolve; });
     const saveReplacement = vi.fn(async () => { began(); await wait; });
-    const options = { appId: "123", accountId: "456", secretKey: "secret", refreshToken: "old-refresh", ledger, request, saveReplacement, signal: signal() };
+    const options = { appId: "123", accountId: "456", secretKey: "secret", refreshToken: "old-refresh", ledger, request, saveReplacement, readStoredRefreshToken: async () => "new-refresh", signal: signal() };
     const first = rotateZaloOaToken(options);
     await started;
     expect(await rotateZaloOaToken(options)).toBe("blocked");
@@ -89,7 +89,7 @@ it.each(["network", "save", "same-token"] as const)("holds uncertain refresh aft
       return Response.json({ access_token: "access", refresh_token: failure === "same-token" ? "old-refresh" : "new-refresh", expires_in: "90000" });
     });
     const saveReplacement = vi.fn(async () => { if (failure === "save") throw new Error("private token"); });
-    const options = { appId: "123", accountId: "456", secretKey: "secret", refreshToken: "old-refresh", ledger, request, saveReplacement, signal: signal() };
+    const options = { appId: "123", accountId: "456", secretKey: "secret", refreshToken: "old-refresh", ledger, request, saveReplacement, readStoredRefreshToken: async () => "new-refresh", signal: signal() };
     expect(await rotateZaloOaToken(options)).toBe("outcome-unknown");
     expect(await rotateZaloOaToken(options)).toBe("blocked");
     expect(request).toHaveBeenCalledTimes(1);
@@ -104,7 +104,7 @@ it("finalizes a saved replacement even when cancellation arrives during the save
     const ledger = createZaloOaRotationLedger(db);
     const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ access_token: "access", refresh_token: "new-refresh", expires_in: "90000" }));
     const saveReplacement = vi.fn(async () => { controller.abort(); });
-    expect(await rotateZaloOaToken({ appId: "123", accountId: "456", secretKey: "secret", refreshToken: "old-refresh", ledger, request, saveReplacement, signal: controller.signal })).toBe("rotated");
+    expect(await rotateZaloOaToken({ appId: "123", accountId: "456", secretKey: "secret", refreshToken: "old-refresh", ledger, request, saveReplacement, readStoredRefreshToken: async () => "new-refresh", signal: controller.signal })).toBe("rotated");
     expect(ledger.pending("123", "456")).toBeUndefined();
     expect(ledger.reserve("123", "456", "new-refresh")).toBeTypeOf("string");
   } finally { db.close(); }
@@ -116,10 +116,10 @@ it("does not save a previously consumed replacement", async () => {
     const ledger = createZaloOaRotationLedger(db);
     const old = ledger.reserve("123", "456", "old-refresh")!;
     expect(ledger.claimReplacement(old, "new-refresh")).toBe(true);
-    expect(ledger.committed(old)).toBe(true);
+    expect(ledger.committed(old, "new-refresh")).toBe(true);
     const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ access_token: "access", refresh_token: "old-refresh", expires_in: "90000" }));
     const saveReplacement = vi.fn(async () => {});
-    expect(await rotateZaloOaToken({ appId: "123", accountId: "456", secretKey: "secret", refreshToken: "new-refresh", ledger, request, saveReplacement, signal: signal() })).toBe("outcome-unknown");
+    expect(await rotateZaloOaToken({ appId: "123", accountId: "456", secretKey: "secret", refreshToken: "new-refresh", ledger, request, saveReplacement, readStoredRefreshToken: async () => "old-refresh", signal: signal() })).toBe("outcome-unknown");
     expect(saveReplacement).not.toHaveBeenCalled();
   } finally { db.close(); }
 });
@@ -130,9 +130,21 @@ it("rejects an invalid secret header before reserving the refresh token", async 
     const ledger = createZaloOaRotationLedger(db);
     const request = vi.fn<typeof fetch>();
     const options = { appId: "123", accountId: "456", secretKey: "khóa", refreshToken: "refresh", ledger, request,
-      saveReplacement: async () => {}, signal: signal() };
+      saveReplacement: async () => {}, readStoredRefreshToken: async () => "refresh", signal: signal() };
     expect(await rotateZaloOaToken(options)).toBe("invalid-input");
     expect(request).not.toHaveBeenCalled();
     expect(ledger.reserve("123", "456", "refresh")).toBeTypeOf("string");
+  } finally { db.close(); }
+});
+
+it("holds the receipt when independent storage readback does not match the replacement", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const ledger = createZaloOaRotationLedger(db);
+    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ access_token: "access", refresh_token: "new-refresh", expires_in: "90000" }));
+    const result = await rotateZaloOaToken({ appId: "123", accountId: "456", secretKey: "secret", refreshToken: "old-refresh", ledger, request,
+      saveReplacement: async () => {}, readStoredRefreshToken: async () => "old-refresh", signal: signal() });
+    expect(result).toBe("outcome-unknown");
+    expect(ledger.pending("123", "456")).toBeTypeOf("string");
   } finally { db.close(); }
 });

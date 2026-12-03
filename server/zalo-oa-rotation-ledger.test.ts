@@ -6,6 +6,11 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
 import { createZaloOaRotationLedger } from "./zalo-oa-rotation-ledger.ts";
 
+function recover(ledger: ReturnType<typeof createZaloOaRotationLedger>, app: string, account: string, original: string, token: string) {
+  const nonce = ledger.beginRotationRecovery(app, account, original, token);
+  return nonce ? ledger.completeRotationRecovery(app, account, nonce, token) : false;
+}
+
 it("blocks duplicate and concurrent rotation until a durable replacement is committed", () => {
   const folder = mkdtempSync(join(tmpdir(), "zalo-oa-rotation-"));
   const file = join(folder, "ledger.sqlite");
@@ -17,10 +22,10 @@ it("blocks duplicate and concurrent rotation until a durable replacement is comm
     expect(b.reserve("123", "456", "refresh-secret-one")).toBeUndefined();
     expect(b.reserve("123", "456", "refresh-secret-two")).toBeUndefined();
     expect(b.reserve("123", "789", "refresh-secret-one")).toBeUndefined();
-    expect(a.committed(receipt!)).toBe(false);
+    expect(a.committed(receipt!, "refresh-secret-two")).toBe(false);
     expect(a.claimReplacement(receipt!, "refresh-secret-two")).toBe(true);
-    expect(a.committed(receipt!)).toBe(true);
-    expect(a.committed(receipt!)).toBe(false);
+    expect(a.committed(receipt!, "refresh-secret-two")).toBe(true);
+    expect(a.committed(receipt!, "refresh-secret-two")).toBe(false);
     expect(b.reserve("123", "456", "refresh-secret-one")).toBeUndefined();
     expect(b.reserve("123", "456", "stale-token")).toBeUndefined();
     expect(b.reserve("123", "456", "refresh-secret-two")).toBeTypeOf("string");
@@ -44,11 +49,11 @@ it("refuses reservations inside a transaction that could roll back after a netwo
     const receipt = ledger.reserve("123", "456", "refresh-secret");
     db.exec("BEGIN IMMEDIATE");
     expect(() => ledger.reserve("123", "789", "other-secret")).toThrow("transaction-active");
-    expect(() => ledger.committed(receipt!)).toThrow("transaction-active");
-    expect(() => ledger.recoverAfterReauthorization("123", "456", receipt!, "new-token")).toThrow("transaction-active");
+    expect(() => ledger.committed(receipt!, "new-token")).toThrow("transaction-active");
+    expect(() => recover(ledger, "123", "456", receipt!, "new-token")).toThrow("transaction-active");
     db.exec("ROLLBACK");
     expect(ledger.claimReplacement(receipt!, "new-token")).toBe(true);
-    expect(ledger.committed(receipt!)).toBe(true);
+    expect(ledger.committed(receipt!, "new-token")).toBe(true);
   } finally { db.close(); }
 });
 
@@ -58,9 +63,9 @@ it("recovers an uncertain rotation using a distinct replacement fingerprint", ()
     const ledger = createZaloOaRotationLedger(db);
     const first = ledger.reserve("123", "456", "old-token")!;
     expect(ledger.pending("123", "456")).toBe(first);
-    expect(ledger.recoverAfterReauthorization("123", "456", first, "old-token")).toBe(false);
-    expect(ledger.recoverAfterReauthorization("123", "789", first, "new-token")).toBe(false);
-    expect(ledger.recoverAfterReauthorization("123", "456", first, "new-token")).toBe(true);
+    expect(recover(ledger, "123", "456", first, "old-token")).toBe(false);
+    expect(recover(ledger, "123", "789", first, "new-token")).toBe(false);
+    expect(recover(ledger, "123", "456", first, "new-token")).toBe(true);
     expect(ledger.reserve("123", "456", "stale-token")).toBeUndefined();
     expect(ledger.reserve("123", "456", "old-token")).toBeUndefined();
     expect(ledger.reserve("123", "789", "new-token")).toBeUndefined();
@@ -68,10 +73,55 @@ it("recovers an uncertain rotation using a distinct replacement fingerprint", ()
     expect(ledger.claimReplacement(other, "new-token")).toBe(false);
     const second = ledger.reserve("123", "456", "new-token")!;
     expect(second).toBeTypeOf("string");
-    expect(ledger.recoverAfterReauthorization("123", "456", first, "newer-token")).toBe(false);
+    expect(recover(ledger, "123", "456", first, "newer-token")).toBe(false);
     expect(ledger.pending("123", "456")).toBe(second);
-    expect(ledger.recoverAfterReauthorization("123", "456", second, "new-token")).toBe(false);
-    expect(ledger.recoverAfterReauthorization("123", "456", second, "newer-token")).toBe(true);
+    expect(recover(ledger, "123", "456", second, "new-token")).toBe(false);
+    expect(recover(ledger, "123", "456", second, "newer-token")).toBe(true);
+  } finally { db.close(); }
+});
+
+it("reserves one recovery before storage and verifies replacement readback", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const ledger = createZaloOaRotationLedger(db);
+    const original = ledger.reserve("123", "456", "old-token")!;
+    const recovery = ledger.beginRotationRecovery("123", "456", original, "fresh-token")!;
+    expect(recovery).toBeTypeOf("string");
+    expect(ledger.beginRotationRecovery("123", "456", original, "racing-token")).toBeUndefined();
+    expect(ledger.claimReplacement(original, "racing-token")).toBe(false);
+    const restarted = createZaloOaRotationLedger(db);
+    expect(restarted.pendingRotationRecovery("123", "456")).toBe(recovery);
+    expect(restarted.completeRotationRecovery("123", "456", recovery, "wrong-token")).toBe(false);
+    expect(restarted.completeRotationRecovery("123", "456", recovery, "fresh-token")).toBe(true);
+    expect(restarted.reserve("123", "456", "fresh-token")).toBeTypeOf("string");
+  } finally { db.close(); }
+});
+
+it("requires the claimed replacement to match independent storage readback", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const ledger = createZaloOaRotationLedger(db);
+    const receipt = ledger.reserve("123", "456", "old-token")!;
+    expect(ledger.claimReplacement(receipt, "new-token")).toBe(true);
+    expect(ledger.committed(receipt, "old-token")).toBe(false);
+    expect(ledger.committed(receipt, "new-token")).toBe(true);
+  } finally { db.close(); }
+});
+
+it("supersedes a lost rotation recovery only after verified store readback", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const ledger = createZaloOaRotationLedger(db);
+    const original = ledger.reserve("123", "456", "old-token")!;
+    const lost = ledger.beginRotationRecovery("123", "456", original, "lost-token")!;
+    const restarted = createZaloOaRotationLedger(db);
+    expect(restarted.supersedeRotationRecovery("123", "456", lost, { status: "present", token: "wrong" }, "fresh-token")).toBeUndefined();
+    const next = restarted.supersedeRotationRecovery("123", "456", lost, { status: "present", token: "old-token" }, "fresh-token")!;
+    expect(next).toBeTypeOf("string");
+    expect(restarted.completeRotationRecovery("123", "456", lost, "lost-token")).toBe(false);
+    expect(restarted.completeRotationRecovery("123", "456", next, "fresh-token")).toBe(true);
+    expect(restarted.reserve("123", "456", "lost-token")).toBeUndefined();
+    expect(restarted.reserve("123", "456", "fresh-token")).toBeTypeOf("string");
   } finally { db.close(); }
 });
 
@@ -101,7 +151,7 @@ it("returns the reservation and commit result when SQLite uses bigint counts", (
     const receipt = ledger.reserve("123", "456", "token");
     expect(receipt).toBeTypeOf("string");
     expect(ledger.claimReplacement(receipt!, "new-token")).toBe(true);
-    expect(ledger.committed(receipt!)).toBe(true);
+    expect(ledger.committed(receipt!, "new-token")).toBe(true);
   } finally { db.close(); }
 });
 
@@ -112,7 +162,7 @@ it("fences a replacement token while its save outcome is pending", () => {
     const receipt = ledger.reserve("123", "456", "old-token")!;
     expect(ledger.claimReplacement(receipt, "new-token")).toBe(true);
     expect(ledger.reserve("123", "789", "new-token")).toBeUndefined();
-    expect(ledger.committed(receipt)).toBe(true);
+    expect(ledger.committed(receipt, "new-token")).toBe(true);
     expect(ledger.reserve("123", "789", "new-token")).toBeUndefined();
     expect(ledger.reserve("123", "456", "new-token")).toBeTypeOf("string");
   } finally { db.close(); }
@@ -173,7 +223,7 @@ it("retires a claimed replacement after recovery through a fresh authorization",
     const ledger = createZaloOaRotationLedger(db);
     const old = ledger.reserve("123", "456", "token-a")!;
     expect(ledger.claimReplacement(old, "token-b")).toBe(true);
-    expect(ledger.recoverAfterReauthorization("123", "456", old, "token-c")).toBe(true);
+    expect(recover(ledger, "123", "456", old, "token-c")).toBe(true);
     expect(ledger.reserve("123", "456", "token-b")).toBeUndefined();
     const next = ledger.reserve("123", "456", "token-c")!;
     expect(ledger.claimReplacement(next, "token-b")).toBe(false);
@@ -284,8 +334,8 @@ it("quarantines a legacy pending rotation that conflicts with current credential
     db.prepare("INSERT INTO zalo_oa_rotation_recovery VALUES (?,?)").run(digest("refresh", "other-legacy"), digest("scope", "123", "789"));
     const ledger = createZaloOaRotationLedger(db);
     expect(ledger.claimReplacement(otherReceipt, "unexpected-token")).toBe(false);
-    expect(ledger.committed(receipt)).toBe(false);
-    expect(ledger.recoverAfterReauthorization("123", "456", receipt, "fresh")).toBe(true);
+    expect(ledger.committed(receipt, "new-token")).toBe(false);
+    expect(recover(ledger, "123", "456", receipt, "fresh")).toBe(true);
     expect((db.prepare("SELECT COUNT(*) AS count FROM zalo_oa_reauth_readback WHERE scope=?")
       .get(digest("scope", "123", "456")) as { count: number }).count).toBe(0);
     expect(ledger.reserve("123", "456", "legacy-current")).toBeUndefined();

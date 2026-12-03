@@ -61,9 +61,10 @@ export async function rotateZaloOaToken(options: {
   appId: string; accountId: string; secretKey: string; refreshToken: string; signal: AbortSignal;
   ledger: ReturnType<typeof createZaloOaRotationLedger>;
   saveReplacement: (tokens: Awaited<ReturnType<typeof postToken>>, signal: AbortSignal) => Promise<void>;
+  readStoredRefreshToken: () => Promise<string>;
   request?: typeof fetch;
 }) {
-  const { appId, accountId, secretKey, refreshToken, signal, ledger, saveReplacement, request = fetch } = options;
+  const { appId, accountId, secretKey, refreshToken, signal, ledger, saveReplacement, readStoredRefreshToken, request = fetch } = options;
   if (!/^[0-9]{1,32}$/.test(appId) || !/^[0-9]{1,32}$/.test(accountId) ||
       !headerSecret.safeParse(secretKey).success || !opaque.safeParse(refreshToken).success) return "invalid-input";
   if (signal.aborted) return "cancelled";
@@ -76,7 +77,8 @@ export async function rotateZaloOaToken(options: {
     if (!ledger.claimReplacement(receipt, replacement.refreshToken)) throw new Error();
     signal.throwIfAborted();
     await saveReplacement(replacement, signal);
-    if (!ledger.committed(receipt)) throw new Error();
+    const storedRefreshToken = await readStoredRefreshToken();
+    if (!ledger.committed(receipt, storedRefreshToken)) throw new Error();
     return "rotated";
   } catch {
     return "outcome-unknown";

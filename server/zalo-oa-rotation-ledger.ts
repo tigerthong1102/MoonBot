@@ -13,6 +13,8 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS zalo_oa_rotation_quarantine (scope TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS zalo_oa_reauthorization (scope TEXT PRIMARY KEY, fingerprint TEXT NOT NULL UNIQUE,
       expected TEXT, nonce TEXT NOT NULL UNIQUE, allow_empty INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS zalo_oa_rotation_recovery_intent (scope TEXT PRIMARY KEY, original_nonce TEXT NOT NULL,
+      fingerprint TEXT NOT NULL UNIQUE, nonce TEXT NOT NULL UNIQUE);
     CREATE TABLE IF NOT EXISTS zalo_oa_reauth_readback (scope TEXT NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY(scope,fingerprint));
     CREATE UNIQUE INDEX IF NOT EXISTS zalo_oa_rotation_pending ON zalo_oa_rotation_attempt(scope) WHERE status='unknown';`);
   let key: Uint8Array;
@@ -40,6 +42,7 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
           db.prepare("SELECT 1 FROM zalo_oa_rotation_retired LIMIT 1").get() ||
           db.prepare("SELECT 1 FROM zalo_oa_rotation_quarantine LIMIT 1").get() ||
           db.prepare("SELECT 1 FROM zalo_oa_reauthorization LIMIT 1").get() ||
+          db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent LIMIT 1").get() ||
           db.prepare("SELECT 1 FROM zalo_oa_reauth_readback LIMIT 1").get()) throw new Error("missing-key");
       db.prepare("INSERT INTO zalo_oa_rotation_key VALUES (1, ?)").run(randomBytes(32));
       row = db.prepare("SELECT secret FROM zalo_oa_rotation_key WHERE id=1").get() as { secret: Uint8Array };
@@ -80,6 +83,7 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
           db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery WHERE fingerprint=?").get(fingerprint) ||
           db.prepare("SELECT 1 FROM zalo_oa_rotation_replacement WHERE fingerprint=?").get(fingerprint) ||
           db.prepare("SELECT 1 FROM zalo_oa_rotation_retired WHERE fingerprint=?").get(fingerprint) ||
+          db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent WHERE scope=? OR fingerprint=?").get(scope, fingerprint) ||
           db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE scope=? OR fingerprint=?").get(scope, fingerprint)) return;
       const nonce = randomUUID();
       db.prepare("INSERT INTO zalo_oa_reauthorization (scope,fingerprint,expected,nonce,allow_empty) VALUES (?,?,?,?,?)")
@@ -97,6 +101,7 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
       return transaction(() => {
         if (db.prepare("SELECT 1 FROM zalo_oa_rotation_quarantine WHERE scope=?").get(scope)) return;
         if (db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE scope=? OR fingerprint=?").get(scope, fingerprint)) return;
+        if (db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent WHERE scope=? OR fingerprint=?").get(scope, fingerprint)) return;
         if (db.prepare("SELECT 1 FROM zalo_oa_rotation_replacement WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_retired WHERE fingerprint=?").get(fingerprint)) return;
         const recovery = db.prepare("SELECT scope FROM zalo_oa_rotation_recovery WHERE fingerprint=?").get(fingerprint) as { scope: string } | undefined;
@@ -115,19 +120,24 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
       return transaction(() => {
         const attempt = db.prepare("SELECT scope FROM zalo_oa_rotation_attempt WHERE nonce=? AND status='unknown'").get(nonce) as { scope: string } | undefined;
         if (!attempt || db.prepare("SELECT 1 FROM zalo_oa_rotation_quarantine WHERE scope=?").get(attempt.scope) ||
+            db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent WHERE scope=?").get(attempt.scope) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_attempt WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_retired WHERE fingerprint=?").get(fingerprint) ||
+            db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE fingerprint=?").get(fingerprint)) return false;
         return Number(db.prepare("INSERT OR IGNORE INTO zalo_oa_rotation_replacement VALUES (?,?)").run(fingerprint, nonce).changes) === 1;
       });
     },
     /** Call only after the replacement credentials have been durably saved. */
-    committed(nonce: string) {
+    committed(nonce: string, storedRefreshToken: string) {
+      if (!/^[^\p{Cc}\p{Cf}\p{Cs}\s]{1,4096}$/u.test(storedRefreshToken)) throw new Error("invalid-input");
+      const fingerprint = digest("refresh", storedRefreshToken);
       return transaction(() => {
         const replacement = db.prepare(`SELECT r.fingerprint, a.scope FROM zalo_oa_rotation_replacement r
           JOIN zalo_oa_rotation_attempt a ON a.nonce=r.nonce WHERE a.nonce=? AND a.status='unknown'`).get(nonce) as { fingerprint: string; scope: string } | undefined;
-        if (!replacement) return false;
+        if (!replacement || replacement.fingerprint !== fingerprint ||
+            db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent WHERE scope=?").get(replacement.scope)) return false;
         if (db.prepare("SELECT 1 FROM zalo_oa_rotation_quarantine WHERE scope=?").get(replacement.scope)) return false;
         db.prepare("INSERT INTO zalo_oa_rotation_recovery VALUES (?,?)").run(replacement.fingerprint, replacement.scope);
         const changed = Number(db.prepare("UPDATE zalo_oa_rotation_attempt SET status='committed' WHERE nonce=? AND status='unknown'")
@@ -190,6 +200,7 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
             db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_replacement WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_retired WHERE fingerprint=?").get(fingerprint) ||
+            db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE fingerprint=?").get(fingerprint)) return false;
         makeReadbackRoom(scope, fingerprint);
         db.prepare("INSERT INTO zalo_oa_rotation_retired VALUES (?)").run(fingerprint);
@@ -226,6 +237,7 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
             db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_replacement WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_retired WHERE fingerprint=?").get(fingerprint) ||
+            db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent WHERE scope=? OR fingerprint=?").get(scope, fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE fingerprint=?").get(fingerprint)) return;
         const count = db.prepare("SELECT COUNT(*) AS count FROM zalo_oa_reauth_readback WHERE scope=?").get(scope) as { count: number | bigint };
         if (Number(count.count) >= 32) {
@@ -261,37 +273,79 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
         return true;
       });
     },
-    /** Call only after new authorization was verified and its replacement credentials durably saved. */
-    recoverAfterReauthorization(appId: string, accountId: string, expectedNonce: string, replacementRefreshToken: string) {
-      if (db.isTransaction) throw new Error("transaction-active");
+    /** Call only after verifying new authorization and fencing all earlier credential writers. */
+    beginRotationRecovery(appId: string, accountId: string, expectedNonce: string, replacementRefreshToken: string) {
       if (!valid(appId, accountId, replacementRefreshToken) || !/^[a-f0-9-]{36}$/.test(expectedNonce)) throw new Error("invalid-input");
       const scope = digest("scope", appId, accountId);
       const fingerprint = digest("refresh", replacementRefreshToken);
-      db.exec("BEGIN IMMEDIATE");
-      try {
+      return transaction(() => {
         if (!db.prepare("SELECT 1 FROM zalo_oa_rotation_attempt WHERE scope=? AND nonce=? AND status='unknown'").get(scope, expectedNonce) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_attempt WHERE fingerprint=?").get(fingerprint) ||
+            db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_replacement WHERE fingerprint=?").get(fingerprint) ||
             db.prepare("SELECT 1 FROM zalo_oa_rotation_retired WHERE fingerprint=?").get(fingerprint) ||
-            db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE scope=? OR fingerprint=?").get(scope, fingerprint)) {
-          db.exec("ROLLBACK");
-          return false;
-        }
-        if (Number(db.prepare("INSERT OR IGNORE INTO zalo_oa_rotation_recovery VALUES (?,?)").run(fingerprint, scope).changes) !== 1) {
-          db.exec("ROLLBACK");
-          return false;
-        }
-        db.prepare("UPDATE zalo_oa_rotation_attempt SET status='committed' WHERE scope=? AND nonce=? AND status='unknown'").run(scope, expectedNonce);
-        db.prepare("INSERT OR IGNORE INTO zalo_oa_rotation_retired SELECT fingerprint FROM zalo_oa_rotation_replacement WHERE nonce=?").run(expectedNonce);
-        db.prepare("DELETE FROM zalo_oa_rotation_replacement WHERE nonce=?").run(expectedNonce);
+            db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE scope=? OR fingerprint=?").get(scope, fingerprint) ||
+            db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent WHERE scope=? OR fingerprint=?").get(scope, fingerprint)) return;
+        const nonce = randomUUID();
+        db.prepare("INSERT INTO zalo_oa_rotation_recovery_intent VALUES (?,?,?,?)").run(scope, expectedNonce, fingerprint, nonce);
+        return nonce;
+      });
+    },
+    pendingRotationRecovery(appId: string, accountId: string) {
+      if (!/^[0-9]{1,32}$/.test(appId) || !/^[0-9]{1,32}$/.test(accountId)) throw new Error("invalid-input");
+      const row = db.prepare("SELECT nonce FROM zalo_oa_rotation_recovery_intent WHERE scope=?")
+        .get(digest("scope", appId, accountId)) as { nonce: string } | undefined;
+      return row?.nonce;
+    },
+    /** Call after fencing earlier writers, confirming store readback, and verifying fresh authorization. */
+    supersedeRotationRecovery(appId: string, accountId: string, expectedNonce: string,
+      readback: { status: "empty" } | { status: "present"; token: string }, replacementRefreshToken: string) {
+      if (!valid(appId, accountId, replacementRefreshToken) || !/^[a-f0-9-]{36}$/.test(expectedNonce) || !readback ||
+          !["empty", "present"].includes(readback.status) ||
+          (readback.status === "present" && !valid(appId, accountId, readback.token))) throw new Error("invalid-input");
+      const scope = digest("scope", appId, accountId), fingerprint = digest("refresh", replacementRefreshToken);
+      const stored = readback.status === "present" ? digest("refresh", readback.token) : null;
+      return transaction(() => {
+        const intent = db.prepare(`SELECT i.fingerprint, i.original_nonce, a.fingerprint AS original
+          FROM zalo_oa_rotation_recovery_intent i JOIN zalo_oa_rotation_attempt a ON a.nonce=i.original_nonce
+          WHERE i.scope=? AND i.nonce=? AND a.status='unknown'`).get(scope, expectedNonce) as
+          { fingerprint: string; original_nonce: string; original: string } | undefined;
+        if (!intent) return;
+        const prior = db.prepare("SELECT fingerprint FROM zalo_oa_rotation_replacement WHERE nonce=?").get(intent.original_nonce) as { fingerprint: string } | undefined;
+        if (stored && stored !== intent.original && stored !== intent.fingerprint && stored !== prior?.fingerprint &&
+            !db.prepare("SELECT 1 FROM zalo_oa_reauth_readback WHERE scope=? AND fingerprint=?").get(scope, stored)) return;
+        if (db.prepare("SELECT 1 FROM zalo_oa_rotation_attempt WHERE fingerprint=?").get(fingerprint) ||
+            db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery WHERE fingerprint=?").get(fingerprint) ||
+            db.prepare("SELECT 1 FROM zalo_oa_rotation_replacement WHERE fingerprint=?").get(fingerprint) ||
+            db.prepare("SELECT 1 FROM zalo_oa_rotation_retired WHERE fingerprint=?").get(fingerprint) ||
+            db.prepare("SELECT 1 FROM zalo_oa_reauthorization WHERE fingerprint=?").get(fingerprint) ||
+            db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery_intent WHERE fingerprint=?").get(fingerprint)) return;
+        makeReadbackRoom(scope, stored ?? intent.fingerprint);
+        db.prepare("INSERT OR IGNORE INTO zalo_oa_rotation_retired VALUES (?)").run(intent.fingerprint);
+        db.prepare("INSERT OR IGNORE INTO zalo_oa_reauth_readback VALUES (?,?)").run(scope, intent.fingerprint);
+        const nonce = randomUUID();
+        db.prepare("UPDATE zalo_oa_rotation_recovery_intent SET fingerprint=?, nonce=? WHERE scope=? AND nonce=?")
+          .run(fingerprint, nonce, scope, expectedNonce);
+        return nonce;
+      });
+    },
+    /** Call only after independently reading the durably saved replacement. */
+    completeRotationRecovery(appId: string, accountId: string, nonce: string, replacementRefreshToken: string) {
+      if (!valid(appId, accountId, replacementRefreshToken) || !/^[a-f0-9-]{36}$/.test(nonce)) throw new Error("invalid-input");
+      const scope = digest("scope", appId, accountId), fingerprint = digest("refresh", replacementRefreshToken);
+      return transaction(() => {
+        const intent = db.prepare("SELECT original_nonce FROM zalo_oa_rotation_recovery_intent WHERE scope=? AND nonce=? AND fingerprint=?")
+          .get(scope, nonce, fingerprint) as { original_nonce: string } | undefined;
+        if (!intent || !db.prepare("SELECT 1 FROM zalo_oa_rotation_attempt WHERE scope=? AND nonce=? AND status='unknown'").get(scope, intent.original_nonce)) return false;
+        db.prepare("INSERT INTO zalo_oa_rotation_recovery VALUES (?,?)").run(fingerprint, scope);
+        db.prepare("UPDATE zalo_oa_rotation_attempt SET status='committed' WHERE scope=? AND nonce=? AND status='unknown'").run(scope, intent.original_nonce);
+        db.prepare("INSERT OR IGNORE INTO zalo_oa_rotation_retired SELECT fingerprint FROM zalo_oa_rotation_replacement WHERE nonce=?").run(intent.original_nonce);
+        db.prepare("DELETE FROM zalo_oa_rotation_replacement WHERE nonce=?").run(intent.original_nonce);
         db.prepare("DELETE FROM zalo_oa_rotation_quarantine WHERE scope=?").run(scope);
         db.prepare("DELETE FROM zalo_oa_reauth_readback WHERE scope=?").run(scope);
-        db.exec("COMMIT");
+        db.prepare("DELETE FROM zalo_oa_rotation_recovery_intent WHERE scope=? AND nonce=?").run(scope, nonce);
         return true;
-      } catch (error) {
-        db.exec("ROLLBACK");
-        throw error;
-      }
+      });
     },
   };
 }

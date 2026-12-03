@@ -18,7 +18,7 @@ OpenClaw ghi MIT © 2026 OpenClaw Foundation. zca-js ghi MIT © 2024–2025 RFS-
 
 - Người điều khiển bắt đầu phiên với ID tài khoản dự kiến và tập hội thoại cụ thể. QR chỉ chuyển ảnh PNG trong bộ nhớ. Sự kiện quét, từ chối và hết hạn có trạng thái riêng. Từ chối/hết hạn kết thúc lượt đăng nhập.
 - Adapter so sánh getOwnId() trước khi mở listener, rồi kiểm tra loại hội thoại, ID, chiều gửi và cấu trúc từng tin. Chỉ chuyển text có ID và timestamp hợp lệ thành ZaloEvent. Callback không đưa raw event, cookie, tên hiển thị, QR token hay URL ra ngoài.
-- Một manager giữ một lease trên mỗi tài khoản. Khi ngắt kết nối, callback cũ mất quyền, scope bị xóa, listener ngừng và các handler được tháo. Socket đóng chuyển sang coverage_unknown. Không có vòng lặp tự reconnect, gửi, trả lời, tự đánh dấu đã đọc, chạy công cụ, fallback trình duyệt hoặc nâng quyền.
+- Một manager giữ một lease trên mỗi tài khoản. Khi ngắt kết nối, callback cũ mất quyền, scope bị xóa, listener ngừng và các handler được tháo. Socket đóng chuyển sang coverage_unknown. Adapter cơ sở không tự reconnect. Wrapper lab chỉ dành cho phiên khôi phục có thể được gọi tường minh: tối đa ba lần thử lại trong toàn vòng đời với khoảng chờ 1, 5 và 30 giây, nạp lại credential và kiểm tài khoản mỗi lần; mất credential, sai tài khoản hoặc xung đột listener không tự thử lại. Việc bỏ hội thoại vẫn có hiệu lực sau reconnect. Không có gửi, trả lời, tự đánh dấu đã đọc, chạy công cụ, fallback trình duyệt hoặc nâng quyền.
 - Bộ chạy qualification tạo child với môi trường tối thiểu, thời hạn 20 giây, V8 old-space 96 MiB, output giới hạn 32 KiB. Child chỉ được đọc thư mục phòng thử, cấm mạng, ghi file, subprocess, worker và addon. Đây là giới hạn cho fixture tin cậy, chưa phải sandbox cho mã thù địch hoặc giới hạn tổng RSS/CPU cấp hệ điều hành.
 - Lịch sử, sự kiện chỉnh sửa/thu hồi của Zalo, media, keychain thật và giới hạn CPU cấp hệ điều hành chưa được chứng nhận. Thử nghiệm liên tiến trình, inbox và thu hồi quyền nội bộ được mô tả bên dưới. Gián đoạn có thể mất tin. Upstream đã có báo cáo về trùng listener, thiếu lịch sử và trạng thái listener trông còn hoạt động sau khi mất kết nối. [Trùng sự kiện](https://github.com/RFS-ADRENO/zca-js/issues/348) · [Lịch sử nhóm](https://github.com/RFS-ADRENO/zca-js/issues/402) · [Listener báo sai trạng thái](https://github.com/openclaw/openclaw/issues/181111)
 
@@ -36,6 +36,8 @@ npm run benchmark
 ```
 
 PASS trên macOS arm64, Node 26.4.0. Bộ test chạy SDK thật với fetch fixture trong bộ nhớ từ QR generate qua scan đến decline. Các test thành công đăng nhập dùng API/listener mô phỏng và constructor UserMessage/GroupMessage thật. Bộ test kiểm sai account, nhầm group/DM, hướng tin nhắn, scoped text, hai tài khoản cùng ID tin, listener trùng, stop và stale completion. Không dùng token hoặc tài khoản thật.
+
+Fixture wrapper reconnect dùng đồng hồ và listener giả để kiểm giới hạn số lần, xóa scope khi đang chờ, dừng trước lượt thử, credential không còn và sai tài khoản. Nó chưa chứng minh reconnect với Zalo thật, phục hồi sau mất điện, keychain thật hoặc đường tích hợp ứng dụng; lịch sử trong thời gian gián đoạn vẫn có thể thiếu.
 
 ### Khôi phục, thu hồi và kết quả gửi chưa biết
 

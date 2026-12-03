@@ -44,7 +44,7 @@ it("reloads the open learning panel when a lesson review is rejected", async () 
   } finally { await act(async () => root.unmount()); host.remove(); vi.mocked(api).mockReset(); }
 });
 
-it("disables source removal while source labels are unavailable", async () => {
+it("keeps sources identifiable and removable while source labels are unavailable", async () => {
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host);
   const view: AiTwinView = { twin: { id: "twin", name: "Twin", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 },
@@ -55,6 +55,8 @@ it("disables source removal while source labels are unavailable", async () => {
     await act(async () => [...host.querySelectorAll("button")].find(node => node.textContent?.trim() === "Sources and access")!.click());
     const removals = [...host.querySelectorAll("button")].filter(node => node.textContent?.trim() === "Stop learning");
     expect(removals).toHaveLength(2);
-    expect(removals.every(button => button.disabled)).toBe(true);
+    expect(removals.every(button => !button.disabled)).toBe(true);
+    expect(host.textContent).toContain("(one)");
+    expect(host.textContent).toContain("(two)");
   } finally { await act(async () => root.unmount()); host.remove(); vi.mocked(api).mockReset(); }
 });

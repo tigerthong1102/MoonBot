@@ -926,17 +926,20 @@ it("retains returned direct reports for follow-up turns but rechecks reach befor
 
 it("runs the owed direct follow-up while the same bot works in another thread", () => fixture(async f => {
   const gate = join(f.session.info.dataDir, "hold-gate");
-  // The hold's turn starts while the assigning turn is still open, so each turn picks its plan by its own text.
+  const ready = join(f.session.info.dataDir, "hold-ready");
+  const assignment = "Assign the check, then open an independent job that runs long.";
+  // The child prompt quotes the assigning thread's title before the parent records its turn.
   f.plan[f.chief.id] = { script: [
-    { key: "assign", match: ["Assign the check, then open an independent job"], steps: [
+    { key: "resume", match: ["Your downstream room requests have settled."], reply: "The follow-up ran while the hold worked" },
+    { key: "hold", match: ["Run the long independent check."], readyFile: ready, gateFile: gate, reply: "The hold finished" },
+    { key: "assign", match: [assignment], gateFile: ready, steps: [
       { tool: "coordinate_bots", arguments: { bot_ids: [f.specialist.id], message: "Independently verify the CSV export" } },
       { tool: "start_thread", arguments: { title: "Independent hold", message: "Run the long independent check." } },
     ], reply: "Assigned the check and opened the hold" },
-    { key: "hold", match: ["Run the long independent check."], gateFile: gate, reply: "The hold finished" },
-    { key: "resume", match: ["Your downstream room requests have settled."], reply: "The follow-up ran while the hold worked" },
   ] };
+  f.plan[f.specialist.id].gateFile = ready;
   f.save();
-  await f.cli("send", "--bot", f.chief.id, "--task", f.chief.activeTaskId, "--text", "Assign the check, then open an independent job that runs long.");
+  await f.cli("send", "--bot", f.chief.id, "--task", f.chief.activeTaskId, "--text", assignment);
   const chiefTasks = async () => (await f.api("/api/bots")).bots.find((bot: any) => bot.id === f.chief.id).tasks;
   const holdBusy = async () => (await chiefTasks()).find((task: any) => task.title === "Independent hold")?.busy;
   // The self-opened job stays mid-turn at its gate, so the whole-bot busy flag stays up for an unrelated thread.
@@ -948,6 +951,8 @@ it("runs the owed direct follow-up while the same bot works in another thread", 
   expect(tasks.find((task: any) => task.threadId === f.chief.activeTaskId).busy).toBe(false);
   writeFileSync(gate, "");
   await expect.poll(holdBusy, { timeout: 10_000 }).toBe(false);
+  expect(tasks.filter((task: any) => task.title === "Independent hold")).toHaveLength(1);
+  expect(f.evidence().filter((turn: any) => turn.botId === f.chief.id).map((turn: any) => turn.planKey).sort()).toEqual(["assign", "hold", "resume"]);
   expect((await f.messages(f.chief.activeTaskId)).some((message: any) => message.text === "The follow-up ran while the hold worked")).toBe(true);
 }), 45_000);
 

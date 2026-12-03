@@ -36,6 +36,12 @@ Web, Android và iOS có thể cho người dùng chủ động chọn một đo
 
 Trên mã `e1733aec7`, 180 test mobile/gateway, 652 test Android core và 1.021 test Android app đạt; build APK debug và Swift core đạt, các màn hình Swift thay đổi qua kiểm tra cú pháp. Chưa có XCTest/simulator iOS, thiết bị vật lý, live provider hoặc CI cuối cho tổ hợp mã này. [PR backend/web #210](https://github.com/tigerthong1102/MoonBot/pull/210) · [PR native #211](https://github.com/tigerthong1102/MoonBot/pull/211)
 
+### Chuẩn bị build phát hành
+
+Android: trên mã tích hợp `e1733aec7`, đã build AAB Release chưa ký (22.445.310 byte), `jarsigner` xác nhận unsigned và `bundletool validate` 1.18.3 thành công. SHA-256: `5062dbf77239738c7298eb007e93500a8ede9317130a37fd66944d469793d742`. Đây không phải gói đã ký, chưa có cấu hình Play, mua hàng hay kiểm thử điện thoại thật. [AAB fixture](/Users/thong/.codex/worktrees/mobile-release-smoke-isolation/MoonBot/android/app/build/outputs/bundle/release/app-release.aab)
+
+iOS: máy chỉ có Command Line Tools, chưa có Xcode hoặc simulator runtime; không có bằng chứng build iOS trên mã tích hợp này. [PR #213](https://github.com/tigerthong1102/MoonBot/pull/213) bổ sung bảo vệ script smoke và kiểm tra cấu trúc/gói unsigned; reviewer độc lập đã kiểm tra nhưng chưa chạy simulator thật trên HEAD đó. Kiểm tra này không thay thế thử thiết bị, ký, kiểm policy hoặc phát hành.
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |

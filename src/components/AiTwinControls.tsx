@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_PHONE_PATH, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView,
 } from "../../shared/ai-twin";
@@ -19,6 +19,8 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   const [open, setOpen] = useState(false);
   const [scopes, setScopes] = useState<AiTwinLearningView | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resultsHeight, setResultsHeight] = useState(0);
+  const results = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -29,6 +31,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
+    setResultsHeight(results.current?.getBoundingClientRect().height ?? 0);
     setLoading(true);
     void api<AiTwinLearningView>(AI_TWIN_LEARNING_PATH, { signal: abort.signal, timeoutMs: 8_000 })
       .then((result) => { if (!abort.signal.aborted) { setScopes(result); setLoading(false); } })
@@ -89,7 +92,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         {scopes?.style && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.observedStyle", {
           samples: scopes.style.samples, words: scopes.style.typicalWords,
         })}</p>}
-        {loading ? <div aria-hidden="true" style={{ minHeight: (scopes?.examples.length ?? 0) * 80 + (scopes?.conflictingQuestions?.length ? 40 : 0) }} /> : <div>
+        {loading ? <div aria-hidden="true" style={{ height: resultsHeight }} /> : <div ref={results}>
         {!!scopes?.conflictingQuestions?.length && <div role="status" className="text-[13px]">
           <p>{t("settings.aiTwin.conflictingQuestions")}</p>
           <ul className="list-disc ps-5">{scopes.conflictingQuestions.map((question) => <li key={question}><span dir="auto" className="break-words">{question}</span></li>)}</ul>

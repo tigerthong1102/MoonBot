@@ -11,6 +11,17 @@ it("detects corrections to inline pairs and ignores acknowledgements", () => {
   const thanks = { ...sample("t", "Thanks!", 3), replyToId: "p" };
   expect(twinLearningView([], [], [parent, thanks]).conflictingQuestions).toBeUndefined();
   expect(twinEvidenceHash("  A: same secret answer")).toBe(twinEvidenceHash("A: same secret answer"));
+  expect(twinLearningView([], [], [sample("no", "Q: Có duyệt không?\nA: Không.", 1), sample("yes", "Q: Có duyệt không?\nA: Vâng.", 2)]).conflictingQuestions).toEqual(["Có duyệt không?"]);
+});
+
+it("recognizes a correction to protected inline evidence without exposing its answer", () => {
+  const privateAnswer = "Friday; email fixture@example.test for details.";
+  const parent = { ...sample("p", "Q: When is payment due?\nA: \u0000", 1), evidenceOnly: true as const, evidenceHash: twinEvidenceHash(privateAnswer) };
+  const correction = { ...sample("c", "A: Monday afternoon.", 2), replyToId: "p" };
+  const result = twinLearningView([], [], [parent, correction]);
+  expect(result.conflictingQuestions).toEqual(["When is payment due?"]);
+  expect(result.examples).toEqual([]);
+  expect(JSON.stringify(result)).not.toContain("fixture@example.test");
 });
 
 it("surfaces established question and answer pairs across the granted history", () => {

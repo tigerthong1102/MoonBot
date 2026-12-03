@@ -78,7 +78,7 @@ export function twinLearningView(
 ): AiTwinLearningView {
   const ordered = rows.sort(newestFirst);
   const recent = twinSourceRows(ordered).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
-  const byMessage = new Map(ordered.filter(row => !row.evidenceOnly).map((row) => [row.thread + ":" + row.message, row]));
+  const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
   const recentKeys = new Set(recent.map(row => row.thread + ":" + row.message));
   const examples: AiTwinLearningExample[] = [];
   const paired = new Set<string>();
@@ -92,7 +92,7 @@ export function twinLearningView(
     const labeledParent = answered && hasQuestionLabel(answered);
     const question = pair?.question.trim() ?? (parentQuestion && !/[\r\n]/.test(parentQuestion) && (labeledParent || /[?？]$/u.test(parentQuestion)) ? parentQuestion : undefined);
     const answer = pair?.answer.trim() ?? (hasQuestionLabel(text) || (!hasAnswerLabel(text) && /[?？]$/u.test(text)) ? "" : withoutAnswerLabel(text));
-    if (!question || !answer || /^(?:thanks|thank you|ok|okay|noted|cảm ơn|đã rõ|vâng|dạ)[!.\s]*$/iu.test(answer)) continue;
+    if (!question || !answer || (!pair && !hasAnswerLabel(text) && /^(?:thanks|thank you|ok|okay|noted|cảm ơn|đã rõ|vâng|dạ)[!.\s]*$/iu.test(answer))) continue;
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
     if (!key) continue;

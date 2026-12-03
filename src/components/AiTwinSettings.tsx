@@ -223,8 +223,8 @@ export function AiTwinSettings() {
             }}
           />}
           <AiTwinLessons key={"lessons:" + twin.id + ":" + visibleLessons} twin={twin} lessons={view?.lessons ?? []} unavailable={view?.unavailableLessonIds}
-            changed={accept} refresh={() => { if (!current() || reviewSerial.current !== reviewGeneration) return; reviewSerial.current++; setExample(null); setLearningRefresh(value => value + 1); void reload(); }}
-            refreshLearning={() => { if (!current() || reviewSerial.current !== reviewGeneration) return; reviewSerial.current++; setExample(null); setLearningRefresh(value => value + 1); }} example={reviewableExample} />
+            changed={accept} refresh={() => { if (!current()) return; if (reviewSerial.current === reviewGeneration) { reviewSerial.current++; setExample(null); } setLearningRefresh(value => value + 1); void reload(); }}
+            refreshLearning={() => { if (!current()) return; if (reviewSerial.current === reviewGeneration) { reviewSerial.current++; setExample(null); } setLearningRefresh(value => value + 1); }} example={reviewableExample} />
           {view && <AiTwinControls key={"controls:" + twin.id + ":" + visibleLessons} view={view} changed={accept}
             refresh={() => void reload()} learningRefresh={learningRefresh} reviewExample={(entry) => { reviewSerial.current++; setExample({ ...entry }); }} />}
           {view?.canReviewOwnerStyle && <AiTwinZaloOwnerStyle twin={twin} refresh={() => void reload()} />}

@@ -1,6 +1,11 @@
 function numbers(text: string): string {
   const normalized = text.normalize("NFKC").replaceAll("−", "-").replaceAll("\u0000", " ");
   let ambiguous = false;
+  const compact = (normalized.match(/\d+(?:[.,]\d+)*(?:-\d+(?:[.,]\d+)*)+/gu) ?? []).join(" ");
+  const units = [...normalized.matchAll(/(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s*(kg|g|lb|oz|cm|mm|km|usd|vnd|eur|%|₫|đ)(?![\p{L}\p{N}])/giu)].map(match => `${match[1]}:${match[2]!.toLowerCase()}`).join(" ");
+  const identifiers = [...normalized.matchAll(/\b(\d+-?([a-z]+))\b/giu)]
+    .filter(match => !/^(?:days?|weeks?|months?|years?|kg|g|lb|oz|cm|mm|km|usd|vnd|eur)$/iu.test(match[2]!))
+    .map(match => match[1]!.toLowerCase()).join(" ");
   const separatedSigns = normalized.replace(/([+-])\s+(?=\d)/gu, (match, sign: string, offset: number) => {
     const prefix = normalized.slice(0, offset).trimEnd();
     if (/\d(?:\s*(?:%|₫|đ|kg|g|lb|oz|usd|vnd|eur))?$/iu.test(prefix)) return match;
@@ -8,17 +13,20 @@ function numbers(text: string): string {
     return sign;
   });
   const signature = (separatedSigns.match(/[+-]?\d+(?:[.,]\d+)*/g) ?? []).join(" ");
-  return ambiguous ? `${signature}\u0000${normalized.trim().toLowerCase()}` : signature;
+  const qualified = `${signature}${compact ? `\u0000${compact}` : ""}${identifiers ? `\u0000id:${identifiers}` : ""}${units ? `\u0000unit:${units}` : ""}`;
+  return ambiguous ? `${qualified}\u0000${normalized.trim().toLowerCase()}` : qualified;
 }
 
 function explicitNegation(text: string): string {
-  const normalized = text.normalize("NFC").toLowerCase().replaceAll("’", "'");
-  const englishNo = normalized.replace(/\bno\.?(?=\s*\d)/gu, "number").replace(/\b(?:at|for) no (?:charge|cost|fee)\b/gu, "").replace(/\bno-(?:charge|cost|fee)\b/gu, "free").replace(/\bno longer\b/gu, "");
+  const numbered = text.normalize("NFC").replaceAll("’", "'").replace(/([\p{L}]+)\s+no\.(?=\s*\d+(?:-\d+)*(?![\p{L}\p{N}-]))/giu, (match, previous: string) =>
+    /^(?:a|an|and|are|do|does|had|has|have|is|not|or|the|there|was|were)$/iu.test(previous) ? match : `${previous} number`);
+  const normalized = numbered.toLowerCase().replace(/(\d)\s+%/gu, "$1%").replace(/(\d)\s*(kg|g|lb|oz|cm|mm|km)(?![\p{L}\p{N}])/gu, "$1 $2");
+  const englishNo = normalized.replace(/\b(account|invoice|document|order|receipt|ticket|room|policy|contract|reservation|flight|booking)\s+no\.?(?=\s*\d+(?:-?(?!(?:days?|weeks?|months?|years?)\b)[a-z]+|(?:-\d+)*)?(?![\p{L}\p{N}-]))/gu, "$1 number").replace(/\bno\.(?=\s*\d)/gu, "no ").replace(/\b(?:at|for) no (?:charge|cost|fee)\b/gu, "").replace(/\bno-(?:charge|cost|fee)\b/gu, "free").replace(/\bno longer\b/gu, "");
   const english = normalized.match(/\b(?:no longer|not|never|cannot|can't|won't|don't|doesn't|isn't|aren't|wasn't|weren't|shouldn't|wouldn't|couldn't|mustn't|hasn't|haven't|hadn't|didn't)\b/gu)?.length ?? 0;
   const noNouns = (/\b(?:is|are|was|were|do|does|did|can|could|would|should|there|have|has|had|will)\b/u.test(englishNo)
-    ? (englishNo.match(/\bno\s+\p{L}+/gu) ?? [])
-    : (englishNo.match(/\bno\s+(?:refunds?|returns?|payments?|deliver(?:y|ies)|discounts?|credits?|guarantees?)\b/gu) ?? []))
-    .map(value => value.replace(/\b(refund|return|payment|discount|credit|guarantee)s$/u, "$1").replace(/\bdeliveries$/u, "delivery")).join("|");
+    ? (englishNo.match(/\bno\s+(?:\d+(?:[.,]\d+)*(?:-\d+(?:[.,]\d+)*)?(?:%|[- ]\p{L}+)?(?:\s+\p{L}+)?|\p{L}+)/gu) ?? [])
+    : (englishNo.match(/\bno\s+(?:\d+(?:[.,]\d+)*(?:-\d+(?:[.,]\d+)*)?(?:%|[- ]\p{L}+)?(?:\s+\p{L}+)?|(?:refunds?|returns?|payments?|deliver(?:y|ies)|discounts?|credits?|guarantees?)\b)/gu) ?? []))
+    .map(value => value.replace(/(\d)-(?=\p{L})/gu, "$1 ").replace(/\s+/gu, " ").replace(/\b(refunds?|returns?|payments?|discounts?|credits?|guarantees?|deliver(?:y|ies))\s+(?:available|offered|allowed|for|to|from|in|on|this|last|next|left|remaining|today|yesterday|tomorrow|yet|currently)$/u, "$1").replace(/\b(refund|return|payment|discount|credit|guarantee)s$/u, "$1").replace(/\bdeliveries$/u, "delivery")).join("|");
   const vietnamese = normalized.match(/(?:^|[^\p{L}\p{N}])(?:không|chẳng)\s+(?!(?:(?:ạ|vậy|nhỉ|nhé|nha|anh|chị|em|bạn|shop|ad|admin|mình|ơi)\s*)+[?.!？。！]*\s*$)(?=\p{L})/gu)?.length ?? 0;
   const portuguese = normalized.match(/(?:^|[^\p{L}\p{N}])(?:não|nunca|jamais)(?![\p{L}\p{N}])/gu)?.length ?? 0;
   return `${english}:${noNouns}:${vietnamese}:${portuguese}`;
@@ -32,6 +40,8 @@ function asksForReason(text: string): boolean {
 export function twinQuestionsCompatible(a: string, b: string): boolean {
   a = a.replace(/\s+/gu, " ");
   b = b.replace(/\s+/gu, " ");
+  const combinedPolicy = (text: string) => /\bno\s+\d[^?？\n]{0,160}\b(?:and|or)\b/iu.test(text) && /\bno\s+\d/u.test(explicitNegation(text));
+  if ((combinedPolicy(a) || combinedPolicy(b)) && a.normalize("NFC").toLowerCase() !== b.normalize("NFC").toLowerCase()) return false;
   const ambiguousCharge = (text: string) => /\bno(?:\s+\p{L}+){0,3}\s+(?:charges?|costs?|fees?)\b/iu.test(text.replace(/\b(?:at|for)\s+no\s+(?:charge|cost|fee)\b/giu, ""));
   if (ambiguousCharge(a) !== ambiguousCharge(b)) return false;
   return numbers(a) === numbers(b) && explicitNegation(a) === explicitNegation(b) && asksForReason(a) === asksForReason(b);

@@ -5,55 +5,107 @@ import UniformTypeIdentifiers
 struct MobileTextImportSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var choosing = false
-    @State private var selection: URL?
-    @State private var preview: String?
+    @State private var file: URL?
+    @State private var pdf: MobilePDFPage?
+    @State private var page = 0
+    @State private var request = UUID()
+    @State private var text: String?
+    @State private var image: CGImage?
+    @State private var busy = false
     @State private var error: LocalizedStringKey?
     let add: (String) throws -> Void
 
     var body: some View {
         NavigationStack {
             Form {
-                Button("Choose text file") { choosing = true }
-                if let error { Text(error).foregroundStyle(.red) }
-                if let preview {
-                    Section("Preview") { Text(verbatim: preview) }
-                    Button("Add to draft") {
-                        do { try add(preview) }
-                        catch { show(error) }
+                Button("Choose text file or PDF") { choosing = true }
+                if let pdf {
+                    Picker("PDF page", selection: Binding(get: { page }, set: { value in
+                        page = value
+                        invalidate()
+                    })) {
+                        ForEach(0..<pdf.pageCount, id: \.self) { index in Text(verbatim: String(index + 1)).tag(index) }
                     }
-                } else if selection != nil {
-                    ProgressView()
+                }
+                if busy { ProgressView() }
+                if let error { Text(error).foregroundStyle(.red) }
+                if let text {
+                    if let image {
+                        Section("Original page") {
+                            Image(decorative: image, scale: 1).resizable().scaledToFit()
+                            Text("The text may omit information or change column order. Check it against the original page before adding it.")
+                        }
+                    }
+                    Section("Preview") { Text(verbatim: text) }
+                    Button {
+                        do { try add(text) }
+                        catch { show(error) }
+                    } label: {
+                        if image != nil { Text("Add text from page \(page + 1) to draft") }
+                        else { Text("Add to draft") }
+                    }
                 }
             }
             .navigationTitle("Import text")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText, .commaSeparatedText, UTType(filenameExtension: "md") ?? .plainText]) { result in
+            .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText, .commaSeparatedText, .pdf, UTType(filenameExtension: "md") ?? .plainText]) { result in
                 switch result {
                 case .success(let url):
-                    error = nil
-                    preview = nil
-                    selection = url
+                    file = url
+                    pdf = nil
+                    page = 0
+                    invalidate()
                 case .failure(let failure):
                     if (failure as NSError).code != NSUserCancelledError { show(failure) }
                 }
             }
-            .task(id: selection) {
-                guard let url = selection else { return }
+            .task(id: request) {
+                let token = request
+                guard let file else { return }
+                defer { if token == request { busy = false } }
                 do {
-                    let text = try await MobileTextDraft.read(url)
-                    try Task.checkCancellation()
-                    preview = text
+                    if file.pathExtension.lowercased() == "pdf" {
+                        let document: MobilePDFPage
+                        if let pdf { document = pdf } else { document = try await MobilePDFPage.open(file) }
+                        try Task.checkCancellation()
+                        guard request == token else { return }
+                        pdf = document
+                        let result = try await document.preview(index: page)
+                        try Task.checkCancellation()
+                        guard request == token else { return }
+                        image = result.image
+                        text = result.text
+                    } else {
+                        let result = try await MobileTextDraft.read(file)
+                        try Task.checkCancellation()
+                        if request == token { text = result }
+                    }
                 } catch {
-                    if !Task.isCancelled { show(error) }
+                    if !Task.isCancelled && request == token { show(error) }
                 }
-                if !Task.isCancelled { selection = nil }
             }
         }
     }
 
+    private func invalidate() {
+        text = nil
+        image = nil
+        error = nil
+        busy = true
+        request = UUID()
+    }
+
     private func show(_ failure: Error) {
-        if let problem = failure as? MobileTextDraft.Problem, problem == .tooLarge {
+        if let issue = failure as? MobilePDFPage.Problem {
+            switch issue {
+            case .invalid: error = "Choose a readable, unencrypted PDF that allows copying."
+            case .limit: error = "PDF limit exceeded. Choose a smaller document or page."
+            case .unsupportedPage: error = "This page could not be imported as text. Choose another page."
+            }
+        } else if let problem = failure as? MobileTextDraft.Problem, problem == .tooLarge {
             error = "The file and draft together must fit within 8 KiB."
+        } else if file?.pathExtension.lowercased() == "pdf" {
+            error = "Choose a readable, unencrypted PDF that allows copying."
         } else {
             error = "Choose a nonempty UTF-8 .txt, .md or .csv file."
         }

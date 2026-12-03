@@ -168,14 +168,21 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         return json(200, { ok: true });
       }
       initialGeneration = historyGeneration(session.owner);
+      const requireCurrentSession = () => {
+        if (sessions.read(req, companion).hash !== session.hash) throw new Fault(401, "signed_out");
+      };
       const user = await accounts.me(session.token, { requireVerifiedEmail: true });
-      if (sessions.read(req, companion).hash !== session.hash) throw new Fault(401, "signed_out");
+      requireCurrentSession();
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
       if (method === "POST" && ["/mobile/sessions", "/mobile/sessions/revoke", "/mobile/sessions/logout-all"].includes(path)) {
         if (body.account !== owner) throw new Fault(409, "account_changed");
-        if (path === "/mobile/sessions") return json(200, { sessions: await accounts.listAccountSessions(session.token) });
+        if (path === "/mobile/sessions") {
+          const active = await accounts.listAccountSessions(session.token);
+          requireCurrentSession();
+          return json(200, { sessions:active });
+        }
         const all = path === "/mobile/sessions/logout-all";
         const target = all ? null : body.sessionId;
         if (!all && (typeof target !== "string" || !target || target.length > 256)) throw new Fault(400, "invalid_session");
@@ -183,6 +190,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         const retire = () => revokeWalletSessions(ledger, owner, target);
         try {
           await accounts.revokeAccountSessions(session.token, target, () => {
+            requireCurrentSession();
             retire();
             dispatched = true;
           });
@@ -199,6 +207,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (method === "POST" && path === "/mobile/devices") {
         if (body.account !== owner) throw new Fault(409, "account_changed");
         const installations = await accounts.listInstallations(session.token);
+        requireCurrentSession();
         return json(200, { devices:installations.map(({ name, platform, appVersion }) => ({ name, platform, appVersion })) });
       }
     } catch (error) {

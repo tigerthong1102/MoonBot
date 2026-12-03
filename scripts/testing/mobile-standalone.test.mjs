@@ -637,3 +637,20 @@ it("rejects a selected model whose own cost bound exceeds the shared budget", as
   expect(f.generations).toHaveLength(0);
   expect(f.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
 });
+
+it.each([["/sessions","beforeListSessions"],["/devices","beforeInstallations"],["/sessions/revoke","beforeListSessions"]])("withholds %s after logout during issuer lookup",async(path,hook)=>{
+  const second=await f.login("alice");
+  const listed=await (await f.call("/sessions",cookie,{account:"alice"})).json();
+  const sessionId=listed.sessions.find(item=>!item.current).id;
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  f.behavior[hook]=()=>{started.resolve();return release.promise;};
+  const pending=f.call(path,cookie,{account:"alice",sessionId});
+  await started.promise;
+  try {
+    expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  } finally {release.resolve();}
+  const response=await pending;
+  expect(response.status).toBe(401);
+  expect((await response.json()).error.code).toBe("signed_out");
+  expect((await f.call("/threads",second)).status).toBe(200);
+});

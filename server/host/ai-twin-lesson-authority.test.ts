@@ -57,6 +57,23 @@ async function fixture() {
   return { store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host, ownerThread };
 }
 
+it("pauses inline FAQ bundles even when an answer is withheld from the learning view", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: Who approves? A: See https://example.test. Q: When are units inspected? A: Monday." });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(view.examples).toEqual([]);
+});
+
+it("does not skip a long bot reply containing an inline FAQ", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Please clarify." });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `${"x".repeat(2001)} Q: When are units inspected? A: Monday.`, replyToId: bot.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(view.examples).toEqual([]);
+});
+
 it("pauses suggestions and identifies a conversation that exceeds the evidence budget", async () => {
   const f = await fixture();
   const spy = vi.spyOn(f.store, "boundedActivePath").mockReturnValue(null);

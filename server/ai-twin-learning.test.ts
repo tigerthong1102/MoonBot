@@ -1,9 +1,71 @@
 import { expect, it } from "vitest";
-import { recentTwinStyle, twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
+import { hasInlineTwinAnswer, recentTwinStyle, twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
 import { addHeldSecretScrubber } from "../shared/redact.ts";
 import { twinSourceIndex } from "./ai-twin-lesson-sources.ts";
 
 const sample = (message: string, text: string, ts: number, thread = "private"): TwinLearningRow => ({ thread, message, text, ts });
+
+it("checks long whitespace-heavy questions without matching an answer", () => {
+  expect(hasInlineTwinAnswer(`Q: ${" ".repeat(100_000)}unfinished`)).toBe(false);
+});
+
+it("pauses a same-line FAQ that cannot be safely parsed", () => {
+  const view = twinLearningView([], [], [sample("old", "Q: When is payment due?\nA: Friday.", 1), sample("new", "Q: When is payment due? A: Monday.", 2)]);
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
+});
+
+it("does not mistake an option followed by a comma for an answer label", () => {
+  const view = twinLearningView([], [], [sample("choice", "Q: Should I choose plan A, B or C?\nA: B.", 1)]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples).toHaveLength(1);
+});
+
+it("keeps correction words at the start of a question as prose", () => {
+  const view = twinLearningView([], [], [sample("question", "Q: Actually, when is payment due?\nA: Friday.", 1)]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples).toHaveLength(1);
+});
+
+it.each(["\n", "\n\n"])("keeps answer-like labels inside a question as prose with separator %j", separator => {
+  const view = twinLearningView([], [], [sample("question", `Q: For plan A: what is the monthly fee?${separator}A: $20.`, 1)]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples).toHaveLength(1);
+});
+
+it("keeps answer-like question prose when its answer is a separate reply", () => {
+  const question = sample("question", "Q: For plan A: what is the monthly fee?", 1);
+  const answer = { ...sample("answer", "A: Twenty dollars.", 2), replyToId: "question" };
+  const view = twinLearningView([], [], [question, answer]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples).toHaveLength(1);
+});
+
+it("pauses an inline answer followed by a competing answer line", () => {
+  const view = twinLearningView([], [], [sample("old", "Q: Payment deadline\nA: Friday.", 1), sample("new", "Q: Payment deadline A: Monday.\nA: Tuesday.", 2)]);
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
+});
+
+it.each(["Q: When is payment due?\u2028A: Monday.", "Q: When is payment due?\u2029A: Monday."])("withholds contradictions in alternate FAQ formatting: %s", (text) => {
+  const view = twinLearningView([], [], [sample("old", "Q: When is payment due?\nA: Friday.", 1), sample("new", text, 2)]);
+  expect(view.conflictingQuestions).toContain("When is payment due?");
+  expect(view.examples).toEqual([]);
+});
+
+it.each([
+  "Q: Who approves? A: Finance. Q: When is payment due? A: Monday.",
+  "Billing FAQ\nQ: Who approves? A: Finance.\u00a0Q: When is payment due? A: Monday.",
+  "Q: When is payment due? A: Friday. Correction: Monday.",
+  "Q: When is payment due? Correction: Monday.",
+  "Q: When is payment due?A: Monday.",
+])("pauses ambiguous FAQ pairs bundled on one line: %s", text => {
+  const prior = sample("old", "Q: When is payment due?\nA: Friday.", 1);
+  const bundle = sample("new", text, 2);
+  const view = twinLearningView([], [], [prior, bundle]);
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
+});
 
 it("screens normalized text for a held credential without exposing it", () => {
   const secret = "mật-khẩu-fixture";

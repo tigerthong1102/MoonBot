@@ -10,7 +10,7 @@ import type { Message } from "./store.ts";
 export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true; evidenceHash?: string; incompleteEvidence?: true; multipleQuestions?: true; sourceEligible?: boolean };
 
 const answerHash = (answer: string) => {
-  let normalized = answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim().replace(/^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，][^\S\n]*/iu, "");
+  let normalized = answer.normalize("NFC").replace(/\r\n?|[\u2028\u2029]/gu, "\n").trim().replace(/^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，][^\S\n]*/iu, "");
   if (normalized.endsWith(".")) {
     const prefix = normalized.slice(0, -1);
     const final = Array.from(prefix.slice(-8)).slice(-2);
@@ -20,7 +20,7 @@ const answerHash = (answer: string) => {
   }
   return createHash("sha256").update(normalized).digest("hex");
 };
-const normalizeLearningText = (text: string) => text.normalize("NFC").replace(/\r\n?/gu, "\n");
+const normalizeLearningText = (text: string) => text.normalize("NFC").replace(/\r\n?|[\u2028\u2029]/gu, "\n");
 const withoutQuestionLabel = (text: string) => text.replace(/^(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：][^\S\r\n\u2028\u2029]*/iu, "").trim();
 const withoutAnswerLabel = (text: string) => text.replace(/^(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：][^\S\r\n\u2028\u2029]*|^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，][^\S\r\n\u2028\u2029]*/iu, "").trim();
 const hasQuestionLabel = (text: string) => /^(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
@@ -76,6 +76,23 @@ function longInline(text: string): { question: string; answer: string } | undefi
   const answer = rest.slice(second + 1);
   const nextPair = nextQuestionBoundary().exec(answer);
   return { question, answer: nextPair ? answer.slice(0, nextPair.index) : answer };
+}
+export function hasInlineTwinAnswer(text: string): boolean {
+  const lines = normalizeLearningText(text).split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    const endsWithQuestion = /[?？]\s*$/u.test(line);
+    const marker = /(?:^|[^\S\n]|(?<=[?？]))(?:(Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]|(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]|(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，])/giu;
+    let cursor = -1, last = "";
+    for (const match of line.matchAll(marker)) {
+      if (match[1]) { cursor = match.index + match[0].length; last = ""; }
+      else if (cursor >= 0) {
+        for (; cursor < match.index; cursor++) if (!/\s/u.test(line[cursor]!)) last = line[cursor]!;
+        if (last && (last === "?" || last === "？" || !endsWithQuestion)) return true;
+      }
+    }
+  }
+  return false;
 }
 export function twinEvidenceHash(text: string): string { const normalized = normalizeLearningText(text); return answerHash(longInline(normalized)?.answer ?? withoutAnswerLabel(normalized.trim())); }
 
@@ -217,6 +234,7 @@ export function twinLearningView(
   const explicitlyAnswered = new Set(ordered.flatMap(row => row.replyToId && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text)) ? [row.thread + ":" + row.replyToId] : []));
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
+    if (hasInlineTwinAnswer(row.text)) return true;
     if (hasWrappedTwinQuestion(row.text)) return true;
     if (hasUnlabeledTwinPair(row.text)) return true;
     if (hasTwinAnswerMarker(longInline(row.text)?.answer ?? "", true)) return true;

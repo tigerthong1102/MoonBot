@@ -175,3 +175,18 @@ adapter must independently verify the current session, key and project,
 cross-payer history, request fingerprint, offer consent, actual model and
 service tier, checked aggregate limits and the single dispatch transition.
 Keep uncertain charges pending until authoritative evidence is available.
+
+#### Trực vận hành khi còn dự phòng BYOK sau sự cố
+
+Chỉ người vận hành được ủy quyền đọc bản sao nhất quán của đúng gateway. Dùng SQLite Backup API, bảo vệ bản sao như sổ gốc và giới hạn thời gian lưu. Từ thư mục này, chạy SQLite 3.42 trở lên trên snapshot đã nâng cấp schema.
+
+```sh
+sqlite3 -init /dev/null -readonly -bail "$SNAPSHOT" < byok-holds.sql
+```
+
+Mỗi khoản chưa rõ xuất hiện đúng một lần theo dấu hiệu đầu tiên. Tổng là dự phòng nội bộ tính bằng micro-USD. Báo cáo không xác minh chủ sở hữu hay phí. Kiểm tra đồng hồ và thời điểm snapshot trước khi đọc hạn. Nếu truy vấn lỗi, dừng và kiểm tra phiên bản. Không diễn giải lỗi thành số dư bằng không.
+
+1. Với lượt đang chạy hoặc lease còn hạn, chờ gateway xử lý rồi lấy snapshot mới. Khi nghi tiến trình chết, xác minh trạng thái trên mọi gateway dùng chung sổ. Lease có hạn đã hết có thể trở lại luồng kiểm tra trong phiên gốc. Dấu kiểm tra không hạn có thể che một phản hồi bất lợi chưa kịp ghi. Giữ nguyên kể cả sau khi mọi tiến trình dừng.
+2. Với `check_original_session`, hướng dẫn chủ tài khoản đã xác thực kiểm tra trong trang chi phí của chính phiên gốc. Chỉ dùng nút đối soát nếu gateway còn cho phép. Báo cáo không kiểm tra khóa, issuer hoặc metadata. Đăng nhập lại cùng email không thay thế bằng chứng phiên. Sau thành công đọc lại biên nhận và hạn mức, đối chiếu snapshot mới.
+3. Với dấu stream, cờ upstream, trùng generation ở bất kỳ sổ nào, mất nguồn gốc, nhà cung cấp khác, phiên không còn hiệu lực hoặc xác minh thất bại, giữ nguyên dự phòng và chuyển người phụ trách đối soát. Không sửa SQL, xóa marker, mượn khóa, gửi lại prompt hoặc dùng lệnh ví managed. Tuổi khoản giữ, lỗi mạng, ảnh Activity và việc thiếu dòng hóa đơn đều không chứng minh chưa phát sinh phí.
+4. Ghi hồ sơ hạn chế truy cập gồm mã vụ việc, thời điểm UTC, phạm vi gateway, nhóm dấu hiệu, dự phòng và kết quả kiểm tra. Không đưa snapshot, khóa, cookie, nội dung chat hoặc định danh giao dịch vào log hay ticket chung. Khi cần ngoại lệ, phải đối chiếu trong môi trường được phép chủ tài khoản, nguồn thanh toán, khóa và phiên cấp lượt, generation duy nhất, model, kết thúc, phí chính xác và mọi hóa đơn upstream với bằng chứng độc lập từ nhà cung cấp. Chưa có đường ghi ngoại lệ được duyệt. Giữ khoản chờ đến khi có quy trình xác minh, ghi nguyên tử một lần và kiểm toán riêng. Nếu hạn mức bị chặn, thông báo rõ cho chủ tài khoản và tạm ngừng mở rộng nhóm bị ảnh hưởng.

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -459,4 +460,57 @@ it.each(["stream","lookup"])("does not assume a crashed %s finished without cont
     expect(read().cost).toBeNull();
   });
   expect(calls).toBe(0);
+});
+
+it("triages snapshot holds without exposing identity, settling or contacting the provider", () => {
+  const db = f.ledger.db;
+  const report = db.prepare(readFileSync(new URL("../../apps/ai-pilot/byok-holds.sql",import.meta.url),"utf8"));
+  const original = row();
+  const expectGroup = first_observation => {
+    const before = row();
+    db.exec("PRAGMA query_only=ON");
+    try {
+      expect(report.all()).toEqual([{first_observation,holds:1,reserved_micro_usd:original.reserved}]);
+    } finally {
+      db.exec("PRAGMA query_only=OFF");
+    }
+    expect(row()).toEqual(before);
+  };
+  expectGroup("check_original_session");
+  db.exec("UPDATE mobile_turns SET state='stopping'");
+  expectGroup("turn_in_progress");
+  db.exec("UPDATE mobile_turns SET state='interrupted'");
+  db.exec("UPDATE mobile_byok_usage SET reviewToken='fixture',reviewUntil=NULL");
+  expectGroup("review_without_deadline");
+  db.prepare("UPDATE mobile_byok_usage SET reviewUntil=?").run(Date.now()+60000);
+  expectGroup("review_lease");
+  db.exec("UPDATE mobile_byok_usage SET reviewUntil=1");
+  expectGroup("check_original_session");
+  db.exec("UPDATE mobile_byok_usage SET sessionProof=NULL");
+  expectGroup("missing_session_proof");
+  db.exec("UPDATE mobile_byok_usage SET generation=NULL");
+  expectGroup("missing_or_invalid_generation");
+  db.exec("UPDATE mobile_byok_usage SET streamEvidence='conflict'");
+  expectGroup("stream_marker");
+  db.exec("UPDATE mobile_byok_usage SET upstreamByok=1");
+  expectGroup("upstream_flag");
+  db.exec("UPDATE mobile_byok_usage SET cost=0");
+  expect(report.all()).toEqual([]);
+  expect(calls).toBe(0);
+});
+
+it("counts each hold once across owners and both generation indexes", () => {
+  const db = f.ledger.db;
+  const report = db.prepare(readFileSync(new URL("../../apps/ai-pilot/byok-holds.sql",import.meta.url),"utf8"));
+  const {reserved} = row();
+  db.exec(`INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,generation)
+    SELECT 'other',id,created,model,keyHash,17,generation FROM mobile_byok_usage`);
+  expect(report.all()).toEqual([{first_observation:"generation_collision",holds:2,reserved_micro_usd:reserved+17}]);
+  db.exec("UPDATE mobile_byok_usage SET generation='different',cost=0 WHERE owner='other'");
+  f.grant(account);
+  const managed = randomUUID();
+  f.ledger.reserve(account,managed,"fixture",100);
+  f.ledger.settle(account,managed,"managed-first",100);
+  db.prepare("UPDATE mobile_byok_usage SET generation='managed-first' WHERE owner=?").run(account);
+  expect(report.all()).toEqual([{first_observation:"generation_collision",holds:1,reserved_micro_usd:reserved}]);
 });

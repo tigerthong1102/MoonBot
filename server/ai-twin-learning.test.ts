@@ -95,6 +95,35 @@ it("pauses a correction without spacing after punctuation", () => {
   expect(twinLearningView([], [], [question, answer]).incompleteSources).toContain("private");
 });
 
+it.each(["Friday—Correction: Monday. OK?", "Friday. Actually, Monday. OK?"])("pauses a correction with a follow-up question: %s", text => {
+  const question = sample("question", "When is payment due?", 1);
+  const old = { ...sample("old", "Friday afternoon.", 2), replyToId: "question" };
+  const answer = { ...sample("answer", text, 3), replyToId: "question" };
+  const view = twinLearningView([], [], [question, old, answer]);
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
+});
+
+it("pauses a corrected statement beginning with a question word", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const answer = { ...sample("answer", "Friday. Actually, when the invoice arrives. OK?", 2), replyToId: "question" };
+  expect(twinLearningView([], [], [question, answer]).incompleteSources).toContain("private");
+});
+
+it.each(["can", "should"])("keeps a genuine follow-up question beginning with %s", word => {
+  const question = sample("question", "When is payment due?", 1);
+  const followup = { ...sample("followup", `Thanks. Actually, ${word} we pay by card?`, 2), replyToId: "question" };
+  const answer = { ...sample("answer", "Yes, cards are accepted.", 3), replyToId: "followup" };
+  expect(twinLearningView([], [], [question, followup, answer]).incompleteSources).toBeUndefined();
+});
+
+it("keeps a follow-up question containing an abbreviation", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const followup = { ...sample("followup", "Thanks. Actually, can we pay in U.S. dollars?", 2), replyToId: "question" };
+  const answer = { ...sample("answer", "Yes, dollars are accepted.", 3), replyToId: "followup" };
+  expect(twinLearningView([], [], [question, followup, answer]).incompleteSources).toBeUndefined();
+});
+
 it("does not treat a hyphenated term as another answer label", () => {
   const view = twinLearningView([], [], [sample("adapter", "Q: Which adapter?\nA: USB-A: use the black cable.", 1)]);
   expect(view.incompleteSources).toBeUndefined();

@@ -123,8 +123,14 @@ export function hasInlineTwinAnswer(text: string, directReply = false): boolean 
   return false;
 }
 export function hasExplicitTwinCorrection(text: string): boolean {
-  const match = /(?:^|[^\S\n]|(?<=[;；.!。！]))(?:(?:Correction|Đính chính|Sửa lại)[^\S\n]*[:：,，]|Actually[^\S\n]*[:：])/iu.exec(text);
-  return Boolean(match && text.slice(0, match.index).trim());
+  const match = /(?:^|[^\S\n]|(?<=[;；.!。！—–]))(?:(?:Correction|Đính chính|Sửa lại)[^\S\n]*[:：,，]|Actually[^\S\n]*[:：,，])/iu.exec(text);
+  if (!match) return false;
+  const prefix = text.slice(0, match.index).trim();
+  if (!prefix) return false;
+  const remainder = text.slice(match.index + match[0].length).trimStart();
+  const sentences = remainder.replace(/\b(?:[A-Za-z]\.){2,}/gu, "");
+  const followup = isTwinAcknowledgment(prefix) && /[?？]\s*$/u.test(remainder) && !/[.!。！][^\S\n]+\S/u.test(sentences);
+  return !/^actually[^\S\n]*[,，]/iu.test(match[0].trimStart()) || !followup;
 }
 export function twinEvidenceHash(text: string): string { const normalized = normalizeLearningText(text); return answerHash(longInline(normalized)?.answer ?? withoutAnswerLabel(normalized.trim())); }
 

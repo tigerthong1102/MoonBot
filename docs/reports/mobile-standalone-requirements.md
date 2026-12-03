@@ -24,6 +24,12 @@ Các phần bổ sung trên nhánh thử gồm khôi phục đăng nhập Androi
 
 Reviewer độc lập đã kiểm tra lại việc thu hồi phiên bên trong giao dịch tiếp nhận và tính idempotent khi một lượt cần Desktop có model được chọn. Sau khi giao dịch tiếp nhận đã kết thúc, việc quyết toán của lượt đã gửi phải tiếp tục. Yêu cầu đã rời gateway tới broker không thể thu hồi tức thời bằng giao dịch SQLite; broker xác thực riêng khi nhận. Việc nhấn Hủy trong lúc chọn máy, thu hồi quyền và xóa/tạo lại hội thoại đã có fixture điều khiển thứ tự. Đây là bằng chứng nội bộ, chưa thay thế CI cuối, thiết bị thật hoặc nhà cung cấp thật.
 
+### Đo lại tốc độ và chi phí bằng fixture
+
+Trên `f7a10853c`, benchmark SQLite với 3 triệu lượt đã quyết toán trong RAM chạy năm lần cùng tiến trình: truy vấn cũ 182,531–184,355 ms; truy vấn dùng tổng ngày 0,063–0,172 ms; kết quả ngày/tháng giống nhau. Fixture HTTP stream với provider giả chạy 32 tài khoản đồng thời × 4 lượt: 128/128 hoàn tất, 128 lượt `settled`, P50/P95/P99 chunk HTTP đầu 91/116/117 ms. Không so P95 với lần lịch sử như một kết luận trước/sau vì tải nền và điều kiện máy chưa được kiểm soát. [Script SQLite](../../scripts/testing/mobile-budget-benchmark.mjs) · [Fixture HTTP](../../scripts/testing/mobile-chat-load.mjs)
+
+Mô phỏng giá trong script, với 30 lượt/người/tháng, 1.000 token vào, 250 token ra và 80% dùng ví managed, tính 19,20 USD/1.000 MAU/tháng chỉ cho inference managed. Đây không phải hóa đơn thật và chưa gồm hạ tầng, đối soát, thuế hoặc store fee. Chưa đo thời gian mở app, bấm gửi tới chữ đầu trên điện thoại qua WAN, pin hay chi phí provider thật. [Script mô phỏng](../../scripts/testing/mobile-cost-simulation.mjs)
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |

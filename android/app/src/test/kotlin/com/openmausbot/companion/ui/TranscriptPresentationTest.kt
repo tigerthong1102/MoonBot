@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.lifecycleScope
 import com.openmausbot.companion.core.BotTask
@@ -172,6 +173,7 @@ class TranscriptPresentationTest {
     }
 
     @Test
+    @Config(qualifiers = "w640dp-h360dp-mdpi")
     fun stopInTheChatActionSheetSendsTheObservedTurnToTheGateway() {
         val interrupted = AtomicReference<String>()
         server.dispatcher = object : Dispatcher() {
@@ -182,7 +184,7 @@ class TranscriptPresentationTest {
         }
         mount(ActivityDetail.FULL, mobileTurn = "turn-on-screen")
         compose.onNodeWithContentDescription("More").performClick()
-        compose.onNodeWithText("Interrupt").performClick()
+        compose.onNodeWithText("Interrupt").performScrollTo().performClick()
         compose.waitUntil(5_000) { interrupted.get() != null }
         assertEquals(mapOf("threadId" to "thread-bot-1","turnId" to "turn-on-screen"),
             CompanionJson.decodeFromString<Map<String,String>>(interrupted.get()))

@@ -137,7 +137,11 @@ it("stops only the observed native turn and retains the supplier hold for reconc
   const stop = {threadId:bot.threadId,turnId:send.sendId};
   const interrupt = (token, body) => request(token,base + "/interrupt",body);
   expect((await interrupt(bob,stop)).status).toBe(404);
-  expect((await interrupt(alice,{threadId:bot.threadId})).status).toBe(409);
+  const changed = await fetch(fixture.url + base + "/interrupt", { method:"POST",
+    headers:{ authorization:"Bearer " + alice, "content-type":"application/json", "accept-language":"vi" },
+    body:JSON.stringify({threadId:bot.threadId}) });
+  expect(changed.status).toBe(409);
+  expect(await changed.json()).toEqual({ error:"Lượt trò chuyện đã thay đổi. Hãy làm mới và thử lại." });
   expect((await interrupt(alice,{...stop,threadId:alternate.threadId})).status).toBe(409);
   expect((await interrupt(alice,{...stop,turnId:randomUUID()})).status).toBe(409);
   expect((await interrupt(alice,stop)).status).toBe(200);
@@ -150,10 +154,15 @@ it("stops only the observed native turn and retains the supplier hold for reconc
   expect((await request(alice,base + "/messages",send)).status).toBe(200);
   expect(fixture.generations).toHaveLength(1);
   const next = {...send,sendId:randomUUID(),text:"Next"};
-  fixture.behavior.delay = 350;
+  let releaseSecond;
+  fixture.behavior.chatGate = new Promise(resolve => { releaseSecond = resolve; });
   const second = request(alice,base + "/messages",next);
   await expect.poll(() => fixture.generations.length).toBe(2);
-  expect((await interrupt(alice,stop)).status).toBe(200);
+  try {
+    expect((await interrupt(alice,stop)).status).toBe(200);
+  } finally {
+    releaseSecond();
+  }
   expect((await second).status).toBe(200);
   expect((await interrupt(alice,{...stop,turnId:next.sendId})).status).toBe(200);
   expect((await bots())[0].messages.at(-1).text).toBe("Xin chào");
@@ -161,7 +170,8 @@ it("stops only the observed native turn and retains the supplier hold for reconc
 
 it("keeps a stopped native turn interrupted if a supplier finishes and charges it anyway", async () => {
   fixture.behavior.ignoreProviderAbort = true;
-  fixture.behavior.delay = 300;
+  let releaseChat;
+  fixture.behavior.chatGate = new Promise(resolve => { releaseChat = resolve; });
   const alice = await signIn("alice");
   fixture.grant("alice");
   const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
@@ -169,7 +179,11 @@ it("keeps a stopped native turn interrupted if a supplier finishes and charges i
   const body = {threadId:bot.threadId,sendId:randomUUID(),text:"Hello"};
   const sending = request(alice,base + "/messages",body);
   await expect.poll(() => fixture.generations.length).toBe(1);
-  expect((await request(alice,base + "/interrupt",{threadId:bot.threadId,turnId:body.sendId})).status).toBe(200);
+  try {
+    expect((await request(alice,base + "/interrupt",{threadId:bot.threadId,turnId:body.sendId})).status).toBe(200);
+  } finally {
+    releaseChat();
+  }
   expect((await sending).status).toBe(200);
   expect(fixture.ledger.db.prepare("SELECT state,answer FROM mobile_turns WHERE owner=? AND id=?")
     .get("alice",body.sendId)).toEqual({state:"stopped",answer:""});

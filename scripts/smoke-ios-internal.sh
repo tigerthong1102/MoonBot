@@ -23,8 +23,11 @@ cleanup() {
   if [[ "$outcome" != 0 ]]; then
     python3 scripts/mobile-command.py 30 xcrun simctl spawn "$simulator_id" log show --last 10m --style compact --predicate 'process == "StartupBot" OR process == "SpringBoard" OR process == "runningboardd" OR process == "amfid" OR process == "launchd_sim"' > mobile-artifacts/ios/simulator-system.log 2>&1 || true
     python3 scripts/mobile-command.py 30 xcrun simctl io "$simulator_id" screenshot mobile-artifacts/ios/failed-launch.png || true
-    mkdir -p mobile-artifacts/ios/crashes
-    find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -name 'StartupBot*' -exec cp {} mobile-artifacts/ios/crashes/ \; 2>/dev/null || true
+    reports="$HOME/Library/Developer/CoreSimulator/Devices/$simulator_id/data/Library/Logs/CrashReporter"
+    if [[ -d "$reports" ]]; then
+      mkdir -p mobile-artifacts/ios/crashes
+      find "$reports" -type f -name 'StartupBot*' -exec cp {} mobile-artifacts/ios/crashes/ \;
+    fi
   fi
   python3 scripts/mobile-command.py 30 xcrun simctl shutdown "$simulator_id" || true
   python3 scripts/mobile-command.py 30 xcrun simctl delete "$simulator_id" || true

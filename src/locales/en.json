@@ -1,4 +1,5 @@
 {
+  "mobileChat.aiPriorConfirmed": "An earlier request already saved this schedule",
   "mobileChat.aiRemaining": "Runs remaining",
   "mobileChat.aiState_planned": "Scheduled",
   "mobileChat.aiState_reserved": "Funds reserved",

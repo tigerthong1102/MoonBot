@@ -27,7 +27,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
   db.exec(`CREATE TABLE IF NOT EXISTS ai_schedules(
     owner TEXT NOT NULL,id TEXT NOT NULL,prompt TEXT NOT NULL,time TEXT NOT NULL,timeZone TEXT NOT NULL,
     model TEXT NOT NULL,cap INTEGER NOT NULL,remaining INTEGER NOT NULL,nextAt INTEGER NOT NULL,
-    consent TEXT NOT NULL,expires INTEGER NOT NULL,version INTEGER NOT NULL,active INTEGER NOT NULL,PRIMARY KEY(owner,id));
+    intent TEXT NOT NULL,consent TEXT NOT NULL,expires INTEGER NOT NULL,version INTEGER NOT NULL,active INTEGER NOT NULL,PRIMARY KEY(owner,id));
     CREATE INDEX IF NOT EXISTS ai_schedule_due ON ai_schedules(active,nextAt);
     CREATE TABLE IF NOT EXISTS ai_schedule_runs(
     owner TEXT NOT NULL,id TEXT NOT NULL,routine TEXT NOT NULL,version INTEGER NOT NULL,due INTEGER NOT NULL,
@@ -49,6 +49,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
     }
     if (!uuid.test(body.id)) throw new Fault(400,"invalid_routine");
     const prior=schedule.get(owner,body.id);
+    if (op==="receipt") return {schedule:prior ? {id:prior.id,model:prior.model,cap:prior.cap,remaining:prior.remaining,active:prior.active} : null};
     if (op==="revoke") {
       if (!prior || (prior.version!==body.version && !(prior.active===0 && prior.version===body.version+1))) throw changed();
       if (!prior.active) return listing(owner);
@@ -58,19 +59,20 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
     const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner);
     if (op!=="enable" || body.consent!=="schedule-managed-ai" || body.model!==model ||
       body.perRunMicros!==perRunMicros || body.totalMicros!==totalMicros) throw changed();
-    const fingerprint=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs,model,perRunMicros]));
+    const intent=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs]));
+    const fingerprint=digest(JSON.stringify([intent,model,perRunMicros]));
     if (prior) {
       if (!prior.active || prior.consent!==fingerprint) throw changed();
       return listing(owner);
     }
-    if (db.prepare("SELECT 1 FROM ai_schedules WHERE owner=? AND consent=? AND active=1 AND expires>? AND remaining>0").get(owner,fingerprint,Date.now()))
+    if (db.prepare("SELECT 1 FROM ai_schedules WHERE owner=? AND intent=? AND active=1 AND expires>? AND remaining>0").get(owner,intent,Date.now()))
       throw changed();
     if (db.prepare("SELECT count(*) n FROM ai_schedules WHERE owner=? AND expires>?").get(owner,Date.now()).n>=32)
       throw new Fault(409,"routine_limit");
     if (db.prepare("SELECT count(*) n FROM ai_schedules WHERE owner=? AND active=1 AND expires>? AND remaining>0").get(owner,Date.now()).n>=4)
       throw new Fault(409,"routine_limit");
-    db.prepare("INSERT INTO ai_schedules VALUES (?,?,?,?,?,?,?,?,?,?,?,1,1)").run(owner,body.id,body.prompt,body.time,body.timeZone,
-      model,perRunMicros,body.runs,nextAt,fingerprint,Date.now()+31*day);
+    db.prepare("INSERT INTO ai_schedules VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,1)").run(owner,body.id,body.prompt,body.time,body.timeZone,
+      model,perRunMicros,body.runs,nextAt,intent,fingerprint,Date.now()+31*day);
     return listing(owner);
   }
   function today(owner,since,until) {

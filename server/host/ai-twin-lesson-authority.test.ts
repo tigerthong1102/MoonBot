@@ -272,6 +272,17 @@ it("rejects conflicting reviews without loading the unbounded transcript", async
   } finally { path.mockRestore(); }
 });
 
+it("rejects an edited review question even beyond the displayed conflict limit", async () => {
+  const f = await fixture();
+  for (let i = 0; i < 13; i++) {
+    f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `Q: Topic ${i}?\nA: First answer.` });
+    f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `Q: Topic ${i}?\nA: Other answer.` });
+  }
+  const result = await f.call("/lessons", { ...f.approved, question: "Topic 0?" });
+  expect(result.status).toBe(409);
+  expect(result.data).toMatchObject({ error: "twin_source_review_needed" });
+});
+
 it("only reads bounded evidence and style when no suggestion can be offered", async () => {
   const f = await fixture();
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Every Monday morning.", replyToId: f.q.id });

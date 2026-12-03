@@ -383,6 +383,17 @@ it("detects conflicts between labeled inline and linked answers", () => {
   expect(withoutMark.examples).toEqual([]);
 });
 
+it("checks an edited lesson question against conflicts beyond the display limit", () => {
+  const source = sample("source", "A standalone owner statement.", 0);
+  const conflicts = Array.from({ length: 13 }, (_, i) => [
+    sample(`old-${i}`, `Q: Topic ${i}?\nA: First answer.`, 10 + i * 2),
+    sample(`new-${i}`, `Q: Topic ${i}?\nA: Other answer.`, 11 + i * 2),
+  ]).flat();
+  const rows = [source, ...conflicts];
+  expect(twinLearningView([], [], rows).conflictingQuestions).not.toContain("Topic 0?");
+  expect(twinLearningView([], [], rows, { thread: "private", message: "source", question: "Topic 0?" }).examples).toEqual([]);
+});
+
 it("does not offer a linked heading containing a conflicting FAQ", () => {
   const parent = sample("parent", "Please explain the approval policy?", 1, "one");
   const reply = { ...sample("reply", "FAQ\nQ: Who approves?\nA: Finance.", 2, "one"), replyToId: "parent" };

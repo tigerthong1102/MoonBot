@@ -144,7 +144,7 @@ export function createAiTwinHost(deps: {
     });
   });
 
-  function learning(auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string }) {
+  function learning(auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string; question?: string }) {
     const visible = deps.visible(auth);
     const conversations = deps.mayLearn() ? store.bots.flatMap((bot) => store.tasks(bot.id)
       .filter((task) => eligible(visible, bot, task))

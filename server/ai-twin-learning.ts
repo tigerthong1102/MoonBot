@@ -165,7 +165,7 @@ export function recentTwinStyle(rows: TwinLearningRow[]): AiTwinLearnedStyle | u
 export function twinLearningView(
   conversations: AiTwinLearningView["conversations"], rooms: AiTwinLearningView["rooms"],
   rows: TwinLearningRow[],
-  target?: { thread: string; message: string },
+  target?: { thread: string; message: string; question?: string },
 ): AiTwinLearningView {
   rows = rows.map(row => ({ ...row, sourceEligible: row.text.length >= 12, text: normalizeLearningText(row.text) }));
   const supplemental: TwinLearningRow[] = [];
@@ -308,5 +308,6 @@ export function twinLearningView(
   }
   const conflictingQuestions = [...candidates.values()].filter(entry => entry.conflict).flatMap(entry => entry.safeQuestion ? [entry.safeQuestion] : []).slice(0, 12);
   for (const entry of candidates.values()) if (entry.conflict && !entry.safeQuestion) for (const source of entry.sources) if (!incompleteSources.includes(source)) incompleteSources.push(source);
-  return { conversations, rooms, style: twinLearnedStyle(recent), examples: incompleteSources.length ? [] : examples, ...(conflictingQuestions.length ? { conflictingQuestions } : {}), ...(incompleteSources.length ? { incompleteSources } : {}) };
+  const submittedConflict = target?.question && candidates.get(twinLessonKey(target.question))?.conflict;
+  return { conversations, rooms, style: twinLearnedStyle(recent), examples: incompleteSources.length || submittedConflict ? [] : examples, ...(conflictingQuestions.length ? { conflictingQuestions } : {}), ...(incompleteSources.length ? { incompleteSources } : {}) };
 }

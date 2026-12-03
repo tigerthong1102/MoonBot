@@ -64,7 +64,7 @@ export function createAiTwinRoutes(deps: {
   phone: (auth: RequestAuth) => boolean;
   canEnablePhone: boolean;
   desktop?: boolean;
-  learning: (auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string }) => AiTwinLearningView;
+  learning: (auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string; question?: string }) => AiTwinLearningView;
   learnedStyle: (auth: RequestAuth, sources: readonly string[]) => AiTwinLearningView["style"];
   blocked: () => boolean;
 }): RouteHandler {
@@ -144,7 +144,7 @@ export function createAiTwinRoutes(deps: {
           if (!current.twin || current.twin.id !== next.data.id || current.twin.revision !== next.data.revision || current.twin.paused || !current.sourceIds.includes(thread)) {
             throw new TwinConflict();
           }
-          const learning = deps.learning(auth, current.sourceIds, { thread, message });
+          const learning = deps.learning(auth, current.sourceIds, { thread, message, question: next.data.question });
           if (!learning.examples.some((example) => example.thread === thread && example.message === message)) {
             if (learning.incompleteSources?.length) return json(res, 409, { error: "twin_source_incomplete" });
             source = deps.source(auth, thread, message);

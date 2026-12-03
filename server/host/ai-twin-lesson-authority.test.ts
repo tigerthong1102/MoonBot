@@ -76,6 +76,18 @@ it("expands broad learning only to verified owner lines and withdraws it when pr
   expect((await f.call("/learning/all-personal", { ...f.version(), enabled: false }, "PATCH")).status).toBe(200);
 });
 
+it("refuses a broad-scope suggestion if its conversation becomes external before approval", async () => {
+  const f = await fixture(true);
+  expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH")).status).toBe(200);
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
+  const example = (await f.call("/learning")).data.examples.find(entry => entry.message === f.a.id)!;
+  expect(example).toBeDefined();
+  f.store.patchTask(f.bot.id, f.thread, { outside: true });
+  const result = await f.call("/lessons", { ...f.approved, ...f.version(), example: { thread: f.thread, message: f.a.id, digest: example.digest } });
+  expect(result.status).toBe(409);
+  expect(f.disk.get().lessons).toEqual([]);
+});
+
 it("binds both reviewed messages independently of edited lesson text and later acquisition choices", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", { ...f.approved, example: { thread: f.thread, message: f.a.id } })).status).toBe(409);

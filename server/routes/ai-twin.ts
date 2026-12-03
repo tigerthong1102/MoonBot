@@ -145,8 +145,10 @@ export function createAiTwinRoutes(deps: {
           const { thread, message } = next.data.example;
           source = deps.source(auth, thread, message);
           const current = store.get();
-          if (!current.twin || current.twin.paused || (!current.controls?.sourceIds.includes(thread) && !(current.controls?.allPersonal && deps.verifiedAutomaticLearning())) || !source || source.digest !== next.data.example.digest ||
-              !deps.learning(auth, [thread]).examples.some((example) => example.message === message)) {
+          const selected = current.controls?.sourceIds.includes(thread) === true;
+          const broad = !selected && current.controls?.allPersonal === true && deps.verifiedAutomaticLearning();
+          if (!current.twin || current.twin.paused || (!selected && !broad) || !source || source.digest !== next.data.example.digest ||
+              !deps.learning(auth, selected ? [thread] : [], broad).examples.some((example) => example.thread === thread && example.message === message)) {
             throw new TwinConflict();
           }
         }

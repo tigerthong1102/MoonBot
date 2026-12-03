@@ -82,8 +82,32 @@ private struct MobileEmailLogin: View {
                         saveHistory = false
                         sent = true
                     }
-                } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    if let failure = error as? MobileAuthError {
+                        self.error = AppLanguage.message(failure.reason.loginMessage)
+                    } else {
+                        self.error = error.localizedDescription
+                    }
+                }
             }
+        }
+    }
+}
+
+extension MobileAuthFailure {
+    var loginMessage: LocalizedStringResource {
+        switch self {
+        case .rateLimited:
+            LocalizedStringResource("Too many sign-in attempts. Wait before trying again.", table: "StartupBotMobile")
+        case .unavailable:
+            LocalizedStringResource("The sign-in service is unavailable. Try again later.", table: "StartupBotMobile")
+        case .unverifiedCode:
+            LocalizedStringResource("The code could not be verified. Check the code or request a new one.", table: "StartupBotMobile")
+        case .sendUnconfirmed:
+            LocalizedStringResource("We could not confirm that the code was sent. Check your email, or request another code.", table: "StartupBotMobile")
+        case .signInFailed:
+            LocalizedStringResource("Sign-in failed. Check the code and try again.", table: "StartupBotMobile")
         }
     }
 }

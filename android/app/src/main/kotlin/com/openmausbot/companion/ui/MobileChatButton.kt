@@ -22,11 +22,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.MobileAuthError
+import com.openmausbot.companion.core.MobileAuthFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -73,7 +76,7 @@ internal fun MobileEmailLogin(
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
     val invalidEmailMessage = stringResource(R.string.mobile_invalid_email)
-    val codeUncertainMessage = stringResource(R.string.mobile_code_uncertain)
+    val context = LocalContext.current
     var email by rememberSaveable { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var handoffAvailable by rememberSaveable { mutableStateOf(false) }
@@ -137,7 +140,10 @@ internal fun MobileEmailLogin(
                             handoffAvailable = requestCode(email.trim())
                         }
                     } catch (e: CancellationException) { throw e }
-                    catch (e: Exception) { error = if (verifying) e.localizedMessage else codeUncertainMessage }
+                    catch (e: MobileAuthError) { error = context.getString(e.reason.loginMessage()) }
+                    catch (e: Exception) {
+                        error = if (verifying) e.localizedMessage else context.getString(R.string.mobile_code_uncertain)
+                    }
                     finally { busy = false }
                 }
             }) { Text(stringResource(if (sent) R.string.mobile_sign_in else R.string.mobile_send_code)) }
@@ -147,3 +153,11 @@ internal fun MobileEmailLogin(
 }
 
 private val EMAIL_PATTERN = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+
+private fun MobileAuthFailure.loginMessage(): Int = when (this) {
+    MobileAuthFailure.RATE_LIMITED -> R.string.mobile_auth_rate_limited
+    MobileAuthFailure.UNAVAILABLE -> R.string.mobile_auth_unavailable
+    MobileAuthFailure.UNVERIFIED_CODE -> R.string.mobile_auth_unverified_code
+    MobileAuthFailure.SEND_UNCONFIRMED -> R.string.mobile_code_uncertain
+    MobileAuthFailure.SIGN_IN_FAILED -> R.string.mobile_auth_failed
+}

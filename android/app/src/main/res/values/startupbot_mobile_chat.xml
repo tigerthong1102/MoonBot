@@ -12,4 +12,8 @@
     <string name="mobile_sign_in_again">Sign in again to continue chatting</string>
     <string name="mobile_save_history">Save chats to my account</string>
     <string name="mobile_allow_drafts">Send desktop tasks to my receiving computer</string>
+    <string name="mobile_auth_rate_limited">Too many sign-in attempts. Wait before trying again.</string>
+    <string name="mobile_auth_unavailable">The sign-in service is unavailable. Try again later.</string>
+    <string name="mobile_auth_unverified_code">The code could not be verified. Check the code or request a new one.</string>
+    <string name="mobile_auth_failed">Sign-in failed. Check the code and try again.</string>
 </resources>

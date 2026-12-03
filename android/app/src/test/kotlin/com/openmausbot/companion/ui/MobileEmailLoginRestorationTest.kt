@@ -10,6 +10,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.MobileAuthError
+import com.openmausbot.companion.core.MobileAuthFailure
 import kotlinx.coroutines.CompletableDeferred
 import java.io.IOException
 import org.junit.After
@@ -112,6 +114,27 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Send email code").performClick()
         compose.onNodeWithText("Email code").assertExists()
         assertEquals(1, requests)
+    }
+
+    @Test
+    @Config(qualifiers = "vi-rVN-w411dp-h891dp-mdpi")
+    fun rateLimitUsesTheLanguageOfTheLoginForm() {
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    Box(Modifier.fillMaxSize()) {
+                        MobileChatEntry(connection, requestCode = {
+                            throw MobileAuthError(429, MobileAuthFailure.RATE_LIMITED)
+                        }, dialog = inlineDialog)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Chat không cần máy tính").performClick()
+        compose.onNodeWithText("Email").performTextInput("user@example.invalid")
+        compose.onNodeWithText("Gửi mã qua email").performClick()
+        compose.onNodeWithText("Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi rồi thử lại.").assertExists()
     }
 
     @Test fun uncertainRequestRequiresAnExplicitRetry() {

@@ -429,8 +429,8 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     }
     const frame = (data) => {
       if (companion) return;
+      if (initialGeneration !== historyGeneration(owner)) return;
       if (res.destroyed) throw new Error("disconnected");
-      if (initialGeneration !== historyGeneration(owner)) throw new Fault(409,"history_changed");
       if (!res.headersSent) res.writeHead(200, { "content-type": "application/x-ndjson", "x-accel-buffering": "no" });
       res.write(JSON.stringify(data) + "\n");
     };

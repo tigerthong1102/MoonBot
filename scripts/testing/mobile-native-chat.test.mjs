@@ -657,9 +657,10 @@ it("keeps a retired worker's buffered and late supplier text out of fresh native
     streams[1].delta("late web");
     const next = feed.next();
     expect(await Promise.race([next,new Promise(resolve => setTimeout(()=>resolve("silent"),1100))])).toBe("silent");
-    streams[0].finish();
+    streams.forEach(stream => stream.finish());
     expect((await native).status).toBe(409);
     expect(await web.text()).not.toContain("late web");
+    expect(peer.db.prepare("SELECT state,cost FROM requests WHERE owner='alice'").all()).toEqual([{state:"settled",cost:100},{state:"settled",cost:100}]);
     expect((await next)?.kind).not.toBe("runtime");
   } finally {
     await feed?.close();

@@ -106,3 +106,22 @@ it("retries confirmed personal credit rejections with the same ID and retains re
   const limited = await send();
   expect((await limited.json()).error.code).toBe("account_rate_limit");
 });
+
+it("settles personal usage when history is erased before the supplier finishes", async () => {
+  f.settings.openRouterOAuth = true;
+  await complete(await begin());
+  f.behavior.delay = 15000;
+  let supplier;
+  f.behavior.onProviderStream = stream => { supplier = stream; };
+  const response = await send();
+  expect(response.status).toBe(200);
+  f.ledger.db.exec("UPDATE mobile_history_writers SET expires=0; UPDATE mobile_turns SET created=0");
+  expect((await post("/history/erase",{historyGeneration:0,confirm:"erase-standalone-history"})).status).toBe(200);
+  supplier.delta("after erasure");
+  supplier.finish();
+  const output = await response.text();
+  expect(output).not.toContain("after erasure");
+  expect(output).toContain("interrupted");
+  expect(f.ledger.db.prepare("SELECT cost,input,output FROM mobile_byok_usage").get()).toEqual({cost:100,input:20,output:3});
+  expect(f.ledger.db.prepare("SELECT * FROM mobile_turns").all()).toEqual([]);
+});

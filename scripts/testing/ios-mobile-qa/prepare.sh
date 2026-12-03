@@ -8,7 +8,24 @@ port=${1:-39487}
 [[ $port =~ ^[1-9][0-9]{3,4}$ ]] && ((port >= 1024 && port <= 65535)) || { echo 'Invalid port' >&2; exit 1; }
 qa=$(mktemp -d "${TMPDIR:-/tmp}/startupbot-ios-qa.XXXXXXXX")
 cd "$qa"
-trap 'rm -rf "$qa"' EXIT
+child=
+stopping=0
+cleanup() {
+  trap '' INT TERM
+  if [[ -n $child ]]; then
+    kill -TERM "$child" 2>/dev/null || true
+    wait "$child" 2>/dev/null || true
+  fi
+  rm -rf "$qa"
+}
+trap cleanup EXIT
+request_stop() {
+  stopping=1
+  if [[ -n $child ]]; then
+    kill -TERM "$child" 2>/dev/null || true
+  fi
+}
+trap request_stop INT TERM
 git -C "$repo" archive HEAD ios | tar -xf -
 openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 1 -subj /CN=StartupBot-QA-Root \
   -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' -addext 'keyUsage=critical,keyCertSign' \
@@ -39,4 +56,10 @@ PY
 echo "Temporary QA checkout: $qa/ios"
 echo "From that directory: xcodegen generate"
 echo "QA build settings: -configuration Debug -sdk iphonesimulator STARTUPBOT_MOBILE_ORIGIN=https://127.0.0.1:$port"
-node "$here/fixture.mjs" "$port"
+# Keep even partially initialized fixture databases inside the owned cleanup directory.
+((stopping == 0)) || exit 1
+TMPDIR="$qa" node "$here/fixture.mjs" "$port" &
+child=$!
+((stopping == 0)) || exit 1
+wait "$child"
+child=

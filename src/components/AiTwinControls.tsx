@@ -28,6 +28,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
+    setScopes(null);
     void api<AiTwinLearningView>(AI_TWIN_LEARNING_PATH, { signal: abort.signal, timeoutMs: 8_000 })
       .then((result) => { if (!abort.signal.aborted) setScopes(result); })
       .catch(() => { if (!abort.signal.aborted) setError(true); });

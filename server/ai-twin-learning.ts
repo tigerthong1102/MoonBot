@@ -54,7 +54,7 @@ export function twinLearningView(
   const examples: AiTwinLearningExample[] = [];
   const paired = new Set<string>();
   const suggestedText = new Set<string>();
-  const candidates = new Map<string, { candidate: AiTwinLearningExample; answer: string; conflict: boolean }>();
+  const candidates = new Map<string, { question: string; candidate?: AiTwinLearningExample; target?: AiTwinLearningExample; answer: string; conflict: boolean }>();
   for (const { thread, message, replyToId, text } of ordered) {
     const pair = /^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][ \t]*([^\r\n]+)\r?\n(?:A|Answer|Đáp|Trả lời)[ \t]*[:：][ \t]*([\s\S]+)$/iu.exec(text);
     const answered = replyToId && byMessage.get(thread + ":" + replyToId)?.text;
@@ -66,12 +66,17 @@ export function twinLearningView(
     if (!key) continue;
     const normalizedAnswer = answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim();
     const previous = candidates.get(key);
-    if (previous) previous.conflict ||= previous.answer !== normalizedAnswer;
-    else candidates.set(key, { candidate: { thread, message, question, text: answer }, answer: normalizedAnswer, conflict: false });
+    const candidate = answer.length <= AI_TWIN_LESSON_ANSWER_MAX ? { thread, message, question, text: answer } : undefined;
+    const isTarget = target && thread === target.thread && message === target.message;
+    if (previous) {
+      previous.conflict ||= previous.answer !== normalizedAnswer;
+      previous.candidate ??= candidate;
+      if (isTarget) previous.target = candidate;
+    } else candidates.set(key, { question, candidate, ...(isTarget ? { target: candidate } : {}), answer: normalizedAnswer, conflict: false });
   }
-  for (const { candidate, conflict } of candidates.values()) {
-    if (conflict || candidate.text.length > AI_TWIN_LESSON_ANSWER_MAX) continue;
-    if (target && (candidate.thread !== target.thread || candidate.message !== target.message)) continue;
+  for (const entry of candidates.values()) {
+    const candidate = target ? entry.target : entry.candidate;
+    if (entry.conflict || !candidate) continue;
     examples.push(candidate);
     if (examples.length === (target ? 1 : 12)) break;
   }
@@ -85,6 +90,6 @@ export function twinLearningView(
       examples.push({ thread, message, text });
     }
   }
-  const conflictingQuestions = [...candidates.values()].filter(entry => entry.conflict).slice(0, 12).map(entry => entry.candidate.question!);
+  const conflictingQuestions = [...candidates.values()].filter(entry => entry.conflict).slice(0, 12).map(entry => entry.question);
   return { conversations, rooms, style: twinLearnedStyle(recent), examples, ...(conflictingQuestions.length ? { conflictingQuestions } : {}) };
 }

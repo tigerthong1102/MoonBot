@@ -66,6 +66,16 @@ it("validates a reviewed source outside the display limit and normalizes line en
   expect(twinLearningView([], [], same).conflictingQuestions).toBeUndefined();
 });
 
+it("keeps an older reviewed source when a newer source agrees, including at the length limit", () => {
+  const answer = "x".repeat(374) + "\n" + "y".repeat(375);
+  const old = sample("old", `Q: Question?\nA: ${answer}`, 1, "one");
+  const newer = sample("new", `Q: Question?\nA: ${answer.replace("\n", "\r\n")}`, 2, "two");
+  const rows = [old, newer];
+  expect(twinLearningView([], [], rows).examples).toEqual([expect.objectContaining({ thread: "one", message: "old", text: answer })]);
+  expect(twinLearningView([], [], rows, { thread: "one", message: "old" }).examples).toHaveLength(1);
+  expect(twinLearningView([], [], rows).conflictingQuestions).toBeUndefined();
+});
+
 it("filters automated messages, provider text, attachments and recognized secrets before extraction", () => {
   const message = { id: "m", at: 0, role: "user", kind: "text", text: "Use this approved synthetic answer." } as const;
   expect(twinLearningText(message)).toBe(message.text);

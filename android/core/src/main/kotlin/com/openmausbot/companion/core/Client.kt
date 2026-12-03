@@ -779,13 +779,27 @@ class CompanionClient(
     @Serializable data class TodayReceipt(val id: String, val title: String, val scheduledFor: Long, val recordedAt: Long)
     @Serializable data class TodayActivity(val lines: List<TodayReply>, val moreLines: Int, val reminders: List<TodayReceipt>)
     @Serializable data class ReminderSchedule(val id: String, val title: String, val time: String, val timeZone: String, val nextAt: Long)
-    @Serializable data class ReminderList(val revision: Long, val reminders: List<ReminderSchedule>)
+    @Serializable data class ReminderList(val account: String? = null, val revision: Long, val reminders: List<ReminderSchedule>)
 
     suspend fun mobileToday(since: Long): TodayActivity = send(makeRequest("GET", "/api/today", query = listOf("since" to since.toString())))
     suspend fun mobileReminders(): ReminderList = send(makeRequest("GET", "/api/reminders"))
 
     @Serializable
     data class MobileHistoryScope(val account: String, val historyGeneration: Long)
+
+    suspend fun editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String): ReminderList {
+        val path = if (title == null) "/api/reminders/remove" else "/api/reminders/create"
+        return send(makeRequest("POST", path, body = buildJsonObject {
+            put("account", requireNotNull(scope.account))
+            put("revision", scope.revision)
+            put("id", id)
+            if (title != null) {
+                put("title", title)
+                put("time", time)
+                put("timeZone", timeZone)
+            }
+        }))
+    }
 
     suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))
 

@@ -560,6 +560,16 @@ final class Session: ObservableObject {
         return result
     }
 
+    func editMobileReminder(connectionID: String, scope: CompanionClient.ReminderList, id: String,
+                            title: String?, time: String, timeZone: String) async throws -> CompanionClient.ReminderList {
+        guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
+        let generation = runtimeGeneration
+        let result = try await client.editMobileReminder(scope: scope, id: id, title: title, time: time, timeZone: timeZone)
+        try requireCurrent(client, generation: generation)
+        try Task.checkCancellation()
+        return result
+    }
+
     func prepareMobileHistoryErasure(language: String) async -> (() async -> Void)? {
         guard isMobileAccount, let client else { return nil }
         let generation = runtimeGeneration

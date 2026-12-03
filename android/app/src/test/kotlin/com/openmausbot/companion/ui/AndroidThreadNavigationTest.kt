@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -65,6 +66,7 @@ class AndroidThreadNavigationTest {
     private lateinit var server: MockWebServer
     private lateinit var scene: WiringScene
     private val requests = ConcurrentLinkedQueue<RecordedRequest>()
+    private var reminderListing = """{"account":"alice","revision":7,"reminders":[{"id":"fixture-id","title":"Morning","time":"09:30","timeZone":"UTC","nextAt":1000}]}"""
     private var answerAction: (RecordedRequest) -> MockResponse = { MockResponse().setResponseCode(503) }
     private var answerHistory: () -> MockResponse = { json("""{"messages":[],"hasMore":false}""") }
     private val unavailable = "The computer answered with an error (503)."
@@ -85,6 +87,9 @@ class AndroidThreadNavigationTest {
                 requests.add(request)
                 return when {
                     request.method != "GET" -> answerAction(request)
+                    request.path == "/.well-known/openmausbot/environment" -> json("""{"environmentId":"startupbot-mobile:fixture","label":"Fixture"}""")
+                    request.path?.startsWith("/api/today?since=") == true -> json("""{"lines":[{"id":"r","title":"Finished chat","at":1000}],"moreLines":0,"reminders":[]}""")
+                    request.path == "/api/reminders" -> json(reminderListing)
                     request.path == "/api/instances" -> json("""{"instances":[]}""")
                     request.path?.startsWith("/api/threads/") == true -> answerHistory()
                     else -> MockResponse().setResponseCode(404)
@@ -98,6 +103,47 @@ class AndroidThreadNavigationTest {
     fun stopServer() {
         if (::scene.isInitialized) scene.session.disconnect()
         server.shutdown()
+    }
+
+    @Test
+    fun `native Today shows completed chats and requires confirmation using the displayed revision`() {
+        answerAction = { json("""{"account":"alice","revision":8,"reminders":[]}""") }
+        mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Finished chat", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Remove Morning").performClick()
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+        compose.onAllNodesWithText("Remove daily reminder").onLast().performClick()
+        compose.waitUntil(5_000) { requests.any { it.path == "/api/reminders/remove" } }
+        val body = requests.single { it.path == "/api/reminders/remove" }.body.readUtf8()
+        assertTrue(body.contains("\"revision\":7") && body.contains("\"account\":\"alice\"") && body.contains("fixture-id"))
+    }
+
+    @Test
+    fun `native Today refreshes a conflicting revision and requires a fresh create confirmation`() {
+        val revisionConflict = AtomicInteger()
+        answerAction = {
+            if (revisionConflict.getAndIncrement() == 0) {
+                reminderListing = """{"account":"alice","revision":8,"reminders":[]}"""
+                MockResponse().setResponseCode(409)
+            } else json("""{"account":"alice","revision":9,"reminders":[]}""")
+        }
+        mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Add daily reminder").performClick()
+        compose.onNodeWithText("Reminder title").performTextInput("Sales review")
+        compose.onAllNodesWithText("Add daily reminder").onLast().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Could not confirm",substring = true).fetchSemanticsNodes().isNotEmpty() &&
+            compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().size == 1 }
+        assertEquals(1, revisionConflict.get())
+        compose.onNodeWithText("Add daily reminder").performClick()
+        compose.onAllNodesWithText("Add daily reminder").onLast().performClick()
+        compose.waitUntil(5_000) { revisionConflict.get() == 2 }
+        val bodies = requests.filter { it.path == "/api/reminders/create" }.map { org.json.JSONObject(it.body.readUtf8()) }
+        assertEquals(listOf(7,8), bodies.map { it.getInt("revision") })
+        assertEquals(1, bodies.map { it.getString("id") }.distinct().size)
+        assertTrue(bodies.all { it.getString("account") == "alice" && it.getString("time") == "09:00" })
     }
 
     @Test
@@ -354,6 +400,7 @@ class AndroidThreadNavigationTest {
 
     private fun mount(
         bot: Bot = fixture,
+        mobile: Boolean = false,
         events: (Int) -> Flow<StreamFrame> = {
             flow {
                 emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
@@ -363,7 +410,8 @@ class AndroidThreadNavigationTest {
         content: @Composable () -> Unit,
     ) {
         scene = WiringScene(
-            connection = Connection(id = "thread-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port),
+            connection = Connection(id = "thread-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port,
+                serverEnvironmentId = if (mobile) "startupbot-mobile:fixture" else null),
             fleet = Fleet(listOf(bot), emptyList()),
             events = events,
         )
@@ -371,12 +419,14 @@ class AndroidThreadNavigationTest {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
                 CompanionTheme(darkTheme = false) {
                     val state by scene.session.state.collectAsState()
-                    if (state.bot(bot.id) != null) content()
+                    if (mobile || state.bot(bot.id) != null) content()
                 }
             }
         }
-        compose.runOnIdle { scene.session.connect() }
-        compose.waitUntil(5_000) { scene.session.state.value.bot(bot.id) != null }
+        if (!mobile) {
+            compose.runOnIdle { scene.session.connect() }
+            compose.waitUntil(5_000) { scene.session.state.value.bot(bot.id) != null }
+        }
         compose.waitForIdle()
     }
 

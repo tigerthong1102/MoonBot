@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Next occurrence" : { "localizations" : { "vi" : { "stringUnit" : { "state" : "translated", "value" : "Lần tới" } }, "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Próxima ocorrência" } } } },
     "Today and reminders" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm nay và lời nhắc"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Hoje e lembretes"}}}},
     "Completed replies today" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Phản hồi đã hoàn tất hôm nay"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Respostas concluídas hoje"}}}},
     "No completed replies today." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm nay chưa có phản hồi hoàn tất."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhuma resposta concluída hoje."}}}},

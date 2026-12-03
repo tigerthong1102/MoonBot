@@ -13,4 +13,6 @@
     <string name="today_clock">Daily time (HH:mm)</string>
     <string name="today_remove">Remove daily reminder</string>
     <string name="today_review">Could not confirm the change. Review the current list before trying again.</string>
+    <string name="today_open_receipts">Open Today and reminders to see reminders recorded for your account.</string>
+    <string name="today_next">Next occurrence: %1$s</string>
 </resources>

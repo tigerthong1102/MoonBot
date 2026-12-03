@@ -118,3 +118,26 @@ it("dates completed AI replies by durable finish evidence and keeps desktop rece
     expect(f.ledger.db.prepare("SELECT * FROM mobile_chat_completions").all()).toEqual([]);
   } finally { await sending; }
 });
+
+it("binds native reminder mutations to the bearer owner, schedule revision and original ID", async () => {
+  async function tokenFor(owner) {
+    const email = owner + "@example.test";
+    await f.call("/code",null,{email});
+    return (await (await f.call("/login",null,{client:"companion",email,otp:"12345678"})).json()).token;
+  }
+  const [a,b] = await Promise.all([tokenFor("alice"),tokenFor("bob")]);
+  const api = (token,path,body) => fetch(f.url+"/api/reminders"+path,{
+    method:body ? "POST" : "GET", headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:body && JSON.stringify(body),
+  });
+  expect(await (await api(a,"")).json()).toEqual({account:"alice",revision:0,reminders:[]});
+  const input = make();
+  expect((await api(b,"/create",input)).status).toBe(409);
+  const saved = await (await api(a,"/create",input)).json();
+  expect(saved).toMatchObject({account:"alice",revision:1,reminders:[{id:input.id}]});
+  expect(await (await api(a,"/create",input)).json()).toEqual(saved);
+  expect((await api(a,"/remove",input)).status).toBe(409);
+  expect((await api(b,"/remove",{...input,revision:1})).status).toBe(409);
+  expect(await (await api(a,"")).json()).toEqual(saved);
+  expect(await (await api(a,"/remove",{...input,revision:1})).json()).toEqual({account:"alice",revision:2,reminders:[]});
+  expect(f.generations).toHaveLength(0);
+});

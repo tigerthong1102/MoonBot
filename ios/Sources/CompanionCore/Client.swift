@@ -681,6 +681,7 @@ public struct CompanionClient: Sendable {
 
     public struct ReminderList: Decodable, Sendable {
         public struct Schedule: Decodable, Sendable { public let id, title, time, timeZone: String; public let nextAt: Int64 }
+        public let account: String?
         public let revision: Int
         public let reminders: [Schedule]
     }
@@ -691,6 +692,18 @@ public struct CompanionClient: Sendable {
 
     public func mobileReminders() async throws -> ReminderList {
         try await send(makeRequest("GET", "/api/reminders"), as: ReminderList.self)
+    }
+
+    public func editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String) async throws -> ReminderList {
+        guard let account = scope.account else { throw APIError.badURL }
+        var body: [String: Any] = ["account": account, "revision": scope.revision, "id": id]
+        if let title {
+            body["title"] = title
+            body["time"] = time
+            body["timeZone"] = timeZone
+        }
+        let path = title == nil ? "/api/reminders/remove" : "/api/reminders/create"
+        return try await send(makeRequest("POST", path, body: body), as: ReminderList.self)
     }
 
     public struct MobileHistoryScope: Decodable, Sendable {

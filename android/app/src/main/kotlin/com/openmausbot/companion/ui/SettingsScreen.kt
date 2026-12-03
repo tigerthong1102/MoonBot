@@ -216,7 +216,9 @@ fun SettingsScreen(
                     onClick = environment.onToggleAlwaysOn,
                 )
                 Footnote(
-                    if (alwaysOnEnabled) {
+                    if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
+                        stringResource(R.string.today_open_receipts)
+                    } else if (alwaysOnEnabled) {
                         "StartupBot keeps a permanent notification while this is on, so scheduled " +
                             "reminders and routine results reach you even with the app fully closed."
                     } else {

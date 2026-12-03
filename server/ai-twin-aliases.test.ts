@@ -126,6 +126,8 @@ it.each([
   ["Is the width 10 cm - 20 cm?", "Is the width 10 cm to -20 cm?"],
   ["Is the width 10 cm - 20 cm?", "Is the width 10 to − 20 cm?"],
   ["Is the range 10 degrees Celsius - 20 degrees Celsius?", "Is the range 10 degrees Celsius to -20 degrees Celsius?"],
+  ["Is the fee range 10% of balance - 20% of balance?", "Is the fee range 10% of balance to -20% of balance?"],
+  ["Is the temperature 10 ºF - 20 ºF?", "Is the temperature 10 ºF to -20 ºF?"],
   ["Is invoice No 10 paid?", "Is invoice No 10 not paid?"],
   ["Có shop nào nhận đổi trả?", "Không shop nào nhận đổi trả?"],
   ["Can I transfer from account 10 to account 20?", "Can I transfer from account 20 to account 10?"],

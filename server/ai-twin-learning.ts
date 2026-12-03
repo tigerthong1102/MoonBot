@@ -92,7 +92,7 @@ export function twinLearningView(
     const labeledParent = answered && hasQuestionLabel(answered);
     const question = pair?.question.trim() ?? (parentQuestion && !/[\r\n]/.test(parentQuestion) && (labeledParent || /[?？]$/u.test(parentQuestion)) ? parentQuestion : undefined);
     const answer = pair?.answer.trim() ?? (hasQuestionLabel(text) || (!hasAnswerLabel(text) && /[?？]$/u.test(text)) ? "" : withoutAnswerLabel(text));
-    if (!question || !answer || (!pair && !hasAnswerLabel(text) && /^(?:thanks|thank you|ok|okay|noted|cảm ơn|đã rõ|vâng|dạ)[!.\s]*$/iu.test(answer))) continue;
+    if (!question || !answer || (!pair && !hasAnswerLabel(text) && /^(?:thanks|thank you|noted|cảm ơn|đã rõ)[!.\s]*$/iu.test(answer))) continue;
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
     if (!key) continue;

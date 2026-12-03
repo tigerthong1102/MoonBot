@@ -12,6 +12,9 @@ it("detects corrections to inline pairs and ignores acknowledgements", () => {
   expect(twinLearningView([], [], [parent, thanks]).conflictingQuestions).toBeUndefined();
   expect(twinEvidenceHash("  A: same secret answer")).toBe(twinEvidenceHash("A: same secret answer"));
   expect(twinLearningView([], [], [sample("no", "Q: Có duyệt không?\nA: Không.", 1), sample("yes", "Q: Có duyệt không?\nA: Vâng.", 2)]).conflictingQuestions).toEqual(["Có duyệt không?"]);
+  const booleanQuestion = sample("boolean", "Có duyệt không?", 1);
+  const yes = { ...sample("yes", "Vâng.", 3), replyToId: "boolean" };
+  expect(twinLearningView([], [], [booleanQuestion, sample("no", "Q: Có duyệt không?\nA: Không.", 2), yes]).conflictingQuestions).toEqual(["Có duyệt không?"]);
 });
 
 it("recognizes a correction to protected inline evidence without exposing its answer", () => {

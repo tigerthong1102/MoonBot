@@ -2,6 +2,7 @@
 package com.openmausbot.companion.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,11 +53,18 @@ fun CompanionRoot(
     val scope = rememberCoroutineScope()
 
     val status by session.status.collectAsState()
+    val textImport: MobileTextImportModel = viewModel()
     val connection by session.connection.collectAsState()
     val connections by session.connections.collectAsState()
     val pairingRequested by session.pairingRequested.collectAsState()
     val invite by session.pairingInvite.collectAsState()
     val restoreState by session.restoreState.collectAsState()
+    LaunchedEffect(status, connection?.id, restoreState, pairingRequested, invite) {
+        if (status is Session.Status.Unauthorized || pairingRequested || invite != null ||
+            (restoreState != Session.RestoreState.Pending &&
+                textImport.pending?.destination?.firstOrNull()?.let { it != connection?.id } == true)
+        ) textImport.discard()
+    }
     val notificationAccess by environment.notifications.access.collectAsState()
     val welcomeSeen by onboarding.welcomeSeen.collectAsState()
     val notificationPromptSeen by onboarding.notificationPromptSeen.collectAsState()

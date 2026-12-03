@@ -324,6 +324,22 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun `failed poll hides a draft until the same account is verified again`() {
+        val offline=java.util.concurrent.atomic.AtomicBoolean(false)
+        answerAction = { if (offline.get()) MockResponse().setResponseCode(503) else json("""{"schedules":[],"runs":[]}""") }
+        mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) {compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("Instruction for the AI").performTextInput("unsubmitted instruction")
+        offline.set(true);compose.onNodeWithText("Refresh").performClick()
+        compose.waitUntil(10000) {compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isEmpty()}
+        assertTrue(compose.onAllNodesWithText("unsubmitted instruction").fetchSemanticsNodes().isEmpty())
+        offline.set(false);compose.onNodeWithText("Refresh").performClick()
+        compose.waitUntil(10000) {compose.onAllNodesWithText("unsubmitted instruction").fetchSemanticsNodes().isNotEmpty()}
+        assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
+    }
+
+    @Test
     @Config(qualifiers = "w390dp-h844dp")
     fun `native Today shows completed chats and defers deletion for Undo and uses the displayed revision`() {
         answerAction = { json("""{"account":"alice","revision":8,"reminders":[]}""") }

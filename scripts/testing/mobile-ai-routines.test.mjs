@@ -1,5 +1,5 @@
 import {randomUUID} from "node:crypto";
-import {beforeEach,afterEach,it,expect} from "vitest";
+import {beforeEach,afterEach,it,expect,vi} from "vitest";
 import {Ledger} from "../../apps/ai-pilot/ledger.mjs";
 import {mobileAiRoutines} from "../../apps/ai-pilot/mobile-ai-routines.mjs";
 import {router} from "../../apps/ai-pilot/router.mjs";
@@ -131,4 +131,21 @@ it("binds the exact 31-day expiry to an owner quote and rejects forged or stale 
  expect((await f.call("/ai-routines/enable",alice,{...grant,nextAt:quote.nextAt+60000})).status).toBe(409);
  peer.db.exec("UPDATE ai_schedule_quotes SET validUntil=0");
  expect((await f.call("/ai-routines/enable",alice,grant)).status).toBe(409);
+});
+it("requires fresh confirmation when the quoted first scheduled minute has passed", async()=>{
+ const first=(Math.floor(Date.now()/60000)+1)*60000;
+ const clock=vi.spyOn(Date,"now").mockReturnValue(first-1000);
+ try {
+   const input={...body,time:new Date(first).toISOString().slice(11,16),timeZone:"UTC"};
+   const quote=await (await f.call("/ai-routines/quote",alice,input)).json();
+   expect(quote.nextAt).toBe(first);
+   clock.mockReturnValue(first+1);
+   const consent={...input,...quote,consent:"schedule-managed-ai"};
+   expect((await f.call("/ai-routines/enable",alice,consent)).status).toBe(409);
+   expect(worker.listing("alice").schedules).toEqual([]);
+   const revised=await (await f.call("/ai-routines/quote",alice,input)).json();
+   expect(revised.nextAt).toBe(first+86400000);
+   expect((await f.call("/ai-routines/enable",alice,{...consent,...revised})).status).toBe(200);
+   expect(worker.listing("alice").schedules[0].expires).toBe(revised.expires);
+ } finally {clock.mockRestore();}
 });

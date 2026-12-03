@@ -125,7 +125,7 @@ struct ManagedAiSchedulesView: View {
                         if let account, account != result.0 { clear();return }
                         account=result.0;list=result.1
                     } catch {
-                        if current(ticket) && !Task.isCancelled { list=nil;review=nil;account=nil;message="Could not confirm this action. Review the current schedule before retrying." }
+                        if current(ticket) && !Task.isCancelled { list=nil;review=nil;message="Could not confirm this action. Review the current schedule before retrying." }
                     }
                 }
                 try? await Task.sleep(for:.seconds(15))
@@ -140,7 +140,7 @@ struct ManagedAiSchedulesView: View {
     }
     private func clear() {
         operation?.cancel();operation=nil;generation=UUID()
-        list=nil;account=nil;review=nil;prompt="";busy=false;message=nil
+        list=nil;account=nil;review=nil;prompt="";time="09:00";runs=1;busy=false;message=nil
     }
     private func perform(_ work: @escaping @MainActor (UUID) async throws -> Void) {
         guard !busy else {return}

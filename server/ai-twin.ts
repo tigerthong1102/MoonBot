@@ -163,11 +163,12 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
 
   function save(state: StoredState): AiTwinView {
     if (!directoryExists()) mkdirSync(directory, { mode: 0o700 });
+    const hadAllPersonal = read().allPersonal === true;
     const { allPersonal, ...profile } = state;
     const content = JSON.stringify({ ...profile, schemaVersion: 2 });
     if (Buffer.byteLength(content) > MAX_FILE_BYTES) throw new TwinLessonConflict("twin_lessons_full");
     writeFileAtomic(file, content, { mode: 0o600 });
-    writeFileAtomic(scopeFile, JSON.stringify(allPersonal && state.twin ? { twin: state.twin.id, revision: state.twin.revision, enabled: true } : {}), { mode: 0o600 });
+    if (allPersonal || hadAllPersonal) writeFileAtomic(scopeFile, JSON.stringify(allPersonal && state.twin ? { twin: state.twin.id, revision: state.twin.revision, enabled: true } : {}), { mode: 0o600 });
     onWrite?.();
     return view(state);
   }

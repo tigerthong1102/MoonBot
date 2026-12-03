@@ -63,8 +63,27 @@ it.skipIf(process.platform === "win32")("refuses a symlinked permission file", (
     const scope = join(directory, "ai-twin", "personal-scope.json");
     const target = join(directory, "target.json");
     writeFileSync(target, JSON.stringify({ twin: view.twin!.id, revision: view.twin!.revision, enabled: true }), { mode: 0o600 });
-    rmSync(scope);
+    rmSync(scope, { force: true });
     symlinkSync(target, scope);
     expect(store.get().controls?.allPersonal).toBeUndefined();
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it("does not write the scope file for unrelated edits without an active grant", () => {
+  const directory = mkdtempSync(join(tmpdir(), "twin-personal-unrelated-"));
+  try {
+    const store = createAiTwinStore(directory, "fixture");
+    const { view } = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    const write = atomic.writeFileAtomic;
+    const spy = vi.spyOn(atomic, "writeFileAtomic").mockImplementation((path, ...args) => {
+      if (String(path).endsWith("personal-scope.json")) throw new Error("fixture scope failure");
+      return write(path, ...args);
+    });
+    try {
+      const updated = store.update({ ...view.twin!, name: "Renamed", style: "", paused: false });
+      expect(updated.twin?.name).toBe("Renamed");
+      store.delete({ id: updated.twin!.id, revision: updated.twin!.revision });
+      expect(store.get().twin).toBeNull();
+    } finally { spy.mockRestore(); }
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

@@ -12,6 +12,30 @@ final class MobileTextDraftTests: XCTestCase {
         XCTAssertEqual(try MobileTextDraft.appending(text, to: "Cũ\n"), "Cũ\nXin chào\r\n")
     }
 
+    func testCancelsReadWhileWriterHoldsFile() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data("preview".utf8).write(to: url)
+        let locked = expectation(description: "Writer acquired file")
+        let released = expectation(description: "Writer released file")
+        let release = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            NSFileCoordinator().coordinate(writingItemAt: url, options: [], error: nil) { _ in
+                locked.fulfill()
+                if release.wait(timeout: .now() + 10) == .timedOut { XCTFail("Read failed to cancel") }
+            }
+            released.fulfill()
+        }
+        await fulfillment(of: [locked], timeout: 5)
+        let task = Task { try await MobileTextDraft.read(url) }
+        try await Task.sleep(nanoseconds: 100_000_000)
+        task.cancel()
+        do { _ = try await task.value; XCTFail("Returned a preview after cancellation") }
+        catch is CancellationError {}
+        release.signal()
+        await fulfillment(of: [released], timeout: 5)
+    }
+
     func testMultibyteBoundary() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
         defer { try? FileManager.default.removeItem(at: url) }

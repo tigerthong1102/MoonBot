@@ -34,6 +34,26 @@ export function isIndependentTwinQuestion(value: string): boolean {
   const text = normalizeLearningText(value).trim();
   return hasQuestionLabel(text) || twinHasQuestionMarker(text) || (!hasAnswerLabel(text) && !hasCorrectionLabel(text) && /[?？]$/u.test(text));
 }
+export function hasTwinQuestionAncestor<T extends { text?: string; replyToId?: string }>(parent: T | undefined, find: (id: string) => T | undefined, cache: WeakMap<T, boolean>): boolean {
+  const seen = new Set<T>(), path: T[] = [];
+  let result = false;
+  while (parent) {
+    const known = cache.get(parent);
+    if (known !== undefined) { result = known; break; }
+    if (seen.has(parent)) break;
+    seen.add(parent); path.push(parent);
+    if (isTwinAcknowledgment(parent.text ?? "")) break;
+    if (isIndependentTwinQuestion(parent.text ?? "")) { result = true; break; }
+    if (hasCorrectionLabel(parent.text ?? "") && /[?？]$/u.test((parent.text ?? "").trim())) {
+      const previous = parent.replyToId ? find(parent.replyToId) : undefined;
+      if (!parent.replyToId || (previous && !previous.replyToId && !hasQuestionLabel(previous.text ?? "") && !/[?？]$/u.test(previous.text ?? "") && !longInline(previous.text ?? ""))) { result = true; break; }
+    }
+    if (!parent.replyToId) break;
+    parent = find(parent.replyToId);
+  }
+  for (const item of path) cache.set(item, result);
+  return result;
+}
 export const twinHasQuestionMarker = (text: string) => /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(normalizeLearningText(text));
 export function twinHasMultipleQuestions(text: string): boolean {
   const marker = /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/giu;
@@ -77,18 +97,18 @@ function longInline(text: string): { question: string; answer: string } | undefi
   const nextPair = nextQuestionBoundary().exec(answer);
   return { question, answer: nextPair ? answer.slice(0, nextPair.index) : answer };
 }
-export function hasInlineTwinAnswer(text: string): boolean {
+export function hasInlineTwinAnswer(text: string, directReply = false): boolean {
   const lines = normalizeLearningText(text).split("\n");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    const marker = /(?:^|[^\S\n]|(?<=[?？]))(?:(Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]|(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]|(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，])/giu;
-    let cursor = 0, last = "", question = false, answer = false;
+    const marker = /(?:^|[^\S\n]|(?<=[?？]))(?:(Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]|(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]|(Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，])/giu;
+    let cursor = 0, last = "", question = false, answer = false, questionMark = false;
     for (const match of line.matchAll(marker)) {
-      for (; cursor < match.index; cursor++) if (!/\s/u.test(line[cursor]!)) last = line[cursor]!;
-      if (match[1]) { question = true; answer = false; last = ""; cursor = match.index + match[0].length; }
+      for (; cursor < match.index; cursor++) if (!/\s/u.test(line[cursor]!)) { last = line[cursor]!; if (last === "?" || last === "？") questionMark = true; }
+      if (match[1]) { if (question && last) return true; question = true; answer = false; last = ""; questionMark = false; cursor = match.index + match[0].length; }
       else if ((question || answer) && !last) continue;
-      else if ((question || answer) && last || (!question && !answer && (last === "?" || last === "？"))) return true;
-      else { answer = true; last = ""; cursor = match.index + match[0].length; }
+      else if (((question || answer) && last) || (!question && !answer && (questionMark || (directReply && match[2] && last)))) return true;
+      else { answer = true; last = ""; questionMark = false; cursor = match.index + match[0].length; }
     }
   }
   return false;
@@ -223,6 +243,7 @@ export function twinLearningView(
   }
   const bundledMessages = new Set(ordered.filter(row => row.multipleQuestions || (!row.evidenceOnly && twinHasMultipleQuestions(row.text))).map(row => row.thread + ":" + row.message));
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
+  const questionAncestors = new WeakMap<TwinLearningRow, boolean>();
   function independentCorrectionQuestion(row: TwinLearningRow): boolean {
     if (!hasCorrectionLabel(row.text) || !/[?？]$/u.test(row.text)) return false;
     if (!row.replyToId) return true;
@@ -233,7 +254,9 @@ export function twinLearningView(
   const explicitlyAnswered = new Set(ordered.flatMap(row => row.replyToId && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text)) ? [row.thread + ":" + row.replyToId] : []));
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
-    if (hasInlineTwinAnswer(row.text)) return true;
+    const correctionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;
+    const mayCorrectQuestion = hasTwinQuestionAncestor(correctionParent, id => byMessage.get(row.thread + ":" + id), questionAncestors);
+    if (hasInlineTwinAnswer(row.text, mayCorrectQuestion && !isIndependentTwinQuestion(row.text))) return true;
     if (hasWrappedTwinQuestion(row.text)) return true;
     if (hasUnlabeledTwinPair(row.text)) return true;
     if (hasTwinAnswerMarker(longInline(row.text)?.answer ?? "", true)) return true;

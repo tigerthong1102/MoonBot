@@ -1,7 +1,7 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { hasInlineTwinAnswer, hasMultipleTwinAnswers, hasTwinAnswerMarker, hasUnlabeledTwinPair, hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { hasInlineTwinAnswer, hasMultipleTwinAnswers, hasTwinAnswerMarker, hasTwinQuestionAncestor, hasUnlabeledTwinPair, hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { holdsCredential } from "../../shared/redact.ts";
@@ -61,6 +61,7 @@ export function createAiTwinHost(deps: {
     const lines = sinceFreshStart(path);
     if (evidence && lines.length > MAX_TWIN_EVIDENCE_MESSAGES) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
     const byId = new Map(lines.map(line => [line.id, line]));
+    const questionAncestors = new WeakMap<Message, boolean>();
     const referenced = new Set(evidence && !proof ? lines.flatMap(line => line.replyToId && byId.get(line.replyToId)?.role !== "bot" && !isTwinAcknowledgment(line.text ?? "") && !isIndependentTwinQuestion(line.text ?? "") && deps.ownerLine(line.sender?.id) && twinLearningText({ ...line, text: "Eligible owner evidence." }, byId.get(line.replyToId), true) ? [line.replyToId] : []) : []);
     const rows: TwinLearningRow[] = [];
     for (let index = lines.length - 1; index >= 0; index--) {
@@ -70,14 +71,15 @@ export function createAiTwinHost(deps: {
         continue;
       }
       const parent = line.replyToId ? byId.get(line.replyToId) : undefined;
-      if (evidence && !proof && parent?.role === "bot" && line.text && line.text.length > 2_000 && !referenced.has(line.id) && !twinHasQuestionMarker(line.text) && !hasUnlabeledTwinPair(line.text) && !hasInlineTwinAnswer(line.text)) continue;
+      const mayCorrectQuestion = evidence && !proof && parent?.role !== "bot" && hasTwinQuestionAncestor(parent, id => { const ancestor = byId.get(id); return ancestor?.role === "bot" ? undefined : ancestor; }, questionAncestors);
+      if (evidence && !proof && parent?.role === "bot" && line.text && line.text.length > 2_000 && !referenced.has(line.id) && !twinHasQuestionMarker(line.text) && !hasUnlabeledTwinPair(line.text) && !hasInlineTwinAnswer(line.text, mayCorrectQuestion && !isIndependentTwinQuestion(line.text))) continue;
       if (proof) {
         const text = twinLearningText(line, parent);
         if (text) rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId });
         if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
         continue;
       }
-      if (evidence && line.text && (hasWrappedTwinQuestion(line.text) || hasUnlabeledTwinPair(line.text) || hasInlineTwinAnswer(line.text)) && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) rows.push({ thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true, incompleteEvidence: true });
+      if (evidence && line.text && (hasWrappedTwinQuestion(line.text) || hasUnlabeledTwinPair(line.text) || hasInlineTwinAnswer(line.text, mayCorrectQuestion && !isIndependentTwinQuestion(line.text))) && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) rows.push({ thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true, incompleteEvidence: true });
       if (evidence && line.text && hasMultipleTwinAnswers(line.text) && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) rows.push({ thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true, incompleteEvidence: true });
       const text = twinLearningText(line, parent, evidence);
       if (!text && evidence && line.text && line.text.length > 2_000 && !line.replyToId && !referenced.has(line.id) && !twinHasQuestionMarker(line.text)) continue;

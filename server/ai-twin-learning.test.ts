@@ -49,11 +49,60 @@ it("pauses an inline answer followed by a competing answer line", () => {
 
 it.each([
   "When is payment due? A: Monday.",
+  "When is payment due? — A: Monday.",
+  "When is payment due? Correction: Monday.",
   "Q: When is payment due?\u2028A: Friday. Correction: Monday.",
+  "Q: Who approves? Q: When is payment due?\nA: Monday.",
 ])("pauses additional conflicting inline evidence: %s", text => {
   const view = twinLearningView([], [], [sample("old", "Q: When is payment due?\nA: Friday.", 1), sample("new", text, 2)]);
   expect(view.incompleteSources).toContain("private");
   expect(view.examples).toEqual([]);
+});
+
+it("pauses a correction embedded in an unlabeled reply", () => {
+  const question = sample("question", "Q: When is payment due?", 1);
+  const answer = { ...sample("answer", "Friday. Correction: Monday.", 2), replyToId: "question" };
+  expect(twinLearningView([], [], [question, answer]).incompleteSources).toContain("private");
+});
+
+it("pauses a correction to a standalone question beginning with a correction word", () => {
+  const question = sample("question", "Actually, when is payment due?", 1);
+  const answer = { ...sample("answer", "Friday. Correction: Monday.", 2), replyToId: "question" };
+  expect(twinLearningView([], [], [question, answer]).incompleteSources).toContain("private");
+});
+
+it("pauses a correction to a correction-prefixed question following a status", () => {
+  const status = sample("status", "We discussed shipping.", 1);
+  const question = { ...sample("question", "Actually, when is payment due?", 2), replyToId: "status" };
+  const answer = { ...sample("answer", "Friday. Correction: Monday.", 3), replyToId: "question" };
+  expect(twinLearningView([], [], [status, question, answer]).incompleteSources).toContain("private");
+});
+
+it("does not treat a correction word inside a standalone question as a correction", () => {
+  expect(hasInlineTwinAnswer("What, actually, is the deadline?")).toBe(false);
+  const parent = sample("parent", "Please provide an update.", 1);
+  const question = { ...sample("question", "What, actually, is the deadline?", 2), replyToId: "parent" };
+  const answer = { ...sample("answer", "Friday afternoon.", 3), replyToId: "question" };
+  const view = twinLearningView([], [], [parent, question, answer]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(example => example.message === "answer")).toBe(true);
+});
+
+it("does not pause unrelated status replies containing a correction word", () => {
+  const status = sample("status", "The report is ready.", 1);
+  const followup = { ...sample("followup", "Thanks. Actually, please send the report.", 2), replyToId: "status" };
+  const view = twinLearningView([], [], [status, followup, sample("faq", "Q: Who approves?\nA: Finance.", 3)]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(example => example.message === "faq")).toBe(true);
+});
+
+it("does not pause nested status replies containing a correction word", () => {
+  const start = sample("start", "Work is underway.", 1);
+  const status = { ...sample("status", "The report is ready.", 2), replyToId: "start" };
+  const followup = { ...sample("followup", "Thanks. Actually, please send the report.", 3), replyToId: "status" };
+  const view = twinLearningView([], [], [start, status, followup, sample("faq", "Q: Who approves?\nA: Finance.", 4)]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(example => example.message === "faq")).toBe(true);
 });
 
 it("does not treat a leading correction word in an answer as another answer", () => {

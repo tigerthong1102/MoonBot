@@ -99,13 +99,14 @@ internal fun rememberPdfImport(guard: () -> (() -> Boolean)?, append: (String) -
                             TextButton(enabled=page.index+1<page.count,onClick={move(page.index+1)}) { Text(stringResource(R.string.pdf_next)) }
                         }
                         Text(stringResource(R.string.pdf_text_scope))
-                        Text(page.text.ifBlank { stringResource(R.string.pdf_no_text) })
+                        Text(if (page.text == null) stringResource(R.string.pdf_bad_text)
+                            else page.text.ifBlank { stringResource(R.string.pdf_no_text) })
                         if (page.clipped) Text(stringResource(R.string.pdf_clipped))
                     } else if (problem==0) CircularProgressIndicator()
                 }
             },
             confirmButton = {
-                if (page != null && page.text.isNotBlank()) TextButton(onClick={
+                if (page != null && !page.text.isNullOrBlank()) TextButton(onClick={
                     if (valid?.invoke()!=true) { clear(); return@TextButton }
                     try { currentAppend(page.text);clear() }
                     catch (_: MobileTextImport.Rejected) { problem=R.string.mobile_import_text_limit }

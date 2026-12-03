@@ -12,4 +12,5 @@
     <string name="pdf_zoom">Xem %1$d×</string>
     <string name="pdf_tile">Vùng %1$d/%2$d</string>
     <string name="pdf_text_scope">Chỉ chữ nhúng hiển thị bên dưới được thêm vào bản nháp. Có thể thiếu chữ trong ảnh quét, hình ảnh và bố cục bảng.</string>
+    <string name="pdf_bad_text">Trang có ký tự văn bản không được hỗ trợ. Bạn có thể xem ảnh để đối chiếu.</string>
 </resources>

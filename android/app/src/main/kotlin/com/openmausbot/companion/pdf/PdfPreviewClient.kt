@@ -18,7 +18,7 @@ import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-internal data class PdfPagePreview(val index: Int,val count: Int,val image: Bitmap,val text: String,val clipped: Boolean)
+internal data class PdfPagePreview(val index: Int,val count: Int,val image: Bitmap,val text: String?,val clipped: Boolean)
 
 @TargetApi(35)
 internal class PdfPreviewClient(
@@ -51,7 +51,7 @@ internal class PdfPreviewClient(
                         val image = Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
                         val data = pixels.mapReadOnly()
                         try { image.copyPixelsFromBuffer(data) } finally { SharedMemory.unmap(data) }
-                        PdfPagePreview(index,count,image,text,clipped)
+                        PdfPagePreview(index,count,image,text.takeIf(::isReadablePdfText),clipped)
                     }
                 } catch (_: Exception) { null }
                 main.post {

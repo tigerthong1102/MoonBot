@@ -8,6 +8,12 @@
             "state": "translated",
             "value": "Lịch AI cần kết nối với không gian làm việc"
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conecte um espaço de trabalho para usar as rotinas de IA"
+          }
         }
       }
     },
@@ -18,6 +24,12 @@
             "state": "translated",
             "value": "Trong Cài đặt, kết nối StartupBot Desktop hoặc không gian StartupBot Cloud mà bạn có quyền truy cập, rồi chọn kết nối đó."
           }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em Ajustes, conecte-se ao StartupBot Desktop ou a um espaço de trabalho do StartupBot Cloud ao qual você tenha acesso. Depois, selecione essa conexão."
+          }
         }
       }
     },
@@ -27,6 +39,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chat độc lập chưa có thông báo nhắc lịch hoặc kết quả từ Lịch AI."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os lembretes e resultados das rotinas de IA não estão disponíveis no chat independente."
           }
         }
       }

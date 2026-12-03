@@ -99,8 +99,15 @@ it("handles unanswered labels and separates multiple inline answers", () => {
   const view = twinLearningView([], [], [prior, bundled], { thread: "private", message: "prior" });
   expect(view.examples).toEqual([]);
   expect(view.conflictingQuestions).toEqual(["Who approves?"]);
-  const heading = sample("heading", "Frequently asked questions\nQ: Who approves?\nA: The accounts team.", 6);
+  const heading = sample("heading", "Frequently asked questions\nQ: Who approves?\nA: The accounts team.", 6, "other");
   expect(twinLearningView([], [], [prior, heading], { thread: "private", message: "prior" }).examples).toEqual([]);
+  expect(twinLearningView([], [], [prior, heading], { thread: "other", message: "heading" }).examples).toEqual([]);
+  expect(twinLearningView([], [], [prior, heading]).examples.some(item => item.message === "heading")).toBe(false);
+  const singleCorrection = { ...sample("single-correction", "Correction: The finance team.", 7, "other"), replyToId: "heading" };
+  const unrelated = sample("unrelated", "Q: When to ship?\nA: Tomorrow morning.", 8);
+  const corrected = twinLearningView([], [], [heading, singleCorrection, unrelated]);
+  expect(corrected.incompleteSources).toBeUndefined();
+  expect(corrected.examples).toContainEqual(expect.objectContaining({ message: "unrelated" }));
   const spaced = sample("spaced", "Q: When is the invoice due?\nA: Friday.\n\u00a0Q: Who approves?\n\n\u00a0A: The accounts team.", 5);
   expect(twinLearningView([], [], [prior, spaced], { thread: "private", message: "prior" }).examples).toEqual([]);
   expect(twinLearningView([], [], [prior, spaced]).conflictingQuestions).toEqual(["Who approves?"]);
@@ -139,6 +146,14 @@ it("bounds processing of a very long protected answer", () => {
   const text = "Q: Due date?\nA: " + "a".repeat(200_000);
   expect(twinLearningText({ id: "long", at: 1, role: "user", kind: "text", text }, undefined, true)).toBe("\u0000");
   expect(twinLearningText({ id: "long", at: 1, role: "user", kind: "text", text: "Long notes ".repeat(300) }, undefined, true)).toBeUndefined();
+});
+
+it("pauses suggestions when supplemental evidence exceeds the request budget", () => {
+  const text = Array.from({ length: 120 }, (_, index) => `Q: ${index}?\nA: Yes.`).join("\n");
+  const rows = Array.from({ length: 35 }, (_, index) => sample(`bundle-${index}`, text, index));
+  const view = twinLearningView([], [], rows);
+  expect(view.examples).toEqual([]);
+  expect(view.incompleteSources).toEqual(["private"]);
 });
 
 it("surfaces established question and answer pairs across the granted history", () => {
@@ -330,6 +345,8 @@ it("filters automated messages, provider text, attachments and recognized secret
   expect(twinLearningText({ ...message, text: "Contact fixture@example.test to see the memo." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Contact người@vídụ.vn to see the memo." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Contact support@example.xn--p1ai to see the memo." })).toBeUndefined();
+  expect(twinLearningText({ ...message, text: "Contact owner@example.com--I'll reply." })).toBeUndefined();
+  expect(twinLearningText({ ...message, text: "Contact ngu\u031bo\u031bi@vi\u0301du\u0323.vn to see the memo." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Run npm install widget@latest before opening it." })).toBe("Run npm install widget@latest before opening it.");
   expect(twinLearningText({ ...message, text: "Please call 090 000 0000 to continue." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Monday." })).toBeUndefined();

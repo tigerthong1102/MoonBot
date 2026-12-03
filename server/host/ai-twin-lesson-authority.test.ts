@@ -84,6 +84,7 @@ it("does not run a full ownership scan when complete history exceeds the budget"
 
 it("rejects a stale review before reading its source history", async () => {
   const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
   const path = vi.spyOn(f.store, "activePath");
   try {
     const result = await f.call("/lessons", { ...f.approved, revision: f.version().revision + 1 });
@@ -98,7 +99,7 @@ it("requires a profile refresh when source authority disappears during review", 
   f.policy.source = false;
   const result = await f.call("/lessons", { ...f.approved, ...f.version() });
   expect(result.status).toBe(409);
-  expect(result.data).toMatchObject({ error: "twin_changed" });
+  expect(result.data).toMatchObject({ error: "twin_source_unavailable" });
   expect((await f.call()).data.lessons).toEqual([]);
 });
 

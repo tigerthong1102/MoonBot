@@ -1,7 +1,7 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { holdsCredential } from "../../shared/redact.ts";
@@ -52,8 +52,8 @@ export function createAiTwinHost(deps: {
     return visible.bot(bot.id) && visible.thread(task.threadId) && !task.archivedAt && !task.routineRunId && !task.openedBy;
   }
 
-  function threadRows(thread: string, recent = false, evidence = false): TwinLearningRow[] {
-    const path = evidence ? store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384) : store.activePath(thread);
+  function threadRows(thread: string, recent = false, evidence = false, checkedPath?: Message[]): TwinLearningRow[] {
+    const path = checkedPath ?? (evidence ? store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384) : store.activePath(thread));
     if (!path) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
     const lines = sinceFreshStart(path);
     if (evidence && lines.length > MAX_TWIN_EVIDENCE_MESSAGES) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
@@ -69,15 +69,18 @@ export function createAiTwinHost(deps: {
         const row = { thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true as const };
         if (line.text.length > 2_000 || holdsCredential(line.text) || redactSecretsInText(line.text) !== line.text) rows.push({ ...row, incompleteEvidence: true });
         else {
-          if (twinHasMultipleQuestions(line.text)) rows.push({ ...row, multipleQuestions: true });
-          rows.push(...twinSupplementalEvidence(row, line.text));
+          const supplemental = twinSupplementalEvidence(row, line.text);
+          if (supplemental.length || twinHasMultipleQuestions(line.text)) rows.push({ ...row, ...(twinHasMultipleQuestions(line.text) ? { multipleQuestions: true as const } : {}) });
+          rows.push(...supplemental);
         }
       }
+      if (evidence && rows.length > MAX_TWIN_EVIDENCE_ROWS) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
       const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text === "A: \u0000" || text.endsWith("\nA: \u0000") || (text.endsWith("\nA:") && !twinLearningSample(line.text, true))));
       if (!text || (recent && (evidenceOnly || text.length < 12))) continue;
       const protectedSecret = evidenceOnly && (line.text!.length > 2_000 || holdsCredential(line.text!) || redactSecretsInText(line.text!) !== line.text);
       rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId, ...(evidence && !protectedSecret && twinHasMultipleQuestions(line.text!) ? { multipleQuestions: true as const } : {}), ...(evidenceOnly ? { evidenceOnly: true as const, ...(protectedSecret ? { incompleteEvidence: true as const } : { evidenceHash: twinEvidenceHash(line.text!) }) } : {}) });
       if (evidenceOnly && !protectedSecret) rows.push(...twinSupplementalEvidence(rows[rows.length - 1]!, line.text!));
+      if (evidence && rows.length > MAX_TWIN_EVIDENCE_ROWS) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
       if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
     }
     return rows;
@@ -90,9 +93,10 @@ export function createAiTwinHost(deps: {
       const bot = store.botByThread(thread);
       const task = bot && store.taskByThread(bot.id, thread);
       if (!bot || !task || !eligible(visible, bot, task)) return [];
-      if (evidence && !store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, deps.requiresCompleteOwnerHistory?.() === true)) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
+      const checkedPath = evidence ? store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, deps.requiresCompleteOwnerHistory?.() === true) : undefined;
+      if (evidence && !checkedPath) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
       if (!deps.ownerThread(thread)) return [];
-      return threadRows(thread, recent, evidence);
+      return threadRows(thread, recent, evidence, checkedPath ?? undefined);
     });
   }
 

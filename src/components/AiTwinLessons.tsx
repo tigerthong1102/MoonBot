@@ -80,7 +80,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
       changed(result);
     } catch (problem) {
       const code = problem instanceof ApiError ? problem.body?.error : undefined;
-      if (code === "twin_changed" || code === "twin_source_review_needed") {
+      if (code === "twin_changed" || code === "twin_source_review_needed" || code === "twin_source_unavailable") {
         setError(code === "twin_changed" ? "changed" : "sourceReview");
         setForm(null);
         setConfirmation(null);

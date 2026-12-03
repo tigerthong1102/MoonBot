@@ -485,7 +485,7 @@ it.each(["hidden", "refocused"])("keeps the one-shot key confirmation across foc
   }
 });
 
-it("clears a rejected source review and refreshes its conflicting questions", async () => {
+it.each(["twin_source_review_needed", "twin_source_unavailable"])("clears a rejected source review and refreshes its conflicting questions for %s", async code => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   const view = { twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: ["personal"], delegations: [], phone: false } };
   apiMock.mockResolvedValueOnce(view);
@@ -496,14 +496,14 @@ it("clears a rejected source review and refreshes its conflicting questions", as
   await act(async () => button(profile, "Review as a lesson").click());
   expect(profile.querySelector("form")).not.toBeNull();
   apiMock.mockImplementation(async (path) => {
-    if (path === "/api/ai-twin/lessons") throw new ApiError("twin_source_review_needed", 409, { error: "twin_source_review_needed" });
+    if (path === "/api/ai-twin/lessons") throw new ApiError(code, 409, { error: code });
     if (path === "/api/ai-twin/learning") return { conversations: [{ id: "personal", label: "Personal" }], rooms: [], examples: [], conflictingQuestions: ["Hạn thanh toán?"] };
     return view;
   });
   await act(async () => profile.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(profile.textContent).toContain("The source suggestion is no longer available or has conflicting answers.");
   expect(document.activeElement?.textContent).toContain("The source suggestion is no longer available or has conflicting answers.");
-  expect(apiMock.mock.calls.filter(([path]) => path === "/api/ai-twin")).toHaveLength(1);
+  expect(apiMock.mock.calls.filter(([path]) => path === "/api/ai-twin")).toHaveLength(code === "twin_source_unavailable" ? 2 : 1);
   expect(profile.querySelector('[role="status"]')?.textContent).toContain("Hạn thanh toán?");
   expect([...profile.querySelectorAll("button")].some(node => node.textContent?.trim() === "Review as a lesson")).toBe(false);
 });

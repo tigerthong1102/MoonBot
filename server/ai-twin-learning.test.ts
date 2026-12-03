@@ -437,6 +437,9 @@ it("pauses multiline linked questions before accepting contradictory answers", (
   const wrappedPair = sample("wrapped", "Q: When is the\ninvoice due?\nA: Monday.", 3, "two");
   expect(twinLearningView([], [], [old, wrappedPair]).incompleteSources).toContain("two");
   expect(twinLearningView([], [], [old, wrappedPair], { thread: "one", message: "old" }).examples).toEqual([]);
+  const bundled = sample("bundled", "Q: Who approves?\nA: Finance.\nQ: When is the\ninvoice due?\nA: Monday.", 4, "two");
+  expect(twinLearningView([], [], [old, bundled]).incompleteSources).toContain("two");
+  expect(twinLearningView([], [], [old, bundled], { thread: "one", message: "old" }).examples).toEqual([]);
   const thanks = { ...reply, text: "Thanks!" };
   expect(twinLearningView([], [], [old, question, thanks]).incompleteSources).toBeUndefined();
 });

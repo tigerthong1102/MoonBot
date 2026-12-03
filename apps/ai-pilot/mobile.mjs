@@ -394,13 +394,15 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
           !ledger.balances(owner).some(b => b.available > 0)) throw new Fault(402, "personal_credit_exhausted");
     }
     const instance = companion ? randomUUID() : null;
-    const {messages,policy} = writeHistory(() => {
+    const {messages,policy,expectedKeyHash} = writeHistory(() => {
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get(owner, body.id))
         throw new Fault(409, "request_exists");
+      const expectedKeyHash = ownKey ? personalAI.keyHash(session) : null;
+      if (ownKey && !expectedKeyHash) throw new Fault(409,"provider_disconnected");
       const existingThread = lookup.get(owner,thread);
       if (existingThread && !(companion && body.switchWallet)) {
         const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(owner,thread);
-        if (Boolean(pin) !== ownKey || (pin && pin.keyHash !== personalAI.keyHash(session))) throw new Fault(409,"provider_conflict");
+        if (Boolean(pin) !== ownKey || (pin && pin.keyHash !== expectedKeyHash)) throw new Fault(409,"provider_conflict");
       }
       if (companion && body.switchWallet) {
         useWallet(owner,thread);
@@ -409,7 +411,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (!existingThread) {
         if (lists.all(owner).length >= 50) throw new Fault(409, "history_full");
         db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner, thread, body.prompt.trim().slice(0, 80), Date.now());
-        if (ownKey) db.prepare("INSERT INTO mobile_byok_threads VALUES (?,?,?)").run(owner, thread, personalAI.keyHash(session));
+        if (ownKey) db.prepare("INSERT INTO mobile_byok_threads VALUES (?,?,?)").run(owner, thread, expectedKeyHash);
       }
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner, thread))
         throw new Fault(409, "turn_in_progress");
@@ -429,7 +431,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       models.record.run(owner,body.id,policy.model,models.signature(policy));
       if (instance) db.prepare("INSERT INTO mobile_native_turn_instances VALUES (?,?,?)").run(owner,body.id,instance);
       db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(Date.now(), owner, thread);
-      return {policy,messages:[{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }]};
+      return {policy,expectedKeyHash,messages:[{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }]};
     });
     const controller = new AbortController();
     const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller,instance,initialGeneration) : null;
@@ -453,7 +455,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }),
       };
       const request = { model:policy.model, messages };
-      const result = ownKey ? await personalAI.run(session, body.id, request, policy, stream)
+      const result = ownKey ? await personalAI.run(session, body.id, request, policy, stream, expectedKeyHash)
         : await gateway.run(owner, body.id, request, policy, stream);
       // Accounting may complete even if the supplier answers after acknowledging Stop locally.
       if (companion) controller.signal.throwIfAborted();

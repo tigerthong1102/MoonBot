@@ -256,6 +256,15 @@ Ví sandbox kiểm grant, subscription hết hạn, cancellation/refund. Đã th
 | K8 | Data deletion flow | PARTIAL. Trên emulator Android 15 (API 35), fixture tại commit `5db0175e5` có 1 lượt chat. Bấm Hủy vẫn còn 1 lượt. Bấm xác nhận còn 0 lượt và tên hội thoại biến mất khỏi danh sách. Đọc lại SQLite cho thấy giao dịch ví vẫn ở trạng thái `settled`, chi phí 100 microUSD. CI cho thay đổi này đang chờ. |
 | K9 | Không truy cập được account đã bị vô hiệu hóa | PARTIAL |
 
+**K6 — Bằng chứng tại `4a9cb7a4a`.** Issuer quản lý danh tính bằng Better Auth trên D1. Client hiện có thao tác thu hồi phiên và thiết bị. Gateway xóa hội thoại theo K8. Chưa có luồng xác nhận hoàn tất việc xóa tài khoản qua issuer, Inbox và ví. [Cấu hình issuer](../../cloudflare/control-plane/src/auth.ts) · [Client tài khoản](../../electron/control-plane-client.mjs) · [Gateway mobile](../../apps/ai-pilot/mobile.mjs)
+
+Các quyết định tối thiểu để triển khai K6 gồm các mục sau.
+
+- Xác định issuer tiếp nhận yêu cầu, cách xác minh lại chủ tài khoản, thời điểm khóa đăng nhập và hành vi khi đăng ký lại cùng email.
+- Xác định dữ liệu Inbox thuộc riêng người dùng, nội dung nhóm và tệp chia sẻ mà người khác còn quyền truy cập. Quy định cách xử lý bản sao lưu khi khôi phục. [Schema Inbox](../../cloudflare/control-plane/inbox/migrations)
+- Quy định cách xử lý thuê bao đang hoạt động, khoản giữ chưa đối soát, hoàn tiền và tranh chấp. Ghi rõ trường dữ liệu cần giữ, thời hạn và người chịu trách nhiệm. [Sổ cái ví](../../apps/ai-pilot/ledger.mjs)
+- Chỉ định bên thu hồi phiên, thiết bị, endpoint và khóa nhà cung cấp. Thống nhất biên nhận theo từng hệ thống, cách thử lại sau lỗi và điều kiện thông báo hoàn tất cho người dùng.
+
 ### L. Migration và Rollback
 
 Ledger cũ có token/số dư được mở bằng code mới và cũ; backfill/rollback transaction có test. Chưa kiểm migration mọi native pairing, legacy history và egress toàn Desktop.

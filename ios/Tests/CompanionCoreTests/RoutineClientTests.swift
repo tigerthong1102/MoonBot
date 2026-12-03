@@ -34,8 +34,8 @@ private final class RoutineRequestStub: URLProtocol {
             data = Data(#"{"content":"💡tổng","instance":"source","fingerprint":"proof","revision":8}"#.utf8)
         case "/api/today":
             data = Data(#"{"lines":[{"id":"a","title":"Done","at":11}],"moreLines":0,"reminders":[]}"#.utf8)
-        case "/api/reminders", "/api/reminders/create", "/api/reminders/remove":
-            data = Data(#"{"account":"alice","revision":7,"reminders":[]}"#.utf8)
+        case "/api/reminders", "/api/reminders/create", "/api/reminders/remove", "/api/reminders/update":
+            data = Data(#"{"account":"alice","revision":7,"canEdit":true,"reminders":[{"id":"fixture","title":"Old","time":"08:00","timeZone":"UTC","nextAt":1}]}"#.utf8)
         default:
             data = Self.response
         }
@@ -160,6 +160,15 @@ final class RoutineClientTests: XCTestCase {
         XCTAssertEqual(activity.lines.first?.title, "Done")
         XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.query, "since=10")
         let list = try await client.mobileReminders()
+        _ = try await client.editMobileReminder(scope: list, id: "fixture", title: "Updated", time: "12:34", timeZone: "Asia/Tokyo", updating: true)
+        XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.path, "/api/reminders/update")
+        let update = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(RoutineRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(update["account"] as? String, "alice")
+        XCTAssertEqual(update["revision"] as? Int, 7)
+        XCTAssertEqual(update["id"] as? String, "fixture")
+        XCTAssertEqual(update["timeZone"] as? String, "Asia/Tokyo")
+        XCTAssertEqual(update["time"] as? String, "12:34")
+        XCTAssertEqual(update["title"] as? String, "Updated")
         for title: String? in ["Morning", nil] {
             _ = try await client.editMobileReminder(scope: list, id: "fixture", title: title, time: "09:00", timeZone: "UTC")
             XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.path, title == nil ? "/api/reminders/remove" : "/api/reminders/create")

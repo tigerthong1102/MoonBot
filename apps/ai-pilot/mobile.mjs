@@ -142,7 +142,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     const aiRoutineRoute=/^\/(?:mobile|api)\/ai-routines\/(list|quote|enable|revoke|receipt)$/.exec(path);
     const excerptRoute = /^\/(?:api|mobile)\/excerpts\/(list|citation|prepare|save|forget)$/.exec(path);
-    const nativeReminderEdit = path === "/api/reminders/create" || path === "/api/reminders/remove";
+    const nativeReminderEdit = path === "/api/reminders/update" || path === "/api/reminders/create" || path === "/api/reminders/remove";
     const hasBody = method === "PATCH" || (method === "POST" && (!companion || aiRoutineRoute || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     let owner, session, initialGeneration;
@@ -264,15 +264,15 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     });
     if (method === "GET" && path === "/api/today")
       return json(200,today(new URL(req.url,origin).searchParams.get("since")));
-    if (method === "GET" && path === "/api/reminders") return json(200,{account:owner,...withSession(() => reminders.listing(owner))});
+    if (method === "GET" && path === "/api/reminders") return json(200,{account:owner,canEdit:true,...withSession(() => reminders.listing(owner))});
     if (method === "POST" && (path === "/mobile/today" || path === "/mobile/reminders")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       return json(200,path.endsWith("/today") ? today(body.since) : withSession(() => reminders.listing(owner)));
     }
     if (method === "POST" && (nativeReminderEdit || path === "/mobile/reminders/create" || path === "/mobile/reminders/remove")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
-      const result = reminders.edit(owner,body,path.endsWith("/remove"),requireCurrentSession);
-      return json(200,nativeReminderEdit ? {account:owner,...result} : result);
+      const result = reminders.edit(owner,body,path.split("/").pop(),requireCurrentSession);
+      return json(200,nativeReminderEdit ? {account:owner,canEdit:true,...result} : result);
     }
     if (path === "/api/routines" || path.startsWith("/api/routines/")) throw new Fault(501,"ai_routines_unavailable");
     if (method === "GET" && path === "/api/mobile-history") return json(200,{account:owner,historyGeneration:historyGeneration(owner),savedExcerpts:true});

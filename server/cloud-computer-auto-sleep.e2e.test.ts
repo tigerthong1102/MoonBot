@@ -58,7 +58,7 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
       await new Promise(resolve => setTimeout(resolve, 40));
     }
   }
-  const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
   const stopsOf = (id: string) => calls.filter(call => call.method === "POST" && call.path === `/boxes/${id}/stop`);
   const resumesOf = (id: string) => calls.filter(call => call.method === "POST" && call.path === `/boxes/${id}/resume`);
   const rowOf = (name: string | undefined) => rows.find(row => row.name === name)!;

@@ -316,6 +316,8 @@ it("pauses a headed unanswered FAQ and ignores acknowledgments to complete bundl
   const reply = { ...sample("reply", "Monday morning.", 3, "two"), replyToId: "heading" };
   expect(twinLearningView([], [], [old, heading, reply]).incompleteSources).toContain("two");
   expect(twinLearningView([], [], [old, heading, reply], { thread: "one", message: "old" }).examples).toEqual([]);
+  const noAnswer = { ...heading, text: "Billing FAQ\nQ: When is the invoice due?" };
+  expect(twinLearningView([], [], [old, noAnswer, reply]).incompleteSources).toContain("two");
   const bundle = sample("bundle", "Q: A?\nA: First.\nQ: B?\nA: Second.", 4, "two");
   const thanks = { ...sample("thanks", "Thanks for checking.", 5, "two"), replyToId: "bundle" };
   const view = twinLearningView([], [], [old, bundle, thanks]);
@@ -323,6 +325,14 @@ it("pauses a headed unanswered FAQ and ignores acknowledgments to complete bundl
   expect(view.examples.some(entry => entry.message === "old")).toBe(true);
   const followup = { ...sample("followup", "Could you send the invoice?", 6, "two"), replyToId: "bundle" };
   expect(twinLearningView([], [], [old, bundle, followup]).incompleteSources).toBeUndefined();
+});
+
+it("recognizes decomposed protected answer labels", () => {
+  const parent = sample("parent", "Q: Due date?\nA: Friday afternoon.", 1);
+  const raw = "Trả lời: Monday, contact fixture@example.test.".normalize("NFD");
+  const line = { id: "reply", at: 2, role: "user", kind: "text", text: raw, replyToId: "parent" } as const;
+  const message = { id: "parent", at: 1, role: "user", kind: "text", text: parent.text } as const;
+  expect(twinLearningText(line, message, true)).toBe("A: \u0000");
 });
 
 it("recognizes decomposed Vietnamese labels and separates a trailing unanswered question", () => {

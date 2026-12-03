@@ -103,6 +103,15 @@ it("does not let an ineligible automated reply pause unrelated lessons", async (
   expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
 });
 
+it("does not let an acknowledgment to a bot pause unrelated lessons", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Thanks!", replyToId: bot.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
+});
+
 it("does not run a full ownership scan when complete history exceeds the budget", async () => {
   const f = await fixture();
   f.policy.completeHistory = true;
@@ -135,6 +144,20 @@ it("lists learning with saved lessons without loading unbounded history", async 
     expect((await f.call("/learning")).status).toBe(200);
     expect(path).not.toHaveBeenCalled();
   } finally { path.mockRestore(); }
+});
+
+it("hides saved lessons when source ownership cannot be checked within the budget", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  f.policy.completeHistory = true;
+  const bounded = vi.spyOn(f.store, "boundedActivePath").mockReturnValue(null);
+  const path = vi.spyOn(f.store, "activePath");
+  try {
+    const response = await f.call();
+    expect(response.data.lessons).toEqual([]);
+    expect(response.data.unavailableLessonIds).toHaveLength(1);
+    expect(path).not.toHaveBeenCalled();
+  } finally { bounded.mockRestore(); path.mockRestore(); }
 });
 
 it("rejects conflicting reviews without loading the unbounded transcript", async () => {

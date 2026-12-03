@@ -503,7 +503,7 @@ it.each(["twin_source_review_needed", "twin_source_unavailable", "twin_source_in
   await act(async () => profile.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   expect(profile.textContent).toContain("The source suggestion is no longer available or has conflicting answers.");
   expect(document.activeElement?.textContent).toContain("The source suggestion is no longer available or has conflicting answers.");
-  expect(apiMock.mock.calls.filter(([path]) => path === "/api/ai-twin")).toHaveLength(code === "twin_source_unavailable" ? 2 : 1);
+  expect(apiMock.mock.calls.filter(([path]) => path === "/api/ai-twin")).toHaveLength(code === "twin_source_review_needed" ? 1 : 2);
   expect(profile.querySelector('[role="status"]')?.textContent).toContain("Hạn thanh toán?");
   expect([...profile.querySelectorAll("button")].some(node => node.textContent?.trim() === "Review as a lesson")).toBe(false);
 });

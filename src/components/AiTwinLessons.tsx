@@ -82,13 +82,13 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
     } catch (problem) {
       const code = problem instanceof ApiError ? problem.body?.error : undefined;
       if (code === "twin_changed" || code === "twin_source_review_needed" || code === "twin_source_unavailable" || code === "twin_source_incomplete") {
-        setError(code === "twin_source_unavailable" && onSourceUnavailable ? null : code === "twin_changed" ? "changed" : "sourceReview");
-        if (code === "twin_source_unavailable") onSourceUnavailable?.();
+        setError((code === "twin_source_unavailable" || code === "twin_source_incomplete") && onSourceUnavailable ? null : code === "twin_changed" ? "changed" : "sourceReview");
+        if (code === "twin_source_unavailable" || code === "twin_source_incomplete") onSourceUnavailable?.();
         setForm(null);
         setConfirmation(null);
         setSelecting(false);
         setSelected([]);
-        if ((code === "twin_source_review_needed" || code === "twin_source_incomplete") && refreshLearning) refreshLearning();
+        if (code === "twin_source_review_needed" && refreshLearning) refreshLearning();
         else refresh();
       } else if (code === "twin_lesson_duplicate") {
         setError("duplicate");

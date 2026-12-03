@@ -25,7 +25,7 @@ const withoutAnswerLabel = (text: string) => text.replace(/^(?:A|Answer|Đáp|Tr
 const hasQuestionLabel = (text: string) => /^(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
 const hasAnswerLabel = (text: string) => /^(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
 const hasCorrectionLabel = (text: string) => /^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，]/iu.test(text);
-const isAcknowledgment = (text: string) => /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help|the update))?|noted|got it|cảm ơn(?: bạn)?|đã rõ)[!.\s]*$/iu.test(text);
+export const isTwinAcknowledgment = (text: string) => /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help|the update))?|noted|got it|cảm ơn(?: bạn)?|đã rõ)[!.\s]*$/iu.test(text.normalize("NFC").trim());
 export const twinHasQuestionMarker = (text: string) => /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text.normalize("NFC"));
 export function twinHasMultipleQuestions(text: string): boolean {
   const marker = /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/giu;
@@ -55,7 +55,7 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
       || routedWorkMarker(line) || line.fromApp || line.aside || line.peerAsk || line.automation || line.dataContext || line.attachments?.length || line.pointed?.length) return;
   const sample = twinLearningSample(line.text, allowShort);
   if (sample !== undefined || !allowShort || !line.text?.trim()) return sample;
-  const text = line.text.trim();
+  const text = line.text.trim().normalize("NFC");
   if (text.length > 2_000) return line.replyToId || twinHasQuestionMarker(text) ? "\u0000" : undefined;
   if (holdsCredential(text) || redactSecretsInText(text) !== text) return "\u0000";
   const pair = longInline(text.normalize("NFC"));
@@ -171,14 +171,15 @@ export function twinLearningView(
     if (group) group.push(row); else supplementalByParent.set(parent, [row]);
   }
   const bundledMessages = new Set(ordered.filter(row => row.multipleQuestions || (!row.evidenceOnly && twinHasMultipleQuestions(row.text))).map(row => row.thread + ":" + row.message));
+  const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
-    if (!row.replyToId || hasQuestionLabel(row.text) || isAcknowledgment(row.text) || (!hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text))) return false;
+    if (!row.replyToId || hasQuestionLabel(row.text) || isTwinAcknowledgment(row.text) || (!hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text))) return false;
     const parent = row.thread + ":" + row.replyToId;
-    return bundledMessages.has(parent) || Boolean(supplementalByParent.get(parent)?.some(entry => !longInline(entry.text)?.answer.trim()));
+    const parentRow = byMessage.get(parent);
+    return bundledMessages.has(parent) || Boolean(supplementalByParent.get(parent)?.some(entry => !longInline(entry.text)?.answer.trim())) || Boolean(parentRow && twinHasQuestionMarker(parentRow.text) && !hasQuestionLabel(parentRow.text) && !supplementalByParent.has(parent));
   }).map(row => row.thread))];
   const recent = twinSourceRows(ordered).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
-  const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
   const questionByMessage = new Map<string, string | undefined>();
   function sourceQuestion(thread: string, message: string): string | undefined {
     const path: string[] = [], seen = new Set<string>();
@@ -220,7 +221,7 @@ export function twinLearningView(
     const question = pair?.question.trim() ?? parentQuestion;
     const answer = pair?.answer.trim() ?? (hasQuestionLabel(text) || (!hasAnswerLabel(text) && !hasCorrectionLabel(text) && /[?？]$/u.test(text)) ? "" : withoutAnswerLabel(text));
     if (!question || !answer) continue;
-    if (!pair && !hasAnswerLabel(text) && !hasCorrectionLabel(text) && isAcknowledgment(answer)) { paired.add(thread + ":" + message); continue; }
+    if (!pair && !hasAnswerLabel(text) && !hasCorrectionLabel(text) && isTwinAcknowledgment(answer)) { paired.add(thread + ":" + message); continue; }
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
     if (!key) continue;

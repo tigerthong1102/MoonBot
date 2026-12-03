@@ -25,6 +25,28 @@ it("recognizes a correction to protected inline evidence without exposing its an
   expect(result.conflictingQuestions).toEqual(["When is payment due?"]);
   expect(result.examples).toEqual([]);
   expect(JSON.stringify(result)).not.toContain("fixture@example.test");
+  const repeat = { ...sample("repeat", "A: Friday afternoon.", 3), replyToId: "p" };
+  const protectedSame = { ...parent, evidenceHash: twinEvidenceHash("Friday afternoon.") };
+  expect(twinLearningView([], [], [protectedSame, repeat]).examples).toEqual([]);
+});
+
+it("withholds an answer when a correction replies to that answer", () => {
+  const question = sample("q", "When is the invoice due?", 1);
+  const answer = { ...sample("a", "Friday afternoon.", 2), replyToId: "q" };
+  const correction = { ...sample("c", "A: Monday morning.", 3), replyToId: "a" };
+  const result = twinLearningView([], [], [question, answer, correction]);
+  expect(result.conflictingQuestions).toEqual([question.text]);
+  expect(result.examples).toEqual([]);
+});
+
+it("ignores unlabeled follow-ups to answered pairs and recognizes prose punctuation", () => {
+  const pair = sample("a", "Q: When is the invoice due?\nA: Friday afternoon.", 1);
+  const followup = { ...sample("b", "Please add this to the calendar.", 2), replyToId: "a" };
+  const same = sample("c", "Q: When is the invoice due?\nA: Friday afternoon", 3);
+  const result = twinLearningView([], [], [pair, followup, same]);
+  expect(result.conflictingQuestions).toBeUndefined();
+  expect(result.examples).toEqual([expect.objectContaining({ question: "When is the invoice due?" })]);
+  expect(twinEvidenceHash("$1.00")).not.toBe(twinEvidenceHash("$1.00."));
 });
 
 it("surfaces established question and answer pairs across the granted history", () => {

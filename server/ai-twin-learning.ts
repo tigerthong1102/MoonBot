@@ -9,7 +9,11 @@ import type { Message } from "./store.ts";
 
 export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true; evidenceHash?: string };
 
-const answerHash = (answer: string) => createHash("sha256").update(answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim()).digest("hex");
+const answerHash = (answer: string) => {
+  let normalized = answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim();
+  if (/^[\p{L}\p{M}\s]+\.$/u.test(normalized)) normalized = normalized.slice(0, -1);
+  return createHash("sha256").update(normalized).digest("hex");
+};
 const withoutQuestionLabel = (text: string) => text.replace(/^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][ \t]*/iu, "").trim();
 const withoutAnswerLabel = (text: string) => text.replace(/^(?:A|Answer|Đáp|Trả lời)[ \t]*[:：][ \t]*/iu, "").trim();
 const hasQuestionLabel = (text: string) => /^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：]/iu.test(text);
@@ -79,6 +83,25 @@ export function twinLearningView(
   const ordered = rows.sort(newestFirst);
   const recent = twinSourceRows(ordered).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
+  const questionByMessage = new Map<string, string | undefined>();
+  function sourceQuestion(thread: string, message: string): string | undefined {
+    const path: string[] = [], seen = new Set<string>();
+    let key: string | undefined = thread + ":" + message;
+    let found: string | undefined;
+    while (key && !seen.has(key)) {
+      if (questionByMessage.has(key)) { found = questionByMessage.get(key); break; }
+      seen.add(key);
+      path.push(key);
+      const row = byMessage.get(key);
+      if (!row) break;
+      const inline = longInline(row.text);
+      const question = inline?.question ?? withoutQuestionLabel(row.text);
+      if (question && !/[\r\n]/u.test(question) && (inline || hasQuestionLabel(row.text) || /[?？]$/u.test(question))) { found = question; break; }
+      key = row.replyToId ? thread + ":" + row.replyToId : undefined;
+    }
+    for (const visited of path) questionByMessage.set(visited, found);
+    return found;
+  }
   const recentKeys = new Set(recent.map(row => row.thread + ":" + row.message));
   const examples: AiTwinLearningExample[] = [];
   const paired = new Set<string>();
@@ -87,10 +110,11 @@ export function twinLearningView(
   const candidates = new Map<string, { question: string; candidate?: AiTwinLearningExample; target?: AiTwinLearningExample; answer: string; conflict: boolean }>();
   for (const { thread, message, replyToId, text, evidenceOnly, evidenceHash } of ordered) {
     const pair = longInline(text);
-    const answered = replyToId && byMessage.get(thread + ":" + replyToId)?.text;
-    const parentQuestion = answered && (longInline(answered)?.question ?? withoutQuestionLabel(answered));
-    const labeledParent = answered && hasQuestionLabel(answered);
-    const question = pair?.question.trim() ?? (parentQuestion && !/[\r\n]/.test(parentQuestion) && (labeledParent || /[?？]$/u.test(parentQuestion)) ? parentQuestion : undefined);
+    const parent = replyToId ? byMessage.get(thread + ":" + replyToId) : undefined;
+    const answered = parent?.text;
+    const directQuestion = answered && (longInline(answered) || (!/[\r\n]/u.test(answered) && (hasQuestionLabel(answered) || /[?？]$/u.test(answered))));
+    if (!pair && answered && (!directQuestion || longInline(answered)) && !hasAnswerLabel(text)) { paired.add(thread + ":" + message); continue; }
+    const question = pair?.question.trim() ?? (replyToId ? sourceQuestion(thread, replyToId) : undefined);
     const answer = pair?.answer.trim() ?? (hasQuestionLabel(text) || (!hasAnswerLabel(text) && /[?？]$/u.test(text)) ? "" : withoutAnswerLabel(text));
     if (!question || !answer || (!pair && !hasAnswerLabel(text) && /^(?:thanks|thank you|noted|cảm ơn|đã rõ)[!.\s]*$/iu.test(answer))) continue;
     paired.add(thread + ":" + message);
@@ -99,9 +123,10 @@ export function twinLearningView(
     const normalizedAnswer = evidenceOnly ? evidenceHash : answerHash(answer);
     if (!normalizedAnswer) continue;
     const previous = candidates.get(key);
-    const fallback = !pair && (Boolean(answered && answered.length < 12) || question.length > AI_TWIN_LESSON_QUESTION_MAX);
+    const sourceBound = Boolean(pair) || !replyToId || Boolean(parent && !parent.evidenceOnly && directQuestion);
+    const fallback = sourceBound && !pair && (Boolean(answered && answered.length < 12) || question.length > AI_TWIN_LESSON_QUESTION_MAX);
     if (fallback && (recentKeys.has(thread + ":" + message) || (target?.thread === thread && target.message === message))) fallbackKeys.set(thread + ":" + message, key);
-    const candidate = !fallback && !evidenceOnly && question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
+    const candidate = sourceBound && !fallback && !evidenceOnly && question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
       ? { thread, message, question, text: answer } : undefined;
     const isTarget = target && thread === target.thread && message === target.message;
     if (previous) {

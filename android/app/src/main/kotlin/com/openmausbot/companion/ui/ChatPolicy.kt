@@ -131,7 +131,13 @@ data class ChatAction(
 )
 
 object ChatActions {
-    fun sheet(chat: Chat, hasPendingApproval: Boolean, canAddAttachment: Boolean, desktopControls: Boolean = true): List<ChatAction> {
+    fun sheet(
+        chat: Chat,
+        hasPendingApproval: Boolean,
+        canAddAttachment: Boolean,
+        desktopControls: Boolean = true,
+        canImportText: Boolean = false,
+    ): List<ChatAction> {
         val bot = (chat as? Chat.BotChat)?.bot
         val out = mutableListOf<ChatAction>()
         out += ChatAction(
@@ -142,9 +148,9 @@ object ChatActions {
         )
         out += ChatAction(
             id = ChatActionId.FILES,
-            title = R.string.chat_choose_file,
-            subtitle = R.string.chat_add_a_document_from_files,
-            enabled = canAddAttachment,
+            title = if (desktopControls) R.string.chat_choose_file else R.string.mobile_import_text,
+            subtitle = if (desktopControls) R.string.chat_add_a_document_from_files else R.string.mobile_import_text_description,
+            enabled = if (desktopControls) canAddAttachment else canImportText,
         )
         if (bot != null) {
             out += ChatAction(

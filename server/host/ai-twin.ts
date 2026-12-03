@@ -1,7 +1,7 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import type { ChannelQueueItem, QueuedTwinReply } from "../channel-queue.ts";
@@ -60,6 +60,7 @@ export function createAiTwinHost(deps: {
       const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text === "A: \u0000" || text.endsWith("\nA: \u0000")));
       if (!text || (recent && (evidenceOnly || text.length < 12))) continue;
       rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId, ...(evidenceOnly ? { evidenceOnly: true as const, evidenceHash: twinEvidenceHash(line.text!) } : {}) });
+      if (evidenceOnly) rows.push(...twinSupplementalEvidence(rows[rows.length - 1]!, line.text!));
       if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
     }
     return rows;

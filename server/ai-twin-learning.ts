@@ -7,7 +7,7 @@ import { routedWorkMarker } from "./delta-context.ts";
 import { twinLessonKey } from "./ai-twin-lessons.ts";
 import type { Message } from "./store.ts";
 
-export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true; evidenceHash?: string };
+export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" | "text"> & { ts: number; replyToId?: string; evidenceOnly?: true; evidenceHash?: string; incompleteEvidence?: true };
 
 const answerHash = (answer: string) => {
   let normalized = answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim();
@@ -57,6 +57,23 @@ export function twinLearningSample(value?: string, allowShort = false): string |
   return text;
 }
 
+export function twinSupplementalEvidence(row: TwinLearningRow, original: string): TwinLearningRow[] {
+  const marker = /\r?\n(?=[ \t]*(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：])/giu;
+  const boundaries: number[] = [];
+  for (const match of original.matchAll(marker)) {
+    boundaries.push(match.index);
+    if (boundaries.length > 128) return [{ ...row, text: "\u0000", evidenceOnly: true, incompleteEvidence: true }];
+  }
+  if (!boundaries.length || !longInline(original.slice(0, boundaries[0]))) return [];
+  return boundaries.flatMap((start, index) => {
+    const pair = longInline(original.slice(start, boundaries[index + 1]));
+    const question = pair && twinLearningSample(pair.question, true);
+    if (!question || !pair?.answer.trim()) return [];
+    return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts,
+      text: `Q: ${question}\nA: \u0000`, evidenceOnly: true as const, evidenceHash: answerHash(pair.answer) }];
+  });
+}
+
 export const TWIN_STYLE_SAMPLE_LIMIT = 120;
 
 function twinLearnedStyle(rows: readonly { text: string }[]): AiTwinLearnedStyle | undefined {
@@ -83,17 +100,7 @@ export function twinLearningView(
   rows: TwinLearningRow[],
   target?: { thread: string; message: string },
 ): AiTwinLearningView {
-  const supplemental = rows.flatMap((row): TwinLearningRow[] => {
-    if (row.evidenceOnly) return [];
-    const parts = row.text.split(/\r?\n(?=[ \t]*(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：])/iu);
-    if (parts.length < 2 || !longInline(parts[0]!)) return [];
-    return parts.slice(1).flatMap((part, index) => {
-      const pair = longInline(part);
-      if (!pair?.answer.trim()) return [];
-      return [{ thread: row.thread, message: `${row.message}#${index}`, ts: row.ts,
-        text: `Q: ${pair.question}\nA: \u0000`, evidenceOnly: true as const, evidenceHash: answerHash(pair.answer) }];
-    });
-  });
+  const supplemental = rows.flatMap((row) => row.evidenceOnly ? [] : twinSupplementalEvidence(row, row.text));
   const ordered = [...rows, ...supplemental].sort(newestFirst);
   const recent = twinSourceRows(ordered).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
@@ -179,5 +186,5 @@ export function twinLearningView(
     }
   }
   const conflictingQuestions = [...candidates.values()].filter(entry => entry.conflict).slice(0, 12).map(entry => entry.question);
-  return { conversations, rooms, style: twinLearnedStyle(recent), examples, ...(conflictingQuestions.length ? { conflictingQuestions } : {}) };
+  return { conversations, rooms, style: twinLearnedStyle(recent), examples: ordered.some(row => row.incompleteEvidence) ? [] : examples, ...(conflictingQuestions.length ? { conflictingQuestions } : {}) };
 }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, type TwinLearningRow } from "./ai-twin-learning.ts";
+import { twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
 import { twinSourceIndex } from "./ai-twin-lesson-sources.ts";
 
 const sample = (message: string, text: string, ts: number, thread = "private"): TwinLearningRow => ({ thread, message, text, ts });
@@ -82,6 +82,15 @@ it("handles unanswered labels and separates multiple inline answers", () => {
   const view = twinLearningView([], [], [prior, bundled], { thread: "private", message: "prior" });
   expect(view.examples).toEqual([]);
   expect(view.conflictingQuestions).toEqual(["Who approves?"]);
+  const protectedBundle = "Q: When is the invoice due?\nA: Email fixture@example.test.\nQ: Who approves?\nA: The accounts team.";
+  const protectedRow = { ...sample("protected", "Q: When is the invoice due?\nA: \u0000", 6), evidenceOnly: true as const, evidenceHash: twinEvidenceHash(protectedBundle) };
+  const protectedEvidence = twinSupplementalEvidence(protectedRow, protectedBundle);
+  const protectedView = twinLearningView([], [], [prior, protectedRow, ...protectedEvidence], { thread: "private", message: "prior" });
+  expect(protectedView.examples).toEqual([]);
+  expect(protectedView.conflictingQuestions).toEqual(["Who approves?"]);
+  expect(JSON.stringify(protectedEvidence)).not.toContain("fixture@example.test");
+  const oversized = protectedBundle + "\nQ: More?\nA: More.".repeat(129);
+  expect(twinLearningView([], [], [prior, ...twinSupplementalEvidence(protectedRow, oversized)]).examples).toEqual([]);
 });
 
 it("retains standalone suggestions in replies without a question chain", () => {

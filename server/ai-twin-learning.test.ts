@@ -48,6 +48,15 @@ it("withholds conflicting answers without hiding consistent question and answer 
   ]);
 });
 
+it("withholds an old short answer when a later answer exceeds the lesson limit", () => {
+  const view = twinLearningView([], [], [
+    sample("old", "Q: Hạn thanh toán?\nA: 30 ngày.", 1),
+    sample("new", "Q: Hạn thanh toán?\nA: " + "x".repeat(751), 2),
+  ]);
+  expect(view.examples).toEqual([]);
+  expect(view.conflictingQuestions).toEqual(["Hạn thanh toán?"]);
+});
+
 it("filters automated messages, provider text, attachments and recognized secrets before extraction", () => {
   const message = { id: "m", at: 0, role: "user", kind: "text", text: "Use this approved synthetic answer." } as const;
   expect(twinLearningText(message)).toBe(message.text);

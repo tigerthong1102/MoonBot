@@ -20,6 +20,6 @@ it("shows source questions that have conflicting answers without offering an ans
     expect(button).toBeTruthy();
     await act(async () => button!.click());
     expect(host.querySelector('[role="status"]')?.textContent).toContain("Hạn thanh toán?");
-    expect(host.textContent).not.toContain("Review and teach");
+    expect([...host.querySelectorAll("button")].some(node => node.textContent?.trim() === "Review as a lesson")).toBe(false);
   } finally { await act(async () => root.unmount()); host.remove(); vi.mocked(api).mockReset(); }
 });

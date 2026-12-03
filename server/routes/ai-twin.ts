@@ -143,7 +143,7 @@ export function createAiTwinRoutes(deps: {
           source = deps.source(auth, thread, message);
           const current = store.get();
           if (!current.twin || current.twin.paused || !current.controls?.sourceIds.includes(thread) || !source || source.digest !== next.data.example.digest ||
-              !deps.learning(auth, [thread]).examples.some((example) => example.message === message)) {
+              !deps.learning(auth, current.controls.sourceIds).examples.some((example) => example.thread === thread && example.message === message)) {
             throw new TwinConflict();
           }
         }

@@ -51,29 +51,25 @@ export function twinLearningView(
   const recent = ordered.slice(0, TWIN_STYLE_SAMPLE_LIMIT);
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
   const examples: AiTwinLearningExample[] = [];
-  const questions = new Set<string>();
   const paired = new Set<string>();
   const suggestedText = new Set<string>();
-  const candidates: AiTwinLearningExample[] = [];
-  const answers = new Map<string, Set<string>>();
+  const candidates = new Map<string, { candidate: AiTwinLearningExample; answer: string; conflict: boolean }>();
   for (const { thread, message, replyToId, text } of ordered) {
     const pair = /^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][ \t]*([^\r\n]+)\r?\n(?:A|Answer|Đáp|Trả lời)[ \t]*[:：][ \t]*([\s\S]+)$/iu.exec(text);
     const answered = replyToId && byMessage.get(thread + ":" + replyToId)?.text;
     const question = pair?.[1]?.trim() ?? (answered && !/[\r\n]/.test(answered) && /[?？]$/u.test(answered) ? answered : undefined);
     const answer = pair?.[2]?.trim() ?? (/[?？]$/u.test(text) ? "" : text);
-    if (!question || question.length > AI_TWIN_LESSON_QUESTION_MAX || !answer || answer.length > AI_TWIN_LESSON_ANSWER_MAX) continue;
+    if (!question || question.length > AI_TWIN_LESSON_QUESTION_MAX || !answer) continue;
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
     if (!key) continue;
-    const values = answers.get(key) ?? new Set<string>();
-    values.add(answer.normalize("NFC").trim());
-    answers.set(key, values);
-    candidates.push({ thread, message, question, text: answer });
+    const normalizedAnswer = answer.normalize("NFC").trim();
+    const previous = candidates.get(key);
+    if (previous) previous.conflict ||= previous.answer !== normalizedAnswer;
+    else candidates.set(key, { candidate: { thread, message, question, text: answer }, answer: normalizedAnswer, conflict: false });
   }
-  for (const candidate of candidates) {
-    const key = twinLessonKey(candidate.question!);
-    if (questions.has(key) || answers.get(key)!.size !== 1) continue;
-    questions.add(key);
+  for (const { candidate, conflict } of candidates.values()) {
+    if (conflict || candidate.text.length > AI_TWIN_LESSON_ANSWER_MAX) continue;
     examples.push(candidate);
     if (examples.length === 12) break;
   }
@@ -86,7 +82,6 @@ export function twinLearningView(
       examples.push({ thread, message, text });
     }
   }
-  const conflictingQuestions = [...new Map(candidates.filter(candidate => answers.get(twinLessonKey(candidate.question!))!.size > 1)
-    .map(candidate => [twinLessonKey(candidate.question!), candidate.question!])).values()].slice(0, 12);
+  const conflictingQuestions = [...candidates.values()].filter(entry => entry.conflict).slice(0, 12).map(entry => entry.candidate.question!);
   return { conversations, rooms, style: twinLearnedStyle(recent), examples, ...(conflictingQuestions.length ? { conflictingQuestions } : {}) };
 }

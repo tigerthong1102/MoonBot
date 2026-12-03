@@ -355,7 +355,7 @@ it("learns writing habits only from selected private chat rows and revokes by re
     const version = { id: view.twin!.id, revision: view.twin!.revision };
     const enabled = await request(AI_TWIN_LEARNING_PATH, "PATCH", { ...version, thread: selected.threadId, enabled: true });
     expect(enabled.status).toBe(200);
-    const learned = await enabled.json() as AiTwinView;
+    let learned = await enabled.json() as AiTwinView;
     await expect.poll(async () => (await learning()).style?.samples, { timeout: 20_000 }).toBe(4);
     const learnedStyles = await learning();
     expect(learnedStyles.examples.map(entry => entry.text)).toEqual([
@@ -373,6 +373,16 @@ it("learns writing habits only from selected private chat rows and revokes by re
       example: { thread: candidate.thread, message: candidate.message, digest: candidate.digest },
       saveAsLesson: true,
     };
+    const addSecond = await request(AI_TWIN_LEARNING_PATH, "PATCH", { ...version, revision: learned.twin!.revision, thread: excluded.threadId, enabled: true });
+    expect(addSecond.status).toBe(200);
+    learned = await addSecond.json() as AiTwinView;
+    await send(excluded, `Hỏi: ${faq.question}\nĐáp: Chốt sổ vào thứ Hai.`);
+    await expect.poll(async () => (await learning()).conflictingQuestions, { timeout: 20_000 }).toContain(faq.question);
+    const staleSuggestion = await request(AI_TWIN_LESSONS_PATH, "POST", { ...version, revision: learned.twin!.revision, ...lessonFromExample });
+    expect(staleSuggestion.status).toBe(409);
+    const removeSecond = await request(AI_TWIN_LEARNING_PATH, "PATCH", { ...version, revision: learned.twin!.revision, thread: excluded.threadId, enabled: false });
+    expect(removeSecond.status).toBe(200);
+    learned = await removeSecond.json() as AiTwinView;
     const approved = await request(AI_TWIN_LESSONS_PATH, "POST", {
       ...version, revision: learned.twin!.revision, ...lessonFromExample,
     });

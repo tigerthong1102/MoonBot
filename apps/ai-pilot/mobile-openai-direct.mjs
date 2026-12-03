@@ -8,6 +8,16 @@ const count = value => Number.isSafeInteger(value) && value >= 0;
 const only = (object, keys) => object && typeof object === "object" && !Array.isArray(object)
   && Object.keys(object).every(key => keys.includes(key));
 
+function parseEvent(data) {
+  try {
+    return JSON.parse(data,(key,value,context) => {
+      if ((key === "index" || key.endsWith("_tokens")) && typeof value === "number" &&
+          (!count(value) || context?.source !== String(value))) invalid();
+      return value;
+    });
+  } catch { invalid(); }
+}
+
 function prepare(config, turn, messages) {
   if (!only(config,["enabled","model","maxOutput","policyHash"]) || config.enabled !== true ||
       !only(turn, ["owner","sessionProof","keyHash","thread","id","provider","payer","model"]) ||
@@ -51,8 +61,7 @@ export function openAITextContract(config, current, messages, admittedFingerprin
       if (!finish || !usage) invalid();
       return {kind:"complete",fingerprint:request.fingerprint,generation,finish,usage,billing:"unverified"};
     }
-    let event;
-    try { event = JSON.parse(data); } catch { invalid(); }
+    const event = parseEvent(data);
     if (usage || event?.object !== "chat.completion.chunk" || event.error != null ||
         !identifier(event.id) || (generation && generation !== event.id) || event.model !== model ||
         !Array.isArray(event.choices)) invalid();
@@ -60,10 +69,18 @@ export function openAITextContract(config, current, messages, admittedFingerprin
     if (finish) {
       if (event.choices.length !== 0) invalid();
       const u = event.usage;
-      const input = u?.prompt_tokens, output = u?.completion_tokens;
-      const cached = u?.prompt_tokens_details?.cached_tokens ?? null;
-      const reasoning = u?.completion_tokens_details?.reasoning_tokens ?? null;
-      if (![input,output,u?.total_tokens].every(count) || input + output !== u.total_tokens || output > maxOutput ||
+      if (!only(u,["prompt_tokens","completion_tokens","total_tokens","prompt_tokens_details","completion_tokens_details","cost"])) invalid();
+      const input = u.prompt_tokens, output = u.completion_tokens;
+      const prompt = u.prompt_tokens_details, completion = u.completion_tokens_details;
+      if ((prompt != null && !only(prompt,["cached_tokens","audio_tokens"])) ||
+          (completion != null && !only(completion,["reasoning_tokens","audio_tokens","accepted_prediction_tokens","rejected_prediction_tokens"]))) invalid();
+      for (const unsupported of [prompt?.audio_tokens,completion?.audio_tokens,
+        completion?.accepted_prediction_tokens,completion?.rejected_prediction_tokens]) {
+        if (unsupported != null && unsupported !== 0) invalid();
+      }
+      const cached = prompt?.cached_tokens ?? null;
+      const reasoning = completion?.reasoning_tokens ?? null;
+      if (![input,output,u.total_tokens].every(count) || input + output !== u.total_tokens || output > maxOutput ||
           (cached !== null && (!count(cached) || cached > input)) ||
           (reasoning !== null && (!count(reasoning) || reasoning > output))) invalid();
       usage = {input,output,cached,reasoning};

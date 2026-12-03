@@ -13,7 +13,8 @@ const chunk = (choices,extra={}) => JSON.stringify({object:"chat.completion.chun
 const first = chunk([choice({role:"assistant",content:"Xin "})],{usage:null});
 const last = chunk([choice({content:"chào",refusal:null},"stop")]);
 const counts = {prompt_tokens:12,completion_tokens:5,total_tokens:17,
-  prompt_tokens_details:{cached_tokens:4},completion_tokens_details:{reasoning_tokens:2}};
+  prompt_tokens_details:{cached_tokens:4,audio_tokens:0},
+  completion_tokens_details:{reasoning_tokens:2,audio_tokens:0,accepted_prediction_tokens:0,rejected_prediction_tokens:0}};
 const usage = chunk([],{usage:counts});
 
 describe("offline OpenAI direct text contract", () => {
@@ -64,6 +65,22 @@ describe("offline OpenAI direct text contract", () => {
     accept(chunk([choice({content:"partial"},"length")]));
     accept(chunk([],{usage:{prompt_tokens:1,completion_tokens:2,total_tokens:3,cost:0}}));
     expect(accept("[DONE]")).toMatchObject({finish:"length",usage:{cached:null,reasoning:null},billing:"unverified"});
+  });
+
+  it("rejects non-text or malformed breakdowns and numbers rounded by JSON parsing", () => {
+    for (const fields of [{audio_tokens:1},{prompt_tokens_details:"invalid"},{completion_tokens_details:[]},
+      {prompt_tokens_details:{audio_tokens:1}},{completion_tokens_details:{audio_tokens:1}},
+      {completion_tokens_details:{audio_tokens:"0"}},{completion_tokens_details:{accepted_prediction_tokens:1}},
+      {prompt_tokens_details:{unknown_tokens:1}}]) {
+      const {accept} = start();
+      accept(last);
+      expect(() => accept(chunk([],{usage:{...counts,...fields}}))).toThrow("openai_direct_unavailable");
+    }
+    for (const literal of ["12.00000000000000001","12.0","12e0"]) {
+      const {accept} = start();
+      accept(last);
+      expect(() => accept(usage.replace('"prompt_tokens":12','"prompt_tokens":'+literal))).toThrow("openai_direct_unavailable");
+    }
   });
 
   it("permanently rejects incomplete, conflicting, oversized and non-text event sequences", () => {

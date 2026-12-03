@@ -17,6 +17,9 @@ class ExcerptSelectionTest {
         assertNull(selectedExcerpt(source, 1, 2))
         assertNull(selectedExcerpt(source, 2, 3))
         assertNull(selectedExcerpt(source, 3, 4))
+        assertEquals(true, matchesCitation(source, 3, 4, "\u0301"))
+        assertEquals(false, matchesCitation(source, 1, 2, source.substring(1, 2)))
+        assertEquals(false, matchesCitation(source, 3, 4, "a"))
         assertNull(selectedExcerpt(source, 4, 4))
         assertNull(selectedExcerpt("x".repeat(2001), 0, 2001))
     }

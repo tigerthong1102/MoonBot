@@ -715,8 +715,15 @@ public struct CompanionClient: Sendable {
         public let historyGeneration: Int
     }
 
-    public struct Excerpt: Decodable, Identifiable, Sendable { public let id, title, quote: String }
-    public struct ExcerptList: Decodable, Sendable { public let revision: Int; public let items: [Excerpt] }
+    public struct Excerpt: Decodable, Identifiable, Equatable, Sendable { public let id, title, quote: String }
+    public struct ExcerptList: Decodable, Equatable, Sendable {
+        public let revision: Int
+        public let items: [Excerpt]
+
+        public func preservesPresentation(of previous: Self?, scope: MobileHistoryScope, previousScope: MobileHistoryScope?) -> Bool {
+            previousScope?.account == scope.account && previousScope?.historyGeneration == scope.historyGeneration && self == previous
+        }
+    }
     public struct ExcerptSource: Decodable, Sendable { public let content, instance, fingerprint: String; public let revision: Int }
     public struct Citation: Decodable, Sendable { public let quote, content: String; public let start, end: Int }
 

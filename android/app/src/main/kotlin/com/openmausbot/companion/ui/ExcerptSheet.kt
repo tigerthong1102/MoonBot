@@ -21,6 +21,8 @@ import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.Message
 import com.openmausbot.companion.core.Session
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal fun selectedExcerpt(content: String, start: Int, end: Int): String? {
@@ -30,9 +32,15 @@ internal fun selectedExcerpt(content: String, start: Int, end: Int): String? {
     return content.substring(start, end).takeIf { it.isNotBlank() }
 }
 
+internal fun matchesCitation(content: String, start: Int, end: Int, quote: String): Boolean {
+    if (start < 0 || end > content.length || start >= end || end - start > 2000) return false
+    if (content[start].isLowSurrogate() || content[end - 1].isHighSurrogate()) return false
+    return content.substring(start, end) == quote
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ExcerptSheet(session: Session, connection: String, thread: String, messages: List<Message>, close: () -> Unit) {
+internal fun ExcerptSheet(session: Session, connection: String, thread: String, messages: List<Message>, refreshMillis: Long = 15_000, close: () -> Unit) {
     val active by session.connection.collectAsState()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     if (active?.id != connection || !lifecycle.isAtLeast(Lifecycle.State.RESUMED)) return
@@ -47,16 +55,22 @@ internal fun ExcerptSheet(session: Session, connection: String, thread: String, 
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    suspend fun reload() {
+    fun clear() {
+        editor = TextFieldValue()
         prepared = null
         citation = null
         deletion = null
         owner = null
         list = null
+    }
+    suspend fun reload(revalidate: Boolean = false) {
+        if (!revalidate) clear()
         val history = session.excerptRequest(connection) { it.mobileHistoryScope() }
-        if (history?.savedExcerpts != true) { failed = true; return }
+        if (history?.savedExcerpts != true) { clear(); failed = true; return }
+        if (history != owner) clear()
         val rows = session.excerptRequest(connection) { it.excerpts(history) }
-        if (rows == null) { failed = true; return }
+        if (rows == null) { clear(); failed = true; return }
+        if (rows != list) clear()
         owner = history
         list = rows
     }
@@ -67,14 +81,28 @@ internal fun ExcerptSheet(session: Session, connection: String, thread: String, 
         scope.launch {
             try { action() }
             catch (error: CancellationException) {
-                owner = null; list = null; prepared = null; citation = null; deletion = null
+                clear()
                 failed = true
                 throw error
             }
             finally { busy = false }
         }
     }
-    LaunchedEffect(connection, thread) { reload() }
+    LaunchedEffect(connection, thread) {
+        reload()
+        while (true) {
+            delay(refreshMillis)
+            if (!busy) {
+                busy = true
+                try { reload(revalidate = true) }
+                catch (error: CancellationException) {
+                    clear()
+                    failed = true
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                } finally { busy = false }
+            }
+        }
+    }
     ModalBottomSheet(onDismissRequest = close) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
             Text(stringResource(R.string.excerpts), style = MaterialTheme.typography.titleLarge)
@@ -125,7 +153,7 @@ internal fun ExcerptSheet(session: Session, connection: String, thread: String, 
                             Row {
                                 TextButton(enabled = !busy, onClick = { run {
                                     citation = session.excerptRequest(connection) { it.citation(account, item.id) }?.takeIf { source ->
-                                        selectedExcerpt(source.content, source.start, source.end) == source.quote
+                                        matchesCitation(source.content, source.start, source.end, source.quote)
                                     }
                                     if (citation == null) { failed = true; reload() }
                                 } }) { Text(stringResource(R.string.excerpt_source)) }

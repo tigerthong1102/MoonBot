@@ -220,6 +220,34 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun `open source with a web combining-mark quote disappears after peer forget`() {
+        val forgotten = java.util.concurrent.atomic.AtomicBoolean()
+        answerAction = { request ->
+            when (request.path) {
+                "/api/excerpts/list" -> if (forgotten.get()) json("""{"revision":2,"items":[]}""")
+                    else json("""{"revision":1,"items":[{"id":"web","title":"Ledger","quote":"\u0301"}]}""")
+                "/api/excerpts/citation" -> json("""{"content":"xa\u0301b","quote":"\u0301","start":2,"end":3}""")
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        mount(mobile = true) {
+            val show = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (!show.value) SettingsButton("Open excerpts") { show.value = true }
+            if (show.value) ExcerptSheet(scene.session, "thread-fixture", "first", emptyList(), refreshMillis = 1500) {}
+        }
+        compose.onNodeWithText("Open excerpts").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("View source").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("View source").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("xa\u0301b").fetchSemanticsNodes().isNotEmpty() }
+        forgotten.set(true)
+        compose.mainClock.advanceTimeBy(1600)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("xa\u0301b").fetchSemanticsNodes().isEmpty() &&
+            compose.onAllNodesWithText("Choose a message from this conversation").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(compose.onAllNodesWithText("Ledger").fetchSemanticsNodes().isEmpty())
+        assertTrue(requests.none { it.path == "/api/excerpts/forget" })
+    }
+
+    @Test
     fun `excerpt confirmation disappears when switching to another account`() {
         val other = Connection(id = "other-owner", name = "Other", host = "127.0.0.1", port = server.port,
             serverEnvironmentId = "startupbot-mobile:fixture")

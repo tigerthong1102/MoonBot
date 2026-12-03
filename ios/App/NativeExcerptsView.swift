@@ -27,6 +27,30 @@ private struct SourceSelection: UIViewRepresentable {
     }
 }
 
+private struct CitationText: UIViewRepresentable {
+    let content: String
+    let range: NSRange
+
+    func makeUIView(context: Context) -> UILabel {
+        let label = UILabel()
+        label.numberOfLines = 0
+        label.adjustsFontForContentSizeCategory = true
+        return label
+    }
+
+    func updateUIView(_ label: UILabel, context: Context) {
+        let body = UIFont.preferredFont(forTextStyle: .body)
+        let text = NSMutableAttributedString(string: content, attributes: [.font: body])
+        text.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range)
+        label.attributedText = text
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UILabel, context: Context) -> CGSize? {
+        guard let width = proposal.width else { return nil }
+        return uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+    }
+}
+
 struct NativeExcerptsView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
@@ -44,15 +68,22 @@ struct NativeExcerptsView: View {
     @State private var failed = false
     @State private var operation: Task<Void, Never>?
 
-    private func reload() async throws {
+    private func clear() {
+        selection = NSRange(location: 0, length: 0)
         list = nil
         prepared = nil
         deletion = nil
         citation = nil
         account = nil
+    }
+
+    private func reload(revalidate: Bool = false) async throws {
+        if !revalidate { clear() }
         let scope = try await session.excerptRequest(connectionID: connectionID) { try await $0.mobileHistoryScope() }
         guard scope.savedExcerpts == true else { throw CancellationError() }
+        if scope.account != account?.account || scope.historyGeneration != account?.historyGeneration { clear() }
         let rows = try await session.excerptRequest(connectionID: connectionID) { try await $0.excerpts(scope: scope) }
+        if !rows.preservesPresentation(of: list, scope: scope, previousScope: account) { clear() }
         account = scope
         list = rows
     }
@@ -92,10 +123,8 @@ struct NativeExcerptsView: View {
                         Button("Cancel") { self.deletion = nil }
                     } else if let citation {
                         Text(verbatim: citation.quote).bold()
-                        if let range = Range(NSRange(location: citation.start, length: citation.end - citation.start), in: citation.content) {
-                            Text(verbatim: String(citation.content[..<range.lowerBound]))
-                                + Text(verbatim: String(citation.content[range])).bold()
-                                + Text(verbatim: String(citation.content[range.upperBound...]))
+                        if let range = MobileExcerptSelection.citationRange(in: citation.content, start: citation.start, end: citation.end, quote: citation.quote) {
+                            CitationText(content: citation.content, range: range)
                         }
                         Button("Back to excerpts") { self.citation = nil }
                     } else if let prepared {
@@ -121,9 +150,7 @@ struct NativeExcerptsView: View {
                                 Text(verbatim: item.quote)
                                 Button("View source") { run {
                                     let source = try await session.excerptRequest(connectionID: connectionID) { try await $0.citation(scope: account, id: item.id) }
-                                    guard source.start >= 0, source.end > source.start, source.end <= source.content.utf16.count,
-                                          let text = MobileExcerptSelection.text(in: source.content, range: NSRange(location: source.start, length: source.end - source.start)),
-                                          text.utf16.elementsEqual(source.quote.utf16) else { throw CancellationError() }
+                                    guard MobileExcerptSelection.citationRange(in: source.content, start: source.start, end: source.end, quote: source.quote) != nil else { throw CancellationError() }
                                     citation = source
                                 } }
                                 Button("Delete excerpt", role: .destructive) { deletion = item }
@@ -154,7 +181,18 @@ struct NativeExcerptsView: View {
             .disabled(operation != nil)
             .navigationTitle("Saved excerpts")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-            .task { do { try await reload() } catch { if !Task.isCancelled { failed = true } } }
+            .task {
+                do { try await reload() } catch { clear(); failed = true }
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(15)) } catch { break }
+                    if operation == nil {
+                        run {
+                            do { try await reload(revalidate: true) }
+                            catch { clear(); throw error }
+                        }
+                    }
+                }
+            }
             .onDisappear { operation?.cancel() }
         }
     }

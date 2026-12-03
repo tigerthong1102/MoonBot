@@ -23,6 +23,14 @@ import com.openmausbot.companion.core.StreamFrame
 import com.openmausbot.companion.core.target
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import okhttp3.mockwebserver.Dispatcher
@@ -121,14 +129,103 @@ class MobileTextDocumentProviderTest {
                 compose.runOnIdle { assertTrue(registry.dispatchResult(registry.requestCode, uri)) }
                 compose.waitUntil(5_000) { entered.count == 0L }
                 compose.onNodeWithContentDescription("Start dictation").assertIsNotEnabled()
+                restore.emulateSavedInstanceStateRestore()
+                compose.waitForIdle()
+                compose.onNodeWithContentDescription("Start dictation").assertIsNotEnabled()
                 release.countDown()
-                compose.waitUntil(5_000) { scene.environment.chatDrafts.get(fixture.threadId)?.typedSnapshot == "Kế hoạch" }
+                try {
+                    compose.waitUntil(5_000) {
+                        compose.waitForIdle()
+                        scene.environment.chatDrafts.get(fixture.threadId)?.typedSnapshot == "Kế hoạch"
+                    }
+                } catch (error: Throwable) {
+                    val model = androidx.lifecycle.ViewModelProvider(compose.activity)[MobileTextImportModel::class.java]
+                    throw AssertionError("Import pending ${model.pending}, draft ${scene.environment.chatDrafts.get(fixture.threadId)}", error)
+                }
                 compose.onNodeWithText("Kế hoạch").assertIsEnabled()
                 compose.onNodeWithContentDescription("Start dictation").assertIsEnabled()
             } finally {
                 release.countDown()
                 scene.session.disconnect()
             }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun stalledProviderTimesOutAndItsLateResultIsIgnored() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(dispatcher)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val (_, uri) = provide("notes.txt", "text/plain") {
+            entered.countDown()
+            while (release.count > 0) {
+                try { release.await() } catch (_: InterruptedException) { }
+            }
+        }
+        val finished = CountDownLatch(1)
+        val model = MobileTextImportModel(timeoutMillis = 1_000, workerFinished = { finished.countDown() })
+        val originalLock = ChatDraftHolder.Attachments()
+        try {
+            model.start(listOf("mobile-fixture", "thread"), RuntimeEnvironment.getApplication().contentResolver, uri, originalLock)
+            assertTrue(originalLock.preparing.value)
+            runCurrent()
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            advanceTimeBy(1_001)
+            runCurrent()
+            assertTrue(model.pending?.result?.isFailure == true)
+            val (_, otherUri) = provide("healthy.txt", "text/plain", authority = "fixture.mobile.text")
+            val healthyDone = CountDownLatch(1)
+            val healthy = MobileTextImportModel(timeoutMillis = 1_000, workerFinished = { healthyDone.countDown() })
+            healthy.start(listOf("mobile-fixture", "other"), RuntimeEnvironment.getApplication().contentResolver, otherUri, ChatDraftHolder.Attachments())
+            runCurrent()
+            assertTrue(healthyDone.await(5, TimeUnit.SECONDS))
+            runCurrent()
+            assertEquals("Kế hoạch", healthy.pending?.result?.getOrNull())
+            healthy.discard()
+            release.countDown()
+            assertTrue(finished.await(5, TimeUnit.SECONDS))
+            runCurrent()
+            assertTrue(model.pending?.result?.isFailure == true)
+            model.discard()
+            assertTrue(!originalLock.preparing.value)
+        } finally {
+            release.countDown()
+            model.discard()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun systemBackWhileThreadIsOpeningDiscardsThePendingImport() {
+        val release = CountDownLatch(1)
+        val (_, uri) = provide("notes.txt", "text/plain") { release.await(5, TimeUnit.SECONDS) }
+        val scene = WiringScene()
+        val model = androidx.lifecycle.ViewModelProvider(compose.activity)[MobileTextImportModel::class.java]
+        val lock = ChatDraftHolder.Attachments()
+        var left = false
+        try {
+            compose.setContent {
+                CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                    CompanionTheme(darkTheme = false) {
+                        ChatScreen(Destination.Thread("pending-thread"), {}, { left = true }, {}, {})
+                    }
+                }
+            }
+            compose.runOnIdle {
+                model.start(listOf("connection", "pending-thread"), compose.activity.contentResolver, uri, lock)
+                assertTrue(lock.preparing.value)
+                compose.activity.onBackPressedDispatcher.onBackPressed()
+            }
+            compose.runOnIdle {
+                assertTrue(left)
+                assertEquals(null, model.pending)
+                assertTrue(!lock.preparing.value)
+            }
+        } finally {
+            release.countDown()
+            model.discard()
         }
     }
 
@@ -164,12 +261,12 @@ class MobileTextDocumentProviderTest {
         assertTrue(provider.openModes.isEmpty())
     }
 
-    private fun provide(name: String, mime: String, beforeOpen: () -> Unit = {}): Pair<Document, Uri> {
+    private fun provide(name: String, mime: String, authority: String = "fixture.mobile.text", beforeOpen: () -> Unit = {}): Pair<Document, Uri> {
         val file = temp.newFile().apply { writeText("Kế hoạch") }
         val provider = Document(file, name, mime, beforeOpen)
-        val uri = Uri.parse("content://fixture.mobile.text/document/selected")
+        val uri = Uri.parse("content://$authority/document/selected")
         provider.attachInfo(RuntimeEnvironment.getApplication(), ProviderInfo().apply {
-            authority = uri.authority
+            this.authority = uri.authority
             exported = true
         })
         ShadowContentResolver.registerProviderInternal(uri.authority, provider)

@@ -2,6 +2,7 @@ package com.openmausbot.companion.ui
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.CancellationSignal
 import android.provider.OpenableColumns
 import java.io.IOException
 import java.io.InputStream
@@ -35,14 +36,22 @@ internal object MobileTextImport {
     enum class Problem { FORMAT, TOO_LARGE, UNREADABLE }
     class Rejected(val problem: Problem) : IOException()
 
-    fun read(resolver: ContentResolver, uri: Uri): String {
+    fun read(
+        resolver: ContentResolver, uri: Uri, signal: CancellationSignal? = null,
+        onStream: (InputStream) -> Unit = {},
+    ): String {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT) throw Rejected(Problem.FORMAT)
-        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null, signal)?.use {
             val nameIndex = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if (nameIndex >= 0 && it.moveToFirst()) it.getString(nameIndex) else null
         }
         if (!accepts(name, resolver.getType(uri))) throw Rejected(Problem.FORMAT)
-        return resolver.openInputStream(uri)?.use(::decode) ?: throw Rejected(Problem.UNREADABLE)
+        return resolver.openAssetFileDescriptor(uri, "r", signal)?.use { descriptor ->
+            descriptor.createInputStream().use { input ->
+                onStream(input)
+                decode(input)
+            }
+        } ?: throw Rejected(Problem.UNREADABLE)
     }
 
     fun accepts(name: String?, mime: String?): Boolean = when (name?.substringAfterLast('.', "")?.lowercase()) {

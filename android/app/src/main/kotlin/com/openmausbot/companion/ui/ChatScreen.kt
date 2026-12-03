@@ -101,6 +101,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.AttachmentPolicy
@@ -125,7 +126,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -139,14 +139,18 @@ fun ChatScreen(
     onOpenChat: (Chat) -> Unit = {},
 ) {
     val session = LocalCompanion.current.session
+    val textImport: MobileTextImportModel = viewModel()
     val state by session.state.collectAsState()
 
     val resolution = remember(state, destination) {
         ThreadResolution.resolve(state, destination)
     }
     when (resolution) {
-        ThreadResolution.Result.Waiting -> OpeningThread(onBack)
-        ThreadResolution.Result.Gone -> LaunchedEffect(destination) { onBack() }
+        ThreadResolution.Result.Waiting -> {
+            BackHandler { textImport.discard(); onBack() }
+            OpeningThread { textImport.discard(); onBack() }
+        }
+        ThreadResolution.Result.Gone -> LaunchedEffect(destination) { textImport.discard(); onBack() }
         is ThreadResolution.Result.Open -> {
             val resolved = (destination as? Destination.Thread)?.let { resolution.chat.target }
             LaunchedEffect(resolved) { if (resolved != null) onResolved(resolved) }
@@ -441,9 +445,45 @@ private fun LoadedChat(
             requestedTextImport, textImportDestination, importConnectionResolved,
         )
     }
-    val textImportJob = remember(textImportDestination) { mutableStateOf<Job?>(null) }
-    DisposableEffect(textImportJob) {
-        onDispose { textImportJob.value?.cancel() }
+    val textImport: MobileTextImportModel = viewModel()
+    val pendingTextImport = textImport.pending
+    SideEffect {
+        if (pendingTextImport != null && textImportDestination?.matchesRequest(pendingTextImport.destination) == true) {
+            textImport.bindLock(attachmentDraft)
+        }
+    }
+    LaunchedEffect(pendingTextImport, textImportDestination, importConnectionResolved) {
+        val pending = pendingTextImport ?: return@LaunchedEffect
+        val destination = textImportDestination
+        if (destination == null && !importConnectionResolved) return@LaunchedEffect
+        if (destination == null || !destination.matchesRequest(pending.destination) ||
+            !destination.isCurrent(currentTextImportDestination, session.connection.value?.id)
+        ) {
+            textImport.discard()
+            preparingAttachments = false
+            return@LaunchedEffect
+        }
+        val result = pending.result ?: return@LaunchedEffect
+        textImport.discard()
+        preparingAttachments = false
+        result.fold(
+            onSuccess = { text ->
+                try {
+                    composer.onTypedChange(MobileTextImport.append(composer.text, text))
+                    publishFrom(composer)
+                } catch (error: MobileTextImport.Rejected) {
+                    attachmentError = context.getString(R.string.mobile_import_text_limit)
+                }
+            },
+            onFailure = { error ->
+                val message = when ((error as? MobileTextImport.Rejected)?.problem) {
+                    MobileTextImport.Problem.FORMAT -> R.string.mobile_import_text_format
+                    MobileTextImport.Problem.TOO_LARGE -> R.string.mobile_import_text_limit
+                    else -> R.string.mobile_import_text_failed
+                }
+                attachmentError = context.getString(message)
+            },
+        )
     }
     val pickTextFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val request = requestedTextImport
@@ -456,27 +496,7 @@ private fun LoadedChat(
         preparingAttachments = true
         attachmentError = null
         dictation.stop()
-        textImportJob.value = scope.launch {
-            try {
-                val text = runInterruptible(Dispatchers.IO) { MobileTextImport.read(context.contentResolver, uri) }
-                if (destination.isCurrent(currentTextImportDestination, session.connection.value?.id)) {
-                    composer.onTypedChange(MobileTextImport.append(composer.text, text))
-                    publishFrom(composer)
-                }
-            } catch (error: Exception) {
-                if (error is kotlinx.coroutines.CancellationException) throw error
-                if (destination.isCurrent(currentTextImportDestination, session.connection.value?.id)) {
-                    val message = when ((error as? MobileTextImport.Rejected)?.problem) {
-                        MobileTextImport.Problem.FORMAT -> R.string.mobile_import_text_format
-                        MobileTextImport.Problem.TOO_LARGE -> R.string.mobile_import_text_limit
-                        else -> R.string.mobile_import_text_failed
-                    }
-                    attachmentError = context.getString(message)
-                }
-            } finally {
-                preparingAttachments = false
-            }
-        }
+        textImport.start(destination.saveRequest(), context.applicationContext.contentResolver, uri, attachmentDraft)
     }
     val canImportText = textImportDestination != null && requestedTextImport == null &&
         !preparingAttachments && !sendingMessage && !dictationLocked
@@ -494,14 +514,14 @@ private fun LoadedChat(
         }
     }
 
-    LaunchedEffect(threadId, dictation, textImportJob) {
+    LaunchedEffect(threadId, dictation, textImport) {
         var first = true
         dictation.transcript.collect { next ->
             if (first) {
                 first = false
                 return@collect
             }
-            if (textImportJob.value?.isActive == true) return@collect
+            if (textImport.pending != null) return@collect
             val merged = Dictation.draft(base = dictation.base, transcript = next)
             composer.onDictation(merged)
             publishFrom(composer)
@@ -685,6 +705,7 @@ private fun LoadedChat(
     }
 
     fun leaveToRoster() {
+        textImport.discard()
         composer.onLeaveToRoster()
         publishFrom(composer)
         onBack()
@@ -941,7 +962,7 @@ private fun LoadedChat(
     }
 
     if (showingTasks) {
-        if (chat.supportsTasks) TaskSheet(chat = chat, onDismiss = { showingTasks = false }, onSelectTask = onSelectTask, onDeletedCurrent = onBack)
+        if (chat.supportsTasks) TaskSheet(chat = chat, onDismiss = { showingTasks = false }, onSelectTask = onSelectTask, onDeletedCurrent = { textImport.discard(); onBack() })
     }
 
     if (showingProfile && bot != null) {

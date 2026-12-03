@@ -243,3 +243,29 @@ it("rechecks a wallet thread created by another gateway before personal admissio
     other.db.close();
   }
 });
+
+it.each(["managed","openrouter"])("keeps the selected model after rejected sends and conflicting %s retries", async provider => {
+  f.grant(account);
+  const alternate = {model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  f.config.mobileModels = [alternate];
+  f.save();
+  const first = {...message(),provider};
+  expect(await (await post("send",first)).text()).toContain("complete");
+  const selected = () => f.ledger.db.prepare("SELECT model FROM mobile_thread_models WHERE owner=? AND thread=?").get(account,first.thread).model;
+  const retry = {...first,id:randomUUID(),prompt:"retry"};
+  const key = f.settings.managementKey;
+  const reject = async body => {
+    if (provider === "managed") f.settings.managementKey = "";
+    else f.behavior.chatRejection = 429;
+    expect((await post("send",body)).status).toBe(provider === "managed" ? 503 : 429);
+    f.settings.managementKey = key;
+    f.behavior.chatRejection = 0;
+  };
+  await reject(retry);
+  expect((await post("send",{...retry,model:alternate.model})).status).toBe(409);
+  expect(selected()).toBe(f.config.model);
+  await reject({...retry,id:randomUUID(),model:alternate.model});
+  expect(selected()).toBe(f.config.model);
+  expect(await (await post("send",{...retry,id:randomUUID()})).text()).toContain("complete");
+  expect(f.generations.at(-1).model).toBe(f.config.model);
+});

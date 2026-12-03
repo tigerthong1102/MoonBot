@@ -12,8 +12,10 @@ export function mobileModels(db, readCatalog) {
   const stored = db.prepare("SELECT model FROM mobile_thread_models WHERE owner=? AND thread=?");
   const previouslyUsed = db.prepare(`SELECT coalesce(b.model,d.model) model FROM mobile_turns t
     LEFT JOIN mobile_byok_usage b ON b.owner=t.owner AND b.id=t.id
-    LEFT JOIN usage_details d ON d.owner=t.owner AND d.requestId=t.id
-    WHERE t.owner=? AND t.thread=? AND coalesce(b.model,d.model) IS NOT NULL ORDER BY t.created DESC,t.rowid DESC LIMIT 1`);
+    LEFT JOIN requests r ON r.owner=t.owner AND r.id=t.id AND r.state<>'retryable'
+    LEFT JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id
+    WHERE t.owner=? AND t.thread=? AND t.state NOT IN ('desktop','computer_needed')
+      AND coalesce(b.model,d.model) IS NOT NULL ORDER BY t.created DESC,t.rowid DESC LIMIT 1`);
   const save = db.prepare("INSERT INTO mobile_thread_models VALUES (?,?,?) ON CONFLICT(owner,thread) DO UPDATE SET model=excluded.model");
   function selected(owner,thread,config) {
     return stored.get(owner,thread)?.model ?? previouslyUsed.get(owner,thread)?.model ?? config.model;

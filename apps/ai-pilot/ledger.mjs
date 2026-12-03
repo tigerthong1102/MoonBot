@@ -266,6 +266,10 @@ export class Ledger {
       orders,
     };
   }
+  assertPersonalRetry(owner,id,keyHash,fingerprint) {
+    if (this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? AND (keyHash<>? OR fingerprint<>?) LIMIT 1")
+      .get(owner,id,keyHash,fingerprint)) throw new Fault(409,"request_conflict");
+  }
   assertRequestPayer(owner, id, provider) {
     if (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=?").get(owner,id))
       throw new Fault(409,"request_conflict");

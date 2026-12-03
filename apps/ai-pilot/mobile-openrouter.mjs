@@ -79,8 +79,7 @@ export function mobileOpenRouter(ledger, settings, http) {
       if (key.keyHash !== expectedKeyHash || pin?.keyHash !== expectedKeyHash) throw new Fault(409,"provider_conflict");
       ledger.assertRequestPayer(session.owner,id,"openrouter");
       const exposure = db.prepare("SELECT coalesce(sum(coalesce(cost,reserved)),0) n FROM mobile_byok_usage WHERE owner=? AND created>=?").get(session.owner, +day).n;
-      const prior = db.prepare("SELECT keyHash,fingerprint FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(session.owner,id);
-      if (prior && (prior.fingerprint !== fingerprint || prior.keyHash !== key.keyHash)) throw new Fault(409, "request_conflict");
+      ledger.assertPersonalRetry(session.owner,id,key.keyHash,fingerprint);
       const recent = db.prepare(`SELECT (SELECT count(*) FROM mobile_byok_usage WHERE owner=:owner AND created>=:since)
         + (SELECT count(*) FROM mobile_byok_rejections WHERE owner=:owner AND created>=:since) AS n`).get({ owner:session.owner, since:now-60000 }).n;
       if (recent >= 10) throw new Fault(429, "account_rate_limit");

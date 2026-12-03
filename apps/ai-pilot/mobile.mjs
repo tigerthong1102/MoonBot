@@ -1,3 +1,4 @@
+import { boundedRequest } from "./router.mjs";
 import { mobileModels } from "./mobile-models.mjs";
 import { nativeChat, nativePath } from "./native-chat.mjs";
 import { needsDesktop } from "./mobile-desktop-task.mjs";
@@ -527,7 +528,6 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner, thread))
         throw new Fault(409, "turn_in_progress");
       const policy = models.resolve(config,body.model === undefined ? models.selected(owner,thread,config) : body.model);
-      models.save.run(owner,thread,policy.model);
       const count = db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND thread=?").get(owner, thread).n;
       if (count >= 80) throw new Fault(409, "thread_full");
       const previous = db.prepare("SELECT prompt,answer FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('complete','limited') ORDER BY created DESC,rowid DESC LIMIT 8").all(owner, thread);
@@ -538,6 +538,11 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         if (size > 16384) break;
         context.unshift({ role: "user", content: turn.prompt }, { role: "assistant", content: turn.answer });
       }
+      const messages = [{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }];
+      const fingerprint = digest(JSON.stringify(boundedRequest({model:policy.model,messages},policy,owner)));
+      if (ownKey) ledger.assertPersonalRetry(owner,body.id,expectedKeyHash,fingerprint);
+      else if (db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=? AND fingerprint<>?").get(owner,body.id,fingerprint))
+        throw new Fault(409,"request_conflict");
       db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,'running',?)").run(owner, thread, body.id, body.prompt, Date.now());
       models.record.run(owner,body.id,policy.model,models.signature(policy));
       if (instance) db.prepare("INSERT INTO mobile_native_turn_instances VALUES (?,?,?)").run(owner,body.id,instance);
@@ -545,7 +550,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       const guardedRetry = db.prepare("SELECT 1 FROM mobile_handoff_guards WHERE owner=? AND thread=? AND original=? AND valid=1 LIMIT 1")
         .get(owner,thread,body.id);
       if (!existingThread || guardedRetry) db.prepare("INSERT OR IGNORE INTO mobile_new_thread_marks VALUES (?,?,?)").run(owner,body.id,thread);
-      return {policy,messages:[{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }]};
+      return {policy,messages};
     });
     const controller = new AbortController();
     const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller,instance,initialGeneration) : null;
@@ -590,7 +595,10 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (companion) controller.signal.throwIfAborted();
       const choice = result.choices[0];
       const state = choice.finish_reason === "stop" ? "complete" : "limited";
-      writeHistory(() => finish.run(state, choice.message.content, owner, body.id));
+      writeHistory(() => {
+        if (finish.run(state,choice.message.content,owner,body.id).changes)
+          models.save.run(owner,thread,policy.model);
+      });
       native.changed(owner);
       if (companion) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
       frame({ state });

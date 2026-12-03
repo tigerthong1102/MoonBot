@@ -39,12 +39,14 @@ grep -Fxq "$avd_name" mobile-artifacts/android/avds.txt
 emulator -port "$port" -avd "$avd_name" -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none > mobile-artifacts/android/emulator.log 2>&1 &
 emulator_pid=$!
 python3 scripts/mobile-command.py 180 adb -s "$serial" wait-for-device
+transport_id="$(adb devices -l | awk -v serial="$serial" '$1 == serial && $2 == "device" { for (i = 3; i <= NF; i++) if ($i ~ /^transport_id:[0-9]+$/) print substr($i, 14) }')"
+[[ "$transport_id" =~ ^[0-9]+$ ]]
 fixture_adb() {
-  kill -0 "$emulator_pid" && [[ "$(adb -s "$serial" emu avd name | tr -d '\r' | head -n 1)" == "$avd_name" ]] || {
+  kill -0 "$emulator_pid" && [[ "$(adb -t "$transport_id" emu avd name | tr -d '\r' | head -n 1)" == "$avd_name" ]] || {
     echo "The selected emulator does not belong to this smoke run" >&2
     return 1
   }
-  adb -s "$serial" "$@"
+  adb -t "$transport_id" "$@"
 }
 booted=0
 for attempt in $(seq 1 180); do

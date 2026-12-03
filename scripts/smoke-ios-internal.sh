@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mkdir -p mobile-artifacts/ios
-python3 scripts/mobile-command.py 30 xcrun simctl list devices available --json > mobile-artifacts/ios/devices.json
+inventory="$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/startupbot-simulators.XXXXXXXX")"
+trap 'rm -f "$inventory"' EXIT
+python3 scripts/mobile-command.py 30 xcrun simctl list devices available --json > "$inventory"
 xcrun --sdk iphonesimulator --show-sdk-version > mobile-artifacts/ios/sdk-version.txt
-selection="$(python3 - <<'PYSELECT'
+selection="$(python3 - "$inventory" <<'PYSELECT'
 import json
-x=json.load(open('mobile-artifacts/ios/devices.json'))
+import sys
+with open(sys.argv[1]) as inventory:
+    x=json.load(inventory)
 sdk=open('mobile-artifacts/ios/sdk-version.txt').read().strip().replace('.', '-')
 for runtime,devices in x['devices'].items():
     if not runtime.endswith('iOS-'+sdk): continue
@@ -15,11 +19,13 @@ for runtime,devices in x['devices'].items():
 raise SystemExit('No iPhone simulator runtime matches the selected Xcode SDK')
 PYSELECT
 )"
+rm -f "$inventory"
 read -r device_type runtime <<< "$selection"
 printf '%s\n' "$selection" > mobile-artifacts/ios/selected-runtime.txt
 simulator_id="$(python3 scripts/mobile-command.py 30 xcrun simctl create "StartupBotInternal-${GITHUB_RUN_ID:-local}" "$device_type" "$runtime")"
 cleanup() {
   outcome=$?
+  set +e
   if [[ "$outcome" != 0 ]]; then
     python3 scripts/mobile-command.py 30 xcrun simctl spawn "$simulator_id" log show --last 10m --style compact --predicate 'process == "StartupBot" OR process == "SpringBoard" OR process == "runningboardd" OR process == "amfid" OR process == "launchd_sim"' > mobile-artifacts/ios/simulator-system.log 2>&1 || true
     python3 scripts/mobile-command.py 30 xcrun simctl io "$simulator_id" screenshot mobile-artifacts/ios/failed-launch.png || true

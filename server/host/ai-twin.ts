@@ -71,6 +71,7 @@ export function createAiTwinHost(deps: {
         else {
           const supplemental = twinSupplementalEvidence(row, line.text);
           if (supplemental.length || twinHasMultipleQuestions(line.text)) rows.push({ ...row, ...(twinHasMultipleQuestions(line.text) ? { multipleQuestions: true as const } : {}) });
+          else if (twinHasQuestionMarker(line.text) || /[?？]$/u.test(line.text.trim())) rows.push({ ...row, incompleteEvidence: true });
           rows.push(...supplemental);
         }
       }

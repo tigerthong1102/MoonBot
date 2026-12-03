@@ -310,6 +310,19 @@ it("pauses a source when a plain reply could answer an unfinished bundled FAQ", 
   expect(twinLearningView([], [], rows, { thread: "one", message: "old" }).examples).toEqual([]);
 });
 
+it("pauses a headed unanswered FAQ and ignores acknowledgments to complete bundles", () => {
+  const old = sample("old", "Q: When is the invoice due?\nA: Friday afternoon.", 1, "one");
+  const heading = sample("heading", "Invoice FAQ\nQ: When is the invoice due?\nA:", 2, "two");
+  const reply = { ...sample("reply", "Monday morning.", 3, "two"), replyToId: "heading" };
+  expect(twinLearningView([], [], [old, heading, reply]).incompleteSources).toContain("two");
+  expect(twinLearningView([], [], [old, heading, reply], { thread: "one", message: "old" }).examples).toEqual([]);
+  const bundle = sample("bundle", "Q: A?\nA: First.\nQ: B?\nA: Second.", 4, "two");
+  const thanks = { ...sample("thanks", "Thanks for checking.", 5, "two"), replyToId: "bundle" };
+  const view = twinLearningView([], [], [old, bundle, thanks]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(entry => entry.message === "old")).toBe(true);
+});
+
 it("retains unrelated examples when safe secondary questions conflict", () => {
   const first = sample("first", "Q: Due date?\nA: Friday.\nQ: Who approves?\nA: Finance.", 1, "one");
   const second = sample("second", "Q: Due date?\nA: Friday.\nQ: Who approves?\nA: Sales.", 2, "two");

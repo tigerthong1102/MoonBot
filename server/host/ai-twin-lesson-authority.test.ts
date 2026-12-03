@@ -69,6 +69,20 @@ it("pauses suggestions and identifies a conversation that exceeds the evidence b
   } finally { spy.mockRestore(); path.mockRestore(); }
 });
 
+it("withholds replies when a private question cannot be used as conflict evidence", async () => {
+  const f = await fixture();
+  const question = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When do we pay fixture@example.test?" });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "On Friday morning.", replyToId: question.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "On Monday afternoon.", replyToId: question.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(view.examples).toEqual([]);
+  expect(JSON.stringify(view)).not.toContain("fixture@example.test");
+  const result = await f.call("/lessons", f.approved);
+  expect(result.status).toBe(409);
+  expect(result.data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
 it("does not run a full ownership scan when complete history exceeds the budget", async () => {
   const f = await fixture();
   f.policy.completeHistory = true;

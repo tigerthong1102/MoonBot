@@ -485,7 +485,7 @@ it.each(["hidden", "refocused"])("keeps the one-shot key confirmation across foc
   }
 });
 
-it.each(["twin_source_review_needed", "twin_source_unavailable"])("clears a rejected source review and refreshes its conflicting questions for %s", async code => {
+it.each(["twin_source_review_needed", "twin_source_unavailable", "twin_source_incomplete"])("clears a rejected source review and refreshes its conflicting questions for %s", async code => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   const view = { twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: ["personal"], delegations: [], phone: false } };
   apiMock.mockResolvedValueOnce(view);

@@ -142,7 +142,7 @@ export function createAiTwinRoutes(deps: {
           const { thread, message } = next.data.example;
           source = deps.source(auth, thread, message);
           const current = store.get();
-          if (!current.twin || current.twin.paused || !current.controls?.sourceIds.includes(thread) || !source || source.digest !== next.data.example.digest) {
+          if (!current.twin || current.twin.id !== next.data.id || current.twin.revision !== next.data.revision || current.twin.paused || !current.controls?.sourceIds.includes(thread) || !source || source.digest !== next.data.example.digest) {
             throw new TwinConflict();
           }
           if (!deps.learning(auth, current.controls.sourceIds, { thread, message }).examples.some((example) => example.thread === thread && example.message === message))

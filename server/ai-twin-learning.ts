@@ -24,7 +24,7 @@ function longInline(text: string): { question: string; answer: string } | undefi
   if (!question || second < 0 || !/^(?:A|Answer|Đáp|Trả lời)$/iu.test(rest.slice(0, second).trim())) return;
   return { question, answer: rest.slice(second + 1) };
 }
-export function twinEvidenceHash(text: string): string { return answerHash(longInline(text)?.answer ?? withoutAnswerLabel(text)); }
+export function twinEvidenceHash(text: string): string { return answerHash(longInline(text)?.answer ?? withoutAnswerLabel(text.trim())); }
 
 export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(row => !row.evidenceOnly && row.text.length >= 12);
 
@@ -88,11 +88,11 @@ export function twinLearningView(
   for (const { thread, message, replyToId, text, evidenceOnly, evidenceHash } of ordered) {
     const pair = longInline(text);
     const answered = replyToId && byMessage.get(thread + ":" + replyToId)?.text;
-    const parentQuestion = answered && withoutQuestionLabel(answered);
+    const parentQuestion = answered && (longInline(answered)?.question ?? withoutQuestionLabel(answered));
     const labeledParent = answered && hasQuestionLabel(answered);
     const question = pair?.question.trim() ?? (parentQuestion && !/[\r\n]/.test(parentQuestion) && (labeledParent || /[?？]$/u.test(parentQuestion)) ? parentQuestion : undefined);
     const answer = pair?.answer.trim() ?? (hasQuestionLabel(text) || (!hasAnswerLabel(text) && /[?？]$/u.test(text)) ? "" : withoutAnswerLabel(text));
-    if (!question || !answer) continue;
+    if (!question || !answer || /^(?:thanks|thank you|ok|okay|noted|cảm ơn|đã rõ|vâng|dạ)[!.\s]*$/iu.test(answer)) continue;
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
     if (!key) continue;

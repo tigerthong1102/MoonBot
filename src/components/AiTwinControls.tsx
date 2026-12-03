@@ -18,6 +18,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   const { twin, controls, lessons, canEnablePhone } = view;
   const [open, setOpen] = useState(false);
   const [scopes, setScopes] = useState<AiTwinLearningView | null>(null);
+  const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -28,10 +29,10 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
-    setScopes(previous => previous ? { ...previous, examples: [], conflictingQuestions: undefined } : null);
+    setLoading(true);
     void api<AiTwinLearningView>(AI_TWIN_LEARNING_PATH, { signal: abort.signal, timeoutMs: 8_000 })
-      .then((result) => { if (!abort.signal.aborted) setScopes(result); })
-      .catch(() => { if (!abort.signal.aborted) setError(true); });
+      .then((result) => { if (!abort.signal.aborted) { setScopes(result); setLoading(false); } })
+      .catch(() => { if (!abort.signal.aborted) { setScopes(previous => previous ? { ...previous, examples: [], conflictingQuestions: undefined } : null); setError(true); setLoading(false); } });
     return () => abort.abort();
   }, [open, twin?.revision, attempt, learningRefresh]);
 
@@ -88,6 +89,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         {scopes?.style && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.observedStyle", {
           samples: scopes.style.samples, words: scopes.style.typicalWords,
         })}</p>}
+        {loading ? <div aria-hidden="true" style={{ minHeight: (scopes?.examples.length ?? 0) * 80 + (scopes?.conflictingQuestions?.length ? 40 : 0) }} /> : <div>
         {!!scopes?.conflictingQuestions?.length && <div role="status" className="text-[13px]">
           <p>{t("settings.aiTwin.conflictingQuestions")}</p>
           <ul className="list-disc ps-5">{scopes.conflictingQuestions.map((question) => <li key={question}><span dir="auto" className="break-words">{question}</span></li>)}</ul>
@@ -99,6 +101,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
           <button type="button" className="ui-button" disabled={pending || !scopes}
             onClick={() => reviewExample(example)}>{t("settings.aiTwin.reviewExample")}</button>
         </div>)}
+        </div>}
       </section>
       <section className="flex flex-col gap-2">
         <h3 className="text-[13px] font-medium">{t("settings.aiTwin.delegation")}</h3>

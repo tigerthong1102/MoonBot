@@ -4,6 +4,15 @@ import { twinSourceIndex } from "./ai-twin-lesson-sources.ts";
 
 const sample = (message: string, text: string, ts: number, thread = "private"): TwinLearningRow => ({ thread, message, text, ts });
 
+it("detects corrections to inline pairs and ignores acknowledgements", () => {
+  const parent = sample("p", "Q: When is the invoice due?\nA: Friday.", 1);
+  const correction = { ...sample("c", "A: Monday.", 2), replyToId: "p" };
+  expect(twinLearningView([], [], [parent, correction]).conflictingQuestions).toEqual(["When is the invoice due?"]);
+  const thanks = { ...sample("t", "Thanks!", 3), replyToId: "p" };
+  expect(twinLearningView([], [], [parent, thanks]).conflictingQuestions).toBeUndefined();
+  expect(twinEvidenceHash("  A: same secret answer")).toBe(twinEvidenceHash("A: same secret answer"));
+});
+
 it("surfaces established question and answer pairs across the granted history", () => {
   const history = Array.from({ length: 200 }, (_, index) => sample("message-" + index, "Writing style observed in a newer owner message.", index + 10));
   const question = sample("question", "Ai duyệt yêu cầu xuất hàng?", 2);

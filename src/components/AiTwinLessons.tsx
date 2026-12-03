@@ -34,15 +34,18 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
   const [selected, setSelected] = useState<string[]>([]);
   const [confirmation, setConfirmation] = useState<{ twinId: string; revision: number; lessons: Pick<AiTwinLesson, "id" | "question">[] } | null>(null);
   const active = useRef(false);
+  const processedExample = useRef<AiTwinLearningExample | null>(null);
   const addLessonButton = useRef<HTMLButtonElement>(null);
   const questionInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!example) {
+      processedExample.current = null;
       setForm((current) => current?.example ? null : current);
       return;
     }
-    if (active.current) return;
+    if (active.current || processedExample.current === example) return;
+    processedExample.current = example;
     setOpen(true);
     setError(null);
     setSelecting(false);
@@ -54,7 +57,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
       allowProvider: false,
       example: { thread: example.thread, message: example.message, digest: example.digest },
     });
-  }, [example]);
+  }, [example, pending]);
 
   const reviewingExample = Boolean(form?.example);
   useEffect(() => { if (reviewingExample) questionInput.current?.focus(); }, [reviewingExample]);

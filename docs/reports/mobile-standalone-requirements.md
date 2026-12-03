@@ -80,6 +80,10 @@ Với mã `c8a310fc4`: 232 test gateway/i18n, 449 Swift core, 653 Android core v
 
 Bản sửa audio iOS tại `5e1065d45` chỉ giải phóng audio session khi dictation đã kích hoạt thành công; test Simulator `SpeechDictationSessionTests` đạt; sau đó chạy toàn bộ 38 test app trên Simulator với mã `bf45757d4`, đều đạt. So cùng fixture #219 và iPhone 17 Simulator iOS 27.2, cảnh báo runtime tại luồng gửi chat từ 1 ở `6ca246ced` xuống 0 ở `874801dda`; lượt sau đạt cả test audio và luồng chat (2/2). Không kết luận chắc nguyên nhân chỉ từ một lượt và chưa thử micro thật. CI từ xa và thiết bị vật lý vẫn cần kiểm tra.
 
+### Kiểm thử iPhone màn hình nhỏ
+
+Ngày 03/12, iPhone SE (thế hệ 3) Simulator iOS 27.2: onboarding tiếng Việt đạt 1/1 và fixture HTTPS `#219` trên mã app `6ca246ced` đạt luồng OTP giả → chat → tạo/xóa lời nhắc → lưu/mở/quên trích dẫn (1/1). Kết quả lần lượt tại `/tmp/startupbot-ios-small-onboarding.xcresult` và `/tmp/startupbot-ios-small-e2e.xcresult`. Đây là Simulator với gateway/provider giả; chưa phải iPhone thật hoặc thử dịch vụ thật.
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |

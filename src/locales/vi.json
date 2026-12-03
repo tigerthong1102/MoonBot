@@ -12033,7 +12033,7 @@
   "mobileChat.receiptRepeat": "Nhập lại toàn bộ mã từ bản đã lưu",
   "mobileChat.receiptMismatch": "Mã không khớp. Hãy kiểm tra bản đã lưu.",
   "mobileChat.deletionRequest": "Yêu cầu xóa tài khoản",
-  "mobileChat.deletionCopies": "Bản nháp và nội dung đã gửi đến thiết bị khác có thể vẫn còn trên thiết bị đó. Yêu cầu này không thể thu hồi các bản sao đó.",
+  "mobileChat.deletionCopies": "Công việc đã gửi đi xử lý có thể tiếp tục và phát sinh phí. Yêu cầu này không thể thu hồi bản nháp hoặc bản sao đã gửi tới thiết bị khác.",
   "mobileChat.deletionScope": "Hãy sao lưu trước. Khi xác nhận, cổng này xóa vĩnh viễn chat riêng, đoạn trích và lịch, dừng lượt sau và khóa truy cập kể cả ví. Lượt đã gửi vẫn có thể tính phí. Hãy xử lý số dư trước. Các hệ thống khác cần xét riêng và chưa có thời hạn. Người còn quyền vẫn giữ nội dung chung. Hồ sơ giao dịch được giữ để đối soát và xử lý tranh chấp trong khi chờ rà soát. Hãy tự quản lý thuê bao trên cửa hàng.",
   "mobileChat.deletionConfirm": "Xóa dữ liệu tại cổng và yêu cầu xét xóa tài khoản",
   "mobileChat.deletionCancel": "Hủy",

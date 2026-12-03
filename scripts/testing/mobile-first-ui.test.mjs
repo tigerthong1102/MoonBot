@@ -549,10 +549,10 @@ it("explains a pending personal charge without retrying closure or displaying pr
 });
 
 it.each([
-  ["en","another device may remain there"],
-  ["vi","có thể vẫn còn trên thiết bị đó"],
-  ["pt-BR","podem continuar nele"],
-])("shows the warning about transferred copies before confirmation in %s",async(language,phrase)=>{
+  ["en","may continue and incur charges","cannot recall drafts or other copies"],
+  ["vi","có thể tiếp tục và phát sinh phí","không thể thu hồi bản nháp hoặc bản sao"],
+  ["pt-BR","podem continuar e gerar cobranças","não pode recuperar nem apagar rascunhos"],
+])("warns about ongoing work, charges and transferred copies before confirmation in %s",async(language,work,copies)=>{
   mountPage(language);
   const requests=[];
   vi.stubGlobal("fetch",vi.fn(async path=>{
@@ -569,7 +569,8 @@ it.each([
   const confirm=el("deletionForm").querySelector('[data-t="deletionConfirm"]');
   const warning=el(confirm.getAttribute("aria-describedby"));
   expect(el("deletionOtp").getAttribute("aria-describedby")?.split(/\s+/)).toContain(warning.id);
-  expect(warning.textContent).toContain(phrase);
+  expect(warning.textContent).toContain(work);
+  expect(warning.textContent).toContain(copies);
   expect(warning.closest("[hidden]")).toBeNull();
   expect(warning.nextElementSibling).toBe(confirm);
   expect(requests).toEqual(["/mobile/account-deletion/start"]);

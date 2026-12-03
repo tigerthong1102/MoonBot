@@ -12013,7 +12013,7 @@
   "mobileChat.receiptRepeat": "Digite a chave completa da cópia salva",
   "mobileChat.receiptMismatch": "A chave não confere. Verifique a cópia salva.",
   "mobileChat.deletionRequest": "Solicitar exclusão da conta",
-  "mobileChat.deletionCopies": "Rascunhos e outros conteúdos já enviados para outro dispositivo podem continuar nele. Esta solicitação não apaga essas cópias no outro dispositivo.",
+  "mobileChat.deletionCopies": "Tarefas já enviadas para processamento podem continuar e gerar cobranças. Esta solicitação não pode recuperar nem apagar rascunhos ou outras cópias já enviadas a outro dispositivo.",
   "mobileChat.deletionScope": "Faça uma cópia primeiro. A confirmação apaga permanentemente conversas privadas, trechos e agendas neste gateway, interrompe execuções futuras e encerra o acesso inclusive à carteira. Trabalhos enviados ainda podem gerar cobranças. Resolva o saldo antes. Outros sistemas exigem análise sem prazo definido. Pessoas autorizadas mantêm o conteúdo compartilhado. Registros financeiros ficam para conciliação e disputas durante a análise. Gerencie assinaturas da loja separadamente.",
   "mobileChat.deletionConfirm": "Apagar dados do gateway e solicitar análise da conta",
   "mobileChat.deletionCancel": "Cancelar",

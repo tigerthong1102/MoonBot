@@ -53,6 +53,7 @@ struct NativeTodayView: View {
                                         editing = list
                                     } label: { Image(systemName: "trash") }
                                     .accessibilityLabel(Text("Remove daily reminder"))
+                                    .accessibilityValue(Text(verbatim: "\(row.title), \(row.time), \(row.timeZone)"))
                                 }
                             }
                         }

@@ -487,10 +487,12 @@ it("retains unrelated examples when safe secondary questions conflict", () => {
 });
 
 it("counts pre-expanded evidence across the request", () => {
-  const rows = Array.from({ length: 4_001 }, (_, i) => ({ ...sample(`parent#${i}`, "Q: Safe?\nA: \u0000", i), evidenceOnly: true as const, evidenceHash: "hash" }));
+  const rows: TwinLearningRow[] = Array.from({ length: 4_001 }, (_, i) => ({ ...sample(`parent#${i}`, "Q: Safe?\nA: \u0000", i), evidenceOnly: true as const, evidenceHash: "hash" }));
+  rows.push(...Array.from({ length: 3 }, (_, i) => sample(`style-${i}`, "We send reports on Fridays.", i)));
   const view = twinLearningView([], [], rows);
   expect(view.incompleteSources).toContain("private");
   expect(view.examples).toEqual([]);
+  expect(view.style).toEqual(recentTwinStyle(rows));
 });
 
 it("honors explicit answer and question labels before punctuation", () => {

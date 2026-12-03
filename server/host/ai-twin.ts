@@ -1,7 +1,7 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { holdsCredential } from "../../shared/redact.ts";
@@ -90,8 +90,8 @@ export function createAiTwinHost(deps: {
       const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text === "A: \u0000" || text.endsWith("\nA: \u0000") || (text.endsWith("\nA:") && !twinLearningSample(line.text, true))));
       if (!text || (recent && (evidenceOnly || text.length < 12))) continue;
       const protectedSecret = evidenceOnly && (line.text!.length > 2_000 || containsProtected(line.text!));
-      const unresolvedParent = evidenceOnly && referenced.has(line.id) && (text === "\u0000" || text === "A: \u0000");
-      rows.push({ thread, message: line.id, text, ts: line.at, replyToId: parent?.role === "bot" ? undefined : line.replyToId, ...(evidence && !protectedSecret && twinHasMultipleQuestions(line.text!) ? { multipleQuestions: true as const } : {}), ...(evidenceOnly ? { evidenceOnly: true as const, ...(protectedSecret || unresolvedParent ? { incompleteEvidence: true as const } : { evidenceHash: twinEvidenceHash(line.text!) }) } : {}) });
+      const unresolvedEvidence = evidenceOnly && ((referenced.has(line.id) && (text === "\u0000" || text === "A: \u0000")) || Boolean(line.replyToId && /[\r\n]/u.test(line.text!)));
+      rows.push({ thread, message: line.id, text, ts: line.at, replyToId: parent?.role === "bot" ? undefined : line.replyToId, ...(evidence && !protectedSecret && twinHasMultipleQuestions(line.text!) ? { multipleQuestions: true as const } : {}), ...(evidenceOnly ? { evidenceOnly: true as const, ...(protectedSecret || unresolvedEvidence ? { incompleteEvidence: true as const } : { evidenceHash: twinEvidenceHash(line.text!) }) } : {}) });
       if (evidenceOnly && !protectedSecret) rows.push(...twinSupplementalEvidence(rows[rows.length - 1]!, line.text!));
       if (evidence && rows.length > MAX_TWIN_EVIDENCE_ROWS) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
       if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
@@ -219,7 +219,7 @@ export function createAiTwinHost(deps: {
       store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
       source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread], true)(thread, message),
       preview: deps.preview, zaloRecipe: deps.zaloRecipe, owner, phone, canEnablePhone: desktop, desktop, learning,
-      learnedStyle: (auth, sources) => twinLearningView([], [], learnedRows(auth, sources, false, true)).style,
+      learnedStyle: (auth, sources) => recentTwinStyle(learnedRows(auth, sources, false, true)),
       blocked: deps.blocked,
     }),
   };

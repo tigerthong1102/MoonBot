@@ -96,6 +96,15 @@ it("withholds reply chains through a masked parent", async () => {
   expect(view.examples).toEqual([]);
 });
 
+it("withholds a masked multiline correction to an existing answer", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "See https://example.test\nCorrection: Monday afternoon.", replyToId: f.a.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(JSON.stringify(view)).not.toContain("example.test");
+  expect((await f.call("/lessons", f.approved)).data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
 it("does not lose a normalized held credential when checking conflicts", async () => {
   const f = await fixture();
   const secret = "mật-khẩu-fixture";

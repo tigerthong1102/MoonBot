@@ -262,6 +262,7 @@ it.each(["deny", "allow", "queued", "codex", "unsupported"])("the main helper of
         const isReply = (row: Message) => row.role === "bot" && row.kind === "text" && row.text === "hello from fake claude";
         await expect.poll(async () => (await targetMessages()).find(row => row.role === "user" && row.text === work)?.requestPending, { timeout: 15000 }).toBe(false);
         const replies = (await targetMessages()).filter(isReply);
+        expect(replies).toHaveLength(queued ? 2 : 1);
         expect(replies.filter(row => !row.workBotCopy)).toHaveLength(1);
         if (queued) {
           const originals = (await messages()).filter(isReply);

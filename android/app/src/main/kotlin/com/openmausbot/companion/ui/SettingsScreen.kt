@@ -66,6 +66,7 @@ fun SettingsScreen(
     val environment = LocalCompanion.current
     val session = environment.session
     val connection by session.connection.collectAsState()
+    val isStandalone = connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     val connections by session.connections.collectAsState()
     val status by session.status.collectAsState()
     val notifications by environment.notifications.access.collectAsState()
@@ -205,7 +206,10 @@ fun SettingsScreen(
                     enabled = NotificationPermissionController.buttonEnabled(notifications),
                     onClick = environment.notifications::act,
                 )
-                Footnote(stringResource(R.string.ui_settingspolicy_notifications_footer))
+                Footnote(stringResource(
+                    if (isStandalone) R.string.mobile_routines_notifications_unavailable
+                    else R.string.ui_settingspolicy_notifications_footer,
+                ))
             }
 
             SettingsSection(stringResource(R.string.ui_background_connection)) {
@@ -216,7 +220,9 @@ fun SettingsScreen(
                     onClick = environment.onToggleAlwaysOn,
                 )
                 Footnote(
-                    if (alwaysOnEnabled) {
+                    if (isStandalone) {
+                        stringResource(R.string.mobile_routines_background_limits)
+                    } else if (alwaysOnEnabled) {
                         "StartupBot keeps a permanent notification while this is on, so scheduled " +
                             "reminders and routine results reach you even with the app fully closed."
                     } else {

@@ -1,6 +1,36 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "AI Routines need a connected workspace": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lịch AI cần kết nối với không gian làm việc"
+          }
+        }
+      }
+    },
+    "In Settings, connect to StartupBot Desktop or a StartupBot Cloud workspace you can access, then select that connection.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trong Cài đặt, kết nối StartupBot Desktop hoặc không gian StartupBot Cloud mà bạn có quyền truy cập, rồi chọn kết nối đó."
+          }
+        }
+      }
+    },
+    "AI routine reminders and results are unavailable in standalone chat.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat độc lập chưa có thông báo nhắc lịch hoặc kết quả từ Lịch AI."
+          }
+        }
+      }
+    },
     "Chat without a computer": {
       "localizations": {
         "vi": {

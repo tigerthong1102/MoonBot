@@ -54,6 +54,18 @@ async function fixture() {
   return { store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host };
 }
 
+it("returns an explicit migration error without changing an existing sidecar", async () => {
+  const f = await fixture();
+  const version = f.version();
+  const sidecar = join(f.dir, "ai-twin", "aliases.json");
+  const legacy = JSON.stringify({ schemaVersion: 1, workspace: "fixture", twinId: version.id, revision: version.revision, entries: [] });
+  writeFileSync(sidecar, legacy, { mode: 0o600 });
+  const response = await f.call("", { ...version, name: "New name", style: "", paused: false }, "PATCH");
+  expect(response.status).toBe(409);
+  expect(response.data).toMatchObject({ error: "twin_alias_migration_required" });
+  expect(readFileSync(sidecar, "utf8")).toBe(legacy);
+});
+
 it("binds both reviewed messages independently of edited lesson text and later acquisition choices", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", { ...f.approved, example: { thread: f.thread, message: f.a.id } })).status).toBe(409);

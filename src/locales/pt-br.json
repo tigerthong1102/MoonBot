@@ -1994,6 +1994,7 @@
   "settings.aiTwin.forgetSelectedBody": "Estas lições e suas permissões de grupo serão apagadas. As conversas originais, respostas anteriores, cópias já enviadas aos provedores e backups existentes podem permanecer.",
   "settings.aiTwin.lessons": "Lições privadas",
   "settings.aiTwin.conflictingQuestions": "Estas perguntas têm respostas diferentes nas conversas selecionadas. Revise as conversas de origem antes de ensiná-las:",
+  "settings.aiTwin.incompleteSources": "As sugestões estão pausadas porque estas fontes contêm conteúdo sensível, ambíguo ou muito grande que não pôde ser verificado por completo. Revise ou remova as fontes antes de ensinar:",
   "settings.aiTwin.sourceReviewNeeded": "A sugestão da origem não está mais disponível ou tem respostas conflitantes. Revise as conversas de origem antes de ensiná-la.",
   "settings.aiTwin.lessonQuestion": "Pergunta a memorizar",
   "settings.aiTwin.lessonAnswer": "Resposta aprovada",

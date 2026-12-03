@@ -90,13 +90,26 @@ it("handles unanswered labels and separates multiple inline answers", () => {
   expect(protectedView.conflictingQuestions).toEqual(["Who approves?"]);
   expect(JSON.stringify(protectedEvidence)).not.toContain("fixture@example.test");
   const oversized = protectedBundle + "\nQ: More?\nA: More.".repeat(129);
-  expect(twinLearningView([], [], [prior, ...twinSupplementalEvidence(protectedRow, oversized)]).examples).toEqual([]);
+  const limited = twinLearningView([], [], [prior, ...twinSupplementalEvidence(protectedRow, oversized)]);
+  expect(limited.examples).toEqual([]);
+  expect(limited.incompleteSources).toEqual(["private"]);
+  const ambiguous = { ...sample("correction", "Correction: Monday.", 7), replyToId: "bundled" };
+  expect(twinLearningView([], [], [original, bundled, ambiguous]).incompleteSources).toEqual(["private"]);
+  const raw = "Q: First?\nA: A complete answer.\nQ: Second?\nA: A line\nQ: This is a literal label.";
+  const extra = twinSupplementalEvidence(sample("source", raw, 8), raw);
+  const repeated = sample("repeated", "Q: Second?\nA: A line\nQ: This is a literal label.", 9);
+  expect(twinLearningView([], [], [repeated, ...extra]).conflictingQuestions).toBeUndefined();
 });
 
 it("retains standalone suggestions in replies without a question chain", () => {
   const update = sample("update", "The shipment has arrived.", 1);
   const rule = { ...sample("rule", "Notify the customer after delivery.", 2), replyToId: "update" };
   expect(twinLearningView([], [], [update, rule]).examples).toContainEqual(expect.objectContaining({ message: "rule" }));
+});
+
+it("bounds processing of a very long protected answer", () => {
+  const text = "Q: Due date?\nA: " + "a".repeat(200_000);
+  expect(twinLearningText({ id: "long", at: 1, role: "user", kind: "text", text }, undefined, true)).toBe("\u0000");
 });
 
 it("surfaces established question and answer pairs across the granted history", () => {
@@ -205,13 +218,12 @@ it("withholds an answer when a short parent has a short or overlong correction",
   const explicit = { ...sample("explicit", "Q: Due date?\nA: Friday.", 2), replyToId: "ack" };
   expect(twinLearningView([], [], [acknowledgement, explicit]).examples).toEqual([expect.objectContaining({ message: "explicit" })]);
   const reply = { ...sample("reply", "Invoices are due on Friday.", 3), replyToId: "question" };
-  expect(twinLearningView([], [], [question, reply]).examples).toEqual([expect.objectContaining({ message: "reply", text: reply.text })]);
-  expect(twinLearningView([], [], [question, reply]).examples[0]!.question).toBeUndefined();
+  expect(twinLearningView([], [], [question, reply]).examples).toEqual([]);
 });
 
 it("uses the same indented Q&A format for ordinary suggestions and protected evidence", () => {
   const old = sample("old", "Q: Due date?\n  A: Friday.", 1);
-  const correctionText = "Q: Due date?\n  A: " + "Monday ".repeat(400);
+  const correctionText = "Q: Due date?\n  A: Monday; contact fixture@example.test.";
   const line = { id: "new", at: 2, role: "user", kind: "text", text: correctionText } as const;
   const safe = twinLearningText(line, undefined, true)!;
   const correction = { ...sample("new", safe, 2), evidenceOnly: true as const, evidenceHash: twinEvidenceHash(correctionText) };
@@ -246,12 +258,12 @@ it("honors explicit answer and question labels before punctuation", () => {
   expect(questionOnly.conflictingQuestions).toBeUndefined();
 });
 
-it("keeps nonconflicting short or long parent replies in the recent statements only", () => {
+it("withholds replies to short unbound parents and retains long parent fallback", () => {
   const short = sample("short", "Due date?", 1);
   const reply = { ...sample("reply", "Invoices are due on Friday.", 2), replyToId: "short" };
   const later = Array.from({ length: 130 }, (_, i) => sample(`later-${i}`, `Recent standalone statement ${i}.`, i + 3));
   expect(twinLearningView([], [], [short, reply, ...later]).examples.some(entry => entry.message === "reply")).toBe(false);
-  expect(twinLearningView([], [], [short, reply, ...later], { thread: "private", message: "reply" }).examples).toEqual([expect.objectContaining({ message: "reply" })]);
+  expect(twinLearningView([], [], [short, reply, ...later], { thread: "private", message: "reply" }).examples).toEqual([]);
   const long = sample("long", "A".repeat(251) + "?", 1);
   const longReply = { ...sample("long-reply", "A sufficiently detailed answer.", 2), replyToId: "long" };
   expect(twinLearningView([], [], [long, longReply]).examples).toEqual([expect.objectContaining({ message: "long-reply" })]);
@@ -291,12 +303,13 @@ it("filters automated messages, provider text, attachments and recognized secret
   expect(twinLearningText({ ...message, text: "Monday." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Monday." }, undefined, true)).toBe("Monday.");
   expect(twinLearningText({ ...reply, text: "x".repeat(2_001) }, parent, true)).toBe("\u0000");
-  expect(twinLearningText({ ...message, text: "Q: Due date?\nA: " + "x".repeat(2_001) }, undefined, true)).toBe("Q: Due date?\nA: \u0000");
-  expect(twinLearningText({ ...reply, text: "  Q: Due date?\nA: " + "x".repeat(2_001) }, parent, true)).toBe("Q: Due date?\nA: \u0000");
-  expect(twinLearningText({ ...reply, text: "x".repeat(2_001) + "?" }, parent, true)).toBeUndefined();
-  expect(twinLearningText({ ...message, text: "Q: fixture@example.test?\nA: " + "x".repeat(2_001) }, undefined, true)).toBeUndefined();
+  expect(twinLearningText({ ...message, text: "Q: Due date?\nA: " + "x".repeat(2_001) }, undefined, true)).toBe("\u0000");
+  expect(twinLearningText({ ...reply, text: "  Q: Due date?\nA: " + "x".repeat(2_001) }, parent, true)).toBe("\u0000");
+  expect(twinLearningText({ ...reply, text: "x".repeat(2_001) + "?" }, parent, true)).toBe("\u0000");
+  expect(twinLearningText({ ...message, text: "Q: fixture@example.test?\nA: " + "x".repeat(2_001) }, undefined, true)).toBe("\u0000");
   expect(twinLearningText({ ...message, text: "Q: Due date?\nA: Email fixture@example.test" }, undefined, true)).toBe("Q: Due date?\nA: \u0000");
   expect(twinLearningText({ ...reply, text: "Contact fixture@example.test" }, parent, true)).toBe("\u0000");
   expect(twinLearningText({ ...reply, text: "A: Contact fixture@example.test?" }, parent, true)).toBe("A: \u0000");
   expect(twinLearningText({ ...reply, text: "Q: Contact fixture@example.test" }, parent, true)).toBeUndefined();
+  expect(twinLearningText({ ...message, text: "Q: -----BEGIN PRIVATE KEY-----\nA: synthetic fixture\n-----END PRIVATE KEY-----" }, undefined, true)).toBe("\u0000");
 });

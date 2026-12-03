@@ -8,6 +8,20 @@ import { AiTwinControls } from "./AiTwinControls";
 
 vi.mock("@/state/api", async (load) => ({ ...await load<object>(), api: vi.fn() }));
 
+it("identifies a source whose evidence could not be checked", async () => {
+  const host = document.createElement("div"); document.body.append(host);
+  const root = createRoot(host);
+  const view: AiTwinView = { twin: { id: "twin", name: "Twin", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 },
+    creationEpoch: "initial", controls: { sourceIds: ["one"], delegations: [], phone: false }, lessons: [] };
+  vi.mocked(api).mockResolvedValueOnce({ conversations: [{ id: "one", label: "Private chat" }], rooms: [], examples: [], incompleteSources: ["one"] });
+  try {
+    await act(async () => root.render(createElement(AiTwinControls, { view, changed: vi.fn(), refresh: vi.fn(), reviewExample: vi.fn() })));
+    await act(async () => [...host.querySelectorAll("button")].find(node => node.textContent?.trim() === "Sources and access")!.click());
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Private chat");
+    expect(host.textContent).toContain("Suggestions are paused");
+  } finally { await act(async () => root.unmount()); host.remove(); vi.mocked(api).mockReset(); }
+});
+
 it("shows source questions that have conflicting answers without offering an answer to teach", async () => {
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host);

@@ -35,7 +35,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
     setLoading(true);
     void api<AiTwinLearningView>(AI_TWIN_LEARNING_PATH, { signal: abort.signal, timeoutMs: 8_000 })
       .then((result) => { if (!abort.signal.aborted) { setScopes(result); setLoading(false); } })
-      .catch(() => { if (!abort.signal.aborted) { setScopes(previous => previous ? { ...previous, examples: [], conflictingQuestions: undefined } : null); setError(true); setLoading(false); } });
+      .catch(() => { if (!abort.signal.aborted) { setScopes(previous => previous ? { ...previous, examples: [], conflictingQuestions: undefined, incompleteSources: undefined } : null); setError(true); setLoading(false); } });
     return () => abort.abort();
   }, [open, twin?.revision, attempt, learningRefresh]);
 
@@ -93,6 +93,10 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
           samples: scopes.style.samples, words: scopes.style.typicalWords,
         })}</p>}
         {loading ? <div aria-hidden="true" style={{ height: resultsHeight }} /> : <div ref={results}>
+        {!!scopes?.incompleteSources?.length && <div role="status" className="text-[13px]">
+          <p>{t("settings.aiTwin.incompleteSources")}</p>
+          <ul className="list-disc ps-5">{scopes.incompleteSources.map(id => <li key={id}>{sourceLabels.get(id) ?? id}</li>)}</ul>
+        </div>}
         {!!scopes?.conflictingQuestions?.length && <div role="status" className="text-[13px]">
           <p>{t("settings.aiTwin.conflictingQuestions")}</p>
           <ul className="list-disc ps-5">{scopes.conflictingQuestions.map((question) => <li key={question}><span dir="auto" className="break-words">{question}</span></li>)}</ul>

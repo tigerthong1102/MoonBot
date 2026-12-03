@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { AI_TWIN_PATH, type AiTwinLesson, type AiTwinLearningExample, type AiTwinView } from "../../shared/ai-twin.ts";
+import { AI_TWIN_PATH, type AiTwinLesson, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView } from "../../shared/ai-twin.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { json, readBody } from "../harness/http.ts";
 import { Store } from "../store.ts";
@@ -53,6 +53,31 @@ async function fixture() {
   const approved = { ...version(), saveAsLesson: true, allowProvider: true, question: "When do we inspect units?", answer: "On the third Tuesday.", example: { thread, message: a.id, digest: candidate.digest } };
   return { store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host };
 }
+
+it("pauses suggestions and identifies a conversation that exceeds the evidence budget", async () => {
+  const f = await fixture();
+  const spy = vi.spyOn(f.store, "activePath").mockReturnValue(Array.from({ length: 2_001 }, () => f.q));
+  try {
+    const response = await f.call("/learning");
+    const learning = response.data as unknown as AiTwinLearningView;
+    expect(response.status).toBe(200);
+    expect(learning.examples).toEqual([]);
+    expect(learning.incompleteSources).toEqual([f.thread]);
+  } finally { spy.mockRestore(); }
+});
+
+it("withholds credential fragments and identifies their source until learning is revoked", async () => {
+  const f = await fixture();
+  const fixtureSecret = "-----BEGIN PRIVATE KEY-----\nsynthetic-private-fragment\n-----END PRIVATE KEY-----";
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `Q: ${fixtureSecret}\nA: Not for sharing.` });
+  const response = await f.call("/learning");
+  const learning = response.data as unknown as AiTwinLearningView;
+  expect(learning.examples).toEqual([]);
+  expect(learning.incompleteSources).toEqual([f.thread]);
+  expect(JSON.stringify(learning)).not.toContain("synthetic-private-fragment");
+  expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH")).status).toBe(200);
+  expect((await f.call("/learning")).data.examples).toEqual([]);
+});
 
 it("binds both reviewed messages independently of edited lesson text and later acquisition choices", async () => {
   const f = await fixture();

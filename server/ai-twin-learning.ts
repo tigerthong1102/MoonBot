@@ -1,7 +1,7 @@
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, type AiTwinLearnedStyle, type AiTwinLearningExample, type AiTwinLearningView,
 } from "../shared/ai-twin.ts";
-import { redactSecretsInText } from "../shared/redact.ts";
+import { holdsCredential, redactSecretsInText } from "../shared/redact.ts";
 import { createHash } from "node:crypto";
 import { routedWorkMarker } from "./delta-context.ts";
 import { twinLessonKey } from "./ai-twin-lessons.ts";
@@ -11,7 +11,13 @@ export type TwinLearningRow = Pick<AiTwinLearningExample, "thread" | "message" |
 
 const answerHash = (answer: string) => {
   let normalized = answer.normalize("NFC").replace(/\r\n?/gu, "\n").trim();
-  if (/[\p{L}\p{M}]{2,}\.$/u.test(normalized) && !/(?:https?:\/\/|@|\.[\p{L}]{2,}\.$)/iu.test(normalized)) normalized = normalized.slice(0, -1);
+  if (normalized.endsWith(".")) {
+    const prefix = normalized.slice(0, -1);
+    const final = Array.from(prefix.slice(-8)).slice(-2);
+    const dot = prefix.lastIndexOf(".");
+    const domain = dot >= 0 && /^[\p{L}]{2,}$/u.test(prefix.slice(dot + 1));
+    if (final.length === 2 && final.every(char => /^[\p{L}\p{M}]$/u.test(char)) && !domain && !/(?:https?:\/\/|@)/iu.test(prefix)) normalized = prefix;
+  }
   return createHash("sha256").update(normalized).digest("hex");
 };
 const withoutQuestionLabel = (text: string) => text.replace(/^(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][ \t]*/iu, "").trim();
@@ -42,23 +48,25 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
   const sample = twinLearningSample(line.text, allowShort);
   if (sample !== undefined || !allowShort || !line.text?.trim()) return sample;
   const text = line.text.trim();
+  if (text.length > 2_000) return "\u0000";
+  if (holdsCredential(text) || redactSecretsInText(text) !== text) return "\u0000";
   const pair = longInline(text);
   if (pair) {
     const safeQuestion = twinLearningSample(pair.question, true);
-    return safeQuestion ? `Q: ${safeQuestion}\nA: \u0000` : undefined;
+    return safeQuestion ? `Q: ${safeQuestion}\nA:${pair.answer.trim() ? " \u0000" : ""}` : undefined;
   }
   return line.replyToId && !hasQuestionLabel(text) && (hasAnswerLabel(text) || hasCorrectionLabel(text) || !/[?？]$/u.test(text)) ? (hasAnswerLabel(text) || hasCorrectionLabel(text) ? "A: \u0000" : "\u0000") : undefined;
 }
 
 export function twinLearningSample(value?: string, allowShort = false): string | undefined {
   const text = value?.trim();
-  if (!text || (!allowShort && text.length < 12) || text.length > 2_000 || redactSecretsInText(text) !== text) return;
+  if (!text || (!allowShort && text.length < 12) || text.length > 2_000 || holdsCredential(text) || redactSecretsInText(text) !== text) return;
   if (/(?:https?:\/\/|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?:\d[\s().+-]*){7,})/i.test(text)) return;
   return text;
 }
 
 export function twinSupplementalEvidence(row: TwinLearningRow, original: string): TwinLearningRow[] {
-  const marker = /\r?\n(?=[ \t]*(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：])/giu;
+  const marker = /\r?\n(?=[ \t]*(?:Q|Question|Hỏi|Câu hỏi)[ \t]*[:：][^\r\n]*\r?\n[ \t]*(?:A|Answer|Đáp|Trả lời)[ \t]*[:：])/giu;
   const boundaries: number[] = [];
   for (const match of original.matchAll(marker)) {
     boundaries.push(match.index);
@@ -102,6 +110,8 @@ export function twinLearningView(
 ): AiTwinLearningView {
   const supplemental = rows.flatMap((row) => row.evidenceOnly ? [] : twinSupplementalEvidence(row, row.text));
   const ordered = [...rows, ...supplemental].sort(newestFirst);
+  const bundledMessages = new Set(ordered.filter(row => row.evidenceOnly && row.message.includes("#")).map(row => row.thread + ":" + row.message.slice(0, row.message.lastIndexOf("#"))));
+  const incompleteSources = [...new Set(ordered.filter(row => row.incompleteEvidence || (row.replyToId && bundledMessages.has(row.thread + ":" + row.replyToId) && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text)))).map(row => row.thread))];
   const recent = twinSourceRows(ordered).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
   const questionByMessage = new Map<string, string | undefined>();
@@ -150,7 +160,7 @@ export function twinLearningView(
     const normalizedAnswer = evidenceOnly ? evidenceHash : answerHash(answer);
     if (!normalizedAnswer) continue;
     const previous = candidates.get(key);
-    const sourceBound = Boolean(pair) || !replyToId || Boolean(parent && !parent.evidenceOnly && directQuestion);
+    const sourceBound = Boolean(pair) || !replyToId || Boolean(parent && !parent.evidenceOnly && parent.text.length >= 12 && directQuestion);
     const fallback = sourceBound && !pair && (Boolean(answered && answered.length < 12) || question.length > AI_TWIN_LESSON_QUESTION_MAX);
     if (fallback && (recentKeys.has(thread + ":" + message) || (target?.thread === thread && target.message === message))) fallbackKeys.set(thread + ":" + message, key);
     const candidate = sourceBound && !fallback && !evidenceOnly && question.length <= AI_TWIN_LESSON_QUESTION_MAX && text.length >= 12 && answer.length <= AI_TWIN_LESSON_ANSWER_MAX
@@ -186,5 +196,5 @@ export function twinLearningView(
     }
   }
   const conflictingQuestions = [...candidates.values()].filter(entry => entry.conflict).slice(0, 12).map(entry => entry.question);
-  return { conversations, rooms, style: twinLearnedStyle(recent), examples: ordered.some(row => row.incompleteEvidence) ? [] : examples, ...(conflictingQuestions.length ? { conflictingQuestions } : {}) };
+  return { conversations, rooms, style: twinLearnedStyle(recent), examples: incompleteSources.length ? [] : examples, ...(conflictingQuestions.length ? { conflictingQuestions } : {}), ...(incompleteSources.length ? { incompleteSources } : {}) };
 }

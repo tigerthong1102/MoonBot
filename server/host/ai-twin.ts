@@ -1,9 +1,10 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
+import { holdsCredential } from "../../shared/redact.ts";
 import type { ChannelQueueItem, QueuedTwinReply } from "../channel-queue.ts";
 import type { SessionRecord } from "../sessions.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -13,6 +14,7 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
+const MAX_TWIN_EVIDENCE_MESSAGES = 2_000;
 
 export function createAiTwinHost(deps: {
   enabled: boolean;
@@ -49,18 +51,26 @@ export function createAiTwinHost(deps: {
     return visible.bot(bot.id) && visible.thread(task.threadId) && !task.archivedAt && !task.routineRunId && !task.openedBy;
   }
 
-  function threadRows(thread: string, recent = false, evidence = false) {
+  function threadRows(thread: string, recent = false, evidence = false): TwinLearningRow[] {
     const lines = sinceFreshStart(store.activePath(thread));
+    if (evidence && lines.length > MAX_TWIN_EVIDENCE_MESSAGES) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
     const byId = new Map(lines.map(line => [line.id, line]));
     const rows: TwinLearningRow[] = [];
     for (let index = lines.length - 1; index >= 0; index--) {
       const line = lines[index]!;
       if (!deps.ownerLine(line.sender?.id)) continue;
-      const text = twinLearningText(line, line.replyToId ? byId.get(line.replyToId) : undefined, evidence);
-      const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text === "A: \u0000" || text.endsWith("\nA: \u0000")));
+      const parent = line.replyToId ? byId.get(line.replyToId) : undefined;
+      const text = twinLearningText(line, parent, evidence);
+      if (!text && evidence && line.text && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) {
+        const row = { thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true as const };
+        if (line.text.length > 2_000 || holdsCredential(line.text) || redactSecretsInText(line.text) !== line.text) rows.push({ ...row, incompleteEvidence: true });
+        else rows.push(...twinSupplementalEvidence(row, line.text));
+      }
+      const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text === "A: \u0000" || text.endsWith("\nA: \u0000") || (text.endsWith("\nA:") && !twinLearningSample(line.text, true))));
       if (!text || (recent && (evidenceOnly || text.length < 12))) continue;
-      rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId, ...(evidenceOnly ? { evidenceOnly: true as const, evidenceHash: twinEvidenceHash(line.text!) } : {}) });
-      if (evidenceOnly) rows.push(...twinSupplementalEvidence(rows[rows.length - 1]!, line.text!));
+      const protectedSecret = evidenceOnly && (line.text!.length > 2_000 || holdsCredential(line.text!) || redactSecretsInText(line.text!) !== line.text);
+      rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId, ...(evidenceOnly ? { evidenceOnly: true as const, ...(protectedSecret ? { incompleteEvidence: true as const } : { evidenceHash: twinEvidenceHash(line.text!) }) } : {}) });
+      if (evidenceOnly && !protectedSecret) rows.push(...twinSupplementalEvidence(rows[rows.length - 1]!, line.text!));
       if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
     }
     return rows;

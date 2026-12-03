@@ -2188,6 +2188,7 @@
   "settings.aiTwin.forgetSelectedBody": "These lessons and their group permissions will be deleted. Original conversations, previous replies, copies already sent to providers, and existing backups may remain.",
   "settings.aiTwin.lessons": "Private lessons",
   "settings.aiTwin.conflictingQuestions": "These questions have different answers in the selected conversations. Review the source conversations before teaching them:",
+  "settings.aiTwin.incompleteSources": "Suggestions are paused because these sources contain sensitive, ambiguous or unusually large material that could not be checked completely. Review or remove the sources before teaching:",
   "settings.aiTwin.sourceReviewNeeded": "The source suggestion is no longer available or has conflicting answers. Review the source conversations before teaching it.",
   "settings.aiTwin.lessonQuestion": "Question to remember",
   "settings.aiTwin.lessonAnswer": "Approved answer",

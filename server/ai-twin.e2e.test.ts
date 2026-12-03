@@ -376,10 +376,11 @@ it("learns writing habits only from selected private chat rows and revokes by re
     const addSecond = await request(AI_TWIN_LEARNING_PATH, "PATCH", { ...version, revision: learned.twin!.revision, thread: excluded.threadId, enabled: true });
     expect(addSecond.status).toBe(200);
     learned = await addSecond.json() as AiTwinView;
-    await send(excluded, `Hỏi: Ai phụ trách?\nĐáp: Liên hệ fixture@example.test.\nHỏi: ${faq.question}\nĐáp: Chốt sổ vào thứ Hai.`);
+    await send(excluded, `Hỏi: Ai liên hệ fixture@example.test?\nĐáp: Nhóm kế toán.\nHỏi: ${faq.question}\nĐáp: Chốt sổ vào thứ Hai.`);
     await expect.poll(async () => (await learning()).conflictingQuestions, { timeout: 20_000 }).toContain(faq.question);
     expect(JSON.stringify(await learning())).not.toContain("fixture@example.test");
     await send(excluded, `Hỏi: ${faq.question}\nĐáp: Chốt sổ vào thứ Hai. ${"x".repeat(2_001)}`);
+    await expect.poll(async () => (await learning()).incompleteSources, { timeout: 20_000 }).toContain(excluded.threadId);
     await send(excluded, `Hỏi: ${faq.question}\nĐáp: Liên hệ fixture@example.test để xác nhận.`);
     await expect.poll(async () => (await learning()).conflictingQuestions, { timeout: 20_000 }).toContain(faq.question);
     expect(JSON.stringify(await learning())).not.toContain("fixture@example.test");

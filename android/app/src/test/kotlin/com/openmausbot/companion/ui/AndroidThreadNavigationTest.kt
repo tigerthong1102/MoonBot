@@ -475,7 +475,12 @@ class AndroidThreadNavigationTest {
                 }
             }
         }
-        if (!mobile) {
+        if (mobile) {
+            compose.waitUntil(5_000) {
+                scene.session.restoreState.value == com.openmausbot.companion.core.Session.RestoreState.Ready &&
+                    scene.session.connection.value?.id == "thread-fixture"
+            }
+        } else {
             compose.runOnIdle { scene.session.connect() }
             compose.waitUntil(5_000) { scene.session.state.value.bot(bot.id) != null }
         }

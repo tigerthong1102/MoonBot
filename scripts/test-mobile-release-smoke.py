@@ -103,8 +103,8 @@ esac
 echo "$*" >> "$RUNNER_TEMP/calls"
 case "$*" in
   *wait-for-device) while [ ! -f "$RUNNER_TEMP/serial" ]; do /bin/sleep 0.01; done;;
-  "devices -l") echo "$(cat "$RUNNER_TEMP/serial") device transport_id:17";;
-  "-t 17 emu avd name")
+  "devices -l") echo "emulator-5710 device transport_id:24"; echo "$(cat "$RUNNER_TEMP/serial") device transport_id:17";;
+  "-s $(cat "$RUNNER_TEMP/serial") emu avd name")
     if [ "$MODE" = "unrelated" ]; then echo UnrelatedAVD; else cat "$RUNNER_TEMP/avd"; fi;;
   "-t 17 shell getprop sys.boot_completed") exit 1;;
   *) echo touched > "$RUNNER_TEMP/unsafe"; exit 1;;
@@ -118,7 +118,7 @@ esac
             calls = (root / "calls").read_text().splitlines()
             self.assertTrue(any("emu avd name" in call for call in calls))
             for call in calls:
-                self.assertRegex(call, r"^(-s emulator-\d+ wait-for-device|devices -l|-t 17 (emu avd name|shell getprop sys.boot_completed))$")
+                self.assertRegex(call, r"^(-s emulator-\d+ (wait-for-device|emu avd name)|devices -l|-t 17 shell getprop sys.boot_completed)$")
             if mode == "replaced":
                 self.assertIn("-t 17 shell getprop sys.boot_completed", calls)
             self.assertFalse((root / "unsafe").exists())

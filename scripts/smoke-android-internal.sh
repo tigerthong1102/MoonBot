@@ -42,7 +42,7 @@ python3 scripts/mobile-command.py 180 adb -s "$serial" wait-for-device
 transport_id="$(adb devices -l | awk -v serial="$serial" '$1 == serial && $2 == "device" { for (i = 3; i <= NF; i++) if ($i ~ /^transport_id:[0-9]+$/) print substr($i, 14) }')"
 [[ "$transport_id" =~ ^[0-9]+$ ]]
 fixture_adb() {
-  kill -0 "$emulator_pid" && [[ "$(adb -t "$transport_id" emu avd name | tr -d '\r' | head -n 1)" == "$avd_name" ]] || {
+  kill -0 "$emulator_pid" && [[ "$(adb -s "$serial" emu avd name | tr -d '\r' | head -n 1)" == "$avd_name" ]] || {
     echo "The selected emulator does not belong to this smoke run" >&2
     return 1
   }

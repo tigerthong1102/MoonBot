@@ -805,6 +805,7 @@ class CompanionClient(
     fun events(since: String?, screens: Boolean = false): Flow<StreamFrame> {
         val query = buildList {
             add("screens" to if (screens) "on" else "off")
+            if (token?.startsWith("sb_mobile_") == true) add("mobileStream" to "1")
             since?.let { add("since" to it) }
         }
         val request = makeRequest("GET", "/api/events", query).newBuilder()

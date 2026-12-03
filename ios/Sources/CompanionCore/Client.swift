@@ -1524,6 +1524,7 @@ public struct CompanionClient: Sendable {
         streamingSession: URLSession? = nil
     ) throws -> AsyncThrowingStream<StreamFrame, Error> {
         var query = [URLQueryItem(name: "screens", value: screens ? "on" : "off")]
+        if token?.hasPrefix("sb_mobile_") == true { query.append(URLQueryItem(name: "mobileStream", value: "1")) }
         if let cursor { query.append(URLQueryItem(name: "since", value: cursor)) }
         var streamRequest = try makeRequest("GET", "/api/events", query: query)
         streamRequest.setValue("text/event-stream", forHTTPHeaderField: "Accept")

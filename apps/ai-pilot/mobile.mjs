@@ -187,7 +187,13 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     }
     recover(owner);
     if (companion) {
-      const input = native.route({ req, res, json, path, body, owner, session });
+      // A hello frame contains no account data; a batch of generated text requires a still-valid session.
+      const authorizePreview = async () => {
+        const current = sessions.read(req,true);
+        const user = await accounts.me(current.token, {requireVerifiedEmail:true});
+        return user.id === owner && sessions.read(req,true).hash === session.hash;
+      };
+      const input = native.route({ req, res, json, path, body, owner, session, authorizePreview });
       if (!input || input.events) return input?.events;
       body = input;
       path = "/mobile/send";
@@ -368,7 +374,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       return [{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }];
     });
     const controller = new AbortController();
-    const endNativeTurn = companion ? native.startTurn(owner,thread,body.id,controller) : null;
+    const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller) : null;
     if (!companion) {
       res.on("close", () => controller.abort());
       if (res.destroyed) controller.abort();
@@ -381,7 +387,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     };
     res.setHeader("x-request-id", body.id);
     try {
-      const stream = { signal:controller.signal, delta:text => frame({ text }) };
+      const stream = { signal:controller.signal, delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }) };
       const request = { model:config.model, messages };
       const result = ownKey ? await personalAI.run(session, body.id, request, config, stream)
         : await gateway.run(owner, body.id, request, config, stream);
@@ -414,7 +420,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       frame({ state: "interrupted" });
       res.end();
     } finally {
-      endNativeTurn?.();
+      nativeTurn?.end();
     }
   }
   return async (req,res,path,json) => {

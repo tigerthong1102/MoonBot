@@ -791,7 +791,8 @@ class Session(
         currentCoroutineContext().ensureActive()
         gate.withLock {
             if (client !== activeClient) throw CancellationException("The originating computer changed")
-            _state.update { it.hydrate(fleet, waiting).resetCursor(cursor) }
+            val mobile = activeClient.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
+            _state.update { it.hydrate(fleet, waiting).resetCursor(cursor, replayMobileText = mobile) }
             notificationSink.setBadge(_state.value.unreadCount)
         }
         scope.launch {

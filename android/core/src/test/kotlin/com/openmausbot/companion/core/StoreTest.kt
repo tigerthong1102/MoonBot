@@ -21,6 +21,23 @@ class StoreTest {
     private fun hydrated(): CompanionState = CompanionState().hydrate(fleet())
 
     @Test
+    fun mobileReconnectReplaysOnlyTheCurrentTurnPrefix() {
+        val bot = fleet().bots.first()
+        val thread = bot.threadId
+        val task = BotTask(thread, "First", 0.0, busy = true, mobileTurnId = "current")
+        var state = CompanionState().hydrate(Fleet(listOf(bot.copy(tasks = listOf(task))), emptyList()))
+        fun fragment(turn: String, delta: String) = CompanionJson.decodeFromString<Frame>(
+            """{"kind":"runtime","event":{"type":"content.delta","threadId":"$thread","mobileTurnId":"$turn","streamKind":"assistant_text","delta":"$delta"}}""",
+        )
+        state = state.apply(fragment("current", "Xin ")).apply(fragment("old", "stale"))
+        assertEquals("Xin ", state.streaming[thread])
+        state = state.resetCursor("new", replayMobileText = true).apply(fragment("current", "Xin bạn"))
+        assertEquals("Xin bạn", state.streaming[thread])
+        state = state.hydrate(Fleet(listOf(bot), emptyList())).resetCursor("done", replayMobileText = true)
+        assertNull(state.apply(fragment("current", "late")).streaming[thread])
+    }
+
+    @Test
     fun clearedFrameResetsOnlyItsThreadAndAcceptsNewMessages() {
         val initial = hydrated()
         val thread = initial.bots.first().threadId

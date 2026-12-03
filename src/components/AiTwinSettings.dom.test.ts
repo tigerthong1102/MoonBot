@@ -484,3 +484,14 @@ it.each(["hidden", "refocused"])("keeps the one-shot key confirmation across foc
     visibility.mockRestore();
   }
 });
+
+it("opens review for an example covered by the all-personal grant", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
+  const profile = await mount();
+  apiMock.mockResolvedValueOnce({ conversations: [{ id: "personal", label: "Personal" }], rooms: [],
+    examples: [{ thread: "personal", message: "message", question: "Hạn thanh toán?", text: "Ba mươi ngày.", digest: "a".repeat(64) }] });
+  await act(async () => button(profile, "Sources and access").click());
+  await act(async () => button(profile, "Review as a lesson").click());
+  expect([...profile.querySelectorAll("input")].some(input => input.value === "Hạn thanh toán?")).toBe(true);
+});

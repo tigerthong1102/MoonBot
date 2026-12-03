@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import * as atomic from "./atomic.ts";
 import { createAiTwinStore } from "./ai-twin.ts";
 
 it("requires explicit consent, preserves it across current writes and fails closed after old-version edits", () => {
@@ -28,6 +29,29 @@ it("requires explicit consent, preserves it across current writes and fails clos
     expect(store.get().controls?.allPersonal).toBeUndefined();
     store.delete({ id: view.twin!.id, revision: view.twin!.revision });
     expect(store.get().twin).toBeNull();
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it("does not activate a grant if publishing its scope fails after the profile write", () => {
+  const directory = mkdtempSync(join(tmpdir(), "twin-personal-scope-failure-"));
+  try {
+    const store = createAiTwinStore(directory, "fixture");
+    const { view } = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    const write = atomic.writeFileAtomic;
+    const spy = vi.spyOn(atomic, "writeFileAtomic").mockImplementation((path, ...args) => {
+      if (String(path).endsWith("personal-scope.json")) throw new Error("fixture write failure");
+      return write(path, ...args);
+    });
+    try { expect(() => store.setAllPersonal({ id: view.twin!.id, revision: view.twin!.revision, enabled: true })).toThrow(); }
+    finally { spy.mockRestore(); }
+    const afterFailure = store.get();
+    expect(afterFailure.twin!.revision).toBe(view.twin!.revision + 1);
+    expect(afterFailure.controls?.allPersonal).toBeUndefined();
+    const profilePath = join(directory, "ai-twin", "profile.json");
+    const profile = JSON.parse(readFileSync(profilePath, "utf8"));
+    profile.twin.revision++;
+    writeFileSync(profilePath, JSON.stringify(profile), { mode: 0o600 });
+    expect(store.get().controls?.allPersonal).toBeUndefined();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 

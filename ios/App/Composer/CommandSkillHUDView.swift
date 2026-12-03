@@ -24,6 +24,7 @@ public struct CommandSkillHUDView: View {
     @Binding public var isVisible: Bool
     public let commands: [CommandSkillItem]
     public let accentColor: Color
+    public let disabledCommand: (CommandSkillItem) -> Bool
     public let onSelectCommand: (CommandSkillItem) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -78,12 +79,14 @@ public struct CommandSkillHUDView: View {
         isVisible: Binding<Bool>,
         commands: [CommandSkillItem] = CommandSkillHUDView.defaultCommands,
         accentColor: Color = .purple,
+        disabledCommand: @escaping (CommandSkillItem) -> Bool = { _ in false },
         onSelectCommand: @escaping (CommandSkillItem) -> Void
     ) {
         self._text = text
         self._isVisible = isVisible
         self.commands = commands
         self.accentColor = accentColor
+        self.disabledCommand = disabledCommand
         self.onSelectCommand = onSelectCommand
     }
 
@@ -111,6 +114,8 @@ public struct CommandSkillHUDView: View {
                             withAnimation { isVisible = false }
                             Haptics.selection()
                         }
+                        .disabled(disabledCommand(cmd))
+                        .opacity(disabledCommand(cmd) ? 0.45 : 1)
                     }
                 }
                 .padding(.horizontal, 10)

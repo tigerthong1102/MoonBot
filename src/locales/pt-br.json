@@ -12038,6 +12038,7 @@
   "mobileChat.desktopReceived": "Rascunho aberto no computador. Revise e envie por lá.",
   "mobileChat.desktopUnconfirmed": "Entrega não confirmada. Verifique o computador antes de tentar de novo.",
   "mobileChat.desktop_unavailable": "Nenhum computador disponível. Ative o recebimento em um chat pessoal vazio no computador.",
+  "mobileChat.turn_changed": "Esta conversa mudou. Atualize e tente novamente.",
   "mobileChat.desktopConsent": "Para tarefas que precisam de computador, envie a solicitação como rascunho privado ao meu computador disponível.",
   "zaloOfficial.title": "Bot oficial do Zalo",
   "zaloOfficial.privacy": "Esta verificação envia o token ao Zalo para identificar seu bot e consultar o webhook. O StartupBot usa o token uma única vez, sem salvá-lo nem ler mensagens.",

@@ -94,21 +94,26 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     generations.push(body);
     behavior.chatKeys.push(new Headers(init.headers).get("authorization"));
     const id = "gen-" + randomUUID(), encoder = new TextEncoder();
-    let timer;
+    let timer, cancelled = false;
     const stream = new ReadableStream({
       start(controller) {
         const emit = (payload) => controller.enqueue(encoder.encode("data: " + JSON.stringify({ id, ...payload }) + "\r\n\r\n"));
         emit({ choices:[{ delta:{ content:"Xin " } }] });
-        timer = setTimeout(() => {
+        const finish = () => {
+          if (cancelled) return;
           if (!behavior.disconnect) {
             emit({ choices:[{ delta:{ content:"chào" }, finish_reason:behavior.finish }], usage:{ cost:0.0001, prompt_tokens:20, completion_tokens:3 } });
             controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           }
           controller.close();
-        }, behavior.delay);
-        init.signal.addEventListener("abort", () => { clearTimeout(timer); try { controller.error(Error("cancelled")); } catch {} }, { once:true });
+        };
+        if (behavior.chatGate) behavior.chatGate.then(finish);
+        else timer = setTimeout(finish, behavior.delay);
+        if (!behavior.ignoreProviderAbort) {
+          init.signal.addEventListener("abort", () => { cancelled = true; clearTimeout(timer); try { controller.error(Error("cancelled")); } catch {} }, { once:true });
+        }
       },
-      cancel() { clearTimeout(timer); }
+      cancel() { cancelled = true; clearTimeout(timer); }
     });
     return new Response(stream, { headers:{ "content-type":"text/event-stream" } });
   };
@@ -132,5 +137,5 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     ledger.db.close();
     rmSync(dir, { recursive:true, force:true });
   }
-  return { dir, file, ledger, config, settings, save, tokens, generations, behavior, grant, server, url, call, login, close };
+  return { dir, file, ledger, config, settings, http, save, tokens, generations, behavior, grant, server, url, call, login, close };
 }

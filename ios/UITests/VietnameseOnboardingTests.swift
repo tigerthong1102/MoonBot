@@ -1,4 +1,5 @@
 // Modified for StartupBot; original copyright and license retained.
+import UIKit
 import XCTest
 
 final class VietnameseOnboardingTests: XCTestCase {
@@ -43,9 +44,13 @@ final class VietnameseOnboardingTests: XCTestCase {
     func testEnglishWelcomeKeepsPairingReachableWithLargeText() {
         let app = XCUIApplication()
         app.launchArguments = ["--startupbot-test-fresh-welcome", "-companion.prefs.language", "en",
-                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityExtraLarge"]
+                               "-UIPreferredContentSizeCategoryName", UIContentSizeCategory.accessibilityExtraLarge.rawValue]
         app.launch()
         XCTAssertTrue(app.staticTexts["Welcome to StartupBot"].waitForExistence(timeout: 15))
+        let welcome = XCTAttachment(screenshot: app.screenshot())
+        welcome.name = "Welcome-\(UIContentSizeCategory.accessibilityExtraLarge.rawValue)"
+        welcome.lifetime = .keepAlways
+        add(welcome)
         let chat = app.buttons["Chat without a computer"]
         let pairing = app.buttons["Connect my computer"]
         #if MOBILE_CHAT_FIXTURE
@@ -63,4 +68,50 @@ final class VietnameseOnboardingTests: XCTestCase {
         pairing.tap()
         XCTAssertTrue(app.navigationBars["Connect computer"].waitForExistence(timeout: 8))
     }
+
+    #if MOBILE_CHAT_FIXTURE
+    @MainActor
+    func testEnglishLoginHeading() {
+        checkLoginHeading("Chat without a computer", language: "en", largeText: false)
+    }
+
+    @MainActor
+    func testLocalizedLoginHeadingsWithAccessibilityText() {
+        checkLoginHeading("Chat without a computer", language: "en", largeText: true)
+        checkLoginHeading("Chat không cần máy tính", language: "vi", largeText: true)
+        checkLoginHeading("Conversar sem computador", language: "pt-BR", largeText: true)
+    }
+
+    @MainActor
+    private func checkLoginHeading(_ title: String, language: String, largeText: Bool) {
+        let app = XCUIApplication()
+        let size: UIContentSizeCategory = largeText ? .accessibilityExtraLarge : .large
+        app.launchArguments = ["--startupbot-test-fresh-welcome", "-companion.prefs.language", language,
+                               "-UIPreferredContentSizeCategoryName", size.rawValue]
+        app.launch()
+        defer { app.terminate() }
+        let chat = app.buttons[title]
+        XCTAssertTrue(chat.waitForExistence(timeout: 15))
+        for _ in 0..<6 {
+            if chat.isHittable { break }
+            app.swipeUp()
+        }
+        chat.tap()
+        XCTAssertTrue(app.buttons["mobile-login-cancel"].waitForExistence(timeout: 8))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Login-\(language)-\(largeText)"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        let heading = app.staticTexts["mobile-login-heading"]
+        guard heading.exists else { return XCTFail("Missing login heading in the form") }
+        XCTAssertEqual(heading.label, title)
+        XCTAssertTrue(app.frame.contains(heading.frame))
+        XCTAssertLessThanOrEqual(heading.frame.maxY, app.textFields.firstMatch.frame.minY)
+        if largeText {
+            let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraLarge)
+            let line = UIFont.preferredFont(forTextStyle: .largeTitle, compatibleWith: traits).lineHeight
+            XCTAssertGreaterThan(heading.frame.height, line * 1.5)
+        }
+    }
+    #endif
 }

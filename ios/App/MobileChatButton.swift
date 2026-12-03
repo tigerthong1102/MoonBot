@@ -48,29 +48,39 @@ private struct MobileEmailLogin: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Email", text: $email)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .keyboardType(.emailAddress).textContentType(.emailAddress)
-                    .disabled(form.acceptsCode || submitting)
-                if form.acceptsCode {
-                    if form.handoffAvailable {
-                        Toggle(isOn: $form.allowDrafts) { Text("Send desktop tasks to my receiving computer", tableName: "StartupBotMobile") }
+                Section {
+                    TextField("Email", text: $email)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .keyboardType(.emailAddress).textContentType(.emailAddress)
+                        .disabled(form.acceptsCode || submitting)
+                    if form.acceptsCode {
+                        if form.handoffAvailable {
+                            Toggle(isOn: $form.allowDrafts) { Text("Send desktop tasks to my receiving computer", tableName: "StartupBotMobile") }
+                        }
+                        Toggle(isOn: $form.saveHistory) { Text("Save chats to my account", tableName: "StartupBotMobile") }
+                        TextField(text: $form.code) { Text("Email code", tableName: "StartupBotMobile") }
+                            .keyboardType(.numberPad).textContentType(.oneTimeCode)
+                        Button { form = MobileCodeForm(); error = nil } label: {
+                            Text("Change email or resend", tableName: "StartupBotMobile")
+                        }.disabled(submitting)
                     }
-                    Toggle(isOn: $form.saveHistory) { Text("Save chats to my account", tableName: "StartupBotMobile") }
-                    TextField(text: $form.code) { Text("Email code", tableName: "StartupBotMobile") }
-                        .keyboardType(.numberPad).textContentType(.oneTimeCode)
-                    Button { form = MobileCodeForm(); error = nil } label: {
-                        Text("Change email or resend", tableName: "StartupBotMobile")
-                    }.disabled(submitting)
+                    if let error { Text(error).foregroundStyle(.red) }
+                    Button { submitting = true } label: {
+                        if submitting { ProgressView() }
+                        else if form.acceptsCode { Text("Sign in", tableName: "StartupBotMobile") }
+                        else { Text("Send email code", tableName: "StartupBotMobile") }
+                    }.disabled(submitting || email.isEmpty || (form.acceptsCode && (form.code.isEmpty || !form.saveHistory)))
+                } header: {
+                    Text("Chat without a computer", tableName: "StartupBotMobile")
+                        .font(.largeTitle.bold())
+                        .foregroundStyle(Color.primary)
+                        .textCase(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("mobile-login-heading")
                 }
-                if let error { Text(error).foregroundStyle(.red) }
-                Button { submitting = true } label: {
-                    if submitting { ProgressView() }
-                    else if form.acceptsCode { Text("Sign in", tableName: "StartupBotMobile") }
-                    else { Text("Send email code", tableName: "StartupBotMobile") }
-                }.disabled(submitting || email.isEmpty || (form.acceptsCode && (form.code.isEmpty || !form.saveHistory)))
             }
-            .navigationTitle(Text("Chat without a computer", tableName: "StartupBotMobile"))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel") }
             .task(id: submitting) {
                 guard submitting else { return }

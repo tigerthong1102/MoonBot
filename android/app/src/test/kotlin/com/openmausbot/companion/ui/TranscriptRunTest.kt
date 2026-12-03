@@ -1,6 +1,7 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.Message
@@ -135,8 +136,9 @@ class ChatActionsTest {
     @Test
     fun `a text-only mobile account can manage and share its threads`() {
         val actions = ChatActions.sheet(Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = false, desktopControls = false)
+        assertEquals(R.string.ui_model, actions.single { it.id == ChatActionId.SETTINGS }.title)
         assertEquals(
-            listOf(ChatActionId.NEW_TASK, ChatActionId.TASKS, ChatActionId.SHARE_MARKDOWN, ChatActionId.SHARE_JSON),
+            listOf(ChatActionId.NEW_TASK, ChatActionId.TASKS, ChatActionId.SETTINGS, ChatActionId.SHARE_MARKDOWN, ChatActionId.SHARE_JSON),
             actions.filter { it.enabled }.map { it.id },
         )
     }

@@ -105,7 +105,7 @@ struct AgentProfileView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if session.canAdminister {
+                if session.canAdminister || session.isMobileAccount {
                     Section {
                         if !modelsLoaded {
                             HStack {
@@ -117,25 +117,28 @@ struct AgentProfileView: View {
                             Label("No model providers are available", systemImage: "exclamationmark.triangle")
                                 .foregroundStyle(.secondary)
                         } else {
-                            Picker("Provider", selection: $selectedInstanceID) {
-                                if !instances.contains(where: { $0.instanceId == selectedInstanceID }) {
-                                    Text("Current provider (unavailable)")
-                                        .tag(selectedInstanceID)
-                                        .disabled(true)
+                            if !session.isMobileAccount {
+                                Picker("Provider", selection: $selectedInstanceID) {
+                                    if !instances.contains(where: { $0.instanceId == selectedInstanceID }) {
+                                        Text("Current provider (unavailable)")
+                                            .tag(selectedInstanceID)
+                                            .disabled(true)
+                                    }
+                                    ForEach(instanceChoices) { instance in
+                                        Text(instanceLabel(instance))
+                                            .tag(instance.instanceId)
+                                            .disabled(!instance.snapshot.isAvailable)
+                                    }
                                 }
-                                ForEach(instanceChoices) { instance in
-                                    Text(instanceLabel(instance))
-                                        .tag(instance.instanceId)
-                                        .disabled(!instance.snapshot.isAvailable)
+                                .onChange(of: selectedInstanceID) { _, instanceID in
+                                    selectDefaults(for: instanceID)
                                 }
-                            }
-                            .onChange(of: selectedInstanceID) { _, instanceID in
-                                selectDefaults(for: instanceID)
                             }
 
                             Picker("Model", selection: $selectedModelID) {
                                 ForEach(selectedModelChoices) { option in
                                     Text(option.label).tag(option.id)
+                                        .disabled(session.isMobileAccount && selectedInstance?.models.options.contains { $0.id == option.id } != true)
                                 }
                             }
                             .disabled(selectedInstance?.snapshot.isAvailable != true)
@@ -167,137 +170,139 @@ struct AgentProfileView: View {
                     } header: {
                         Text("Model")
                     } footer: {
-                        Text("Provider accounts and API keys stay on your computer. Default sends no reasoning level and lets the provider decide.")
+                        if !session.isMobileAccount { Text("Provider accounts and API keys stay on your computer. Default sends no reasoning level and lets the provider decide.") }
                     }
                 }
 
-                Section {
-                    HStack {
-                        Spacer()
-                        BotAvatarView(bot: current, size: 112, state: .happy, animated: true)
-                        Spacer()
-                    }
-                    .listRowBackground(Color.clear)
-
-                    Picker("Shape", selection: $crop) {
-                        ForEach(AvatarCrop.allCases, id: \.self) { shape in
-                            Text(shape.label).tag(shape)
+                if !session.isMobileAccount {
+                    Section {
+                        HStack {
+                            Spacer()
+                            BotAvatarView(bot: current, size: 112, state: .happy, animated: true)
+                            Spacer()
                         }
-                    }
-                    .pickerStyle(.segmented)
+                        .listRowBackground(Color.clear)
 
-                    PhotosPicker(selection: $photo, matching: .images) {
-                        Label("Upload image", systemImage: "photo.badge.plus")
-                    }
-                    .disabled(busy)
+                        Picker("Shape", selection: $crop) {
+                            ForEach(AvatarCrop.allCases, id: \.self) { shape in
+                                Text(shape.label).tag(shape)
+                            }
+                        }
+                        .pickerStyle(.segmented)
 
-                    if current.avatarUrl != nil {
-                        Button("Use mascot", systemImage: "trash", role: .destructive) {
-                            Task { await clearImage() }
+                        PhotosPicker(selection: $photo, matching: .images) {
+                            Label("Upload image", systemImage: "photo.badge.plus")
                         }
                         .disabled(busy)
-                    }
-                } header: {
-                    Text("Avatar")
-                } footer: {
-                    Text("PNG, JPEG, GIF, or WebP, up to 10 MB. Images are stored on your paired computer and loaded with this device's pairing token.")
-                }
 
-                if session.canAdminister {
-                    Section {
-                        TextField("Art direction", text: $prompt, axis: .vertical)
-                            .lineLimit(2...5)
-                        Button("Generate on computer", systemImage: "sparkles") {
-                            Task { await generateImage() }
+                        if current.avatarUrl != nil {
+                            Button("Use mascot", systemImage: "trash", role: .destructive) {
+                                Task { await clearImage() }
+                            }
+                            .disabled(busy)
                         }
-                        .disabled(busy || !imageGenerationReady || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     } header: {
-                        Text("Generate an avatar")
+                        Text("Avatar")
                     } footer: {
-                        Text(imageGenerationReady
-                             ? "Generation uses the shared image provider configured on your computer. No provider key is sent to or stored on this device."
-                             : "To generate images, configure the shared image provider in StartupBot on your computer. Provider keys cannot be added from this device.")
+                        Text("PNG, JPEG, GIF, or WebP, up to 10 MB. Images are stored on your paired computer and loaded with this device's pairing token.")
                     }
-                }
 
-                Section("Identity") {
-                    NavigationLink {
-                        BotOverviewView(bot: current)
-                    } label: {
-                        Label("What this bot does", systemImage: "list.bullet.rectangle")
+                    if session.canAdminister {
+                        Section {
+                            TextField("Art direction", text: $prompt, axis: .vertical)
+                                .lineLimit(2...5)
+                            Button("Generate on computer", systemImage: "sparkles") {
+                                Task { await generateImage() }
+                            }
+                            .disabled(busy || !imageGenerationReady || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        } header: {
+                            Text("Generate an avatar")
+                        } footer: {
+                            Text(imageGenerationReady
+                                 ? "Generation uses the shared image provider configured on your computer. No provider key is sent to or stored on this device."
+                                 : "To generate images, configure the shared image provider in StartupBot on your computer. Provider keys cannot be added from this device.")
+                        }
                     }
-                    TextField("Name", text: $name)
-                        .textInputAutocapitalization(.words)
-                    TextField("Title", text: $title)
-                    TextField("What this agent does", text: $description, axis: .vertical)
-                        .lineLimit(3...8)
-                    Toggle("Agent notifications", isOn: $notifications)
-                }
 
-                Section {
-                    if voiceConfigured {
-                        Picker("Voice", selection: $voice) {
-                            if hasWorkspaceDefaultVoice {
-                                Text("Workspace default").tag("")
-                            } else {
-                                Text("Choose an agent voice").tag("").disabled(true)
-                            }
-                            if !voice.isEmpty, !voices.contains(where: { $0.id == voice }) {
-                                Text("Current agent voice").tag(voice)
-                            }
-                            ForEach(voices) { option in
-                                VStack(alignment: .leading) {
-                                    Text(option.label)
-                                    if let detail = option.description { Text(detail) }
+                    Section("Identity") {
+                        NavigationLink {
+                            BotOverviewView(bot: current)
+                        } label: {
+                            Label("What this bot does", systemImage: "list.bullet.rectangle")
+                        }
+                        TextField("Name", text: $name)
+                            .textInputAutocapitalization(.words)
+                        TextField("Title", text: $title)
+                        TextField("What this agent does", text: $description, axis: .vertical)
+                            .lineLimit(3...8)
+                        Toggle("Agent notifications", isOn: $notifications)
+                    }
+
+                    Section {
+                        if voiceConfigured {
+                            Picker("Voice", selection: $voice) {
+                                if hasWorkspaceDefaultVoice {
+                                    Text("Workspace default").tag("")
+                                } else {
+                                    Text("Choose an agent voice").tag("").disabled(true)
                                 }
-                                .tag(option.id)
+                                if !voice.isEmpty, !voices.contains(where: { $0.id == voice }) {
+                                    Text("Current agent voice").tag(voice)
+                                }
+                                ForEach(voices) { option in
+                                    VStack(alignment: .leading) {
+                                        Text(option.label)
+                                        if let detail = option.description { Text(detail) }
+                                    }
+                                    .tag(option.id)
+                                }
                             }
-                        }
-                        Toggle("Speak replies", isOn: $speakReplies)
-                            .disabled(!selectedVoiceCanSpeak)
-                        Button("Preview voice", systemImage: "speaker.wave.2") {
-                            Task { await previewVoice() }
-                        }
-                        .disabled(busy || !selectedVoiceCanSpeak)
+                            Toggle("Speak replies", isOn: $speakReplies)
+                                .disabled(!selectedVoiceCanSpeak)
+                            Button("Preview voice", systemImage: "speaker.wave.2") {
+                                Task { await previewVoice() }
+                            }
+                            .disabled(busy || !selectedVoiceCanSpeak)
 
-                        if !hasWorkspaceDefaultVoice, voice.isEmpty {
-                            Label("Pick a voice for this agent before enabling speech.", systemImage: "info.circle")
-                                .font(.footnote)
+                            if !hasWorkspaceDefaultVoice, voice.isEmpty {
+                                Label("Pick a voice for this agent before enabling speech.", systemImage: "info.circle")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                        } else if usesSystemVoices {
+                            Label("Built-in Mac voices are unavailable", systemImage: "speaker.slash")
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Label("ElevenLabs is not configured", systemImage: "speaker.slash")
                                 .foregroundStyle(.secondary)
                         }
-                    } else if usesSystemVoices {
-                        Label("Built-in Mac voices are unavailable", systemImage: "speaker.slash")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Label("ElevenLabs is not configured", systemImage: "speaker.slash")
-                            .foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("Voice")
-                } footer: {
-                    if !voiceConfigured {
-                        if usesSystemVoices {
-                            Text("Built-in Mac voices need no key, and this computer has none available. Switch the voice engine to ElevenLabs in this agent's profile on the computer to keep using voice.")
+                    } header: {
+                        Text("Voice")
+                    } footer: {
+                        if !voiceConfigured {
+                            if usesSystemVoices {
+                                Text("Built-in Mac voices need no key, and this computer has none available. Switch the voice engine to ElevenLabs in this agent's profile on the computer to keep using voice.")
+                            } else {
+                                Text("Add the shared ElevenLabs key in this agent's profile on the computer. The key is never returned to iOS.")
+                            }
+                        } else if !hasWorkspaceDefaultVoice {
+                            if usesSystemVoices {
+                                Text("No workspace default voice is selected. Choose an agent-specific voice above; synthesis still uses the built-in Mac voices on your computer.")
+                            } else {
+                                Text("No workspace default voice is selected. Choose an agent-specific voice above; synthesis still uses the shared ElevenLabs key on your computer.")
+                            }
                         } else {
-                            Text("Add the shared ElevenLabs key in this agent's profile on the computer. The key is never returned to iOS.")
+                            Text("The voice choice belongs to this agent. Workspace default uses the shared voice selected on your computer.")
                         }
-                    } else if !hasWorkspaceDefaultVoice {
-                        if usesSystemVoices {
-                            Text("No workspace default voice is selected. Choose an agent-specific voice above; synthesis still uses the built-in Mac voices on your computer.")
-                        } else {
-                            Text("No workspace default voice is selected. Choose an agent-specific voice above; synthesis still uses the shared ElevenLabs key on your computer.")
-                        }
-                    } else {
-                        Text("The voice choice belongs to this agent. Workspace default uses the shared voice selected on your computer.")
                     }
-                }
 
-                Section {
-                    Button("Save profile changes") { Task { await save() } }
-                        .disabled(busy || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Section {
+                        Button("Save profile changes") { Task { await save() } }
+                            .disabled(busy || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
                 }
             }
-            .navigationTitle("Bot settings")
+            .navigationTitle(session.isMobileAccount ? Text("Model") : Text("Bot settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
@@ -305,6 +310,11 @@ struct AgentProfileView: View {
             .overlay { if busy { ProgressView().controlSize(.large) } }
             .onDisappear { voicePreview.stop() }
             .task {
+                if session.isMobileAccount {
+                    instances = await session.modelInstances()
+                    modelsLoaded = true
+                    return
+                }
                 async let status = session.configStatus()
                 async let options = session.voiceOptions()
                 async let catalog = loadModelCatalog()

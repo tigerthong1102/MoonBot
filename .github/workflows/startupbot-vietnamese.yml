@@ -28,10 +28,10 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Test native stop controls
+      - name: Test native chat controls
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew :app:testDebugUnitTest --tests '*TranscriptPresentationTest'
+          ./gradlew :app:testDebugUnitTest --tests '*TranscriptPresentationTest' --tests '*ChatActionsTest' --tests '*AndroidThreadNavigationTest.standalone model sheet*'
       - name: Build the preview and test Vietnamese onboarding
         env:
           MOBILE_ORIGIN: ${{ vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || 'https://mobile.example.invalid' }}
@@ -54,6 +54,7 @@ jobs:
       - name: Test native stop and stream replay
         working-directory: ios
         run: |
+          swift test --filter BotModelClientTests
           swift test --filter ApprovalClientTests
           swift test --filter testMobileReconnectReplaysOnlyTheCurrentTurnPrefix
       - name: Generate the app and test it on an iPhone simulator

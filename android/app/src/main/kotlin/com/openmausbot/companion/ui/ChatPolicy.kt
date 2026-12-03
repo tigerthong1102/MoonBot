@@ -161,9 +161,8 @@ object ChatActions {
             )
             out += ChatAction(
                 id = ChatActionId.SETTINGS,
-                enabled = desktopControls,
-                title = R.string.ui_bot_settings,
-                subtitle = R.string.chat_model_profile_voice_and_notifications,
+                title = if (desktopControls) R.string.ui_bot_settings else R.string.ui_model,
+                subtitle = if (desktopControls) R.string.chat_model_profile_voice_and_notifications else R.string.chat_choose_thread_model,
             )
             out += ChatAction(
                 id = ChatActionId.WATCH_COMPUTER,

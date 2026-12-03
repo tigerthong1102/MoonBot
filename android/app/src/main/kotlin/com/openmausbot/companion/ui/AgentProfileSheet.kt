@@ -85,7 +85,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AgentProfileSheet(bot: Bot, onDismiss: () -> Unit, onOpenOverview: (String) -> Unit) {
+internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: () -> Unit, onOpenOverview: (String) -> Unit) {
     val environment = LocalCompanion.current
     val session = environment.session
     val state by session.state.collectAsState()
@@ -94,7 +94,7 @@ internal fun AgentProfileSheet(bot: Bot, onDismiss: () -> Unit, onOpenOverview: 
     val lifecycleOwner = LocalLifecycleOwner.current
     val player = environment.voicePreview
 
-    val opened = remember { bot }
+    val opened = remember { bot.forTask(bot.threadId) ?: bot }
     val current = state.bot(opened.id) ?: opened
     val currentTask = current.forTask(opened.threadId)
 
@@ -127,7 +127,12 @@ internal fun AgentProfileSheet(bot: Bot, onDismiss: () -> Unit, onOpenOverview: 
         selectedEffort = selection.effort.orEmpty()
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(modelOnly) {
+        if (modelOnly) {
+            instances = session.modelInstances()
+            modelsLoaded = true
+            return@LaunchedEffect
+        }
         val loaded = coroutineScope {
             val status = async { session.configStatus() }
             val options = async { session.voiceOptions() }
@@ -196,14 +201,14 @@ internal fun AgentProfileSheet(bot: Bot, onDismiss: () -> Unit, onOpenOverview: 
                         Text(stringResource(R.string.ui_done))
                     }
                     Text(
-                        text = stringResource(R.string.ui_bot_settings),
+                        text = stringResource(if (modelOnly) R.string.ui_model else R.string.ui_bot_settings),
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }
 
-                FormSection(header = null) {
+                if (!modelOnly) FormSection(header = null) {
                     ActionRow(
                         text = stringResource(R.string.ui_what_this_bot_does),
                         icon = Icons.Filled.Info,
@@ -211,18 +216,18 @@ internal fun AgentProfileSheet(bot: Bot, onDismiss: () -> Unit, onOpenOverview: 
                     )
                 }
 
-                FormSection(header = stringResource(R.string.ui_model), footer = ModelRules.FOOTER) {
+                FormSection(header = stringResource(R.string.ui_model), footer = if (modelOnly) null else ModelRules.FOOTER) {
                     val instanceChoices = ModelRules.instanceChoices(instances, savedModel)
                     if (!modelsLoaded) {
                         Row(
                             modifier = Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(ModelRules.LOADING, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Text(if (modelOnly) stringResource(R.string.chat_models_loading) else ModelRules.LOADING, fontSize = 15.sp, modifier = Modifier.weight(1f))
                             CircularProgressIndicator(modifier = Modifier.size(20.dp))
                         }
                     } else if (instanceChoices.isEmpty()) {
-                        IconNote(text = ModelRules.NONE_AVAILABLE, icon = Icons.Filled.Warning)
+                        IconNote(text = if (modelOnly) stringResource(R.string.chat_models_unavailable) else ModelRules.NONE_AVAILABLE, icon = Icons.Filled.Warning)
                     } else {
                         val providerRows = buildList {
                             if (ModelRules.providerMissing(instances, selectedInstanceId)) {
@@ -246,7 +251,7 @@ internal fun AgentProfileSheet(bot: Bot, onDismiss: () -> Unit, onOpenOverview: 
                                 )
                             }
                         }
-                        ChoicePicker(
+                        if (!modelOnly) ChoicePicker(
                             label = stringResource(R.string.ui_provider),
                             choices = providerRows,
                             selected = selectedInstanceId,
@@ -257,8 +262,9 @@ internal fun AgentProfileSheet(bot: Bot, onDismiss: () -> Unit, onOpenOverview: 
                         )
                         ChoicePicker(
                             label = stringResource(R.string.ui_model),
-                            choices = ModelRules.modelChoices(selectedInstance, selectedModelId).map {
-                                VoiceChoice(id = it.id, label = it.label, detail = null, enabled = true)
+                            choices = ModelRules.modelChoices(selectedInstance, selectedModelId).map { option ->
+                                val offered = selectedInstance?.models?.options?.any { it.id == option.id } == true
+                                VoiceChoice(id = option.id, label = option.label, detail = null, enabled = !modelOnly || offered)
                             },
                             selected = selectedModelId,
                             enabled = selectedInstance?.snapshot?.isAvailable == true,
@@ -279,7 +285,7 @@ internal fun AgentProfileSheet(bot: Bot, onDismiss: () -> Unit, onOpenOverview: 
                             )
                         }
                         ModelRules.note(currentTask?.busy, selectedInstance)?.let { note ->
-                            IconNote(text = note, icon = Icons.Filled.Info)
+                            IconNote(text = if (modelOnly && currentTask?.busy == true) stringResource(R.string.chat_models_busy) else note, icon = Icons.Filled.Info)
                         }
                         ActionRow(
                             text = stringResource(R.string.ui_apply_model),
@@ -309,6 +315,8 @@ internal fun AgentProfileSheet(bot: Bot, onDismiss: () -> Unit, onOpenOverview: 
                         )
                     }
                 }
+
+                if (modelOnly) return@Column
 
                 FormSection(header = stringResource(R.string.ui_avatar), footer = ProfileRules.AVATAR_FOOTER) {
                     Box(

@@ -79,6 +79,24 @@ final class Session: ObservableObject {
     private var endpointRefreshTask: Task<Void, Never>?
     private var streamGeneration = 0
     private var runtimeGeneration = 0
+
+    struct SettingsTarget {
+        let connection: Connection
+        fileprivate let generation: Int
+        fileprivate let sessionID: UUID
+    }
+
+    private let settingsSessionID = UUID()
+
+    func settingsTarget(for connection: Connection) -> SettingsTarget {
+        SettingsTarget(connection: connection, generation: runtimeGeneration, sessionID: settingsSessionID)
+    }
+
+    func matchesSettingsTarget(_ target: SettingsTarget, active: Bool) -> Bool {
+        guard target.sessionID == settingsSessionID, target.generation == runtimeGeneration else { return false }
+        if active { return connection == target.connection }
+        return connection?.id != target.connection.id && connections.contains(target.connection)
+    }
     private var reconnectDelay: UInt64 = 0
     private var screenWatchers = 0
     /// Authenticated avatar bytes shared by roster, header, group and task
@@ -122,7 +140,8 @@ final class Session: ObservableObject {
     private var registry = CompanionConnectionRegistry()
 
 #if DEBUG && targetEnvironment(simulator)
-    init(fixtureClient: CompanionClient, fleet: Fleet? = nil) {
+    init(fixtureClient: CompanionClient, fleet: Fleet? = nil, savedConnections: [Connection] = []) {
+        connections = savedConnections
         client = fixtureClient
         connection = fixtureClient.connection
         status = .live

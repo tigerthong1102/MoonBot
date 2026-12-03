@@ -4,6 +4,29 @@ import XCTest
 @testable import StartupBot
 
 final class ConnectionLabelTests: XCTestCase {
+#if DEBUG && targetEnvironment(simulator)
+    @MainActor
+    func testConfirmationExpiresWhenOnlySessionChanges() {
+        let active = Connection(name: "StartupBot", host: "fixture.invalid", port: 443)
+        let saved = Connection(name: "Saved", host: "other.invalid", port: 443)
+        let session = Session(fixtureClient: CompanionClient(connection: active, token: "fixture-one"),
+                              savedConnections: [active, saved])
+        let editOrRemove = session.settingsTarget(for: active)
+        let forget = session.settingsTarget(for: saved)
+        XCTAssertTrue(session.matchesSettingsTarget(editOrRemove, active: true))
+        XCTAssertTrue(session.matchesSettingsTarget(forget, active: false))
+        XCTAssertFalse(session.matchesSettingsTarget(editOrRemove, active: false))
+        XCTAssertFalse(session.matchesSettingsTarget(forget, active: true))
+
+        session.replaceFixtureClient(CompanionClient(connection: active, token: "fixture-two"))
+        XCTAssertEqual(session.connection, active)
+        XCTAssertFalse(session.matchesSettingsTarget(editOrRemove, active: true))
+        XCTAssertFalse(session.matchesSettingsTarget(forget, active: false))
+        XCTAssertTrue(session.matchesSettingsTarget(session.settingsTarget(for: active), active: true))
+        XCTAssertTrue(session.matchesSettingsTarget(session.settingsTarget(for: saved), active: false))
+    }
+#endif
+
     @MainActor
     func testKindUsesEnvironmentEvenWhenNamesMatch() {
         var connection = Connection(name: "StartupBot", host: "fixture.invalid", port: 443)

@@ -316,10 +316,10 @@ private struct SettingsIcon: View {
 
 struct ConnectedComputersView: View {
     @EnvironmentObject private var session: Session
-    @State private var pendingRemoval: Connection?
+    @State private var pendingRemoval: Session.SettingsTarget?
 
     private var removalTitle: LocalizedStringKey {
-        guard let name = pendingRemoval?.name else { return "Remove this connection?" }
+        guard let name = pendingRemoval?.connection.name else { return "Remove this connection?" }
         return "Remove \(name)?"
     }
 
@@ -371,7 +371,7 @@ struct ConnectedComputersView: View {
                         .buttonStyle(.plain)
                         .swipeActions {
                             Button("Remove", role: .destructive) {
-                                pendingRemoval = computer
+                                pendingRemoval = session.settingsTarget(for: computer)
                             }
                         }
                         .accessibilityHint("Switches to this connection")
@@ -402,13 +402,13 @@ struct ConnectedComputersView: View {
             presenting: pendingRemoval
         ) { target in
             Button("Remove from this device", role: .destructive) {
-                guard session.connections.contains(target), session.connection?.id != target.id else { return }
-                session.forgetConnection(id: target.id)
+                guard session.matchesSettingsTarget(target, active: false) else { return }
+                session.forgetConnection(id: target.connection.id)
                 self.pendingRemoval = nil
             }
             Button("Cancel", role: .cancel) { pendingRemoval = nil }
         } message: { target in
-            Text(target.removalNotice)
+            Text(target.connection.removalNotice)
         }
     }
 }
@@ -416,8 +416,8 @@ struct ConnectedComputersView: View {
 struct ConnectionSecurityView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
-    @State private var removalTarget: Connection?
-    @State private var addressTarget: Connection?
+    @State private var removalTarget: Session.SettingsTarget?
+    @State private var addressTarget: Session.SettingsTarget?
     @State private var addressText = ""
     @State private var showingFullAddress = false
     @State private var copiedAddress = false
@@ -482,7 +482,7 @@ struct ConnectionSecurityView: View {
                     if !connection.isStandaloneAccount {
                         Button("Edit address") {
                             addressText = connection.displayAddress
-                            addressTarget = connection
+                            addressTarget = session.settingsTarget(for: connection)
                         }
                     }
                 }
@@ -512,7 +512,7 @@ struct ConnectionSecurityView: View {
 
                 Section {
                     Button("Remove connection from this device", role: .destructive) {
-                        removalTarget = connection
+                        removalTarget = session.settingsTarget(for: connection)
                     }
                 }
             } else {
@@ -529,7 +529,7 @@ struct ConnectionSecurityView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button("Save") {
-                guard session.connection == target, !target.isStandaloneAccount else { return }
+                guard session.matchesSettingsTarget(target, active: true), !target.connection.isStandaloneAccount else { return }
                 if !session.updateAddress(addressText) {
                     session.actionError = AppLanguage.message("That address doesn't look right. Copy it from Phone settings and try again.")
                 }
@@ -548,13 +548,13 @@ struct ConnectionSecurityView: View {
             presenting: removalTarget
         ) { target in
             Button("Remove from this device", role: .destructive) {
-                guard session.connection == target else { return }
+                guard session.matchesSettingsTarget(target, active: true) else { return }
                 session.signOut()
                 dismiss()
             }
             Button("Cancel", role: .cancel) {}
         } message: { target in
-            Text(target.removalNotice)
+            Text(target.connection.removalNotice)
         }
     }
 

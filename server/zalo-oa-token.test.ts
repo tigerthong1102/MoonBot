@@ -115,6 +115,7 @@ it("does not save a previously consumed replacement", async () => {
   try {
     const ledger = createZaloOaRotationLedger(db);
     const old = ledger.reserve("123", "456", "old-refresh")!;
+    expect(ledger.claimReplacement(old, "new-refresh")).toBe(true);
     expect(ledger.committed(old)).toBe(true);
     const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ access_token: "access", refresh_token: "old-refresh", expires_in: "90000" }));
     const saveReplacement = vi.fn(async () => {});

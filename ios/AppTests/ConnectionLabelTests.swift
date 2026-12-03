@@ -30,7 +30,7 @@ final class ConnectionLabelTests: XCTestCase {
     @MainActor
     func testKindUsesEnvironmentEvenWhenNamesMatch() {
         var connection = Connection(name: "StartupBot", host: "fixture.invalid", port: 443)
-        XCTAssertFalse(connection.removalNotice.key.contains("server session"))
+        let desktopNotice = connection.removalNotice
         XCTAssertEqual(connection.settingsKind.key, "Computer")
         XCTAssertEqual(connection.settingsSymbol, "laptopcomputer")
         connection.serverEnvironmentId = "other-startupbot-mobile:example"
@@ -45,9 +45,13 @@ final class ConnectionLabelTests: XCTestCase {
         let previous = defaults.object(forKey: PrefKey.language)
         defer { defaults.set(previous, forKey: PrefKey.language) }
         defaults.set("en", forKey: PrefKey.language)
+        XCTAssertTrue(AppLanguage.message(desktopNotice).contains("paired computer"))
         XCTAssertEqual(AppLanguage.message(connection.settingsKind), "Cloud account")
         defaults.set("vi", forKey: PrefKey.language)
+        XCTAssertTrue(AppLanguage.message(desktopNotice).contains("máy tính đã ghép nối"))
         XCTAssertEqual(AppLanguage.message(connection.settingsKind), "Tài khoản đám mây")
         XCTAssertTrue(AppLanguage.message(connection.removalNotice).contains("kết thúc phiên trên máy chủ"))
+        defaults.set("pt-BR", forKey: PrefKey.language)
+        XCTAssertTrue(AppLanguage.message(desktopNotice).contains("computador emparelhado"))
     }
 }

@@ -13,7 +13,7 @@ extension Connection {
         if pairedWithServer {
             return "This removes the saved connection from this device. StartupBot will try to end the server session."
         }
-        return "This removes the connection from this device only. It does not revoke this device on your Mac. To remove Mac-side access, open StartupBot → Settings → Phone and remove it there."
+        return "This removes the connection from this device only. To revoke access, open StartupBot → Settings → Phone on the paired computer and remove this device."
     }
 
     var settingsSymbol: String {

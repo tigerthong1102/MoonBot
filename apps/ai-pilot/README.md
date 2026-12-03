@@ -111,3 +111,17 @@ Mỗi 15 giây, gateway kiểm tra lịch đến hạn và ghi một biên nhậ
 Web tải biên nhận và các phản hồi AI đã hoàn tất khi mở mục **Hôm nay và lời nhắc**, sau đó cập nhật mỗi 15 giây khi mục này đang hiển thị. Ngày được xác định theo lúc phản hồi hoàn tất. Các lượt cũ thiếu thời điểm hoàn tất và biên nhận bàn giao cho máy tính không xuất hiện trong danh sách hoàn tất. API native `GET /api/today?since=<epoch_ms>` dùng cấu trúc TodayReport hiện có và bổ sung mảng `reminders`; số routine đã chạy và ước lượng thời gian tiết kiệm chỉ tính khi có bằng chứng. Lời nhắc không khởi chạy Routine AI, không sử dụng ví và không gửi push khi ứng dụng đóng.
 
 Trên iOS và Android standalone, mở **Cài đặt → Hôm nay và lời nhắc** để xem phản hồi đã hoàn tất trong ngày địa phương, các lời nhắc đã ghi nhận và lần hẹn tiếp theo. Ứng dụng đọc lại mỗi 15 giây khi màn hình đang mở. Khi tạo hoặc xóa, ứng dụng gửi tài khoản và phiên bản danh sách vừa xem qua `POST /api/reminders/create` hoặc `POST /api/reminders/remove`. Sau xung đột, người dùng xem danh sách mới rồi xác nhận lại.
+
+
+### Hợp đồng thử nghiệm OpenAI trực tiếp
+
+`mobile-openai-direct.mjs` chỉ xử lý dữ liệu trong bộ nhớ. Không có route, kết nối tài khoản, khóa API, thao tác mạng, mục chọn model hay thay đổi sổ tiền. Không có biến môi trường bật gửi. Chỉ cấu hình nội bộ có `enabled: true` mới tạo được hợp đồng. Đây là chat văn bản qua [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), không chạy Codex hay dùng đăng nhập ChatGPT.
+
+- Máy chủ chọn một model cụ thể và giới hạn đầu ra. Tên model trả về phải khớp chính xác. Không tự đổi bí danh, engine, khóa hoặc bên thanh toán. Phạm vi thử nghiệm chỉ có khóa cá nhân.
+- `openAITextFingerprint` ràng buộc nội dung, tài khoản, bằng chứng phiên, hash khóa, hội thoại, mã lượt, model và hash chính sách. Các giá trị này phải do máy chủ xác định. Fingerprint không phải bằng chứng đăng nhập, quyền chi hay cơ chế chống gửi trùng.
+- `openAITextContract` kiểm tra lại fingerprint đã cấp trước khi tạo nội dung yêu cầu. Mỗi lượt cần một bộ đọc riêng. Đưa từng trường dữ liệu SSE đã tách khung vào `accept`. Chỉ coi kết quả hoàn tất khi có lý do kết thúc, thống kê token và `[DONE]`. Khi lỗi, hủy hoặc mất luồng, bỏ bộ đọc. Không gửi lại tự động. [OpenAI có thể không gửi thống kê cuối khi luồng gián đoạn](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create#stream_options).
+- Kết quả luôn để phí chưa xác minh. Token cache và suy luận là phần trong tổng tương ứng. Thiếu phân loại được ghi là chưa biết. Không áp dụng phí hay tra generation của OpenRouter cho OpenAI.
+
+Trước khi nối vào app, cần lưu ràng buộc lượt và dự phòng nguyên tử trong sổ chung, kiểm lại phiên và khóa ngay khi cho phép gửi, chặn trùng giữa các nguồn tiền, hỗ trợ Stop và phục hồi sau khi tiến trình dừng. Cần xác minh chính sách giá theo model, loại token và mức dịch vụ, cùng cách đối soát khoản chưa rõ. Lớp vận chuyển phải cố định đích, chặn chuyển hướng, giới hạn thời gian và kích thước từ trước khi tách khung, bảo vệ khóa và không ghi nội dung yêu cầu vào log. `store:false` không phải cam kết về mọi hoạt động lưu giữ dữ liệu của nhà cung cấp.
+
+Kiểm thử bằng `pnpm exec vitest run scripts/testing/mobile-openai-direct.test.mjs`. Fixture chỉ dùng sự kiện tổng hợp.

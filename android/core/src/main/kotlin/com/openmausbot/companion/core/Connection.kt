@@ -31,6 +31,7 @@ data class Connection(
     val serverEnvironmentId: String? = null,
     val serverScopes: List<String>? = null,
 ) {
+    val isMobileAccount: Boolean get() = serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     val pairedWithServer: Boolean get() = serverEnvironmentId != null
 
     val baseUrl: URI?

@@ -67,6 +67,7 @@ fun SettingsScreen(
     val session = environment.session
     val connection by session.connection.collectAsState()
     val connections by session.connections.collectAsState()
+    val mobileAccount = connection?.isMobileAccount == true
     val status by session.status.collectAsState()
     val notifications by environment.notifications.access.collectAsState()
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
@@ -93,8 +94,8 @@ fun SettingsScreen(
     var showingFullAddress by remember { mutableStateOf(false) }
     var addressCopied by remember { mutableStateOf(false) }
     var reconnecting by remember { mutableStateOf(false) }
-    var confirmingUnpair by remember { mutableStateOf(false) }
-    var pendingComputerRemoval by remember { mutableStateOf<Connection?>(null) }
+    var confirmingUnpair by remember(connection?.id) { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingComputerRemoval by remember { mutableStateOf<Pair<Connection, () -> Unit>?>(null) }
     var choosingActivity by remember { mutableStateOf(false) }
     var editingQuickReplies by remember { mutableStateOf(false) }
 
@@ -164,7 +165,7 @@ fun SettingsScreen(
                             session.switchComputer(computer.id)
                         }
                         SettingsButton(stringResource(R.string.ui_remove, computer.name), destructive = true) {
-                            pendingComputerRemoval = computer
+                            pendingComputerRemoval = computer to session.prepareRemoval(computer.id, signOut = false)
                         }
                     }
                     Footnote(stringResource(R.string.ui_each_computer_is_paired_separately_only_the_selected_computer_is))
@@ -268,10 +269,14 @@ fun SettingsScreen(
             if (connection != null) {
                 SettingsSection(null) {
                     SettingsButton(
-                        text = if (connections.size > 1) stringResource(R.string.ui_remove_this_computer) else stringResource(R.string.ui_unpair_this_phone),
+                        text = stringResource(when {
+                            mobileAccount -> R.string.mobile_sign_out
+                            connections.size > 1 -> R.string.ui_remove_this_computer
+                            else -> R.string.ui_unpair_this_phone
+                        }),
                         destructive = true,
-                    ) { confirmingUnpair = true }
-                    Footnote(stringResource(R.string.ui_settingspolicy_unpair_footer))
+                    ) { confirmingUnpair = session.prepareRemoval(connection?.id, signOut = true) }
+                    if (!mobileAccount) Footnote(stringResource(R.string.ui_settingspolicy_unpair_footer))
                 }
             }
 
@@ -322,13 +327,21 @@ fun SettingsScreen(
         )
     }
 
-    if (confirmingUnpair) {
+    confirmingUnpair?.let { remove ->
         AlertDialog(
-            onDismissRequest = { confirmingUnpair = false },
-            title = { Text(if (connections.size > 1) stringResource(R.string.ui_remove_163, connection?.name.orEmpty()) else stringResource(R.string.ui_settingspolicy_unpair_confirm_title)) },
+            onDismissRequest = { confirmingUnpair = null },
+            title = {
+                Text(when {
+                    mobileAccount -> stringResource(R.string.mobile_sign_out)
+                    connections.size > 1 -> stringResource(R.string.ui_remove_163, connection?.name.orEmpty())
+                    else -> stringResource(R.string.ui_settingspolicy_unpair_confirm_title)
+                })
+            },
             text = {
                 Text(
-                    if (connections.size > 1) {
+                    if (mobileAccount) {
+                        stringResource(R.string.mobile_logout_confirmation)
+                    } else if (connections.size > 1) {
                         stringResource(R.string.ui_this_removes_the_saved_connection_from_this_phone_only_another_s)
                     } else {
                         stringResource(R.string.ui_settingspolicy_unpair_confirm_message)
@@ -338,33 +351,40 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        confirmingUnpair = false
-                        // Forgetting local credentials does not revoke the computer's device grant.
-                        session.signOut()
+                        confirmingUnpair = null
+                        remove()
                     },
                 ) {
                     Text(
-                        text = if (connections.size > 1) stringResource(R.string.ui_remove_165) else stringResource(R.string.ui_unpair),
+                        text = stringResource(when {
+                            mobileAccount -> R.string.mobile_sign_out
+                            connections.size > 1 -> R.string.ui_remove_165
+                            else -> R.string.ui_unpair
+                        }),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmingUnpair = false }) { Text(stringResource(R.string.ui_cancel)) }
+                TextButton(onClick = { confirmingUnpair = null }) { Text(stringResource(R.string.ui_cancel)) }
             },
         )
     }
 
-    pendingComputerRemoval?.let { computer ->
+    pendingComputerRemoval?.let { (computer, remove) ->
         AlertDialog(
             onDismissRequest = { pendingComputerRemoval = null },
             title = { Text(stringResource(R.string.ui_remove_163, computer.name)) },
-            text = { Text(stringResource(R.string.ui_this_removes_the_saved_connection_from_this_phone_only)) },
+            text = {
+                val message = if (computer.isMobileAccount) R.string.mobile_logout_confirmation
+                    else R.string.ui_this_removes_the_saved_connection_from_this_phone_only
+                Text(stringResource(message))
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
                         pendingComputerRemoval = null
-                        session.forgetConnection(computer.id)
+                        remove()
                     },
                 ) { Text(stringResource(R.string.ui_remove_165), color = MaterialTheme.colorScheme.error) }
             },

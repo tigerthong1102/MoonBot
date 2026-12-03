@@ -12,5 +12,11 @@
     <string name="mobile_sign_in_again">Sign in again to continue chatting</string>
     <string name="mobile_save_history">Save chats to my account</string>
     <string name="mobile_allow_drafts">Send desktop tasks to my receiving computer</string>
+    <string name="mobile_sign_out">Sign out</string>
+    <string name="mobile_logout_confirmation">Remove this account from this phone and ask the server to end this sign-in session?</string>
+    <string name="mobile_logout_unconfirmed">The account was removed from this phone. The server did not confirm that the session ended.</string>
+    <string name="mobile_logout_local_failed">Could not confirm removal from this phone. Please try again.</string>
+    <string name="mobile_logout_previous_unconfirmed">The server did not confirm that the previous session ended. This connection remains on the phone.</string>
+    <string name="mobile_logout_replacement_retained">This connection remains on the phone. Check it before trying to remove it again.</string>
     <string name="mobile_wait_for_turn">Wait for this turn to finish</string>
 </resources>

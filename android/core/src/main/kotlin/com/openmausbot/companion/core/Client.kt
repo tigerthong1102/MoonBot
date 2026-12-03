@@ -800,6 +800,15 @@ class CompanionClient(
         mobileLoginClient(),
     )
 
+    @Serializable
+    private data class LogoutResponse(val ok: Boolean)
+
+    internal suspend fun logoutMobileSession() {
+        require(token?.startsWith("sb_mobile_") == true)
+        val request = makeRequest("POST", "/api/auth/logout")
+        check(send<LogoutResponse>(request, mobileLoginClient()).ok)
+    }
+
     private fun mobileLoginClient() = actionClient.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
     fun events(since: String?, screens: Boolean = false): Flow<StreamFrame> {

@@ -79,6 +79,14 @@ class KeystoreTokenStoreTest {
     }
 
     @Test
+    fun `a failed removal commit reports storage failure`() = runBlocking {
+        val failure = assertFailsWith<TokenStoreException> {
+            store(RecordingPrefs(commitSucceeds = false)).remove("c1")
+        }
+        assertEquals("The device token removal did not land.", failure.message)
+    }
+
+    @Test
     fun `a saved token reads back and a missing one reads Missing`() = runBlocking {
         val prefs = RecordingPrefs()
         val store = store(prefs)
@@ -89,6 +97,20 @@ class KeystoreTokenStoreTest {
         assertEquals(TokenStore.ReadResult.Missing, store.read("c2"))
         store.remove("c1")
         assertEquals(TokenStore.ReadResult.Missing, store.read("c1"))
+    }
+
+    @Test
+    fun `a damaged encrypted entry can still be explicitly removed`() = runBlocking {
+        val backing = RecordingPrefs()
+        val prefs = object : SharedPreferences by backing {
+            override fun getString(key: String?, defValue: String?): String? =
+                throw SecurityException("Corrupt entry", javax.crypto.AEADBadTagException())
+        }
+        val store = KeystoreTokenStore({ prefs }, kotlin.coroutines.EmptyCoroutineContext)
+        val read = store.read("c1")
+        assertTrue(read is TokenStore.ReadResult.Unavailable && !read.locked)
+        store.remove("c1")
+        assertEquals(1, backing.commits.get())
     }
 
     @Test

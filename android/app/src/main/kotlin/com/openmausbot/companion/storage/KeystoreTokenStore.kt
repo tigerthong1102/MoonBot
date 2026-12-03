@@ -7,7 +7,6 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.openmausbot.companion.core.TokenStore
 import java.security.KeyStoreException
-import javax.crypto.AEADBadTagException
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -56,10 +55,13 @@ class KeystoreTokenStore(
 
     override suspend fun remove(connectionId: String) {
         try {
-            withContext(io) { prefs.edit().remove(key(connectionId)).commit() }
+            withContext(io) {
+                check(prefs.edit().remove(key(connectionId)).commit()) { "The device token removal did not land." }
+            }
         } catch (cancellation: CancellationException) {
             throw cancellation
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            throw TokenStoreException(locked = isLocked(error), cause = error)
         }
     }
 
@@ -85,7 +87,6 @@ class KeystoreTokenStore(
             val chain = generateSequence(error) { it.cause }.toList()
             return chain.any {
                 it is KeyStoreException ||
-                    it is AEADBadTagException ||
                     "User not authenticated" in (it.message.orEmpty()) ||
                     "keystore" in (it.message.orEmpty().lowercase()) &&
                     "locked" in (it.message.orEmpty().lowercase())

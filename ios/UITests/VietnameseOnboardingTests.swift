@@ -72,20 +72,26 @@ final class VietnameseOnboardingTests: XCTestCase {
     #if MOBILE_CHAT_FIXTURE
     @MainActor
     func testEnglishLoginHeading() {
-        checkLoginHeading("Chat without a computer", language: "en", largeText: false)
+        checkLoginHeading("Chat without a computer", language: "en", size: .large)
     }
 
     @MainActor
     func testLocalizedLoginHeadingsWithAccessibilityText() {
-        checkLoginHeading("Chat without a computer", language: "en", largeText: true)
-        checkLoginHeading("Chat không cần máy tính", language: "vi", largeText: true)
-        checkLoginHeading("Conversar sem computador", language: "pt-BR", largeText: true)
+        checkLoginHeading("Chat without a computer", language: "en", size: .accessibilityExtraLarge)
+        checkLoginHeading("Chat không cần máy tính", language: "vi", size: .accessibilityExtraLarge)
+        checkLoginHeading("Conversar sem computador", language: "pt-BR", size: .accessibilityExtraLarge)
     }
 
     @MainActor
-    private func checkLoginHeading(_ title: String, language: String, largeText: Bool) {
+    func testEnglishEmailEntryWithLargestText() {
+        checkLoginHeading("Chat without a computer", language: "en", size: .accessibilityExtraExtraExtraLarge,
+                          checkEmailEntry: true)
+    }
+
+    @MainActor
+    private func checkLoginHeading(_ title: String, language: String, size: UIContentSizeCategory,
+                                   checkEmailEntry: Bool = false) {
         let app = XCUIApplication()
-        let size: UIContentSizeCategory = largeText ? .accessibilityExtraLarge : .large
         app.launchArguments = ["--startupbot-test-fresh-welcome", "-companion.prefs.language", language,
                                "-UIPreferredContentSizeCategoryName", size.rawValue]
         app.launch()
@@ -99,19 +105,38 @@ final class VietnameseOnboardingTests: XCTestCase {
         chat.tap()
         XCTAssertTrue(app.buttons["mobile-login-cancel"].waitForExistence(timeout: 8))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
-        screenshot.name = "Login-\(language)-\(largeText)"
+        screenshot.name = "Login-\(language)-\(size.rawValue)"
         screenshot.lifetime = .keepAlways
         add(screenshot)
         let heading = app.staticTexts["mobile-login-heading"]
         guard heading.exists else { return XCTFail("Missing login heading in the form") }
         XCTAssertEqual(heading.label, title)
         XCTAssertTrue(app.frame.contains(heading.frame))
-        XCTAssertLessThanOrEqual(heading.frame.maxY, app.textFields.firstMatch.frame.minY)
-        if largeText {
-            let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraLarge)
+        let email = app.textFields.firstMatch
+        XCTAssertLessThanOrEqual(heading.frame.maxY, email.frame.minY)
+        if size.isAccessibilityCategory {
+            let traits = UITraitCollection(preferredContentSizeCategory: size)
             let line = UIFont.preferredFont(forTextStyle: .largeTitle, compatibleWith: traits).lineHeight
             XCTAssertGreaterThan(heading.frame.height, line * 1.5)
         }
+        guard checkEmailEntry else { return }
+        if !email.isHittable { app.swipeUp() }
+        email.tap()
+        email.typeText("reader@example.invalid")
+        let send = app.buttons["Send email code"]
+        for _ in 0..<4 {
+            if send.isHittable { break }
+            email.swipeUp()
+        }
+        XCTAssertTrue(send.isEnabled)
+        XCTAssertTrue(send.isHittable)
+        let entry = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        entry.name = "Email-entry"
+        entry.lifetime = .keepAlways
+        add(entry)
+        let cancel = app.buttons["mobile-login-cancel"]
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 5))
     }
     #endif
 }

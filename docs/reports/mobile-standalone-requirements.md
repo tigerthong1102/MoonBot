@@ -72,6 +72,14 @@ Ngày 03/12 đã cài Xcode 27.2 và iOS 27.2 Simulator từ Apple. Với mã t�
 
 Trên iPhone 17 Simulator iOS 27.2, bản Debug QA từ mã `6ca246ced` đã đăng nhập bằng OTP giả qua HTTPS loopback, gửi chat và nhận `Xin chào`, tạo/xóa lời nhắc, lưu một trích đoạn, mở lại nguồn và quên trích đoạn. XCTest chạy lại đạt 1/1 tại `/tmp/startupbot-ios-qa-e2e-third.xcresult`. CA chỉ được tin bởi bản sao Debug Simulator của fixture, không thêm vào trust store máy. Hai lượt trước được sửa selector test (công tắc consent và nút trùng trong biểu mẫu); không tính là pass. Không dùng provider hay tài khoản thật, chưa kiểm thử thiết bị vật lý.
 
+### Routine AI cá nhân và kiểm thử sau tích hợp
+
+Web, Android và iOS trên nhánh tích hợp `c8a310fc4` đã nối Routine AI managed cá nhân: người dùng xem prompt, nhà cung cấp, model, giờ/múi giờ, lượt đầu, thời hạn, số lượt và trần giá trước khi xác nhận. Khóa cấp quyền có thể thu hồi; khi mất phản hồi app tìm biên nhận cũ trước khi thử lại. Backend kiểm quyền và hạn mức trước giữ tiền/dispatch, giữ riêng chi phí provider thực và mức trừ người dùng; lượt chưa rõ không tự gọi lại. Hai reviewer độc lập đã kiểm tra các race và fixture hai gateway. Không có BYOK theo lịch, push hoặc bằng chứng provider/ví thật. [PR backend #218](https://github.com/tigerthong1102/MoonBot/pull/218) · [PR native #220](https://github.com/tigerthong1102/MoonBot/pull/220)
+
+Với mã `c8a310fc4`: 232 test gateway/i18n, 449 Swift core, 653 Android core và 1.026 Android app đạt; APK debug build thành công. Trên iPhone 17 Simulator, 37 test app đạt; onboarding tiếng Việt đạt khi dùng Simulator QA sạch. Lượt đầu tái sử dụng Simulator đã đăng nhập thất bại vì trạng thái fixture còn lại và không được tính là pass. Fixture HTTPS khác kiểm giao diện báo giá, đồng ý và thu hồi với ví/provider giả đạt 1/1 tại `/tmp/startupbot-ios-ai-routine-qa-rerun.xcresult`; chưa phát sinh inference hoặc thanh toán thật. [Fixture #221](https://github.com/tigerthong1102/MoonBot/pull/221)
+
+Bản sửa audio iOS tại `5e1065d45` chỉ giải phóng audio session khi dictation đã kích hoạt thành công; test Simulator `SpeechDictationSessionTests` đạt. Review chưa khẳng định cảnh báo runtime đã quan sát được xử lý vì chưa có đo trước/sau cùng điều kiện. CI từ xa và thiết bị vật lý vẫn cần kiểm tra.
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |

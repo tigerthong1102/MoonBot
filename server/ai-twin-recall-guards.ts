@@ -1,7 +1,14 @@
 function numbers(text: string): string {
-  const normalized = text.normalize("NFKC").replaceAll("−", "-");
-  const separatedSigns = normalized.replace(/([+-])\s+(?=\d)/gu, (match, sign: string, offset: number) => /\d(?:\s*(?:%|₫|đ|kg|g|lb|oz|usd|vnd|eur))?$/iu.test(normalized.slice(0, offset).trimEnd()) ? match : sign);
-  return (separatedSigns.match(/[+-]?\d+(?:[.,]\d+)*/g) ?? []).join(" ");
+  const normalized = text.normalize("NFKC").replaceAll("−", "-").replaceAll("\u0000", " ");
+  let ambiguous = false;
+  const separatedSigns = normalized.replace(/([+-])\s+(?=\d)/gu, (match, sign: string, offset: number) => {
+    const prefix = normalized.slice(0, offset).trimEnd();
+    if (/\d(?:\s*(?:%|₫|đ|kg|g|lb|oz|usd|vnd|eur))?$/iu.test(prefix)) return match;
+    if (sign === "-" && /\d/u.test(prefix)) ambiguous = true;
+    return sign;
+  });
+  const signature = (separatedSigns.match(/[+-]?\d+(?:[.,]\d+)*/g) ?? []).join(" ");
+  return ambiguous ? `${signature}\u0000${normalized.trim().toLowerCase()}` : signature;
 }
 
 function explicitNegation(text: string): string {

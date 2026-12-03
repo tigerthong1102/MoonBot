@@ -34,7 +34,7 @@ function status(message = "", announcement = message) {
   const live = el("announcement");
   if (live.textContent !== announcement) live.textContent = announcement;
 }
-const clearAiRoutines=installAiRoutines({el,t,api,action,owner:()=>account,locale,status});
+const clearAiRoutines=installAiRoutines({el,t,api,action,isBusy:()=>busy,owner:()=>account,locale,status});
 const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
 const excerpts=installExcerpts({el,t,api,action,owner:()=>account,conversation:()=>thread,status});
 function signedOut() {

@@ -23,10 +23,14 @@ struct ChatView: View {
     @State private var showCommandHUD = false
     @State private var shareFile: ShareFile?
     @State private var showingPhotoPicker = false
-    private struct TextImportTarget: Identifiable {
+    struct TextImportTarget: Identifiable {
         let id = UUID()
         let connectionID: String
         let threadID: String
+
+        func matches(presentation: UUID?, connection: String?, thread: String) -> Bool {
+            id == presentation && connectionID == connection && threadID == thread
+        }
     }
 
     @State private var excerptsCapableConnection: String?
@@ -328,6 +332,7 @@ struct ChatView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { dictation.stop() }
+            if phase == .background { textImport = nil }
         }
         .onChange(of: showingComputer) { _, shown in
             if shown { dictation.stop() }
@@ -369,12 +374,13 @@ struct ChatView: View {
             }
         }
         .sheet(item: $textImport) { target in
-            MobileTextImportSheet { text in
-                guard textImport?.id == target.id, session.isMobileAccount,
-                      session.connection?.id == target.connectionID, threadId == target.threadID,
-                      !sendingMessage, !dictation.isListening, !dictation.isStarting else { return }
-                draft = try MobileTextDraft.appending(text, to: draft)
-                textImport = nil
+            if session.isMobileAccount, target.matches(presentation: textImport?.id, connection: session.connection?.id, thread: threadId) {
+                MobileTextImportSheet { text in
+                    guard session.isMobileAccount, !sendingMessage, !dictation.isListening, !dictation.isStarting,
+                          target.matches(presentation: textImport?.id, connection: session.connection?.id, thread: threadId) else { return }
+                    draft = try MobileTextDraft.appending(text, to: draft)
+                    textImport = nil
+                }.id(target.id)
             }
         }
         .sheet(item: $shareFile) { file in
@@ -583,7 +589,7 @@ struct ChatView: View {
             ) { showingPhotoPicker = true },
             session.isMobileAccount ? PlusAction(
                 id: "import-text", systemImage: "doc.text", title: "Import text",
-                subtitle: "Preview a .txt, .md or .csv file", disabled: sendingMessage || dictation.isListening || dictation.isStarting
+                subtitle: "Preview a text file or a PDF page", disabled: sendingMessage || dictation.isListening || dictation.isStarting
             ) {
                 guard let connectionID = session.connection?.id else { return }
                 textImport = TextImportTarget(connectionID: connectionID, threadID: threadId)

@@ -735,6 +735,12 @@ public struct CompanionClient: Sendable {
         try await send(makeRequest("POST", "/api/excerpts/prepare", body: ["account":scope.account, "historyGeneration":scope.historyGeneration, "thread":thread, "turn":turn, "part":part]), as: ExcerptSource.self)
     }
 
+    public func revalidateExcerptSource(scope: MobileHistoryScope, thread: String, turn: String, part: String, displayed: ExcerptSource) async throws -> Bool {
+        let current = try await excerptSource(scope: scope, thread: thread, turn: turn, part: part)
+        return current.instance == displayed.instance && current.fingerprint == displayed.fingerprint &&
+            current.revision == displayed.revision && current.content.utf16.elementsEqual(displayed.content.utf16)
+    }
+
     public func saveExcerpt(scope: MobileHistoryScope, thread: String, turn: String, part: String, source: ExcerptSource, range: NSRange) async throws {
         try await send(makeRequest("POST", "/api/excerpts/save", body: ["account":scope.account, "historyGeneration":scope.historyGeneration, "thread":thread, "turn":turn,
             "part":part, "instance":source.instance, "fingerprint":source.fingerprint, "revision":source.revision,

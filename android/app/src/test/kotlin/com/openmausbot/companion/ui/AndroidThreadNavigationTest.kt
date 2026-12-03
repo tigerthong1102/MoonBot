@@ -220,6 +220,35 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun `peer deleting thread clears unsaved preview even though empty list revision stays unchanged`() {
+        val deleted = java.util.concurrent.atomic.AtomicBoolean()
+        answerAction = { request ->
+            when (request.path) {
+                "/api/excerpts/list" -> json("""{"revision":1,"items":[]}""")
+                "/api/excerpts/prepare" -> if (deleted.get()) MockResponse().setResponseCode(404)
+                    else json("""{"content":"Private original","instance":"one","fingerprint":"proof","revision":1}""")
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+        val message = com.openmausbot.companion.core.Message("turn", com.openmausbot.companion.core.Message.Role.USER,
+            com.openmausbot.companion.core.Message.Kind.TEXT, 0.0, text = "Private original", historyGeneration = 1)
+        mount(mobile = true) {
+            val show = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (!show.value) SettingsButton("Open excerpts") { show.value = true }
+            if (show.value) ExcerptSheet(scene.session, "thread-fixture", "first", listOf(message), refreshMillis = 1500) {}
+        }
+        compose.onNodeWithText("Open excerpts").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Private original").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Private original").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Save selected excerpt").fetchSemanticsNodes().isNotEmpty() }
+        deleted.set(true)
+        compose.mainClock.advanceTimeBy(1600)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Private original").fetchSemanticsNodes().isEmpty() &&
+            compose.onAllNodesWithText("Save selected excerpt").fetchSemanticsNodes().isEmpty() }
+        assertTrue(requests.none { it.path == "/api/excerpts/save" })
+    }
+
+    @Test
     fun `open source with a web combining-mark quote disappears after peer forget`() {
         val forgotten = java.util.concurrent.atomic.AtomicBoolean()
         answerAction = { request ->

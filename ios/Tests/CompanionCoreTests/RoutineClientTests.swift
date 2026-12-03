@@ -3,6 +3,7 @@ import XCTest
 @testable import CompanionCore
 
 private final class RoutineRequestStub: URLProtocol {
+    static var sourceDeleted = false
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
 
@@ -13,7 +14,7 @@ private final class RoutineRequestStub: URLProtocol {
         Self.capturedRequest = request
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
-            url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+            url: request.url!, statusCode: Self.sourceDeleted && request.url?.path == "/api/excerpts/prepare" ? 404 : 200, httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -21,6 +22,8 @@ private final class RoutineRequestStub: URLProtocol {
         switch request.url?.path {
         case "/api/mobile-history":
             data = Data(#"{"account":"alice","historyGeneration":3,"savedExcerpts":true}"#.utf8)
+        case "/api/excerpts/list":
+            data = Data(#"{"revision":8,"items":[]}"#.utf8)
         case "/api/excerpts/prepare":
             data = Data(#"{"content":"💡tổng","instance":"source","fingerprint":"proof","revision":8}"#.utf8)
         case "/api/today":
@@ -71,6 +74,7 @@ final class RoutineClientTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        RoutineRequestStub.sourceDeleted = false
         RoutineRequestStub.capturedRequest = nil
         RoutineRequestStub.capturedBody = nil
         let configuration = URLSessionConfiguration.ephemeral
@@ -88,6 +92,21 @@ final class RoutineClientTests: XCTestCase {
         session = nil
         client = nil
         super.tearDown()
+    }
+
+    func testDeletingThreadInvalidatesUnsavedPreviewWithUnchangedList() async throws {
+        let scope = try await client.mobileHistoryScope()
+        let before = try await client.excerpts(scope: scope)
+        let source = try await client.excerptSource(scope: scope, thread: "thread", turn: "turn", part: "answer")
+        let valid = try await client.revalidateExcerptSource(scope: scope, thread: "thread", turn: "turn", part: "answer", displayed: source)
+        XCTAssertTrue(valid)
+        RoutineRequestStub.sourceDeleted = true
+        let after = try await client.excerpts(scope: scope)
+        XCTAssertEqual(before, after)
+        do {
+            _ = try await client.revalidateExcerptSource(scope: scope, thread: "thread", turn: "turn", part: "answer", displayed: source)
+            XCTFail("A deleted source still validated")
+        } catch { XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.path, "/api/excerpts/prepare") }
     }
 
     func testSavingExcerptBindsOwnerGenerationTurnAndSelectedUTF16Range() async throws {

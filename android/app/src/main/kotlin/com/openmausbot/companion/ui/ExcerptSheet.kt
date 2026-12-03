@@ -47,6 +47,7 @@ internal fun ExcerptSheet(session: Session, connection: String, thread: String, 
     var owner by remember { mutableStateOf<CompanionClient.MobileHistoryScope?>(null) }
     var list by remember { mutableStateOf<CompanionClient.ExcerptList?>(null) }
     var prepared by remember { mutableStateOf<CompanionClient.ExcerptSource?>(null) }
+    var unavailableTurns by remember { mutableStateOf(emptySet<String>()) }
     var sourceTurn by remember { mutableStateOf("") }
     var sourcePart by remember { mutableStateOf("") }
     var editor by remember { mutableStateOf(TextFieldValue()) }
@@ -71,6 +72,14 @@ internal fun ExcerptSheet(session: Session, connection: String, thread: String, 
         val rows = session.excerptRequest(connection) { it.excerpts(history) }
         if (rows == null) { clear(); failed = true; return }
         if (rows != list) clear()
+        prepared?.let { displayed ->
+            val current = session.excerptRequest(connection) { it.excerptSource(history, thread, sourceTurn, sourcePart) }
+            if (current != displayed) {
+                unavailableTurns = unavailableTurns + sourceTurn
+                clear()
+                failed = true
+            }
+        }
         owner = history
         list = rows
     }
@@ -164,7 +173,7 @@ internal fun ExcerptSheet(session: Session, connection: String, thread: String, 
                         messages.filter { it.historyGeneration == account.historyGeneration && it.kind == Message.Kind.TEXT && !it.text.isNullOrBlank() }.forEach { message ->
                             val prompt = message.role == Message.Role.USER
                             val turn = if (prompt) message.id else message.parentId
-                            if (turn != null) TextButton(enabled = !busy, onClick = { run {
+                            if (turn != null && turn !in unavailableTurns) TextButton(enabled = !busy, onClick = { run {
                                 sourceTurn = turn
                                 sourcePart = if (prompt) "prompt" else "answer"
                                 prepared = session.excerptRequest(connection) { it.excerptSource(account, thread, turn, sourcePart) }?.takeIf { it.content == message.text }

@@ -60,6 +60,7 @@ struct NativeExcerptsView: View {
     @State private var account: CompanionClient.MobileHistoryScope?
     @State private var list: CompanionClient.ExcerptList?
     @State private var prepared: CompanionClient.ExcerptSource?
+    @State private var unavailableTurns: Set<String> = []
     @State private var originTurn = ""
     @State private var originPart = ""
     @State private var selection = NSRange(location: 0, length: 0)
@@ -84,6 +85,18 @@ struct NativeExcerptsView: View {
         if scope.account != account?.account || scope.historyGeneration != account?.historyGeneration { clear() }
         let rows = try await session.excerptRequest(connectionID: connectionID) { try await $0.excerpts(scope: scope) }
         if !rows.preservesPresentation(of: list, scope: scope, previousScope: account) { clear() }
+        if let displayed = prepared {
+            do {
+                let valid = try await session.excerptRequest(connectionID: connectionID) {
+                    try await $0.revalidateExcerptSource(scope: scope, thread: thread, turn: originTurn, part: originPart, displayed: displayed)
+                }
+                if !valid { throw CancellationError() }
+            } catch {
+                unavailableTurns.insert(originTurn)
+                clear()
+                throw error
+            }
+        }
         account = scope
         list = rows
     }
@@ -159,7 +172,7 @@ struct NativeExcerptsView: View {
                         Section("Choose a message from this conversation") {
                             ForEach(messages.filter { $0.historyGeneration == account.historyGeneration && $0.kind == .text && $0.text?.isEmpty == false }) { message in
                                 let prompt = message.role == .user
-                                if let turn = prompt ? message.id : message.parentId {
+                                if let turn = prompt ? message.id : message.parentId, !unavailableTurns.contains(turn) {
                                     Button {
                                         run {
                                             originTurn = turn

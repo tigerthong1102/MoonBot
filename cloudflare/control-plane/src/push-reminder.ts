@@ -1,0 +1,56 @@
+import { z } from "zod";
+import type { ReminderPushRequest, ReminderPushTarget } from "../../../packages/phone-protocol/src/phone-push";
+import { errorResponse } from "./http";
+import { sha256 } from "./installations";
+import { ANY_TOKEN, sendToRegistered } from "./push";
+
+const schema = z.strictObject({
+  v: z.literal(1),
+  token: z.string().regex(ANY_TOKEN),
+  occurrence: z.uuidv4().refine(value => value === value.toLowerCase()),
+  scheduledFor: z.number().int().positive(),
+  language: z.enum(["en", "vi"]).optional(),
+}) satisfies z.ZodType<ReminderPushRequest>;
+const windowMs = 300_000;
+
+function eventId(installation: string, tokenHash: string, occurrence: string) {
+  return sha256(JSON.stringify(["reminder", installation, tokenHash, occurrence]));
+}
+
+export function sendReminderPush(request: Request, env: Env, pushFetch: typeof fetch, requestId: string) {
+  const allowed = (env as Env & { REMINDER_PUSH_INSTALLATION?: string }).REMINDER_PUSH_INSTALLATION;
+  return sendToRegistered(request, env, pushFetch, requestId, schema, async (body, row, config, now, installation) => {
+    if (installation !== allowed) return errorResponse(503, "push_unavailable");
+    if (row.purpose !== "alert") return errorResponse(404, "push_device_unknown");
+    const ttl = Math.floor((body.scheduledFor + windowMs - now) / 1000);
+    if (body.scheduledFor > now || ttl < 1) return errorResponse(400, "invalid_reminder_time");
+    const event = await eventId(installation, await sha256(body.token), body.occurrence);
+    const target: ReminderPushTarget = { kind: "reminder", destination: "today", event };
+    const title = body.language === "vi" ? "Bạn có lời nhắc trong Hôm nay" : "You have a reminder in Today";
+    if (row.platform === "apns" && config.apns?.environments.has(row.environment)) {
+      return { kind: "apns", config: config.apns, pushType: "alert", priority: 10, expiresInSeconds: Math.floor((body.scheduledFor + windowMs) / 1000) - Math.floor(now / 1000),
+        collapseId: event, payload: { aps: { alert: { title }, sound: "default" }, omb: target } };
+    }
+    if (row.platform === "fcm" && config.fcm) {
+      return { kind: "fcm", config: config.fcm, payload: { message: {
+        token: body.token, data: { ...target, title, tag: event }, android: { priority: "HIGH", ttl: ttl + "s" },
+      } } };
+    }
+    return errorResponse(503, "push_unavailable");
+  }, async (body, row, installation, lookup, tokenHash) => {
+    const event = await eventId(installation, tokenHash, body.occurrence);
+    const now = Date.now();
+    if (now >= body.scheduledFor + windowMs) return errorResponse(400, "invalid_reminder_time");
+    const [, claim] = await env.DB.batch([
+      env.DB.prepare("DELETE FROM reminder_push_attempts WHERE expires_at <= ?").bind(now),
+      env.DB.prepare(`INSERT OR IGNORE INTO reminder_push_attempts(event_hash,expires_at)
+        SELECT ?,? FROM installation_push_devices d
+        JOIN installations i ON i.id=d.installation_id
+        JOIN installation_credentials c ON c.installation_id=i.id
+        WHERE i.id=? AND i.revoked_at IS NULL AND c.lookup_id=? AND c.revoked_at IS NULL AND c.expires_at>?
+          AND d.token_hash=? AND d.platform=? AND d.environment=? AND d.purpose='alert'`)
+        .bind(event, now + 86_400_000, installation, lookup, now, tokenHash, row.platform, row.environment),
+    ]);
+    return claim.meta.changes === 1 ? null : errorResponse(409, "reminder_not_claimed");
+  });
+}

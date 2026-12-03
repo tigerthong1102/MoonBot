@@ -107,6 +107,7 @@ it("does not let an acknowledgment to a bot pause unrelated lessons", async () =
   const f = await fixture();
   const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Thanks!", replyToId: bot.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Could you send the invoice?", replyToId: bot.id });
   const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
   expect(view.incompleteSources).toBeUndefined();
   expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
@@ -158,6 +159,29 @@ it("hides saved lessons when source ownership cannot be checked within the budge
     expect(response.data.unavailableLessonIds).toHaveLength(1);
     expect(path).not.toHaveBeenCalled();
   } finally { bounded.mockRestore(); path.mockRestore(); }
+});
+
+it("requests a profile refresh if any selected source is incomplete", async () => {
+  const f = await fixture();
+  const other = f.store.createBot({ name: "Other" }).threadId;
+  f.store.appendMessage(other, { role: "user", kind: "text", text: "Another private statement." });
+  f.disk.setLearning({ ...f.version(), thread: other, enabled: true });
+  const original = f.store.boundedActivePath.bind(f.store);
+  const bounded = vi.spyOn(f.store, "boundedActivePath").mockImplementation((thread, ...args) => thread === other ? null : original(thread, ...args));
+  try {
+    const result = await f.call("/lessons", { ...f.approved, ...f.version() });
+    expect(result.status).toBe(409);
+    expect(result.data).toMatchObject({ error: "twin_source_incomplete" });
+  } finally { bounded.mockRestore(); }
+});
+
+it("retains a saved lesson when unrelated FAQ expansion exceeds the learning budget", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  const faq = Array.from({ length: 120 }, (_, i) => `Q: ${i}?\nA: Yes.`).join("\n");
+  for (let i = 0; i < 35; i++) f.store.appendMessage(f.thread, { role: "user", kind: "text", text: faq });
+  expect((await f.call()).data.lessons).toHaveLength(1);
+  expect(((await f.call("/learning")).data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
 });
 
 it("rejects conflicting reviews without loading the unbounded transcript", async () => {

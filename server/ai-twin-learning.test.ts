@@ -1,8 +1,28 @@
 import { expect, it } from "vitest";
 import { twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
+import { addHeldSecretScrubber } from "../shared/redact.ts";
 import { twinSourceIndex } from "./ai-twin-lesson-sources.ts";
 
 const sample = (message: string, text: string, ts: number, thread = "private"): TwinLearningRow => ({ thread, message, text, ts });
+
+it("screens normalized text for a held credential without exposing it", () => {
+  const secret = "mật-khẩu-fixture";
+  const remove = addHeldSecretScrubber(text => text.replaceAll(secret, "[held]"));
+  try {
+    const line = { id: "m", at: 1, role: "user", kind: "text", text: `Stored value ${secret.normalize("NFD")}` } as const;
+    expect(twinLearningText(line, undefined, true)).toBe("\u0000");
+  } finally { remove(); }
+});
+
+it("does not follow an acknowledgment as an answer ancestor", () => {
+  const question = sample("question", "When is payment due?", 1);
+  const answer = { ...sample("answer", "Friday afternoon.", 2), replyToId: "question" };
+  const thanks = { ...sample("thanks", "Thanks!", 3), replyToId: "question" };
+  const followup = { ...sample("followup", "Actually, I meant thanks to the other team.", 4), replyToId: "thanks" };
+  const result = twinLearningView([], [], [question, answer, thanks, followup]);
+  expect(result.conflictingQuestions).toBeUndefined();
+  expect(result.examples.some(entry => entry.message === "answer")).toBe(true);
+});
 
 it("detects corrections to inline pairs and ignores acknowledgements", () => {
   const parent = sample("p", "Q: When is the invoice due?\nA: Friday.", 1);

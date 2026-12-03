@@ -1,7 +1,7 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { holdsCredential } from "../../shared/redact.ts";
@@ -52,13 +52,13 @@ export function createAiTwinHost(deps: {
     return visible.bot(bot.id) && visible.thread(task.threadId) && !task.archivedAt && !task.routineRunId && !task.openedBy;
   }
 
-  function threadRows(thread: string, recent = false, evidence = false, checkedPath?: Message[]): TwinLearningRow[] {
+  function threadRows(thread: string, recent = false, evidence = false, checkedPath?: Message[], proof = false): TwinLearningRow[] {
     const path = checkedPath ?? (evidence ? store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384) : store.activePath(thread));
     if (!path) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
     const lines = sinceFreshStart(path);
     if (evidence && lines.length > MAX_TWIN_EVIDENCE_MESSAGES) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
     const byId = new Map(lines.map(line => [line.id, line]));
-    const referenced = new Set(evidence ? lines.flatMap(line => line.replyToId && !isTwinAcknowledgment(line.text ?? "") && deps.ownerLine(line.sender?.id) && twinLearningText({ ...line, text: "Eligible owner evidence." }, byId.get(line.replyToId), true) ? [line.replyToId] : []) : []);
+    const referenced = new Set(evidence && !proof ? lines.flatMap(line => line.replyToId && !isTwinAcknowledgment(line.text ?? "") && !isIndependentTwinQuestion(line.text ?? "") && deps.ownerLine(line.sender?.id) && twinLearningText({ ...line, text: "Eligible owner evidence." }, byId.get(line.replyToId), true) ? [line.replyToId] : []) : []);
     const rows: TwinLearningRow[] = [];
     for (let index = lines.length - 1; index >= 0; index--) {
       const line = lines[index]!;
@@ -67,6 +67,11 @@ export function createAiTwinHost(deps: {
         continue;
       }
       const parent = line.replyToId ? byId.get(line.replyToId) : undefined;
+      if (proof) {
+        const text = twinLearningText(line, parent);
+        if (text) rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId });
+        continue;
+      }
       const text = twinLearningText(line, parent, evidence);
       if (!text && evidence && line.text && line.text.length > 2_000 && !line.replyToId && !referenced.has(line.id) && !twinHasQuestionMarker(line.text)) continue;
       if (!text && evidence && line.text && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) {
@@ -92,7 +97,7 @@ export function createAiTwinHost(deps: {
     return rows;
   }
 
-  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false) {
+  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false, proof = false) {
     if (!sources.length || !deps.mayLearn()) return [];
     const visible = deps.visible(auth);
     return sources.flatMap((thread) => {
@@ -102,12 +107,12 @@ export function createAiTwinHost(deps: {
       const checkedPath = evidence ? store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, deps.requiresCompleteOwnerHistory?.() === true) : undefined;
       if (evidence && !checkedPath) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
       if (!deps.ownerThread(thread)) return [];
-      return threadRows(thread, recent, evidence, checkedPath ?? undefined);
+      return threadRows(thread, recent, evidence, checkedPath ?? undefined, proof);
     });
   }
 
   function sourceIndex(auth: RequestAuth, threads: readonly string[], bounded = false) {
-    return twinSourceIndex(twinSourceRows(learnedRows(auth, threads, false, bounded)));
+    return twinSourceIndex(twinSourceRows(learnedRows(auth, threads, false, bounded, bounded)));
   }
 
   function storeFor(auth: RequestAuth) {

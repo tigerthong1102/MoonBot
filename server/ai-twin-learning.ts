@@ -26,6 +26,10 @@ const hasQuestionLabel = (text: string) => /^(?:Q|Question|Hỏi|Câu hỏi)[^\S
 const hasAnswerLabel = (text: string) => /^(?:A|Answer|Đáp|Trả lời)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text);
 const hasCorrectionLabel = (text: string) => /^(?:Correction|Actually|Đính chính|Sửa lại)[^\S\r\n\u2028\u2029]*[:：,，]/iu.test(text);
 export const isTwinAcknowledgment = (text: string) => /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help|the update))?|noted|got it|cảm ơn(?: bạn)?|đã rõ)[!.\s]*$/iu.test(text.normalize("NFC").trim());
+export function isIndependentTwinQuestion(value: string): boolean {
+  const text = value.normalize("NFC").trim();
+  return hasQuestionLabel(text) || twinHasQuestionMarker(text) || (!hasAnswerLabel(text) && !hasCorrectionLabel(text) && /[?？]$/u.test(text));
+}
 export const twinHasQuestionMarker = (text: string) => /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/iu.test(text.normalize("NFC"));
 export function twinHasMultipleQuestions(text: string): boolean {
   const marker = /(?:^|\n)[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]/giu;
@@ -69,6 +73,8 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
 export function twinLearningSample(value?: string, allowShort = false): string | undefined {
   const text = value?.trim();
   if (!text || (!allowShort && text.length < 12) || text.length > 2_000 || holdsCredential(text) || redactSecretsInText(text) !== text) return;
+  const normalized = text.normalize("NFC");
+  if (holdsCredential(normalized) || redactSecretsInText(normalized) !== normalized) return;
   if (/(?:https?:\/\/|(?:\d[\s().+-]*){7,})/iu.test(text) || containsEmail(text)) return;
   return text;
 }
@@ -191,6 +197,7 @@ export function twinLearningView(
       path.push(key);
       const row = byMessage.get(key);
       if (!row) break;
+      if (isTwinAcknowledgment(row.text)) break;
       const inline = longInline(row.text);
       const question = inline?.question ?? withoutQuestionLabel(row.text);
       if (question && !/[\r\n]/u.test(question) && (inline || hasQuestionLabel(row.text) || (!hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text) && /[?？]$/u.test(question)))) { found = question; break; }

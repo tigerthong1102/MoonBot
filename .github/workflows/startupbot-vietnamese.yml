@@ -38,6 +38,10 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew "-PstartupbotMobileOrigin=$MOBILE_ORIGIN" :app:assemblePreview :core:test :app:testDebugUnitTest --tests '*OnboardingRoutingTest' --tests '*Notification*Test' --tests '*MobileEmailLoginRestorationTest'
+      - name: Test standalone mobile session restoration
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew :app:testDebugUnitTest --tests '*MobileSessionRestartTest'
       - name: Save the installable Android pilot
         if: vars.STARTUPBOT_MOBILE_PILOT_ORIGIN != '' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

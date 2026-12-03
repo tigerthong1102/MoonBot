@@ -108,7 +108,8 @@ def qualify(target, root, mode, origin, aapt2):
 
 if __name__ == "__main__":
     try:
-        qualify(sys.argv[1], Path("mobile-artifacts"), os.environ["MOBILE_MODE"],
+        _, target = sys.argv
+        qualify(target, Path("mobile-artifacts"), os.environ["MOBILE_MODE"],
                 os.environ["STARTUPBOT_MOBILE_ORIGIN"], os.environ.get("AAPT2", "aapt2"))
     except Exception:
         sys.exit("Mobile mode or embedded origin could not be verified. Check configuration, artifacts and SDK tools.")

@@ -34,6 +34,12 @@ class MobilePackageOrigin(unittest.TestCase):
             with self.assertRaises(ValueError):
                 expected_origin(mode, ORIGIN)
 
+    def test_rejects_extra_target(self):
+        result = subprocess.run([sys.executable, Path(__file__).with_name("mobile_package_origin.py"), "config", "ios"],
+                                env={"MOBILE_MODE": "pairing-only", "STARTUPBOT_MOBILE_ORIGIN": ""},
+                                capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+
     def test_failure_does_not_print_input(self):
         result = subprocess.run([sys.executable, Path(__file__).with_name("mobile_package_origin.py"), "config"],
                                 env={"MOBILE_MODE": "standalone", "STARTUPBOT_MOBILE_ORIGIN": ORIGIN + "?private"},

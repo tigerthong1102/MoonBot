@@ -140,7 +140,10 @@ internal fun MobileEmailLogin(
                             handoffAvailable = requestCode(email.trim())
                         }
                     } catch (e: CancellationException) { throw e }
-                    catch (e: MobileAuthError) { error = context.getString(e.reason.loginMessage()) }
+                    catch (e: MobileAuthError) {
+                        if (!verifying && e.reason == MobileAuthFailure.RATE_LIMITED) sent = false
+                        error = context.getString(e.reason.loginMessage())
+                    }
                     catch (e: Exception) {
                         error = if (verifying) e.localizedMessage else context.getString(R.string.mobile_code_uncertain)
                     }

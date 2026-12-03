@@ -118,14 +118,17 @@ class MobileEmailLoginRestorationTest {
 
     @Test
     @Config(qualifiers = "vi-rVN-w411dp-h891dp-mdpi")
-    fun rateLimitUsesTheLanguageOfTheLoginForm() {
+    fun rateLimitedCodeRequestAllowsEditingAndExplicitRetryInVietnamese() {
+        val requestedEmails = mutableListOf<String>()
         val connection = requireNotNull(Connection.parse("https://example.com"))
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
                 CompanionTheme(darkTheme = false) {
                     Box(Modifier.fillMaxSize()) {
                         MobileChatEntry(connection, requestCode = {
-                            throw MobileAuthError(429, MobileAuthFailure.RATE_LIMITED)
+                            requestedEmails.add(it)
+                            if (requestedEmails.size == 1) throw MobileAuthError(429, MobileAuthFailure.RATE_LIMITED)
+                            false
                         }, dialog = inlineDialog)
                     }
                 }
@@ -135,6 +138,12 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Email").performTextInput("user@example.invalid")
         compose.onNodeWithText("Gửi mã qua email").performClick()
         compose.onNodeWithText("Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi rồi thử lại.").assertExists()
+        compose.onNodeWithText("Mã xác minh qua email").assertDoesNotExist()
+        compose.onNodeWithText("Email").assertIsEnabled().performTextReplacement("second@example.invalid")
+        assertEquals(listOf("user@example.invalid"), requestedEmails)
+        compose.onNodeWithText("Gửi mã qua email").performClick()
+        compose.onNodeWithText("Mã xác minh qua email").assertExists()
+        assertEquals(listOf("user@example.invalid", "second@example.invalid"), requestedEmails)
     }
 
     @Test fun uncertainRequestRequiresAnExplicitRetry() {

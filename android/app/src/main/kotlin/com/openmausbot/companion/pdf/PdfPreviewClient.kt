@@ -68,7 +68,7 @@ internal class PdfPreviewClient(
         try {
             require(uri.scheme == "content")
             bound = context.bindIsolatedService(Intent(context,PdfPreviewService::class.java),Context.BIND_AUTO_CREATE,
-                UUID.randomUUID().toString(),context.mainExecutor,this)
+                "pdf" + UUID.randomUUID().toString().replace("-",""),context.mainExecutor,this)
             if (bound) main.postDelayed(timeout, 9000) else fail()
         } catch (_: Exception) { fail() }
     }

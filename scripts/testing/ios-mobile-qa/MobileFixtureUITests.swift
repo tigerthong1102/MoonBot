@@ -29,11 +29,19 @@ final class MobileFixtureUITests: XCTestCase {
         tap(button("Gửi mã qua email"))
         let consent = app.switches["Lưu lịch sử chat vào tài khoản của tôi"]
         shown(consent)
-        if consent.value as? String != "1" { tap(consent) }
+        if consent.value as? String != "1" {
+            // SwiftUI exposes the entire Form row as a switch. Its trailing thumb accepts the tap.
+            consent.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(consent.value as? String, "1", "Account history consent must be visibly enabled")
         let code = app.textFields["Mã xác minh qua email"]
         tap(code)
         code.typeText("12345678")
-        tap(button("Đăng nhập"))
+        let signIn = button("Đăng nhập")
+        XCTAssertTrue(signIn.isEnabled, "The form must accept both consent and the entered code")
+        tap(signIn)
+        XCTAssertTrue(app.buttons["mobile-login-cancel"].waitForNonExistence(timeout: 15),
+                      "The login sheet must close after successful OTP verification")
 
         let thread = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "thread.")).firstMatch
         if !thread.waitForExistence(timeout: 3) {

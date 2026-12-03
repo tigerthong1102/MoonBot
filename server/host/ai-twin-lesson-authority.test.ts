@@ -127,6 +127,15 @@ it("withholds masked FAQ evidence when a later question wraps", async () => {
   expect((await f.call("/lessons", f.approved)).data).toMatchObject({ error: "twin_source_incomplete" });
 });
 
+it("withholds a masked inline FAQ with a second correction", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Friday; email fixture@example.test\nCorrection: Monday" });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(JSON.stringify(view)).not.toContain("fixture@example.test");
+  expect((await f.call("/lessons", f.approved)).data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
 it("does not let an ineligible automated reply pause unrelated lessons", async () => {
   const f = await fixture();
   const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });

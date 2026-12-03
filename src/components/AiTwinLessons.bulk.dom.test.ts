@@ -74,4 +74,7 @@ it("keeps the failed draft and error when another review arrives during save", a
   await act(async () => fail(new Error("offline")));
   expect(host.querySelector<HTMLInputElement>('input:not([type="checkbox"])')?.value).toBe("Old question?");
   expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: { ...next } })));
+  expect(host.querySelector<HTMLInputElement>('input:not([type="checkbox"])')?.value).toBe("New question?");
+  expect(host.querySelector('[role="alert"]')).toBeNull();
 });

@@ -78,7 +78,7 @@ Web, Android và iOS trên nhánh tích hợp `c8a310fc4` đã nối Routine AI 
 
 Với mã `c8a310fc4`: 232 test gateway/i18n, 449 Swift core, 653 Android core và 1.026 Android app đạt; APK debug build thành công. Trên iPhone 17 Simulator, 37 test app đạt; onboarding tiếng Việt đạt khi dùng Simulator QA sạch. Lượt đầu tái sử dụng Simulator đã đăng nhập thất bại vì trạng thái fixture còn lại và không được tính là pass. Fixture HTTPS khác kiểm giao diện báo giá, đồng ý và thu hồi với ví/provider giả đạt 1/1 tại `/tmp/startupbot-ios-ai-routine-qa-rerun.xcresult`; chưa phát sinh inference hoặc thanh toán thật. [Fixture #221](https://github.com/tigerthong1102/MoonBot/pull/221)
 
-Bản sửa audio iOS tại `5e1065d45` chỉ giải phóng audio session khi dictation đã kích hoạt thành công; test Simulator `SpeechDictationSessionTests` đạt. Review chưa khẳng định cảnh báo runtime đã quan sát được xử lý vì chưa có đo trước/sau cùng điều kiện. CI từ xa và thiết bị vật lý vẫn cần kiểm tra.
+Bản sửa audio iOS tại `5e1065d45` chỉ giải phóng audio session khi dictation đã kích hoạt thành công; test Simulator `SpeechDictationSessionTests` đạt; sau đó chạy toàn bộ 38 test app trên Simulator với mã `bf45757d4`, đều đạt. Review chưa khẳng định cảnh báo runtime đã quan sát được xử lý vì chưa có đo trước/sau cùng điều kiện. CI từ xa và thiết bị vật lý vẫn cần kiểm tra.
 
 ## 36 mục của nhiệm vụ
 

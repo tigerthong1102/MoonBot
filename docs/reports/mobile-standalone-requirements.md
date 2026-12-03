@@ -8,6 +8,8 @@ Khi đồng bộ MausBot, màn hình hội thoại, ô soạn tin và thẻ ch�
 
 Kiểm thử bàn phím hệ thống và trình đọc màn hình trên thiết bị vật lý vẫn còn mở.
 
+Các trạng thái trong bảng dưới đây là kết quả lịch sử của đợt trước, không tự động chứng nhận commit hoặc bản phát hành hiện tại.
+
 ## 36 mục của nhiệm vụ
 
 | Mục | Kết quả đã đối chiếu | Công việc còn mở |
@@ -19,7 +21,7 @@ Kiểm thử bàn phím hệ thống và trình đọc màn hình trên thiết 
 | 5. Audit | Đã kiểm tra source native, Desktop, issuer, ví, registry, Inbox, giấy phép và upstream. | Chưa chứng nhận mọi bản phát hành hay khả năng phục hồi trên máy khách. |
 | 6. Phản biện | ADR ghi lựa chọn shared gateway, native/browser, phân quyền, guest, chi phí và rollback. | Chất lượng model, tỷ lệ quay lại và hiệu quả kinh doanh cần pilot thật. |
 | 7. Universal Account | OTP, ID bất biến, owner được issuer xác minh, nhiều phiên, liệt kê và thu hồi một hoặc tất cả phiên. Xác minh lại email sau hết hạn. | Chưa có refresh token riêng ở Mobile, quy trình mất quyền truy cập email, liên kết SSO, MFA hoặc xóa account xuyên subsystem. |
-| 8. Onboarding | Email vào chat, credit hoặc trial, điều khiển provider trong phần tùy chọn. 78 nhãn web dùng catalog chung của 16 ngôn ngữ. | Native cần kiểm tra thực địa, đọc màn hình, bàn phím và xoay màn hình. |
+| 8. Onboarding | Email vào chat, credit hoặc trial, điều khiển provider trong phần tùy chọn. Ngày 03/12: Android giữ hộp đăng nhập, email và bước chờ mã sau khi tạo lại; OTP và sự đồng ý không được lưu. Khi kết quả gửi chưa rõ, người dùng có thể nhập mã đã nhận hoặc chủ động yêu cầu lại; không tự gửi lại. Bốn ca `MobileEmailLoginRestorationTest` đạt với host inline và gateway giả. APK preview đã được cài trên emulator Android 35: sau lỗi mạng và xoay ngang, email được giữ, có thể cuộn đến ô OTP và mở bàn phím; nút đăng nhập vẫn hiển thị. Một fixture TCP cô lập giữ kết nối TLS đang chờ khi xoay: màn hình khôi phục bước nhập mã và fixture chỉ ghi nhận một kết nối trong lần quan sát. | Fixture TCP dừng trước khi có request HTTP và không chứng minh gửi email; cần kiểm tra sau phản hồi gateway thành công, đọc màn hình và thiết bị vật lý. Chưa có bằng chứng dịch vụ thật hay CI trên commit cuối. |
 | 9. Chat | Web có stream và stop; native có retry định danh, lịch sử, tìm và chia sẻ hội thoại. Ngày 03/12 fixture xác nhận native cũ không nhận delta trong khi chạy và Stop trả 404. Nhánh Stop bổ sung trạng thái bận, yêu cầu dừng theo owner/thread/turn và kiểm thử gateway cùng thao tác Android qua máy chủ giả. | Native streaming từng phần vẫn chưa được chứng minh; Stop cần CI trên commit cuối, iOS simulator và thiết bị thật. Model do operator chọn; regenerate, file, thoại và memory cá nhân chưa có trên bề mặt mới. |
 | 10. Provider | Managed OpenRouter và OAuth PKCE cá nhân có ledger riêng, khóa phiên, cancellation và không tự đổi payer. | ChatGPT cần partner grant, Claude subscription không sử dụng. Chưa có live OAuth/inference, lựa chọn model nâng cao hoặc adapter Mobile cho mọi API. |
 | 11. Execution Router | Text skill allowlist, chặn thao tác Desktop được nhận diện, từ chối runtime không được hỗ trợ trước inference. | Chưa có discovery khả năng host trực tuyến hoặc bộ định tuyến hiểu đầy đủ yêu cầu ngôn ngữ tự nhiên. |

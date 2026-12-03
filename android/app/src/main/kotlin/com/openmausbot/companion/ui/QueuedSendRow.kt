@@ -114,9 +114,12 @@ object ComposerPromise {
         engineCanSteer: Boolean,
         sending: Boolean,
         listening: Boolean,
+        mobileBusy: Boolean = false,
+        mobileBusyLabel: String = "",
     ): String = when {
         sending -> "Sending…"
         listening -> "Listening…"
+        mobileBusy -> mobileBusyLabel
         !busy -> "Ask $name"
         engineCanSteer -> "Sends into this turn"
         else -> "Sends after this turn"

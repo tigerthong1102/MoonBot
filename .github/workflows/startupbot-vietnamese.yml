@@ -28,6 +28,10 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Test native stop controls
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew :app:testDebugUnitTest --tests '*TranscriptPresentationTest'
       - name: Build the preview and test Vietnamese onboarding
         env:
           MOBILE_ORIGIN: ${{ vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || 'https://mobile.example.invalid' }}
@@ -52,9 +56,12 @@ jobs:
           ./gradlew :app:testDebugUnitTest --tests '*MobileTextImportTest' --tests '*MobileTextDocumentProviderTest' --tests '*TranscriptRunTest' --tests '*ChatActionsTest'
   ios:
     runs-on: macos-26-intel
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Test native stop client
+        working-directory: ios
+        run: swift test --filter ApprovalClientTests
       - name: Generate the app and test it on an iPhone simulator
         working-directory: ios
         run: |

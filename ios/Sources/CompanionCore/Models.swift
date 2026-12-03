@@ -264,6 +264,7 @@ public struct BotTask: Codable, Hashable, Sendable {
     public var createdAt: Double
     public var modelSelection: ModelSelection?
     public var busy: Bool?
+    public var mobileTurnId: String?
     /// Optional runtime state for tasks on computers that report background approvals.
     public var activity: String?
     public var unread: Bool?

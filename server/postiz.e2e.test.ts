@@ -5,6 +5,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
 import { launchVerificationServer, runControlOmb, type VerificationServer } from "../scripts/control-omb.ts";
@@ -48,18 +49,49 @@ async function turn(botId: string, calls: unknown[]): Promise<Dump> {
 }
 
 /** Settings backups contain the credentials in config.json and require the same protection. */
-function filesHolding(secret: string): string[] {
-  const found: string[] = [];
+function filesToScan() {
+  const files = new Map<string, { ino: number; size: number; ctimeMs: number; mtimeMs: number }>();
   const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       const stat = statSync(path);
       if (stat.isDirectory()) walk(path);
-      else if (stat.isFile() && stat.size < 20_000_000 && path !== fixture.fixtureDumpPath && !name.startsWith(CONFIG_BACKUP_PREFIX) && readFileSync(path).includes(secret)) found.push(relative(fixture.info.dataDir, path));
+      else if (stat.isFile() && stat.size < 20_000_000 && path !== fixture.fixtureDumpPath && !name.startsWith(CONFIG_BACKUP_PREFIX)) {
+        const { ino, size, ctimeMs, mtimeMs } = stat;
+        files.set(path, { ino, size, ctimeMs, mtimeMs });
+      }
     }
   };
   walk(fixture.info.dataDir);
-  return found.sort();
+  return files;
+}
+
+function filesHolding(secret: string) {
+  const found = new Set<string>();
+  const maxAttempts = 5;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const stable: string[] = [];
+      const before = filesToScan();
+      for (const path of before.keys()) {
+        if (readFileSync(path).includes(secret)) {
+          const name = relative(fixture.info.dataDir, path);
+          stable.push(name);
+          found.add(name);
+        }
+      }
+      if (isDeepStrictEqual(before, filesToScan())) {
+        return { stable: stable.sort(), observed: [...found].sort() };
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT" || attempt === maxAttempts) throw error;
+    }
+  }
+  throw new Error("The fixture data kept changing during the Postiz credential scan");
+}
+
+function expectFilesHolding(secret: string, allowed: string[]) {
+  expect(filesHolding(secret)).toEqual({ stable: allowed, observed: allowed });
 }
 
 const draft = { socialPost: [{ integrationId: "int_linkedin", date: "2026-11-02T09:00:00.000Z", type: "draft", shortLink: false, isPremium: false, settings: [],
@@ -114,7 +146,7 @@ it("signs in with Postiz Cloud, gives the bot the postiz tools behind a hidden t
   expect(messages).toContain("post_1");
   expect(messages).not.toContain(token);
   expect(`${mounted.prompt ?? ""}${mounted.systemPrompt ?? ""}`).not.toContain(token);
-  expect(filesHolding(token)).toEqual(["mcp-oauth.json"]);
+  expectFilesHolding(token, ["mcp-oauth.json"]);
 
   // Postiz revokes the app: the next check says to sign in again.
   cloud.revoke(token);
@@ -124,7 +156,7 @@ it("signs in with Postiz Cloud, gives the bot the postiz tools behind a hidden t
   expect((await api("GET", "/api/mcp/servers")).body.servers).toEqual([]);
   const after = await turn(bot.id, []);
   expect(Object.keys(after.mcpConfig.mcpServers)).not.toContain("postiz");
-  expect(filesHolding(token)).toEqual([]);
+  expectFilesHolding(token, []);
   expect(readFileSync(fixture.info.logPath, "utf8")).not.toContain(token);
   for (const answer of answers) expect(answer).not.toContain(token);
 }, 120_000);
@@ -164,7 +196,7 @@ it("connects a person's own Postiz with an API key, refuses a wrong key or addre
   expect(messages).not.toContain(FAKE_POSTIZ_KEY);
   expect(`${mounted.prompt ?? ""}${mounted.systemPrompt ?? ""}`).not.toContain(FAKE_POSTIZ_KEY);
   // Off the desktop the key is the server's own config; nothing else keeps it.
-  expect(filesHolding(FAKE_POSTIZ_KEY)).toEqual(["config.json"]);
+  expectFilesHolding(FAKE_POSTIZ_KEY, ["config.json"]);
 
   own.revoke(FAKE_POSTIZ_KEY);
   expect((await api("POST", "/api/postiz/check")).body).toMatchObject({ state: "key-refused", how: "key" });
@@ -174,7 +206,7 @@ it("connects a person's own Postiz with an API key, refuses a wrong key or addre
   expect((await api("GET", "/api/mcp/servers")).body.servers).toEqual([]);
   const after = await turn(bot.id, []);
   expect(Object.keys(after.mcpConfig.mcpServers)).not.toContain("postiz");
-  expect(filesHolding(FAKE_POSTIZ_KEY)).toEqual([]);
+  expectFilesHolding(FAKE_POSTIZ_KEY, []);
   expect(readFileSync(fixture.info.logPath, "utf8")).not.toContain(FAKE_POSTIZ_KEY);
   for (const answer of answers) expect(answer).not.toContain(FAKE_POSTIZ_KEY);
 }, 120_000);

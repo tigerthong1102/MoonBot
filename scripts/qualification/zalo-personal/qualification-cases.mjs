@@ -213,3 +213,90 @@ test("a conflicting listener never retries and stopping while credentials load p
   assert.equal(logins, 0);
   assert.equal(pending.status(), "disconnected");
 });
+
+test("reconnect retains its original account and waits for the new listener", async () => {
+  const jobs = [], fixtures = [];
+  const timer = { set(fn) { jobs.push(fn); return fn; }, clear() {} };
+  const delayed = Promise.withResolvers();
+  let calls = 0, readyDuringRestore;
+  let handle;
+  const client = { login: async () => {
+    const f = fixture(); fixtures.push(f);
+    if (++calls === 2) {
+      f.listener.start = () => {};
+      await delayed.promise;
+    }
+    return f.api;
+  } };
+  const options = { ...opts, client, restoreCredentials: async () => ({ proof: "fixture" }), onQr: () => {}, onMessage: () => {},
+    onState: state => { if (state === "restoring" && handle) readyDuringRestore = handle.ready(); } };
+  handle = createRestoredPersonalSession(createPersonalSessions(), options, timer);
+  await handle.ready();
+  options.accountId = "11";
+  options.client = { login: async () => assert.fail("replaced client") };
+  fixtures[0].listener.emit("closed");
+  let settled = false;
+  const waiting = handle.ready().then(() => { settled = true; });
+  await Promise.resolve();
+  assert.equal(settled, false);
+  jobs.shift()();
+  assert.equal(readyDuringRestore, handle.ready());
+  await Promise.resolve();
+  assert.equal(settled, false);
+  delayed.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(handle.status(), "connecting");
+  assert.equal(settled, false);
+  fixtures[1].listener.emit("connected");
+  await waiting;
+  assert.equal(handle.status(), "listening");
+  assert.equal(calls, 2);
+  handle.stop();
+});
+
+test("stopping during reconnect settles all readiness waiters", async () => {
+  const jobs = [], f = fixture();
+  const timer = { set(fn) { jobs.push(fn); return fn; }, clear() {} };
+  const handle = createRestoredPersonalSession(createPersonalSessions(), { ...opts, ...f.callbacks,
+    client: { login: async () => f.api }, restoreCredentials: async () => ({ proof: "fixture" }),
+  }, timer);
+  await handle.ready();
+  f.listener.emit("closed");
+  const waiting = handle.ready();
+  handle.stop();
+  await waiting;
+  assert.equal(handle.status(), "disconnected");
+});
+
+
+test("shutdown failure still releases callers waiting for readiness", async () => {
+  const f = fixture();
+  f.listener.start = () => {};
+  f.listener.stop = () => { throw new Error("fixture shutdown failed"); };
+  const handle = createRestoredPersonalSession(createPersonalSessions(), { ...opts, ...f.callbacks,
+    client: { login: async () => f.api }, restoreCredentials: async () => ({ proof: "fixture" }),
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(handle.status(), "connecting");
+  const waiting = handle.ready();
+  assert.throws(() => handle.stop(), /fixture shutdown failed/);
+  await waiting;
+  assert.equal(handle.status(), "disconnected");
+});
+
+
+test("failed retry setup settles readiness and terminates the handle", async () => {
+  for (const fail of ["callback", "timer"]) {
+    const f = fixture();
+    const timer = { set() { throw new Error("fixture timer failed"); }, clear() {} };
+    const handle = createRestoredPersonalSession(createPersonalSessions(), { ...opts, ...f.callbacks,
+      onState: state => { if (fail === "callback" && state === "reconnecting") throw new Error("fixture callback failed"); },
+      client: { login: async () => f.api }, restoreCredentials: async () => ({ proof: "fixture" }),
+    }, timer);
+    await handle.ready();
+    f.listener.emit("closed");
+    await handle.ready();
+    assert.equal(handle.status(), "connector_error");
+    assert.equal(f.listener.listenerCount("message"), 0);
+  }
+});

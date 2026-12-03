@@ -46,10 +46,13 @@ windowManager.once("error", (error) => {
   // _OB_THEME is set once that startup is done. A fresh runner can spend many seconds building the font cache.
   const deadline = Date.now() + 30_000;
   for (;;) {
-    const { stdout } = await execFileAsync("xprop", ["-root", "_NET_SUPPORTING_WM_CHECK", "_OB_THEME"]).catch(() => ({ stdout: "" }));
+    const { stdout, stderr } = await execFileAsync("xprop", ["-root", "_NET_SUPPORTING_WM_CHECK", "_OB_THEME"])
+      .catch(error => ({ stdout: "", stderr: error.stderr || error.message }));
     if (/window id #/.test(stdout) && /_OB_THEME\(UTF8_STRING\) =/.test(stdout)) break;
-    if (windowManager.exitCode !== null || Date.now() > deadline) {
-      throw new Error("the window manager did not start on this display");
+    if (windowManager.exitCode !== null || windowManager.signalCode !== null || Date.now() > deadline) {
+      throw new Error("the window manager did not start on this display" +
+        ` (exit=${windowManager.exitCode}, signal=${windowManager.signalCode}, DISPLAY=${process.env.DISPLAY})` +
+        `\nopenbox: ${windowManagerOutput.slice(-2048)}\nxprop: ${[stdout, stderr].join(" ").trim().slice(-2048)}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 50));
   }

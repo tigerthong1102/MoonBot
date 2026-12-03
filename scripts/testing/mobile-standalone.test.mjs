@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { once } from "node:events";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invite } from "../../apps/ai-pilot/accounts.mjs";
 import { digest, Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
@@ -674,4 +674,33 @@ it.each(["targets","status"])("rejects legacy desktop %s after logout while the 
   expect(response.status).toBe(401);
   expect((await response.json()).error.code).toBe("signed_out");
   expect(offers).toBe(0);
+});
+
+it.each([true,false])("stops browser delivery on logout and settles admitted work (headers sent %s)", async sent => {
+  const started = Promise.withResolvers(), body = message();
+  f.behavior.deferFirstDelta = !sent;
+  f.behavior.delay = 60000;
+  f.behavior.onProviderStream = started.resolve;
+  const pending = f.call("/send", cookie, body);
+  const stream = await started.promise;
+  const reader = sent ? (await pending).body.getReader() : null;
+  if (reader) expect(new TextDecoder().decode((await reader.read()).value)).toContain("Xin ");
+  expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  try {
+    stream.delta("private");
+    if (reader) expect((await reader.read()).done).toBe(true);
+    else {
+      const response = await pending;
+      expect(response.status).toBe(401);
+      expect(await response.text()).toBe("");
+    }
+  } finally {
+    stream.finish();
+  }
+  await vi.waitFor(() => {
+    expect(f.generations).toHaveLength(1);
+    expect(f.ledger.db.prepare("SELECT sum(spent) AS spent FROM grants WHERE owner=?").get("alice").spent).toBe(100);
+    expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toMatchObject({state:"settled",cost:100});
+    expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(body.id).state).toBe("complete");
+  });
 });

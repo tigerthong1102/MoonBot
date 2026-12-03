@@ -12,6 +12,16 @@ final class MobileTextDraftTests: XCTestCase {
         XCTAssertEqual(try MobileTextDraft.appending(text, to: "Cũ\n"), "Cũ\nXin chào\r\n")
     }
 
+    func testPreservesCsvAsLiteralDraftText() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".CSV")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let csv = "Mã;Tiền;Ghi chú\r\n0012;-12,50;\"dòng 1\r\ndòng 2\"\r\n0013;=1+2;\"a,b\""
+        try Data(("\u{feff}" + csv).utf8).write(to: url)
+        let preview = try await MobileTextDraft.read(url)
+        XCTAssertEqual(preview, csv)
+        XCTAssertEqual(try MobileTextDraft.appending(preview, to: "Sổ"), "Sổ\n" + csv)
+    }
+
     func testCancelsReadWhileWriterHoldsFile() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
         defer { try? FileManager.default.removeItem(at: url) }

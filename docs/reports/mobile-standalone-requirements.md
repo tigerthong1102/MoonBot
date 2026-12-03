@@ -34,13 +34,55 @@ Mô phỏng giá trong script, với 30 lượt/người/tháng, 1.000 token và
 
 Web, Android và iOS có thể cho người dùng chủ động chọn một đoạn trong lượt chat standalone đã hoàn tất, xác nhận lưu, mở lại nguồn và quên từng đoạn. Dữ liệu được ràng buộc theo tài khoản, phiên bản lịch sử và nguồn; xóa nguồn xóa trích dẫn liên quan. Các màn hình đang mở kiểm tra lại quyền/nguồn định kỳ; khi xác minh thất bại, nội dung cũ bị ẩn. Review độc lập đã kiểm tra các trường hợp xóa/tạo lại nguồn, đổi tài khoản, đưa app xuống nền và khoảng UTF-16/emoji. Mất mạng tạm thời có thể yêu cầu đóng và mở lại bộ chọn. Các đoạn này không tự huấn luyện, không tự đồng bộ dữ liệu tổ chức và không thay thế toàn bộ AI Twin hay Second Brain.
 
+**AI Twin standalone còn chặn ở quyền truy cập và kho dữ liệu.** Rà mã tại `e94ac7735` cho thấy Android và iOS gọi `GET /api/ai-twin` và `POST /api/ai-twin/{lookup,preview}`. Backend desktop yêu cầu thiết bị ghép đôi còn quyền và chủ Twin đã bật truy cập điện thoại. Gateway standalone xác thực ID tài khoản. Quyền lưu đoạn trích ở #210/#211 chỉ áp dụng cho thao tác lưu. [Android](../../android/core/src/main/kotlin/com/openmausbot/companion/core/Client.kt) · [iOS](../../ios/Sources/CompanionCore/Client.swift) · [Quyền của host](../../server/host/ai-twin.ts) · [Kiểm tra quyền từng route](../../server/routes/ai-twin.ts) · [Gateway standalone](../../apps/ai-pilot/mobile.mjs)
+
+Kho hiện tại ghi `owner: "desktop-owner"` và lưu profile theo workspace trong `profile.json`. Thay tệp nguyên tử bảo vệ từng lần ghi, nhưng hai worker vẫn có thể đọc cùng revision trước khi ghi. Để mở cho standalone, cần kho Twin tách theo tài khoản, quyền riêng có thể thu hồi và kiểm tra quyền cùng revision trong giao dịch ghi. Native cũng cần luồng tạo profile và quản lý quyền. Điều kiện xác minh gồm hai tài khoản, hai gateway ghi đồng thời và thu hồi quyền giữa yêu cầu. Phần này mới được rà mã; #195 vẫn là phạm vi thay đổi riêng. [Kho và revision](../../server/ai-twin.ts) · [Phiên standalone](../../apps/ai-pilot/mobile-sessions.mjs)
+
 Trên mã `e1733aec7`, 180 test mobile/gateway, 652 test Android core và 1.021 test Android app đạt; build APK debug và Swift core đạt, các màn hình Swift thay đổi qua kiểm tra cú pháp. Chưa có XCTest/simulator iOS, thiết bị vật lý, live provider hoặc CI cuối cho tổ hợp mã này. [PR backend/web #210](https://github.com/tigerthong1102/MoonBot/pull/210) · [PR native #211](https://github.com/tigerthong1102/MoonBot/pull/211)
 
 ### Chuẩn bị build phát hành
 
 Android: trên mã tích hợp `e1733aec7`, đã build AAB Release chưa ký (22.445.310 byte), `jarsigner` xác nhận unsigned và `bundletool validate` 1.18.3 thành công. SHA-256: `5062dbf77239738c7298eb007e93500a8ede9317130a37fd66944d469793d742`. Đây không phải gói đã ký, chưa có cấu hình Play, mua hàng hay kiểm thử điện thoại thật. [AAB fixture](/Users/thong/.codex/worktrees/mobile-release-smoke-isolation/MoonBot/android/app/build/outputs/bundle/release/app-release.aab)
 
-iOS: máy chỉ có Command Line Tools, chưa có Xcode hoặc simulator runtime; không có bằng chứng build iOS trên mã tích hợp này. [PR #213](https://github.com/tigerthong1102/MoonBot/pull/213) bổ sung bảo vệ script smoke và kiểm tra cấu trúc/gói unsigned; reviewer độc lập đã kiểm tra nhưng chưa chạy simulator thật trên HEAD đó. Kiểm tra này không thay thế thử thiết bị, ký, kiểm policy hoặc phát hành.
+iOS: máy chỉ có Command Line Tools, chưa có Xcode hoặc simulator runtime; không có bằng chứng build iOS trên mã tích hợp này. [PR #213](https://github.com/tigerthong1102/MoonBot/pull/213) bổ sung bảo vệ script smoke và kiểm tra cấu trúc/gói unsigned; đã ghép vào nhánh tích hợp và chạy lại 5/5 fixture, reviewer độc lập đã kiểm tra nhưng chưa chạy simulator thật trên HEAD đó. Kiểm tra này không thay thế thử thiết bị, ký, kiểm policy hoặc phát hành.
+
+### Thử nhập PDF theo trang
+
+Android API 35 trở lên: trên `8296cf3fd`, người dùng có thể chọn trang PDF, phóng từng vùng 2×/4×, xem ảnh và chữ nhúng rồi chủ động thêm chữ vào bản nháp. Worker xử lý dưới UID cô lập, giới hạn đầu vào/ảnh và tự kết thúc khi treo. 1.675 test core/app đạt; instrumentation API 35 kiểm worker, trang chữ, trang chỉ có ảnh, phóng vùng, hủy và timeout. Smoke dùng email/gateway giả giữ `Fixture total -42` trong bản nháp và số lượt server không đổi sau Hủy và Thêm. Không có OCR, không bảo đảm trích đủ bảng/ảnh hoặc xác minh số liệu; chưa kiểm thiết bị vật lý và luồng văn bản cũ trên API 26–34. [PR #215](https://github.com/tigerthong1102/MoonBot/pull/215)
+
+Android 14/API 34: cùng APK `8296cf3fd` cài, mở và đăng nhập thành công vào gateway fixture, hiển thị danh sách hội thoại. UIAutomator bị hệ thống dừng mã 137 trước khi kiểm tra menu; chưa xác nhận được nhập TXT/CSV hoặc gate PDF. API 26–33 chưa chạy. Nhật ký tạm nằm tại `/tmp/android14-import-qa/`.
+
+iOS: [PR #214](https://github.com/tigerthong1102/MoonBot/pull/214) còn BLOCKED sau review vì chưa chứng minh giới hạn tài nguyên khi PDFKit mở/vẽ tài liệu và khả năng đọc bảng ở ảnh thu nhỏ. Chưa ghép vào nhánh tích hợp. Việc xem PDF bằng trình hệ thống không tương đương trích xuất và kiểm toán chứng từ.
+
+### XLSX: nền tảng ngoại tuyến, mobile chưa hoàn tất
+
+[PR #216](https://github.com/tigerthong1102/MoonBot/pull/216) đọc một ô có nguồn trong tập con XLSX chỉ có giá trị, giữ số nguyên văn và SHA-256 của workbook, từ chối công thức, styles và các trường hợp hiển thị/nguồn chưa chứng minh. Trên `21a1bae3b`, 16 test và kiểm tra TypeScript server đạt; review độc lập 11 test. Sau khi ghép worker vào nhánh tích hợp, đã chạy lại 16 test và TypeScript server với bộ phụ thuộc khớp lockfile, đều đạt. Không có API hoặc giao diện mobile. [PR #217](https://github.com/tigerthong1102/MoonBot/pull/217) chỉ thử worker cô lập với dữ liệu giả: không mạng, rootfs chỉ đọc, cgroup 192 MiB, swap 0 và 32 PID; giá trị `-0012.50` được giữ nguyên. Không suy ra trần bộ nhớ trong mọi tình huống hay trạng thái production từ fixture này.
+
+Để nhận XLSX thật, còn thiếu adapter production có xác thực tiến trình qua socket, quota người dùng/toàn hệ thống trước khi đọc nội dung, và bằng chứng ingress không đệm hoặc ghi tệp vào log/đĩa. Chưa có giao diện đồng ý gửi workbook hay luồng ô hoàn chỉnh. Fixture Node `da7d50c19` chỉ trả 501 trước `100 Continue`; chưa ghép vì không xử lý được tài liệu. Không tính XLSX là hoàn tất.
+
+### CI và bản dịch
+
+Lỗi `activePackComplete` ở CI cũ của #203/#204/#205 xuất phát từ ba khóa `pt-BR` còn thiếu. Đã bổ sung và cập nhật các nhánh phụ thuộc; riêng nhánh tích hợp còn bổ sung các khóa lời nhắc, bàn giao và trích đoạn, chạy lại 36/36 test i18n đạt. Kiểm tra cuộn trong browser smoke đã đổi sang chờ chuyển động thực tế, giữ các assertion; test tập trung đã đạt trên Chrome macOS. Các head mới vẫn cần CI Ubuntu, Android và iOS riêng. Lỗi Openbox và mất JPEG trên CI Ubuntu trước đó chưa đủ log để kết luận nguyên nhân hoặc coi là đã sửa.
+
+### Kiểm thử iOS sau khi cài Xcode
+
+Ngày 03/12 đã cài Xcode 27.2 và iOS 27.2 Simulator từ Apple. Với mã tích hợp `6ca246ced` và một sửa test theo ngôn ngữ ở `6e25c4371`, `swift test` đạt 448/448; `xcodebuild test` trên iPhone 17 Simulator đạt 37/37 test app và 1/1 test onboarding tiếng Việt. Build dùng origin giả `mobile.example.invalid` và không xác minh gửi OTP, chat thật hoặc dịch vụ thật. Lượt đầu có một assertion cố định tiếng Anh không phù hợp locale Việt; đã sửa assertion và chạy lại toàn bộ nhóm thành công. Kết quả chi tiết ở `/tmp/startupbot-ios-integration-rerun.xcresult`. Chưa có bằng chứng điện thoại vật lý hoặc ký phát hành.
+
+### Luồng iOS có gateway fixture
+
+Trên iPhone 17 Simulator iOS 27.2, bản Debug QA từ mã `6ca246ced` đã đăng nhập bằng OTP giả qua HTTPS loopback, gửi chat và nhận `Xin chào`, tạo/xóa lời nhắc, lưu một trích đoạn, mở lại nguồn và quên trích đoạn. XCTest chạy lại đạt 1/1 tại `/tmp/startupbot-ios-qa-e2e-third.xcresult`. CA chỉ được tin bởi bản sao Debug Simulator của fixture, không thêm vào trust store máy. Hai lượt trước được sửa selector test (công tắc consent và nút trùng trong biểu mẫu); không tính là pass. Không dùng provider hay tài khoản thật, chưa kiểm thử thiết bị vật lý.
+
+### Routine AI cá nhân và kiểm thử sau tích hợp
+
+Web, Android và iOS trên nhánh tích hợp `c8a310fc4` đã nối Routine AI managed cá nhân: người dùng xem prompt, nhà cung cấp, model, giờ/múi giờ, lượt đầu, thời hạn, số lượt và trần giá trước khi xác nhận. Khóa cấp quyền có thể thu hồi; khi mất phản hồi app tìm biên nhận cũ trước khi thử lại. Backend kiểm quyền và hạn mức trước giữ tiền/dispatch, giữ riêng chi phí provider thực và mức trừ người dùng; lượt chưa rõ không tự gọi lại. Hai reviewer độc lập đã kiểm tra các race và fixture hai gateway. Không có BYOK theo lịch, push hoặc bằng chứng provider/ví thật. [PR backend #218](https://github.com/tigerthong1102/MoonBot/pull/218) · [PR native #220](https://github.com/tigerthong1102/MoonBot/pull/220)
+
+Với mã `c8a310fc4`: 232 test gateway/i18n, 449 Swift core, 653 Android core và 1.026 Android app đạt; APK debug build thành công. Trên iPhone 17 Simulator, 37 test app đạt; onboarding tiếng Việt đạt khi dùng Simulator QA sạch. Lượt đầu tái sử dụng Simulator đã đăng nhập thất bại vì trạng thái fixture còn lại và không được tính là pass. Fixture HTTPS khác kiểm giao diện báo giá, đồng ý và thu hồi với ví/provider giả đạt 1/1 tại `/tmp/startupbot-ios-ai-routine-qa-rerun.xcresult`; chưa phát sinh inference hoặc thanh toán thật. [Fixture #221](https://github.com/tigerthong1102/MoonBot/pull/221)
+
+Bản sửa audio iOS tại `5e1065d45` chỉ giải phóng audio session khi dictation đã kích hoạt thành công; test Simulator `SpeechDictationSessionTests` đạt; sau đó chạy toàn bộ 38 test app trên Simulator với mã `bf45757d4`, đều đạt. So cùng fixture #219 và iPhone 17 Simulator iOS 27.2, cảnh báo runtime tại luồng gửi chat từ 1 ở `6ca246ced` xuống 0 ở `874801dda`; lượt sau đạt cả test audio và luồng chat (2/2). Không kết luận chắc nguyên nhân chỉ từ một lượt và chưa thử micro thật. CI từ xa và thiết bị vật lý vẫn cần kiểm tra.
+
+### Kiểm thử iPhone màn hình nhỏ
+
+Ngày 03/12, iPhone SE (thế hệ 3) Simulator iOS 27.2: onboarding tiếng Việt đạt 1/1 và fixture HTTPS `#219` trên mã app `6ca246ced` đạt luồng OTP giả → chat → tạo/xóa lời nhắc → lưu/mở/quên trích dẫn (1/1). Kết quả lần lượt tại `/tmp/startupbot-ios-small-onboarding.xcresult` và `/tmp/startupbot-ios-small-e2e.xcresult`. Đây là Simulator với gateway/provider giả; chưa phải iPhone thật hoặc thử dịch vụ thật.
 
 ## 36 mục của nhiệm vụ
 
@@ -65,7 +107,7 @@ iOS: máy chỉ có Command Line Tools, chưa có Xcode hoặc simulator runtime
 | 17. Entitlement | Ví sandbox có credit, subscription, hủy/hoàn tiền; số dư khả dụng, expiry và chi phí BYOK có thể xem trong chat. | Chưa chốt giá, grace policy, store purchase hoặc restore; không coi đăng nhập là quyền inference. |
 | 18. Local AI | Đánh giá Apple Foundation Models và LiteRT-LM. Đường Mobile hiện không tải model hoặc fallback sang cloud khi yêu cầu runtime local. | Chưa có runtime Mobile hoặc benchmark RAM, nhiệt, pin, tiếng Việt. |
 | 19. Privacy/security | Kiểm owner, mã hóa credential, scope OAuth, consent nêu OpenRouter, giới hạn không có tool, kiểm phụ thuộc. Gateway từ chối xóa khi lượt chat đang chạy và bảo vệ hội thoại mới khi nhận lại yêu cầu xóa cũ. | Retention, export/xóa toàn tài khoản, threat model khi upload, device tests và các dependency advisory còn mở. |
-| 20. Tài liệu | Chat chỉ gửi text; Inbox có hệ file riêng. Nhánh Android nhập `.txt`/`.md`/`.csv` UTF-8 từ bộ chọn hệ thống vào bản nháp có thể chỉnh sửa, không tự gửi; kiểm MIME, byte, đổi đích và xung đột mic trong fixture Robolectric. | iOS cũng có xem trước và nhập `.txt`/`.md`/`.csv` vào bản nháp trên nhánh tích hợp. Chưa kiểm bộ chọn thật trên thiết bị. Chưa có file đính kèm lưu dài hạn hoặc parser PDF/Excel; cần quota, ownership, expiry, isolation và kiểm phép tính tài chính trước phát hành tính năng. |
+| 20. Tài liệu | Chat chỉ gửi text; Inbox có hệ file riêng. Nhánh Android nhập `.txt`/`.md`/`.csv` UTF-8 từ bộ chọn hệ thống vào bản nháp có thể chỉnh sửa, không tự gửi; kiểm MIME, byte, đổi đích và xung đột mic trong fixture Robolectric. | iOS cũng có xem trước và nhập `.txt`/`.md`/`.csv` vào bản nháp trên nhánh tích hợp. Chưa kiểm bộ chọn thật trên thiết bị. Android API 35+ đã có xem trang PDF và trích chữ nhúng giới hạn như mô tả phía trên; iOS PDF còn chặn review. Chưa có OCR, parser XLSX hay file đính kèm lưu dài hạn; cần quota, ownership, expiry, isolation và kiểm phép tính tài chính trước phát hành tính năng. |
 | 21. Quy mô | Đã đo tải HTTP, stream và SQLite, so sánh 3 triệu dòng, ghi P50/P95/P99. | Chưa đo SLO đa vùng, cold start thiết bị, pin, peak auth hoặc backup tại hạ tầng đích. |
 | 22. Growth | Xác định các mốc activation/retention/pairing, chưa thu nội dung chat cho analytics. | Chưa có event pipeline consented hoặc số liệu cohort production. |
 | 23. Vận hành | Request ID và CLI budget-status, tuổi các hold, thông báo lỗi và khóa admission. | Chưa có bảng lỗi/rate/duration theo provider, cảnh báo vận hành trực hay diễn tập khôi phục. |

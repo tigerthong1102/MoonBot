@@ -375,6 +375,7 @@ jobs:
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
           node scripts/verify-startupbot-mobile.mjs
           python3 scripts/verify-android-apk-payload-test.py
+          python3 scripts/test-mobile-release-smoke.py
       - name: Build and test native Android code
         working-directory: android
         run: ./gradlew --no-daemon --max-workers=2 :core:test :app:testDebugUnitTest :app:assembleDebug :app:bundleRelease

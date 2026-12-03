@@ -111,7 +111,15 @@ class Session(
     val pairingRequested: StateFlow<Boolean> = _pairingRequested.asStateFlow()
 
     private var registry = ConnectionRegistry()
+    private val _clientEpoch = MutableStateFlow(0L)
+    val clientEpoch = _clientEpoch.asStateFlow()
     private var client: CompanionClient? = null
+        set(value) {
+            if (field !== value) {
+                field = value
+                _clientEpoch.value++
+            }
+        }
     private var token: String? = null
     private var rotation = CandidateRotation(emptyList())
     private var streamJob: Job? = null
@@ -699,7 +707,9 @@ class Session(
         connectionStore.saveRegistry(registry)
     }
 
-    suspend fun <T> excerptRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
+    suspend fun <T> excerptRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? = mobileAccountRequest(connectionId, operation)
+
+    suspend fun <T> mobileAccountRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
         val origin = mobileClient(connectionId) ?: return null
         return requestCurrent(origin, quietly = true, request = operation)
     }
@@ -707,6 +717,11 @@ class Session(
     suspend fun mobileToday(connectionId: String, since: Long): Pair<CompanionClient.TodayActivity, CompanionClient.ReminderList>? {
         val origin = mobileClient(connectionId) ?: return null
         return requestCurrent(origin, quietly = true) { it.mobileToday(since) to it.mobileReminders() }
+    }
+
+    fun mobileDraftGuard(connectionId: String): (() -> Boolean)? {
+        val origin = mobileClient(connectionId) ?: return null
+        return { _connection.value?.id == connectionId && origin === mobileClient(connectionId) }
     }
 
     private fun mobileClient(connectionId: String): CompanionClient? = client?.takeIf {

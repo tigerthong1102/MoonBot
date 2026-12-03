@@ -1,0 +1,16 @@
+<resources>
+    <string name="pdf_preview">Xem trước PDF</string>
+    <string name="pdf_description">Đối chiếu trang với chữ nhúng trước khi thêm vào bản nháp.</string>
+    <string name="pdf_failed">Không xem được PDF. Hãy chọn tệp không khóa, tối đa 4 MiB và 64 trang.</string>
+    <string name="pdf_page">Trang %1$d / %2$d</string>
+    <string name="pdf_image">Trang PDF đã chọn</string>
+    <string name="pdf_previous">Trang trước</string>
+    <string name="pdf_next">Trang sau</string>
+    <string name="pdf_no_text">Trang này không có chữ nhúng.</string>
+    <string name="pdf_clipped">Chỉ hiển thị phần đầu văn bản của trang.</string>
+    <string name="pdf_add">Thêm chữ đang xem vào bản nháp</string>
+    <string name="pdf_zoom">Xem %1$d×</string>
+    <string name="pdf_tile">Vùng %1$d/%2$d</string>
+    <string name="pdf_text_scope">Chỉ chữ nhúng hiển thị bên dưới được thêm vào bản nháp. Có thể thiếu chữ trong ảnh quét, hình ảnh và bố cục bảng.</string>
+    <string name="pdf_bad_text">Trang có ký tự văn bản không được hỗ trợ. Bạn có thể xem ảnh để đối chiếu.</string>
+</resources>

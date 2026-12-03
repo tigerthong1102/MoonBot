@@ -23,6 +23,7 @@ const assets = new Map([
   ["/mobile/inbox.css", [inboxPublic + "inbox.css", "text/css"]],
   ["/mobile/callback", ["./mobile.html", "text/html"]],
   ["/mobile", ["./mobile.html", "text/html"]],
+  ["/mobile/mobile-ai-routine-ui.js", ["./mobile-ai-routine-ui.js", "application/javascript"]],
   ["/mobile/mobile-excerpt-ui.js", ["./mobile-excerpt-ui.js", "application/javascript"]],
   ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
   ["/mobile/app.js", ["./mobile-ui.js", "application/javascript"]],
@@ -32,7 +33,7 @@ const assets = new Map([
 ]);
 const instructions = "You are StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. If a request needs them, explain that it needs a connected computer. Never state that an external action was performed.";
 
-export function mobileService(ledger, settings, gateway, http, readObject, reminders) {
+export function mobileService(ledger, settings, gateway, http, readObject, reminders,routines) {
   if (!settings.mobileOrigin) return null;
   const origin = new URL(settings.mobileOrigin);
   if (origin.origin !== settings.mobileOrigin || origin.protocol !== "https:") throw new Error("Invalid mobile HTTPS origin");
@@ -139,9 +140,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       res.writeHead(200, { "content-type": type + "; charset=utf-8" });
       return res.end(source);
     }
+    const aiRoutineRoute=/^\/(?:mobile|api)\/ai-routines\/(list|quote|enable|revoke|receipt)$/.exec(path);
     const excerptRoute = /^\/(?:api|mobile)\/excerpts\/(list|citation|prepare|save|forget)$/.exec(path);
     const nativeReminderEdit = path === "/api/reminders/create" || path === "/api/reminders/remove";
-    const hasBody = method === "PATCH" || (method === "POST" && (!companion || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (!companion || aiRoutineRoute || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     let owner, session, initialGeneration;
     function requireCurrentSession() {
@@ -243,9 +245,18 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         return excerpts(owner,excerptRoute[1],body);
       }));
     }
+    if (method==="POST" && aiRoutineRoute) {
+      if (body.account!==owner) throw new Fault(409,"account_changed");
+      return json(200,withSession(()=>routines.edit(owner,aiRoutineRoute[1],body)));
+    }
     const today = since => admitHistory(() => {
       native.roster(owner);
-      return reminders.today(owner,since);
+      const result=reminders.today(owner,since);
+      const activity=routines.today(owner,result.since,result.until);
+      if (activity.runs.length) result.aiRoutineRuns=activity.runs;
+      result.routines.ok=activity.ok;
+      result.routineCount=activity.count;
+      return result;
     });
     if (method === "GET" && path === "/api/today")
       return json(200,today(new URL(req.url,origin).searchParams.get("since")));

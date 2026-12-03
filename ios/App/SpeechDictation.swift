@@ -33,6 +33,26 @@ final class SpeechDictation: ObservableObject {
     private var generation = 0
     private var startTask: Task<Void, Never>?
 
+    private let activateAudio: () throws -> Void
+    private let deactivateAudio: () -> Void
+    private var ownsAudioActivation = false
+
+    init(activateAudio: @escaping () throws -> Void = {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.record, mode: .measurement)
+        try session.setActive(true)
+    }, deactivateAudio: @escaping () -> Void = {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }) {
+        self.activateAudio = activateAudio
+        self.deactivateAudio = deactivateAudio
+    }
+
+    func activateRecordingSession() throws {
+        try activateAudio()
+        ownsAudioActivation = true
+    }
+
     func toggle(capturing base: String) {
         if isListening || isStarting {
             stop()
@@ -116,9 +136,7 @@ final class SpeechDictation: ObservableObject {
         }
         self.recognizer = recognizer
 
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement)
-        try session.setActive(true, options: .notifyOthersOnDeactivation)
+        try activateRecordingSession()
 
         let engine = AVAudioEngine()
         let request = SFSpeechAudioBufferRecognitionRequest()
@@ -195,7 +213,10 @@ final class SpeechDictation: ObservableObject {
         recognitionRequest = nil
         audioEngine = nil
         recognizer = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if ownsAudioActivation {
+            ownsAudioActivation = false
+            deactivateAudio()
+        }
     }
 
     private enum CaptureError: Error {

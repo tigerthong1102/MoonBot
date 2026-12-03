@@ -429,6 +429,27 @@ class MultiComputerSessionTest {
     }
 
     @Test
+    fun pendingPdfCannotAppendAfterReturningToTheSameAccount() = runTest {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "pdf", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile, air), mobile.id)),
+            Tokens(mapOf(mobile.id to "sb_mobile_pdf", air.id to "desktop")), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = OkHttpClient.Builder().addInterceptor { throw java.io.IOException("offline") }.build(),
+            eventsFn = { _, _, _ -> flow { awaitCancellation() } })
+        session.awaitRestored()
+        val origin = requireNotNull(session.mobileDraftGuard(mobile.id))
+        assertTrue(origin())
+        session.switchComputer(air.id)
+        runCurrent()
+        assertFalse(origin())
+        session.switchComputer(mobile.id)
+        runCurrent()
+        assertFalse(origin())
+        assertTrue(requireNotNull(session.mobileDraftGuard(mobile.id))())
+    }
+
+    @Test
     fun desktopSignOutDoesNotForgetAMobileAccountSelectedBeforeTheQueuedRemoval() = runTest {
         val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
             id = "other", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",

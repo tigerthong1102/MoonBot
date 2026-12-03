@@ -1,0 +1,16 @@
+<resources>
+    <string name="pdf_preview">Preview PDF</string>
+    <string name="pdf_description">Compare a page with its embedded text before adding it to your draft.</string>
+    <string name="pdf_failed">Could not preview this PDF. Choose an unlocked file up to 4 MiB and 64 pages.</string>
+    <string name="pdf_page">Page %1$d of %2$d</string>
+    <string name="pdf_image">Selected PDF page</string>
+    <string name="pdf_previous">Previous</string>
+    <string name="pdf_next">Next</string>
+    <string name="pdf_no_text">No embedded text on this page.</string>
+    <string name="pdf_clipped">Only the beginning of the page text is shown.</string>
+    <string name="pdf_add">Add shown text to draft</string>
+    <string name="pdf_zoom">Zoom %1$d×</string>
+    <string name="pdf_tile">Region %1$d/%2$d</string>
+    <string name="pdf_text_scope">Only the embedded text shown below goes into your draft. Scanned text, images and table layout may be missing.</string>
+    <string name="pdf_bad_text">The page contains unsupported text characters. Use the image for review.</string>
+</resources>

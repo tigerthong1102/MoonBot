@@ -55,6 +55,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.StartupBot">
 
+        <service android:name=".pdf.PdfPreviewService"
+            android:exported="false" android:isolatedProcess="true" android:process=":pdf_preview" />
+
         <!-- Pairing credentials must not be retained in Activity task state. -->
         <activity
             android:name=".MainActivity"

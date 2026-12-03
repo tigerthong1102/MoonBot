@@ -550,6 +550,10 @@ final class Session: ObservableObject {
     }
 
     func excerptRequest<T>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
+        try await mobileAccountRequest(connectionID: connectionID, operation: operation)
+    }
+
+    func mobileAccountRequest<T>(connectionID: String, operation: (CompanionClient) async throws -> T) async throws -> T {
         guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
         let generation = runtimeGeneration
         let result = try await operation(client)

@@ -285,7 +285,7 @@ final class SessionRequestTests: XCTestCase {
         }
         XCTAssertNil(result)
         XCTAssertNil(session.notificationChat)
-        XCTAssertEqual(session.actionError, "That thread is no longer on your computer.")
+        XCTAssertEqual(session.actionError, AppLanguage.message("That thread is no longer on your computer."))
     }
 
     @MainActor

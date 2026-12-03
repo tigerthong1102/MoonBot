@@ -114,8 +114,8 @@ export function createAiTwinRoutes(deps: {
       }
       if (method === "GET" && path === AI_TWIN_PATH) return replyProfile(200, store.get());
       if (method === "GET" && path === AI_TWIN_LEARNING_PATH) {
-        const view = store.get();
-        return json(res, 200, deps.learning(auth, view.twin?.paused ? [] : view.controls?.sourceIds ?? []));
+        const view = store.reviewContext();
+        return json(res, 200, deps.learning(auth, view.twin?.paused ? [] : view.sourceIds));
       }
       if (!allowed.includes(method)) {
         res.setHeader("allow", allowed.join(", "));

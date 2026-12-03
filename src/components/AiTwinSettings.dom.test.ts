@@ -528,7 +528,7 @@ it("keeps the rejection notice when a revoked lesson remounts the panels", async
   expect(profile.textContent).not.toContain("Old answer.");
 });
 
-it("does not let an old rejected lesson save clear a new review after refocus", async () => {
+it.each(["twin_source_review_needed", "twin_source_unavailable"])("does not let an old %s rejection disturb a new review after refocus", async code => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   const view = { twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: ["personal"], delegations: [], phone: false } };
   let learningCalls = 0;
@@ -550,8 +550,9 @@ it("does not let an old rejected lesson save clear a new review after refocus", 
   await act(async () => button(profile, "Sources and access").click());
   await act(async () => button(profile, "Review as a lesson").click());
   expect([...profile.querySelectorAll("input")].some(input => input.value === "New question?")).toBe(true);
-  await act(async () => rejectOld(new ApiError("twin_source_review_needed", 409, { error: "twin_source_review_needed" })));
+  await act(async () => rejectOld(new ApiError(code, 409, { error: code })));
   expect([...profile.querySelectorAll("input")].some(input => input.value === "New question?")).toBe(true);
+  expect(profile.querySelector('[role="alert"]')).toBeNull();
 });
 
 it("keeps a newer lesson review when an earlier save fails after profile editing", async () => {

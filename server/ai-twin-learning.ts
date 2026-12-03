@@ -167,7 +167,7 @@ export function twinLearningView(
     if (group) group.push(row); else supplementalByParent.set(parent, [row]);
   }
   const bundledMessages = new Set(ordered.filter(row => row.multipleQuestions || (!row.evidenceOnly && twinHasMultipleQuestions(row.text))).map(row => row.thread + ":" + row.message));
-  const incompleteSources = [...new Set(ordered.filter(row => row.incompleteEvidence || (row.replyToId && bundledMessages.has(row.thread + ":" + row.replyToId) && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text)))).map(row => row.thread))];
+  const incompleteSources = [...new Set(ordered.filter(row => row.incompleteEvidence || (row.replyToId && bundledMessages.has(row.thread + ":" + row.replyToId) && !hasQuestionLabel(row.text))).map(row => row.thread))];
   const recent = twinSourceRows(ordered).slice(0, TWIN_STYLE_SAMPLE_LIMIT);
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
   const questionByMessage = new Map<string, string | undefined>();

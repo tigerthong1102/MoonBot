@@ -300,6 +300,16 @@ it("does not offer a linked heading containing a conflicting FAQ", () => {
   expect(twinLearningView([], [], [parent, reply, other], { thread: "one", message: "reply" }).examples).toEqual([]);
 });
 
+it("pauses a source when a plain reply could answer an unfinished bundled FAQ", () => {
+  const old = sample("old", "Q: Who approves shipments?\nA: The sales team.", 1, "one");
+  const bundle = sample("bundle", "Q: When?\nA: Friday.\nQ: Who approves shipments?\nA:", 2, "two");
+  const reply = { ...sample("reply", "The finance team.", 3, "two"), replyToId: "bundle" };
+  const rows = [old, bundle, reply];
+  expect(twinLearningView([], [], rows).incompleteSources).toContain("two");
+  expect(twinLearningView([], [], rows).examples).toEqual([]);
+  expect(twinLearningView([], [], rows, { thread: "one", message: "old" }).examples).toEqual([]);
+});
+
 it("retains unrelated examples when safe secondary questions conflict", () => {
   const first = sample("first", "Q: Due date?\nA: Friday.\nQ: Who approves?\nA: Finance.", 1, "one");
   const second = sample("second", "Q: Due date?\nA: Friday.\nQ: Who approves?\nA: Sales.", 2, "two");

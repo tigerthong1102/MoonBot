@@ -740,3 +740,38 @@ it("pins each task model, prices the actual request, and rejects changed replay 
   expect(fixture.ledger.db.prepare("SELECT id FROM requests WHERE id=?").get(next.sendId)).toBeUndefined();
   expect(fixture.generations).toHaveLength(1);
 });
+
+it("serializes a model change on a second gateway against the sending gateway's running turn", async () => {
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const alternative = {model:"fixture/other",maxOutput:10,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternative];
+  fixture.save();
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const base = "/api/bots/" + bot.id;
+  const other = new Ledger(fixture.file);
+  const service = pilotServer(other,fixture.settings,fixture.http);
+  service.listen(0,"127.0.0.1");
+  await once(service,"listening");
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  fixture.behavior.beforeKey = async () => { started.resolve(); await resume.promise; };
+  const patch = () => fetch("http://127.0.0.1:" + service.address().port + base + "/tasks/" + bot.threadId,{
+    method:"PATCH",headers:{authorization:"Bearer " + alice,"content-type":"application/json"},
+    body:JSON.stringify({requireAvailableModel:true,modelSelection:{instanceId:bot.modelSelection.instanceId,model:alternative.model}}),
+  });
+  const sending = request(alice,base + "/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"first"});
+  try {
+    await started.promise;
+    expect((await patch()).status).toBe(409);
+    resume.resolve();
+    expect((await sending).status).toBe(200);
+    expect((await patch()).status).toBe(200);
+    expect((await request(alice,base + "/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"second"})).status).toBe(200);
+    expect(fixture.generations.map(g => g.model)).toEqual([fixture.config.model,alternative.model]);
+  } finally {
+    resume.resolve();
+    await sending;
+    await new Promise(resolve => service.close(resolve));
+    other.db.close();
+  }
+});

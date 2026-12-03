@@ -96,6 +96,15 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(object["behavior"], "deny")
     }
 
+    func testMobileInterruptIncludesTheObservedTurn() async throws {
+        let task = try JSONDecoder().decode(BotTask.self, from: Data(
+            #"{"threadId":"task-a","title":"First","createdAt":0,"busy":true,"mobileTurnId":"turn-a"}"#.utf8
+        ))
+        try await client.interrupt(botId: "bot-1", threadId: task.threadId, turnId: task.mobileTurnId)
+        let data = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+        XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: data), ["threadId":"task-a","turnId":"turn-a"])
+    }
+
     func testConversationActionsKeepTheCapturedThread() async throws {
         func assertTarget(_ path: String) throws {
             XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, path)

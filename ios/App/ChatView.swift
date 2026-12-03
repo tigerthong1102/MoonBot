@@ -1009,11 +1009,15 @@ struct ChatView: View {
                         .controlSize(.small)
                     Text(preparingAttachments ? "Preparing attachments…" : "Sending…")
                         .font(.system(size: 13, weight: .medium))
+                    if sendingMessage, session.isMobileAccount, current.busy, case let .bot(bot) = current {
+                        Button("Interrupt", role: .destructive) { Task { await session.interrupt(bot: bot) } }
+                            .accessibilityIdentifier("mobile-stop-turn")
+                    }
                 }
                 .foregroundStyle(Color.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 4)
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .contain)
             }
 
             if let openingFileName {

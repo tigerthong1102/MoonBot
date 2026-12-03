@@ -106,7 +106,9 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
           }
           controller.close();
         }, behavior.delay);
-        init.signal.addEventListener("abort", () => { clearTimeout(timer); try { controller.error(Error("cancelled")); } catch {} }, { once:true });
+        if (!behavior.ignoreProviderAbort) {
+          init.signal.addEventListener("abort", () => { clearTimeout(timer); try { controller.error(Error("cancelled")); } catch {} }, { once:true });
+        }
       },
       cancel() { clearTimeout(timer); }
     });

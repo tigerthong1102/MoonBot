@@ -1466,8 +1466,10 @@ public struct CompanionClient: Sendable {
         try await send(try makeRequest("DELETE", "/api/groups/\(groupId)/tasks/\(threadId)"), as: RoomResponse.self).group
     }
 
-    public func interrupt(botId: String, threadId: String? = nil) async throws {
-        try await send(try makeRequest("POST", "/api/bots/\(botId)/interrupt", body: threadId.map { ["threadId": $0] }))
+    public func interrupt(botId: String, threadId: String? = nil, turnId: String? = nil) async throws {
+        var body = threadId.map { ["threadId": $0] }
+        if let turnId { body?["turnId"] = turnId }
+        try await send(try makeRequest("POST", "/api/bots/\(botId)/interrupt", body: body))
     }
 
     public func provideCredential(

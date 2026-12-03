@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.lifecycleScope
+import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.ActivityDetail
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.CompanionJson
@@ -29,6 +30,7 @@ import com.openmausbot.companion.core.StreamFrame
 import com.openmausbot.companion.core.target
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlinx.coroutines.awaitCancellation
@@ -170,6 +172,23 @@ class TranscriptPresentationTest {
     }
 
     @Test
+    fun stopInTheChatActionSheetSendsTheObservedTurnToTheGateway() {
+        val interrupted = AtomicReference<String>()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path == "/api/bots/bot-1/interrupt") interrupted.set(request.body.readUtf8())
+                return MockResponse().setHeader("Content-Type", "application/json").setBody("{}")
+            }
+        }
+        mount(ActivityDetail.FULL, mobileTurn = "turn-on-screen")
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Interrupt").performClick()
+        compose.waitUntil(5_000) { interrupted.get() != null }
+        assertEquals(mapOf("threadId" to "thread-bot-1","turnId" to "turn-on-screen"),
+            CompanionJson.decodeFromString<Map<String,String>>(interrupted.get()))
+    }
+
+    @Test
     fun changingActivityToHiddenSuppressesLiveReasoningButKeepsWorkingIndicator() {
         mount(ActivityDetail.FULL, reasoning = true)
         compose.onNodeWithText("Thinking…").assertIsDisplayed()
@@ -210,8 +229,11 @@ class TranscriptPresentationTest {
         compose.onNodeWithText(targetText).assertIsDisplayed()
     }
 
-    private fun mount(detail: ActivityDetail, reasoning: Boolean = false, transcript: List<Message> = messages) {
-        val fixture = bot(name = "Scout", busy = reasoning).copy(messages = if (reasoning) emptyList() else transcript)
+    private fun mount(detail: ActivityDetail, reasoning: Boolean = false, transcript: List<Message> = messages, mobileTurn: String? = null) {
+        val fixture = bot(name = "Scout", busy = reasoning || mobileTurn != null).copy(
+            messages = if (reasoning) emptyList() else transcript,
+            tasks = mobileTurn?.let { listOf(BotTask("thread-bot-1", "First", 0.0, busy = true, mobileTurnId = it)) },
+        )
         scene = WiringScene(
             connection = Connection(id = "transcript-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port),
             fleet = Fleet(listOf(fixture), emptyList()),

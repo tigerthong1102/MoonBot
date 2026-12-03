@@ -759,8 +759,8 @@ class CompanionClient(
         makeRequest("DELETE", "/api/groups/${segment(groupId)}/tasks/${segment(threadId)}"),
     ).group
 
-    suspend fun interrupt(botId: String, threadId: String? = null) {
-        sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/interrupt", body = jsonBody("threadId" to threadId)))
+    suspend fun interrupt(botId: String, threadId: String? = null, turnId: String? = null) {
+        sendUnit(makeRequest("POST", "/api/bots/${segment(botId)}/interrupt", body = jsonBody("threadId" to threadId, "turnId" to turnId)))
     }
 
     suspend fun cloudDesktop(botId: String): CloudDesktopSession = send(

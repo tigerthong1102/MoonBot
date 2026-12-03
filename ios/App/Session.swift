@@ -1370,7 +1370,8 @@ final class Session: ObservableObject {
     }
 
     func interrupt(bot: Bot) async {
-        await perform { try await $0.interrupt(botId: bot.id, threadId: bot.threadId) }
+        let turn = bot.tasks?.first { $0.threadId == bot.threadId }?.mobileTurnId
+        await perform { try await $0.interrupt(botId: bot.id, threadId: bot.threadId, turnId: turn) }
     }
 
     func cancelQueued(_ send: QueuedSend, in chat: Chat) async {

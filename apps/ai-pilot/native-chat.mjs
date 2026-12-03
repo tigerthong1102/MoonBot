@@ -6,12 +6,25 @@ export function nativePath(path) {
   return path === "/.well-known/openmausbot/environment" || path?.startsWith("/api/");
 }
 
-const threadRoute = /^\/api\/(bots|threads)\/([\da-fA-F-]{36})\/(read|messages|tasks|respond|export)(?:\/([\da-fA-F-]{36}))?$/;
+const threadRoute = /^\/api\/(bots|threads)\/([\da-fA-F-]{36})\/(read|messages|tasks|respond|export|interrupt)(?:\/([\da-fA-F-]{36}))?$/;
 
 export function nativeChat(ledger, lists, origin) {
   const { db } = ledger;
   const environment = { label:"StartupBot", platform:"cloud", environmentId:"startupbot-mobile:" + origin };
   const activeStreams = new Map();
+  // A thread can have one running turn. Include the owner because thread IDs are owner-scoped.
+  const running = new Map();
+  const runKey = (owner, thread) => JSON.stringify([owner, thread]);
+  function startTurn(owner, thread, id, controller) {
+    const key = runKey(owner, thread);
+    const turn = { id, controller };
+    running.set(key, turn);
+    changed(owner);
+    return () => {
+      if (running.get(key) === turn) running.delete(key);
+      changed(owner);
+    };
+  }
   db.exec(`
     CREATE TABLE IF NOT EXISTS mobile_native_task_groups(owner TEXT NOT NULL,thread TEXT NOT NULL,bot TEXT NOT NULL,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
@@ -67,8 +80,11 @@ export function nativeChat(ledger, lists, origin) {
     const thread = threads.find(t => t.id === selected?.thread) ?? threads[0];
     const root = threads.find(t => t.id === id) ?? thread;
     return { id, threadId:thread.id, name:root.title, title:"", description:"",
-      notifications:false, unread:false, color:"cyan", createdAt:root.updated,
-      tasks:threads.map(t => ({threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences})),
+      notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:running.has(runKey(owner,thread.id)),
+      tasks:threads.map(t => {
+        const turn = running.get(runKey(owner,t.id));
+        return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,busy:Boolean(turn),mobileTurnId:turn?.id};
+      }),
       modelSelection:{instanceId:thread.provider, model:thread.provider},
       ...threadPage(owner,thread.id,session,limit) };
   }
@@ -204,6 +220,18 @@ export function nativeChat(ledger, lists, origin) {
     if (taskId) throw new Fault(404,"not_found");
     if (action === "read") { json(200,{ok:true}); return; }
     const thread = threads.find(t => t.id === body.threadId);
+    if (thread && action === "interrupt") {
+      const turn = running.get(runKey(owner,thread.id));
+      if (turn && turn.id === body.turnId) {
+        turn.controller.abort();
+      } else if (typeof body.turnId !== "string" || !db.prepare(
+        "SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state IN ('stopped','complete','limited','interrupted')",
+      ).get(owner,thread.id,body.turnId)) {
+        throw new Fault(409,"turn_changed");
+      }
+      json(200,{ok:true});
+      return;
+    }
     if (thread && action === "messages") {
       const previous = db.prepare("SELECT thread,prompt,state FROM mobile_turns WHERE owner=? AND id=?").get(owner,body.sendId ?? "");
       if (previous?.state === "desktop") {
@@ -211,7 +239,7 @@ export function nativeChat(ledger, lists, origin) {
         if (previous.thread !== thread.id || typeof body.text !== "string" || receipt?.fingerprint !== session.draftFingerprint(body.sendId,body.text)) throw new Fault(409,"request_exists");
         json(200,{ok:true,threadId:thread.id}); return;
       }
-      if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed"].includes(previous.state)) {
+      if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopped"].includes(previous.state)) {
         json(200,{ok:true,threadId:thread.id}); return;
       }
       return { account:owner, thread:thread.id, id:body.sendId, prompt:body.text, save:true, provider:thread.provider };
@@ -249,5 +277,5 @@ export function nativeChat(ledger, lists, origin) {
     });
     changed(owner);
   }
-  return { environment, route, changed, allowsDrafts, choose, received, offerWallet, clearChoice };
+  return { environment, route, changed, startTurn, allowsDrafts, choose, received, offerWallet, clearChoice };
 }

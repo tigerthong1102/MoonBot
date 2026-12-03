@@ -53,7 +53,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
   const lists = db.prepare(`SELECT t.id,t.title,t.updated,CASE WHEN b.thread IS NULL THEN 'managed' ELSE 'openrouter' END AS provider
     FROM mobile_threads t LEFT JOIN mobile_byok_threads b ON b.owner=t.owner AND b.thread=t.id
     WHERE t.owner=? ORDER BY t.updated DESC,t.id LIMIT 50`);
-  const history = db.prepare(`SELECT id,prompt,answer,state,created FROM mobile_turns WHERE owner=? AND thread=?
+  const history = db.prepare(`SELECT id,prompt,answer,CASE state WHEN 'stopped' THEN 'interrupted' ELSE state END AS state,created FROM mobile_turns WHERE owner=? AND thread=?
     AND (created,id)<(?,?) ORDER BY created DESC,id DESC LIMIT 13`);
   const lookup = db.prepare("SELECT id FROM mobile_threads WHERE owner=? AND id=?");
   const finish = db.prepare("UPDATE mobile_turns SET state=?,answer=? WHERE owner=? AND id=? AND state='running'");
@@ -113,7 +113,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       res.writeHead(200, { "content-type": type + "; charset=utf-8" });
       return res.end(source);
     }
-    const hasBody = method === "PATCH" || (method === "POST" && (!companion || /\/(messages|tasks|respond)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (!companion || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     let owner, session;
     try {
@@ -238,8 +238,11 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       return json(200, { turns, next });
     }
     if (path === "/mobile/delete" || path === "/mobile/rename") {
-      if (path.endsWith("delete")) db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner, thread);
-      else {
+      if (path.endsWith("delete")) {
+        if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state='running'").get(owner,thread))
+          throw new Fault(409,"turn_in_progress");
+        db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner, thread);
+      } else {
         if (typeof body.title !== "string" || !body.title.trim() || body.title.length > 100) throw new Fault(400, "invalid_title");
         db.prepare("UPDATE mobile_threads SET title=? WHERE owner=? AND id=?").run(body.title.trim(), owner, thread);
       }
@@ -365,10 +368,11 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       return [{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }];
     });
     const controller = new AbortController();
+    const endNativeTurn = companion ? native.startTurn(owner,thread,body.id,controller) : null;
     if (!companion) {
       res.on("close", () => controller.abort());
       if (res.destroyed) controller.abort();
-    } else native.changed(owner);
+    }
     const frame = (data) => {
       if (companion) return;
       if (res.destroyed) throw new Error("disconnected");
@@ -381,6 +385,8 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       const request = { model:config.model, messages };
       const result = ownKey ? await personalAI.run(session, body.id, request, config, stream)
         : await gateway.run(owner, body.id, request, config, stream);
+      // Accounting may complete even if the supplier answers after acknowledging Stop locally.
+      if (companion) controller.signal.throwIfAborted();
       const choice = result.choices[0];
       const state = choice.finish_reason === "stop" ? "complete" : "limited";
       finish.run(state, choice.message.content, owner, body.id);
@@ -389,6 +395,11 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       frame({ state });
       res.end();
     } catch (error) {
+      if (companion && controller.signal.aborted) {
+        // Leave the provider ledger authoritative for settled, unsent and uncertain charges.
+        finish.run("stopped", "", owner, body.id);
+        return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
+      }
       const charge = db.prepare("SELECT state FROM requests WHERE owner=? AND id=?").get(owner, body.id);
       const personalCharge = ownKey && db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(owner, body.id);
       if (!personalCharge && (!charge || charge.state === "retryable")) {
@@ -402,6 +413,8 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (!res.headersSent) throw error;
       frame({ state: "interrupted" });
       res.end();
+    } finally {
+      endNativeTurn?.();
     }
   }
   return async (req,res,path,json) => {

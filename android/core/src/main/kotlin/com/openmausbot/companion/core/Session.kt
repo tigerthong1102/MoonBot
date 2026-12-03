@@ -1321,7 +1321,8 @@ class Session(
     }) { it.assignSection(name, botIds) }
 
     suspend fun interrupt(bot: Bot) {
-        perform { it.interrupt(bot.id, bot.threadId) }
+        val turn = bot.tasks?.firstOrNull { it.threadId == bot.threadId }?.mobileTurnId
+        perform { it.interrupt(bot.id, bot.threadId, turn) }
     }
 
     suspend fun cloudDesktop(forBot: Bot): URI {

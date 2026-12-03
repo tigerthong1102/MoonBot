@@ -72,6 +72,7 @@ export function createAiTwinHost(deps: {
       if (proof) {
         const text = twinLearningText(line, parent);
         if (text) rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId });
+        if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
         continue;
       }
       if (evidence && line.text && hasWrappedTwinQuestion(line.text) && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) rows.push({ thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true, incompleteEvidence: true });
@@ -119,6 +120,10 @@ export function createAiTwinHost(deps: {
     return twinSourceIndex(twinSourceRows(learnedRows(auth, threads, false, bounded, bounded)));
   }
 
+  function learnedStyle(auth: RequestAuth, sources: readonly string[]) {
+    return recentTwinStyle(learnedRows(auth, sources, true, true, true));
+  }
+
   function storeFor(auth: RequestAuth) {
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const index = sourceIndex(auth, [...new Set(sources.map(source => source.thread))], true);
@@ -150,7 +155,7 @@ export function createAiTwinHost(deps: {
     const view = twinLearningView(conversations, rooms, rows, target);
     const proofSources = target ? [] : [...new Set(view.examples.map(example => example.thread))];
     const index = twinSourceIndex(twinSourceRows(learnedRows(auth, proofSources, false, true, true)));
-    return { ...view, examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
+    return { ...view, style: learnedStyle(auth, sources), examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
   }
 
   function roomAnswer(auth: RequestAuth, group: GroupRecord, threadId: string, text: string) {
@@ -221,7 +226,7 @@ export function createAiTwinHost(deps: {
       store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
       source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread], true)(thread, message),
       preview: deps.preview, zaloRecipe: deps.zaloRecipe, owner, phone, canEnablePhone: desktop, desktop, learning,
-      learnedStyle: (auth, sources) => recentTwinStyle(learnedRows(auth, sources, false, true)),
+      learnedStyle,
       blocked: deps.blocked,
     }),
   };

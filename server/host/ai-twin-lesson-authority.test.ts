@@ -272,14 +272,14 @@ it("rejects conflicting reviews without loading the unbounded transcript", async
   } finally { path.mockRestore(); }
 });
 
-it("does not rescan source proofs when no suggestion can be offered", async () => {
+it("only reads bounded evidence and style when no suggestion can be offered", async () => {
   const f = await fixture();
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Every Monday morning.", replyToId: f.q.id });
   const scan = vi.spyOn(f.store, "boundedActivePath");
   try {
     const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
     expect(view.examples).toEqual([]);
-    expect(scan).toHaveBeenCalledTimes(1);
+    expect(scan).toHaveBeenCalledTimes(2);
   } finally { scan.mockRestore(); }
 });
 

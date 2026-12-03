@@ -205,7 +205,10 @@ export function twinLearningView(
     const answersParent = questionParent && !questionParent.text.includes("\n") && (hasQuestionLabel(questionParent.text) || /[?？]$/u.test(questionParent.text)) && !isIndependentTwinQuestion(row.text);
     if (referenced.has(key) && row.text.includes("\n") && (/[?？]$/u.test(row.text) || hasQuestionLabel(row.text) || (explicitlyAnswered.has(key) && !answersParent)) && !longInline(row.text) && supplementalByParent.get(key)?.length !== 1 && !hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text)) return true;
     if (supplementalByParent.has(row.thread + ":" + row.message) && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text))) return true;
-    if (supplementalByParent.has(row.thread + ":" + row.message) && /^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text)) return false;
+    if (supplementalByParent.has(row.thread + ":" + row.message) && /^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text)) {
+      const firstQuestion = row.text.search(/\n[^\S\n]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]/iu);
+      return row.replyToId ? /(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời|Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，]/iu.test(row.text.slice(0, firstQuestion)) : false;
+    }
     if (row.replyToId && supplementalByParent.has(row.thread + ":" + row.message) && !longInline(row.text)) return true;
     if (row.replyToId && twinHasQuestionMarker(row.text) && !hasQuestionLabel(row.text) && !/^[^\n]{0,80}\bFAQ\s*\n/iu.test(row.text)) return true;
     if (!row.replyToId || hasQuestionLabel(row.text) || isTwinAcknowledgment(row.text) || (!hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text))) return false;

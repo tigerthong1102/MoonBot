@@ -1,7 +1,7 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { holdsCredential } from "../../shared/redact.ts";
@@ -219,7 +219,7 @@ export function createAiTwinHost(deps: {
       store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
       source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread], true)(thread, message),
       preview: deps.preview, zaloRecipe: deps.zaloRecipe, owner, phone, canEnablePhone: desktop, desktop, learning,
-      learnedStyle: (auth, sources) => recentTwinStyle(learnedRows(auth, sources, false, true)),
+      learnedStyle: (auth, sources) => twinLearningView([], [], learnedRows(auth, sources, false, true)).style,
       blocked: deps.blocked,
     }),
   };

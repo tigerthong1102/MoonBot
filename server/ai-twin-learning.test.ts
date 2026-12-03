@@ -52,6 +52,9 @@ it("pauses explicit corrections before supplemental FAQ pairs", () => {
   const plain = { ...correction, text: "Monday morning.\nQ: Who approves?\nA: Finance." };
   expect(twinLearningView([], [], [old, plain]).incompleteSources).toContain("private");
   expect(twinLearningView([], [], [old, plain], { thread: "private", message: "old" }).examples).toEqual([]);
+  const unanswered = { ...correction, text: "Monday morning.\nQ: Who approves?" };
+  expect(twinLearningView([], [], [old, unanswered]).incompleteSources).toContain("private");
+  expect(twinLearningView([], [], [old, unanswered], { thread: "private", message: "old" }).examples).toEqual([]);
 });
 
 it("uses original text length for source eligibility across Unicode normalization", () => {

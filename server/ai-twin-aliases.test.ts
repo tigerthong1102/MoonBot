@@ -108,6 +108,16 @@ it.each([
   ["Is the refund allowed?", "Isn’t the refund allowed?"],
   ["Was the invoice paid?", "Wasn’t the invoice paid?"],
   ["Are refunds allowed?", "Are there no refunds?"],
+  ["Are no refunds allowed?", "Are refunds allowed with no receipt?"],
+  ["Are there fees?", "Are there no fees?"],
+  ["Is it not free?", "Is there no charge?"],
+  ["Is shipping not free?", "Is there no shipping fee?"],
+  ["Is the no-fee plan available?", "Is the no-fee plan not available?"],
+  ["Are there no refunds?", "Is it not true that there are no refunds?"],
+  ["Is there no tax?", "Is the purchase not tax exempt?"],
+  ["Is the balance 10?", "Is the balance − 10?"],
+  ["Is invoice No 10 paid?", "Is invoice No 10 not paid?"],
+  ["Có shop nào nhận đổi trả?", "Không shop nào nhận đổi trả?"],
   ["Can I transfer from account 10 to account 20?", "Can I transfer from account 20 to account 10?"],
   ["Shop có hoàn tiền?", "Shop không hoàn tiền?"],
   ["Shop có hoàn tiền?", "Shop không hoàn tiền!"],
@@ -125,6 +135,18 @@ it.each([
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
+it("allows equivalent range formatting and invoice number abbreviations", () => {
+  const directory = mkdtempSync(join(tmpdir(), "omb-twin-alias-numbers-"));
+  try {
+    const store = createAiTwinStore(directory, "fixture");
+    const { view } = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    const saved = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "Is invoice No. 10 paid?", aliases: ["Is invoice 10 paid?"], answer: "Yes.", saveAsLesson: true });
+    expect(() => store.saveLesson({ id: saved.twin!.id, revision: saved.twin!.revision, question: "Is delivery 10 - 20 days?", aliases: ["Is delivery 10 to 20 days?"], answer: "Yes.", saveAsLesson: true })).not.toThrow();
+    expect(() => store.saveLesson({ id: saved.twin!.id, revision: saved.twin!.revision + 1, question: "Is the discount 10% - 20%?", aliases: ["Is the discount 10% to 20%?"], answer: "Yes.", saveAsLesson: true })).not.toThrow();
+    expect(() => store.saveLesson({ id: saved.twin!.id, revision: saved.twin!.revision + 2, question: "Is the weight 10 kg - 20 kg?", aliases: ["Is the weight 10 kg to 20 kg?"], answer: "Yes.", saveAsLesson: true })).not.toThrow();
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 it("preserves positive phrases with no and Vietnamese sentence-final không", () => {
   const directory = mkdtempSync(join(tmpdir(), "omb-twin-alias-positive-"));
   try {
@@ -133,7 +155,7 @@ it("preserves positive phrases with no and Vietnamese sentence-final không", ()
     const saved = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "Is the trial free?", aliases: ["Can I try it at no charge?"], answer: "Yes.", saveAsLesson: true });
     expect(store.lookupLesson({ id: saved.twin!.id, revision: saved.twin!.revision, question: "Can I try it at no charge?" })?.answer).toBe("Yes.");
     expect(() => store.saveLesson({ id: saved.twin!.id, revision: saved.twin!.revision, question: "Shop có nhận thẻ?", aliases: ["Shop nhận thẻ không?"], answer: "Có.", saveAsLesson: true })).not.toThrow();
-    expect(() => store.saveLesson({ id: saved.twin!.id, revision: saved.twin!.revision + 1, question: "Shop có giao hàng không?", aliases: ["Shop có giao hàng không ạ?", "Shop có giao hàng không anh?"], answer: "Có.", saveAsLesson: true })).not.toThrow();
+    expect(() => store.saveLesson({ id: saved.twin!.id, revision: saved.twin!.revision + 1, question: "Shop có giao hàng không?", aliases: ["Shop có giao hàng không ạ?", "Shop có giao hàng không anh?", "Shop có giao hàng không shop?", "Shop có giao hàng không anh ạ?", "Shop có giao hàng không anh ơi?"], answer: "Có.", saveAsLesson: true })).not.toThrow();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 

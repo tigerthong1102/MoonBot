@@ -38,7 +38,7 @@ export function twinHasMultipleQuestions(text: string): boolean {
   return Boolean(marker.exec(text) && marker.exec(text));
 }
 const nextQuestionBoundary = () => /\r?\n(?=[^\S\r\n\u2028\u2029]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：][^\r\n]*(?:\r?\n(?:[^\S\r\n\u2028\u2029]*\r?\n)*[^\S\r\n\u2028\u2029]*(?:A|Answer|Đáp|Trả lời|Q|Question|Hỏi|Câu hỏi)[^\S\r\n\u2028\u2029]*[:：]|$))/giu;
-const hasWrappedQuestion = (text: string) => /(?:^|\n)[^\S\n]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：][^\n]*\n[^\S\n]*(?!(?:A|Answer|Đáp|Trả lời|Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：])[^\s\n]/iu.test(text);
+export const hasWrappedTwinQuestion = (text: string) => /(?:^|\n)[^\S\n]*(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：][^\n]*\n[^\S\n]*(?!(?:A|Answer|Đáp|Trả lời|Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：])[^\s\n]/iu.test(normalizeLearningText(text));
 function longInline(text: string): { question: string; answer: string } | undefined {
   const start = text.trimStart(), newline = start.indexOf("\n");
   if (newline < 0) return;
@@ -147,7 +147,7 @@ function newestFirst(a: TwinLearningRow, b: TwinLearningRow): number {
 }
 
 export function recentTwinStyle(rows: TwinLearningRow[]): AiTwinLearnedStyle | undefined {
-  return twinLearnedStyle(twinSourceRows(rows).sort(newestFirst).slice(0, TWIN_STYLE_SAMPLE_LIMIT));
+  return twinLearnedStyle(twinSourceRows(rows).map(row => ({ ...row, text: normalizeLearningText(row.text) })).sort(newestFirst).slice(0, TWIN_STYLE_SAMPLE_LIMIT));
 }
 
 export function twinLearningView(
@@ -184,7 +184,7 @@ export function twinLearningView(
   const explicitlyAnswered = new Set(ordered.flatMap(row => row.replyToId && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text)) ? [row.thread + ":" + row.replyToId] : []));
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
-    if (hasWrappedQuestion(row.text)) return true;
+    if (hasWrappedTwinQuestion(row.text)) return true;
     if (hasQuestionLabel(row.text) && row.text.includes("\n") && !longInline(row.text) && /(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]/iu.test(row.text)) return true;
     const key = row.thread + ":" + row.message;
     if (referenced.has(key) && row.text.includes("\n") && (/[?？]$/u.test(row.text) || hasQuestionLabel(row.text) || explicitlyAnswered.has(key)) && !longInline(row.text) && supplementalByParent.get(key)?.length !== 1 && !hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text)) return true;

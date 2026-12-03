@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
+import { recentTwinStyle, twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
 import { addHeldSecretScrubber } from "../shared/redact.ts";
 import { twinSourceIndex } from "./ai-twin-lesson-sources.ts";
 
@@ -12,6 +12,11 @@ it("screens normalized text for a held credential without exposing it", () => {
     const line = { id: "m", at: 1, role: "user", kind: "text", text: `Stored value ${secret.normalize("NFD")}` } as const;
     expect(twinLearningText(line, undefined, true)).toBe("\u0000");
   } finally { remove(); }
+});
+
+it("uses the same normalized style for the learning panel and preview", () => {
+  const rows = Array.from({ length: 3 }, (_, i) => sample(`style-${i}`, "Chúng tôi thanh toán".normalize("NFD"), i));
+  expect(twinLearningView([], [], rows).style).toEqual(recentTwinStyle(rows));
 });
 
 it("does not follow an acknowledgment as an answer ancestor", () => {

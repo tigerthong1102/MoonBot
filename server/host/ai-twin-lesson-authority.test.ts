@@ -109,6 +109,15 @@ it("does not lose a normalized held credential when checking conflicts", async (
   } finally { remove(); }
 });
 
+it("withholds masked FAQ evidence when a later question wraps", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: Who approves?\nA: Email fixture@example.test.\nQ: When are units\ninspected?\nA: Monday." });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(JSON.stringify(view)).not.toContain("fixture@example.test");
+  expect((await f.call("/lessons", f.approved)).data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
 it("does not let an ineligible automated reply pause unrelated lessons", async () => {
   const f = await fixture();
   const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });

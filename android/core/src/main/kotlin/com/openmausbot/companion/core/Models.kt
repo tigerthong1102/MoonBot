@@ -216,6 +216,7 @@ data class Message(
     val threadRef: ThreadRef? = null,
     /** `kind == COMPACTION`: the record itself. */
     val compaction: Compaction? = null,
+    val historyGeneration: Long? = null,
     val parentId: String? = null,
     val from: Sender? = null,
     val reactions: List<Reaction>? = null,

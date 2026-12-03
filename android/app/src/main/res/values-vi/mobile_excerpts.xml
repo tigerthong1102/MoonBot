@@ -1,0 +1,12 @@
+<resources>
+    <string name="excerpts">Trích dẫn đã lưu</string>
+    <string name="excerpt_choose">Chọn tin nhắn trong hội thoại này</string>
+    <string name="excerpt_failed">Chưa xác nhận được thao tác. Hãy tải lại và kiểm tra nguồn trước khi thử lại.</string>
+    <string name="excerpt_reload">Tải lại trích dẫn</string>
+    <string name="excerpt_select">Chọn đoạn nguồn cần lưu, tối đa 2.000 đơn vị UTF-16.</string>
+    <string name="excerpt_save">Lưu đoạn đã chọn</string>
+    <string name="excerpt_delete">Xóa trích dẫn</string>
+    <string name="excerpt_confirm_delete">Xác nhận xóa trích dẫn này</string>
+    <string name="excerpt_source">Xem nguồn</string>
+    <string name="excerpt_back">Quay lại trích dẫn</string>
+</resources>

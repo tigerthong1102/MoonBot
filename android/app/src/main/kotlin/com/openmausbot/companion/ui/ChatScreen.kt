@@ -58,6 +58,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -562,8 +563,20 @@ private fun LoadedChat(
 
     val bot = (chat as? Chat.BotChat)?.bot
     val commands = if (desktopControls) SlashCommands.forChat(chat) else SlashCommands.IN_ROOM
+    var supportsExcerpts by remember(connection?.id) { mutableStateOf(false) }
+    LaunchedEffect(showingPlus, connection?.id) {
+        val id = connection?.id ?: return@LaunchedEffect
+        if (showingPlus && !desktopControls) {
+            supportsExcerpts = session.excerptRequest(id) { it.mobileHistoryScope() }?.savedExcerpts == true
+        }
+    }
+    var excerptsOpen by remember(connection?.id, threadId) { mutableStateOf(false) }
+    if (excerptsOpen && !desktopControls) connection?.id?.let { id ->
+        key(id, threadId) { ExcerptSheet(session, id, threadId, rawTranscript) { excerptsOpen = false } }
+    }
     val onAction: (ChatActionId) -> Unit = { action ->
         when (action) {
+            ChatActionId.EXCERPTS -> excerptsOpen = true
             ChatActionId.PHOTOS -> {
                 pickerDraft = attachmentDraft
                 pickPhotos.launch(
@@ -928,8 +941,8 @@ private fun LoadedChat(
 
         PlusSheet(
             open = showingPlus,
-            actions = remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText) {
-                ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText)
+            actions = remember(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, supportsExcerpts) {
+                ChatActions.sheet(chat, pendingApproval, canAddAttachment, desktopControls, canImportText, supportsExcerpts)
             },
             onDismiss = { showingPlus = false },
             onAction = {
@@ -1293,7 +1306,7 @@ private fun ChatActionIcon(id: ChatActionId, tint: Color) {
             Icon(painterResource(R.drawable.ic_attach_file), null, tint = tint, modifier = modifier)
         ChatActionId.NEW_TASK ->
             Icon(Icons.Filled.Add, null, tint = tint, modifier = modifier)
-        ChatActionId.TASKS ->
+        ChatActionId.EXCERPTS, ChatActionId.TASKS ->
             Icon(Icons.AutoMirrored.Filled.List, null, tint = tint, modifier = modifier)
         ChatActionId.WATCH_COMPUTER ->
             Icon(painterResource(R.drawable.ic_display), null, tint = tint, modifier = modifier)

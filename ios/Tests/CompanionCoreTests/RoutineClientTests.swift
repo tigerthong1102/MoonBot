@@ -3,6 +3,7 @@ import XCTest
 @testable import CompanionCore
 
 private final class RoutineRequestStub: URLProtocol {
+    static var sourceDeleted = false
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
 
@@ -13,12 +14,18 @@ private final class RoutineRequestStub: URLProtocol {
         Self.capturedRequest = request
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
-            url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+            url: request.url!, statusCode: Self.sourceDeleted && request.url?.path == "/api/excerpts/prepare" ? 404 : 200, httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         let data: Data
         switch request.url?.path {
+        case "/api/mobile-history":
+            data = Data(#"{"account":"alice","historyGeneration":3,"savedExcerpts":true}"#.utf8)
+        case "/api/excerpts/list":
+            data = Data(#"{"revision":8,"items":[]}"#.utf8)
+        case "/api/excerpts/prepare":
+            data = Data(#"{"content":"💡tổng","instance":"source","fingerprint":"proof","revision":8}"#.utf8)
         case "/api/today":
             data = Data(#"{"lines":[{"id":"a","title":"Done","at":11}],"moreLines":0,"reminders":[]}"#.utf8)
         case "/api/reminders", "/api/reminders/create", "/api/reminders/remove":
@@ -67,6 +74,7 @@ final class RoutineClientTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        RoutineRequestStub.sourceDeleted = false
         RoutineRequestStub.capturedRequest = nil
         RoutineRequestStub.capturedBody = nil
         let configuration = URLSessionConfiguration.ephemeral
@@ -84,6 +92,42 @@ final class RoutineClientTests: XCTestCase {
         session = nil
         client = nil
         super.tearDown()
+    }
+
+    func testDeletingThreadInvalidatesUnsavedPreviewWithUnchangedList() async throws {
+        let scope = try await client.mobileHistoryScope()
+        let before = try await client.excerpts(scope: scope)
+        let source = try await client.excerptSource(scope: scope, thread: "thread", turn: "turn", part: "answer")
+        let valid = try await client.revalidateExcerptSource(scope: scope, thread: "thread", turn: "turn", part: "answer", displayed: source)
+        XCTAssertTrue(valid)
+        RoutineRequestStub.sourceDeleted = true
+        let after = try await client.excerpts(scope: scope)
+        XCTAssertEqual(before, after)
+        do {
+            _ = try await client.revalidateExcerptSource(scope: scope, thread: "thread", turn: "turn", part: "answer", displayed: source)
+            XCTFail("A deleted source still validated")
+        } catch { XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.path, "/api/excerpts/prepare") }
+    }
+
+    func testSavingExcerptBindsOwnerGenerationTurnAndSelectedUTF16Range() async throws {
+        let scope = try await client.mobileHistoryScope()
+        XCTAssertEqual(scope.savedExcerpts, true)
+        let source = try await client.excerptSource(scope: scope, thread: "thread", turn: "turn", part: "answer")
+        let range = NSRange(location: 2, length: 4)
+        XCTAssertEqual(MobileExcerptSelection.text(in: source.content, range: range), "tổng")
+        try await client.saveExcerpt(scope: scope, thread: "thread", turn: "turn", part: "answer", source: source, range: range)
+        XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.path, "/api/excerpts/save")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(RoutineRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["account"] as? String, "alice")
+        XCTAssertEqual(body["historyGeneration"] as? Int, 3)
+        XCTAssertEqual(body["revision"] as? Int, 8)
+        XCTAssertEqual(body["fingerprint"] as? String, "proof")
+        XCTAssertEqual(body["instance"] as? String, "source")
+        XCTAssertEqual(body["start"] as? Int, 2)
+        XCTAssertEqual(body["end"] as? Int, 6)
+        XCTAssertEqual(body["consent"] as? String, "save-selected-excerpt")
+        XCTAssertNil(body["content"])
+        XCTAssertNil(body["quote"])
     }
 
     func testNativeTodayAndDailyReminderMutations() async throws {

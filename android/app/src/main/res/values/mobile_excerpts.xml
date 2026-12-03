@@ -1,0 +1,12 @@
+<resources>
+    <string name="excerpts">Saved excerpts</string>
+    <string name="excerpt_choose">Choose a message from this conversation</string>
+    <string name="excerpt_failed">Could not confirm this action. Refresh and check the source before trying again.</string>
+    <string name="excerpt_reload">Refresh excerpts</string>
+    <string name="excerpt_select">Select up to 2,000 UTF-16 units of source text to save.</string>
+    <string name="excerpt_save">Save selected excerpt</string>
+    <string name="excerpt_delete">Delete excerpt</string>
+    <string name="excerpt_confirm_delete">Confirm deletion of this saved excerpt</string>
+    <string name="excerpt_source">View source</string>
+    <string name="excerpt_back">Back to excerpts</string>
+</resources>

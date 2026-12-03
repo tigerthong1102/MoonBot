@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Saved excerpts" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Trích dẫn đã lưu"}}}},
+    "Choose a message from this conversation" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn tin nhắn trong hội thoại này"}}}},
+    "Could not confirm this action. Refresh and check the source before trying again." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được thao tác. Hãy tải lại và kiểm tra nguồn trước khi thử lại."}}}},
+    "Refresh excerpts" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tải lại trích dẫn"}}}},
+    "Select up to 2,000 UTF-16 units of source text to save." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn đoạn nguồn cần lưu, tối đa 2.000 đơn vị UTF-16."}}}},
+    "Save selected excerpt" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lưu đoạn đã chọn"}}}},
+    "Delete excerpt" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xóa trích dẫn"}}}},
+    "Confirm deletion of this saved excerpt" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xác nhận xóa trích dẫn này"}}}},
+    "View source" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xem nguồn"}}}},
+    "Back to excerpts" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Quay lại trích dẫn"}}}},
     "Choose text file" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn tệp văn bản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolher arquivo de texto"}}}},
     "Add to draft" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm vào bản nháp"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicionar ao rascunho"}}}},
     "Import text" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Nhập văn bản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Importar texto"}}}},

@@ -205,6 +205,7 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var threadRef: ThreadRef?
     /// The message this one follows; nil at the thread root. Two messages
     /// sharing a parent are a fork.
+    public var historyGeneration: Int?
     public var parentId: String?
     /// Rooms: which member said this.
     public var from: Sender?

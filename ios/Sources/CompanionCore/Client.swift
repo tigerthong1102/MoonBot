@@ -711,7 +711,48 @@ public struct CompanionClient: Sendable {
 
     public struct MobileHistoryScope: Decodable, Sendable {
         public let account: String
+        public let savedExcerpts: Bool?
         public let historyGeneration: Int
+    }
+
+    public struct Excerpt: Decodable, Identifiable, Equatable, Sendable { public let id, title, quote: String }
+    public struct ExcerptList: Decodable, Equatable, Sendable {
+        public let revision: Int
+        public let items: [Excerpt]
+
+        public func preservesPresentation(of previous: Self?, scope: MobileHistoryScope, previousScope: MobileHistoryScope?) -> Bool {
+            previousScope?.account == scope.account && previousScope?.historyGeneration == scope.historyGeneration && self == previous
+        }
+    }
+    public struct ExcerptSource: Decodable, Sendable { public let content, instance, fingerprint: String; public let revision: Int }
+    public struct Citation: Decodable, Sendable { public let quote, content: String; public let start, end: Int }
+
+    public func excerpts(scope: MobileHistoryScope) async throws -> ExcerptList {
+        try await send(makeRequest("POST", "/api/excerpts/list", body: ["account":scope.account, "historyGeneration":scope.historyGeneration]), as: ExcerptList.self)
+    }
+
+    public func excerptSource(scope: MobileHistoryScope, thread: String, turn: String, part: String) async throws -> ExcerptSource {
+        try await send(makeRequest("POST", "/api/excerpts/prepare", body: ["account":scope.account, "historyGeneration":scope.historyGeneration, "thread":thread, "turn":turn, "part":part]), as: ExcerptSource.self)
+    }
+
+    public func revalidateExcerptSource(scope: MobileHistoryScope, thread: String, turn: String, part: String, displayed: ExcerptSource) async throws -> Bool {
+        let current = try await excerptSource(scope: scope, thread: thread, turn: turn, part: part)
+        return current.instance == displayed.instance && current.fingerprint == displayed.fingerprint &&
+            current.revision == displayed.revision && current.content.utf16.elementsEqual(displayed.content.utf16)
+    }
+
+    public func saveExcerpt(scope: MobileHistoryScope, thread: String, turn: String, part: String, source: ExcerptSource, range: NSRange) async throws {
+        try await send(makeRequest("POST", "/api/excerpts/save", body: ["account":scope.account, "historyGeneration":scope.historyGeneration, "thread":thread, "turn":turn,
+            "part":part, "instance":source.instance, "fingerprint":source.fingerprint, "revision":source.revision,
+            "start":range.location, "end":NSMaxRange(range), "consent":"save-selected-excerpt"]))
+    }
+
+    public func citation(scope: MobileHistoryScope, id: String) async throws -> Citation {
+        try await send(makeRequest("POST", "/api/excerpts/citation", body: ["account":scope.account, "historyGeneration":scope.historyGeneration, "id":id]), as: Citation.self)
+    }
+
+    public func forgetExcerpt(scope: MobileHistoryScope, id: String, revision: Int) async throws {
+        try await send(makeRequest("POST", "/api/excerpts/forget", body: ["account":scope.account, "historyGeneration":scope.historyGeneration, "id":id, "revision":revision]))
     }
 
     public func mobileHistoryScope() async throws -> MobileHistoryScope {

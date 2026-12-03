@@ -29,6 +29,8 @@ struct ChatView: View {
         let threadID: String
     }
 
+    @State private var excerptsCapableConnection: String?
+    @State private var excerptsTarget: TextImportTarget?
     @State private var textImport: TextImportTarget?
     @State private var showingFileImporter = false
     @State private var selectedPhotos: [PhotosPickerItem] = []
@@ -266,6 +268,11 @@ struct ChatView: View {
         .navigationDestination(isPresented: $showingComputer) {
             if case let .bot(bot) = current { ComputerView(bot: bot) }
         }
+        .task(id: showingPlus) {
+            guard showingPlus, session.isMobileAccount, let id = session.connection?.id else { return }
+            let scope = try? await session.excerptRequest(connectionID: id) { try await $0.mobileHistoryScope() }
+            if !Task.isCancelled { excerptsCapableConnection = scope?.savedExcerpts == true ? id : nil }
+        }
         .task(id: threadId) {
             if selectedThreadWasRemoved { dismiss(); return }
             let openedChat = current
@@ -289,6 +296,7 @@ struct ChatView: View {
         }
         .onChange(of: threadId) { previous, next in
             textImport = nil
+            excerptsTarget = nil
             dictation.stop()
             threadDrafts[previous] = ComposerSnapshot(text: draft, council: council, attachments: attachments, error: attachmentError)
             let restored = threadDrafts.removeValue(forKey: next) ?? ComposerSnapshot()
@@ -305,10 +313,12 @@ struct ChatView: View {
         }
         .onChange(of: session.connection?.id) { _, _ in
             textImport = nil
+            excerptsTarget = nil
             cancelThreadOpen()
         }
         .onDisappear {
             textImport = nil
+            excerptsTarget = nil
             dictation.stop()
             resetFilePreview()
             cancelThreadOpen()
@@ -351,6 +361,12 @@ struct ChatView: View {
         }
         .sheet(isPresented: $showingProfile) {
             if case let .bot(bot) = current { AgentProfileView(bot: bot) }
+        }
+        .sheet(item: $excerptsTarget) { target in
+            if scenePhase == .active, session.isMobileAccount, session.connection?.id == target.connectionID, threadId == target.threadID {
+                NativeExcerptsView(connectionID: target.connectionID, thread: target.threadID, messages: messages)
+                    .id(target.id)
+            }
         }
         .sheet(item: $textImport) { target in
             MobileTextImportSheet { text in
@@ -577,6 +593,12 @@ struct ChatView: View {
             ) { showingFileImporter = true },
         ]
         if case let .bot(bot) = current {
+            if session.isMobileAccount, let id = session.connection?.id, excerptsCapableConnection == id {
+                out.append(PlusAction(id: "excerpts", systemImage: "bookmark", title: "Saved excerpts",
+                                      subtitle: "Choose a message from this conversation") {
+                    excerptsTarget = TextImportTarget(connectionID: id, threadID: threadId)
+                })
+            }
             out.append(PlusAction(
                 id: "task", systemImage: "plus.square.on.square", title: "New thread",
                 subtitle: "Start a fresh thread with \(bot.name)"

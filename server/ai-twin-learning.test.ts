@@ -460,6 +460,15 @@ it("detects conflicts in FAQ messages with carriage-return line endings", () => 
   expect(view.examples).toEqual([]);
 });
 
+it("withholds an unlabeled question followed by an answer", () => {
+  const old = sample("old", "Q: When is payment due?\nA: Friday.", 1, "one");
+  const other = sample("other", "When is payment due?\nA: Monday morning.", 2, "two");
+  const view = twinLearningView([], [], [old, other]);
+  expect(view.incompleteSources).toContain("two");
+  expect(view.examples).toEqual([]);
+  expect(twinLearningView([], [], [old, other], { thread: "one", message: "old" }).examples).toEqual([]);
+});
+
 it.each(["Correction: Monday.", "A: Monday."])("withholds inline questions with a second answer: %s", second => {
   const row = sample("mixed", `Q: When is payment due?\nA: Friday.\n${second}`, 1);
   expect(twinLearningView([], [], [row]).incompleteSources).toContain("private");

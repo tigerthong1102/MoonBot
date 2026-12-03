@@ -283,14 +283,14 @@ it("rejects an edited review question even beyond the displayed conflict limit",
   expect(result.data).toMatchObject({ error: "twin_source_review_needed" });
 });
 
-it("only reads bounded evidence and style when no suggestion can be offered", async () => {
+it("reuses a bounded source snapshot when no suggestion can be offered", async () => {
   const f = await fixture();
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Every Monday morning.", replyToId: f.q.id });
   const scan = vi.spyOn(f.store, "boundedActivePath");
   try {
     const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
     expect(view.examples).toEqual([]);
-    expect(scan).toHaveBeenCalledTimes(2);
+    expect(scan).toHaveBeenCalledTimes(1);
   } finally { scan.mockRestore(); }
 });
 

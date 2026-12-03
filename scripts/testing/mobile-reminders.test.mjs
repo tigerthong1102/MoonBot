@@ -141,3 +141,18 @@ it("binds native reminder mutations to the bearer owner, schedule revision and o
   expect(await (await api(a,"/remove",{...input,revision:1})).json()).toEqual({account:"alice",revision:2,reminders:[]});
   expect(f.generations).toHaveLength(0);
 });
+
+it("removes only the confirmed schedule and its recorded occurrences", async () => {
+  const first = make(), other = make({revision:1}), theirs = make({account:"bob"});
+  await create(first);
+  await create(other);
+  await create(theirs,bob);
+  const now = Date.now();
+  f.ledger.db.prepare("UPDATE mobile_reminders SET nextAt=?").run(now-1000);
+  mobileReminders(f.ledger).tick(now);
+  expect((await (await read("/today")).json()).reminders.map(r=>r.id).sort()).toEqual([first.id,other.id].sort());
+  const deleted = await f.call("/reminders/remove",alice,{account:"alice",id:first.id,revision:2});
+  expect(deleted.status).toBe(200);
+  expect((await (await read("/today")).json()).reminders.map(r=>r.id)).toEqual([other.id]);
+  expect((await (await read("/today",bob,"bob")).json()).reminders.map(r=>r.id)).toEqual([theirs.id]);
+});

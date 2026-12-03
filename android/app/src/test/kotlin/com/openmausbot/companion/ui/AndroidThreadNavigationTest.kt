@@ -37,6 +37,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -112,6 +113,9 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Today and reminders").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Finished chat", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Remove Morning").performClick()
+        compose.onNodeWithText("Removing this daily reminder also deletes its recorded occurrences from your account.").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Remove Morning").performClick()
         assertTrue(requests.none { it.path == "/api/reminders/remove" })
         compose.onAllNodesWithText("Remove daily reminder").onLast().performClick()
         compose.waitUntil(5_000) { requests.any { it.path == "/api/reminders/remove" } }
@@ -144,6 +148,28 @@ class AndroidThreadNavigationTest {
         assertEquals(listOf(7,8), bodies.map { it.getInt("revision") })
         assertEquals(1, bodies.map { it.getString("id") }.distinct().size)
         assertTrue(bodies.all { it.getString("account") == "alice" && it.getString("time") == "09:00" })
+    }
+
+    @Test
+    fun `native Today releases a cancelled save after the client changes under the same connection ID`() {
+        val replacing = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        mount(mobile = true, beforeConnectionSave = { replacing.complete(Unit); resume.await() }) {
+            NativeTodayButton(scene.session, "thread-fixture")
+        }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Remove Morning").performClick()
+        compose.runOnIdle { assertTrue(scene.session.updateAddress(server.url("/").toString())) }
+        compose.waitUntil(5_000) { replacing.isCompleted }
+        compose.onAllNodesWithText("Remove daily reminder").onLast().performClick()
+        compose.runOnIdle { resume.complete(Unit) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Could not confirm", substring = true).fetchSemanticsNodes().isNotEmpty() &&
+            compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+        assertEquals("thread-fixture", scene.session.connection.value?.id)
+        compose.onNodeWithText("Remove Morning").performClick()
+        compose.onNodeWithText("Cancel").performClick()
     }
 
     @Test
@@ -401,6 +427,7 @@ class AndroidThreadNavigationTest {
     private fun mount(
         bot: Bot = fixture,
         mobile: Boolean = false,
+        beforeConnectionSave: suspend () -> Unit = {},
         events: (Int) -> Flow<StreamFrame> = {
             flow {
                 emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
@@ -412,6 +439,7 @@ class AndroidThreadNavigationTest {
         scene = WiringScene(
             connection = Connection(id = "thread-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port,
                 serverEnvironmentId = if (mobile) "startupbot-mobile:fixture" else null),
+            beforeConnectionSave = beforeConnectionSave,
             fleet = Fleet(listOf(bot), emptyList()),
             events = events,
         )

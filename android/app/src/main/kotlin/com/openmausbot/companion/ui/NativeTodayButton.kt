@@ -21,6 +21,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -49,7 +52,10 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
             while (isActive) {
                 val zone = ZoneId.systemDefault()
                 val since = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
-                snapshot = session.mobileToday(connectionId, since)
+                snapshot = try { session.mobileToday(connectionId, since) } catch (error: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    null
+                }
                 failed = snapshot == null
                 if (snapshot?.second?.reminders?.any { it.id == draftId } == true) {
                     draftId = UUID.randomUUID().toString()
@@ -99,7 +105,10 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
         onDismissRequest = { if (!saving) editing = null },
         title = { Text(stringResource(if (target == null) R.string.today_add else R.string.today_remove)) },
         text = {
-            if (target != null) Text(target.title)
+            if (target != null) Column {
+                Text(target.title)
+                Text(stringResource(R.string.today_remove_scope))
+            }
             else Column {
                 OutlinedTextField(title, { title = it }, singleLine = true, enabled = !saving,
                     label = { Text(stringResource(R.string.today_name)) })
@@ -114,16 +123,22 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
                 if (!saving) {
                     saving = true
                     scope.launch {
-                        val result = session.editMobileReminder(connectionId, editScope, target?.id ?: draftId,
-                            if (target == null) title.trim() else null, time, zone)
-                        review = result == null
-                        if (result != null && target == null) {
-                            draftId = UUID.randomUUID().toString()
-                            title = ""
+                        try {
+                            val result = session.editMobileReminder(connectionId, editScope, target?.id ?: draftId,
+                                if (target == null) title.trim() else null, time, zone)
+                            review = result == null
+                            if (result != null && target == null) {
+                                draftId = UUID.randomUUID().toString()
+                                title = ""
+                            }
+                        } catch (error: CancellationException) {
+                            currentCoroutineContext().ensureActive()
+                            review = true
+                        } finally {
+                            snapshot = null
+                            editing = null
+                            saving = false
                         }
-                        snapshot = null
-                        editing = null
-                        saving = false
                     }
                 }
             }) { Text(stringResource(if (target == null) R.string.today_add else R.string.today_remove)) }

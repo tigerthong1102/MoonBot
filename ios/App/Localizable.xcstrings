@@ -1,6 +1,12 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Removing this daily reminder also deletes its recorded occurrences from your account." : {
+      "localizations" : {
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Xóa lời nhắc hằng ngày này cũng sẽ xóa các lần đã ghi nhận của lời nhắc khỏi tài khoản của bạn." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Remover este lembrete diário também apaga da sua conta as ocorrências registradas dele." } }
+      }
+    },
     "Next occurrence" : { "localizations" : { "vi" : { "stringUnit" : { "state" : "translated", "value" : "Lần tới" } }, "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Próxima ocorrência" } } } },
     "Today and reminders" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm nay và lời nhắc"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Hoje e lembretes"}}}},
     "Completed replies today" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Phản hồi đã hoàn tất hôm nay"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Respostas concluídas hoje"}}}},

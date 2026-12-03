@@ -74,7 +74,10 @@ struct NativeTodayView: View {
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             NavigationStack {
                 Form {
-                    if let row = removal { Text(verbatim: row.title) }
+                    if let row = removal {
+                        Text(verbatim: row.title)
+                        Text("Removing this daily reminder also deletes its recorded occurrences from your account.")
+                    }
                     else {
                         TextField("Reminder title", text: $title)
                         TextField("Daily time (HH:mm)", text: $clock)

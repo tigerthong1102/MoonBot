@@ -15,4 +15,5 @@
     <string name="today_review">Chưa xác nhận được thay đổi. Hãy kiểm tra danh sách hiện tại trước khi thử lại.</string>
     <string name="today_open_receipts">Mở Hôm nay và lời nhắc để xem các lời nhắc đã ghi nhận cho tài khoản của bạn.</string>
     <string name="today_next">Lần tới: %1$s</string>
+    <string name="today_remove_scope">Xóa lời nhắc hằng ngày này cũng sẽ xóa các lần đã ghi nhận của lời nhắc khỏi tài khoản của bạn.</string>
 </resources>

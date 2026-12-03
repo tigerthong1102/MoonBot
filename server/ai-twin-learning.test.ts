@@ -242,6 +242,15 @@ it.each([
   expect(view.examples).toEqual([]);
 });
 
+it("withholds an inline answer when a later reply explicitly corrects an intermediate follow-up", () => {
+  const original = sample("original", "Q: When is payment due?\nA: Friday.\nThe bank closes early.", 1);
+  const followup = { ...sample("followup", "The invoice is payable Friday afternoon.", 2), replyToId: "original" };
+  const correction = { ...sample("correction", "Correction: The invoice is payable Monday afternoon.", 3), replyToId: "followup" };
+  const view = twinLearningView([], [], [original, followup, correction], { thread: "private", message: "original" });
+  expect(view.incompleteSources).toContain("private");
+  expect(view.examples).toEqual([]);
+});
+
 it("keeps a standalone question containing a decimal fee", () => {
   const question = sample("question", "When is payment due?", 1);
   const followup = { ...sample("followup", "Can we pay the 2.5% processing fee?", 2), replyToId: "question" };

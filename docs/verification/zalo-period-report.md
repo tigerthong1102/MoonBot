@@ -12,6 +12,8 @@ Mỗi kỳ đếm mọi tin đến còn hiệu lực. Quy tắc tiếng Việt c
 
 Các bài fixture thực hiện tạo lịch qua HTTP, nhận text tổng hợp vào SQLite, chạy RoutineManager.tick hai lần, đọc report từ cùng API mà Today sử dụng, kiểm gỡ quyền, đổi account, replay sau dừng, giới hạn xét và xóa khoảng thời gian. Kiểm giao diện cho lưu lịch và hiển thị/thu hồi report trong Today. Chạy với Node 24+.
 
+Fixture `server/zalo-webhook-routine.integration.test.ts` bổ sung đường HTTP loopback qua webhook, ghép cặp và duyệt scope, đưa tin tổng hợp vào inbox, chạy Routine rồi đọc báo cáo qua kết nối SQLite độc lập. Fixture kiểm tin lặp chỉ được đếm một lần, người gửi ngoài scope bị bỏ qua và thu hồi làm mất báo cáo. Đây không phải kiểm thử tin Zalo thật hoặc gửi phản hồi.
+
 ```sh
 pnpm exec vitest run server/zalo-period-report.test.ts server/zalo-period-routine.integration.test.ts server/routes/zalo-period-report.test.ts src/components/ZaloPeriodReports.dom.test.ts
 ```

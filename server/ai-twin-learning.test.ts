@@ -272,6 +272,20 @@ it("detects dash-separated corrections to an inline answer", () => {
   expect(view.conflictingQuestions ?? view.incompleteSources).toBeDefined();
 });
 
+it("withholds a dash-separated correction embedded in a reply", () => {
+  const original = sample("original", "Q: When is payment due?\nA: Friday.", 1);
+  const correction = { ...sample("correction", "Sorry. Correction — Monday.", 2), replyToId: "original" };
+  const view = twinLearningView([], [], [original, correction], { thread: "private", message: "original" });
+  expect(view.examples).toEqual([]);
+  expect(view.conflictingQuestions ?? view.incompleteSources).toBeDefined();
+});
+
+it("does not treat emphatic punctuation as an answer", () => {
+  const original = sample("original", "Q: When is payment due?\nA: Friday.", 1);
+  const request = sample("request", "Can you check this?!", 2);
+  expect(twinLearningView([], [], [original, request]).incompleteSources).toBeUndefined();
+});
+
 it("keeps an independently answered follow-up question", () => {
   const original = sample("original", "Q: When is payment due?\nA: Friday.", 1);
   const question = { ...sample("question", "When does shipping start?", 2), replyToId: "original" };

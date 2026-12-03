@@ -95,7 +95,7 @@ export function hasUnlabeledTwinPair(value: string): boolean {
   if (lines.some(line => {
     const questionText = line.replace(/https?:\/\/[^\s]+/giu, "");
     const tail = questionText.split(/[?？]/u).slice(1).join("?").trim();
-    return Boolean(tail && !isTwinAcknowledgment(tail) && (!/[?？]\s*$/u.test(questionText) || /[?？]\s+[^?？]*[.!。！]\s+\S/u.test(questionText) || /[?？]\s+[^?？]+[,，]\s*(?:correct|right|ok|okay|agreed|đúng không|được không)\s*[?？]$/iu.test(questionText)));
+    return Boolean(tail && /[\p{L}\p{N}]/u.test(tail) && !isTwinAcknowledgment(tail) && (!/[?？]\s*$/u.test(questionText) || /[?？]\s+[^?？]*[.!。！]\s+\S/u.test(questionText) || /[?？]\s+[^?？]+[,，]\s*(?:correct|right|ok|okay|agreed|đúng không|được không)\s*[?？]$/iu.test(questionText)));
   })) return true;
   for (let index = 0; index < lines.length - 1; index++) {
     const line = lines[index]!.trim();
@@ -141,7 +141,7 @@ export function hasInlineTwinAnswer(text: string, directReply = false): boolean 
   let answerContinuation = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
-    const marker = /(?:(?:^|[^\S\n]|(?<=[?？:：—–]))(?:(Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]|(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]|(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，])|(?<=[;；.!。！])(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，])/giu;
+    const marker = /(?:(?:^|[^\S\n]|(?<=[?？:：—–]))(?:(Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]|(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]|(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，—–-])|(?<=[;；.!。！])(?:Correction|Actually|Đính chính|Sửa lại)[^\S\n]*[:：,，—–-])/giu;
     let cursor = 0, last = "", question = false, questionMark = false;
     let answer: boolean = answerContinuation;
     for (const match of line.matchAll(marker)) {

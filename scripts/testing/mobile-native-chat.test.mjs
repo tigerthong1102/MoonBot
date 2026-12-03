@@ -987,3 +987,41 @@ it("binds a wallet confirmation across gateways to its offer, payer and model te
     other.db.close();
   }
 });
+
+it.each(["interrupted","stopped"])("does not infer a legacy preference from a new %s override", async state => {
+  const account = "alice", web = await fixture.login(account), thread = randomUUID();
+  fixture.grant(account);
+  const alternate = {model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternate];
+  fixture.save();
+  const send = (fields) => fixture.call("/send",web,{account,thread,id:randomUUID(),prompt:"Hello",save:true,...fields});
+  const id = randomUUID();
+  if (state === "interrupted") {
+    fixture.behavior.disconnect = true;
+    expect(await (await send({id,model:alternate.model})).text()).toContain("interrupted");
+    fixture.behavior.disconnect = false;
+  } else {
+    fixture.settings.mobileAccountChat = true;
+    expect((await send({prompt:"Mở Excel"})).status).toBe(200);
+    const token = await signIn(account);
+    const {bots} = await (await request(token,"/api/bots")).json();
+    const base = "/api/bots/" + bots.find(bot => bot.threadId === thread).id;
+    const gate = Promise.withResolvers();
+    fixture.behavior.chatGate = gate.promise;
+    fixture.behavior.ignoreProviderAbort = true;
+    const sending = request(token,base+"/messages",{threadId:thread,sendId:id,text:"Hello",model:alternate.model});
+    try {
+      await expect.poll(() => fixture.generations.length).toBe(1);
+      expect((await request(token,base+"/interrupt",{threadId:thread,turnId:id})).status).toBe(200);
+    } finally {
+      gate.resolve();
+    }
+    expect((await sending).status).toBe(200);
+  }
+  const db = fixture.ledger.db;
+  expect(db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?").get(account,id).state).toBe(state);
+  expect(db.prepare("SELECT model FROM mobile_turn_models WHERE owner=? AND id=?").get(account,id).model).toBe(alternate.model);
+  expect(db.prepare("SELECT model FROM mobile_thread_models WHERE owner=? AND thread=?").get(account,thread)).toBeUndefined();
+  expect(await (await send({})).text()).toContain("complete");
+  expect(fixture.generations.map(g => g.model)).toEqual([alternate.model,fixture.config.model]);
+});

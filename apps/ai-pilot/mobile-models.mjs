@@ -15,6 +15,7 @@ export function mobileModels(db, readCatalog) {
     LEFT JOIN requests r ON r.owner=t.owner AND r.id=t.id AND r.state<>'retryable'
     LEFT JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id
     WHERE t.owner=? AND t.thread=? AND t.state NOT IN ('desktop','computer_needed')
+      AND NOT EXISTS (SELECT 1 FROM mobile_turn_models m WHERE m.owner=t.owner AND m.id=t.id)
       AND coalesce(b.model,d.model) IS NOT NULL ORDER BY t.created DESC,t.rowid DESC LIMIT 1`);
   const save = db.prepare("INSERT INTO mobile_thread_models VALUES (?,?,?) ON CONFLICT(owner,thread) DO UPDATE SET model=excluded.model");
   function selected(owner,thread,config) {

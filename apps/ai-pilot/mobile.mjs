@@ -466,7 +466,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (companion) controller.signal.throwIfAborted();
       const choice = result.choices[0];
       const state = choice.finish_reason === "stop" ? "complete" : "limited";
-      writeHistory(() => finish.run(state, choice.message.content, owner, body.id));
+      writeHistory(() => {
+        const updated = finish.run(state, choice.message.content, owner, body.id);
+        if (state === "complete" && updated.changes) reminders.recordCompletion(owner,body.id,Date.now());
+      });
       native.changed(owner);
       if (companion) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
       frame({ state });

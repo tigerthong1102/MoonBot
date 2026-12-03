@@ -86,3 +86,35 @@ it("uses the shared calendar's DST policy and keeps native Today scoped to actua
   expect(report).toMatchObject({tiles:[],routines:{ok:0,failed:0},needsYou:[],moreLines:0,routineCount:0,reminders:[]});
   expect((await (await read("/today",bob,"bob")).json()).lines).toEqual([]);
 });
+
+it("dates completed AI replies by durable finish evidence and keeps desktop receipts out of Today", async () => {
+  f.grant("alice");
+  const started = Promise.withResolvers();
+  f.behavior.onProviderStream = stream => started.resolve(stream);
+  f.behavior.delay = 12000;
+  const thread = randomUUID(), id = randomUUID();
+  const sending = f.call("/send",alice,{account:"alice",thread,id,prompt:"Spanning midnight",save:true});
+  const stream = await started.promise;
+  const midnight = new Date(); midnight.setHours(0,0,0,0);
+  const before = midnight.getTime()-1;
+  f.ledger.db.prepare("UPDATE mobile_turns SET created=? WHERE owner=? AND id=?").run(before,"alice",id);
+  const insert = f.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES ('alice',?,?,?, ?,?,?)");
+  insert.run(thread,randomUUID(),"handed off","desktop received","desktop",Date.now());
+  insert.run(thread,randomUUID(),"legacy reply","completed before upgrade","complete",Date.now());
+  const report = async () => (await (await f.call("/today",alice,{account:"alice",since:midnight.getTime()})).json());
+  try {
+    expect((await report()).lines).toEqual([]);
+    const finishStarted = Date.now();
+    stream.finish();
+    expect(await (await sending).text()).toContain('"state":"complete"');
+    const finished = await report();
+    expect(finished.lines).toHaveLength(1);
+    expect(finished.lines[0]).toMatchObject({id,title:"Spanning midnight",ok:true});
+    expect(finished.lines[0].at).toBeGreaterThanOrEqual(finishStarted);
+    const stored = f.ledger.db.prepare("SELECT finishedAt FROM mobile_chat_completions WHERE owner=? AND id=?").get("alice",id);
+    expect(finished.lines[0].at).toBe(stored.finishedAt);
+    expect((await f.call("/history/erase",alice,{account:"alice",historyGeneration:0,confirm:"erase-standalone-history"})).status).toBe(200);
+    expect((await report()).lines).toEqual([]);
+    expect(f.ledger.db.prepare("SELECT * FROM mobile_chat_completions").all()).toEqual([]);
+  } finally { await sending; }
+});

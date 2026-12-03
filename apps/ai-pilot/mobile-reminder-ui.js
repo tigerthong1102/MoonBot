@@ -1,11 +1,13 @@
 export function installReminders({el,t,api,action,owner,locale,status}) {
   const panel = el("reminderPanel"), form = el("reminderForm");
-  let revision, pending, version = 0;
+  let revision, pending, timer, version = 0;
+  const visible = () => panel.open && el("tools").open && !document.hidden;
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const format = at => new Date(at).toLocaleString(locale);
   el("reminderZone").textContent = timeZone;
   function clear() {
     version++;
+    clearTimeout(timer);
     panel.open = false;
     revision = pending = undefined;
     el("reminderList").replaceChildren();
@@ -14,15 +16,22 @@ export function installReminders({el,t,api,action,owner,locale,status}) {
   }
   async function render() {
     const currentOwner = owner(), request = ++version;
-    if (!currentOwner || !panel.open) return;
+    clearTimeout(timer);
+    if (!currentOwner || !visible()) return;
+    try {
+      await load(currentOwner,request);
+    } finally {
+      if (currentOwner === owner() && request === version && visible()) timer = setTimeout(refresh,15000);
+    }
+  }
+  async function load(currentOwner,request) {
     const midnight = new Date();
     midnight.setHours(0,0,0,0);
     const [list,report] = await Promise.all([
       api("reminders",{}).then(r=>r.json()),api("today",{since:midnight.getTime()}).then(r=>r.json()),
     ]);
-    if (currentOwner !== owner() || request !== version || !panel.open) return;
-    revision = list.revision;
-    el("reminderList").replaceChildren(...list.reminders.map(reminder => {
+    if (currentOwner !== owner() || request !== version || !visible()) return;
+    if (revision !== list.revision) el("reminderList").replaceChildren(...list.reminders.map(reminder => {
       const item = document.createElement("li"), button = document.createElement("button");
       item.append(reminder.title+" · "+reminder.time+" "+reminder.timeZone+" ");
       button.type = "button";
@@ -31,12 +40,18 @@ export function installReminders({el,t,api,action,owner,locale,status}) {
       button.setAttribute("aria-label",t("remove")+" "+reminder.title);
       button.onclick = () => action(async () => {
         if (!window.confirm(t("removeReminderConfirm"))) return;
-        await api("reminders/remove",{id:reminder.id,revision:list.revision});
+        try {
+          await api("reminders/remove",{id:reminder.id,revision:list.revision});
+        } catch (error) {
+          if (error.code === "reminders_changed") await render();
+          throw error;
+        }
         await render();
       });
       item.append(button);
       return item;
     }));
+    revision = list.revision;
     const items = [
       ...report.reminders.map(row=>({at:row.recordedAt,text:t("reminderLabel")+" · "+row.title+" · "+format(row.scheduledFor)})),
       ...report.lines.map(row=>({at:row.at,text:row.title+" · "+format(row.at)})),
@@ -45,9 +60,13 @@ export function installReminders({el,t,api,action,owner,locale,status}) {
       const li = document.createElement("li"); li.textContent = text; return li;
     }));
   }
-  panel.ontoggle = () => {
-    if (panel.open) render().catch(error=>status(error.message));
-  };
+  function refresh() {
+    const currentOwner = owner();
+    render().catch(error => { if (currentOwner === owner() && visible()) status(error.message); });
+  }
+  panel.ontoggle = refresh;
+  el("tools").addEventListener("toggle",refresh);
+  document.addEventListener("visibilitychange",refresh);
   form.onsubmit = event => {
     event.preventDefault();
     action(async () => {

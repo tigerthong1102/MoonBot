@@ -19,6 +19,9 @@ function nextDaily(time, timeZone, now) {
 export function mobileReminders(ledger) {
   const {db} = ledger;
   db.exec(`
+    CREATE TABLE IF NOT EXISTS mobile_chat_completions(owner TEXT NOT NULL,id TEXT NOT NULL,finishedAt INTEGER NOT NULL,
+      PRIMARY KEY(owner,id), FOREIGN KEY(owner,id) REFERENCES mobile_turns(owner,id) ON DELETE CASCADE);
+    CREATE INDEX IF NOT EXISTS mobile_chat_completed_at ON mobile_chat_completions(owner,finishedAt,id);
     CREATE TABLE IF NOT EXISTS mobile_reminder_versions(owner TEXT PRIMARY KEY, revision INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS mobile_reminders(owner TEXT NOT NULL,id TEXT NOT NULL,title TEXT NOT NULL,
       time TEXT NOT NULL,timeZone TEXT NOT NULL,nextAt INTEGER NOT NULL, PRIMARY KEY(owner,id));
@@ -78,16 +81,19 @@ export function mobileReminders(ledger) {
     const receipts = db.prepare(`SELECT r.id,r.title,f.scheduledFor,f.recordedAt FROM mobile_reminder_receipts f
       JOIN mobile_reminders r ON r.owner=f.owner AND r.id=f.reminder WHERE f.owner=? AND f.recordedAt BETWEEN ? AND ?
       ORDER BY f.recordedAt DESC,r.id LIMIT ?`).all(owner,since,now,TODAY_MAX_LINES);
-    const states = "('complete','limited','interrupted','stopped','computer_needed','desktop')";
-    const turns = db.prepare(`SELECT m.id,m.thread AS threadId,coalesce(g.bot,m.thread) AS botId,t.title,m.created AS at,m.state
-      FROM mobile_turns m JOIN mobile_threads t ON t.owner=m.owner AND t.id=m.thread
-      LEFT JOIN mobile_native_task_groups g ON g.owner=m.owner AND g.thread=m.thread
-      WHERE m.owner=? AND m.created BETWEEN ? AND ? AND m.state IN `+states+" ORDER BY m.created DESC,m.id DESC LIMIT ?")
+    const turns = db.prepare(`SELECT m.id,m.thread AS threadId,g.bot AS botId,t.title,c.finishedAt AS at
+      FROM mobile_chat_completions c JOIN mobile_turns m ON m.owner=c.owner AND m.id=c.id
+      JOIN mobile_threads t ON t.owner=m.owner AND t.id=m.thread
+      JOIN mobile_native_task_groups g ON g.owner=m.owner AND g.thread=m.thread
+      WHERE c.owner=? AND c.finishedAt BETWEEN ? AND ? ORDER BY c.finishedAt DESC,c.id DESC LIMIT ?`)
       .all(owner,since,now,TODAY_MAX_LINES);
-    const total = db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND created BETWEEN ? AND ? AND state IN "+states).get(owner,since,now).n;
+    const total = db.prepare("SELECT count(*) n FROM mobile_chat_completions WHERE owner=? AND finishedAt BETWEEN ? AND ?").get(owner,since,now).n;
     return {since,until:now,tiles:[],minutesSaved:0,routines:{ok:0,failed:0},routineCount:0,needsYou:[],
-      lines:turns.map(({state,...row}) => ({...row,startedBy:"person",ok:["complete","desktop"].includes(state),outcomes:{},state})),
+      lines:turns.map(row => ({...row,startedBy:"person",ok:true,outcomes:{}})),
       moreLines:total-turns.length, reminders:receipts};
+  }
+  function recordCompletion(owner,id,at) {
+    db.prepare("INSERT INTO mobile_chat_completions VALUES (?,?,?)").run(owner,id,at);
   }
   let timer;
   function start() {
@@ -99,5 +105,5 @@ export function mobileReminders(ledger) {
     timer = setInterval(run,15000);
     timer.unref();
   }
-  return {tick,listing,edit,today,start,stop:() => clearInterval(timer)};
+  return {tick,listing,edit,today,recordCompletion,start,stop:() => clearInterval(timer)};
 }

@@ -117,6 +117,18 @@ it.each(["can", "should"])("keeps a genuine follow-up question beginning with %s
   expect(twinLearningView([], [], [question, followup, answer]).incompleteSources).toBeUndefined();
 });
 
+it.each([
+  "Sounds good. Actually, Monday?",
+  "Sounds good. Actually, payment is due Monday, not Friday; OK?",
+  "Sounds good. Actually, can we pay by card? Payment is due Monday, not Friday, OK?",
+  "Sounds good. Actually, can you update the deadline — payment is due Monday, not Friday, OK?",
+])("does not keep stale answers after an ambiguous correction: %s", text => {
+  const question = sample("question", "When is payment due?", 1);
+  const answer = { ...sample("answer", "Friday afternoon.", 2), replyToId: "question" };
+  const correction = { ...sample("correction", text, 3), replyToId: "question" };
+  expect(twinLearningView([], [], [question, answer, correction]).incompleteSources).toContain("private");
+});
+
 it("keeps a follow-up question containing an abbreviation", () => {
   const question = sample("question", "When is payment due?", 1);
   const followup = { ...sample("followup", "Thanks. Actually, can we pay in U.S. dollars?", 2), replyToId: "question" };

@@ -576,3 +576,54 @@ it("exports a whole private mobile conversation in the formats the original shar
   expect((await request(alice,route+"?format=zip")).status).toBe(400);
   expect((await request(await signIn("bob"),route)).status).toBe(404);
 });
+
+it("fences late web and native writes across two gateway connections", async () => {
+  fixture.settings.mobileDesktopHandoff = true;
+  const token = await signIn("alice","allow"), cookie = await fixture.login("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const input = {threadId:bot.threadId,sendId:randomUUID(),text:"Mở MISA trên máy tính"};
+  const peer = new Ledger(fixture.file), server = pilotServer(peer,fixture.settings,fixture.http);
+  let releaseDraft, releaseWeb;
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    const erase = () => fetch("http://127.0.0.1:"+server.address().port+"/mobile/history/erase",{
+      method:"POST",headers:{cookie,origin:fixture.settings.mobileOrigin,"content-type":"application/json"},
+      body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"}),
+    });
+    const draftGate = new Promise(resolve => { releaseDraft = resolve; });
+    const draftEntered = new Promise(resolve => {
+      fixture.behavior.desktopDraft = async () => {
+        resolve();
+        await draftGate;
+        return {state:"choose",devices:[{id:randomUUID(),name:"Fixture",code:"fixture"}]};
+      };
+    });
+    const native = request(token,"/api/bots/"+bot.id+"/messages",input);
+    await draftEntered;
+    expect((await erase()).status).toBe(409);
+    const authGate = new Promise(resolve => { releaseWeb = resolve; });
+    const webEntered = new Promise(resolve => {
+      fixture.behavior.beforeMe = async () => {
+        delete fixture.behavior.beforeMe;
+        resolve();
+        await authGate;
+      };
+    });
+    const web = fixture.call("/send",cookie,{account:"alice",thread:bot.threadId,id:randomUUID(),save:true,prompt:"old"});
+    await webEntered;
+    peer.db.prepare("UPDATE mobile_history_writers SET expires=0 WHERE owner='alice'").run();
+    expect((await erase()).status).toBe(200);
+    releaseWeb();
+    releaseDraft();
+    expect((await web).status).toBe(409);
+    expect((await native).status).toBe(409);
+    expect(peer.db.prepare("SELECT * FROM mobile_native_choices").all()).toEqual([]);
+    expect(peer.db.prepare("SELECT * FROM mobile_threads").all()).toEqual([]);
+  } finally {
+    releaseWeb?.();
+    releaseDraft?.();
+    await new Promise(resolve => server.close(resolve));
+    peer.db.close();
+  }
+});

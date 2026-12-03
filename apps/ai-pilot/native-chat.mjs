@@ -11,6 +11,7 @@ const threadRoute = /^\/api\/(bots|threads)\/([\da-fA-F-]{36})\/(read|messages|t
 
 export function nativeChat(ledger, lists, origin) {
   const { db } = ledger;
+  const transaction = work => db.isTransaction ? work() : ledger.tx(work);
   const environment = { label:"StartupBot", platform:"cloud", environmentId:"startupbot-mobile:" + origin };
   const live = nativeLive();
   const { changed, startTurn } = live;
@@ -61,7 +62,7 @@ export function nativeChat(ledger, lists, origin) {
     return thread;
   }
   function addTask(owner, id, threads, title) {
-    const thread = ledger.tx(() => {
+    const thread = transaction(() => {
       const created = create(owner,title);
       assign.run(owner,created.id,id ?? created.id);
       select.run(owner,id ?? created.id,created.id);
@@ -91,7 +92,7 @@ export function nativeChat(ledger, lists, origin) {
     for (const key of ["archivedAt","snoozedUntil"]) {
       if (body[key] != null && (!Number.isSafeInteger(body[key]) || body[key]<0)) throw new Fault(400,"invalid_task");
     }
-    ledger.tx(() => {
+    transaction(() => {
       if ("title" in body) {
         task.title = body.title.trim();
         db.prepare("UPDATE mobile_threads SET title=? WHERE owner=? AND id=?").run(task.title,owner,task.id);
@@ -233,7 +234,7 @@ export function nativeChat(ledger, lists, origin) {
     changed(session.owner);
   }
   function received(owner, body, messages, session) {
-    ledger.tx(() => {
+    transaction(() => {
       db.prepare("DELETE FROM mobile_native_choices WHERE session=? AND thread=? AND id=?").run(session.hash,body.thread,body.id);
       // Keep desktop prompts out of the cloud transcript and future model context.
       db.prepare("INSERT OR IGNORE INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'desktop',?)")

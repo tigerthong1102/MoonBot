@@ -46,6 +46,8 @@ iOS: máy chỉ có Command Line Tools, chưa có Xcode hoặc simulator runtime
 
 Android API 35 trở lên: trên `8296cf3fd`, người dùng có thể chọn trang PDF, phóng từng vùng 2×/4×, xem ảnh và chữ nhúng rồi chủ động thêm chữ vào bản nháp. Worker xử lý dưới UID cô lập, giới hạn đầu vào/ảnh và tự kết thúc khi treo. 1.675 test core/app đạt; instrumentation API 35 kiểm worker, trang chữ, trang chỉ có ảnh, phóng vùng, hủy và timeout. Smoke dùng email/gateway giả giữ `Fixture total -42` trong bản nháp và số lượt server không đổi sau Hủy và Thêm. Không có OCR, không bảo đảm trích đủ bảng/ảnh hoặc xác minh số liệu; chưa kiểm thiết bị vật lý và luồng văn bản cũ trên API 26–34. [PR #215](https://github.com/tigerthong1102/MoonBot/pull/215)
 
+Android 14/API 34: cùng APK `8296cf3fd` cài, mở và đăng nhập thành công vào gateway fixture, hiển thị danh sách hội thoại. UIAutomator bị hệ thống dừng mã 137 trước khi kiểm tra menu; chưa xác nhận được nhập TXT/CSV hoặc gate PDF. API 26–33 chưa chạy. Nhật ký tạm nằm tại `/tmp/android14-import-qa/`.
+
 iOS: [PR #214](https://github.com/tigerthong1102/MoonBot/pull/214) còn BLOCKED sau review vì chưa chứng minh giới hạn tài nguyên khi PDFKit mở/vẽ tài liệu và khả năng đọc bảng ở ảnh thu nhỏ. Chưa ghép vào nhánh tích hợp. Việc xem PDF bằng trình hệ thống không tương đương trích xuất và kiểm toán chứng từ.
 
 ## 36 mục của nhiệm vụ

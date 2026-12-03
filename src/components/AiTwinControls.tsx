@@ -68,7 +68,8 @@ export function AiTwinControls({ view, changed, refresh, reviewExample }: {
         <h3 className="text-[13px] font-medium">{t("settings.aiTwin.learning")}</h3>
         <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.learningDisclosure")}</p>
         <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.allPersonalDisclosure")}</p>
-        <div><button type="button" className="ui-button" disabled={pending}
+        {!view.canEnableAllPersonal && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.allPersonalUnavailable")}</p>}
+        <div><button type="button" className="ui-button" disabled={pending || (!controls.allPersonal && !view.canEnableAllPersonal)}
           onClick={() => void patch(AI_TWIN_ALL_PERSONAL_PATH, { enabled: !controls.allPersonal })}>
           {t(controls.allPersonal ? "settings.aiTwin.disableAllPersonal" : "settings.aiTwin.enableAllPersonal")}
         </button></div>

@@ -10,17 +10,17 @@ import { json, readBody } from "../harness/http.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
-async function fixture() {
+async function fixture(verified = false) {
   const dir = mkdtempSync(join(tmpdir(), "twin-sources-"));
   onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
   const store = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
   const bot = store.createBot({ name: "Fixture" }), thread = bot.threadId;
-  const q = store.appendMessage(thread, { role: "user", kind: "text", text: "When are units inspected?" });
-  const a = store.appendMessage(thread, { role: "user", kind: "text", text: "Every third Tuesday afternoon.", replyToId: q.id });
+  const q = store.appendMessage(thread, { role: "user", kind: "text", text: "When are units inspected?", ...(verified ? { sender: { id: "fixture-owner", name: "Owner" } } : {}) });
+  const a = store.appendMessage(thread, { role: "user", kind: "text", text: "Every third Tuesday afternoon.", replyToId: q.id, ...(verified ? { sender: { id: "fixture-owner", name: "Owner" } } : {}) });
   const disk = createAiTwinStore(dir, "fixture");
   const twin = disk.create({ name: "Fixture", creationEpoch: "initial", creationId: randomUUID(), createConsent: true }).view.twin!;
   disk.setLearning({ id: twin.id, revision: twin.revision, thread, enabled: true });
-  const policy = { source: true, visible: true, mayLearn: true, phone: false };
+  const policy = { source: true, visible: true, mayLearn: true, phone: false, verified };
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
   const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
   const host = createAiTwinHost({
@@ -28,7 +28,8 @@ async function fixture() {
     preview: { selection: () => ({ instanceId: "fixture", model: "fixture" }), jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: writer }) } },
     blocked: () => false, liveSession: () => false, sessionRecord: () => null,
     visible: () => ({ bot: () => policy.visible, thread: () => policy.visible, group: () => true }),
-    ownerThread: () => policy.source, ownerLine: () => true, mayLearn: () => policy.mayLearn,
+    ownerThread: () => policy.source, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
+    verifiedAutomaticLearning: () => policy.verified,
     roomReady: () => true, roomSendRefused: () => null, sender: () => undefined,
   });
   const server = createServer((req, res) => {
@@ -53,6 +54,27 @@ async function fixture() {
   const approved = { ...version(), saveAsLesson: true, allowProvider: true, question: "When do we inspect units?", answer: "On the third Tuesday.", example: { thread, message: a.id, digest: candidate.digest } };
   return { store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host };
 }
+
+it("expands broad learning only to verified owner lines and withdraws it when proof is lost", async () => {
+  const f = await fixture(true);
+  expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH")).status).toBe(200);
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
+  const future = f.store.createBot({ name: "Future fixture" });
+  f.store.appendMessage(future.threadId, { role: "user", kind: "text", text: "Future owner message is eligible.", sender: { id: "fixture-owner", name: "Owner" } });
+  f.store.appendMessage(future.threadId, { role: "user", kind: "text", text: "Imported message has unknown author." });
+  f.store.appendMessage(future.threadId, { role: "user", kind: "text", text: "Another person has a private message.", sender: { id: "fixture-other", name: "Other" } });
+  const outside = f.store.createBot({ name: "Outside fixture" });
+  f.store.patchTask(outside.id, outside.threadId, { outside: true });
+  f.store.appendMessage(outside.threadId, { role: "user", kind: "text", text: "Outside task must remain excluded.", sender: { id: "fixture-owner", name: "Owner" } });
+  const learned = JSON.stringify((await f.call("/learning")).data.examples);
+  expect(learned).toContain("Future owner message is eligible.");
+  expect(learned).not.toContain("Imported message has unknown author.");
+  expect(learned).not.toContain("Another person has a private message.");
+  expect(learned).not.toContain("Outside task must remain excluded.");
+  f.policy.verified = false;
+  expect((await f.call("/learning")).data.examples).toEqual([]);
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: false }, "PATCH")).status).toBe(200);
+});
 
 it("binds both reviewed messages independently of edited lesson text and later acquisition choices", async () => {
   const f = await fixture();

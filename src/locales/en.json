@@ -2168,6 +2168,7 @@
   "settings.aiTwin.learningDisclosure": "Select up to 12 private chats. AI Twin learns from recent writing and suggests question and answer pairs from your messages. Review a suggestion to save it as a separate lesson you can forget.",
   "settings.aiTwin.allPersonalDisclosure": "Allow learning from all eligible personal conversations now and in the future. Messages from other people and ineligible conversations remain excluded. Suggestions still require your review; this does not grant sharing or provider access.",
   "settings.aiTwin.enableAllPersonal": "Allow all personal conversations",
+  "settings.aiTwin.allPersonalUnavailable": "This device cannot verify the authorship of all conversation history yet. Choose individual conversations instead.",
   "settings.aiTwin.disableAllPersonal": "Stop learning from all personal conversations",
   "settings.aiTwin.allPersonalOverlap": "Turn off all personal conversations first to stop learning from an individual conversation. Individually selected conversations stay enabled when you turn off the broad permission.",
   "settings.aiTwin.learning": "Learn from your messages",

@@ -1995,6 +1995,7 @@
   "settings.aiTwin.lessons": "Lições privadas",
   "settings.aiTwin.allPersonalDisclosure": "Permitir aprendizado com todas as conversas pessoais elegíveis, atuais e futuras. Mensagens de outras pessoas e conversas inelegíveis continuam excluídas. As sugestões ainda exigem sua revisão; isso não permite compartilhar nem enviar a provedores.",
   "settings.aiTwin.enableAllPersonal": "Permitir todas as conversas pessoais",
+  "settings.aiTwin.allPersonalUnavailable": "Este dispositivo ainda não consegue verificar a autoria de todo o histórico de conversas. Escolha conversas individuais.",
   "settings.aiTwin.disableAllPersonal": "Parar de aprender com todas as conversas pessoais",
   "settings.aiTwin.allPersonalOverlap": "Desative primeiro todas as conversas pessoais para parar de aprender com uma conversa específica. As conversas selecionadas individualmente permanecem permitidas depois que a permissão ampla é desativada.",
   "settings.aiTwin.lessonQuestion": "Pergunta a memorizar",

@@ -64,6 +64,7 @@ export function createAiTwinRoutes(deps: {
   owner: (auth: RequestAuth) => boolean;
   phone: (auth: RequestAuth) => boolean;
   canEnablePhone: boolean;
+  verifiedAutomaticLearning: () => boolean;
   desktop?: boolean;
   learning: (auth: RequestAuth, sources: readonly string[], allPersonal?: boolean) => AiTwinLearningView;
   learnedStyle: (auth: RequestAuth, sources: readonly string[], allPersonal?: boolean) => AiTwinLearningView["style"];
@@ -95,6 +96,7 @@ export function createAiTwinRoutes(deps: {
       return json(res, status, {
         ...view, ...(provider ? { preview: provider } : {}),
         ...(deps.canEnablePhone ? { canEnablePhone: true } : {}),
+        ...(deps.verifiedAutomaticLearning() ? { canEnableAllPersonal: true as const } : {}),
         ...(deps.desktop && ownerStyleAllowed(auth) ? { canReviewOwnerStyle: true } : {}),
       });
     }
@@ -143,7 +145,7 @@ export function createAiTwinRoutes(deps: {
           const { thread, message } = next.data.example;
           source = deps.source(auth, thread, message);
           const current = store.get();
-          if (!current.twin || current.twin.paused || (!current.controls?.sourceIds.includes(thread) && !current.controls?.allPersonal) || !source || source.digest !== next.data.example.digest ||
+          if (!current.twin || current.twin.paused || (!current.controls?.sourceIds.includes(thread) && !(current.controls?.allPersonal && deps.verifiedAutomaticLearning())) || !source || source.digest !== next.data.example.digest ||
               !deps.learning(auth, [thread]).examples.some((example) => example.message === message)) {
             throw new TwinConflict();
           }
@@ -159,6 +161,7 @@ export function createAiTwinRoutes(deps: {
         const mobile = path === AI_TWIN_PHONE_PATH ? twinPhoneInput.safeParse(body) : undefined;
         let view: AiTwinView;
         if (allPersonal?.success) {
+          if (allPersonal.data.enabled && !deps.verifiedAutomaticLearning()) return json(res, 403, { error: "twin_personal_provenance_unavailable" });
           view = store.setAllPersonal(allPersonal.data);
         } else if (learning?.success && (!learning.data.enabled || deps.learning(auth, []).conversations.some(({ id }) => id === learning.data.thread))) {
           view = store.setLearning(learning.data);

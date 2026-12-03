@@ -28,6 +28,7 @@ export function createAiTwinHost(deps: {
   visible: (auth: RequestAuth) => Visibility;
   assertUnattended?: (id: string) => void;
   mayLearn: () => boolean;
+  verifiedAutomaticLearning?: () => boolean;
   ownerThread: (threadId: string) => boolean;
   ownerLine: (person?: string) => boolean;
   roomReady: (room: GroupRecord) => boolean;
@@ -65,6 +66,7 @@ export function createAiTwinHost(deps: {
   }
 
   function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, allPersonal = false) {
+    allPersonal = allPersonal && deps.verifiedAutomaticLearning?.() === true;
     if ((!sources.length && !allPersonal) || !deps.mayLearn()) return [];
     const visible = deps.visible(auth);
     const selected = allPersonal ? [...new Set([...sources, ...store.bots.flatMap(bot => store.tasks(bot.id)
@@ -180,6 +182,7 @@ export function createAiTwinHost(deps: {
     revokeDevice(device: string) { revokedDevices.add(device); },
     routes: createAiTwinRoutes({
       store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
+      verifiedAutomaticLearning: () => deps.verifiedAutomaticLearning?.() === true,
       source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread])(thread, message),
       preview: deps.preview, zaloRecipe: deps.zaloRecipe, owner, phone, canEnablePhone: desktop, desktop, learning,
       learnedStyle: (auth, sources, allPersonal) => recentTwinStyle(learnedRows(auth, sources, true, allPersonal)),

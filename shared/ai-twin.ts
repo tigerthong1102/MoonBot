@@ -48,6 +48,7 @@ export interface AiTwinView {
   controls?: AiTwinControls;
   canEnablePhone?: boolean;
   canReviewOwnerStyle?: true;
+  canEnableAllPersonal?: true;
 }
 
 export interface AiTwinScope {

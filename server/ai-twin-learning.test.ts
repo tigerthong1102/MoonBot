@@ -434,6 +434,11 @@ it("pauses multiline linked questions before accepting contradictory answers", (
   const labeledReply = { ...reply, text: "A: Monday afternoon." };
   expect(twinLearningView([], [], [old, labeled, labeledReply]).incompleteSources).toContain("two");
   expect(twinLearningView([], [], [old, labeled, labeledReply], { thread: "one", message: "old" }).examples).toEqual([]);
+  const wrappedPair = sample("wrapped", "Q: When is the\ninvoice due?\nA: Monday.", 3, "two");
+  expect(twinLearningView([], [], [old, wrappedPair]).incompleteSources).toContain("two");
+  expect(twinLearningView([], [], [old, wrappedPair], { thread: "one", message: "old" }).examples).toEqual([]);
+  const thanks = { ...reply, text: "Thanks!" };
+  expect(twinLearningView([], [], [old, question, thanks]).incompleteSources).toBeUndefined();
 });
 
 it("retains unrelated examples when safe secondary questions conflict", () => {

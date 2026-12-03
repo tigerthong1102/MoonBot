@@ -234,6 +234,17 @@ it("rejects conflicting reviews without loading the unbounded transcript", async
   } finally { path.mockRestore(); }
 });
 
+it("does not rescan source proofs when no suggestion can be offered", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Every Monday morning.", replyToId: f.q.id });
+  const scan = vi.spyOn(f.store, "boundedActivePath");
+  try {
+    const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(view.examples).toEqual([]);
+    expect(scan).toHaveBeenCalledTimes(1);
+  } finally { scan.mockRestore(); }
+});
+
 it("requires a profile refresh when source authority disappears during review", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", f.approved)).status).toBe(200);

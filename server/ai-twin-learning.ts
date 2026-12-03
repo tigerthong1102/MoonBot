@@ -179,10 +179,11 @@ export function twinLearningView(
   }
   const bundledMessages = new Set(ordered.filter(row => row.multipleQuestions || (!row.evidenceOnly && twinHasMultipleQuestions(row.text))).map(row => row.thread + ":" + row.message));
   const byMessage = new Map(ordered.map((row) => [row.thread + ":" + row.message, row]));
-  const referenced = new Set(ordered.flatMap(row => row.replyToId ? [row.thread + ":" + row.replyToId] : []));
+  const referenced = new Set(ordered.flatMap(row => row.replyToId && !isTwinAcknowledgment(row.text) && !isIndependentTwinQuestion(row.text) ? [row.thread + ":" + row.replyToId] : []));
   const explicitlyAnswered = new Set(ordered.flatMap(row => row.replyToId && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text)) ? [row.thread + ":" + row.replyToId] : []));
   const incompleteSources = [...new Set(ordered.filter(row => {
     if (row.incompleteEvidence) return true;
+    if (hasQuestionLabel(row.text) && row.text.includes("\n") && !longInline(row.text) && /(?:^|\n)[^\S\n]*(?:A|Answer|Đáp|Trả lời)[^\S\n]*[:：]/iu.test(row.text)) return true;
     const key = row.thread + ":" + row.message;
     if (referenced.has(key) && row.text.includes("\n") && (/[?？]$/u.test(row.text) || hasQuestionLabel(row.text) || explicitlyAnswered.has(key)) && !longInline(row.text) && supplementalByParent.get(key)?.length !== 1 && !hasAnswerLabel(row.text) && !hasCorrectionLabel(row.text)) return true;
     if (supplementalByParent.has(row.thread + ":" + row.message) && (hasAnswerLabel(row.text) || hasCorrectionLabel(row.text))) return true;

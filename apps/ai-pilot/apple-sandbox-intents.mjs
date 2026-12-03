@@ -10,6 +10,8 @@ export function appleSandboxIntents(ledger, settings) {
   const { enabled, appAppleId, productId, catalogVersion, creditMicros, accountOrigin, ...extra } = settings ?? {};
   if (
     enabled !== true ||
+    typeof accountOrigin !== "string" ||
+    !accountOrigin.trim() ||
     Object.keys(extra).length ||
     !Number.isSafeInteger(appAppleId) ||
     appAppleId <= 0 ||
@@ -27,12 +29,10 @@ export function appleSandboxIntents(ledger, settings) {
       throw new Fault(400, "invalid_apple_intent");
     if (requestedProduct !== productId || requestedVersion !== catalogVersion)
       throw new Fault(409, "apple_intent_conflict");
-    if (typeof bearer !== "string") throw new Fault(401, "invalid_pilot_token");
+    if (typeof bearer !== "string" || !bearer.startsWith("sbpilot_session_"))
+      throw new Fault(401, "invalid_pilot_token");
     const owner = ledger.authenticate(bearer);
-    if (bearer.startsWith("sbpilot_session_")) {
-      if (!accountOrigin) throw new Fault(503, "account_unavailable");
-      await validateWalletIssuer(ledger, accountOrigin, fetch, bearer, owner);
-    }
+    await validateWalletIssuer(ledger, accountOrigin, fetch, bearer, owner);
     const retryHash = digest(requestId.toLowerCase());
     return ledger.tx(() => {
       if (ledger.authenticate(bearer) !== owner) throw new Fault(401, "invalid_pilot_token");

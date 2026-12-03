@@ -5,25 +5,42 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { Worker } from "node:worker_threads";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Ledger, digest } from "../../apps/ai-pilot/ledger.mjs";
 import { appleSandboxIntents } from "../../apps/ai-pilot/apple-sandbox-intents.mjs";
+import { accountSignIn, invite, revokeWalletSessions } from "../../apps/ai-pilot/accounts.mjs";
+import { accountFixture } from "./apple-intent-account-fixture.mjs";
 
-const terms = { enabled: true, appAppleId: 123, productId: "test.pack", catalogVersion: "v1", creditMicros: 500 };
+async function signIn(owner) {
+  const email = owner + "@example.test";
+  invite(ledger, owner, email);
+  return (await accountSignIn(ledger, terms.accountOrigin, accountFixture, { email, otp: "12345678" }, true))
+    .token;
+}
+const terms = {
+  accountOrigin: "https://account.fixture.test",
+  enabled: true,
+  appAppleId: 123,
+  productId: "test.pack",
+  catalogVersion: "v1",
+  creditMicros: 500,
+};
 const request = (settings = terms) => ({
   requestId: randomUUID(),
   productId: settings.productId,
   catalogVersion: settings.catalogVersion,
 });
 let dir, file, ledger, bearer, issue;
-beforeEach(() => {
+beforeEach(async () => {
+  vi.stubGlobal("fetch", accountFixture);
   dir = mkdtempSync(join(tmpdir(), "apple-intents-"));
   file = join(dir, "ledger.sqlite");
   ledger = new Ledger(file);
-  bearer = ledger.issue("alice");
+  bearer = await signIn("alice");
   issue = appleSandboxIntents(ledger, terms);
 });
 afterEach(() => {
+  vi.unstubAllGlobals();
   ledger.db.close();
   rmSync(dir, { recursive: true, force: true });
 });
@@ -70,7 +87,7 @@ it("binds a server UUID and immutable terms without changing wallet or inference
 it("rejects conflicting owners and changed terms, including same-version repricing", async () => {
   const input = request();
   const result = await issue(bearer, input);
-  await expect(issue(ledger.issue("bob"), input)).rejects.toThrow(/^apple_intent_conflict$/);
+  await expect(issue(await signIn("bob"), input)).rejects.toThrow(/^apple_intent_conflict$/);
   for (const changed of [
     { appAppleId: 456 },
     { productId: "other" },
@@ -82,7 +99,8 @@ it("rejects conflicting owners and changed terms, including same-version reprici
       appleSandboxIntents(ledger, settings)(bearer, { ...request(settings), requestId: input.requestId }),
     ).rejects.toThrow(/^apple_intent_conflict$/);
   }
-  const rotated = ledger.issue("alice");
+  revokeWalletSessions(ledger, "alice", null);
+  const rotated = await signIn("alice");
   await expect(issue(bearer, input)).rejects.toThrow("invalid_pilot_token");
   expect(await issue(rotated, input)).toEqual(result);
 });
@@ -90,6 +108,7 @@ it("rejects conflicting owners and changed terms, including same-version reprici
 it("requires explicit server configuration, authenticated wallet access and a matching offer", async () => {
   for (const invalid of [
     { enabled: false },
+    { accountOrigin: undefined },
     { appAppleId: 0 },
     { productId: " " },
     { catalogVersion: "" },
@@ -113,22 +132,58 @@ it("requires explicit server configuration, authenticated wallet access and a ma
   ledger.db
     .prepare("INSERT INTO wallet_sessions VALUES (?,?,?)")
     .run(digest(session), "alice", Date.now() + 60000);
-  await expect(issue(session, request())).rejects.toThrow("account_unavailable");
-  await expect(
-    appleSandboxIntents(ledger, { ...terms, accountOrigin: "https://example.invalid" })(session, request()),
-  ).rejects.toThrow("invalid_pilot_token");
+  await expect(issue(session, request())).rejects.toThrow("invalid_pilot_token");
+  await expect(issue(ledger.issue("alice"), request())).rejects.toThrow("invalid_pilot_token");
   expect(
     ledger.db.prepare("SELECT name FROM sqlite_master WHERE name='apple_sandbox_intents'").get(),
   ).toBeUndefined();
 });
 
+it("requires a fresh verified email on retries and rejects legacy keys even for the same owner", async () => {
+  const input = request();
+  await issue(bearer, input);
+  await expect(issue(ledger.issue("alice"), input)).rejects.toThrow("invalid_pilot_token");
+  vi.stubGlobal("fetch", () =>
+    Response.json({ user: { id: "alice", email: "alice@example.test", emailVerified: false } }),
+  );
+  await expect(issue(bearer, input)).rejects.toThrow("invalid_pilot_token");
+});
+
+it.each(["during verification", "before writer lock"])("rejects a session revoked %s", async (phase) => {
+  const other = new Ledger(file);
+  try {
+    const revoke = () => revokeWalletSessions(other, "alice", null);
+    if (phase === "during verification") {
+      vi.stubGlobal("fetch", async (...args) => {
+        const response = accountFixture(...args);
+        revoke();
+        return response;
+      });
+    } else {
+      const tx = ledger.tx.bind(ledger);
+      ledger.tx = (work) => {
+        revoke();
+        return tx(work);
+      };
+    }
+    await expect(issue(bearer, request())).rejects.toThrow("invalid_pilot_token");
+    expect(
+      other.db.prepare("SELECT name FROM sqlite_master WHERE name='apple_sandbox_intents'").get(),
+    ).toBeUndefined();
+  } finally {
+    other.db.close();
+  }
+});
+
 const modules = `
+  import { accountFixture } from ${JSON.stringify(new URL("./apple-intent-account-fixture.mjs", import.meta.url).href)};
+  globalThis.fetch = accountFixture;
   import { Ledger } from ${JSON.stringify(new URL("../../apps/ai-pilot/ledger.mjs", import.meta.url).href)};
   import { appleSandboxIntents } from ${JSON.stringify(new URL("../../apps/ai-pilot/apple-sandbox-intents.mjs", import.meta.url).href)};
 `;
 it.each([false, true])("serializes two independent SQLite writers (different owners %s)", async (different) => {
   const input = request();
-  const second = different ? ledger.issue("bob") : bearer;
+  const second = different ? await signIn("bob") : bearer;
   const workers = [bearer, second].map(
     (token) =>
       new Worker(

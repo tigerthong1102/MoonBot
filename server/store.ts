@@ -1099,7 +1099,7 @@ export class Store {
     }
     return path.reverse();
   }
-  boundedActivePath(threadId: string, limit: number, maxRowBytes: number): Message[] | null { return boundedActivePath(this.threads.get(threadId) ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes), limit); }
+  boundedActivePath(threadId: string, limit: number, maxRowBytes: number, requireComplete = false): Message[] | null { const state = this.threads.get(threadId) ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes); return boundedActivePath(state, limit, maxRowBytes, requireComplete) ?? (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes) : null); }
 
   markTerminalAssistantMessage(threadId: string, turnId: string): Message | null {
     const path = this.activePath(threadId);

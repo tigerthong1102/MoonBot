@@ -1,17 +1,46 @@
 import type { Message } from "./store.ts";
+import { isFreshStart } from "./fresh-start.ts";
 
-export function boundedActivePath(state: { messages: Message[]; activeLeafId: string | null; hasMore?: boolean }, limit: number): Message[] | null {
-  if (state.hasMore || state.messages.length > limit) return null;
-  if (!state.activeLeafId) return state.messages.length ? null : [];
-  const byId = new Map(state.messages.map(message => [message.id, message]));
+function withinRowBytes(value: unknown, max: number): boolean {
+  let budget = max;
+  const stack: unknown[] = [value];
+  while (stack.length) {
+    const item = stack.pop();
+    if (--budget < 0) return false;
+    if (typeof item === "string") { budget -= item.length; if (budget < 0) return false; }
+    else if (Array.isArray(item)) {
+      for (const entry of item) { if (--budget < 0) return false; stack.push(entry); }
+    } else if (item && typeof item === "object") {
+      for (const key in item) if (Object.hasOwn(item, key)) {
+        const entry = (item as Record<string, unknown>)[key];
+        if (entry === undefined || typeof entry === "function" || typeof entry === "symbol") continue;
+        budget -= key.length + 1;
+        if (budget < 0) return false;
+        stack.push(entry);
+      }
+    }
+  }
+  try { return Buffer.byteLength(JSON.stringify(value)) <= max; } catch { return false; }
+}
+
+export function boundedActivePath(state: { messages: Message[]; activeLeafId: string | null; hasMore?: boolean }, limit: number, maxRowBytes: number, requireComplete = false): Message[] | null {
+  const hasMore = state.hasMore || state.messages.length > limit;
+  if (requireComplete && hasMore) return null;
+  const tail = state.messages.slice(-limit);
+  if (tail.some(message => !withinRowBytes(message, maxRowBytes))) return null;
+  const messages = hasMore ? tail : tail.map((message, index) => message.parentId === undefined ? { ...message, parentId: index ? tail[index - 1]!.id : null } : message);
+  const leaf = state.activeLeafId ?? (!hasMore ? messages.at(-1)?.id : undefined);
+  if (!leaf) return messages.length || hasMore ? null : [];
+  const byId = new Map(messages.map(message => [message.id, message]));
   const path: Message[] = [], seen = new Set<string>();
-  let id: string | null = state.activeLeafId;
+  let id: string | null = leaf;
   while (id) {
     if (seen.has(id)) return null;
     seen.add(id);
     const line = byId.get(id);
     if (!line || line.parentId === undefined) return null;
     path.push(line);
+    if (!requireComplete && isFreshStart(line)) break;
     id = line.parentId;
   }
   return path.reverse();

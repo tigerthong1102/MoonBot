@@ -20,7 +20,8 @@ async function fixture() {
   const disk = createAiTwinStore(dir, "fixture");
   const twin = disk.create({ name: "Fixture", creationEpoch: "initial", creationId: randomUUID(), createConsent: true }).view.twin!;
   disk.setLearning({ id: twin.id, revision: twin.revision, thread, enabled: true });
-  const policy = { source: true, visible: true, mayLearn: true, phone: false };
+  const policy = { source: true, visible: true, mayLearn: true, phone: false, completeHistory: false };
+  const ownerThread = vi.fn(() => policy.source);
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
   const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
   const host = createAiTwinHost({
@@ -28,7 +29,7 @@ async function fixture() {
     preview: { selection: () => ({ instanceId: "fixture", model: "fixture" }), jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: writer }) } },
     blocked: () => false, liveSession: () => false, sessionRecord: () => null,
     visible: () => ({ bot: () => policy.visible, thread: () => policy.visible, group: () => true }),
-    ownerThread: () => policy.source, ownerLine: () => true, mayLearn: () => policy.mayLearn,
+    ownerThread, ownerLine: () => true, mayLearn: () => policy.mayLearn, requiresCompleteOwnerHistory: () => policy.completeHistory,
     roomReady: () => true, roomSendRefused: () => null, sender: () => undefined,
   });
   const server = createServer((req, res) => {
@@ -51,7 +52,7 @@ async function fixture() {
   const version = () => ({ id: twin.id, revision: disk.get().twin!.revision });
   const candidate = (await call("/learning")).data.examples[0]!;
   const approved = { ...version(), saveAsLesson: true, allowProvider: true, question: "When do we inspect units?", answer: "On the third Tuesday.", example: { thread, message: a.id, digest: candidate.digest } };
-  return { store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host };
+  return { store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host, ownerThread };
 }
 
 it("pauses suggestions and identifies a conversation that exceeds the evidence budget", async () => {
@@ -68,6 +69,19 @@ it("pauses suggestions and identifies a conversation that exceeds the evidence b
   } finally { spy.mockRestore(); path.mockRestore(); }
 });
 
+it("does not run a full ownership scan when complete history exceeds the budget", async () => {
+  const f = await fixture();
+  f.policy.completeHistory = true;
+  f.ownerThread.mockClear();
+  const spy = vi.spyOn(f.store, "boundedActivePath").mockReturnValue(null);
+  try {
+    const result = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(result.incompleteSources).toEqual([f.thread]);
+    expect(f.ownerThread).not.toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledWith(f.thread, 2_000, 16_384, true);
+  } finally { spy.mockRestore(); }
+});
+
 it("rejects a stale review before reading its source history", async () => {
   const f = await fixture();
   const path = vi.spyOn(f.store, "activePath");
@@ -76,6 +90,17 @@ it("rejects a stale review before reading its source history", async () => {
     expect(result.status).toBe(409);
     expect(path).not.toHaveBeenCalled();
   } finally { path.mockRestore(); }
+});
+
+it("keeps an approved source containing package-version syntax available", async () => {
+  const f = await fixture();
+  const answer = "Install widget@latest before opening it.";
+  f.store.patchMessage(f.thread, f.a.id, { text: answer });
+  const example = (await f.call("/learning")).data.examples.find(item => item.message === f.a.id)!;
+  expect(example).toBeDefined();
+  const saved = await f.call("/lessons", { ...f.approved, ...f.version(), answer, example: { ...f.approved.example, digest: example.digest } });
+  expect(saved.status).toBe(200);
+  expect((await f.call()).data.lessons[0]?.answer).toBe(answer);
 });
 
 it("withholds credential fragments and identifies their source until learning is revoked", async () => {

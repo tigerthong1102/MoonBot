@@ -55,6 +55,17 @@ it("withholds an answer when a correction replies to that answer", () => {
   expect(twinLearningView([], [], [question, answer, commaCorrection]).conflictingQuestions).toEqual([question.text]);
 });
 
+it("shows a safe question for conflicting short answers without hiding unrelated suggestions", () => {
+  const question = sample("q", "When is the invoice due?", 1);
+  const friday = { ...sample("friday", "Friday.", 2), replyToId: "q" };
+  const monday = { ...sample("monday", "Monday.", 3), replyToId: "q" };
+  const other = sample("other", "Q: Who approves?\nA: The finance team.", 4);
+  const result = twinLearningView([], [], [question, friday, monday, other]);
+  expect(result.conflictingQuestions).toEqual([question.text]);
+  expect(result.incompleteSources).toBeUndefined();
+  expect(result.examples).toEqual([expect.objectContaining({ message: "other" })]);
+});
+
 it("ignores unlabeled follow-ups to answered pairs and recognizes prose punctuation", () => {
   const pair = sample("a", "Q: When is the invoice due?\nA: Friday afternoon.", 1);
   const followup = { ...sample("b", "Please add this to the calendar.", 2), replyToId: "a" };
@@ -88,6 +99,9 @@ it("handles unanswered labels and separates multiple inline answers", () => {
   const view = twinLearningView([], [], [prior, bundled], { thread: "private", message: "prior" });
   expect(view.examples).toEqual([]);
   expect(view.conflictingQuestions).toEqual(["Who approves?"]);
+  const spaced = sample("spaced", "Q: When is the invoice due?\nA: Friday.\n\u00a0Q: Who approves?\n\n\u00a0A: The accounts team.", 5);
+  expect(twinLearningView([], [], [prior, spaced], { thread: "private", message: "prior" }).examples).toEqual([]);
+  expect(twinLearningView([], [], [prior, spaced]).conflictingQuestions).toEqual(["Who approves?"]);
   const protectedBundle = "Q: When is the invoice due?\nA: Email fixture@example.test.\nQ: Who approves?\nA: The accounts team.";
   const protectedRow = { ...sample("protected", "Q: When is the invoice due?\nA: \u0000", 6), evidenceOnly: true as const, evidenceHash: twinEvidenceHash(protectedBundle) };
   const protectedEvidence = twinSupplementalEvidence(protectedRow, protectedBundle);
@@ -252,7 +266,7 @@ it("detects conflicts between labeled inline and linked answers", () => {
   expect(twinLearningView([], [], [inline, parent, reply], { thread: "one", message: "inline" }).examples).toEqual([]);
   const noMark = { ...parent, text: "Q: When is the invoice due" };
   const withoutMark = twinLearningView([], [], [inline, noMark, reply]);
-  expect(withoutMark.conflictingQuestions).toEqual(["When is the invoice due?"]);
+  expect(withoutMark.conflictingQuestions).toEqual(["When is the invoice due"]);
   expect(withoutMark.examples).toEqual([]);
 });
 
@@ -310,6 +324,7 @@ it("filters automated messages, provider text, attachments and recognized secret
   expect(twinLearningText({ ...message, workBotRouting: { state: "held_for_review" } })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Contact fixture@example.test to see the memo." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Contact người@vídụ.vn to see the memo." })).toBeUndefined();
+  expect(twinLearningText({ ...message, text: "Run npm install widget@latest before opening it." })).toBe("Run npm install widget@latest before opening it.");
   expect(twinLearningText({ ...message, text: "Please call 090 000 0000 to continue." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Monday." })).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Monday." }, undefined, true)).toBe("Monday.");

@@ -30,6 +30,7 @@ export function createAiTwinHost(deps: {
   visible: (auth: RequestAuth) => Visibility;
   assertUnattended?: (id: string) => void;
   mayLearn: () => boolean;
+  requiresCompleteOwnerHistory?: () => boolean;
   ownerThread: (threadId: string) => boolean;
   ownerLine: (person?: string) => boolean;
   roomReady: (room: GroupRecord) => boolean;
@@ -85,7 +86,9 @@ export function createAiTwinHost(deps: {
     return sources.flatMap((thread) => {
       const bot = store.botByThread(thread);
       const task = bot && store.taskByThread(bot.id, thread);
-      if (!bot || !task || !eligible(visible, bot, task) || !deps.ownerThread(thread)) return [];
+      if (!bot || !task || !eligible(visible, bot, task)) return [];
+      if (evidence && !store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, deps.requiresCompleteOwnerHistory?.() === true)) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
+      if (!deps.ownerThread(thread)) return [];
       return threadRows(thread, recent, evidence);
     });
   }

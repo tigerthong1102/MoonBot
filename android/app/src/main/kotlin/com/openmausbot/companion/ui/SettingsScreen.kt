@@ -222,7 +222,7 @@ fun SettingsScreen(
                 )
                 Footnote(
                     if (isStandalone) {
-                        stringResource(R.string.mobile_routines_background_limits) + " " + stringResource(R.string.today_open_receipts)
+                        stringResource(R.string.mobile_routines_background_limits)
                     } else if (alwaysOnEnabled) {
                         "StartupBot keeps a permanent notification while this is on, so scheduled " +
                             "reminders and routine results reach you even with the app fully closed."
@@ -232,6 +232,7 @@ fun SettingsScreen(
                             "a permanent low-priority notification and uses a little more battery."
                     },
                 )
+                if (isStandalone) Footnote(stringResource(R.string.today_open_receipts))
             }
 
             SettingsSection(stringResource(R.string.ui_chat)) {

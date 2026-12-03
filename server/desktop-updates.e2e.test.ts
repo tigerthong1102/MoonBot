@@ -316,6 +316,9 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
     await dumpFor(second, quote);
     const original = await dumpFor(first, text);
     expect(original.mcpConfig.mcpServers.agents.env.OMB_THREAD_ID).toBe(first);
+    const quoted = await dumpFor(second, text);
+    expect(quoted.mcpConfig.mcpServers.agents.env.OMB_THREAD_ID).toBe(second);
+    expect(JSON.stringify(quoted.prompt)).toContain(quote);
     expect(turnsFor(first).length).toBe(1);
   }, 60_000);
 });

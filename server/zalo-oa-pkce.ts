@@ -25,3 +25,45 @@ export function parseZaloOaCallback(params: URLSearchParams, expectedState: stri
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return;
   return { code: codes[0], accountId: accounts[0] };
 }
+
+/** Pending authorizations are process-local and bound to the caller's authenticated owner session. */
+export function createZaloOaAuthorizationAttempts(now = Date.now) {
+  type Attempt = ReturnType<typeof newZaloOaAuthorization>;
+  const attempts = new Map<string, { value: Attempt; timer: ReturnType<typeof setTimeout> }>();
+  function remove(owner: string) {
+    const entry = attempts.get(owner);
+    if (entry) clearTimeout(entry.timer);
+    attempts.delete(owner);
+  }
+  function prune(time: number) {
+    for (const [owner, entry] of attempts) if (time >= entry.value.expires) remove(owner);
+  }
+  return {
+    start(owner: string) {
+      if (!owner || owner.length > 256) throw new Error("invalid-owner");
+      const time = now();
+      if (!Number.isSafeInteger(time) || time < 0) throw new Error("invalid-time");
+      prune(time);
+      if (!attempts.has(owner) && attempts.size >= 64) throw new Error("capacity");
+      const attempt = newZaloOaAuthorization(time);
+      remove(owner);
+      const timer = setTimeout(() => remove(owner), 600_000);
+      timer.unref();
+      attempts.set(owner, { value: attempt, timer });
+      return { state: attempt.state, challenge: attempt.challenge, expires: attempt.expires };
+    },
+    consume(owner: string, params: URLSearchParams) {
+      const time = now();
+      if (!Number.isSafeInteger(time) || time < 0) return;
+      prune(time);
+      const attempt = attempts.get(owner)?.value;
+      if (!attempt) return;
+      const callback = parseZaloOaCallback(params, attempt.state, attempt.expires, time);
+      if (!callback) return;
+      remove(owner);
+      return { ...callback, verifier: attempt.verifier };
+    },
+    cancel: remove,
+    clear() { for (const owner of attempts.keys()) remove(owner); },
+  };
+}

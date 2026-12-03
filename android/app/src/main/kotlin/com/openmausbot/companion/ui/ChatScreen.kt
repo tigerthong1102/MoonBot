@@ -72,6 +72,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
@@ -1580,6 +1581,7 @@ private fun Composer(
                 ) {
                     Box(
                         modifier = Modifier
+                            .alpha(if (preparing) 0.45f else 1f)
                             .size(32.dp)
                             .background(
                                 if (dictationListening) {

@@ -79,7 +79,11 @@ export function createPersonalSessions() {
         set("awaiting_confirmation");
       }
     }
-    set(phase);
+    try { set(phase); } catch (error) {
+      sessions.delete(accountId);
+      scope.clear();
+      throw error;
+    }
     const ready = (async () => {
       try {
         let api;
@@ -139,6 +143,7 @@ export function createRestoredPersonalSession(manager, options, timer = { set: s
     const current = ++generation;
     const scopeAtStart = conversations;
     const attemptReady = currentReady;
+    let initializing = true;
     try {
       const nextSession = manager.begin({ ...config, conversations: scopeAtStart, onState: (next) => {
         if (stopped || current !== generation) return;
@@ -153,14 +158,16 @@ export function createRestoredPersonalSession(manager, options, timer = { set: s
           notify("reconnecting");
           if (stopped || current !== generation) return;
           pending = timer.set(() => { pending = undefined; start(); }, delay);
-        } catch {
+        } catch (error) {
           stopped = true; generation++;
           try { session?.stop(); } finally {
             for (const deferred of unsettled) settle(deferred);
             phase = "connector_error";
           }
+          if (initializing && next === "restoring") throw error;
         }
       } });
+      initializing = false;
       if (stopped || current !== generation) { nextSession.stop(); return; }
       if (Array.isArray(scopeAtStart) && Array.isArray(conversations)) {
         for (const entry of scopeAtStart) {

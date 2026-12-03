@@ -300,3 +300,31 @@ test("failed retry setup settles readiness and terminates the handle", async () 
     assert.equal(f.listener.listenerCount("message"), 0);
   }
 });
+
+test("a failing initial state callback does not load credentials or retain the listener lease", async () => {
+  const manager = createPersonalSessions(), f = fixture();
+  let reads = 0;
+  const handle = createRestoredPersonalSession(manager, { ...opts, ...f.callbacks,
+    onState: state => { if (state === "restoring") throw new Error("fixture callback failed"); },
+    client: { login: async () => f.api }, restoreCredentials: async () => { reads++; return { proof: "fixture" }; },
+  });
+  await handle.ready();
+  assert.equal(handle.status(), "connector_error");
+  assert.equal(reads, 0);
+  const retry = manager.begin({ ...opts, ...f.callbacks, client: { login: async () => f.api },
+    restoreCredentials: async () => ({ proof: "fixture" }) });
+  await retry.ready;
+  assert.equal(retry.status(), "listening");
+  retry.stop();
+});
+
+test("synchronous credential and error callback failures do not reject readiness", async () => {
+  const f = fixture();
+  const handle = createRestoredPersonalSession(createPersonalSessions(), { ...opts, ...f.callbacks,
+    onState: state => { if (state === "connector_error") throw new Error("fixture callback failed"); },
+    client: { login: async () => f.api }, restoreCredentials: () => { throw new Error("fixture credentials failed"); },
+  });
+  await handle.ready();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(handle.status(), "connector_error");
+});

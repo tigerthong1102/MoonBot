@@ -57,7 +57,9 @@ it("ignores unlabeled follow-ups to answered pairs and recognizes prose punctuat
   expect(twinEvidenceHash("$1.00")).not.toBe(twinEvidenceHash("$1.00."));
   expect(twinEvidenceHash("Payment is due in 30 days.")).toBe(twinEvidenceHash("Payment is due in 30 days"));
   const acknowledgment = { ...sample("thanks", "Thanks for checking.", 4), replyToId: "q" };
-  expect(twinLearningView([], [], [sample("q", "When is the invoice due?", 1), acknowledgment, pair]).conflictingQuestions).toBeUndefined();
+  const acknowledged = twinLearningView([], [], [sample("q", "When is the invoice due?", 1), acknowledgment, pair]);
+  expect(acknowledged.conflictingQuestions).toBeUndefined();
+  expect(acknowledged.examples.some(example => example.message === "thanks")).toBe(false);
   const calendar = { ...sample("calendar", "Please put it on my calendar.", 5), replyToId: "a" };
   const calendarReply = { ...sample("done", "A: The calendar event has been added.", 6), replyToId: "calendar" };
   expect(twinLearningView([], [], [pair, calendar, calendarReply]).conflictingQuestions).toBeUndefined();

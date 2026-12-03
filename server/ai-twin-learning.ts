@@ -121,7 +121,8 @@ export function twinLearningView(
     if (!pair && parentQuestion && answered && (!directQuestion || longInline(answered)) && !hasAnswerLabel(text) && !hasCorrectionLabel(text)) { paired.add(thread + ":" + message); continue; }
     const question = pair?.question.trim() ?? parentQuestion;
     const answer = pair?.answer.trim() ?? (hasQuestionLabel(text) || (!hasAnswerLabel(text) && !hasCorrectionLabel(text) && /[?？]$/u.test(text)) ? "" : withoutAnswerLabel(text));
-    if (!question || !answer || (!pair && !hasAnswerLabel(text) && !hasCorrectionLabel(text) && /^(?:(?:thanks|thank you)(?: for (?:checking|letting me know|your help))?|noted|cảm ơn|đã rõ)[!.\s]*$/iu.test(answer))) continue;
+    if (!question || !answer) continue;
+    if (!pair && !hasAnswerLabel(text) && !hasCorrectionLabel(text) && /^(?:(?:thanks|thank you)(?: for (?:checking|letting me know|your help))?|noted|cảm ơn|đã rõ)[!.\s]*$/iu.test(answer)) { paired.add(thread + ":" + message); continue; }
     paired.add(thread + ":" + message);
     const key = twinLessonKey(question);
     if (!key) continue;

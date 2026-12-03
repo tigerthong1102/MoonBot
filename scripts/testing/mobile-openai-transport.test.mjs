@@ -91,3 +91,34 @@ it.each(["read","callback"])("aborts during a stalled %s without waiting for the
   expect(http).toHaveBeenCalledOnce();
   stalled.resolve();
 });
+
+it("signals the internal timeout to a paused consumer before it can publish a late delta",async () => {
+  vi.useFakeTimers();
+  const entered = Promise.withResolvers(), release = Promise.withResolvers(), finished = Promise.withResolvers();
+  const writes = [];
+  const http = vi.fn(()=>new Response(valid,{headers}));
+  try {
+    const pending = run({http,timeoutMs:100,onDelta:async (event,signal) => {
+      entered.resolve(signal);
+      try {
+        await release.promise;
+        signal.throwIfAborted();
+        writes.push(event.text);
+      } finally { finished.resolve(); }
+    }});
+    const signal = await entered.promise;
+    expect(signal).toBe(http.mock.calls[0][1].signal);
+    expect(signal.aborted).toBe(false);
+    const rejected = expect(pending).rejects.toThrow(unknown);
+    await vi.advanceTimersByTimeAsync(100);
+    await rejected;
+    expect(signal.aborted).toBe(true);
+    release.resolve();
+    await finished.promise;
+    expect(writes).toEqual([]);
+    expect(http).toHaveBeenCalledOnce();
+  } finally {
+    release.resolve();
+    vi.useRealTimers();
+  }
+});

@@ -54,7 +54,7 @@ async function consume(response, contract, check, onDelta, signal) {
         data.length = 0;
         if (event.kind === "complete") return event;
         if (event.kind === "delta") {
-          await onDelta(event);
+          await onDelta(event,signal);
           check();
         }
       }

@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { ZaloApprovedReply } from "./ZaloApprovedReply";
 
-afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); setLocale("en"); });
 const source = { grantId: "grant", accountId: "owner-bot", senderId: "sender-id", conversationId: "private-id", sourceId: "source-id",
   sourceText: "nội dung nguồn thử riêng", sourceTime: Date.now(), sourceExpires: Date.now() + 60_000, accountHeld: false };
 
@@ -157,6 +157,24 @@ it("reports a reply that was already sent while this view was open", async () =>
     field.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(host.textContent).toContain("Không tạo hoặc gửi thêm câu trả lời mới"));
     expect(host.textContent).toContain("prior-receipt");
+  } finally { flushSync(() => root.unmount()); }
+});
+
+it("reports an expired selected source before attempting a generated send", async () => {
+  vi.useFakeTimers(); vi.setSystemTime(source.sourceExpires - 30_000); setLocale("vi");
+  const request = vi.fn(async () => Response.json({ source, ownerLocalEligible: true }));
+  vi.stubGlobal("fetch", request);
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloApprovedReply, { ownerLocalReplyPilot: true })));
+    await act(async () => { host.querySelector("button")!.click(); });
+    const field = host.querySelector<HTMLInputElement>("input[type=password]")!;
+    field.value = "1:fixture-token";
+    vi.setSystemTime(source.sourceExpires + 1);
+    await act(async () => { field.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(field.value).toBe("");
+    expect(host.textContent).toContain("Nguồn, phê duyệt hoặc quyền giữ lượt gửi đã thay đổi");
+    expect(request).toHaveBeenCalledOnce();
   } finally { flushSync(() => root.unmount()); }
 });
 

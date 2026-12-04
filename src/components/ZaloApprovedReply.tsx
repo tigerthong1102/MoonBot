@@ -108,7 +108,8 @@ export function ZaloApprovedReply({ ownerLocalReplyPilot = false }: { ownerLocal
     event.preventDefault();
     const token = localSecret.current?.value.trim();
     if (localSecret.current) localSecret.current.value = "";
-    if (!token || !source || source.sourceExpires <= Date.now()) return;
+    if (!token || !source) return;
+    if (source.sourceExpires <= Date.now()) { invalidate("changed"); return; }
     const selected = source;
     void run(async signal => {
       clear();

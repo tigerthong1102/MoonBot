@@ -3,6 +3,15 @@ import XCTest
 
 final class ThreadNavigationUITests: XCTestCase {
     @MainActor
+    func testBackCenterReturnsToRosterWithoutKeyboard() {
+        let app = launchPreview()
+        openGmail(in: app)
+        assertThread("Triage Gmail", in: app)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        tapBackAndVerifyRoster(in: app)
+    }
+
+    @MainActor
     func testBackCenterReturnsToRosterWithFocusedComposer() throws {
         let app = launchPreview()
         openGmail(in: app)
@@ -13,10 +22,19 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertEqual(input.value as? String, "Unsent navigation test")
         try XCTSkipUnless(app.keyboards.firstMatch.waitForExistence(timeout: 2),
                           "Disconnect the hardware keyboard to exercise the software keyboard.")
+        tapBackAndVerifyRoster(in: app)
+    }
+
+    @MainActor
+    private func tapBackAndVerifyRoster(in app: XCUIApplication) {
         let back = app.buttons["Back"]
         XCTAssertTrue(back.isHittable)
         back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
+        let roster = app.buttons["threads-toggle.preview-pepper"]
+        XCTAssertTrue(roster.waitForExistence(timeout: 5))
+        let returned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: roster)
+        XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 5), .completed)
+        XCTAssertFalse(app.buttons["thread-switcher"].exists)
     }
 
     @MainActor

@@ -5,6 +5,22 @@ import CompanionCore
 
 final class VietnameseMessageTests: XCTestCase {
     @MainActor
+    func testVariantWarningExplainsPersistentEffectsAndSharingInEachLanguage() {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: PrefKey.language)
+        defer { defaults.set(previous, forKey: PrefKey.language) }
+        for (language, persistence, sharing) in [
+            ("en", "Changing models later does not restore", "can still send content elsewhere"),
+            ("vi", "Đổi mô hình sau đó không khôi phục", "vẫn có thể gửi nội dung đến nơi khác"),
+            ("pt-BR", "Mudar de modelo depois não restaura", "ainda podem enviar conteúdo a outros destinos")
+        ] {
+            defaults.set(language, forKey: PrefKey.language)
+            XCTAssertTrue(AppLanguage.message(AgentProfileView.variantWarning).contains(persistence))
+            XCTAssertTrue(AppLanguage.message(AgentProfileView.variantLimits).contains(sharing))
+        }
+    }
+
+    @MainActor
     func testPairingErrorsUseTheLanguageChosenInTheApp() {
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: PrefKey.language)

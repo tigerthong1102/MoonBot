@@ -4,6 +4,9 @@ import PhotosUI
 import SwiftUI
 
 struct AgentProfileView: View {
+    static let variantWarning: LocalizedStringResource = "Once a direct message starts using this setting, the computer skips automatic recall into other chats, memory capture, skill review, generated titles and work-bot suggestions for this thread. It summarizes locally. Changing models later does not restore these features. Start a new ordinary chat to use them."
+    static let variantLimits: LocalizedStringResource = "If the engine becomes unavailable, choose again. Sharing, groups and tools can still send content elsewhere. Existing copies and running jobs are unaffected."
+
     let bot: Bot
 
     @EnvironmentObject private var session: Session
@@ -210,6 +213,13 @@ struct AgentProfileView: View {
                                 }
                                 Text("Applying a variant gives this thread its own model. Later changes to the bot default will not update it.")
                                     .font(.footnote)
+                            }
+
+                            if modelDraft.variant != nil {
+                                Text(verbatim: AppLanguage.message(Self.variantWarning))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(verbatim: AppLanguage.message(Self.variantLimits))
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
 
                             if current.busy == true {

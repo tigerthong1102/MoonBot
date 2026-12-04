@@ -369,13 +369,13 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
   // A probe of a command server starts it on this computer, so one is probed only by Settings → Test, or in
   // the background for a turn whose bot may use it (that turn starts it anyway).
 
-  const queued = new Set<string>();
+  const queued = new Map<string, "automatic" | "changed">();
   const lastAutomatic = new Map<string, number>();
   const probeStale = (name: string) => {
     const last = lastAutomatic.get(name);
     if (last !== undefined && now() - last < AUTOMATIC_PROBE_EVERY_MS) return;
     lastAutomatic.set(name, now());
-    queueProbe(name);
+    queueProbe(name, "automatic");
   };
   const remote = (name: string) => {
     const stored = storedServer(name, deps.storedServers()[name]);
@@ -393,17 +393,23 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
   }
 
   function serverChanged(name: string): void {
-    if (remote(name)) queueProbe(name);
+    if (remote(name)) queueProbe(name, "changed");
   }
 
-  function queueProbe(name: string): void {
-    if (closed || queued.has(name)) return;
-    queued.add(name);
+  function queueProbe(name: string, reason: "automatic" | "changed"): void {
+    if (closed) return;
+    if (queued.has(name)) {
+      if (reason === "changed") queued.set(name, reason);
+      return;
+    }
+    queued.set(name, reason);
     probing = probing.then(async () => {
+      const automatic = queued.get(name) === "automatic";
       queued.delete(name);
       if (closed || deps.personMcp?.().includes(name)) return;
       const stored = storedServer(name, deps.storedServers()[name]);
       if (!stored?.enabled || stored.apps === false || stored.runsOn) return;
+      if (automatic && !catalog.stale(name, stored)) return;
       if (isRemoteMcpServer(stored) && deps.oauth.authState(name, stored.url) === "needs-sign-in") return;
       await deps.keys?.warm(name, stored);
       const keyed = deps.keys ? deps.keys.resolve(name, stored) : { ok: true as const, server: stored };

@@ -147,6 +147,30 @@ final class BotModelClientTests: XCTestCase {
         XCTAssertEqual(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"), streamed)
         XCTAssertEqual(state.bot("bot"), streamed)
 
+        var inherited = streamed
+        inherited.modelSelection = try XCTUnwrap(streamed.tasks?[0].modelSelection)
+        inherited.tasks?[0].modelSelection = nil
+        state.apply(.bot(inherited))
+        let fallback = try XCTUnwrap(state.bot("bot")?.projected(forThread: "target"))
+        XCTAssertEqual(fallback.currentTaskModelSelection, reply.tasks?[0].modelSelection)
+        XCTAssertFalse(fallback.stillShowsSelection(from: try XCTUnwrap(reply.projected(forThread: "target"))))
+        XCTAssertNil(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"))
+        XCTAssertEqual(state.bot("bot"), inherited)
+        XCTAssertFalse(inherited.stillShowsSelection(from: fallback))
+        inherited.tasks?[0].strictModelVariant = nil
+        inherited.tasks?[0].followsBotModel = nil
+        let legacy = try XCTUnwrap(inherited.projected(forThread: "target"))
+        XCTAssertTrue(inherited.stillShowsSelection(from: legacy))
+        XCTAssertEqual(legacy.currentTaskModelSelection, inherited.modelSelection)
+
+        var accentedReply = reply
+        accentedReply.tasks?[0].modelSelection?.variant = "é"
+        var differentBytes = streamed
+        differentBytes.tasks?[0].modelSelection?.variant = "e\u{301}"
+        state.apply(.bot(differentBytes))
+        XCTAssertNil(state.acceptCheckedModelReply(accentedReply, previous: previous, snapshotID: snapshot, threadId: "target"))
+        XCTAssertEqual(state.bot("bot")?.title, "Newer title")
+
         streamed.tasks?[0].strictModelVariant = nil
         state.apply(.bot(streamed))
         XCTAssertNil(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"))

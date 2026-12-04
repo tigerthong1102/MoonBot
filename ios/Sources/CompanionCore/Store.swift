@@ -232,7 +232,12 @@ public struct CompanionState: Sendable {
     public mutating func acceptCheckedModelReply(_ reply: Bot, previous: Bot, snapshotID: UUID?, threadId: String) -> Bot? {
         guard reply.id.utf8.elementsEqual(previous.id.utf8), let live = bot(previous.id),
               let confirmed = reply.projected(forThread: threadId) else { return nil }
-        if live.stillShowsSelection(from: confirmed) { return live }
+        if live.stillShowsSelection(from: confirmed) {
+            guard let task = live.tasks?.first(where: { $0.threadId == threadId }),
+                  let selection = task.modelSelection,
+                  selection.variant == nil || task.hasIndependentVariant else { return nil }
+            return live
+        }
         guard let snapshotID, botSnapshotIDs[previous.id] == snapshotID,
               live == previous, let original = previous.projected(forThread: threadId),
               live.stillShowsSelection(from: original) else { return nil }

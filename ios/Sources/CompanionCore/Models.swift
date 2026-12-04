@@ -368,10 +368,16 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
         let before = saved.tasks?.filter { $0.threadId == saved.threadId } ?? []
         let after = tasks?.filter { $0.threadId == saved.threadId } ?? []
         guard before.count == after.count, after.count <= 1 else { return false }
-        if let task = after.first {
-            return task.threadId.utf8.elementsEqual(saved.threadId.utf8) &&
-                task.strictModelVariant == before.first?.strictModelVariant &&
-                task.followsBotModel == before.first?.followsBotModel
+        if let task = after.first, let prior = before.first {
+            guard task.threadId.utf8.elementsEqual(saved.threadId.utf8),
+                  prior.threadId.utf8.elementsEqual(saved.threadId.utf8),
+                  task.strictModelVariant == prior.strictModelVariant,
+                  task.followsBotModel == prior.followsBotModel else { return false }
+            switch (task.modelSelection, prior.modelSelection) {
+            case let (live?, original?): return live.exactlyMatches(original)
+            case (nil, nil): return task.strictModelVariant != true
+            default: return false
+            }
         }
         return threadId.utf8.elementsEqual(saved.threadId.utf8)
     }

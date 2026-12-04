@@ -363,3 +363,11 @@ Cần chứng cứ trên thiết bị, provider thật, sự đồng ý thu anal
 - Cho analytics tối thiểu, xác định cohort theo ngày, lấy tài khoản đồng ý làm mẫu số, một event duy nhất cho first response hoàn tất; tính D1/D7/D30 theo lần quay lại và tỷ lệ ghép đôi thành công theo số user đã nhận lời mời. Chưa có pipeline thu thập hoặc dữ liệu growth thật.
 - Phân loại các lỗi vận hành theo nhóm mã chuẩn và request ID. Giữ lý do block/approve, xác nhận provider cost, cache/reasoning nếu provider trả về và duration với thiết kế redaction; chưa có đủ toàn bộ metric. Trước launch phải thử sự cố/quá tải/restore và quy trình tiếp nhận báo cáo nội dung ngay trong app.
 - Kiểm thử handoff trên máy thật, store restore và yêu cầu xóa tài khoản xuyên hệ sinh thái sau khi có chính sách và quyền phục vụ người dùng. Những hạng mục này chưa được tính hoàn thành.
+
+### Điều kiện trước khi mở lại lưu lượng có tính phí
+
+Chưa có xác nhận vận hành cho bản ghép này. Giữ đóng lưu lượng có tính phí cho đến khi người vận hành hoàn tất các bước sau và ghi nhận phê duyệt triển khai.
+
+- Dừng nhận yêu cầu, chờ các lượt đang chạy hoàn tất và dừng tất cả worker cũ trước khi nâng cấp. Áp dụng cùng quy trình khi quay lui. Không chạy lẫn phiên bản. Tải lại hội thoại trước khi dùng thẻ xác nhận.
+- Kiểm tra migration trên bản sao nhất quán. Đối chiếu cả hai sổ, các ID trùng từ trước và khoản giữ qua ngày UTC. Dùng báo cáo chỉ đọc trong hướng dẫn AI Pilot để phân loại. Chỉ quyết toán theo bằng chứng khớp từng lượt. Giữ khoản chưa rõ và ghi nhận người chịu trách nhiệm xử lý. Nâng cấp không khôi phục lựa chọn mô hình đã bị xóa trước đó.
+- Xác minh chính sách lưu giữ và thời hạn áp dụng cho từng kho. Xóa lịch sử chỉ tác động cơ sở dữ liệu chat đang hoạt động. Sổ thanh toán, Inbox, bản sao lưu và dữ liệu phía nhà cung cấp có vòng đời riêng. Cần xác nhận cách xử lý khi khôi phục bản sao lưu và thông báo phạm vi này cho người dùng.

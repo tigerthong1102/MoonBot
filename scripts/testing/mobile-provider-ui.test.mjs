@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 const el = id => document.getElementById(id);
 const idle = () => vi.waitFor(() => expect(el("send").disabled).toBe(false));
 
-async function open(path, connected) {
+async function open(path, connected, usage) {
   vi.resetModules();
   history.replaceState(null, "", path);
   document.documentElement.lang = "en";
@@ -20,6 +20,7 @@ async function open(path, connected) {
   });
   const requests = [];
   vi.stubGlobal("fetch", async (url, init) => {
+    if (url === "/mobile/account-usage" && usage) return Response.json(usage);
     if (url === "/mobile/threads") return Response.json({ account:"fixture", threads:[], provider:{ enabled:true, connected } });
     if (url === "/mobile/provider/complete") return Response.json({ error:{ code:"provider_denied" } }, { status:400 });
     if (url === "/mobile/provider/disconnect") { connected = false; return Response.json({ ok:true }); }
@@ -54,4 +55,12 @@ it("keeps the selected funding source when personal credit disconnects", async (
   expect(el("provider").value).toBe("openrouter");
   expect(el("consent")).toBeNull();
   expect(el("billing").hidden).toBe(false);
+});
+
+it("shows earlier unresolved holds separately from today's personal usage", async () => {
+  await open("/mobile",true,{available:0,byokTodayUTC:{settled:10000,pending:20000},byokPendingBeforeTodayUTC:220000});
+  el("usage").open = true;
+  await el("usage").ontoggle();
+  expect(el("usageText").textContent).toContain("$0.01 / $0.02");
+  expect(el("usageText").textContent).toContain("OpenRouter awaiting cost from earlier days (UTC) · $0.22");
 });

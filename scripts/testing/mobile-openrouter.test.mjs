@@ -85,7 +85,7 @@ it("does not restore credentials when disconnect races an in-flight exchange", a
 });
 
 
-it("protects history from a different session's payer and releases yesterday's personal daily allowance", async () => {
+it("keeps unresolved holds across UTC days and protects history from a different session's payer", async () => {
   f.settings.openRouterOAuth = true;
   await complete(await begin());
   f.behavior.disconnect = true;
@@ -94,6 +94,11 @@ it("protects history from a different session's payer and releases yesterday's p
   expect((await send()).status).toBe(429);
   f.ledger.db.prepare("UPDATE mobile_byok_usage SET created=created-86400000").run();
   f.behavior.disconnect = false;
+  expect((await send()).status).toBe(429);
+  expect(await (await post("/account-usage")).json()).toMatchObject({
+    byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:250000,
+  });
+  f.ledger.db.prepare("UPDATE mobile_byok_usage SET cost=100").run();
   expect(await (await send()).text()).toContain("complete");
   cookie = await f.login(account);
   await complete(await begin());

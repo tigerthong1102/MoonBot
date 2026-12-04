@@ -11964,6 +11964,7 @@
   "mobileChat.currentSession": "Phiên hiện tại",
   "mobileChat.usage": "Số dư và mức sử dụng AI",
   "mobileChat.balance": "Credit StartupBot có thể dùng",
+  "mobileChat.byokCarried": "OpenRouter còn tạm giữ từ các ngày trước (UTC)",
   "mobileChat.byokUsage": "OpenRouter hôm nay (UTC), đã tính / tạm giữ",
   "mobileChat.runtime_unavailable": "Chưa có môi trường để chạy yêu cầu này. Chưa khởi chạy tác vụ.",
   "mobileChat.skill_paused": "Skill này đang tạm ngưng.",

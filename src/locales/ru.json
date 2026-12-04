@@ -7832,6 +7832,7 @@
   "mobileChat.currentSession": "Текущий сеанс",
   "mobileChat.usage": "Баланс и использование ИИ",
   "mobileChat.balance": "Доступные средства StartupBot",
+  "mobileChat.byokCarried": "Неуточнённые расходы OpenRouter за прошлые дни (UTC)",
   "mobileChat.byokUsage": "OpenRouter за сегодня (UTC), списано / ожидает расчёта",
   "mobileChat.runtime_unavailable": "Необходимая среда недоступна. Задача не запускалась.",
   "mobileChat.skill_paused": "Этот навык приостановлен.",

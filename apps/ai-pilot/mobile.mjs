@@ -9,6 +9,7 @@ import { stripTypeScriptTypes } from "node:module";
 import { createControlPlaneClient, ControlPlaneError } from "../../electron/control-plane-client.mjs";
 import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
+import { personalUsage } from "./mobile-byok-ledger.mjs";
 import { mobileOpenRouter } from "./mobile-openrouter.mjs";
 import { mobileTextSkills } from "./mobile-text-skills.mjs";
 import { mobileCatalog, preferredMobileLanguage, renderMobilePage } from "./mobile-catalog.mjs";
@@ -84,18 +85,22 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
   if (db.prepare("SELECT origin FROM mobile_identity_authority WHERE singleton=1").get().origin !== accounts.origin)
     throw new Error("Mobile account issuer differs from the existing database");
   const personalAI = mobileOpenRouter(ledger, settings, http);
-  const lists = db.prepare(`SELECT t.id,t.title,t.updated,CASE WHEN b.thread IS NULL THEN 'managed' ELSE 'openrouter' END AS provider
+  const lists = db.prepare(`SELECT t.id,t.title,t.updated,coalesce(b.provider,'managed') AS provider
     FROM mobile_threads t LEFT JOIN mobile_byok_threads b ON b.owner=t.owner AND b.thread=t.id
     WHERE t.owner=? ORDER BY t.updated DESC,t.id LIMIT 50`);
   const history = db.prepare(`SELECT id,prompt,answer,CASE WHEN state IN ('stopping','stopped') THEN 'interrupted' ELSE state END AS state,created FROM mobile_turns WHERE owner=? AND thread=?
     AND (created,id)<(?,?) ORDER BY created DESC,id DESC LIMIT 13`);
   const lookup = db.prepare("SELECT id FROM mobile_threads WHERE owner=? AND id=?");
   const finish = db.prepare("UPDATE mobile_turns SET state=?,answer=? WHERE owner=? AND id=? AND state='running'");
+  const threadProvider = db.prepare("SELECT provider,keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?");
+  const pinOpenRouter = db.prepare("INSERT INTO mobile_byok_threads(owner,thread,keyHash,provider) VALUES (?,?,?,'openrouter')");
   function useWallet(owner,thread) {
     if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner,thread)) throw new Fault(409,"turn_in_progress");
+    const pinned = threadProvider.get(owner,thread);
+    if (pinned && pinned.provider !== "openrouter") throw new Fault(409,"provider_conflict");
     db.prepare("DELETE FROM mobile_new_thread_marks WHERE owner=? AND thread=?").run(owner,thread);
     db.prepare("UPDATE mobile_handoff_guards SET valid=0 WHERE owner=? AND thread=?").run(owner,thread);
-    db.prepare("DELETE FROM mobile_byok_threads WHERE owner=? AND thread=?").run(owner,thread);
+    db.prepare("DELETE FROM mobile_byok_threads WHERE owner=? AND thread=? AND provider='openrouter'").run(owner,thread);
   }
   async function desktopDraft(session, body, operation, authorize) {
     try {
@@ -349,11 +354,9 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
       const buckets = ledger.balances(owner, Date.now(), policy.managedLimits?.trialPaused)
         .filter(b => b.end || extras || b.available < 0);
-      const start = Math.floor(Date.now() / 86400000) * 86400000;
-      const usage = db.prepare(`SELECT coalesce(sum(cost),0) AS settled, coalesce(sum(CASE WHEN cost IS NULL THEN reserved ELSE 0 END),0) AS pending
-        FROM mobile_byok_usage WHERE owner=? AND created>=?`).get(owner, start);
+      const {carried,...usage} = personalUsage(db,owner,"openrouter",Date.now());
       return json(200, { unit:"microUSD", available:buckets.reduce((sum,b) => sum+b.available,0),
-        expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage });
+        expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage,byokPendingBeforeTodayUTC:carried });
     }
     if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
       throw new Fault(409,"history_changed");
@@ -417,7 +420,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
             if (body.provider === "openrouter") {
               const key = personalAI.keyHash(session);
               if (!key) throw new Fault(409,"provider_disconnected");
-              db.prepare("INSERT INTO mobile_byok_threads VALUES (?,?,?)").run(owner,thread,key);
+              pinOpenRouter.run(owner,thread,key);
             }
           }
           if (db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND thread=?").get(owner,thread).n >= 80) throw new Fault(409,"thread_full");
@@ -486,7 +489,8 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     const expectedKeyHash = ownKey ? personalAI.keyHash(session) : null;
     const isNew = !lookup.get(owner, thread);
     if (!isNew) {
-      const pinned = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(owner, thread);
+      const pinned = threadProvider.get(owner,thread);
+      if (pinned && pinned.provider !== "openrouter") throw new Fault(409,"provider_conflict");
       const current = expectedKeyHash;
       if (companion && pinned && ownKey && current !== pinned.keyHash) {
         admitHistory(() => native.offerWallet(session,body,mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages));
@@ -511,8 +515,8 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         body.consumeWalletChoice(config);
         useWallet(owner,thread);
       } else if (existingThread) {
-        const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(owner,thread);
-        if (Boolean(pin) !== ownKey || (pin && pin.keyHash !== expectedKeyHash)) throw new Fault(409,"provider_conflict");
+        const pin = threadProvider.get(owner,thread);
+        if (Boolean(pin) !== ownKey || (pin && (pin.provider !== provider || pin.keyHash !== expectedKeyHash))) throw new Fault(409,"provider_conflict");
       }
       if (!ownKey) {
         if (!config.managedLimits?.enabled) throw new Fault(503, "managed_ai_paused");
@@ -523,7 +527,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (!existingThread) {
         if (lists.all(owner).length >= 50) throw new Fault(409, "history_full");
         db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner, thread, body.prompt.trim().slice(0, 80), Date.now());
-        if (ownKey) db.prepare("INSERT INTO mobile_byok_threads VALUES (?,?,?)").run(owner, thread, expectedKeyHash);
+        if (ownKey) pinOpenRouter.run(owner, thread, expectedKeyHash);
       }
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner, thread))
         throw new Fault(409, "turn_in_progress");
@@ -540,7 +544,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       }
       const messages = [{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }];
       const fingerprint = digest(JSON.stringify(boundedRequest({model:policy.model,messages},policy,owner)));
-      if (ownKey) ledger.assertPersonalRetry(owner,body.id,expectedKeyHash,fingerprint);
+      if (ownKey) ledger.assertPersonalRetry(owner,body.id,provider,expectedKeyHash,fingerprint);
       else if (db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=? AND fingerprint<>?").get(owner,body.id,fingerprint))
         throw new Fault(409,"request_conflict");
       db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,'running',?)").run(owner, thread, body.id, body.prompt, Date.now());

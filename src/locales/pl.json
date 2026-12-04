@@ -7778,6 +7778,7 @@
   "mobileChat.currentSession": "Bieżąca sesja",
   "mobileChat.usage": "Środki i użycie AI",
   "mobileChat.balance": "Dostępne środki StartupBot",
+  "mobileChat.byokCarried": "Oczekujące koszty OpenRouter z poprzednich dni (UTC)",
   "mobileChat.byokUsage": "OpenRouter dzisiaj (UTC), rozliczone / oczekujące",
   "mobileChat.runtime_unavailable": "Wymagane środowisko jest niedostępne. Żadne zadanie nie zostało uruchomione.",
   "mobileChat.skill_paused": "Ta umiejętność jest wstrzymana.",

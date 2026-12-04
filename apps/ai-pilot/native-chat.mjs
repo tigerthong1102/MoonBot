@@ -213,7 +213,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
               throw new Fault(409,"walletOfferChanged");
             const consumed = db.prepare(`DELETE FROM mobile_native_choices
               WHERE session=? AND owner=? AND thread=? AND id=? AND prompt=? AND devices=? AND title=? AND expires=? AND expires>?
-              AND EXISTS (SELECT 1 FROM mobile_byok_threads WHERE owner=? AND thread=? AND keyHash=?)`)
+              AND EXISTS (SELECT 1 FROM mobile_byok_threads WHERE owner=? AND thread=? AND provider='openrouter' AND keyHash=?)`)
               .run(session.hash,owner,id,pending.id,pending.prompt,pending.devices,pending.title,pending.expires,Date.now(),owner,id,option.keyHash);
             if (!consumed.changes) throw new Fault(409,"walletOfferChanged");
           }};
@@ -302,7 +302,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     writeChoice(session,body,devices.map(d => ({id:d.id,label:d.name+" · "+d.code})),title,"desktopChoose");
   }
   function offerWallet(session,body,messages) {
-    const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(session.owner,body.thread);
+    const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=? AND provider='openrouter'").get(session.owner,body.thread);
     if (!pin) throw new Fault(409,"provider_conflict");
     const config = models.readCatalog();
     const selected = models.selected(session.owner,body.thread,config);

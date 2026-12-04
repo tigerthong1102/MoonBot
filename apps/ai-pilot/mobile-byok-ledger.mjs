@@ -1,0 +1,22 @@
+export function migrateMobileProviders(ledger) {
+  ledger.tx(() => {
+    const db = ledger.db;
+    const has = (table, column) => db.prepare(`PRAGMA table_info(${table})`).all().some(row => row.name === column);
+    for (const table of ["mobile_provider_keys", "mobile_byok_threads", "mobile_byok_usage", "mobile_byok_rejections"]) {
+      if (!has(table, "provider")) db.exec(`ALTER TABLE ${table} ADD COLUMN provider TEXT NOT NULL DEFAULT 'openrouter'`);
+    }
+    if (!has("mobile_byok_usage", "policy")) db.exec("ALTER TABLE mobile_byok_usage ADD COLUMN policy TEXT");
+    db.exec(`CREATE INDEX IF NOT EXISTS mobile_byok_unsettled ON mobile_byok_usage(owner,provider,created) WHERE cost IS NULL`);
+  });
+}
+
+export function personalUsage(db, owner, provider, now) {
+  const start = Math.floor(now / 86400000) * 86400000;
+  return db.prepare(`SELECT
+    coalesce(sum(cost),0) AS settled,
+    coalesce(sum(CASE WHEN cost IS NULL THEN reserved END),0) AS pending,
+    (SELECT coalesce(sum(reserved),0) FROM mobile_byok_usage
+      WHERE owner=:owner AND provider=:provider AND created<:start AND cost IS NULL) AS carried
+    FROM mobile_byok_usage WHERE owner=:owner AND provider=:provider AND created>=:start`)
+    .get({owner,provider,start});
+}

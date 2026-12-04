@@ -66,7 +66,25 @@ Rollback bằng cách tắt admission, gỡ route thử khỏi proxy và điểm
 
 Đặt `STARTUPBOT_MOBILE_OPENROUTER_OAUTH=1` trong môi trường thử để hiện mục Nhà cung cấp AI. Mỗi phiên cần người dùng tự chọn kết nối. Gateway dùng callback cố định `/mobile/callback`, state một lần, S256, xác minh phiên và kiểm tra hạn mức còn dương qua API thông tin khóa. Cấu hình reverse proxy phải bỏ toàn bộ query string khỏi access log của callback. Trang callback bỏ mã khỏi URL trước khi xử lý. Không bật trên origin chứa script hoặc analytics bên thứ ba.
 
-Khóa được mã hóa riêng cho phiên và bị xóa khỏi gateway khi ngắt kết nối hoặc dọn phiên hết hạn. Người dùng có thể thu hồi khóa tại OpenRouter theo đường dẫn trong UI, kể cả khi exchange hỏng sau khi nhà cung cấp đã cấp khóa. Hội thoại dùng BYOK được gắn với hash của khóa đã chọn. Đổi payer hoặc dùng khóa khác trên một thiết bị khác cần hội thoại mới. Không chuyển hội thoại dùng khóa cá nhân sang ví StartupBot khi thiếu key hoặc hết credit. Chi phí BYOK được ghi vào bảng riêng; một account được giữ trước tối đa $0,25/ngày và 10 lượt/phút trên đường này. Khi thiếu usage hoặc kết nối gián đoạn, sổ BYOK ghi chi phí chưa xác định và tính toàn bộ dự phòng vào ngày UTC phát sinh. Các ngày sau có hạn mức riêng; đối chiếu generation với Activity của đúng khóa. Giảm thiểu khiếu nại bằng cách thử một kết nối thực có hạn mức, đối chiếu Activity rồi thu hồi key trước beta. Xem [hướng dẫn PKCE chính thức](https://openrouter.ai/docs/guides/overview/auth/oauth) và [điều khoản dịch vụ](https://openrouter.ai/terms).
+Khóa được mã hóa riêng cho phiên và bị xóa khỏi gateway khi ngắt kết nối hoặc dọn phiên hết hạn. Người dùng có thể thu hồi khóa tại OpenRouter theo đường dẫn trong UI, kể cả khi exchange hỏng sau khi nhà cung cấp đã cấp khóa. Hội thoại dùng BYOK được gắn với hash của khóa đã chọn. Đổi payer hoặc dùng khóa khác trên một thiết bị khác cần hội thoại mới. Không chuyển hội thoại dùng khóa cá nhân sang ví StartupBot khi thiếu key hoặc hết credit. Chi phí BYOK được ghi vào bảng riêng; một account được giữ trước tối đa $0,25/ngày và 10 lượt/phút trên đường này. Khi chưa rõ chi phí, toàn bộ dự phòng tiếp tục tính vào hạn mức của tài khoản tại nhà cung cấp đó, kể cả khi đổi khóa, đăng xuất, khởi động lại hoặc qua ngày UTC. Màn hình chi phí tách khoản còn giữ từ các ngày trước. Giảm thiểu khiếu nại bằng cách thử một kết nối thực có hạn mức, đối chiếu Activity rồi thu hồi key trước beta. Xem [hướng dẫn PKCE chính thức](https://openrouter.ai/docs/guides/overview/auth/oauth) và [điều khoản dịch vụ](https://openrouter.ai/terms).
+
+### Nâng cấp sổ BYOK
+
+Dừng nhận lượt mới trên mọi gateway, chờ các lượt đang chạy kết thúc và sao lưu SQLite nhất quán bằng Backup API. Không chạy lẫn hai phiên bản. Bản cũ ghi theo thứ tự cột và bỏ qua dự phòng từ ngày trước. Khi khởi động, gateway nâng cấp trong một giao dịch, gắn `openrouter` cho dữ liệu cũ và giữ nguyên số đã quyết toán. Mỗi lượt mới lưu chính sách model tại lúc giữ tiền. Chính sách lịch sử không có bằng chứng được để trống. Mỗi phiên vẫn chỉ có một kết nối cá nhân. Chưa bật nhà cung cấp khác.
+
+Mã lượt gửi thuộc về một nguồn thanh toán trong phạm vi tài khoản. Xóa lịch sử không giải phóng mã trong sổ. Gateway kiểm tra cả hai sổ trước khi nhận lượt mobile và kiểm tra lại trong giao dịch giữ tiền, kể cả khi gửi qua `/v1/chat/completions`. Nếu có bằng chứng chưa gửi hoặc nhà cung cấp từ chối và cho phép thử lại, giữ nguyên mã, nguồn thanh toán và nội dung theo quy tắc của nguồn đó. Không chuyển khoản chưa rõ sang ví khác.
+
+Trước khi mở lại, kiểm tra trên bản sao số tài khoản có khoản chưa rõ và tổng dự phòng theo từng tài khoản. Truy vấn sau chạy được cả trước nâng cấp khi chỉ có OpenRouter. Giá trị tính bằng phần triệu USD.
+
+```sql
+SELECT count(*) AS accounts, coalesce(sum(held),0) AS pending,
+       coalesce(sum(held >= 250000),0) AS at_limit
+FROM (SELECT owner, sum(reserved) AS held FROM mobile_byok_usage WHERE cost IS NULL GROUP BY owner);
+```
+
+Khoản chưa rõ từ trước nâng cấp cũng được tính. Một tài khoản có thể bị chặn vô thời hạn nếu tổng dự phòng đạt 250000, hoặc nếu cộng lượt mới và phí đã ghi trong ngày vượt mức này. Đây là hạn mức nội bộ. Không trừ lại ví StartupBot. Với từng khoản, đối chiếu tài khoản, nhà cung cấp, định danh khóa, thời điểm và generation với Activity của chủ khóa. Giữ nguyên khoản chưa xác minh, kể cả khi không có generation. Không gửi lại để dò kết quả. Lệnh `reconcile` của ví managed không xử lý BYOK. Phiên bản này chưa có lệnh quyết toán BYOK thủ công. Nếu còn khoản cần xử lý, chuẩn bị quy trình đối soát có bằng chứng và dấu vết kiểm tra trước khi mở cho nhóm bị ảnh hưởng.
+
+Nếu nâng cấp lỗi, dừng mọi gateway và kiểm tra bản sao. Chỉ khôi phục bản trước nâng cấp cùng phần mềm cũ khi chưa nhận giao dịch mới và vẫn khóa gửi BYOK. Sau khi có ghi mới, giữ nguyên sổ và sửa tiến trên schema đã nâng cấp để tránh mất biên nhận. Không tự xóa khoản tạm giữ.
 
 ## Theo dõi ngân sách
 
@@ -78,7 +96,7 @@ Khi nâng cấp ledger lớn, lần mở đầu tiên dựng tổng quyết toá
 
 Catalog cũ tiếp tục dùng `model`, `maxOutput`, `maxPromptUsdPerMillion` và `maxOutputUsdPerMillion` ở cấp gốc. Để người dùng chọn thêm mô hình, khai báo `mobileModels` là mảng có tối đa 31 mục. Mỗi mục cần cả bốn trường trên. Ví dụ cấu trúc: `{"model":"vendor/model-id","maxOutput":512,"maxPromptUsdPerMillion":0.5,"maxOutputUsdPerMillion":2}`. Hai mức giá là trần USD trên một triệu token mà gateway chấp nhận. Quản trị viên xác nhận model và trần chi phí trước khi bật. Ví và khóa OpenRouter riêng dùng cùng danh sách; việc chọn mô hình giữ nguyên nguồn thanh toán.
 
-Khi đề nghị chuyển sang ví, gateway gắn xác nhận với khóa của hội thoại, mô hình đã chọn, mô hình yêu cầu và các trần giá, đầu ra. Nếu thông tin thay đổi hoặc thẻ cũ thiếu bằng chứng, hãy hủy thẻ rồi yêu cầu lại. Dừng toàn bộ worker cũ và đợi các yêu cầu đang chạy kết thúc trước khi nâng cấp. Giữ OpenRouter cá nhân đóng cho đến khi xử lý dự phòng xuyên ngày và đối soát.
+Khi đề nghị chuyển sang ví, gateway gắn xác nhận với khóa của hội thoại, mô hình đã chọn, mô hình yêu cầu và các trần giá, đầu ra. Nếu thông tin thay đổi hoặc thẻ cũ thiếu bằng chứng, hãy hủy thẻ rồi yêu cầu lại. Dừng toàn bộ worker cũ và đợi các yêu cầu đang chạy kết thúc trước khi nâng cấp. Giữ OpenRouter cá nhân đóng cho đến khi có quy trình đối soát đã kiểm chứng.
 
 Ứng dụng lưu mô hình theo tài khoản và cuộc trò chuyện. Thao tác chọn trực tiếp có hiệu lực ngay. Mô hình chỉ định khi gửi chỉ thay lựa chọn đã lưu khi gateway ghi thành công câu trả lời đầy đủ hoặc giới hạn độ dài. Với hội thoại cũ chưa có lựa chọn, gateway chỉ suy ra mô hình từ lượt cũ chưa có bản ghi mô hình và có bằng chứng sử dụng ví hoặc khóa riêng. Lượt mới bị dừng hoặc gián đoạn vẫn giữ thông tin mô hình riêng cho lượt đó. Nếu chưa có bằng chứng, lượt văn bản kế tiếp dùng và lưu mặc định hiện tại. Khi một model đã ghim bị gỡ khỏi catalog, người dùng cần chọn model đang được cung cấp.
 
@@ -86,7 +104,7 @@ Trong catalog, đặt `managedLimits.trialPaused` thành `true` để dừng c�
 
 Mỗi ID gửi gắn với một nguồn trả phí trong cùng tài khoản. Xóa lịch sử vẫn giữ sổ phí. Khi ID đã có trên sổ, đổi giữa ví và OpenRouter cá nhân trả HTTP 409, kể cả sau khi qua ngày hoặc khởi động lại. Chỉ thử lại cùng ID và nguồn khi lần trước được xác nhận có thể thử lại, với nội dung và thông tin thanh toán khớp. Không tự đổi ID để gửi lại khi chưa rõ chi phí.
 
-Chưa mở OpenRouter cá nhân cho người dùng thật khi hạn mức OpenRouter cho ID mới vẫn bỏ qua khoản tạm giữ từ ngày UTC trước. Cần tính cả khoản này, hiển thị cho người dùng và có cách đối soát trước khi mở. Khi nâng cấp, dừng nhận yêu cầu trên toàn bộ worker cũ trước khi mở lại để mọi worker cùng kiểm tra hai sổ. Sau nâng cấp, mở lại hội thoại để tải thẻ lựa chọn mới trước khi xác nhận hoặc hủy. Worker cũ vẫn có thể chấp nhận thẻ đã thay thế nên phải đợi mọi yêu cầu cũ kết thúc trước khi mở lại. Bản này không sửa các giao dịch cũ đã trùng ID.
+Dự phòng chưa rõ từ các ngày UTC trước tiếp tục tính vào hạn mức. Khi nâng cấp, dừng nhận yêu cầu trên toàn bộ worker cũ trước khi mở lại để mọi worker cùng kiểm tra hai sổ. Sau nâng cấp, mở lại hội thoại để tải thẻ lựa chọn mới trước khi xác nhận hoặc hủy. Worker cũ vẫn có thể chấp nhận thẻ đã thay thế nên phải đợi mọi yêu cầu cũ kết thúc trước khi mở lại. Bản này không sửa các giao dịch cũ đã trùng ID.
 
 Mục Phiên đăng nhập hiển thị phiên tài khoản do issuer xác minh. Thu hồi một phiên tác động tới bearer issuer và phiên ví liên kết. Phiên ví cũ thiếu liên kết issuer được thu hồi theo owner khi có yêu cầu thu hồi riêng; đăng xuất mọi thiết bị thu hồi phiên issuer và các phiên Mobile/ví email trên ledger này. Credential máy đã được cấp riêng cần đi qua quản lý installation. Cookie Mobile giới hạn tám giờ và người dùng xác minh lại email khi hết hạn. Tạm dừng ingress trước khi rollback sang code không hiểu cờ dừng trial hoặc không kiểm thế hệ phiên ví.
 

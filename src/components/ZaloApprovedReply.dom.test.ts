@@ -75,3 +75,89 @@ it("discards a late source read when the owner erases the source", async () => {
     expect(host.querySelector("button")!.disabled).toBe(false);
   } finally { flushSync(() => root.unmount()); }
 });
+
+it("sends one local-model reply only for the selected source when the owner pilot is enabled", async () => {
+  setLocale("vi");
+  const sends: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
+    if (path === "/api/zalo-official/reply") return Response.json({ source, ownerLocalEligible: true });
+    expect(path).toBe("/api/zalo-official/owner-local-reply");
+    sends.push(JSON.parse(String(init.body)));
+    return Response.json({ status: "acknowledged", receiptId: "local-receipt" });
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloApprovedReply, { ownerLocalReplyPilot: true })));
+    host.querySelector("button")!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Tạo và gửi một lần"));
+    const field = host.querySelector<HTMLInputElement>("input[type=password]")!;
+    field.value = "1:fixture-token";
+    field.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(field.value).toBe("");
+    await vi.waitFor(() => expect(host.textContent).toContain("local-receipt"));
+    expect(sends).toEqual([{ token: "1:fixture-token", approvedByOwner: true, grantId: source.grantId, sourceId: source.sourceId }]);
+  } finally { flushSync(() => root.unmount()); }
+});
+
+it("keeps a manual draft until the owner clears it before starting a generated reply", async () => {
+  setLocale("vi");
+  vi.stubGlobal("fetch", async () => Response.json({ source, ownerLocalEligible: true }));
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloApprovedReply, { ownerLocalReplyPilot: true })));
+    host.querySelector("button")!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Tạo và gửi một lần"));
+    const field = host.querySelector("textarea")!;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Bản nháp của tôi");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() => expect(host.textContent).not.toContain("Tạo và gửi một lần"));
+    expect(field.value).toBe("Bản nháp của tôi");
+  } finally { flushSync(() => root.unmount()); }
+});
+
+it("does not offer local generation for a different chat", async () => {
+  setLocale("vi");
+  vi.stubGlobal("fetch", async () => Response.json({ source }));
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloApprovedReply, { ownerLocalReplyPilot: true })));
+    host.querySelector("button")!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain(source.sourceText));
+    expect(host.textContent).not.toContain("Tạo và gửi một lần");
+  } finally { flushSync(() => root.unmount()); }
+});
+
+it("explains a local-model failure without claiming a send was attempted", async () => {
+  setLocale("vi");
+  vi.stubGlobal("fetch", async (path: string) => path === "/api/zalo-official/reply" ?
+    Response.json({ source, ownerLocalEligible: true }) : Response.json({ status: "draft-unavailable" }));
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloApprovedReply, { ownerLocalReplyPilot: true })));
+    host.querySelector("button")!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Tạo và gửi một lần"));
+    const field = host.querySelector<HTMLInputElement>("input[type=password]")!;
+    field.value = "1:fixture-token";
+    field.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(host.textContent).toContain("Chưa có tin nào được gửi"));
+  } finally { flushSync(() => root.unmount()); }
+});
+
+it.each([[409, "busy", "Một lượt trả lời khác đang xử lý"], [403, "pilot-unavailable", "Yêu cầu chưa được thực hiện"]] as const)(
+  "explains a definitive %s rejection without reporting an unknown delivery", async (status, error, expected) => {
+    setLocale("vi");
+    vi.stubGlobal("fetch", async (path: string) => path === "/api/zalo-official/reply" ?
+      Response.json({ source, ownerLocalEligible: true }) : Response.json({ error }, { status }));
+    const host = document.createElement("div"), root = createRoot(host);
+    try {
+      flushSync(() => root.render(createElement(ZaloApprovedReply, { ownerLocalReplyPilot: true })));
+      host.querySelector("button")!.click();
+      await vi.waitFor(() => expect(host.textContent).toContain("Tạo và gửi một lần"));
+      const field = host.querySelector<HTMLInputElement>("input[type=password]")!;
+      field.value = "1:fixture-token";
+      field.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await vi.waitFor(() => expect(host.textContent).toContain(expected));
+      expect(host.textContent).not.toContain("Chưa rõ tin đã tới chưa");
+    } finally { flushSync(() => root.unmount()); }
+  },
+);

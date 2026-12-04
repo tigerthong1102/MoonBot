@@ -1,0 +1,49 @@
+import type { DatabaseSync } from "node:sqlite";
+import { createZaloOwnerDraft } from "./zalo-owner-local-text.ts";
+import { startZaloLocalServer } from "./zalo-owner-local-server.ts";
+import { createZaloReplyStore } from "./zalo-approved-send.ts";
+
+export function createZaloOwnerLocalReply(options: {
+  db: DatabaseSync;
+  accountId: string;
+  owner: { senderId: string; conversationId: string };
+  allowed: () => boolean;
+  model: string;
+  localRequest?: typeof fetch;
+  zaloRequest?: typeof fetch;
+  startLocalServer?: typeof startZaloLocalServer;
+  now?: () => number;
+}) {
+  const now = options.now ?? Date.now;
+  const store = createZaloReplyStore(options.db, options.accountId, options.allowed, now);
+  const draft = createZaloOwnerDraft(options.model, options.localRequest, options.startLocalServer);
+  let busy = false;
+  let used = false;
+  return {
+    async replyOnce(key: { grantId: string; sourceId: string }, token: string, signal: AbortSignal) {
+      if (busy || used) return { status: "busy" } as const;
+      if (!options.allowed() || signal.aborted) return { status: "disabled" } as const;
+      busy = true;
+      let sending = false;
+      try {
+        const source = store.source(key);
+        if (!source || source.senderId !== options.owner.senderId ||
+            source.conversationId !== options.owner.conversationId) return { status: "source-unavailable" } as const;
+        if (source.accountHeld || source.delivery === "unknown") return { status: "unknown" } as const;
+        if (source.delivery === "acknowledged") return { status: "acknowledged", ...(source.receiptId ? { receiptId: source.receiptId } : {}) } as const;
+        const text = await draft(source.sourceText, signal);
+        if (!text || signal.aborted || !options.allowed()) return { status: "draft-unavailable" } as const;
+        const preview = store.preview({ grantId: source.grantId, sourceId: source.sourceId }, text);
+        if (!preview || preview.source.accountId !== source.accountId || preview.source.senderId !== source.senderId ||
+            preview.source.conversationId !== source.conversationId || preview.source.sourceText !== source.sourceText ||
+            preview.source.sourceTime !== source.sourceTime) return { status: "changed" } as const;
+        used = true;
+        sending = true;
+        return await store.send({ grantId: source.grantId, sourceId: source.sourceId, text,
+          actionId: preview.actionId, digest: preview.digest }, token, signal, options.zaloRequest);
+      } catch {
+        return { status: sending ? "unknown" : "unavailable" } as const;
+      } finally { busy = false; }
+    },
+  };
+}

@@ -1,0 +1,23 @@
+# One local-model reply to an owner-bound Zalo Bot chat
+
+This disabled-by-default desktop pilot sends one generated text reply for one selected, retained incoming message. It is not an automatic listener, does not create or connect a bot, and does not establish commercial readiness. The existing supervised webhook host and private-chat pairing must already be configured and receiving messages. A provider acknowledgement is not proof that a recipient saw the message.
+
+An operator must independently verify the bot account, the owner's sender and chat IDs, the bot's applicable quota and that the requested provider operation has zero cost. The following environment settings enable this pilot for the local desktop server only:
+
+```
+STARTUPBOT_ZALO_OFFICIAL_PILOT=1
+STARTUPBOT_ZALO_OFFICIAL_WEBHOOK_PILOT=1
+STARTUPBOT_ZALO_OFFICIAL_APPROVED_SEND_PILOT=1
+STARTUPBOT_ZALO_OWNER_LOCAL_REPLY=1
+STARTUPBOT_ZALO_OWNER_ZERO_COST_CONFIRMED=1
+STARTUPBOT_ZALO_OFFICIAL_ACCOUNT_ID=<verified-bot-id>
+STARTUPBOT_ZALO_OWNER_SENDER_ID=<verified-owner-sender-id>
+STARTUPBOT_ZALO_OWNER_CHAT_ID=<verified-owner-private-chat-id>
+STARTUPBOT_ZALO_OWNER_LOCAL_MODEL=<installed-ollama-model>
+```
+
+The account, sender and chat must match the active pairing. Set the zero-cost flag only after verifying the provider's current terms, plan and quota; it is an operator attestation, not proof of price. The installed Ollama executable must support disabling cloud features and model pruning. StartupBot launches a separate loopback Ollama process with those settings and stops it after the request. The selected incoming text is sent to that local process with no tools or other conversation history. The generated response is sent without a separate content review, so use this pilot only for a verified owner-only test chat. Configure the bot token in the desktop form for each use; it is not written to the inbox or sent to the model. Do not put a token in the environment, logs or chat.
+
+Open Settings → Import → Zalo Bot → the paired private chat, read the source, check the displayed account and recipient, and choose **Generate and send once**. Verify the response in the actual Zalo chat. Stop and reconcile with the recipient if the result is unknown. The existing send ledger prevents retry after an uncertain provider outcome. Revoking a grant cannot recall a request already dispatched to the provider.
+
+Run `pnpm exec vitest run server/zalo-owner-local-reply.test.ts server/routes/zalo-owner-local-reply.test.ts src/components/ZaloApprovedReply.dom.test.ts` for isolated test evidence. Tests use synthetic accounts, an isolated database and fake providers. The current pilot has no QR onboarding, persistent credential store, background polling, automatic model dispatch, Windows ACL qualification or real-account acceptance evidence.

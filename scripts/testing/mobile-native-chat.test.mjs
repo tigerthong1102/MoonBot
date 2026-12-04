@@ -1000,3 +1000,38 @@ it("shares the authenticated draft scope across gateway connections without expo
     peer.db.close();
   }
 });
+
+it("rejects a deleted draft scope on both the replacement and a sibling under its new bot without changing chat or billing", async () => {
+  const alice = await signIn("alice"), cookie = await fixture.login("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const base = "/api/bots/"+bot.id, original = bot.threadId;
+  const read = async thread => (await request(alice,"/api/threads/"+thread+"/messages?limit=1")).json();
+  const {account,historyGeneration,threadInstance} = await read(original);
+  const sibling = (await (await request(alice,base+"/tasks",{title:"Sibling"})).json()).bot.threadId;
+  const removed = await fetch(fixture.url+base+"/tasks/"+original,{
+    method:"DELETE",headers:{authorization:"Bearer "+alice},
+  });
+  expect(removed.status).toBe(200);
+  const {db} = fixture.ledger;
+  db.prepare("UPDATE mobile_native_task_groups SET bot=thread WHERE owner=? AND thread=?").run(account,sibling);
+  const replacement = await fixture.call("/send",cookie,{account,thread:original,id:randomUUID(),prompt:"replacement",save:true});
+  expect(await replacement.text()).toContain("complete");
+  const current = await read(original), other = await read(sibling);
+  expect(current.historyGeneration).toBe(historyGeneration);
+  expect(current.threadInstance).not.toBe(threadInstance);
+  expect(other.threadInstance).not.toBe(threadInstance);
+  const {bots} = await (await request(alice,"/api/bots")).json();
+  expect(bots.find(b=>b.id===sibling).tasks.map(t=>t.threadId)).toEqual(expect.arrayContaining([original,sibling]));
+  const snapshot = () => ["mobile_threads","mobile_turns","mobile_history_writers","mobile_native_choices",
+    "mobile_native_receipts","requests","grants","mobile_byok_usage"].map(table=>db.prepare("SELECT * FROM "+table+" ORDER BY rowid").all());
+  const before = snapshot();
+  for (const threadId of [original,sibling]) {
+    const response = await request(alice,"/api/bots/"+sibling+"/scoped-messages",
+      {account,historyGeneration,threadInstance,threadId,sendId:randomUUID(),text:"private draft"});
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({error:"thread_changed"});
+    expect(snapshot()).toEqual(before);
+    expect(fixture.generations).toHaveLength(1);
+  }
+});

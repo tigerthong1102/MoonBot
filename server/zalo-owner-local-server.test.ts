@@ -1,5 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -79,12 +80,14 @@ it.skipIf(process.platform === "win32")("keeps the private directory until relea
   mkdirSync(socketDir); writeFileSync(runner, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`); chmodSync(runner, 0o700);
   const child = spawn(process.execPath, ["--experimental-strip-types", join(process.cwd(), "server/zalo-owner-ollama-supervisor.ts")], {
     env: { ...process.env, ZALO_LOCAL_RUNNER: runner, ZALO_LOCAL_MODEL: "fixture", ZALO_LOCAL_SOCKET: join(socketDir, "model.sock"), ZALO_LOCAL_DIR: socketDir },
-    stdio: ["pipe", "ignore", "ignore"],
+    stdio: ["pipe", "ignore", "pipe"],
   });
   try {
     const deadline = Date.now() + 5000;
+    const exited = once(child.stderr, "data");
     while (!existsSync(marker) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
     expect(existsSync(marker)).toBe(true);
+    expect(String((await exited)[0])).toBe("runner-exited\n");
     await new Promise(resolve => setTimeout(resolve, 100));
     expect(existsSync(socketDir)).toBe(true);
     expect(child.exitCode).toBeNull();

@@ -505,7 +505,8 @@ public struct CompanionClient: Sendable {
         var request = URLRequest(url: url)
         request.httpShouldHandleCookies = false
         request.httpMethod = method
-        request.timeoutInterval = token?.hasPrefix("sb_mobile_") == true && path.hasSuffix("/messages") && method == "POST" ? 120 : requestTimeout
+        let chatSend = method == "POST" && (path.hasSuffix("/messages") || path.hasSuffix("/scoped-messages"))
+        request.timeoutInterval = token?.hasPrefix("sb_mobile_") == true && chatSend ? 120 : requestTimeout
         if let token {
             if token.hasPrefix("sb_mobile_"),
                connection.serverEnvironmentId != "startupbot-mobile:" + base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) {

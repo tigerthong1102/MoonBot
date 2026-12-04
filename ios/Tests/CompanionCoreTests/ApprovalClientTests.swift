@@ -68,6 +68,20 @@ final class ApprovalClientTests: XCTestCase {
         )
     }
 
+    func testScopedMobileSendKeepsTheChatDeadline() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.responseBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Fixture"}
+        """.utf8)
+        let scope = CompanionClient.DraftScope(account: "alice", historyGeneration: 1, threadInstance: UUID())
+        _ = try await mobile.send(text: "sample", to: .bot(id: "bot", threadId: "thread"),
+                                  sendId: UUID().uuidString, draftScope: scope)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.timeoutInterval, 120)
+    }
+
     func testDraftScopeRequiresFreshThreadIdentityAndUsesDedicatedRoute() async throws {
         ApprovalRequestStub.responseBody = Data(#"{"account":"alice","historyGeneration":3}"#.utf8)
         do {

@@ -84,13 +84,14 @@ struct ChatView: View {
         try? request.store?.clear(request.thread, scope: scope)
     }
 
-    private func persistDraft() {
+    private func persistDraft(_ text: String) {
         let request = draftRequest
         guard verifiedDraft == request, let store = request.store, let draftScope else { return }
-        guard draft != excludedDraft else { return }
+        guard excludedDraft?.utf8.elementsEqual(text.utf8) != true else { return }
         excludedDraft = nil
         do {
-            try store.save(draft, thread: request.thread, scope: draftScope)
+            try store.save(text, thread: request.thread, scope: draftScope)
+            excludedDraft = text
             draftUnavailable = false
         } catch { draftUnavailable = true }
     }
@@ -384,7 +385,7 @@ struct ChatView: View {
         chatContent
         .onChange(of: draftRequest.key) { _, key in temporaryText.retainSession(of: key) }
         .task(id: draftRequest) { [request = draftRequest] in await restoreDraft(request) }
-        .onChange(of: draft) { _, _ in persistDraft() }
+        .onChange(of: draft) { _, _ in persistDraft(draft) }
         .task(id: showingPlus) {
             guard showingPlus, session.isMobileAccount, let id = session.connection?.id else { return }
             let scope = try? await session.excerptRequest(connectionID: id) { try await $0.mobileHistoryScope() }
@@ -818,22 +819,30 @@ struct ChatView: View {
     }
 
     private var composerDraft: Binding<String> {
-        Binding(
-            get: { draft },
-            set: { proposed in
-                if acceptsNextHardwareLineBreak {
-                    acceptsNextHardwareLineBreak = false
-                    draft = proposed
-                } else if ComposerKeyboard.shouldSubmit(
-                    previousText: draft,
-                    proposedText: proposed
-                ) {
-                    submit()
-                } else {
-                    draft = proposed
-                }
+        let request = draftRequest
+        let scope = draftScope
+        return Self.composerBinding(text: $draft, lineBreak: $acceptsNextHardwareLineBreak,
+                                    isCurrent: {
+                                        request == draftRequest && scope == draftScope &&
+                                        (request.store == nil || verifiedDraft == request)
+                                    },
+                                    save: { persistDraft($0) }, submit: { submit() })
+    }
+
+    static func composerBinding(text: Binding<String>, lineBreak: Binding<Bool>,
+                                isCurrent: @escaping () -> Bool,
+                                save: @escaping (String) -> Void, submit: @escaping () -> Void) -> Binding<String> {
+        Binding(get: { text.wrappedValue }, set: { proposed in
+            guard isCurrent() else { return }
+            if lineBreak.wrappedValue {
+                lineBreak.wrappedValue = false
+            } else if ComposerKeyboard.shouldSubmit(previousText: text.wrappedValue, proposedText: proposed) {
+                submit()
+                return
             }
-        )
+            text.wrappedValue = proposed
+            save(proposed)
+        })
     }
 
     private var hasPendingApproval: Bool {

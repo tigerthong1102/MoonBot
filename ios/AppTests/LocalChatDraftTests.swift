@@ -1,8 +1,55 @@
 import XCTest
+import SwiftUI
 import CompanionCore
 @testable import StartupBot
 
 final class LocalChatDraftTests: XCTestCase {
+    @MainActor
+    func testComposerPersistsEachVerifiedEditBeforeReturning() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let id = UUID().uuidString
+        func open() -> LocalChatDrafts {
+            LocalChatDrafts(connection: id, origin: "https://qa.invalid", session: "one", root: root)
+        }
+        defer {
+            LocalChatDrafts.forget(id, root: root)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: JSONSerialization.data(
+            withJSONObject: ["account": "alice", "historyGeneration": 0, "threadInstance": UUID().uuidString]))
+        let store = open()
+        try store.setEnabled(true)
+        var text = "", lineBreak = false, current = true, submits = 0
+        let input = ChatView.composerBinding(
+            text: Binding(get: { text }, set: { text = $0 }),
+            lineBreak: Binding(get: { lineBreak }, set: { lineBreak = $0 }),
+            isCurrent: { current },
+            save: { value in
+                do { try store.save(value, thread: "qa", scope: scope) }
+                catch { XCTFail("Could not save the test draft: \(error)") }
+            },
+            submit: { submits += 1 })
+        input.wrappedValue = "ab"
+        input.wrappedValue = "abc"
+        XCTAssertEqual(try open().restore("qa", scope: scope), "abc")
+
+        current = false
+        input.wrappedValue = "late"
+        XCTAssertEqual(text, "abc")
+        XCTAssertEqual(try open().restore("qa", scope: scope), "abc")
+
+        current = true
+        input.wrappedValue = "abc\n"
+        XCTAssertEqual(submits, 1)
+        XCTAssertEqual(try open().restore("qa", scope: scope), "abc")
+        lineBreak = true
+        input.wrappedValue = "abc\n"
+        XCTAssertFalse(lineBreak)
+        XCTAssertEqual(try open().restore("qa", scope: scope), "abc\n")
+        input.wrappedValue = ""
+        XCTAssertNil(try open().restore("qa", scope: scope))
+    }
+
     func testForegroundSweepRemovesExpiredAndOrphanFilesWithoutOpeningThreads() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let id = UUID().uuidString

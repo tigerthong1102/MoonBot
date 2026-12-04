@@ -78,6 +78,30 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    func testTemporaryDraftDisappearsOnSameIDClientReplacementBeforeScopeLoads() throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let transport = URLSession(configuration: .ephemeral)
+        defer { transport.invalidateAndCancel() }
+        let client = CompanionClient(connection: connection, token: "fixture", session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "fixture")
+        let store = try XCTUnwrap(session.localDrafts)
+        let old = TemporaryChatText.Key(store: store, revision: session.clientRevision, thread: "same")
+        var buffer = TemporaryChatText()
+        buffer.edit("private", key: old, original: nil)
+        XCTAssertEqual(buffer.text(for: old), "private")
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: "fixture", session: transport),
+                                     restartRuntime: false)
+        let next = TemporaryChatText.Key(store: session.localDrafts, revision: session.clientRevision, thread: "same")
+        XCTAssertEqual(next.store, old.store)
+        XCTAssertNotEqual(next.revision, old.revision)
+        XCTAssertEqual(buffer.text(for: next), "")
+        buffer.retainSession(of: next)
+        XCTAssertEqual(buffer.text(for: old), "")
+    }
+
+    @MainActor
     func testCatalogDiscardsResponseAfterSameIDClientRotation() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]

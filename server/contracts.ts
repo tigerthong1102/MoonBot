@@ -282,6 +282,8 @@ export interface ProviderAdapter {
     effortLevels?: readonly EffortLevel[];
     /** The driver validates and applies model-specific variant IDs per session. */
     modelVariants?: boolean;
+    /** Refuses a strict turn before prompting if the selected model or variant cannot be confirmed. */
+    strictModelVariants?: boolean;
     /** The driver keeps a live session and can take a user message mid-turn (steer). */
     queueing?: boolean;
     /** steer() delivers `images` as structured input; requires queueing and nativeImageInput. */

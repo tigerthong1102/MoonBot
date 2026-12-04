@@ -595,7 +595,7 @@ export class ProviderRegistry {
             images: inst.adapter.capabilities.images === true,
             effortLevels: inst.adapter.capabilities.effortLevels,
             modelVariants: inst.adapter.capabilities.modelVariants === true,
-            strictModelVariants: inst.adapter.capabilities.modelVariants === true && this.freshReads.has(inst),
+            strictModelVariants: inst.adapter.capabilities.strictModelVariants === true && this.freshReads.has(inst),
             queueing: inst.adapter.capabilities.queueing === true,
             localComputerMcp: inst.adapter.capabilities.localComputerMcp === true,
             approvalReview: inst.reviewPermission !== undefined,

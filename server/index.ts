@@ -2656,7 +2656,7 @@ function checkedModelSelection(
     if (requireAvailableModel === "variant") {
       const options = target.models.options.filter(option => option.id === selection.model);
       const option = options[0];
-      if (!target.enabled || target.modelsUnconfirmed || value.instanceId !== selection.instanceId || value.model !== selection.model ||
+      if (!target.adapter.capabilities.strictModelVariants || !target.enabled || target.modelsUnconfirmed || value.instanceId !== selection.instanceId || value.model !== selection.model ||
           !selection.variant || options.length !== 1 || option.orgBlocked || option.needsCliUpdate ||
           !option.variants?.some(variant => variant.id === selection.variant)) {
         return { ok: false, status: 400, error: "Choose a variant advertised for this model by the selected engine" };

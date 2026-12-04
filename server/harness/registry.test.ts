@@ -366,7 +366,7 @@ describe("ProviderRegistry", () => {
     registry.get("a")!.adapter.capabilities.modelVariants = true;
     const [described] = await registry.describe();
     expect(described.capabilities.modelVariants).toBe(true);
-    expect(described.capabilities.strictModelVariants).toBe(true);
+    expect(described.capabilities.strictModelVariants).toBe(false);
     expect(described.capabilities.effortLevels).toBeUndefined();
   });
 

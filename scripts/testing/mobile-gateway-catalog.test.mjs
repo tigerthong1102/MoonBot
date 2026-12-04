@@ -12,7 +12,7 @@ const selected = {account,execution:"gateway",driverKind:"alpha",instanceId:"a",
 function fixture() {
   const dispatch = vi.fn(() => { throw new Error("unexpected dispatch"); });
   const driver = (driverKind,contract,action) => ({
-    driverKind,contracts:[{...contract,actions:{ready:action,paused:null}}],
+    driverKind,contracts:[{...contract,actions:{[contract.payer === "personal" ? "connected" : "configured"]:action,paused:null}}],
     describe:vi.fn(instance=>({
       displayName:driverKind,
       routes:[{...contract,routeId:"same",state:instance.state,capabilities:["textChat"],
@@ -23,7 +23,7 @@ function fixture() {
   });
   const drivers = [driver("alpha",wallet,"reviewWallet"),driver("beta",personal,"reviewConnection")];
   const instances = [["a","alpha",64],["b","alpha",32],["c","beta",16]].map(([instanceId,driverKind,limit])=>
-    ({account,execution:"gateway",instanceId,driverKind,limit,state:"ready",privateNote:"internal"}));
+    ({account,execution:"gateway",instanceId,driverKind,limit,state:driverKind === "alpha" ? "configured" : "connected",privateNote:"internal"}));
   return {drivers,instances,dispatch};
 }
 
@@ -72,7 +72,7 @@ it("rejects a foreign instance before describing it and rejects ambiguous or unr
   expect(()=>gatewayCatalog("bob",[a],drivers)).toThrow("invalid_provider_registry");
   expect(driver.describe).not.toHaveBeenCalled();
   for (const entries of [[],[driver,driver],[{...driver,contracts:[...driver.contracts,...driver.contracts]}],
-    [{...driver,describe:null}],[{...driver,contracts:[{...wallet,actions:{ready:"reviewConnection"}}]}]]) {
+    [{...driver,describe:null}],[{...driver,contracts:[{...wallet,actions:{configured:"reviewConnection"}}]}]]) {
     expect(()=>gatewayCatalog(account,[a],entries)).toThrow("invalid_provider_registry");
   }
   expect(()=>providerRegistry(account,a,false)).toThrow("invalid_provider_registry");
@@ -88,4 +88,46 @@ it("uses the real OpenRouter adapter independently per account instance without 
   expect(catalog.review(choice).model).toEqual(model);
   expect(()=>catalog.review({...choice,instanceId:"two"})).toThrow("provider_selection_conflict");
   expect(()=>providerRegistry(account,{...engine,account:"bob"},false)).toThrow("invalid_provider_registry");
+});
+
+it("rejects contradictory state and action pairs even when supplied by a registered driver",()=>{
+  const {drivers,instances} = fixture();
+  for (const [index,state,action] of [
+    [0,"unconfigured","reviewWallet"],[0,"configured",null],[0,"paused","reviewWallet"],
+    [0,"connected","reviewWallet"],[0,"constructor",null],
+    [1,"connectionRequired","reviewConnection"],[1,"connected","connect"],[1,"connected",null],
+    [1,"unconfigured",null],[1,"paused","connect"],
+  ]) {
+    const driver = drivers[index];
+    const instance = {...instances[index ? 2 : 0],state};
+    const contracts = [{...driver.contracts[0],actions:{[state]:action}}];
+    expect(()=>gatewayCatalog(account,[instance],[{...driver,contracts}])).toThrow("invalid_provider_registry");
+  }
+});
+
+it("matches native label and collection bounds while preserving opaque model bytes",()=>{
+  const {drivers,instances} = fixture();
+  const a = instances[0], driver = drivers[0];
+  const route = driver.describe(a).routes[0];
+  const catalog = (ids,defaultModel=ids[0],count=1) => gatewayCatalog(account,[a],[{...driver,describe:()=>({
+    displayName:"Fixture",routes:Array.from({length:count},(_,i)=>({...route,routeId:i ? String(i) : "same",
+      defaultModel,models:ids.map(modelId=>({...model,model:modelId}))})),
+  })}]);
+  const opaque = "e\u0301";
+  expect(catalog([opaque]).review({...selected,model:opaque}).model.model).toBe(opaque);
+  expect(()=>catalog([opaque]).review({...selected,model:"é"})).toThrow("provider_selection_conflict");
+  expect(()=>catalog([opaque],"é")).toThrow("invalid_provider_registry");
+  expect(()=>catalog([opaque,"é"])).toThrow("invalid_provider_registry");
+  for (const id of [" leading","trailing\u00a0","a\u0085b","a\u200db","a\u2028b","a\u2029b","a\ufffdb","\ud800","😀".repeat(129)]) {
+    expect(()=>catalog([id])).toThrow("invalid_provider_registry");
+  }
+  const ids = ["😀".repeat(128),...Array.from({length:127},(_,i)=>String(i))];
+  expect(catalog(ids).describe().engines[0].routes[0].models).toHaveLength(128);
+  expect(()=>catalog([...ids,"extra"])).toThrow("invalid_provider_registry");
+  expect(catalog(["one"],"one",64).describe().engines[0].routes).toHaveLength(64);
+  expect(()=>catalog(["one"],"one",65)).toThrow("invalid_provider_registry");
+  const many = Array.from({length:64},(_,i)=>({...a,instanceId:String(i)}));
+  expect(gatewayCatalog(account,many,drivers).describe().engines).toHaveLength(64);
+  expect(()=>gatewayCatalog(account,[...many,a],drivers)).toThrow("invalid_provider_registry");
+  expect(()=>gatewayCatalog(account,[{...a,instanceId:opaque},{...a,instanceId:"é"}],drivers)).toThrow("invalid_provider_registry");
 });

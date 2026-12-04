@@ -75,6 +75,11 @@ Trong từng tuyến, hiển thị riêng `provider`, `payer`, `auth`, `credenti
 `capabilities`, `defaultModel` và `models` cùng giới hạn. Hai engine có thể
 trùng tên model. Không ghép model của tuyến này với nguồn tiền của tuyến khác.
 
+Danh mục v2 có tối đa 64 instance, 64 tuyến mỗi instance và 128 model mỗi
+tuyến. Nhãn dài tối đa 256 đơn vị UTF-16. Máy chủ từ chối mã trùng nhau
+sau chuẩn hóa NFC để tránh nhập nhằng trên iOS, nhưng giữ nguyên mã gốc
+khi trả về và khi đối chiếu lựa chọn.
+
 Hiện gateway chỉ đăng ký chat văn bản qua OpenRouter. Native chỉ có ví tài khoản.
 Web có thêm OAuth cá nhân khi được bật. `reviewWallet` nhắc kiểm tra nguồn tiền,
 `connect` nhắc kết nối và `reviewConnection` nhắc kiểm tra kết nối hiện tại.

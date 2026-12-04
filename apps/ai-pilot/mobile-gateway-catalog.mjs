@@ -4,9 +4,25 @@ export const invalidRegistry = () => { throw new Fault(503,"invalid_provider_reg
 const refuse = () => { throw new Fault(409,"provider_selection_conflict"); };
 
 function label(value) {
-  if (typeof value !== "string" || !value.trim() || value.length > 256 ||
-      Array.from(value).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) invalidRegistry();
+  if (typeof value !== "string" || !value || value.length > 256 || value !== value.trim() ||
+      /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\uFFFD]/u.test(value)) invalidRegistry();
   return value;
+}
+
+function distinct(labels) {
+  if (new Set(labels.map(value => label(value).normalize("NFC"))).size !== labels.length) invalidRegistry();
+}
+
+const walletActions = {configured:"reviewWallet",unconfigured:null,paused:null};
+const personalActions = {connected:"reviewConnection",connectionRequired:"connect",paused:null};
+
+function expectedAction({payer,credentialScope,auth},state) {
+  let actions;
+  if (payer === "accountWallet" && credentialScope === "account" && auth === "accountSession") actions = walletActions;
+  else if (payer === "personal" && credentialScope === "session" && auth !== "accountSession") actions = personalActions;
+  else invalidRegistry();
+  if (!Object.hasOwn(actions,state)) invalidRegistry();
+  return actions[state];
 }
 
 export function contractFor(contracts,route) {
@@ -14,30 +30,26 @@ export function contractFor(contracts,route) {
   const matches = contracts.filter(c => c.provider === route.provider && c.payer === route.payer &&
     c.credentialScope === route.credentialScope);
   if (matches.length !== 1 || typeof route.state !== "string" || !Object.hasOwn(matches[0].actions,route.state)) invalidRegistry();
-  return matches[0];
+  const action = expectedAction(matches[0],route.state);
+  if (matches[0].actions[route.state] !== action) invalidRegistry();
+  return {auth:matches[0].auth,action};
 }
 
 function publicRoute(contracts,route) {
   const contract = contractFor(contracts,route);
   const {provider,payer,credentialScope,auth,state,defaultModel} = route;
   if (!Array.isArray(route.capabilities) || route.capabilities.length !== 1 || route.capabilities[0] !== "textChat") invalidRegistry();
-  if (auth !== contract.auth || !Array.isArray(route.models) || !route.models.length) invalidRegistry();
-  const seen = new Set();
+  if (auth !== contract.auth || !Array.isArray(route.models) || !route.models.length || route.models.length > 128) invalidRegistry();
   const models = Array.from(route.models,entry => {
     if (!entry) invalidRegistry();
     const {model,maxOutput,maxPromptUsdPerMillion,maxOutputUsdPerMillion} = entry;
-    if (seen.has(model) || !Number.isSafeInteger(maxOutput) || maxOutput < 1 ||
+    if (!Number.isSafeInteger(maxOutput) || maxOutput < 1 ||
         ![maxPromptUsdPerMillion,maxOutputUsdPerMillion].every(n => Number.isFinite(n) && n > 0)) invalidRegistry();
-    seen.add(label(model));
     return {model,maxOutput,maxPromptUsdPerMillion,maxOutputUsdPerMillion};
   });
-  if (!seen.has(defaultModel)) invalidRegistry();
-  const action = contract.actions[state];
-  if (![null,"connect","reviewWallet","reviewConnection"].includes(action)) invalidRegistry();
-  const wallet = payer === "accountWallet" && credentialScope === "account" && auth === "accountSession" &&
-    (action === null || action === "reviewWallet");
-  const personal = payer === "personal" && credentialScope === "session" && auth !== "accountSession" && action !== "reviewWallet";
-  if ((!wallet && !personal) || (state === "paused" && action !== null)) invalidRegistry();
+  distinct(models.map(entry => entry.model));
+  if (!models.some(entry => entry.model === defaultModel)) invalidRegistry();
+  const action = contract.action;
   return {routeId:label(route.routeId),provider:label(provider),payer,credentialScope,auth:label(auth),
     state:label(state),action,selection:action === "reviewWallet" || action === "reviewConnection" ? "reviewRequired" : "unavailable",
     capabilities:["textChat"],defaultModel,models};
@@ -46,23 +58,24 @@ function publicRoute(contracts,route) {
 const choiceFields = ["account","execution","driverKind","instanceId","routeId","provider","payer","credentialScope","auth","capability","model"];
 
 export function gatewayCatalog(account,instances,drivers) {
-  if (typeof account !== "string" || !account.trim() || !Array.isArray(instances) || !Array.isArray(drivers)) invalidRegistry();
+  if (typeof account !== "string" || !account.trim() || !Array.isArray(instances) || instances.length > 64 || !Array.isArray(drivers)) invalidRegistry();
   const adapters = new Map();
   for (const driver of drivers) {
     const kind = label(driver?.driverKind);
     if (adapters.has(kind) || typeof driver.describe !== "function" || !Array.isArray(driver.contracts)) invalidRegistry();
     adapters.set(kind,driver);
   }
+  distinct(Array.from(instances,instance => instance?.instanceId));
   const byId = new Map();
   for (const instance of instances) {
     if (!instance) invalidRegistry();
     const {instanceId,driverKind,execution} = instance;
     const driver = adapters.get(driverKind);
-    if (instance.account !== account || !driver || execution !== "gateway" || byId.has(label(instanceId))) invalidRegistry();
+    if (instance.account !== account || !driver || execution !== "gateway") invalidRegistry();
     const description = driver.describe(instance);
-    if (!Array.isArray(description?.routes) || !description.routes.length) invalidRegistry();
+    if (!Array.isArray(description?.routes) || !description.routes.length || description.routes.length > 64) invalidRegistry();
     const routes = Array.from(description.routes,route => publicRoute(driver.contracts,route));
-    if (new Set(routes.map(r => r.routeId)).size !== routes.length) invalidRegistry();
+    distinct(routes.map(r => r.routeId));
     byId.set(instanceId,{instanceId,driverKind,displayName:label(description.displayName),execution,routes});
   }
   return {

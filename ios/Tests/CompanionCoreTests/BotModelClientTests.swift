@@ -123,6 +123,46 @@ final class BotModelClientTests: XCTestCase {
         XCTAssertEqual(body["modelSelection"] as? [String: String], ["instanceId":"codex","model":"gpt-5"])
     }
 
+    func testCheckedReplyPreservesNewerStreamState() throws {
+        let json = #"""
+        {"id":"bot","threadId":"other","name":"Scout","title":"Fixture","description":"Fixture",
+         "notifications":true,"color":"blue","unread":false,"createdAt":1,
+         "modelSelection":{"instanceId":"a","model":"m"},
+         "tasks":[{"threadId":"target","title":"A","createdAt":1,"followsBotModel":false,
+                   "strictModelVariant":true,"modelSelection":{"instanceId":"a","model":"m","variant":"max"}}]}
+        """#
+        let reply = try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+        var previous = reply
+        previous.tasks?[0].modelSelection?.variant = "low"
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [previous], groups: []))
+        let snapshot = try XCTUnwrap(state.botSnapshotIDs["bot"])
+        var unchanged = state
+        XCTAssertEqual(unchanged.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"), reply)
+
+        var streamed = reply
+        streamed.messages = []
+        streamed.title = "Newer title"
+        state.apply(.bot(streamed))
+        XCTAssertEqual(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"), streamed)
+        XCTAssertEqual(state.bot("bot"), streamed)
+
+        streamed.tasks?[0].strictModelVariant = nil
+        state.apply(.bot(streamed))
+        XCTAssertNil(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"))
+        XCTAssertEqual(state.bot("bot"), streamed)
+
+        streamed = previous
+        streamed.messages = []
+        streamed.title = "A separate change while saving"
+        state.apply(.bot(streamed))
+        XCTAssertNil(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"))
+        XCTAssertEqual(state.bot("bot"), streamed)
+        state.hydrate(Fleet(bots: [previous], groups: []))
+        XCTAssertNil(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"))
+        XCTAssertEqual(state.bot("bot"), previous)
+    }
+
     func testVariantRequiresStrictThreadCheckAndMatchingReply() async throws {
         let selection = ModelSelection(instanceId: "a", model: "m", variant: "max")
         let reply = #"""

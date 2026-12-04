@@ -1817,10 +1817,18 @@ final class Session: ObservableObject {
 
     func updateModel(_ selection: ModelSelection, for bot: Bot, revision: UUID, confirmThread: Bool) async -> Bot? {
         let requestGeneration = runtimeGeneration
-        guard !Task.isCancelled, revision == clientRevision, state.bot(bot.id)?.stillShowsSelection(from: bot) == true, let client else { return nil }
+        guard !Task.isCancelled, revision == clientRevision, let previous = state.bot(bot.id),
+              previous.stillShowsSelection(from: bot), let client else { return nil }
+        let snapshotID = state.botSnapshotIDs[bot.id]
+        let checked = confirmThread || selection.variant != nil || bot.currentTaskModelSelection.variant != nil
         do {
-            let updated = try currentResult(try await client.updateModel(botId: bot.id, selection: selection, threadId: bot.threadId, confirmThread: confirmThread || bot.currentTaskModelSelection.variant != nil), using: client, generation: requestGeneration)
-            guard !Task.isCancelled, revision == clientRevision, state.bot(bot.id)?.stillShowsSelection(from: bot) == true else { return nil }
+            let reply = try await client.updateModel(botId: bot.id, selection: selection, threadId: bot.threadId, confirmThread: checked)
+            let updated = try currentResult(reply, using: client, generation: requestGeneration)
+            guard !Task.isCancelled, revision == clientRevision else { return nil }
+            if checked {
+                return state.acceptCheckedModelReply(updated, previous: previous, snapshotID: snapshotID, threadId: bot.threadId)
+            }
+            guard state.bot(bot.id)?.stillShowsSelection(from: bot) == true else { return nil }
             state.apply(.bot(updated))
             return updated
         } catch {

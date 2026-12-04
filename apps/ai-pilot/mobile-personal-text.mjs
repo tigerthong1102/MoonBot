@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { digest, Fault } from "./ledger.mjs";
 import { usageSession } from "./mobile-byok-reconcile.mjs";
-import { dispatchOpenAI, quoteOpenAI } from "./mobile-openai-admission.mjs";
+import { checkOpenAIExposure, dispatchOpenAI, quoteOpenAI } from "./mobile-openai-admission.mjs";
 
 export async function personalText({ledger,profile,session,scope,body,send,http,native,check,verifyIssuer}) {
   const {db}=ledger, owner=session.owner, thread=scope.threadId;
@@ -20,7 +20,7 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
       !Number.isSafeInteger(contextTokens) || contextTokens<1 || Number(policy.maxInput)!==contextTokens)
     throw new Fault(409,"provider_conflict");
   const messages=[{role:"user",content:prompt}];
-  const {price,fingerprint}=quoteOpenAI(policy,current,messages);
+  const {price,fingerprint,tariff}=quoteOpenAI(policy,current,messages,project);
   const expected=digest(JSON.stringify([scope,project,fingerprint,"current-prompt-only"]));
   function eligible() {
     check();
@@ -34,8 +34,8 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
     if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get(owner,id)) throw new Fault(409,"request_exists");
   }
   if (!send) {
-    ledger.tx(eligible);
-    return {provider,payer,model,project,terms:policy,reservedMicros:price.ceilingMicros,confirmation:expected,
+    ledger.tx(()=>{ eligible(); checkOpenAIExposure(ledger,current,fingerprint,price.ceilingMicros); });
+    return {provider,payer,model,project,tariff,terms:policy,reservedMicros:price.ceilingMicros,confirmation:expected,
       context:"current-prompt-only",billing:"requires-reconciliation"};
   }
   if (confirmation!==expected) throw new Fault(409,"confirmation_changed");
@@ -45,7 +45,7 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
     answer=CASE WHEN state='stopping' THEN '' ELSE ? END WHERE owner=? AND id=? AND state IN ('running','stopping')
     AND EXISTS(SELECT 1 FROM mobile_native_turn_instances WHERE owner=? AND id=? AND instance=?) RETURNING state`);
   try {
-    const result=await dispatchOpenAI({ledger,policy,current,messages,fingerprint,key,project,signal:controller.signal,
+    const result=await dispatchOpenAI({ledger,policy,current,messages,fingerprint,key,project,http,signal:controller.signal,
       admit() {
         eligible();
         db.prepare("INSERT OR IGNORE INTO mobile_byok_threads(owner,thread,keyHash,provider) VALUES (?,?,?,?)").run(owner,thread,current.keyHash,provider);
@@ -54,9 +54,10 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
         db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(Date.now(),owner,thread);
         return true;
       },
-      http(url,init) {
+      beforeDispatch() {
         active=native.startTurn(owner,thread,id,controller,instance,scope.historyGeneration);
-        return http(url,init);
+        check();
+        return true;
       },
       onDelta({text}) {
         check();
@@ -72,12 +73,10 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
     });
     return {ok:true,threadId:thread,id,provider,payer,model,billing:"unverified"};
   } catch(error) {
-    if (active) finish.get("interrupted","",owner,id,owner,id,instance);
+    finish.get("interrupted","",owner,id,owner,id,instance);
     throw error;
   } finally {
-    if (active) {
-      db.prepare("DELETE FROM mobile_native_turn_instances WHERE owner=? AND id=? AND instance=?").run(owner,id,instance);
-      active.end();
-    }
+    db.prepare("DELETE FROM mobile_native_turn_instances WHERE owner=? AND id=? AND instance=?").run(owner,id,instance);
+    active?.end();
   }
 }

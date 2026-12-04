@@ -7,10 +7,11 @@ import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
+const specOverride=vi.hoisted(()=>({}));
 vi.mock("../../apps/ai-pilot/mobile-openai-specs.mjs",()=>({
-  reviewedOpenAISpec:()=>({model:"fixture",revision:"one",tier:"default",currency:"USD",
+  reviewedOpenAISpec:()=>({project:"proj_fixture",tariff:"fixture-standard",model:"fixture",revision:"one",tier:"default",currency:"USD",
     validFrom:0,expiresAt:4102444800000,contextTokens:100000,maxOutput:32,
-    usdPerMillion:{input:"1",cached:"0.5",output:"2"}}),
+    usdPerMillion:{input:"1",cached:"0.5",output:"2"},...specOverride}),
 }));
 
 let fixture;
@@ -1190,7 +1191,8 @@ async function personalFixture() {
     maxInput:"100000",maxOutput:"32",usdPerMillion:{input:"1",cached:"0.5",output:"2"}}};
   expect((await post("quote",input)).status).toBe(400);
   const quote=await (await post("quote",{...input,key:undefined})).json();
-  expect(quote).toMatchObject({reservedMicros:100064,context:"current-prompt-only"});
+  expect(quote).toMatchObject({reservedMicros:100064,context:"current-prompt-only",
+    tariff:{id:"fixture-standard",validFrom:0,expiresAt:4102444800000}});
   expect(JSON.stringify(quote)).not.toContain(input.key);
   const send={...input,confirmation:quote.confirmation};
   return {post,send,input,token,bot};
@@ -1288,6 +1290,9 @@ it("binds personal consent to the approved project and keeps ambiguous exposure 
 
 it.each(["over","eof","contradiction","duplicate"])("persists OpenAI usage before DONE and fences suspect exposure after reopen (%s)",async kind=>{
   const {post,send,input}=await personalFixture();
+  const next={...input,id:randomUUID()};
+  const quote=await (await post("quote",{...next,key:undefined})).json();
+  expect(quote.confirmation).toBeTruthy();
   const frame=fields=>"data: "+JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"observed",...fields})+"\n\n";
   const usage=(n,total=n+1)=>frame({choices:[],usage:{prompt_tokens:n,completion_tokens:1,total_tokens:total}});
   const first=kind==="over" ? 200000 : 2;
@@ -1310,8 +1315,7 @@ it.each(["over","eof","contradiction","duplicate"])("persists OpenAI usage befor
   }
   expect(evidence.blocked).toBe(true);
   db.prepare("UPDATE mobile_byok_usage SET created=0").run();
-  const next={...input,id:randomUUID()};
-  const quote=await (await post("quote",{...next,key:undefined})).json();
+  expect((await post("quote",{...next,key:undefined})).status).toBe(409);
   expect((await post("messages",{...next,confirmation:quote.confirmation})).status).toBe(409);
   expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
   expect(db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(1);
@@ -1319,6 +1323,9 @@ it.each(["over","eof","contradiction","duplicate"])("persists OpenAI usage befor
 
 it.each(["model","tier","generation"])("blocks after contradictory %s on an OpenAI delta without usage",async kind=>{
   const {post,send,input}=await personalFixture();
+  const next={...input,id:randomUUID()};
+  const quote=await (await post("quote",{...next,key:undefined})).json();
+  expect(quote.confirmation).toBeTruthy();
   const frame=fields=>"data: "+JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"first",usage:null,
     choices:[{index:0,delta:{content:"private reply"},finish_reason:null}],...fields})+"\n\n";
   const mismatch={model:{model:"unexpected"},tier:{service_tier:"priority"},generation:{id:"second"}}[kind];
@@ -1334,8 +1341,7 @@ it.each(["model","tier","generation"])("blocks after contradictory %s on an Open
     invalid:true,generation:mismatch.id ?? "first",model:mismatch.model ?? input.model,tier:mismatch.service_tier ?? null
   }]});
   expect(db.prepare("SELECT answer,state FROM mobile_turns").get()).toEqual({answer:"",state:"interrupted"});
-  const next={...input,id:randomUUID()};
-  const quote=await (await post("quote",{...next,key:undefined})).json();
+  expect((await post("quote",{...next,key:undefined})).status).toBe(409);
   expect((await post("messages",{...next,confirmation:quote.confirmation})).status).toBe(409);
   expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
 });
@@ -1392,6 +1398,53 @@ it("reserves the full reviewed window before concurrent dispatch and carries it 
   expect(statuses.filter(status=>status===503)).toHaveLength(2);
   fixture.ledger.db.prepare("UPDATE mobile_byok_usage SET created=0").run();
   await fixture.reopen();
+  expect((await post("quote",{...sends[12],key:undefined,confirmation:undefined})).status).toBe(429);
   expect((await post("messages",sends[12])).status).toBe(429);
   expect(fixture.behavior.openAI).toHaveBeenCalledTimes(2);
+});
+
+it("expires the reviewed project after COMMIT, never invokes HTTP and preserves the non-dispatch receipt across reopen",async()=>{
+  const {post,send}=await personalFixture();
+  const {ledger}=fixture;
+  const tx=ledger.tx.bind(ledger);
+  const spy=vi.spyOn(ledger,"tx").mockImplementation(work=>{
+    const result=tx(work);
+    if(ledger.db.prepare("SELECT 1 FROM mobile_byok_usage WHERE id=?").get(send.id)) specOverride.expiresAt=1;
+    return result;
+  });
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  try {
+    const result=await post("messages",send);
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({error:"openai_not_dispatched"});
+  } finally {
+    spy.mockRestore();
+    delete specOverride.expiresAt;
+  }
+  await fixture.reopen();
+  const db=fixture.ledger.db;
+  expect(db.prepare("SELECT state,answer FROM mobile_turns").get()).toEqual({state:"interrupted",answer:""});
+  expect(db.prepare("SELECT count(*) n FROM mobile_native_turn_instances").get().n).toBe(0);
+  expect(db.prepare("SELECT cost,evidenceSource FROM mobile_byok_usage").get()).toEqual({cost:0,evidenceSource:"local-not-dispatched"});
+  expect((await post("messages",send)).status).toBe(409);
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+});
+
+it("invalidates confirmation on tariff change and refuses a new quote over legacy exposure",async()=>{
+  const {post,input,send}=await personalFixture();
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  try {
+    specOverride.tariff="new-project-rate";
+    const quote=await (await post("quote",{...input,key:undefined})).json();
+    expect(quote.tariff.id).toBe("new-project-rate");
+    expect(quote.confirmation).not.toBe(send.confirmation);
+    expect((await post("messages",send)).status).toBe(409);
+    expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  } finally {
+    delete specOverride.tariff;
+  }
+  expect((await post("messages",send)).status).toBe(503);
+  fixture.ledger.db.prepare("UPDATE mobile_byok_usage SET streamEvidence=?,created=0").run(JSON.stringify({schema:"openai-unverified-v2"}));
+  expect((await post("quote",{...input,key:undefined,id:randomUUID()})).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
 });

@@ -152,7 +152,7 @@ The independently reviewed model list is empty. Production refuses every
 quote and admission, even with a policy file. The isolated tests replace the
 list with a synthetic record. Leave `STARTUPBOT_MOBILE_OPENAI_POLICY_FILE` unset.
 Adding a real record requires a separately reviewed code change with evidence
-for the exact dated snapshot, project pricing, tier, full context window,
+for the exact dated snapshot, project ID, tariff ID and pricing, tier, full context window,
 output bound and validity interval. Use a new revision for changed terms.
 Do not register models with variable charges outside the supported contract.
 This backend slice has isolated HTTP coverage only. It adds no mobile UI,
@@ -168,7 +168,11 @@ The optional private JSON file contains `owner`, `project` (OpenAI project ID),
 Verify ownership and project independently. Both contextTokens and maxInput
 must equal the reviewed full context window. Prices must match exactly and
 the requested output cap cannot exceed the reviewed bound. The gateway checks
-these constraints when quoting and again inside the admission transaction.
+these constraints when quoting, inside admission and immediately before HTTP.
+The project and reviewed tariff (including validFrom and expiresAt in Unix
+milliseconds) are bound to confirmation and recorded with the specification
+digest. Show the tariff and expiry before consent. A quote checks exposure but
+does not reserve capacity. Admission repeats that check atomically.
 It reserves the full context at the uncached input rate plus the enforced
 output cap at the output rate, rounding the sum up to whole micro-USD.
 Unresolved rows from before independent bounds block new admissions until
@@ -196,7 +200,11 @@ conflicts without dispatch. Never silently retry under a new ID.
 
 The account/provider limit is ten admissions per minute and 250000 micro-USD
 exposure including unresolved prior UTC days. This internal limit cannot cap
-external project spending. Even completed streams leave cost unknown. Timeout,
+external project spending. A committed request that fails before the HTTP function is invoked can record
+zero local cost with evidenceSource local-not-dispatched. The ID remains used.
+This is a local non-dispatch receipt, never a provider invoice. A crash before
+that receipt commits or any error after invoking HTTP leaves the hold unresolved.
+Even completed streams leave cost unknown. Timeout,
 stop, logout, erasure and HTTP errors do not prove absence of charges. Usage
 counts are evidence only. A parsed usage frame is recorded before DONE. An
 interruption before receipt can still leave no counts. Contradictory or

@@ -55,3 +55,19 @@ it("keeps uncertain exposure across UTC and refuses another admission beyond quo
   expect(rows()).toMatchObject([{cost:null}]);
   expect(http).toHaveBeenCalledTimes(1);
 });
+
+it("fences legacy mixed-case UUIDs in both payer directions without folding opaque IDs",t=>{
+  const ledger=new Ledger(":memory:");
+  t.onTestFinished(()=>ledger.db.close());
+  mobileOpenRouter(ledger,{},()=>{throw Error("unexpected network")});
+  ledger.issue("alice");
+  const mixed="a1234567-ABcd-4123-8123-123456789abc";
+  const insert=ledger.db.prepare("INSERT INTO requests(owner,id,fingerprint,state,created) VALUES ('alice',?,'fixture','held',0)");
+  insert.run(mixed);
+  expect(()=>ledger.assertRequestPayer("alice",mixed.toLowerCase(),"openai-direct")).toThrow("request_conflict");
+  expect(()=>ledger.assertRequestPayer("alice",mixed.toUpperCase(),"managed")).toThrow("request_conflict");
+  expect(()=>ledger.assertRequestPayer("bob",mixed.toLowerCase(),"openai-direct")).not.toThrow();
+  insert.run("Opaque-Id");
+  expect(()=>ledger.assertRequestPayer("alice","opaque-id","openai-direct")).not.toThrow();
+  expect(()=>ledger.assertRequestPayer("alice","Opaque-Id","openai-direct")).toThrow("request_conflict");
+});

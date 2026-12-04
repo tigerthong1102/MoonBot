@@ -1176,7 +1176,7 @@ async function personalFixture() {
   const {bots:[bot]}=await (await request(token,"/api/bots")).json();
   const threadId=bot.threadId;
   const {account,historyGeneration,threadInstance}=await (await request(token,"/api/threads/"+threadId+"/messages")).json();
-  const input={account,historyGeneration,threadInstance,threadId,id:randomUUID(),provider:"openai-direct",payer:"personal",
+  const input={account,historyGeneration,threadInstance,threadId,id:"a1234567-abcd-4123-8123-123456789abc",provider:"openai-direct",payer:"personal",
     model:"fixture",key:"synthetic-test-only",prompt:"test message"};
   const post=(action,fields)=>request(token,"/api/bots/"+bot.id+"/personal-"+action,fields);
   expect((await post("quote",input)).status).toBe(404);
@@ -1208,6 +1208,10 @@ it("quotes and dispatches personal OpenAI once without a wallet, key persistence
   expect(await (await post("messages",send)).json()).toMatchObject({ok:true,billing:"unverified",threadId});
   expect((await post("messages",send)).status).toBe(409);
   expect((await request(token,"/api/bots/"+bot.id+"/messages",{threadId,sendId:input.id,text:input.prompt})).status).toBe(409);
+  fixture.grant("alice");
+  const base="/api/bots/"+bot.id;
+  const sibling=(await (await request(token,base+"/tasks",{title:"Other"})).json()).bot.threadId;
+  expect((await request(token,base+"/messages",{threadId:sibling,sendId:input.id.toUpperCase(),text:input.prompt})).status).toBe(409);
   const roster=await (await request(token,"/api/bots")).json();
   const task=roster.bots[0].tasks.find(t=>t.threadId===threadId);
   expect(task).toMatchObject({provider:input.provider,payer:"personal",modelReadOnly:true,

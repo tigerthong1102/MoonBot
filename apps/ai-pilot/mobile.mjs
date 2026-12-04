@@ -52,6 +52,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     CREATE TABLE IF NOT EXISTS mobile_turns(owner TEXT NOT NULL,thread TEXT NOT NULL,id TEXT NOT NULL,prompt TEXT NOT NULL,
       answer TEXT NOT NULL DEFAULT '',state TEXT NOT NULL,created INTEGER NOT NULL,
       PRIMARY KEY(owner,id), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
+    CREATE INDEX IF NOT EXISTS mobile_turn_uuid_alias ON mobile_turns(owner,id COLLATE NOCASE);
     CREATE INDEX IF NOT EXISTS mobile_turn_order ON mobile_turns(owner,thread,created);
     CREATE INDEX IF NOT EXISTS mobile_thread_order ON mobile_threads(owner,updated);
     CREATE TABLE IF NOT EXISTS mobile_new_thread_marks(owner TEXT NOT NULL,id TEXT NOT NULL,thread TEXT NOT NULL,
@@ -436,6 +437,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     if (path !== "/mobile/send") throw new Fault(404, "not_found");
     if (!uuid.test(body.id) || typeof body.prompt !== "string" || !body.prompt.trim() ||
         Buffer.byteLength(body.prompt) > 8192 || body.save !== true) throw new Fault(400, "invalid_message");
+    ledger.assertNoUuidAlias(owner,body.id);
     if (threadProvider.get(owner,thread)?.provider === "openai-direct") throw new Fault(409,"provider_conflict");
     const skill = body.skill ?? "chat";
     const config = catalog(settings.catalog);

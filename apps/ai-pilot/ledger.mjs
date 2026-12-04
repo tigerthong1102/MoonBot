@@ -96,6 +96,7 @@ export class Ledger {
       CREATE TABLE IF NOT EXISTS managed_suspensions(owner TEXT PRIMARY KEY REFERENCES users(id));
       CREATE INDEX IF NOT EXISTS mobile_trial_orders ON orders(sku) WHERE sku='mobile_trial';
       CREATE TABLE IF NOT EXISTS managed_rate(owner TEXT PRIMARY KEY REFERENCES users(id),start INTEGER NOT NULL,count INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS requests_uuid_alias ON requests(owner,id COLLATE NOCASE);
       CREATE TABLE IF NOT EXISTS active_requests(owner TEXT NOT NULL,id TEXT NOT NULL,expires INTEGER NOT NULL,PRIMARY KEY(owner,id));
       CREATE INDEX IF NOT EXISTS active_expiry ON active_requests(expires);
       CREATE INDEX IF NOT EXISTS requests_created ON requests(created);
@@ -277,7 +278,16 @@ export class Ledger {
       AND (?='managed' OR owner<>? OR id<>?) LIMIT 1`).get(generation,provider,owner,id);
     return Boolean(personal || (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE generation=?").get(generation)));
   }
+  assertNoUuidAlias(owner,id) {
+    if (typeof id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return;
+    const exists = this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+    for (const table of ["requests","mobile_byok_usage","mobile_byok_rejections","mobile_turns"]) {
+      if (exists.get(table) && this.db.prepare(`SELECT 1 FROM ${table} WHERE owner=? AND id=? COLLATE NOCASE AND id<>? COLLATE BINARY LIMIT 1`)
+        .get(owner,id,id)) throw new Fault(409,"request_conflict");
+    }
+  }
   assertRequestPayer(owner, id, provider) {
+    this.assertNoUuidAlias(owner,id);
     if (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=?").get(owner,id))
       throw new Fault(409,"request_conflict");
     if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_usage'").get()) return;

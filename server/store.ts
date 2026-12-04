@@ -479,7 +479,7 @@ export class Store {
         botsMigrated = true;
       }
       for (const task of b.tasks) {
-        if (clearModelCopies && task.modelSelection !== undefined && sameModelSelection(task.modelSelection, b.modelSelection)) {
+        if (clearModelCopies && !task.strictVariant && task.modelSelection !== undefined && sameModelSelection(task.modelSelection, b.modelSelection)) {
           delete task.modelSelection;
           botsMigrated = true;
         }
@@ -2084,7 +2084,8 @@ export class Store {
     const task = this.taskByThread(botId, threadId);
     if (!bot || !task) return null;
     const approval = resetApprovalToAsk ? structuredClone(ASK_NOW) : {};
-    const own = sameModelSelection(selection, updateBotDefault ? selection : bot.modelSelection) ? undefined : structuredClone(selection);
+    const followsDefault = updateBotDefault || (!strict && sameModelSelection(selection, bot.modelSelection));
+    const own = followsDefault ? undefined : structuredClone(selection);
     const strictVariant = strict ? structuredClone(selection) : undefined;
     const nextTask = persistedPin({ ...task, ...taskPatch, strictVariant, modelSelection: own, ...approval,
       ...(typeof taskPatch.title === "string" ? { title: taskPatch.title.trim().slice(0, 80) || UNTITLED_THREAD } : {}) });

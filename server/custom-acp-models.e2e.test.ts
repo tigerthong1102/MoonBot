@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
@@ -214,6 +214,26 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     expect((await api("POST", taskPath + "/title", {}, 409)).error).toContain("Rename this conversation manually");
     const legacy = await api("POST", `/api/bots/${a.id}/tasks/${sibling}/title`, {}, 409);
     expect(legacy.error).toContain("model can't generate a title");
+    await api("POST", `/api/instances/${engineId}/refresh-models`, {});
+    const pinned = await api("PATCH", taskPath, { modelSelection: chosen.a, requireAvailableModel: "variant" });
+    expect(pinned.bot.modelSelection).toEqual(chosen.a);
+    expect(pinned.task).toMatchObject({ modelSelection: chosen.a, followsBotModel: false });
+    unlinkSync(join(dataDir, "thread-model-copies-cleared"));
+    await restart();
+    await api("POST", "/api/instances/other-engine/refresh-models", {});
+    const changed = await api("PATCH", `/api/bots/${a.id}/tasks/${sibling}`, {
+      modelSelection: other, updateBotDefault: true, requireAvailableModel: "variant",
+    });
+    expect(changed.bot.modelSelection).toEqual(other);
+    expect(changed.task.followsBotModel).toBe(true);
+    await restart();
+    const restored = (await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === a.id);
+    expect(restored.modelSelection).toEqual(other);
+    expect(restored.tasks.find((task: any) => task.threadId === threadA)).toMatchObject({
+      modelSelection: chosen.a, followsBotModel: false,
+    });
+    await turn(a.id, threadA, "ACP_PICKER_PINNED", chosen.a);
+    expect(receipts(secondDir).some(entry => entry.marker === "ACP_PICKER_PINNED")).toBe(false);
   } finally {
     const evidencePath = `${logPath}.custom-acp-models.json`;
     writeFileSync(evidencePath, JSON.stringify({ evidence, receipts: receipts() }, null, 2));

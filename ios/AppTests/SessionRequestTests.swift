@@ -78,6 +78,114 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    func testOversizedMobileMessagesKeepDraftAndCapacityUntilValidSend() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.id = UUID().uuidString
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        defer { LocalChatDrafts.forget(connection.id) }
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture")
+        let store = try XCTUnwrap(session.localDrafts)
+        try store.setEnabled(true)
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data("""
+        {"account":"alice","historyGeneration":1,"threadInstance":"\(UUID().uuidString)"}
+        """.utf8))
+        let target = try bot()
+        let limit = String(repeating: "🙂", count: 2048)
+        try store.save("keep", thread: "thread", scope: scope)
+        DeferredResponseProtocol.resetRequests()
+        for index in 0..<20 {
+            let sent = await session.send(text: limit + String(index), attachments: [], to: .bot(target),
+                                          draftScope: scope, prepareScopedSend: { XCTFail("Unexpected clear"); return false })
+            XCTAssertFalse(sent)
+        }
+        XCTAssertTrue(DeferredResponseProtocol.requests().isEmpty)
+        XCTAssertFalse(session.needsDraftModeConfirmation)
+        XCTAssertEqual(try store.restore("thread", scope: scope), "keep")
+        let identity = expectation(description: "Verify gateway")
+        DeferredResponseProtocol.started = { identity.fulfill() }
+        let pending = Task {
+            await session.send(text: limit, attachments: [], to: .bot(target), draftScope: scope,
+                               prepareScopedSend: { true })
+        }
+        await fulfillment(of: [identity], timeout: 5)
+        let send = expectation(description: "Send at byte limit")
+        DeferredResponseProtocol.started = { send.fulfill() }
+        try DeferredResponseProtocol.finish(status: 200, body: """
+        {"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}
+        """)
+        await fulfillment(of: [send], timeout: 5)
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"ok":true,"threadId":"thread"}"#)
+        let sent = await pending.value
+        XCTAssertTrue(sent)
+        XCTAssertFalse(session.needsDraftModeConfirmation)
+    }
+
+    @MainActor
+    func testDraftRefusalPurgesOnlyForCurrentUnauthorizedClient() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.id = UUID().uuidString
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        defer { LocalChatDrafts.forget(connection.id) }
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture")
+        let store = try XCTUnwrap(session.localDrafts)
+        try store.setEnabled(true)
+        for (status, replace) in [(503, false), (401, true), (401, false)] {
+            let identity = expectation(description: "Verify gateway")
+            DeferredResponseProtocol.started = { identity.fulfill() }
+            let revision = session.clientRevision
+            let pending = Task { try await session.verifiedDraftScope(thread: "same", revision: revision) }
+            await fulfillment(of: [identity], timeout: 5)
+            let page = expectation(description: "Read scope")
+            DeferredResponseProtocol.started = { page.fulfill() }
+            try DeferredResponseProtocol.finish(status: 200, body: """
+            {"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}
+            """)
+            await fulfillment(of: [page], timeout: 5)
+            if replace { session.replaceFixtureClient(client, restartRuntime: false) }
+            try DeferredResponseProtocol.finish(status: status, body: "{}")
+            do { _ = try await pending.value; XCTFail("Expected refusal") }
+            catch APIError.status(let code, _) { XCTAssertEqual(code, status) }
+            XCTAssertEqual(store.enabled, replace || status != 401)
+        }
+    }
+
+    @MainActor
+    func testTemporaryDraftDisappearsOnSameIDClientReplacementBeforeScopeLoads() throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let transport = URLSession(configuration: .ephemeral)
+        defer { transport.invalidateAndCancel() }
+        let client = CompanionClient(connection: connection, token: "fixture", session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "fixture")
+        let store = try XCTUnwrap(session.localDrafts)
+        let old = TemporaryChatText.Key(store: store, revision: session.clientRevision, thread: "same")
+        var buffer = TemporaryChatText()
+        buffer.edit("private", key: old, original: nil)
+        XCTAssertEqual(buffer.text(for: old), "private")
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: "fixture", session: transport),
+                                     restartRuntime: false)
+        let next = TemporaryChatText.Key(store: session.localDrafts, revision: session.clientRevision, thread: "same")
+        XCTAssertEqual(next.store, old.store)
+        XCTAssertNotEqual(next.revision, old.revision)
+        XCTAssertEqual(buffer.text(for: next), "")
+        buffer.retainSession(of: next)
+        XCTAssertEqual(buffer.text(for: old), "")
+    }
+
+    @MainActor
     func testCatalogDiscardsResponseAfterSameIDClientRotation() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]

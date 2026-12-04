@@ -33,3 +33,10 @@ To test scheduled AI separately, use another fresh simulator account and fixture
     -only-testing:StartupBotUITests/MobileFixtureUITests/testVietnameseManagedAiScheduleConsentAndRevocation
 
 The UI checks the external-provider consent notice, model, first run, expiry and USD limits, cancels once, explicitly authorizes, revokes and reopens the schedule. The fixture uses synthetic wallet credit and a fake provider. This journey covers authorization and revocation only. It does not wait for an inference or exercise real billing.
+
+### Local text draft recovery
+
+Use a fresh isolated fixture and simulator with the scoped-message gateway prerequisite.
+Substitute `-only-testing:StartupBotUITests/MobileFixtureUITests/testPrivateDraftSurvivesRestartOnlyUntilSend` in the command above.
+The test checks opt-in, termination and relaunch, manual send, and a second launch with the reply present and draft absent.
+It does not exercise real accounts or guarantee recovery after submission.

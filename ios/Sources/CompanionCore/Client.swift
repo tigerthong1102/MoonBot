@@ -505,7 +505,8 @@ public struct CompanionClient: Sendable {
         var request = URLRequest(url: url)
         request.httpShouldHandleCookies = false
         request.httpMethod = method
-        request.timeoutInterval = token?.hasPrefix("sb_mobile_") == true && path.hasSuffix("/messages") && method == "POST" ? 120 : requestTimeout
+        let chatSend = method == "POST" && (path.hasSuffix("/messages") || path.hasSuffix("/scoped-messages"))
+        request.timeoutInterval = token?.hasPrefix("sb_mobile_") == true && chatSend ? 120 : requestTimeout
         if let token {
             if token.hasPrefix("sb_mobile_"),
                connection.serverEnvironmentId != "startupbot-mobile:" + base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) {
@@ -1014,6 +1015,21 @@ public struct CompanionClient: Sendable {
         return (fleet, waitingThreads)
     }
 
+    public struct DraftScope: Codable, Hashable, Sendable {
+        public let account: String
+        public let historyGeneration: Int
+        public let threadInstance: UUID
+    }
+
+    public func draftScope(threadId: String) async throws -> DraftScope {
+        guard Self.validRouteID(threadId) else { throw APIError.badURL }
+        let request = try makeRequest("GET", "/api/threads/\(threadId)/messages",
+                                      query: [URLQueryItem(name: "limit", value: "1")])
+        let scope = try await send(request, as: DraftScope.self)
+        guard !scope.account.isEmpty, scope.historyGeneration >= 0 else { throw APIError.badURL }
+        return scope
+    }
+
     public func messages(threadId: String, before: String? = nil, limit: Int = 50) async throws -> ThreadPage {
         var query = [URLQueryItem(name: "limit", value: String(limit))]
         if let before { query.append(URLQueryItem(name: "before", value: before)) }
@@ -1518,26 +1534,44 @@ public struct CompanionClient: Sendable {
     public func send(
         text: String,
         to destination: MessageDestination,
-        sendId: String
+        sendId: String,
+        draftScope: DraftScope? = nil,
+        requireAcknowledgement: Bool = false
     ) async throws -> SendReceipt {
         let route: String
         let threadId: String
         switch destination {
         case let .bot(id, selectedThreadId):
             guard Self.validRouteID(id) else { throw APIError.badURL }
-            route = "/api/bots/\(id)/messages"
+            route = "/api/bots/\(id)/" + (draftScope == nil ? "messages" : "scoped-messages")
             threadId = selectedThreadId
         case let .room(id, selectedThreadId):
+            guard draftScope == nil else { throw APIError.badURL }
             guard Self.validRouteID(id) else { throw APIError.badURL }
             route = "/api/groups/\(id)/messages"
             threadId = selectedThreadId
         }
         guard Self.validRouteID(threadId), Self.validSendID(sendId) else { throw APIError.badURL }
-        return try await sendForReceipt(try makeRequest(
-            "POST",
-            route,
-            body: ["text": text, "threadId": threadId, "sendId": sendId]
-        ))
+        var body: [String: Any] = ["text": text, "threadId": threadId, "sendId": sendId]
+        if let draftScope {
+            body["account"] = draftScope.account
+            body["historyGeneration"] = draftScope.historyGeneration
+            body["threadInstance"] = draftScope.threadInstance.uuidString.lowercased()
+        }
+        let request = try makeRequest("POST", route, body: body)
+        guard draftScope != nil || requireAcknowledgement else { return try await sendForReceipt(request) }
+        struct Acknowledgement: Decodable {
+            let ok: Bool
+            let threadId: String
+        }
+        let (data, response) = try await perform(request)
+        try Self.check(response, data)
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              let ack = try? JSONDecoder().decode(Acknowledgement.self, from: data),
+              ack.ok, ack.threadId == threadId else {
+            throw APIError.transport("The computer sent something this app couldn't read.")
+        }
+        return .sent(threadId: threadId, steered: false)
     }
 
     private static func validRouteID(_ value: String) -> Bool {

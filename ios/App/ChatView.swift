@@ -15,6 +15,86 @@ struct ChatView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft = ""
+    private struct DraftRequest: Equatable {
+        let store: LocalChatDrafts?
+        let revision: UUID
+        let thread: String
+        let active: Bool
+        let retry: Int
+        var key: TemporaryChatText.Key { .init(store: store, revision: revision, thread: thread) }
+    }
+    private var draftRequest: DraftRequest {
+        DraftRequest(store: session.localDrafts.flatMap { $0.enabled ? $0 : nil },
+                     revision: session.clientRevision, thread: threadId, active: scenePhase == .active, retry: draftRetry)
+    }
+    @State private var temporaryText = TemporaryChatText()
+    @State private var draftRetry = 0
+    @State private var verifiedDraft: DraftRequest?
+    @State private var draftScope: CompanionClient.DraftScope?
+    @State private var draftUnavailable = false
+    @State private var excludedDraft: String?
+
+    private func restoreDraft(_ request: DraftRequest) async {
+        guard request == draftRequest else { return }
+        verifiedDraft = nil
+        guard let store = request.store, request.active, !temporaryText.blocked.contains(request.key) else { return }
+        do {
+            let scope = try await session.verifiedDraftScope(thread: request.thread, revision: request.revision)
+            guard !Task.isCancelled, draftRequest == request, !temporaryText.blocked.contains(request.key) else { return }
+            temporaryText.revalidate(request.key, scope: scope)
+            if let previous = draftScope, previous != scope {
+                refuseDraft(request, scope: previous)
+                return
+            }
+            guard !temporaryText.blocked.contains(request.key) else { return }
+            let saved = try store.restore(request.thread, scope: scope)
+            draftScope = scope
+            verifiedDraft = request
+            draftUnavailable = false
+            if draft.isEmpty, let saved {
+                excludedDraft = saved
+                draft = saved
+            }
+        } catch {
+            guard !Task.isCancelled, draftRequest == request else { return }
+            verifiedDraft = nil
+            draftUnavailable = true
+        }
+    }
+
+    private func refuseDraft(_ request: DraftRequest, scope: CompanionClient.DraftScope) {
+        guard request.store == draftRequest.store, request.revision == session.clientRevision else { return }
+        if request.thread == threadId {
+            guard draftScope == scope else { return }
+            verifiedDraft = nil
+            temporaryText.reject(request.key, text: draft)
+            draftScope = nil
+            excludedDraft = nil
+            dictation.stop()
+            draft = ""
+            attachments = []
+            council = .off
+            textImport = nil
+            draftRetry += 1
+        } else {
+            guard let snapshot = threadDrafts[request.thread], snapshot.scope == scope else { return }
+            temporaryText.reject(request.key, text: snapshot.text)
+            threadDrafts[request.thread] = nil
+        }
+        try? request.store?.clear(request.thread, scope: scope)
+    }
+
+    private func persistDraft() {
+        let request = draftRequest
+        guard verifiedDraft == request, let store = request.store, let draftScope else { return }
+        guard draft != excludedDraft else { return }
+        excludedDraft = nil
+        do {
+            try store.save(draft, thread: request.thread, scope: draftScope)
+            draftUnavailable = false
+        } catch { draftUnavailable = true }
+    }
+
     @State private var council = RoomCouncilMode.off
     @State private var showingTasks = false
     @State private var showingComputer = false
@@ -37,6 +117,8 @@ struct ChatView: View {
     @State private var attachments: [PendingMessageAttachment] = []
     private struct ComposerSnapshot {
         var text = ""
+        var scope: CompanionClient.DraftScope?
+        var excluded: String?
         var council = RoomCouncilMode.off
         var attachments: [PendingMessageAttachment] = []
         var error: String?
@@ -120,7 +202,8 @@ struct ChatView: View {
         return max(0, session.state.unreadCount - mine)
     }
 
-    var body: some View {
+    @ViewBuilder
+    private var chatContent: some View {
         let transcript = rows
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
@@ -259,7 +342,34 @@ struct ChatView: View {
             .id(threadId)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            composer
+            if let copies = temporaryText.copies[draftRequest.key], draftRequest.active {
+                Text("This chat changed or could not be verified. The text below is only on this screen. Check the chat again and copy what you need.", tableName: "StartupBotMobile").font(.footnote)
+                ScrollView {
+                    ForEach(copies.indices, id: \.self) { i in Text(verbatim: copies[i]).textSelection(.enabled) }
+                }.frame(maxHeight: 100)
+                Button { temporaryText.dismissCopies(draftRequest.key) } label: {
+                    Text("Discard copies", tableName: "StartupBotMobile")
+                }
+            }
+            if draftRequest.store != nil && verifiedDraft != draftRequest {
+                if draftRequest.active {
+                    temporaryComposer
+                    if draftUnavailable || temporaryText.blocked.contains(draftRequest.key) {
+                        draftWarning
+                        Button {
+                            temporaryText.retry(draftRequest.key)
+                            draftRetry += 1
+                        } label: {
+                            Text("Retry draft check", tableName: "StartupBotMobile")
+                        }
+                    } else {
+                        ProgressView()
+                    }
+                }
+            } else {
+                if !temporaryText.text(for: draftRequest.key).isEmpty { temporaryComposer }
+                composer
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .overlay(alignment: .bottom) { plusSheet }
@@ -268,6 +378,13 @@ struct ChatView: View {
         .navigationDestination(isPresented: $showingComputer) {
             if case let .bot(bot) = current { ComputerView(bot: bot) }
         }
+    }
+
+    private var threadContent: some View {
+        chatContent
+        .onChange(of: draftRequest.key) { _, key in temporaryText.retainSession(of: key) }
+        .task(id: draftRequest) { [request = draftRequest] in await restoreDraft(request) }
+        .onChange(of: draft) { _, _ in persistDraft() }
         .task(id: showingPlus) {
             guard showingPlus, session.isMobileAccount, let id = session.connection?.id else { return }
             let scope = try? await session.excerptRequest(connectionID: id) { try await $0.mobileHistoryScope() }
@@ -298,8 +415,11 @@ struct ChatView: View {
             textImport = nil
             excerptsTarget = nil
             dictation.stop()
-            threadDrafts[previous] = ComposerSnapshot(text: draft, council: council, attachments: attachments, error: attachmentError)
+            threadDrafts[previous] = ComposerSnapshot(text: draft, scope: draftScope, excluded: excludedDraft, council: council, attachments: attachments, error: attachmentError)
             let restored = threadDrafts.removeValue(forKey: next) ?? ComposerSnapshot()
+            verifiedDraft = nil
+            draftScope = restored.scope
+            excludedDraft = restored.excluded
             draft = restored.text
             council = restored.council
             attachments = restored.attachments
@@ -323,6 +443,10 @@ struct ChatView: View {
             resetFilePreview()
             cancelThreadOpen()
         }
+    }
+
+    private var conversation: some View {
+        threadContent
         .onChange(of: steerSettled) { _, settled in
             if settled { steering = false }
         }
@@ -354,6 +478,10 @@ struct ChatView: View {
         .onChange(of: dictation.isListening) { _, listening in
             if listening { composerFocused = false }
         }
+    }
+
+    var body: some View {
+        conversation
         .sheet(isPresented: $showingTasks) {
             if current.supportsTasks {
                 TaskManagerView(chat: current) { selectedThreadId = $0 }
@@ -761,6 +889,14 @@ struct ChatView: View {
               !preparingAttachments,
               !sendingMessage
         else { return }
+        let request = draftRequest
+        let scope = draftScope
+        if request.store != nil || scope != nil {
+            guard verifiedDraft == request, request.store != nil, scope != nil else {
+                draftUnavailable = true
+                return
+            }
+        }
         sendingMessage = true
         attachmentError = nil
         showCommandHUD = false
@@ -769,9 +905,21 @@ struct ChatView: View {
             let sent = await session.send(
                 text: modeAtSend.message(text),
                 attachments: outgoingAttachments,
-                to: chatAtSend
+                to: chatAtSend, draftScope: scope, expectedRevision: request.revision,
+                prepareScopedSend: {
+                    guard request == draftRequest, verifiedDraft == request, let store = request.store,
+                          let scope, draftScope == scope, draft == draftAtSend else { return false }
+                    do { try store.clear(request.thread, scope: scope) }
+                    catch { draftUnavailable = true; return false }
+                    excludedDraft = draftAtSend
+                    return true
+                },
+                scopeRefused: { if let scope { refuseDraft(request, scope: scope) } }
             )
             sendingMessage = false
+            guard request.store == draftRequest.store, request.revision == session.clientRevision else { return }
+            let activeScope = threadId == chatAtSend.threadId ? draftScope : threadDrafts[chatAtSend.threadId]?.scope
+            guard activeScope == scope else { return }
             guard sent else {
                 let failure = session.actionError ?? AppLanguage.message("Couldn't send this message. Try again.")
                 if threadId == chatAtSend.threadId { attachmentError = failure }
@@ -1029,6 +1177,47 @@ struct ChatView: View {
         filePreview = nil
     }
 
+    private var temporaryComposer: some View {
+        let request = draftRequest
+        let scope = request == verifiedDraft ? draftScope : nil
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Temporary text stays separate. It is lost when you leave this chat.", tableName: "StartupBotMobile")
+                .font(.footnote)
+            TextField(text: Binding(
+                get: { request.key == draftRequest.key ? temporaryText.text(for: request.key) : "" },
+                set: { value in
+                    guard request.key == draftRequest.key else { return }
+                    temporaryText.edit(value, key: request.key, original: draftScope)
+                }
+            ), axis: .vertical) {
+                Text("Write temporary text", tableName: "StartupBotMobile")
+            }
+            .textFieldStyle(.roundedBorder)
+            .lineLimit(1...4)
+            .id(request.key)
+            if temporaryText.canUse(key: request.key, verified: scope, composer: draft) {
+                Button {
+                    guard request == draftRequest, verifiedDraft == request, scope == draftScope,
+                          let text = temporaryText.take(key: request.key, verified: scope, composer: draft) else { return }
+                    draft = text
+                } label: {
+                    Text("Move to empty draft", tableName: "StartupBotMobile")
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+            } else if scope != nil {
+                Text("This text cannot be moved automatically. Check the chat and copy only what you need.", tableName: "StartupBotMobile")
+                    .font(.footnote)
+            }
+        }
+        .padding(.horizontal)
+    }
+
+    private var draftWarning: some View {
+        Text("Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings.", tableName: "StartupBotMobile")
+            .font(.footnote)
+    }
+
     private var composer: some View {
         VStack(spacing: 6) {
             if supportsCouncil {
@@ -1081,6 +1270,7 @@ struct ChatView: View {
                 .accessibilityElement(children: .combine)
             }
 
+            if draftUnavailable { draftWarning }
             if let error = fileOpenError ?? attachmentError {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")

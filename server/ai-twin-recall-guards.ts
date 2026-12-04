@@ -47,6 +47,12 @@ function asksForReason(text: string): boolean {
 export function twinQuestionsCompatible(a: string, b: string): boolean {
   a = a.replace(/\s+/gu, " ");
   b = b.replace(/\s+/gu, " ");
+  const cancellationPolarity = (text: string) => {
+    const normalized = text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
+    return { negative: /\bno\s+cancellations?\b/u.test(normalized), text: normalized.replace(/\bno\s+(cancellations?)\b/gu, "$1").replace(/\bcancellations\b/gu, "cancellation") };
+  };
+  const firstCancellationPolarity = cancellationPolarity(a), secondCancellationPolarity = cancellationPolarity(b);
+  if (firstCancellationPolarity.negative !== secondCancellationPolarity.negative && firstCancellationPolarity.text === secondCancellationPolarity.text) return false;
   const simpleCancellationPolicy = (text: string) => {
     const question = text.toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
     if (/^(?:(?:is|are)\s+)?cancellations?\s+(?:(?:is|are)\s+)?(?:allowed|permitted)$/u.test(question)) return "allowed";

@@ -7,6 +7,14 @@ import { AI_TWIN_PRIVATE_DIR, createAiTwinStore, saveTwinLessonInput } from "./a
 import { persistedTwinLesson } from "./ai-twin-lessons.ts";
 import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
 
+it("rejects cancellation statements that differ only by negation", () => {
+  expect(twinQuestionsCompatible("Cancellation allowed on Sundays?", "No cancellation allowed on Sundays?")).toBe(false);
+  expect(twinQuestionsCompatible("Cancellation allowed on Sundays?", "No cancellation allowed on Sundays.")).toBe(false);
+  expect(twinQuestionsCompatible("Cancellation allowed on Sundays?", "No cancellations allowed on Sundays?")).toBe(false);
+  expect(twinQuestionsCompatible("Is there a cancellation fee?", "Is there a no cancellation fee?")).toBe(false);
+  expect(twinQuestionsCompatible("No cancellation allowed?", "Cancellation prohibited?")).toBe(true);
+});
+
 it("distinguishes permission from prohibition for cancellations", () => {
   expect(twinQuestionsCompatible("Is cancellation allowed?", "Is cancellation prohibited?")).toBe(false);
   expect(twinQuestionsCompatible("Are cancellations permitted?", "Are cancellations forbidden?")).toBe(false);

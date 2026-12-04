@@ -27,3 +27,9 @@ For the automated Vietnamese journey use a fresh fixture and a fresh disposable 
       -only-testing:StartupBotUITests/MobileFixtureUITests/testVietnameseStandaloneJourney
 
 The temporary project embeds the fixture origin and includes this test. The integration project does not include it.
+
+To test scheduled AI separately, use another fresh simulator account and fixture. Replace the final selector above with:
+
+    -only-testing:StartupBotUITests/MobileFixtureUITests/testVietnameseManagedAiScheduleConsentAndRevocation
+
+The UI checks the external-provider consent notice, model, first run, expiry and USD limits, cancels once, explicitly authorizes, revokes and reopens the schedule. The fixture uses synthetic wallet credit and a fake provider. This journey covers authorization and revocation only. It does not wait for an inference or exercise real billing.

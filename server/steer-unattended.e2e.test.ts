@@ -1,8 +1,9 @@
 // The fake Claude CLI in `slow` mode holds the turn behind a gate; the test drives the broker directly, as the permission proxy does. POSIX-gated.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { connect, type Socket } from "node:net";
+import { chmodSync, statSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { connect, Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,19 +43,94 @@ function brokerCandidates(threadId: string, botId: string): string[] {
   return [join(dataDir, `perm-${prefix}${digest}.sock`), join(tmpdir(), `omb-perm-${scope}.sock`)];
 }
 
-async function connectBroker(threadId: string, botId: string): Promise<Socket> {
-  await expect.poll(() => brokerCandidates(threadId, botId).some((path) => existsSync(path)), { timeout: 20_000 }).toBe(true);
-  for (const path of brokerCandidates(threadId, botId)) {
-    if (!existsSync(path)) continue;
-    const socket = await new Promise<Socket | null>((resolve) => {
-      const conn = connect(path);
-      conn.once("connect", () => resolve(conn));
-      conn.once("error", () => resolve(null));
-    });
-    if (socket) return socket;
+async function connectBroker(paths: string[], timeout = 20_000, dial: (path: string) => Socket = connect) {
+  const deadline = performance.now() + timeout;
+  const signal = AbortSignal.timeout(timeout);
+  const failures = new Map<string, string>();
+  while (!signal.aborted && performance.now() < deadline) {
+    for (const path of paths) {
+      if (performance.now() >= deadline || signal.aborted) break;
+      let socket: Socket | undefined;
+      try {
+        // A Unix socket path can exist between bind and listen.
+        statSync(path);
+        socket = dial(path);
+        let failure: Error | undefined;
+        socket.on("error", error => { failure ??= error; });
+        await once(socket, "connect", { signal });
+        return { socket, check() { if (failure) throw failure; } };
+      } catch (error) {
+        socket?.destroy();
+        if (signal.aborted && (error as Error).name === "AbortError") {
+          failures.set(path, "ETIMEDOUT");
+          break;
+        }
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code !== "ENOENT" && code !== "ECONNREFUSED") throw error;
+        failures.set(path, code);
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, Math.min(50, Math.max(0, deadline - performance.now()))));
   }
-  throw new Error(`no broker socket among ${brokerCandidates(threadId, botId).join(", ")}`);
+  throw new Error(`Broker connection timed out: ${Array.from(failures, ([path, code]) => path + " " + code).join(", ")}`);
 }
+
+it("waits for a bound broker to listen and disposes each failed connection", async () => {
+  const attempts: Socket[] = [];
+  const connected = await connectBroker([FAKE_CLAUDE], 2000, () => {
+    const socket = new Socket();
+    attempts.push(socket);
+    const code = ["ENOENT", "ECONNREFUSED"][attempts.length - 1];
+    queueMicrotask(() => code ? socket.emit("error", Object.assign(new Error(code), { code })) : socket.emit("connect"));
+    return socket;
+  });
+  try {
+    expect(attempts.map(socket => socket.destroyed)).toEqual([true, true, false]);
+    expect(connected.socket).toBe(attempts[2]);
+  } finally {
+    connected.socket.destroy();
+  }
+});
+
+it("reports socket errors after connection while waiting for the card", async () => {
+  const socket = new Socket();
+  const broker = await connectBroker([FAKE_CLAUDE], 2000, () => {
+    queueMicrotask(() => socket.emit("connect"));
+    return socket;
+  });
+  try {
+    broker.check();
+    const failure = new Error("connection reset");
+    socket.emit("error", failure);
+    expect(broker.check).toThrow(failure);
+  } finally {
+    socket.destroy();
+  }
+});
+
+it("surfaces permanent broker errors without retrying", async () => {
+  const denied = Object.assign(new Error("denied"), { code: "EACCES" });
+  const socket = new Socket();
+  await expect(connectBroker([FAKE_CLAUDE], 2000, () => {
+    queueMicrotask(() => socket.emit("error", denied));
+    return socket;
+  })).rejects.toBe(denied);
+  expect(socket.destroyed).toBe(true);
+});
+
+it("reports the last transient broker error at the deadline", async () => {
+  await expect(connectBroker([FAKE_CLAUDE], 100, () => {
+    const socket = new Socket();
+    queueMicrotask(() => socket.emit("error", Object.assign(new Error("not listening"), { code: "ECONNREFUSED" })));
+    return socket;
+  })).rejects.toThrow("ECONNREFUSED");
+});
+
+it("closes a stalled connection at the same deadline", async () => {
+  const socket = new Socket();
+  await expect(connectBroker([FAKE_CLAUDE], 100, () => socket)).rejects.toThrow("ETIMEDOUT");
+  expect(socket.destroyed).toBe(true);
+});
 
 function ask(conn: Socket, id: string, command: string): { answered: () => boolean } {
   let answered = false;
@@ -156,23 +232,28 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
       timeout: 20_000,
     }).toBe(true);
 
-    const conn = await connectBroker(runThreadId, bot.id);
+    const broker = await connectBroker(brokerCandidates(runThreadId, bot.id));
     try {
       const steer = await api("POST", `/api/bots/${bot.id}/messages`, { text: "continue", threadId: runThreadId });
       expect(steer.status).toBe(202);
       expect(steer.body.steered).toBe(true);
 
       // An ordinary command on purpose: the destructive guard would card `rm -rf` whatever the mark said.
-      const second = ask(conn, "ask-after-steer", "ls -la ./dist");
+      broker.check();
+      const second = ask(broker.socket, "ask-after-steer", "ls -la ./dist");
       await expect.poll(
-        async () => (await threadMessages(runThreadId)).some((m) => m.kind === "options" && m.card?.requestId === "ask-after-steer"),
+        async () => {
+          broker.check();
+          return (await threadMessages(runThreadId)).some((m) => m.kind === "options" && m.card?.requestId === "ask-after-steer");
+        },
         { timeout: 20_000 },
       ).toBe(true);
       const card = (await threadMessages(runThreadId)).find((m) => m.card?.requestId === "ask-after-steer");
       expect(card?.card?.answered, "the steered turn auto-approved — the self-POST lifted the unattended mark").toBeUndefined();
+      broker.check();
       expect(second.answered()).toBe(false);
     } finally {
-      conn.destroy();
+      broker.socket.destroy();
       writeFileSync(finishGate, "finish");
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
     }

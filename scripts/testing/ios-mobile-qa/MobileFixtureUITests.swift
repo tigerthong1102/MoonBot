@@ -18,7 +18,7 @@ final class MobileFixtureUITests: XCTestCase {
 
     private func button(_ label: String) -> XCUIElement { app.buttons[label] }
 
-    func testVietnameseStandaloneJourney() {
+    private func signInToFreshFixture() {
         continueAfterFailure = false
         app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN",
                                "-companion.prefs.language", "vi", "-companion.onboarding.notificationsSeen", "YES"]
@@ -43,6 +43,10 @@ final class MobileFixtureUITests: XCTestCase {
         XCTAssertTrue(app.buttons["mobile-login-cancel"].waitForNonExistence(timeout: 15),
                       "The login sheet must close after successful OTP verification")
 
+    }
+
+    func testVietnameseStandaloneJourney() {
+        signInToFreshFixture()
         let thread = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "thread.")).firstMatch
         if !thread.waitForExistence(timeout: 3) {
             tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "threads-toggle.")).firstMatch)
@@ -105,4 +109,54 @@ final class MobileFixtureUITests: XCTestCase {
         shown(answer)
         XCTAssertTrue(button("Xem nguồn").waitForNonExistence(timeout: 10))
     }
+    func testVietnameseManagedAiScheduleConsentAndRevocation() {
+        signInToFreshFixture()
+        tap(button("Cài đặt"))
+        tap(button("AI theo lịch"))
+        let prompt = "QA synthetic routine"
+        let field = app.textFields["Yêu cầu dành cho AI"]
+        tap(field)
+        field.typeText(prompt)
+        let review = button("Xem lại lịch và chi phí")
+        tap(review)
+        let warning = "Cho phép StartupBot gửi yêu cầu này tới nhà cung cấp AI bên ngoài và trừ tiền trong ví theo lịch, kể cả khi điện thoại ngoại tuyến? Bạn có thể dừng các lượt sau tại đây."
+        let disclosure = NSPredicate(format: "label BEGINSWITH %@", "Cho phép StartupBot gửi yêu cầu này")
+        let sheet = app.collectionViews.containing(disclosure).element
+        let notice = sheet.staticTexts.matching(disclosure).element
+        shown(notice)
+        XCTAssertEqual(notice.label, warning)
+        shown(sheet.staticTexts[prompt])
+        shown(sheet.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "openai/gpt-4.1-mini")).firstMatch)
+        func requireValue(_ label: String, prefix: String? = nil) {
+            let row = sheet.cells.containing(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            shown(row)
+            let nodes = [row] + row.descendants(matching: .any).allElementsBoundByIndex
+            let values = nodes.flatMap { [$0.label, $0.value as? String ?? ""] }
+            XCTAssertTrue(values.contains { text in
+                let value = text.replacingOccurrences(of: label, with: "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+                return value.contains(where: { $0.isNumber }) && (prefix.map { value.hasPrefix($0) } ?? true)
+            }, "Missing quoted value for " + label)
+        }
+        requireValue("Lượt chạy đầu tiên")
+        requireValue("Quyền chi hết hạn")
+        requireValue("Tối đa mỗi lượt", prefix: "USD ")
+        requireValue("Tổng tối đa", prefix: "USD ")
+        tap(sheet.buttons["Hủy"])
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(button("Dừng các lượt sau").exists)
+        tap(review)
+        shown(notice)
+        XCTAssertEqual(notice.label, warning)
+        tap(sheet.buttons["Cho phép chạy theo lịch"])
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 10))
+        let revoke = button("Dừng các lượt sau")
+        tap(revoke)
+        XCTAssertTrue(revoke.waitForNonExistence(timeout: 10))
+        tap(app.navigationBars.buttons.element(boundBy: 0))
+        tap(button("AI theo lịch"))
+        shown(app.staticTexts[prompt])
+        XCTAssertFalse(revoke.exists)
+    }
+
 }

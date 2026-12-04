@@ -43,3 +43,20 @@ saved = excerpt("save", {**source, **{k: prepared[k] for k in ("instance", "fing
 assert excerpt("citation", {"id": saved["id"]})["quote"] == "chào"
 excerpt("forget", saved)
 print("Passed HTTPS OTP, chat, Today, reminder create/remove and excerpt save/citation/forget")
+
+def schedule(action, fields):
+    return call("/api/ai-routines/" + action, {"account": owner, **fields})
+
+instruction = {"prompt": "QA synthetic routine", "time": "09:00", "timeZone": "Asia/Ho_Chi_Minh", "runs": 1}
+schedule_id = str(uuid.uuid4())
+quote = schedule("quote", instruction)
+assert quote["model"] == "openai/gpt-4.1-mini"
+assert quote["expires"] > quote["nextAt"]
+assert quote["totalMicros"] == quote["perRunMicros"] > 0
+assert all(row["id"] != schedule_id for row in schedule("list", {})["schedules"])
+enabled = schedule("enable", {**instruction, **quote, "id": schedule_id, "consent": "schedule-managed-ai"})
+row = next(row for row in enabled["schedules"] if row["id"] == schedule_id)
+assert row["active"] == 1 and row["expires"] == quote["expires"]
+schedule("revoke", {"id": schedule_id, "version": row["version"]})
+assert next(row for row in schedule("list", {})["schedules"] if row["id"] == schedule_id)["active"] == 0
+print("Passed synthetic wallet schedule quote, enable, revoke and readback")

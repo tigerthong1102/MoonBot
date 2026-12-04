@@ -331,7 +331,7 @@ export interface ThreadTailRows extends ThreadRows {
   hasMore?: boolean;
 }
 
-export const { readBoundedThreadTail, readBoundedActivePath } = createBoundedMessageReads(prepared);
+export const { readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath } = createBoundedMessageReads(prepared);
 
 export function readThreadTail(threadId: string, legacyFile: string, limit: number): ThreadTailRows {
   const rows = prepared("SELECT json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?").all(threadId, limit + 1) as Array<{ json: string }>;

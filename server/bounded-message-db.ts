@@ -44,15 +44,21 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     return { messages, activeLeafId, hasMore };
   }
 
-  function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number, omitBotText = false): Message[] | null {
+  function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number, omitBotText = false, targets?: readonly string[]): Message[] | null {
     const path: Message[] = [], seen = new Set<string>();
     let screenBytes = 0;
+    const wanted = targets && new Map(targets.map(target => [target, 2]));
+    let scannedBytes = 0;
     let id: string | null = leaf;
     while (id) {
-      if (seen.has(id) || path.length >= limit) return null;
+      if (seen.has(id) || seen.size >= limit) return null;
       seen.add(id);
       const row = prepared("SELECT kind, role, octet_length(json) AS size, CASE WHEN octet_length(json) <= ? THEN json ELSE NULL END AS small_json FROM messages WHERE thread_id = ? AND id = ?").get(maxRowBytes, threadId, id) as Omit<Meta, "id"> | undefined;
       if (!row || (row.size > maxRowBytes && row.role === "bot" && (row.kind === "screen" || (omitBotText && row.kind === "text")) && screenBytes + row.size > MAX_BOUNDED_SCREEN_TOTAL_BYTES)) return null;
+      if (wanted) {
+        scannedBytes += row.size;
+        if (scannedBytes > 16 * 1024 * 1024) return null;
+      }
       const bounded: Bounded | null = row.small_json ? { message: parse(row.small_json), screenBytes: 0 } : boundedMessage(threadId, id, row.kind, row.role, row.size, maxRowBytes, omitBotText);
       if (!bounded || bounded.message.kind !== row.kind || bounded.message.role !== row.role) return null;
       screenBytes += bounded.screenBytes;
@@ -64,12 +70,21 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
           .get(threadId, threadId, id) as { id: string } | undefined;
         parent = previous?.id ?? null;
       }
-      path.push(message.parentId === undefined ? { ...message, parentId: parent } : message);
+      const depth = wanted?.get(id);
+      if (!wanted || depth !== undefined) {
+        path.push(message.parentId === undefined ? { ...message, parentId: parent } : message);
+        if (wanted && depth && message.replyToId) wanted.set(message.replyToId, Math.max(wanted.get(message.replyToId) ?? 0, depth - 1));
+      }
       if (isFreshStart(message)) break;
       id = parent;
     }
     return path.reverse();
   }
 
-  return { readBoundedThreadTail, readBoundedActivePath };
+  function readSavedSourcePath(threadId: string, targets: readonly string[]): Message[] | null {
+    const state = prepared("SELECT active_leaf_id FROM thread_state WHERE thread_id = ?").get(threadId) as { active_leaf_id: string | null } | undefined;
+    return state?.active_leaf_id ? readBoundedActivePath(threadId, state.active_leaf_id, 32_768, 16_384, true, targets) : null;
+  }
+
+  return { readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath };
 }

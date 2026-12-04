@@ -336,6 +336,19 @@ it("hides saved lessons when source ownership cannot be checked within the budge
   } finally { bounded.mockRestore(); path.mockRestore(); }
 });
 
+it("checks saved lessons on long active paths without offering new suggestions", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  for (let i = 0; i < 2_000; i++) f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Acknowledged" });
+  expect((await f.call()).data.lessons).toHaveLength(1);
+  expect(((await f.call("/learning")).data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
+  f.policy.visible = false;
+  expect((await f.call()).data.lessons).toEqual([]);
+  f.policy.visible = true;
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Follow the other branch.", parentId: f.q.id });
+  expect((await f.call()).data.lessons).toEqual([]);
+});
+
 it("retains a valid saved lesson after an unrelated oversized bot reply", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", f.approved)).status).toBe(200);

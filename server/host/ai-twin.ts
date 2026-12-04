@@ -154,7 +154,16 @@ export function createAiTwinHost(deps: {
       const valid = new Set<string>();
       for (const thread of new Set(sources.map(source => source.thread))) {
         const index = sourceIndex(auth, [thread], true);
-        for (const source of sources) if (source.thread === thread && index(thread, source.message)?.digest === source.digest) valid.add(source.digest);
+        let recovered: ReturnType<typeof twinSourceIndex> | undefined;
+        const missing = sources.filter(source => source.thread === thread && !index(thread, source.message));
+        if (missing.length && desktop && deps.mayLearn() && !deps.requiresCompleteOwnerHistory?.()) {
+          const bot = store.botByThread(thread), task = bot && store.taskByThread(bot.id, thread);
+          if (bot && task && eligible(deps.visible(auth), bot, task) && deps.ownerThread(thread)) {
+            const path = store.savedSourcePath(thread, missing.map(source => source.message));
+            if (path) recovered = twinSourceIndex(twinSourceRows(threadRows(thread, false, false, path, true)));
+          }
+        }
+        for (const source of sources) if (source.thread === thread && (index(thread, source.message) ?? recovered?.(thread, source.message))?.digest === source.digest) valid.add(source.digest);
       }
       return valid;
     }, refreshWatched);

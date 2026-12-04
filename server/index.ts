@@ -12777,12 +12777,13 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       const unchanged = () => store.bot(botId) === bot && store.taskByThread(botId, thread) === task &&
         registry.get(instanceId) === engine && !providerInstancesChanging.has(instanceId) &&
         !threadBusy(botId, thread) && !activeGroupTurnForBot(botId) && !bot.approvalGrant;
-      const state = () => JSON.stringify([bot.threadId, bot.modelSelection, task.modelSelection, engine.models]);
+      const sameWrite = store.watchModelSelection(bot, task);
+      const state = () => JSON.stringify([bot.threadId, bot.modelSelection, bot.strictVariant, task.modelSelection, task.strictVariant, engine.models]);
       if (!authorized() || !unchanged()) return () => false;
       const before = state();
       const available = await registry.probeVariantTarget(engine);
       if (HOSTED_WORKSPACE && auth.kind === "session" && (!workspaceAccess || await workspaceAccess.authorize(req, auth))) return () => false;
-      return () => authorized() && unchanged() && state() === before && available();
+      return () => authorized() && unchanged() && sameWrite() && state() === before && available();
     };
     // Route modules are tried here, behind the gate; do not add route `if`s below.
     const standInRefused = standInWriteRefusal(store.standIns, method, url); if (standInRefused) { req.resume(); return json(res, 409, standInRefused); } if (await dispatchRoutes(ROUTES, { req, res, url, path, method, auth, json, readBody, probeVariant })) return;

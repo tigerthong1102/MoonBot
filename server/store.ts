@@ -249,6 +249,15 @@ export class Store {
   private personName: () => string | undefined;
   /** How a new bot is shared; a Team Cloud sets its own rule. */
   newBotSharing: NewBotSharingRule = sharedUnlessRestricted;
+  private modelWrites = new WeakMap<BotRecord | TaskRecord, symbol>();
+
+  watchModelSelection(bot: BotRecord, task: TaskRecord): () => boolean {
+    const botWrite = this.modelWrites.get(bot), taskWrite = this.modelWrites.get(task);
+    const defaults = bot.modelSelection, own = task.modelSelection;
+    return () => this.modelWrites.get(bot) === botWrite && this.modelWrites.get(task) === taskWrite &&
+      bot.modelSelection === defaults && task.modelSelection === own;
+  }
+
   private listeners = new Set<(change: StoreChange) => void>();
   private registeringInitialSections = true;
   private readonly botsFile = new OwnedFile(BOTS_FILE, { mode: 0o600 }); private readonly groupsFile = new OwnedFile(GROUPS_FILE, { mode: 0o600 });
@@ -1510,6 +1519,7 @@ export class Store {
     const toAsk = patch.modelSelection ? (bot.tasks ?? []).filter((task) => task.modelSelection === undefined &&
       this.switchNeedsAsk(id, task.threadId, bot.modelSelection, patch.modelSelection!)) : [];
     // Revocations take effect in memory even when the disk write fails.
+    if (patch.modelSelection) this.modelWrites.set(bot, Symbol());
     Object.assign(bot, patch); if (patch.connectorScopes !== undefined) grantScopedApps(bot);
     for (const task of toAsk) Object.assign(task, structuredClone(ASK_NOW));
     const task = this.activeTask(id);
@@ -2041,7 +2051,10 @@ export class Store {
     if (patch.projectId !== undefined && !this.project(botId, patch.projectId)) return null;
     const revocation = keptRevocation(threadApproval(task, bot), threadApproval({ ...task, ...patch }, bot), patch);
     this.commitBotChange(bot, "the thread change", () => {
-      if (Object.hasOwn(patch, "modelSelection")) delete task.strictVariant;
+      if (Object.hasOwn(patch, "modelSelection")) {
+        this.modelWrites.set(task, Symbol());
+        delete task.strictVariant;
+      }
       for (const key of TASK_PATCH_FIELDS) {
         if (Object.prototype.hasOwnProperty.call(patch, key)) {
           Object.assign(task, { [key]: structuredClone(patch[key]) });
@@ -2097,6 +2110,8 @@ export class Store {
     this.saveBots(this.bots.map((candidate) => candidate === bot ? { ...bot, ...botPatch, tasks: nextTasks } : candidate));
     bot.tasks!.forEach((candidate, index) => Object.assign(candidate, nextTasks[index]));
     Object.assign(bot, botPatch);
+    this.modelWrites.set(task, Symbol());
+    if (updateBotDefault) this.modelWrites.set(bot, Symbol());
     this.emit({ type: "bot", botId });
     return task;
   }
@@ -2109,13 +2124,18 @@ export class Store {
     const patches = bot.tasks.map((task): Partial<TaskRecord> | null => !listed.has(task.threadId) || task.modelSelection === undefined ? null : {
       ...reset(task.modelSelection, bot.modelSelection),
       modelSelection: undefined,
+      strictVariant: undefined,
       ...(this.switchNeedsAsk(botId, task.threadId, task.modelSelection, bot.modelSelection) ? structuredClone(ASK_NOW) : {}),
     });
     const moved = bot.tasks.filter((_, index) => patches[index]).map((task) => task.threadId);
     if (!moved.length) return [];
     const nextTasks = bot.tasks.map((task, index) => patches[index] ? { ...task, ...patches[index] } : task);
     this.saveBots(this.bots.map((candidate) => candidate === bot ? { ...bot, tasks: nextTasks } : candidate));
-    bot.tasks.forEach((task, index) => { if (patches[index]) Object.assign(task, patches[index]); });
+    bot.tasks.forEach((task, index) => {
+      if (!patches[index]) return;
+      this.modelWrites.set(task, Symbol());
+      Object.assign(task, patches[index]);
+    });
     const active = bot.tasks.find((task) => task.threadId === bot.threadId);
     if (active) mirrorActiveTask(bot, active);
     this.emit({ type: "bot", botId });

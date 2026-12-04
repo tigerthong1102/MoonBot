@@ -168,16 +168,30 @@ it("discovers custom ACP models and preserves independent bot and thread choices
       if (!existsSync(${JSON.stringify(release)})) process.exit(1);
       console.log("custom-acp-models-fixture 1.0.0");
     `);
-    const pending = Promise.allSettled([api("PATCH", taskPath, { modelSelection: chosen.sibling, requireAvailableModel: "variant", updateBotDefault: true }, 409)]);
-    try {
-      await expect.poll(() => existsSync(ready), { timeout: 5000 }).toBe(true);
-      await save(a.id, threadA, chosen.b);
-    } finally {
-      writeFileSync(release, "release");
-      const [result] = await pending;
-      if (result.status === "rejected") throw result.reason;
-    }
-    expect((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === a.id).modelSelection).toEqual(chosen.b);
+    const duringProbe = async (change: () => Promise<void>) => {
+      if (existsSync(ready)) unlinkSync(ready);
+      if (existsSync(release)) unlinkSync(release);
+      const pending = Promise.allSettled([api("PATCH", taskPath, { modelSelection: chosen.sibling, requireAvailableModel: "variant", updateBotDefault: true }, 409)]);
+      try {
+        await expect.poll(() => existsSync(ready), { timeout: 5000 }).toBe(true);
+        await change();
+      } finally {
+        writeFileSync(release, "release");
+        const [result] = await pending;
+        if (result.status === "rejected") throw result.reason;
+      }
+    };
+    const currentA = async () => (await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === a.id);
+    expect((await currentA()).strictModelVariant).toBe(true);
+    await duringProbe(async () => { await save(a.id, threadA, chosen.a); });
+    expect((await currentA()).strictModelVariant).not.toBe(true);
+    await duringProbe(async () => {
+      await save(a.id, threadA, chosen.b, false);
+      await save(a.id, threadA, chosen.a, false);
+    });
+    await assertSelections();
+    await duringProbe(async () => { await save(a.id, threadA, chosen.b); });
+    expect((await currentA()).modelSelection).toEqual(chosen.b);
     await save(a.id, threadA, chosen.a);
     writeFileSync(fakeCli, "process.exit(1);");
     await api("PATCH", taskPath, { modelSelection: chosen.sibling, requireAvailableModel: "variant", updateBotDefault: true }, 409);

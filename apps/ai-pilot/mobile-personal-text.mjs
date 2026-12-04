@@ -35,6 +35,7 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
   }
   if (!send) {
     ledger.tx(()=>{ eligible(); checkOpenAIExposure(ledger,current,fingerprint,price.ceilingMicros); });
+    if (quoteOpenAI(policy,current,messages,project).fingerprint!==fingerprint) throw new Fault(409,"confirmation_changed");
     return {provider,payer,model,project,tariff,terms:policy,reservedMicros:price.ceilingMicros,confirmation:expected,
       context:"current-prompt-only",billing:"requires-reconciliation"};
   }

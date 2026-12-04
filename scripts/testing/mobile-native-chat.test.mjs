@@ -1448,3 +1448,26 @@ it("invalidates confirmation on tariff change and refuses a new quote over legac
   expect((await post("quote",{...input,key:undefined,id:randomUUID()})).status).toBe(409);
   expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
 });
+
+it("withholds a quote that expires while checking exposure",async()=>{
+  const {personalText}=await import("../../apps/ai-pilot/mobile-personal-text.mjs");
+  const {input}=await personalFixture();
+  const {key,...body}=input;
+  expect(key).toBeTruthy();
+  const clock=vi.spyOn(Date,"now").mockReturnValue(4102444799999);
+  let checked=false;
+  try {
+    await expect(personalText({
+      ledger:fixture.ledger,profile:fixture.settings.openAITextPolicy,session:{owner:input.account,hash:"fixture"},
+      scope:{threadId:input.threadId},body,send:false,
+      check(){
+        checked=fixture.ledger.db.isTransaction;
+        clock.mockReturnValue(4102444800000);
+      },
+    })).rejects.toThrow("openai_snapshot_unverified");
+    expect(checked).toBe(true);
+    expect(fixture.ledger.db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(0);
+  } finally {
+    clock.mockRestore();
+  }
+});

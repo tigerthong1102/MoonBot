@@ -171,7 +171,9 @@ the requested output cap cannot exceed the reviewed bound. The gateway checks
 these constraints when quoting, inside admission and immediately before HTTP.
 The project and reviewed tariff (including validFrom and expiresAt in Unix
 milliseconds) are bound to confirmation and recorded with the specification
-digest. Show the tariff and expiry before consent. A quote checks exposure but
+digest. Show the tariff and expiry before consent. Clients must discard a quote
+outside its validity interval on receipt and again before send, fetch a fresh
+quote and obtain new consent. A quote checks exposure but
 does not reserve capacity. Admission repeats that check atomically.
 It reserves the full context at the uncached input rate plus the enforced
 output cap at the output rate, rounding the sum up to whole micro-USD.

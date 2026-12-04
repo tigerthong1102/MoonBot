@@ -139,7 +139,21 @@ fun CompanionRoot(
         tapCoordinator.onPending(session, target, onPendingTargetConsumed)
     }
 
+    val logoutNotice by session.logoutNotice.collectAsState()
     CompanionTheme {
+        logoutNotice?.let { notice ->
+            val message = when (notice) {
+                Session.LogoutNotice.LOCAL_REMOVAL_FAILED -> R.string.mobile_logout_local_failed
+                Session.LogoutNotice.REMOTE_UNCONFIRMED -> R.string.mobile_logout_unconfirmed
+                Session.LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED -> R.string.mobile_logout_previous_unconfirmed
+                Session.LogoutNotice.REPLACEMENT_RETAINED -> R.string.mobile_logout_replacement_retained
+            }
+            AlertDialog(
+                onDismissRequest = session::dismissLogoutNotice,
+                text = { Text(stringResource(message)) },
+                confirmButton = { TextButton(onClick = session::dismissLogoutNotice) { Text("OK") } },
+            )
+        }
         if (otherComputer != null && pendingNotification != null) {
             AlertDialog(
                 onDismissRequest = { onPendingTargetConsumed(pendingNotification) },

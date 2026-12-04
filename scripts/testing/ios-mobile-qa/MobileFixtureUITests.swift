@@ -45,6 +45,45 @@ final class MobileFixtureUITests: XCTestCase {
 
     }
 
+    func testPrivateDraftSurvivesRestartOnlyUntilSend() {
+        signInToFreshFixture()
+        tap(button("Cài đặt"))
+        let consent = app.switches["Giữ văn bản chưa gửi trên thiết bị này"]
+        shown(consent)
+        XCTAssertEqual(consent.value as? String, "0")
+        tap(consent.descendants(matching: .switch).firstMatch)
+        XCTAssertEqual(consent.value as? String, "1")
+        tap(app.navigationBars.buttons.element(boundBy: 0))
+
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        func openThread() {
+            let thread = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "thread.")).firstMatch
+            if !thread.waitForExistence(timeout: 3) {
+                tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "threads-toggle.")).firstMatch)
+            }
+            tap(thread)
+            shown(input)
+        }
+        openThread()
+        let text = "DraftQA"
+        tap(input)
+        input.typeText(text)
+        XCTAssertEqual(input.value as? String, text)
+        app.terminate()
+        app.launch()
+        openThread()
+        XCTAssertEqual(input.value as? String, text)
+        XCTAssertFalse(app.staticTexts["Xin chào"].exists)
+        tap(input)
+        input.typeText("\n")
+        shown(app.staticTexts["Xin chào"])
+        app.terminate()
+        app.launch()
+        openThread()
+        shown(app.staticTexts["Xin chào"])
+        XCTAssertNotEqual(input.value as? String, text)
+    }
+
     func testVietnameseStandaloneJourney() {
         signInToFreshFixture()
         let thread = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "thread.")).firstMatch

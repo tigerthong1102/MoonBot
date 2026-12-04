@@ -48,12 +48,8 @@ public struct MobileProviderCatalog: Sendable {
 
     init(data: Data, origin: String, connectionID: String) throws {
         let catalog = try JSONDecoder().decode(Catalog.self, from: data)
-        // The mobile login contract binds the saved connection to SHA-256 of JSON [origin, account].
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .withoutEscapingSlashes
-        let identity = try encoder.encode([origin, catalog.account])
-        let hash = SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
-        guard catalog.version == 1, !catalog.account.isEmpty, connectionID == "mobile-" + hash,
+        try Self.checkAccount(catalog.account, origin: origin, connectionID: connectionID)
+        guard catalog.version == 1,
               catalog.engines.count == 1, let engine = catalog.engines.first,
               engine.instanceId == "startupbot-text", engine.driverKind == "openrouter",
               engine.execution == "gateway", engine.capabilities == ["textChat"],
@@ -73,5 +69,14 @@ public struct MobileProviderCatalog: Sendable {
         wallet = walletState
         defaultModel = engine.defaultModel
         models = engine.models
+    }
+
+    static func checkAccount(_ account: String, origin: String, connectionID: String) throws {
+        // The mobile login contract binds the saved connection to SHA-256 of JSON [origin, account].
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        let identity = try encoder.encode([origin, account])
+        let hash = SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
+        guard !account.isEmpty, connectionID == "mobile-" + hash else { throw APIError.badURL }
     }
 }

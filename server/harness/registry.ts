@@ -117,6 +117,7 @@ export class ProviderRegistry {
   /** Engines the start-up read has not probed yet; null outside that read. */
   private unread: Set<InstanceId> | null = null;
   private snapshotGeneration = 0;
+  private latestProbe = new WeakMap<ProviderInstance, { generation: number; snapshot: ProviderSnapshot }>();
   private manifestWatched = false;
   private readonly signedInListeners = new Set<(instanceId: InstanceId) => void>();
   /** Per instance object: settings that reload an engine make a new one, so its status is read afresh. */
@@ -234,7 +235,11 @@ export class ProviderRegistry {
         && (held.settledAt === undefined || Date.now() - held.settledAt < SNAPSHOT_REUSE_MS)) return held.read;
       const current: SharedRead = { generation: this.snapshotGeneration, read: withinDeadline(read) };
       held = current;
-      current.read.then(() => { current.settledAt = Date.now(); }, () => { if (held === current) held = undefined; });
+      this.latestProbe.delete(instance);
+      current.read.then((snapshot) => {
+        current.settledAt = Date.now();
+        if (held === current) this.latestProbe.set(instance, { generation: current.generation, snapshot });
+      }, () => { if (held === current) held = undefined; });
       return current.read;
     };
   }
@@ -306,6 +311,14 @@ export class ProviderRegistry {
 
   get(instanceId: InstanceId): ProviderInstance | null {
     return this.byId.get(instanceId)?.live ?? null;
+  }
+
+  confirmedAvailable(instance: ProviderInstance): boolean {
+    const latest = this.latestProbe.get(instance);
+    if (!latest || latest.generation !== this.snapshotGeneration || this.get(instance.instanceId) !== instance) return false;
+    const { snapshot } = latest;
+    return this.lastSnapshot(instance.instanceId) === snapshot && snapshot.state === "available" &&
+      snapshot.authenticated !== false && !snapshot.notEngineCli;
   }
 
   lastSnapshot(instanceId: InstanceId): ProviderSnapshot | undefined {

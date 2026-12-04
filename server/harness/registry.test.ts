@@ -308,6 +308,29 @@ describe("ProviderRegistry", () => {
     expect(described.capabilities.effortLevels).toBeUndefined();
   });
 
+  it("requires a current live availability observation and forgets it on invalidation or replacement", async () => {
+    let authenticated = true;
+    const fake = makeFakeDriver({ get answer() { return { state: "available" as const, authenticated }; } });
+    const registry = new ProviderRegistry([fake.driver]);
+    await registry.load({ a: { driver: "fake" } });
+    const first = registry.get("a")!;
+    expect(registry.confirmedAvailable(first)).toBe(false);
+    await registry.describe();
+    expect(registry.confirmedAvailable(first)).toBe(true);
+    registry.forgetSnapshots();
+    expect(registry.confirmedAvailable(first)).toBe(false);
+    authenticated = false;
+    await registry.describe();
+    expect(registry.confirmedAvailable(first)).toBe(false);
+    authenticated = true;
+    registry.forgetSnapshots();
+    await registry.describe();
+    expect(registry.confirmedAvailable(first)).toBe(true);
+    await registry.load({ a: { driver: "fake", displayName: "Replacement" } });
+    expect(registry.get("a")).not.toBe(first);
+    expect(registry.confirmedAvailable(first)).toBe(false);
+  });
+
   it("exposes model-variant support without manufacturing an effort list", async () => {
     const fake = makeFakeDriver();
     const registry = new ProviderRegistry([fake.driver]);

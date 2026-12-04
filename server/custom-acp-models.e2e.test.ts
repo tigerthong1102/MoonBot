@@ -52,7 +52,8 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     await waitForExit(fixture.child, { signal: "SIGTERM" });
     const configPath = join(dataDir, "config.json");
     const config = JSON.parse(readFileSync(configPath, "utf8"));
-    const fakeCli = fileURLToPath(new URL("./testing/fake-custom-acp-models.ts", import.meta.url));
+    const fakeCli = join(nativeDir, "fake-custom-acp-models.mts");
+    writeFileSync(fakeCli, readFileSync(new URL("./testing/fake-custom-acp-models.ts", import.meta.url)));
     config.instances[engineId] = { driver: "customAcp", displayName: "Custom model fixture",
       config: { cli: `${JSON.stringify(process.execPath)} --experimental-strip-types ${JSON.stringify(fakeCli)}` },
       environment: { FAKE_CUSTOM_ACP_DIRECTORY: nativeDir } };
@@ -146,6 +147,16 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     await turn(a.id, threadA, "ACP_PICKER_A_RESTART", chosen.a);
     await turn(b.id, threadB, "ACP_PICKER_B_RESTART", chosen.b);
     await turn(a.id, sibling, "ACP_PICKER_SIBLING_RESTART", chosen.sibling);
+    await assertSelections();
+    await api("POST", `/api/instances/${engineId}/refresh-models`, {});
+    await api("PATCH", taskPath, { modelSelection: chosen.a, requireAvailableModel: "variant", updateBotDefault: true });
+    await api("PATCH", modelPath, { ...chosen.b, requireAvailableModel: "variant" });
+    writeFileSync(fakeCli, "process.exit(1);");
+    const offline = (await api("GET", "/api/instances?fresh=1")).instances.find((entry: any) => entry.instanceId === engineId);
+    expect(offline.snapshot.state).toBe("unavailable");
+    expect(offline.models).toEqual(engine.models);
+    await api("PATCH", taskPath, { modelSelection: chosen.sibling, requireAvailableModel: "variant", updateBotDefault: true }, 400);
+    await api("PATCH", modelPath, { ...chosen.sibling, requireAvailableModel: "variant" }, 400);
     await assertSelections();
   } finally {
     const evidencePath = `${logPath}.custom-acp-models.json`;

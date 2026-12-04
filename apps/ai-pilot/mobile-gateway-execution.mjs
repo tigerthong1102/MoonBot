@@ -30,7 +30,7 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
     check(!db.prepare(`SELECT 1 FROM gateway_pins WHERE owner=? AND state='blocked'
       UNION ALL SELECT 1 FROM gateway_pending_evidence WHERE owner=? LIMIT 1`).get(account,account));
   }
-  function current(request,replay=false) {
+  function current(request,useAdmittedWire=false) {
     check(db.isTransaction);
     const {id,choice,prompt} = request;
     check(Object.keys(request).sort().join() === "choice,id,prompt" && typeof id === "string" &&
@@ -48,7 +48,7 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
       count(reserveMicros) && reserveMicros>0 && typeof start==="function");
     check(typeof driver.encodeText==="function");
     let wire,wireHash,legacyFingerprint;
-    if(replay) {
+    if(useAdmittedWire) {
       const stored=db.prepare("SELECT wireHash,legacyFingerprint FROM gateway_wire_v1 WHERE owner=? AND id=?").get(account,id);
       check(stored);
       ({wireHash,legacyFingerprint}=stored);
@@ -85,8 +85,8 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
     const request = structuredClone(input);
     const {id,choice:{account}} = request;
     const receipt = {id,status:"observed",settlement:"pending"};
-    function match(replay=false) {
-      const bound = current(request,replay);
+    function match(useAdmittedWire=false) {
+      const bound = current(request,useAdmittedWire);
       check(bound.confirmation===confirmation);
       return bound;
     }
@@ -199,7 +199,7 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
       closed = true;
       ledger.tx(()=>{
         check(done===true && !failed && read(account,id)?.evidence);
-        match();
+        match(true);
         transition("attempted","observed");
       });
       return receipt;

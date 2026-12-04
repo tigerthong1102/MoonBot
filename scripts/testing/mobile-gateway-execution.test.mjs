@@ -429,3 +429,35 @@ it("rolls back the context change, wire digest and hold when admission itself ch
   await expect(f.send(r,f.quote(r).confirmation)).rejects.toThrow();
   for(const table of ["mobile_turns","gateway_wire_v1","gateway_pins","holds"]) expect(f.rows(table)).toEqual([]);
 });
+it.each(["history","terms","generation","thread","session"])("uses admitted wire evidence but revalidates authority after dispatch when %s changes",async change=>{
+  const f=fixture(),peer=f.connect(),r=request(),q=f.quote(r).confirmation;
+  let finish;
+  f.run=({observe})=>{
+    observe(usage);
+    return new Promise(resolve=>{finish=resolve;});
+  };
+  const pending=f.send(r,q);
+  expect(f.calls).toEqual(["a"]);
+  peer.tx(()=>{
+    history(peer.db,id,r.prompt,"completed by peer");
+    history(peer.db,"later","new prompt","new answer");
+  });
+  if(change==="terms") f.scope.termsProof=digest("different terms");
+  if(change==="generation") f.scope.historyGeneration++;
+  if(change==="thread") f.scope.threadInstance="replacement";
+  if(change==="session") f.scope.sessionProof=digest("replacement");
+  finish(true);
+  if(change==="history") {
+    const receipt=await pending;
+    expect(receipt.status).toBe("observed");
+    f.open();
+    expect(await f.send(r,q)).toEqual(receipt);
+  } else {
+    await expect(pending).rejects.toThrow("gateway_reconciliation_required");
+    expect(f.rows("gateway_pins")[0].state).toBe("uncertain");
+    await expect(f.send(r,q)).rejects.toThrow();
+  }
+  expect(f.rows("events")).toHaveLength(1);
+  expect(f.rows("holds")).toHaveLength(1);
+  expect(f.calls).toEqual(["a"]);
+});

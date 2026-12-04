@@ -82,14 +82,14 @@ async function consume(response, contract, check, onDelta, signal) {
 }
 
 // A dispatched request may incur charges even if no response arrives. Never retry or expose upstream errors.
-export async function sendOpenAIText({config,current,messages,admittedFingerprint,key,project,http,onDelta,signal,timeoutMs=90000}) {
+export async function sendOpenAIText({config,current,messages,admittedFingerprint,key,project,http,onDelta,observeUsage,signal,timeoutMs=90000}) {
   let contract;
   try {
     if (project !== undefined && (typeof project !== "string" || !/^proj_[A-Za-z0-9_-]{1,100}$/.test(project))) throw unavailable();
     if (typeof http !== "function" || typeof onDelta !== "function" || !(signal instanceof AbortSignal) ||
         signal.aborted || !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 90000 ||
         typeof key !== "string" || !/^[A-Za-z0-9_-]{1,512}$/.test(key) || digest(key) !== current.keyHash) throw unavailable();
-    contract = openAITextContract(config,current,messages,admittedFingerprint);
+    contract = openAITextContract(config,current,messages,admittedFingerprint,observeUsage);
   } catch {
     throw unavailable();
   }

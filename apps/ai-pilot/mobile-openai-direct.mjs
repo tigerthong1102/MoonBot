@@ -47,7 +47,7 @@ export function openAITextFingerprint(config, turn, messages) {
   return prepare(config,turn,messages).fingerprint;
 }
 
-export function openAITextContract(config, current, messages, admittedFingerprint) {
+export function openAITextContract(config, current, messages, admittedFingerprint, observeUsage = () => {}) {
   const request = prepare(config,current,messages);
   if (request.fingerprint !== admittedFingerprint) invalid();
   const model = current.model, maxOutput = config.maxOutput;
@@ -61,7 +61,31 @@ export function openAITextContract(config, current, messages, admittedFingerprin
       if (!finish || !usage) invalid();
       return {kind:"complete",fingerprint:request.fingerprint,generation,finish,usage,billing:"unverified"};
     }
-    const event = parseEvent(data);
+    let event;
+    try {
+      event = parseEvent(data);
+    } catch (error) {
+      observeUsage({generation,invalid:true,hash:digest(data)});
+      throw error;
+    }
+    if (event?.usage == null) return acceptEvent(event);
+    const observed = {
+      generation:identifier(event.id) ? event.id : null,hash:digest(data),
+      input:count(event.usage.prompt_tokens) ? event.usage.prompt_tokens : null,
+      output:count(event.usage.completion_tokens) ? event.usage.completion_tokens : null
+    };
+    let result;
+    try {
+      result = acceptEvent(event);
+    } catch (error) {
+      observeUsage({...observed,invalid:true});
+      throw error;
+    }
+    observeUsage({...observed,usage});
+    return result;
+  }
+
+  function acceptEvent(event) {
     if (usage || event?.object !== "chat.completion.chunk" || event.error != null || (event.service_tier != null && event.service_tier !== "default") ||
         !identifier(event.id) || (generation && generation !== event.id) || event.model !== model ||
         !Array.isArray(event.choices)) invalid();

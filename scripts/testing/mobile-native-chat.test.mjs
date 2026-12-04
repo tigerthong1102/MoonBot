@@ -1263,3 +1263,34 @@ it("binds personal consent to the approved project and keeps ambiguous exposure 
   expect(row).toMatchObject({cost:null,reserved:100064});
   expect(JSON.parse(row.streamEvidence)).toMatchObject({project:profile.project,usage:null});
 });
+
+it.each(["over","eof","contradiction","duplicate"])("persists OpenAI usage before DONE and fences suspect exposure after reopen (%s)",async kind=>{
+  const {post,send,input}=await personalFixture();
+  const frame=fields=>"data: "+JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"observed",...fields})+"\n\n";
+  const usage=(n,total=n+1)=>frame({choices:[],usage:{prompt_tokens:n,completion_tokens:1,total_tokens:total}});
+  const first=kind==="over" ? 200000 : 2;
+  fixture.behavior.openAI=vi.fn(async()=>new Response(
+    frame({choices:[{index:0,delta:{content:"answer"},finish_reason:"stop"}]})+
+    usage(first,kind==="contradiction" ? 99 : first+1)+(kind==="duplicate" ? usage(200000) : "")+
+    (kind==="eof" ? "" : "data: [DONE]\n\n"),{headers:{"content-type":"text/event-stream"}}));
+  expect((await post("messages",send)).status).toBe(503);
+  await fixture.reopen();
+  const db=fixture.ledger.db;
+  const row=db.prepare("SELECT * FROM mobile_byok_usage").get();
+  expect(row).toMatchObject({cost:null,reserved:100064,generation:"observed"});
+  const evidence=JSON.parse(row.streamEvidence);
+  expect(evidence.observations[0].input).toBe(first);
+  if(kind==="duplicate") expect(evidence.observations[1]).toMatchObject({invalid:true,input:200000});
+  if(kind!=="contradiction") expect(evidence.usage.input).toBe(first);
+  if(kind==="eof") {
+    expect(evidence.blocked).toBeFalsy();
+    return;
+  }
+  expect(evidence.blocked).toBe(true);
+  db.prepare("UPDATE mobile_byok_usage SET created=0").run();
+  const next={...input,id:randomUUID()};
+  const quote=await (await post("quote",{...next,key:undefined})).json();
+  expect((await post("messages",{...next,confirmation:quote.confirmation})).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+  expect(db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(1);
+});

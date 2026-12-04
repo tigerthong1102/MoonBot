@@ -23,10 +23,16 @@ export async function dispatchOpenAI({ledger,policy,current,messages,fingerprint
       digest(key) !== keyHash || !(signal instanceof AbortSignal) || signal.aborted ||
       typeof http !== "function" || typeof onDelta !== "function") conflict();
 
-  const record = usage => JSON.stringify({schema:"openai-unverified-v1",project,fingerprint,usage});
+  const evidence = {schema:"openai-unverified-v1",project,fingerprint,usage:null,observations:[]};
+  const limits = JSON.parse(price.policy);
   ledger.tx(() => {
     ledger.assertRequestPayer(owner,id,provider);
     ledger.assertPersonalRetry(owner,id,provider,keyHash,fingerprint);
+    if (db.prepare(`SELECT 1 FROM mobile_byok_usage WHERE owner=? AND provider=? AND cost IS NULL AND
+      (json_extract(streamEvidence,'$.blocked')=1 OR
+       json_extract(streamEvidence,'$.usage.input')>json_extract(policy,'$.maxInput') OR
+       json_extract(streamEvidence,'$.usage.output')>json_extract(policy,'$.maxOutput')) LIMIT 1`)
+      .get(owner,provider)) throw new Fault(409,"provider_review_required");
     const now = Date.now();
     const recent = db.prepare("SELECT count(*) AS n FROM mobile_byok_usage WHERE owner=? AND provider=? AND created>=?")
       .get(owner,provider,now-60000).n;
@@ -34,31 +40,40 @@ export async function dispatchOpenAI({ledger,policy,current,messages,fingerprint
     const {settled,pending,carried} = personalUsage(db,owner,provider,now);
     if (settled+pending+carried+price.ceilingMicros > 250000) throw new Fault(429,"provider_daily_limit");
     db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,provider,policy,sessionProof,streamEvidence) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run(owner,id,now,model,keyHash,price.ceilingMicros,provider,price.policy,sessionProof,record(null));
+      .run(owner,id,now,model,keyHash,price.ceilingMicros,provider,price.policy,sessionProof,JSON.stringify(evidence));
     if (admit() !== true || signal.aborted) conflict();
     requirePinnedOpenAIPrice(db,policy,current,price.policyHash);
   });
 
-  function evidence(generation,usage=null) {
+  function persist(generation,observation) {
     ledger.tx(() => {
-      if (db.prepare("SELECT 1 FROM mobile_byok_usage WHERE provider=? AND generation=? AND (owner<>? OR id<>?)")
-        .get(provider,generation,owner,id)) conflict();
-      const saved = db.prepare(`UPDATE mobile_byok_usage SET generation=?,streamEvidence=?
-        WHERE owner=? AND id=? AND provider=? AND policy=? AND cost IS NULL AND (generation IS NULL OR generation=?)`)
-        .run(generation,record(usage),owner,id,provider,price.policy,generation);
+      const collision = generation && db.prepare("SELECT 1 FROM mobile_byok_usage WHERE provider=? AND generation=? AND (owner<>? OR id<>?)")
+        .get(provider,generation,owner,id);
+      if (observation) {
+        evidence.observations.push(observation);
+        if (observation.usage) evidence.usage=observation.usage;
+        if (observation.invalid || observation.input>limits.maxInput || observation.output>limits.maxOutput)
+          evidence.blocked=true;
+      }
+      if (collision) {
+        evidence.blocked=true;
+        evidence.conflictingGeneration=generation;
+      }
+      const saved = db.prepare(`UPDATE mobile_byok_usage SET generation=coalesce(generation,?),streamEvidence=?
+        WHERE owner=? AND id=? AND provider=? AND policy=? AND cost IS NULL`)
+        .run(collision ? null : generation ?? null,JSON.stringify(evidence),owner,id,provider,price.policy);
       if (saved.changes !== 1) conflict();
     });
+    if (evidence.blocked) conflict();
   }
   let recorded = false;
-  const result = await sendOpenAIText({config,current,messages,admittedFingerprint:fingerprint,key,project,http,signal,
+  return sendOpenAIText({config,current,messages,admittedFingerprint:fingerprint,key,project,http,signal,
+    observeUsage(observation) { persist(observation.generation,observation); },
     onDelta(delta,abort) {
       if (!recorded) {
-        evidence(delta.generation);
+        persist(delta.generation);
         recorded = true;
       }
       return onDelta(delta,abort);
     }});
-  evidence(result.generation,result.usage);
-  if (result.usage.input > JSON.parse(price.policy).maxInput) throw new Fault(503,"openai_direct_outcome_unknown");
-  return result;
 }

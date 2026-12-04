@@ -879,13 +879,10 @@ struct ChatView: View {
         let request = draftRequest
         let scope = draftScope
         if request.store != nil || scope != nil {
-            guard verifiedDraft == request, let store = request.store, let scope else {
+            guard verifiedDraft == request, request.store != nil, scope != nil else {
                 draftUnavailable = true
                 return
             }
-            do { try store.clear(request.thread, scope: scope) }
-            catch { draftUnavailable = true; return }
-            excludedDraft = draftAtSend
         }
         sendingMessage = true
         attachmentError = nil
@@ -896,6 +893,14 @@ struct ChatView: View {
                 text: modeAtSend.message(text),
                 attachments: outgoingAttachments,
                 to: chatAtSend, draftScope: scope, expectedRevision: request.revision,
+                prepareScopedSend: {
+                    guard request == draftRequest, verifiedDraft == request, let store = request.store,
+                          let scope, draftScope == scope, draft == draftAtSend else { return false }
+                    do { try store.clear(request.thread, scope: scope) }
+                    catch { draftUnavailable = true; return false }
+                    excludedDraft = draftAtSend
+                    return true
+                },
                 scopeRefused: { if let scope { refuseDraft(request, scope: scope) } }
             )
             sendingMessage = false

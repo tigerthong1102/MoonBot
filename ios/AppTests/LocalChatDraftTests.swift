@@ -45,6 +45,8 @@ final class LocalChatDraftTests: XCTestCase {
         var ids = ScopedSendIDs<Int>()
         let first = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))
         for i in 1..<20 { XCTAssertNotNil(ids.reserve(i, scope: a, revision: revision)) }
+        XCTAssertTrue(ids.canReserve(0, scope: a, revision: revision))
+        XCTAssertFalse(ids.canReserve(20, scope: a, revision: revision))
         XCTAssertNil(ids.reserve(20, scope: a, revision: revision))
         XCTAssertEqual(ids.reserve(0, scope: a, revision: revision), first)
         ids.acknowledge(first, message: 0, scope: a, revision: revision)

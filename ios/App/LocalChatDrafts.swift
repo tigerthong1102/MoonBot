@@ -193,6 +193,10 @@ struct ScopedSendIDs<Message: Hashable> {
 
     private var pending: [Key: String] = [:]
 
+    func canReserve(_ message: Message, scope: CompanionClient.DraftScope, revision: UUID) -> Bool {
+        pending.count < 20 || pending[Key(revision: revision, scope: scope, message: message)] != nil
+    }
+
     mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope, revision: UUID) -> String? {
         let key = Key(revision: revision, scope: scope, message: message)
         if let existing = pending[key] { return existing }

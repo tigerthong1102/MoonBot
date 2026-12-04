@@ -975,6 +975,7 @@ final class Session: ObservableObject {
         to chat: Chat,
         draftScope: CompanionClient.DraftScope? = nil,
         expectedRevision: UUID? = nil,
+        prepareScopedSend: (() -> Bool)? = nil,
         scopeRefused: (() -> Void)? = nil
     ) async -> Bool {
         let revision = clientRevision
@@ -1024,10 +1025,12 @@ final class Session: ObservableObject {
             let sendID: String
             if let draftScope {
                 guard revision == clientRevision else { return false }
-                guard let reserved = scopedSendIDs.reserve(draftKey, scope: draftScope, revision: revision) else {
+                guard scopedSendIDs.canReserve(draftKey, scope: draftScope, revision: revision) else {
                     actionError = AppLanguage.message(LocalizedStringResource("20 messages are unconfirmed. Check chat history before retrying an unchanged message. Starting a new session loses retry IDs and may cause duplicate charges.", table: "StartupBotMobile"))
                     return false
                 }
+                guard prepareScopedSend?() != false, revision == clientRevision,
+                      let reserved = scopedSendIDs.reserve(draftKey, scope: draftScope, revision: revision) else { return false }
                 sendID = reserved
             } else {
                 if attachmentSendIDs.count >= 20, attachmentSendIDs[draftKey] == nil {

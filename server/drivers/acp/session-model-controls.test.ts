@@ -122,6 +122,14 @@ describe("picking the session model before the setter runs", () => {
     expect(picked).toMatchObject({ turn: { model: "two", variant: "max" }, variant: "max", reportedModel: "two-max", staleProcess: false, notice: null });
   });
 
+  it("refuses fallback and normalization for an exact variant selection", () => {
+    const requested = { threadId: "t", text: "hi", model: "retired", variant: "high", strictVariant: true };
+    const input = { configId: "model", session: { sessionConfigResult: modern("one") }, requested, turn: requested,
+      variant: requested.variant, reportedModel: requested.model, catalog, launchedThisTurn: true };
+    expect(() => pickSessionModel({ displayName: "Agent", fallbackModel: () => "one" }, input)).toThrow("unavailable");
+    expect(() => pickSessionModel({ displayName: "Agent", normalizeSessionSelection: turn => ({ ...turn, model: "two" }) }, input)).toThrow("substituted");
+  });
+
   it("falls back to the driver's pick with one notice per session for a model the session no longer offers", () => {
     const session = { sessionConfigResult: modern("one") };
     const support = { displayName: "Agent", fallbackModel: () => "one" };

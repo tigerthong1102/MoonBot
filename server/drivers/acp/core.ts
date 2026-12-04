@@ -1390,6 +1390,10 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             if (variant !== undefined && requestedVariantOption().currentValue !== variant) {
               throw new Error(`${support.displayName} changed variant before the prompt`);
             } const promptOutcome = await support.promptOutcome?.(instanceId, sessionId);
+            if (turn.strictVariant && (!modelControls.confirms(turn.model) || cliTurn.model !== turn.model ||
+              !turn.variant || variant !== turn.variant || requestedVariantOption().currentValue !== turn.variant)) {
+              throw new Error(`${support.displayName} could not confirm the requested model and variant`);
+            }
             if (state.settled || state.stopped || session.closing) throw new Error("turn stopped");
             state.promptSent = true;
             if (!support.promptUnreachedModel) acknowledge();

@@ -22,13 +22,15 @@ function requireState(condition,error="closed") {
   if(!condition) throw new Error(error);
 }
 
+const uuid=value=>typeof value==="string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
+
 function epochSource(db,deployment) {
   function read() {
     const rows=db.prepare("SELECT * FROM authority").all();
     const row=rows[0];
     requireState(rows.length===1 && row.deployment===deployment &&
       Number.isSafeInteger(row.revision) && row.revision>0 &&
-      /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(row.epoch) &&
+      uuid(row.epoch) && (uuid(row.nonce) || (row.phase==="closed" && row.nonce===null)) &&
       ["open","closed"].includes(row.phase));
     return row;
   }
@@ -39,22 +41,27 @@ function epochSource(db,deployment) {
     return exclusive(row=>{
       requireState(row.phase==="open" && row.epoch===expected && row.revision<Number.MAX_SAFE_INTEGER);
       const epoch=randomUUID();
-      db.prepare("UPDATE authority SET epoch=?,revision=revision+1,phase='closed'").run(epoch);
+      db.prepare("UPDATE authority SET epoch=?,revision=revision+1,phase='closed',nonce=NULL").run(epoch);
       return epoch;
     });
   }
   function marker(local,row) {
     const rows=local.prepare("SELECT * FROM marker").all();
-    requireState(rows.length===1 && rows[0].deployment===deployment && rows[0].epoch===row.epoch);
+    requireState(rows.length===1 && rows[0].deployment===deployment && rows[0].epoch===row.epoch &&
+      uuid(row.nonce) && rows[0].nonce===row.nonce);
   }
   function stage(local,expected,verify) {
     exclusive(row=>{
-      requireState(row.phase==="closed" && row.epoch===expected);
+      requireState(row.phase==="closed" && row.epoch===expected && row.nonce===null);
+      const nonce=randomUUID();
       transaction(local,()=>{
-        requireState(local.prepare("UPDATE marker SET epoch=? WHERE deployment=?").run(expected,deployment).changes===1);
-        marker(local,row);
+        requireState(local.prepare("UPDATE marker SET epoch=?,nonce=? WHERE deployment=?")
+          .run(expected,nonce,deployment).changes===1);
         requireState(verify()===true);
+        marker(local,{...row,nonce});
       });
+      requireState(db.prepare("UPDATE authority SET nonce=? WHERE phase='closed' AND epoch=? AND nonce IS NULL")
+        .run(nonce,expected).changes===1);
     });
   }
   function reopen(local,expected) {
@@ -103,7 +110,7 @@ function epochSource(db,deployment) {
     }
     async function afterIssuer(token,confirmation,verify) {
       scope(token);
-      requireState(await verify(),"signed_out");
+      requireState((await verify())===true,"signed_out");
       return erase(token,confirmation);
     }
     return {login,scope,erase,afterIssuer};
@@ -122,15 +129,15 @@ async function fixture() {
     connections.push(db);
     return db;
   }
-  const deployment=randomUUID(),epoch=randomUUID();
+  const deployment=randomUUID(),epoch=randomUUID(),nonce=randomUUID();
   const external=open("authority"),live=open("ledger");
-  external.exec("CREATE TABLE authority(deployment TEXT,revision INTEGER,epoch TEXT,phase TEXT)");
-  external.prepare("INSERT INTO authority VALUES(?,1,?,'open')").run(deployment,epoch);
-  live.exec(`CREATE TABLE marker(deployment TEXT,epoch TEXT);
+  external.exec("CREATE TABLE authority(deployment TEXT,revision INTEGER,epoch TEXT,phase TEXT,nonce TEXT)");
+  external.prepare("INSERT INTO authority VALUES(?,1,?,'open',?)").run(deployment,epoch,nonce);
+  live.exec(`CREATE TABLE marker(deployment TEXT,epoch TEXT,nonce TEXT);
     CREATE TABLE sessions(token TEXT PRIMARY KEY,owner TEXT,epoch TEXT);
     CREATE TABLE history(owner TEXT PRIMARY KEY,generation INTEGER,turns INTEGER);
     INSERT INTO history VALUES('alice',0,2),('bob',0,1)`);
-  live.prepare("INSERT INTO marker VALUES(?,?)").run(deployment,epoch);
+  live.prepare("INSERT INTO marker VALUES(?,?,?)").run(deployment,epoch,nonce);
   const source=epochSource(external,deployment),old=source.worker(live,epoch);
   const token=old.login("alice"),confirmation=old.scope(token);
   await backup(live,join(root,"snapshot"));
@@ -225,4 +232,39 @@ it("exposes the limit when the ledger is silently rewound without closing and ad
   expect(()=>f.old.scope(f.token)).toThrow("signed_out");
   const unannounced=f.source.worker(f.snapshot,f.epoch);
   expect(unannounced.scope(f.token)).toEqual(f.confirmation);
+});
+
+it("never opens an unverified copy sharing the target epoch, even after another copy passes",async()=>{
+  const f=await fixture(),next=f.source.close(f.epoch);
+  f.snapshot.prepare("UPDATE marker SET epoch=?").run(next);
+  expect(()=>f.source.stage(f.snapshot,next,()=>false)).toThrow("closed");
+  expect(()=>f.source.reopen(f.snapshot,next)).toThrow("closed");
+  f.source.stage(f.live,next,()=>true);
+  expect(()=>f.source.reopen(f.snapshot,next)).toThrow("closed");
+  f.source.reopen(f.live,next);
+  expect(()=>f.source.worker(f.snapshot,next).login("alice")).toThrow("closed");
+  expect(f.source.worker(f.live,next).login("alice")).toBeTruthy();
+});
+
+it.each([{verified:false},"true",1,false,null])("rejects non-affirmative issuer output %j before erase",async result=>{
+  const f=await fixture(),worker=f.source.worker(f.snapshot,f.epoch),before=f.history();
+  await expect(worker.afterIssuer(f.token,f.confirmation,async()=>result)).rejects.toThrow("signed_out");
+  expect(f.history()).toEqual(before);
+  expect(await worker.afterIssuer(f.token,f.confirmation,async()=>true)).toBe(1);
+});
+
+it("requires fresh verification if the local marker commits but the authority write fails",async()=>{
+  const f=await fixture(),next=f.source.close(f.epoch);
+  f.external.exec("CREATE TEMP TRIGGER reject_stage BEFORE UPDATE ON authority BEGIN SELECT RAISE(ABORT,'interrupted'); END");
+  expect(()=>f.source.stage(f.snapshot,next,()=>true)).toThrow("interrupted");
+  const local=f.snapshot.prepare("SELECT epoch,nonce FROM marker").get();
+  expect(local.epoch).toBe(next);
+  f.external.close();
+  const restarted=epochSource(f.open("authority"),f.deployment);
+  expect(()=>restarted.reopen(f.snapshot,next)).toThrow("closed");
+  restarted.stage(f.snapshot,next,()=>true);
+  expect(f.snapshot.prepare("SELECT nonce FROM marker").get().nonce).not.toBe(local.nonce);
+  expect(()=>restarted.stage(f.live,next,()=>true)).toThrow("closed");
+  restarted.reopen(f.snapshot,next);
+  expect(restarted.worker(f.snapshot,next).login("alice")).toBeTruthy();
 });

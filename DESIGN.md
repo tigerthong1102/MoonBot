@@ -52,6 +52,9 @@ where they belong instead of adding new places.
   usage caps and choose whether they stop all new work or unattended work,
   because spending limits depend on the owner's budget and cannot be chosen
   safely for everyone. Keep these controls together in Settings.
+  A desktop-only Zalo Bot authentication pilot may use an internal release
+  gate while its owner identity, secure local execution and real-provider
+  acceptance remain unverified. The gate does not represent a user setting.
   AI Twin is available in the local desktop workspace and in the owner's
   personal Cloud. Your account holds its profile, approved lessons, learning
   sources and access controls. The person creates the Twin, chooses each

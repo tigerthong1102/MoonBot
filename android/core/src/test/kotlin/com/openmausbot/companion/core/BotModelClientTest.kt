@@ -32,6 +32,19 @@ class BotModelClientTest {
     }
 
     @Test
+    fun interruptSendsTheCurrentLanguage() = runBlocking {
+        val previous = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("vi-VN"))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+            client.interrupt("bot-1", "thread-1", "turn-1")
+            assertEquals("vi-VN", server.takeRequest().getHeader("Accept-Language"))
+        } finally {
+            java.util.Locale.setDefault(previous)
+        }
+    }
+
+    @Test
     fun updatesModelAndReasoningThroughTheNarrowRoute() = runBlocking {
         server.enqueue(json(botResponse(effort = "\"high\"")))
 

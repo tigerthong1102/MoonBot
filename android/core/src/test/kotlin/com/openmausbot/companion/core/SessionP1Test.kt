@@ -168,6 +168,17 @@ class SessionP1Test {
     }
 
     @Test
+    fun stopIncludesTheObservedTurnForTheCapturedMobileTask() = runTest {
+        val selected = bot("b1", "task-a", "task-a", "task-b")
+        val captured = selected.copy(tasks = selected.tasks?.map { it.copy(mobileTurnId = "run-" + it.threadId) })
+        val session = session { Fleet(listOf(captured), emptyList()) }
+        session.openNotification(target("b1", "task-b"))
+        server.enqueue(json("{}"))
+        session.interrupt(captured)
+        assertEquals(mapOf("threadId" to "task-a", "turnId" to "run-task-a"), body(server.takeRequest()))
+    }
+
+    @Test
     fun editRestoresOnlyConfirmedCancellationsNeverAlreadyDrainedSends() = runTest {
         val session = session()
         val chat = Chat.BotChat(bot("b1", "task-a", "task-a"))

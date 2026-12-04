@@ -279,6 +279,16 @@ final class SessionRequestTests: XCTestCase {
 
     @MainActor
     func testGoneThreadLinkDoesNotOpenTheSelectedConversation() async throws {
+        let defaults = UserDefaults.standard
+        let previousLanguage = defaults.object(forKey: PrefKey.language)
+        defer {
+            if let previousLanguage {
+                defaults.set(previousLanguage, forKey: PrefKey.language)
+            } else {
+                defaults.removeObject(forKey: PrefKey.language)
+            }
+        }
+        defaults.set("en", forKey: PrefKey.language)
         let ref = try JSONDecoder().decode(ThreadRef.self, from: Data("{\"botId\":\"bot\",\"threadId\":\"gone\",\"title\":\"Gone\"}".utf8))
         let (session, result) = try await exercise(status: 404, body: "{}", replace: false, fleet: Fleet(bots: [try bot()], groups: [])) { session, _ in
             await session.openThread(ref, shownBotId: nil)

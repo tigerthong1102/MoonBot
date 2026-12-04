@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -651,7 +652,7 @@ private fun LoadedChat(
         val council = if (explicitText == null && supportsCouncil) composer.council else RoomCouncilMode.OFF
         if (council != RoomCouncilMode.OFF && attachments.isNotEmpty()) return
         if (text.isEmpty() && (council != RoomCouncilMode.OFF || attachments.isEmpty())) return
-        if (preparingAttachments || sendingMessage) return
+        if (preparingAttachments || sendingMessage || (!desktopControls && chat.busy)) return
         val outgoing = attachments.toList()
         val draftAtSend = draft
         val originConnectionId = connection?.id
@@ -890,6 +891,7 @@ private fun LoadedChat(
                 sending = sendingMessage,
                 preparing = preparingAttachments,
                 busy = chat.busy,
+                mobileBusy = !desktopControls && chat.busy,
                 engineCanSteer = engineCanSteer,
                 queuedSends = queuedSends,
                 steering = steering,
@@ -1232,6 +1234,7 @@ private fun BoxScope.PlusSheet(
             modifier = Modifier
                 .chromeSheet()
                 .clip(RoundedCornerShape(PLUS_SHEET_RADIUS))
+                .verticalScroll(rememberScrollState())
                 .padding(vertical = 10.dp),
         ) {
             actions.forEach { action ->
@@ -1353,6 +1356,7 @@ private fun Composer(
     sending: Boolean,
     preparing: Boolean,
     busy: Boolean,
+    mobileBusy: Boolean,
     engineCanSteer: Boolean,
     queuedSends: List<QueuedSend>,
     steering: Boolean,
@@ -1364,7 +1368,7 @@ private fun Composer(
     onRemoveAttachment: (PendingMessageAttachment) -> Unit,
     onDismissError: () -> Unit,
 ) {
-    val canSend = AttachmentImportRules.canSend(draft, attachments.size, preparing, sending) &&
+    val canSend = !mobileBusy && AttachmentImportRules.canSend(draft, attachments.size, preparing, sending) &&
         (council == null || council == RoomCouncilMode.OFF || (draft.isNotBlank() && attachments.isEmpty()))
     val inFlight = preparing || sending
     val turn = animateFloatAsState(
@@ -1475,6 +1479,7 @@ private fun Composer(
                 draft = draft,
                 onSelect = onSelectCommand,
                 onClose = onCloseHud,
+                disabled = { mobileBusy && it.effect is SlashEffect.Send },
             )
 
             ComposerAccessory.CHIPS -> PredictiveChipsRow(chips = chips, onSelect = onSelectChip)
@@ -1557,6 +1562,8 @@ private fun Composer(
                             text = ComposerPromise.placeholder(
                                 name = name,
                                 busy = busy,
+                                mobileBusy = mobileBusy,
+                                mobileBusyLabel = stringResource(R.string.mobile_wait_for_turn),
                                 engineCanSteer = engineCanSteer,
                                 sending = sending,
                                 listening = dictationListening,

@@ -13,17 +13,23 @@ import json, os, pathlib, sys
 args = sys.argv[2:] if pathlib.Path(sys.argv[0]).name == "xcrun" else ["build", *sys.argv[1:]]
 with open(os.environ["CALLS"], "a") as out:
     print(json.dumps(args), file=out)
+failures = json.loads(os.environ["FAILURES"])
 if args[0] == "list":
+    if failures.get("list"):
+        sys.exit(failures["list"])
+    if os.environ["INVALID_JSON"]:
+        print("invalid inventory")
+        sys.exit()
     print(json.dumps({"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2":[
         {"name":"iPhone SE","deviceTypeIdentifier":"fixture-type","udid":"existing"}]}}))
 if args[0] == "create":
     print(os.environ["CREATED"])
-sys.exit(json.loads(os.environ["FAILURES"]).get(args[0], 0))
+sys.exit(failures.get(args[0], 0))
 '''
 
 
 class PairingSmoke(unittest.TestCase):
-    def exercise(self, status, created=DEVICE, **failures):
+    def exercise(self, status, created=DEVICE, invalid_json=False, **failures):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             for tool in ["xcrun", "xcodebuild"]:
@@ -33,8 +39,12 @@ class PairingSmoke(unittest.TestCase):
             calls = root / "calls"
             result = subprocess.run(["bash", str(SCRIPT)], cwd=root, text=True, capture_output=True,
                                     env={"PATH": folder + os.pathsep + os.environ["PATH"], "HOME": folder,
+                                         "INVALID_JSON": "yes" if invalid_json else "",
                                          "CALLS": str(calls), "CREATED": created, "FAILURES": json.dumps(failures)})
             self.assertEqual(result.returncode, status, result.stderr)
+            self.assertNotIn("JSONDecodeError", result.stderr)
+            if invalid_json:
+                self.assertIn("Invalid simulator inventory", result.stderr)
             return [json.loads(line) for line in calls.read_text().splitlines()]
 
     def test_waits_for_new_device_and_preserves_pairing_test(self):
@@ -57,6 +67,12 @@ class PairingSmoke(unittest.TestCase):
         calls = self.exercise(124, bootstatus=124)
         self.assertNotIn("build", [c[0] for c in calls])
         self.assertEqual(calls[-1], ["delete", DEVICE])
+
+    def test_discovery_timeout_preserves_status_without_parsing_empty_output(self):
+        self.assertEqual([c[0] for c in self.exercise(124, list=124)], ["list"])
+
+    def test_invalid_inventory_stops_before_create(self):
+        self.assertEqual([c[0] for c in self.exercise(1, invalid_json=True)], ["list"])
 
     def test_invalid_create_result_never_targets_an_existing_device(self):
         self.assertEqual([c[0] for c in self.exercise(1, created="booted")], ["list", "create"])

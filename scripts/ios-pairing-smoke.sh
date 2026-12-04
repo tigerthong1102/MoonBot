@@ -3,16 +3,23 @@ set -euo pipefail
 cd "$(dirname "$0")/../ios"
 sim() { python3 ../scripts/mobile-command.py "$1" xcrun simctl "${@:2}"; }
 
-selection=$(sim 30 list devices available -j | python3 -c '
+inventory=$(sim 300 list devices available -j)
+selection=$(python3 -c '
 import json, sys
-for runtime, devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=True):
+try:
+    inventory = json.load(sys.stdin)["devices"]
+except (ValueError, KeyError, TypeError):
+    sys.exit("Invalid simulator inventory")
+if not isinstance(inventory, dict):
+    sys.exit("Invalid simulator inventory")
+for runtime, devices in sorted(inventory.items(), reverse=True):
     for device in devices:
         if ".iOS-" in runtime and device["name"].startswith("iPhone"):
             print(device["deviceTypeIdentifier"], runtime)
             sys.exit()
-sys.exit("No available iPhone simulator")')
+sys.exit("No available iPhone simulator")' <<< "$inventory")
 read -r device runtime <<< "$selection"
-id=$(sim 30 create StartupBot-Pairing "$device" "$runtime")
+id=$(sim 300 create StartupBot-Pairing "$device" "$runtime")
 if ! [[ $id =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]; then
   echo 'simctl create returned no valid device ID' >&2
   exit 1

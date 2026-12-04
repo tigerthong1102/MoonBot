@@ -186,6 +186,51 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    func testPairedCatalogAndModelWriteDiscardSameIDReplacement() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "same", name: "Fixture", host: "127.0.0.1", port: 19991)
+        func client(_ token: String) -> CompanionClient {
+            CompanionClient(connection: connection, token: token, session: transport)
+        }
+        let json = #"{"id":"bot","threadId":"thread","name":"Scout","title":"Fixture","description":"Fixture","notifications":true,"color":"blue","unread":false,"createdAt":1,"modelSelection":{"instanceId":"a","model":"old"}}"#
+        let original = try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+        let session = Session(fixtureClient: client("first"), fleet: Fleet(bots: [original], groups: []))
+        let first = session.clientRevision
+        let reading = expectation(description: "Catalog request")
+        DeferredResponseProtocol.started = { reading.fulfill() }
+        let catalog = Task { await session.modelInstances(revision: first) }
+        await fulfillment(of: [reading], timeout: 5)
+        session.replaceFixtureClient(client("second"), restartRuntime: false)
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"instances":[{"instanceId":"a","driverKind":"custom","snapshot":{"state":"available"},"models":{"default":"old","options":[]}}]}"#)
+        let discarded = await catalog.value
+        XCTAssertTrue(discarded.isEmpty)
+
+        let second = session.clientRevision
+        let writing = expectation(description: "Model change")
+        DeferredResponseProtocol.started = { writing.fulfill() }
+        let selection = ModelSelection(instanceId: "a", model: "new")
+        let write = Task { await session.updateModel(selection, for: original, revision: second, confirmThread: true) }
+        await fulfillment(of: [writing], timeout: 5)
+        session.replaceFixtureClient(client("third"), restartRuntime: false)
+        let updated = String(json.dropLast()) + #","tasks":[{"threadId":"thread","title":"Fixture","createdAt":1,"modelSelection":{"instanceId":"a","model":"new"}}]}"#
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"bot":\#(updated)}"#)
+        let rejected = await write.value
+        XCTAssertNil(rejected)
+        XCTAssertEqual(session.state.bot("bot")?.currentTaskModelSelection, original.modelSelection)
+        XCTAssertNil(session.actionError)
+
+        DeferredResponseProtocol.started = {
+            XCTFail("A stale form must not use the new client")
+            try? DeferredResponseProtocol.finish(status: 403, body: "{}")
+        }
+        _ = await session.modelInstances(revision: second)
+        _ = await session.updateModel(selection, for: original, revision: second, confirmThread: true)
+    }
+
+    @MainActor
     func testCatalogDiscardsResponseAfterSameIDClientRotation() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]

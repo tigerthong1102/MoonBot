@@ -1305,17 +1305,33 @@ public struct CompanionClient: Sendable {
         ).bot
     }
 
-    public func updateModel(botId: String, selection: ModelSelection, threadId: String? = nil) async throws -> Bot {
+    public func updateModel(botId: String, selection: ModelSelection, threadId: String? = nil, confirmThread: Bool = false) async throws -> Bot {
         guard Self.validRouteID(botId) else { throw APIError.badURL }
+        guard !confirmThread || threadId != nil else { throw APIError.badURL }
+        var requirement: Any = true
+        if let variant = selection.variant {
+            guard threadId != nil, selection.effort == nil, ModelVariant.valid(variant) else { throw APIError.badURL }
+            requirement = "variant"
+        }
         if let threadId {
             guard Self.validRouteID(threadId) else { throw APIError.badURL }
             let model = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selection))
-            return try await send(
+            let updated = try await send(
                 try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: [
-                    "modelSelection": model, "requireAvailableModel": true,
+                    "modelSelection": model, "requireAvailableModel": requirement,
                 ]),
                 as: BotResponse.self
             ).bot
+            if confirmThread || selection.variant != nil {
+                let matches = updated.tasks?.filter { $0.threadId == threadId } ?? []
+                guard updated.id.utf8.elementsEqual(botId.utf8), matches.count == 1,
+                      let task = matches.first, task.threadId.utf8.elementsEqual(threadId.utf8),
+                      (selection.variant == nil ? task.strictModelVariant != true : task.hasIndependentVariant),
+                      task.modelSelection?.exactlyMatches(selection) == true else {
+                    throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Unconfirmed thread selection"))
+                }
+            }
+            return updated
         }
         return try await send(
             try makeRequest("PATCH", "/api/bots/\(botId)/model", encodedBody: selection),

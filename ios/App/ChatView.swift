@@ -488,7 +488,7 @@ struct ChatView: View {
             }
         }
         .sheet(isPresented: $showingProfile) {
-            if case let .bot(bot) = current { AgentProfileView(bot: bot) }
+            if case let .bot(bot) = current { AgentProfileView(bot: bot, revision: session.clientRevision) }
         }
         .sheet(item: $excerptsTarget) { target in
             if scenePhase == .active, session.isMobileAccount, session.connection?.id == target.connectionID, threadId == target.threadID {

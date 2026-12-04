@@ -5,6 +5,7 @@ import XCTest
 private final class BotModelRequestStub: URLProtocol {
     static var responseBody = Data()
     static var status = 200
+    static var count = 0
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
 
@@ -12,6 +13,7 @@ private final class BotModelRequestStub: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        Self.count += 1
         Self.capturedRequest = request
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
@@ -67,6 +69,225 @@ final class BotModelClientTests: XCTestCase {
         session = nil
         client = nil
         super.tearDown()
+    }
+
+    func testVariantsBelongToOneInstanceAndModel() throws {
+        let json = #"{"instanceId":"a","driverKind":"customAcp","snapshot":{"state":"available"},"models":{"default":"m","options":[{"id":"m","label":"M","variants":[{"id":"max","label":"Max"}]}]},"capabilities":{"modelVariants":true,"strictModelVariants":true}}"#
+        func decode(_ value: String) throws -> Instance {
+            try JSONDecoder().decode(Instance.self, from: Data(value.utf8))
+        }
+        let instance = try decode(json)
+        XCTAssertEqual(instance.offeredVariants(for: "m").map(\.id), ["max"])
+        XCTAssertTrue(instance.offeredVariants(for: "other").isEmpty)
+        XCTAssertTrue(try decode(json.replacingOccurrences(of: "modelVariants", with: "old")).offeredVariants(for: "m").isEmpty)
+        XCTAssertTrue(try decode(json.replacingOccurrences(of: "strictModelVariants", with: "old")).offeredVariants(for: "m").isEmpty)
+        XCTAssertTrue(try decode(json.replacingOccurrences(of: #""snapshot":"#, with: #""modelsUnconfirmed":true,"snapshot":"#)).offeredVariants(for: "m").isEmpty)
+        for field in [#""orgBlocked":true"#, #""needsCliUpdate":"2.0""#] {
+            let blocked = json.replacingOccurrences(of: #""variants":"#, with: field + #","variants":"#)
+            XCTAssertTrue(try decode(blocked).offeredVariants(for: "m").isEmpty)
+        }
+        for field in [#""authenticated":false"#, #""notEngineCli":true"#] {
+            let blocked = json.replacingOccurrences(of: #""state":"#, with: field + #","state":"#)
+            XCTAssertTrue(try decode(blocked).offeredVariants(for: "m").isEmpty)
+        }
+        let saved = ModelSelection(instanceId: "a", model: "m", variant: "no-longer-listed")
+        XCTAssertEqual(try JSONDecoder().decode(ModelSelection.self, from: JSONEncoder().encode(saved)), saved)
+        XCTAssertNil(saved.switching(to: "a", model: "other", saved: saved).variant)
+        let other = saved.switching(to: "b", model: "m", saved: saved)
+        XCTAssertNil(other.variant)
+        XCTAssertEqual(other.switching(to: "a", model: "m", saved: saved), saved)
+    }
+
+    func testClearingOrMovingFromVariantRequiresTheExactThreadEvenWithoutVariant() async throws {
+        let selection = ModelSelection(instanceId: "codex", model: "gpt-5")
+        let reply = #"""
+        {"bot":{"id":"bot-1","threadId":"other","name":"Scout","title":"Researcher",
+        "description":"Fixture","notifications":true,"color":"blue","unread":false,"createdAt":1,
+        "modelSelection":{"instanceId":"codex","model":"gpt-5"},
+        "tasks":[{"threadId":"target","title":"A","createdAt":1,"modelSelection":{"instanceId":"codex","model":"gpt-5"}}]}}
+        """#
+        for invalid in [reply.replacingOccurrences(of: "target", with: "other"),
+                        reply.replacingOccurrences(of: #""model":"gpt-5""#, with: #""model":"gpt-5","variant":"max""#),
+                        reply.replacingOccurrences(of: "codex", with: "other-instance"),
+                        reply.replacingOccurrences(of: "bot-1", with: "bot-2")] {
+            BotModelRequestStub.responseBody = Data(invalid.utf8)
+            do {
+                _ = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target", confirmThread: true)
+                XCTFail("An unrelated or stale selection cannot confirm the change")
+            } catch is DecodingError {}
+        }
+        BotModelRequestStub.responseBody = Data(reply.utf8)
+        _ = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target", confirmThread: true)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(BotModelRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["requireAvailableModel"] as? Bool, true)
+        XCTAssertEqual(body["modelSelection"] as? [String: String], ["instanceId":"codex","model":"gpt-5"])
+    }
+
+    func testOrdinaryModelReplyPreservesMatchingStreamAndRejectsConflicts() throws {
+        let json = #"""
+        {"id":"bot","threadId":"other","name":"Scout","title":"Fixture","description":"Fixture",
+         "messages":[],"notifications":true,"color":"blue","unread":false,"createdAt":1,
+         "modelSelection":{"instanceId":"a","model":"m"},
+         "tasks":[{"threadId":"target","title":"A","createdAt":1,"followsBotModel":false,
+                   "modelSelection":{"instanceId":"b","model":"m"}}]}
+        """#
+        let reply = try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+        var original = reply
+        original.tasks?[0].modelSelection = original.modelSelection
+        let previous = try XCTUnwrap(original.projected(forThread: "target"))
+        let requested = try XCTUnwrap(reply.tasks?[0].modelSelection)
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [original], groups: []))
+        let snapshot = state.botSnapshotIDs["bot"]
+        var direct = state
+        XCTAssertEqual(direct.acceptOrdinaryModelReply(reply, previous: previous, snapshotID: snapshot, requested: requested), reply)
+        var streamed = reply
+        streamed.title = "Newer title"
+        state.apply(.bot(streamed))
+        XCTAssertFalse(streamed.stillShowsSelection(from: previous))
+        XCTAssertEqual(state.acceptOrdinaryModelReply(reply, previous: previous, snapshotID: snapshot, requested: requested), streamed)
+        XCTAssertEqual(state.bot("bot"), streamed)
+        state.apply(.bot(original))
+        XCTAssertNil(state.acceptOrdinaryModelReply(reply, previous: previous, snapshotID: snapshot, requested: requested))
+        XCTAssertNil(state.acceptOrdinaryModelReply(original, previous: previous, snapshotID: snapshot, requested: requested))
+        XCTAssertEqual(state.bot("bot"), original)
+    }
+
+    func testCheckedReplyPreservesNewerStreamState() throws {
+        let json = #"""
+        {"id":"bot","threadId":"other","name":"Scout","title":"Fixture","description":"Fixture",
+         "notifications":true,"color":"blue","unread":false,"createdAt":1,
+         "modelSelection":{"instanceId":"a","model":"m"},
+         "tasks":[{"threadId":"target","title":"A","createdAt":1,"followsBotModel":false,
+                   "strictModelVariant":true,"modelSelection":{"instanceId":"a","model":"m","variant":"max"}}]}
+        """#
+        let reply = try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+        var previous = reply
+        previous.tasks?[0].modelSelection?.variant = "low"
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [previous], groups: []))
+        let snapshot = try XCTUnwrap(state.botSnapshotIDs["bot"])
+        var unchanged = state
+        XCTAssertEqual(unchanged.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"), reply)
+
+        var streamed = reply
+        streamed.messages = []
+        streamed.title = "Newer title"
+        state.apply(.bot(streamed))
+        XCTAssertEqual(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"), streamed)
+        XCTAssertEqual(state.bot("bot"), streamed)
+
+        var inherited = streamed
+        inherited.modelSelection = try XCTUnwrap(streamed.tasks?[0].modelSelection)
+        inherited.tasks?[0].modelSelection = nil
+        state.apply(.bot(inherited))
+        let fallback = try XCTUnwrap(state.bot("bot")?.projected(forThread: "target"))
+        XCTAssertEqual(fallback.currentTaskModelSelection, reply.tasks?[0].modelSelection)
+        XCTAssertFalse(fallback.stillShowsSelection(from: try XCTUnwrap(reply.projected(forThread: "target"))))
+        XCTAssertNil(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"))
+        XCTAssertEqual(state.bot("bot"), inherited)
+        XCTAssertFalse(inherited.stillShowsSelection(from: fallback))
+        inherited.tasks?[0].strictModelVariant = nil
+        inherited.tasks?[0].followsBotModel = nil
+        let legacy = try XCTUnwrap(inherited.projected(forThread: "target"))
+        XCTAssertTrue(inherited.stillShowsSelection(from: legacy))
+        XCTAssertEqual(legacy.currentTaskModelSelection, inherited.modelSelection)
+
+        var accentedReply = reply
+        accentedReply.tasks?[0].modelSelection?.variant = "é"
+        var differentBytes = streamed
+        differentBytes.tasks?[0].modelSelection?.variant = "e\u{301}"
+        state.apply(.bot(differentBytes))
+        XCTAssertNil(state.acceptCheckedModelReply(accentedReply, previous: previous, snapshotID: snapshot, threadId: "target"))
+        XCTAssertEqual(state.bot("bot")?.title, "Newer title")
+
+        streamed.tasks?[0].strictModelVariant = nil
+        state.apply(.bot(streamed))
+        XCTAssertNil(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"))
+        XCTAssertEqual(state.bot("bot"), streamed)
+
+        streamed = previous
+        streamed.messages = []
+        streamed.title = "A separate change while saving"
+        state.apply(.bot(streamed))
+        XCTAssertNil(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"))
+        XCTAssertEqual(state.bot("bot"), streamed)
+        state.hydrate(Fleet(bots: [previous], groups: []))
+        XCTAssertNil(state.acceptCheckedModelReply(reply, previous: previous, snapshotID: snapshot, threadId: "target"))
+        XCTAssertEqual(state.bot("bot"), previous)
+    }
+
+    func testVariantRequiresStrictThreadCheckAndMatchingReply() async throws {
+        let selection = ModelSelection(instanceId: "a", model: "m", variant: "max")
+        let reply = #"""
+        {"bot":{"id":"bot-1","threadId":"other","name":"Scout","title":"Researcher",
+        "description":"Fixture","notifications":true,"color":"blue","unread":false,"createdAt":1,
+        "modelSelection":{"instanceId":"a","model":"m","variant":"max"},
+        "tasks":[{"threadId":"other","title":"B","createdAt":1},{"threadId":"target","title":"A","createdAt":1,"followsBotModel":false,"strictModelVariant":true,"modelSelection":{"instanceId":"a","model":"m","variant":"max"}}]}}
+        """#
+        BotModelRequestStub.responseBody = Data(reply.utf8)
+        let bot = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target")
+        XCTAssertEqual(bot.projected(forThread: "target")?.currentTaskModelSelection, selection)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(BotModelRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["requireAvailableModel"] as? String, "variant")
+        XCTAssertEqual(body["modelSelection"] as? [String: String], ["instanceId":"a","model":"m","variant":"max"])
+        let saved = try XCTUnwrap(bot.projected(forThread: "target"))
+        XCTAssertTrue(bot.stillShowsSelection(from: saved))
+        var peer = bot
+        peer.tasks?[1].modelSelection?.variant = "different"
+        XCTAssertFalse(peer.stillShowsSelection(from: saved))
+        peer = bot
+        peer.tasks?[1].strictModelVariant = nil
+        XCTAssertFalse(peer.stillShowsSelection(from: saved))
+        peer = bot
+        peer.tasks?[1].followsBotModel = true
+        XCTAssertFalse(peer.stillShowsSelection(from: saved))
+        peer = bot
+        peer.tasks?.removeLast()
+        XCTAssertFalse(peer.stillShowsSelection(from: saved))
+        XCTAssertTrue(try XCTUnwrap(bot.tasks?.last).hasIndependentVariant)
+        for invalid in [reply.replacingOccurrences(of: #""strictModelVariant":true"#, with: #""strictModelVariant":false"#),
+                        reply.replacingOccurrences(of: #""strictModelVariant":true,"#, with: ""),
+                        reply.replacingOccurrences(of: #""followsBotModel":false"#, with: #""followsBotModel":true"#),
+                        reply.replacingOccurrences(of: #""followsBotModel":false,"#, with: ""),
+                        reply.replacingOccurrences(of: #""threadId":"other","title":"B""#, with: #""threadId":"target","title":"B""#)] {
+            BotModelRequestStub.responseBody = Data(invalid.utf8)
+            do {
+                _ = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target")
+                XCTFail("Only one independent thread can confirm an explicit variant")
+            } catch is DecodingError {}
+        }
+        var accented = selection
+        accented.variant = "é"
+        BotModelRequestStub.responseBody = Data(reply.replacingOccurrences(of: "max", with: "e\u{301}").utf8)
+        do {
+            _ = try await client.updateModel(botId: "bot-1", selection: accented, threadId: "target")
+            XCTFail("Opaque variant IDs must match byte for byte")
+        } catch is DecodingError {}
+        BotModelRequestStub.responseBody = Data(reply.replacingOccurrences(of: "target", with: "different").utf8)
+        do {
+            _ = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target")
+            XCTFail("A matching profile default cannot confirm another thread")
+        } catch is DecodingError {}
+        for status in [400, 403, 409] {
+            BotModelRequestStub.status = status
+            BotModelRequestStub.count = 0
+            do {
+                _ = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target")
+                XCTFail("Do not downgrade a rejected request")
+            } catch APIError.status(let code, _) { XCTAssertEqual(code, status) }
+            XCTAssertEqual(BotModelRequestStub.count, 1)
+        }
+        BotModelRequestStub.count = 0
+        var mixed = selection
+        mixed.effort = "high"
+        for (choice, thread) in [(mixed, Optional("target")), (selection, nil)] {
+            do {
+                _ = try await client.updateModel(botId: "bot-1", selection: choice, threadId: thread)
+                XCTFail("Reject unsupported combinations locally")
+            } catch APIError.badURL {}
+        }
+        XCTAssertEqual(BotModelRequestStub.count, 0)
     }
 
     func testPairedInstancesWithMatchingNamesAndModelsRemainDistinct() async throws {

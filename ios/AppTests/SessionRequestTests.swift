@@ -122,6 +122,21 @@ final class SessionRequestTests: XCTestCase {
         } catch is CancellationError {}
     }
 
+    @MainActor
+    func testAccountReviewCannotFollowSameIDReplacement() throws {
+        var connection = try XCTUnwrap(Connection.parse("https://fixture.invalid"))
+        connection.serverEnvironmentId = "startupbot-mobile:https://fixture.invalid"
+        let session = Session(fixtureClient: CompanionClient(connection: connection, token: "sb_mobile_first"))
+        let original = session.clientRevision
+        _ = try session.reviewClient(original)
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: "sb_mobile_second"))
+        XCTAssertThrowsError(try session.reviewClient(original))
+        _ = try session.reviewClient(session.clientRevision)
+        connection.serverEnvironmentId = "desktop"
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: nil))
+        XCTAssertThrowsError(try session.reviewClient(session.clientRevision))
+    }
+
     private func bot() throws -> Bot {
         try JSONDecoder().decode(Bot.self, from: Data("""
         {"id":"bot","threadId":"thread","name":"Fixture","title":"","description":"",
@@ -544,4 +559,18 @@ final class SessionRequestTests: XCTestCase {
         XCTAssertNil(session.actionError)
     }
 
+}
+
+extension SessionRequestTests {
+    @MainActor
+    func testAccountReviewWarnsAboutContinuedWorkAndCharges() throws {
+        let key = ReviewEntry.transferWarning
+        XCTAssertTrue(key.contains("may continue and incur charges"))
+        for (language, phrase) in [("vi", "tiếp tục chạy và phát sinh phí"), ("pt-BR", "continuar e gerar cobranças")] {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            let warning = bundle.localizedString(forKey: key, value: nil, table: "StartupBotMobile")
+            XCTAssertTrue(warning.contains(phrase), language)
+        }
+    }
 }

@@ -1,0 +1,43 @@
+#if !DEBUG || !targetEnvironment(simulator)
+#error("Disposable simulator only")
+#endif
+import SwiftUI
+import CompanionCore
+
+@main
+struct ReviewHost: App {
+    @StateObject private var session: Session
+    @State private var denied = false
+    private let signedOut = ProcessInfo.processInfo.arguments.contains("--signed-out")
+    init() {
+        if signedOut {
+            _session = StateObject(wrappedValue: Session())
+            return
+        }
+        var c = Connection.parse("https://fixture.invalid")!
+        c.serverEnvironmentId = "startupbot-mobile:https://fixture.invalid"
+        _session = StateObject(wrappedValue: Session(fixtureClient: CompanionClient(connection: c, token: "sb_mobile_fixture")))
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                if signedOut { MobileChatButton() }
+                else { NavigationStack { SettingsView() } }
+            }
+                .safeAreaInset(edge: .bottom) {
+                    if denied { Text(verbatim: "fixture preflight 404") }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: Notification.Name("review-fixture-denied"))) { _ in
+                    denied = true
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+                    guard ProcessInfo.processInfo.arguments.contains("--replace-on-background"),
+                          let c = session.connection else { return }
+                    session.replaceFixtureClient(CompanionClient(connection: c, token: "sb_mobile_replacement"))
+                }
+                .environmentObject(session)
+                .environment(\.locale, Locale(identifier: ProcessInfo.processInfo.environment["REVIEW_LANGUAGE"] ?? "en"))
+        }
+    }
+}

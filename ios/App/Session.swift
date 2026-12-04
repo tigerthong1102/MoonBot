@@ -68,6 +68,11 @@ final class Session: ObservableObject {
     private var client: CompanionClient? {
         didSet { clientRevision = UUID() }
     }
+    func reviewClient(_ revision: UUID) throws -> CompanionClient {
+        guard !Task.isCancelled, clientRevision == revision, isMobileAccount, let client,
+              client.connection.id == connection?.id else { throw CancellationError() }
+        return client
+    }
     /// Ciphertext-only operations survive navigation and transient
     /// disconnects so a retry cannot accidentally reseal the same value with
     /// a different HPKE operation id. Nothing here is persisted to disk.

@@ -250,3 +250,31 @@ transcript sharing, reactions, and edit/version controls use narrow companion
 routes and the computer remains the source of truth. Tailscale is supported
 through manual MagicDNS entry; it is not a dependency and StartupBot does not
 operate a cloud copy of local data.
+
+### Account deletion review (disabled)
+
+The optional iOS review form uses the existing personal gateway flow. The
+build setting `STARTUPBOT_ACCOUNT_REVIEW` is unset by default. Only the exact
+value `review-v1` includes the entry points in the UI. Submission also needs
+the configured HTTPS mobile origin, a current standalone session and the
+gateway's version 1 preflight. Keep both gates off for customers until the
+operator, issuer and retention requirements in the pilot README are met.
+
+The masked hint can collide or change. Stop if the identity is unclear.
+Save the private receipt outside the app and re-enter it before confirming.
+Anyone holding it can query status. A lost response may follow acceptance.
+Use Settings or the email sign-in form to check the saved receipt on the same
+gateway, even after it stops accepting submissions. Keep that lookup available
+in subsequent builds for any participating users. The app does not persist
+the receipt or retry confirmation automatically. A pending response means
+external review remains. It does not establish complete erasure, recall
+copies, cancel subscriptions or remove local copies from other devices.
+
+Within an open form, a lost acknowledgement leads to an unknown outcome and
+a separate receipt check. Closing the form or restarting clears that local
+state. A new form can start another request. Check the original receipt first.
+The client regression creates a fresh anonymous request and decodes a sample
+pending response. It does not restart the app or prove delivery to a device.
+
+For the separate simulator restart and accessibility-query fixture, see
+[the isolated SE smoke](../scripts/testing/ios-review-qa/README.md).

@@ -478,6 +478,21 @@ public struct CompanionClient: Sendable {
     }
 
 
+    func reviewRequest(at origin: URL, path: String, body: [String: Any]?) throws -> URLRequest {
+        guard origin.scheme == "https", connection.baseURL == origin, origin.user == nil, origin.password == nil,
+              origin.query == nil, origin.fragment == nil, origin.path.isEmpty || origin.path == "/"
+        else { throw APIError.badURL }
+        switch path {
+        case "/api/account-deletion/receipt":
+            guard token == nil, body != nil else { throw APIError.badURL }
+        case "/api/mobile-history", "/api/account-deletion/preflight", "/api/account-deletion/start", "/api/account-deletion/confirm":
+            guard token?.hasPrefix("sb_mobile_") == true, (body == nil) == (path == "/api/mobile-history")
+            else { throw APIError.badURL }
+        default: throw APIError.badURL
+        }
+        return try makeRequest(body == nil ? "GET" : "POST", path, body: body)
+    }
+
     private func makeRequest(_ method: String, _ path: String, query: [URLQueryItem] = [], body: [String: Any]? = nil) throws -> URLRequest {
         if connection.pairedWithServer { try connection.requireServerTransport() }
         guard let base = connection.baseURL,

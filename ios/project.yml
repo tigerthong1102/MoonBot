@@ -59,6 +59,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: StartupBot
+        StartupBotAccountReview: $(STARTUPBOT_ACCOUNT_REVIEW)
         StartupBotMobileOrigin: $(STARTUPBOT_MOBILE_ORIGIN)
         StartupBotInboxOrigin: $(STARTUPBOT_INBOX_ORIGIN)
         CFBundleShortVersionString: $(MARKETING_VERSION)

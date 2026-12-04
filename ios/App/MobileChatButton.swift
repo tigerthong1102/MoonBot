@@ -79,6 +79,9 @@ private struct MobileEmailLogin: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("mobile-login-heading")
                 }
+                if let gateway = ReviewEntry.gateway {
+                    ReviewLookupLink(gateway: gateway).disabled(submitting)
+                }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel") }

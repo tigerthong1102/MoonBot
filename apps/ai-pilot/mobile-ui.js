@@ -18,7 +18,7 @@ if (catalog) {
   for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
   for (const node of document.querySelectorAll("[data-t-label]")) node.setAttribute("aria-label", t(node.dataset.tLabel));
 }
-let account, thread, busy = false, active, pending, connection;
+let historyGeneration, account, thread, busy = false, active, pending, connection;
 let conversations = [], before, newThread, syncRevision, syncTimer, syncing = false, viewVersion = 0, explicitNew = false;
 const drafts = new Map();
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-account") : null;
@@ -40,6 +40,7 @@ function signedOut() {
   drafts.clear();
   active?.abort();
   status();
+  historyGeneration = undefined;
   account = undefined;
   thread = undefined;
   conversations = [];
@@ -65,12 +66,12 @@ function signedOut() {
 async function api(path, body, signal) {
   const response = await fetch("/mobile/" + path, {
     method: body ? "POST" : "GET", headers: body ? { "content-type":"application/json" } : {},
-    body: body ? JSON.stringify({ ...body, account }) : undefined, signal, redirect:"error", cache:"no-store"
+    body: body ? JSON.stringify({ historyGeneration, ...body, account }) : undefined, signal, redirect:"error", cache:"no-store"
   });
   if (!response.ok) {
     const code = (await response.json().catch(() => null))?.error?.code;
     if (response.status === 401 && path !== "login") signedOut();
-    if (code === "account_changed") location.reload();
+    if (code === "account_changed" || code === "history_changed") location.reload();
     const message = code === "request_exists" ? t("interrupted") : t(code) || (code === "account_unavailable" ? t("unavailable") : t("error"));
     throw Object.assign(Error(message), { code });
   }
@@ -81,6 +82,8 @@ async function list() {
 }
 function applyList(data) {
   if (account && account !== data.account) { location.reload(); return; }
+  if (historyGeneration !== undefined && historyGeneration !== data.historyGeneration) { location.reload(); return []; }
+  historyGeneration = data.historyGeneration;
   account = data.account;
   conversations = data.threads;
   if (conversations.some(item => item.id === newThread)) newThread = undefined;
@@ -400,6 +403,12 @@ el("rename").onclick = () => action(async () => {
   if (!el("threads").value) return;
   const title = window.prompt(t("rename"), el("threads").selectedOptions[0].textContent);
   if (title?.trim()) { await api("rename", { thread, title }); await list(); }
+});
+el("eraseHistory").onclick = () => action(async () => {
+  if (!window.confirm(t("eraseHistoryConfirm"))) return;
+  await api("history/erase", {confirm:"erase-standalone-history"});
+  channel?.postMessage("changed");
+  location.reload();
 });
 el("remove").onclick = () => action(async () => {
   if (el("threads").value && window.confirm(t("confirm"))) {

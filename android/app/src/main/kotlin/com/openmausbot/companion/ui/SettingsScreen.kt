@@ -235,6 +235,9 @@ fun SettingsScreen(
                 SettingsButton(stringResource(R.string.ui_quick_replies)) { editingQuickReplies = true }
                 Footnote(activityDetail.caption)
                 MobileChatButton()
+                if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
+                    key(connection?.id) { EraseMobileHistoryButton(session) }
+                }
             }
 
             if (onOpenRoutines != null || onOpenConnectedApps != null || onOpenVoice != null) {
@@ -574,4 +577,34 @@ internal fun shortenedAddress(address: String): String {
     if (address.length <= 14) return address
     val leading = minOf(20, maxOf(8, address.length - 8))
     return address.take(leading) + "…" + address.takeLast(6)
+}
+
+
+@Composable
+private fun EraseMobileHistoryButton(session: Session) {
+    val scope = rememberCoroutineScope()
+    val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()
+    var busy by remember { mutableStateOf(false) }
+    var erase by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
+    TextButton(enabled = !busy, onClick = {
+        busy = true
+        scope.launch {
+            try { erase = session.prepareMobileHistoryErasure(language) } finally { busy = false }
+        }
+    }) { Text(stringResource(R.string.mobile_erase_history), color = MaterialTheme.colorScheme.error) }
+    erase?.let { confirmed ->
+        AlertDialog(
+            onDismissRequest = { erase = null },
+            title = { Text(stringResource(R.string.mobile_erase_history)) },
+            text = { Text(stringResource(R.string.mobile_erase_history_confirm)) },
+            dismissButton = { TextButton(onClick = { erase = null }) { Text(stringResource(R.string.ui_cancel)) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    erase = null
+                    busy = true
+                    scope.launch { try { confirmed() } finally { busy = false } }
+                }) { Text(stringResource(R.string.mobile_erase_history), color = MaterialTheme.colorScheme.error) }
+            },
+        )
+    }
 }

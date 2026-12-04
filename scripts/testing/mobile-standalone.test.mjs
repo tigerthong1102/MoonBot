@@ -643,6 +643,44 @@ it("leaves a cancelled request unsent while the issuer is verifying its session"
   expect(f.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
 });
 
+it.each([["/sessions","beforeListSessions"],["/devices","beforeInstallations"],["/sessions/revoke","beforeListSessions"]])("withholds %s after logout during issuer lookup",async(path,hook)=>{
+  const second=await f.login("alice");
+  const listed=await (await f.call("/sessions",cookie,{account:"alice"})).json();
+  const sessionId=listed.sessions.find(item=>!item.current).id;
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  f.behavior[hook]=()=>{started.resolve();return release.promise;};
+  const pending=f.call(path,cookie,{account:"alice",sessionId});
+  await started.promise;
+  try {
+    expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  } finally {release.resolve();}
+  const response=await pending;
+  expect(response.status).toBe(401);
+  expect((await response.json()).error.code).toBe("signed_out");
+  expect((await f.call("/threads",second)).status).toBe(200);
+});
+
+it.each(["targets","status"])("rejects legacy desktop %s after logout while the broker is pending",async operation=>{
+  f.settings.mobileDesktopHandoff=true;
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();
+  let offers=0;
+  f.behavior.desktopDraft=async path=>{
+    if (!path.endsWith("/"+operation)) {offers++;return {state:"waiting"};}
+    entered.resolve();
+    await release.promise;
+    return operation==="status"?{state:"received"}:{state:"ready",id:randomUUID(),listener:randomUUID()};
+  };
+  const pending=operation==="targets"?f.call("/send",cookie,message({prompt:"Mở Excel"}))
+    :f.call("/desktop-status",cookie,{account:"alice",id:randomUUID()});
+  await entered.promise;
+  try {expect((await f.call("/logout",cookie,{})).status).toBe(200);}
+  finally {release.resolve();}
+  const response=await pending;
+  expect(response.status).toBe(401);
+  expect((await response.json()).error.code).toBe("signed_out");
+  expect(offers).toBe(0);
+});
+
 it("admits a verified new account once within an explicitly funded trial cohort", async () => {
   f.config.mobileTrial = { creditMicros:30000, maxAccounts:1, days:2 };
   f.save();
@@ -895,4 +933,119 @@ it("enforces the effective desktop skill pause before routing or charging",async
     expect((await response.json()).error.code).toBe("skill_paused");
   }
   expect(f.generations).toHaveLength(0);
+});
+
+it("erases only the confirmed owner's chat, fences stale writes and preserves newer chats on retry", async () => {
+  const bob = await f.login("bob");
+  f.grant("bob");
+  const send = (auth,extra) => f.call("/send",auth,message(extra));
+  await (await send(cookie,{})).text();
+  await (await send(bob,{account:"bob"})).text();
+  const ledgerRows = () => f.ledger.db.prepare("SELECT * FROM requests ORDER BY owner,id").all();
+  const billing = ledgerRows();
+  expect(billing.length).toBe(2);
+  const erase = {account:"alice",historyGeneration:0,confirm:"erase-standalone-history"};
+  expect((await f.call("/history/erase",bob,erase)).status).toBe(409);
+  expect((await f.call("/history/erase",cookie,{...erase,confirm:false})).status).toBe(400);
+  let acknowledge;
+  const started = new Promise(resolve => { f.behavior.onProviderStream = stream => { acknowledge = stream.finish; resolve(); }; });
+  f.behavior.delay = 5000;
+  const pending = send(cookie,{});
+  await started;
+  expect((await f.call("/history/erase",cookie,erase)).status).toBe(409);
+  acknowledge();
+  await (await pending).text();
+  f.behavior.delay = 5;
+  const settled = ledgerRows();
+  expect((await f.call("/history/erase",cookie,erase)).status).toBe(200);
+  expect(ledgerRows()).toEqual(settled);
+  expect((await (await f.call("/threads",cookie)).json()).threads).toEqual([]);
+  expect((await (await f.call("/threads",bob)).json()).threads).toHaveLength(1);
+  expect((await send(cookie,{})).status).toBe(409);
+  const fresh = randomUUID();
+  await (await send(cookie,{thread:fresh,historyGeneration:1})).text();
+  expect((await f.call("/history/erase",cookie,erase)).status).toBe(200);
+  expect((await (await f.call("/threads",cookie)).json()).threads.map(t=>t.id)).toEqual([fresh]);
+});
+
+it("recovers an expired pre-dispatch hold before erasing its history", async () => {
+  const original = f.ledger.summary("alice").purchased;
+  const paused = Promise.withResolvers(), resume = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { paused.resolve(); await resume.promise; };
+  const body = message(), sending = f.call("/send",cookie,body);
+  try {
+    await paused.promise;
+    f.ledger.db.exec("UPDATE inference_attempts SET expires=0; UPDATE mobile_history_writers SET expires=0");
+    expect((await f.call("/history/erase",cookie,{account:"alice",historyGeneration:0,confirm:"erase-standalone-history"})).status).toBe(200);
+    expect(f.ledger.summary("alice").purchased).toBe(original);
+    expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toEqual({state:"retryable",cost:0});
+    resume.resolve();
+    expect((await sending).status).toBe(409);
+    expect(f.generations).toHaveLength(0);
+    expect(f.ledger.db.prepare("SELECT * FROM mobile_turns").all()).toEqual([]);
+  } finally {
+    resume.resolve();
+    await sending;
+  }
+});
+
+it.each([true,false])("stops browser delivery on logout and settles admitted work (headers sent %s)", async sent => {
+  const started = Promise.withResolvers(), body = message();
+  f.behavior.deferFirstDelta = !sent;
+  f.behavior.delay = 60000;
+  f.behavior.onProviderStream = started.resolve;
+  const pending = f.call("/send", cookie, body);
+  const stream = await started.promise;
+  const reader = sent ? (await pending).body.getReader() : null;
+  if (reader) expect(new TextDecoder().decode((await reader.read()).value)).toContain("Xin ");
+  expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  try {
+    stream.delta("private");
+    if (reader) expect((await reader.read()).done).toBe(true);
+    else {
+      const response = await pending;
+      expect(response.status).toBe(401);
+      expect(await response.text()).toBe("");
+    }
+  } finally {
+    stream.finish();
+  }
+  await vi.waitFor(() => {
+    expect(f.generations).toHaveLength(1);
+    expect(f.ledger.db.prepare("SELECT sum(spent) AS spent FROM grants WHERE owner=?").get("alice").spent).toBe(100);
+    expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toMatchObject({state:"settled",cost:100});
+    expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(body.id).state).toBe("complete");
+  });
+});
+
+it("withholds a truncated provider error after logout and keeps the uncertain charge held", async () => {
+  const started = Promise.withResolvers(), body = message();
+  Object.assign(f.behavior,{deferFirstDelta:true,disconnect:true,delay:60000,onProviderStream:started.resolve});
+  const pending = f.call("/send",cookie,body);
+  const stream = await started.promise;
+  try {
+    expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  } finally { stream.finish(); }
+  const response = await pending;
+  expect(response.status).toBe(401);
+  expect(await response.text()).toBe("");
+  expect(f.generations).toHaveLength(1);
+  expect(f.ledger.db.prepare("SELECT state FROM requests WHERE id=?").get(body.id).state).toBe("held");
+  expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(body.id).state).toBe("interrupted");
+});
+
+it("withholds a preparation failure after logout and releases the unsent charge", async () => {
+  const paused = Promise.withResolvers(), resume = Promise.withResolvers(), body = message();
+  f.behavior.beforeKey = async () => { paused.resolve(); await resume.promise; throw Error("fixture unavailable"); };
+  const pending = f.call("/send",cookie,body);
+  await paused.promise;
+  try {
+    expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  } finally { resume.resolve(); }
+  const response = await pending;
+  expect(response.status).toBe(401);
+  expect(await response.text()).toBe("");
+  expect(f.generations).toHaveLength(0);
+  expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toEqual({state:"retryable",cost:0});
+  expect(f.ledger.db.prepare("SELECT id FROM mobile_turns WHERE id=?").get(body.id)).toBeUndefined();
 });

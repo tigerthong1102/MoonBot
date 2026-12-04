@@ -141,3 +141,18 @@ it("shows the receiving machine and retains both the phone draft and its receipt
   expect(new Set(sends.map(one=>one.id)).size).toBe(1);
   expect(threadReads).toBe(1);
 });
+
+it("explains how to retry erasure when a chat request is running", async () => {
+  const messages = mobileCatalog("en").messages;
+  vi.stubGlobal("confirm", vi.fn(() => true));
+  vi.stubGlobal("fetch", vi.fn(async path => {
+    if (path === "/mobile/threads") return Response.json({account:"alice",threads:[],historyGeneration:0});
+    if (path === "/mobile/history/erase") return Response.json({error:{code:"turn_in_progress"}},{status:409});
+    return Response.json({turns:[],next:null});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  el("eraseHistory").click();
+  await vi.waitFor(()=>expect(el("status").textContent).toBe(messages.turn_in_progress));
+  expect(window.confirm).toHaveBeenCalledWith(messages.eraseHistoryConfirm);
+});

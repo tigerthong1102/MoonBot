@@ -166,15 +166,44 @@ it("continues a web OpenRouter conversation natively only after its owner select
   const bot = (await (await request(token,"/api/bots")).json()).bots.find(b=>b.threadId===thread);
   const send = {threadId:thread,sendId:crypto.randomUUID(),text:"And in French?"};
   const route = "/api/bots/"+bot.id+"/messages", respond="/api/threads/"+thread+"/respond";
-  const currentCard = async () => (await (await request(token,"/api/threads/"+thread+"/messages")).json()).messages.at(-1).card;
+  const currentMessage = async () => (await (await request(token,"/api/threads/"+thread+"/messages")).json()).messages.at(-1);
+  const currentCard = async () => (await currentMessage()).card;
   expect((await request(token,route,send)).status).toBe(409);
-  let card=await currentCard();
+  const original = await currentMessage();
+  let card=original.card;
   const choice=label=>({requestId:card.requestId,behavior:"answer",message:label});
   expect((await request(other,respond,choice(card.options[0]))).status).toBe(409);
   expect((await request(token,respond,choice(card.options[1]))).status).toBe(200);
   expect((await (await fixture.call("/threads",web)).json()).threads[0].provider).toBe("openrouter");
+  const stale = card;
+  send.text = "Translate a different sentence";
   expect((await request(token,route,send)).status).toBe(409);
-  card=await currentCard();
+  const replacement = await currentMessage();
+  card = replacement.card;
+  expect(stale.options).toHaveLength(2);
+  for (const message of stale.options) {
+    expect((await request(token,respond,{requestId:stale.requestId,behavior:"answer",message})).status).toBe(409);
+    expect((await currentCard()).requestId).toBe(card.requestId);
+  }
+  const page = "/api/threads/"+thread+"/messages?around=";
+  expect((await request(token,page+original.id)).status).toBe(404);
+  const freshPage = await (await request(token,page+replacement.id)).json();
+  expect(freshPage.activeLeafId).toBe(replacement.id);
+  expect(freshPage.messages.at(-1).card.requestId).toBe(card.requestId);
+  expect((await request(token,respond,{...choice(card.options[0]),requestId:send.sendId})).status).toBe(409);
+  expect(card.requestId).not.toBe(stale.requestId);
+  expect(replacement.id).not.toBe(original.id);
+  expect(card.requestId).toMatch(/^offer-[a-f0-9]{64}$/);
+  expect((await currentCard()).requestId).toBe(card.requestId);
+  expect(fixture.generations).toHaveLength(1);
+  expect(fixture.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+  fixture.config.managedLimits.enabled = false;
+  fixture.save();
+  expect((await request(token,respond,choice(card.options[0]))).status).toBe(503);
+  expect((await currentCard()).requestId).toBe(card.requestId);
+  expect((await (await fixture.call("/threads",web)).json()).threads[0].provider).toBe("openrouter");
+  fixture.config.managedLimits.enabled = true;
+  fixture.save();
   expect((await request(token,respond,choice(card.options[0]))).status).toBe(200);
   expect((await request(token,route,send)).status).toBe(200);
   expect((await (await fixture.call("/threads",web)).json()).threads[0].provider).toBe("managed");
@@ -318,14 +347,16 @@ it("keeps a stopped native turn interrupted if a supplier finishes and charges i
     .get("alice",body.sendId).state).toBe("settled");
 });
 
-it("releases a managed attempt even if historical personal usage reused its id", async () => {
+it("releases a proven-unsent managed attempt even if a legacy personal row appears after reservation", async () => {
   const token = await signIn("alice");
   fixture.grant("alice");
   const {bots:[bot]} = await (await request(token,"/api/bots")).json();
   const sendId = randomUUID();
-  fixture.ledger.db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES (?,?,?,?,?,?)")
-    .run("alice",sendId,Date.now(),"fixture","old-key",1);
-  fixture.behavior.beforeKey = async () => { throw Error("fixture key failure"); };
+  fixture.behavior.beforeKey = async () => {
+    fixture.ledger.db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES (?,?,?,?,?,?)")
+      .run("alice",sendId,Date.now(),"fixture","old-key",1);
+    throw Error("fixture key failure");
+  };
   const response = await request(token,"/api/bots/" + bot.id + "/messages",{threadId:bot.threadId,sendId,text:"Try"});
   expect(response.status).toBe(503);
   expect(fixture.ledger.db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get("alice",sendId)).toBeUndefined();
@@ -607,4 +638,175 @@ it("exports a whole private mobile conversation in the formats the original shar
   expect(await markdown.text()).toContain("**StartupBot:**\n\nTrả lời 53");
   expect((await request(alice,route+"?format=zip")).status).toBe(400);
   expect((await request(await signIn("bob"),route)).status).toBe(404);
+});
+
+it("fences late web and native writes across two gateway connections", async () => {
+  fixture.settings.mobileDesktopHandoff = true;
+  const token = await signIn("alice","allow"), cookie = await fixture.login("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const input = {threadId:bot.threadId,sendId:randomUUID(),text:"Mở MISA trên máy tính"};
+  const peer = new Ledger(fixture.file), server = pilotServer(peer,fixture.settings,fixture.http);
+  let releaseDraft, releaseWeb;
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    const erase = () => fetch("http://127.0.0.1:"+server.address().port+"/mobile/history/erase",{
+      method:"POST",headers:{cookie,origin:fixture.settings.mobileOrigin,"content-type":"application/json"},
+      body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"}),
+    });
+    const draftGate = new Promise(resolve => { releaseDraft = resolve; });
+    const draftEntered = new Promise(resolve => {
+      fixture.behavior.desktopDraft = async () => {
+        resolve();
+        await draftGate;
+        return {state:"choose",devices:[{id:randomUUID(),name:"Fixture",code:"fixture"}]};
+      };
+    });
+    const native = request(token,"/api/bots/"+bot.id+"/messages",input);
+    await draftEntered;
+    expect((await erase()).status).toBe(409);
+    const authGate = new Promise(resolve => { releaseWeb = resolve; });
+    const webEntered = new Promise(resolve => {
+      fixture.behavior.beforeMe = async () => {
+        delete fixture.behavior.beforeMe;
+        resolve();
+        await authGate;
+      };
+    });
+    const web = fixture.call("/send",cookie,{account:"alice",thread:bot.threadId,id:randomUUID(),save:true,prompt:"old"});
+    await webEntered;
+    peer.db.prepare("UPDATE mobile_history_writers SET expires=0 WHERE owner='alice'").run();
+    expect((await erase()).status).toBe(200);
+    releaseWeb();
+    releaseDraft();
+    expect((await web).status).toBe(409);
+    expect((await native).status).toBe(409);
+    expect(peer.db.prepare("SELECT * FROM mobile_native_choices").all()).toEqual([]);
+    expect(peer.db.prepare("SELECT * FROM mobile_threads").all()).toEqual([]);
+  } finally {
+    releaseWeb?.();
+    releaseDraft?.();
+    await new Promise(resolve => server.close(resolve));
+    peer.db.close();
+  }
+});
+
+it("keeps a retired worker's buffered and late supplier text out of fresh native feeds and web streams", async () => {
+  const token = await signIn("alice"), cookie = await fixture.login("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const peer = new Ledger(fixture.file), server = pilotServer(peer,fixture.settings,fixture.http);
+  const streams = [];
+  let feed;
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    fixture.behavior.delay = 15000;
+    fixture.behavior.onProviderStream = stream => streams.push(stream);
+    const native = request(token,"/api/bots/"+bot.id+"/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"native"});
+    await expect.poll(() => streams.length).toBe(1);
+    streams[0].delta("retired prefix");
+    const web = await fixture.call("/send",cookie,{account:"alice",thread:randomUUID(),id:randomUUID(),save:true,prompt:"web"});
+    expect(web.status).toBe(200);
+    peer.db.exec("UPDATE mobile_history_writers SET expires=0; UPDATE mobile_turns SET created=0");
+    const erased = await fetch("http://127.0.0.1:"+server.address().port+"/mobile/history/erase",{
+      method:"POST",headers:{cookie,origin:fixture.settings.mobileOrigin,"content-type":"application/json"},
+      body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"}),
+    });
+    expect(erased.status).toBe(200);
+    feed = await previewFeed(token);
+    expect((await feed.next()).kind).toBe("hello");
+    streams[0].delta("late native");
+    streams[1].delta("late web");
+    const next = feed.next();
+    expect(await Promise.race([next,new Promise(resolve => setTimeout(()=>resolve("silent"),1100))])).toBe("silent");
+    streams.forEach(stream => stream.finish());
+    expect((await native).status).toBe(409);
+    expect(await web.text()).not.toContain("late web");
+    expect(peer.db.prepare("SELECT state,cost FROM requests WHERE owner='alice'").all()).toEqual([{state:"settled",cost:100},{state:"settled",cost:100}]);
+    expect((await next)?.kind).not.toBe("runtime");
+  } finally {
+    await feed?.close();
+    await new Promise(resolve => server.close(resolve));
+    peer.db.close();
+  }
+});
+
+it("binds companion history confirmation to its signed-in account and original generation", async () => {
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  const scope = await (await request(alice,"/api/mobile-history")).json();
+  expect(scope).toEqual({account:"alice",historyGeneration:0});
+  const {bots:[original]} = await (await request(alice,"/api/bots")).json();
+  const erase = (token, changes = {}) => request(token,"/api/mobile-history/erase",{
+    ...scope,confirm:"erase-standalone-history",...changes,
+  });
+  expect((await erase(bob)).status).toBe(409);
+  expect((await erase(alice,{confirm:""})).status).toBe(400);
+  expect((await erase(alice)).status).toBe(200);
+  expect((await request(alice,"/api/threads/"+original.threadId+"/messages")).status).toBe(404);
+  const {bots:[fresh]} = await (await request(alice,"/api/bots")).json();
+  expect(fresh.threadId).not.toBe(original.threadId);
+  expect((await erase(alice)).status).toBe(200);
+  expect((await request(alice,"/api/threads/"+fresh.threadId+"/messages")).status).toBe(200);
+});
+
+it("returns the active-turn erasure instruction in the mobile client's requested language", async () => {
+  const token = await signIn("alice");
+  fixture.ledger.db.prepare("INSERT INTO mobile_history_writers VALUES (?,?,?)").run(randomUUID(),"alice",Date.now()+60000);
+  for (const [language,notice] of [["vi","Hãy chờ lượt chat hiện tại hoàn tất rồi thử lại."],["en","Wait for the current chat request to finish, then try again."]]) {
+    const response = await fetch(fixture.url+"/api/mobile-history/erase",{method:"POST",
+      headers:{authorization:"Bearer "+token,"content-type":"application/json","accept-language":language},
+      body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"})});
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({error:notice});
+  }
+});
+
+it.each(["cancel","replace","expire","repin"])("preserves the personal payer when another connection changes a native wallet choice (%s)", async change => {
+  fixture.settings.openRouterOAuth = true;
+  const account = "alice", web = await fixture.login(account), thread = randomUUID();
+  const post = (path,body) => fixture.call(path,web,{account,...body});
+  const {url} = await (await post("/provider/start",{})).json();
+  expect((await post("/provider/complete",{state:new URL(url).searchParams.get("state"),code:"fixture-code"})).status).toBe(200);
+  expect(await (await post("/send",{thread,id:randomUUID(),prompt:"Hello",provider:"openrouter",save:true})).text()).toContain("complete");
+  fixture.grant(account);
+  const token = await signIn(account);
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const sendId = randomUUID();
+  const offer = () => request(token,"/api/bots/"+bot.id+"/messages",{threadId:thread,sendId,text:"More"});
+  expect((await offer()).status).toBe(409);
+  const earlier = fixture.ledger.db.prepare("SELECT prompt FROM mobile_native_choices").get();
+  const firstPage = await (await request(token,"/api/threads/"+thread+"/messages")).json();
+  expect((await offer()).status).toBe(409);
+  const {messages} = await (await request(token,"/api/threads/"+thread+"/messages")).json();
+  const card = messages.at(-1).card;
+  expect(card.requestId).not.toBe(firstPage.messages.at(-1).card.requestId);
+  const other = new Ledger(fixture.file);
+  const tx = fixture.ledger.tx.bind(fixture.ledger);
+  let changed = false;
+  fixture.ledger.tx = work => {
+    const result = tx(work);
+    if (!changed && result?.id === sendId && result.provider === "managed") {
+      const sql = {
+        cancel:"DELETE FROM mobile_native_choices WHERE owner=? AND thread=?",
+        replace:"UPDATE mobile_native_choices SET prompt=? WHERE owner=? AND thread=?",
+        expire:"UPDATE mobile_native_choices SET expires=0 WHERE owner=? AND thread=?",
+        repin:"UPDATE mobile_byok_threads SET keyHash='replacement' WHERE owner=? AND thread=?",
+      }[change];
+      const args = change === "replace" ? [earlier.prompt,account,thread] : [account,thread];
+      changed = other.db.prepare(sql).run(...args).changes === 1;
+    }
+    return result;
+  };
+  try {
+    const response = await request(token,"/api/threads/"+thread+"/respond",{requestId:card.requestId,behavior:"answer",message:card.options[0]});
+    expect(changed).toBe(true);
+    expect(response.status).toBe(409);
+    expect(other.db.prepare("SELECT count(*) n FROM mobile_native_choices").get().n).toBe(Number(change !== "cancel"));
+    expect(other.db.prepare("SELECT count(*) n FROM mobile_byok_threads").get().n).toBe(1);
+    expect(other.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+    expect(fixture.generations).toHaveLength(1);
+  } finally {
+    other.db.close();
+  }
 });

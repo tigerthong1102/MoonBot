@@ -1,7 +1,7 @@
 // The first run, an ordinary self-hosted server, stands in for a v0.1.91 Cloud home where every device had its own key:
 // the owner's old phone and a friend unpaired before the upgrade cannot be told apart, so both are adopted, and only
 // proven keys reach lending and memory.
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
@@ -144,7 +144,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
   await idle(before.bot, before.device);
   before.roomBot = await newBot("Room bot");
   before.theirs = (await api("POST", `/api/bots/${before.roomBot.id}/tasks`, { token: before.chatOnly, body: { title: "Theirs" } })).body.task.threadId;
-  expect((await turn(() => api("POST", `/api/bots/${before.roomBot.id}/messages`, { token: before.chatOnly, body: { text: "Hello.", threadId: before.theirs } }))).cwd).toBe(realpathSync(project()));
+  expect((await turn(() => api("POST", `/api/bots/${before.roomBot.id}/messages`, { token: before.chatOnly, body: { text: "Q: When does the guest inspect parcels? A: Every Tuesday at noon.", threadId: before.theirs } }))).cwd).toBe(realpathSync(project()));
   await api("POST", `/api/bots/${before.roomBot.id}/interrupt`, { token: before.device, body: { threadId: before.theirs } });
   await idle(before.roomBot, before.device);
   expect((await api("GET", "/api/bots", { token: before.device })).body.bots.find((bot: any) => bot.id === before.roomBot.id).threadId).toBe(before.theirs);
@@ -268,6 +268,30 @@ afterAll(async () => {
   for (const proxy of proxies) proxy.kill();
   await shutdown();
   if (home) await removeTempDir(home);
+});
+
+it("keeps broad Twin learning unavailable and excludes unproven conversation authors after a personal Cloud upgrade", async () => {
+  const token = before.device;
+  const path = "/api/ai-twin";
+  expect((await api("GET", path, { token: before.chatOnly })).status).toBe(401);
+  const initial = await api("GET", path, { token });
+  expect(initial.status).toBe(200);
+  expect(initial.body.canEnableAllPersonal).toBeUndefined();
+  const made = await api("POST", path, { token, body: {
+    name: "Cloud fixture", creationEpoch: initial.body.creationEpoch, creationId: randomUUID(), createConsent: true,
+  } });
+  expect(made.status).toBe(201);
+  const { id, revision } = made.body.twin;
+  const refused = await api("PATCH", path + "/learning/all-personal", { token, body: { id, revision, enabled: true } });
+  expect(refused.status).toBe(403);
+  const original = await api("GET", `/api/threads/${before.theirs}/messages`, { token });
+  expect(original.body.messages.some((message: { text?: string }) => message.text?.includes("Every Tuesday at noon"))).toBe(true);
+  const selection = await api("PATCH", path + "/learning", { token, body: { id, revision, enabled: true, thread: before.theirs } });
+  expect(selection.status).toBe(200);
+  const learned = await api("GET", path + "/learning", { token });
+  expect(learned.body.examples).toEqual([]);
+  expect(learned.body.style).toBeUndefined();
+  expect((await api("DELETE", path, { token, body: { id, revision: selection.body.twin.revision } })).status).toBe(200);
 });
 
 it("boots without anyone else's session: the chat-only device is signed out, and only the owner's devices are listed", async () => {

@@ -1,10 +1,10 @@
-import type { BotRecord, TaskRecord } from "../store.ts";
+import type { BotRecord } from "../store.ts";
 
 const DISCOVERY_BATCH = 64;
 const MAX_PERSONAL_SOURCES = 32;
 
 export function createTwinPersonalSourceDiscovery() {
-  const entries: { bot: BotRecord; task: TaskRecord }[] = [];
+  const entries: { botId: string; threadId: string }[] = [];
   let botIndex = 0;
   let taskIndex = 0;
   let overflow = false;
@@ -27,7 +27,7 @@ export function createTwinPersonalSourceDiscovery() {
         taskIndex++;
         if (task.botApi || task.outside || task.archivedAt || task.routineRunId || task.openedBy) continue;
         if (entries.length === MAX_PERSONAL_SOURCES) overflow = true;
-        else entries.push({ bot, task });
+        else entries.push({ botId: bot.id, threadId: task.threadId });
       }
       // This checkpoint contains metadata only. The caller checks visibility and ownership again on every use.
       if (overflow) return { status: "too_large" as const };

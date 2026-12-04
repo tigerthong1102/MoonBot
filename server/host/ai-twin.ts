@@ -193,7 +193,11 @@ export function createAiTwinHost(deps: {
     const page = discovery.advance(store.bots);
     if (page.status) return { sources: [], status: page.status };
     const visible = deps.visible(auth);
-    const automatic = page.entries.filter(({ bot, task }) => eligible(visible, bot, task));
+    const automatic = page.entries.flatMap(({ botId, threadId }) => {
+      const bot = store.bot(botId);
+      const task = bot && store.taskByThread(botId, threadId);
+      return bot && task && !task.botApi && !task.outside && eligible(visible, bot, task) ? [{ bot, task }] : [];
+    });
     return { sources: [...new Set([...sources, ...automatic.map(({ task }) => task.threadId)])], automatic };
   }
 

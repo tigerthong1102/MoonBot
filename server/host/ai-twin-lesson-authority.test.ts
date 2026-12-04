@@ -705,3 +705,24 @@ it("withholds partial suggestions and style when broad discovery exceeds its cap
   expect(bounded).not.toHaveBeenCalled();
   expect((await f.call("/lessons", { ...f.approved, ...f.version() })).status).toBe(409);
 });
+
+it("rechecks task flags, labels and visibility after a discovery page", async () => {
+  const f = await fixture(true);
+  f.disk.setLearning({ ...f.version(), thread: f.thread, enabled: false });
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  for (let i = 0; i < 33; i++) {
+    const bot = f.store.createBot({ name: "Outside" });
+    f.store.patchTask(bot.id, bot.threadId, { outside: true });
+  }
+  const inspect = async () => (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect((await inspect()).personalDiscovery).toBe("scanning");
+  f.store.patchTask(f.bot.id, f.thread, { title: "Now external", outside: true });
+  expect((await inspect()).personalDiscovery).toBe("scanning");
+  expect((await inspect()).conversations).toEqual([]);
+  f.store.patchTask(f.bot.id, f.thread, { title: "Current label", outside: false });
+  await inspect();
+  f.policy.visible = false;
+  expect((await inspect()).examples).toEqual([]);
+  f.policy.visible = true;
+  expect((await inspect()).conversations).toEqual([{ id: f.thread, label: "Fixture · Current label" }]);
+});

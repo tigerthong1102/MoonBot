@@ -32,12 +32,37 @@ final class VietnameseOnboardingTests: XCTestCase {
         later.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
         XCTAssertTrue(app.buttons["Kết nối máy tính"].waitForExistence(timeout: 8))
         #if MOBILE_CHAT_FIXTURE
-        XCTAssertTrue(app.buttons["Chat không cần máy tính"].exists)
+        XCTAssertTrue(app.staticTexts["Chào mừng bạn đến với StartupBot"].exists)
+        let homeChat = app.buttons["Chat không cần máy tính"]
+        XCTAssertTrue(homeChat.isHittable)
+        XCTAssertLessThan(homeChat.frame.minY, app.buttons["Kết nối máy tính"].frame.minY)
+        XCTAssertTrue(app.staticTexts["Đăng nhập bằng email để trò chuyện với AI ngay trên điện thoại."].exists)
+        XCTAssertFalse(app.staticTexts["Kết hợp thiết bị này với StartupBot để thấy các cuộc trò chuyện của bạn và trả lời bot."].exists)
+        homeChat.tap()
+        XCTAssertTrue(app.textFields["Email"].waitForExistence(timeout: 5))
+        app.buttons["mobile-login-cancel"].tap()
+        #elseif PAIRING_ONLY_FIXTURE
+        XCTAssertFalse(app.buttons["Chat không cần máy tính"].exists)
+        XCTAssertTrue(app.staticTexts["Kết nối khi bạn sẵn sàng"].exists)
+        XCTAssertTrue(app.staticTexts["Kết hợp thiết bị này với StartupBot để thấy các cuộc trò chuyện của bạn và trả lời bot."].exists)
         #endif
         app.terminate()
         app.launchArguments.removeAll { $0 == freshWelcome }
         app.launch()
         XCTAssertTrue(app.buttons["Kết nối máy tính"].waitForExistence(timeout: 8))
+        #if MOBILE_CHAT_FIXTURE
+        XCTAssertTrue(app.buttons["Chat không cần máy tính"].isHittable)
+        #elseif PAIRING_ONLY_FIXTURE
+        XCTAssertFalse(app.buttons["Chat không cần máy tính"].exists)
+        #endif
+        let connect = app.buttons["Kết nối máy tính"]
+        for _ in 0..<6 {
+            if connect.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(connect.isHittable)
+        connect.tap()
+        XCTAssertTrue(app.navigationBars["Kết nối máy tính"].waitForExistence(timeout: 8))
     }
 
     @MainActor

@@ -124,53 +124,72 @@ private struct WelcomeBenefit: View {
 struct UnpairedHomeView: View {
     let onConnect: () -> Void
 
+    private var connectButton: some View {
+        Button(action: onConnect) {
+            Text("Connect computer")
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .controlSize(.large)
+    }
+
     var body: some View {
+        let standalone = MobileChatButton.configuredConnection != nil
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    Spacer(minLength: 72)
-
+                    Spacer(minLength: 36)
                     ZStack {
                         Circle()
                             .fill(MausPalette.color("blue").opacity(0.12))
                             .frame(width: 112, height: 112)
-                        Image(systemName: "laptopcomputer.and.iphone")
+                        Image(systemName: standalone ? "bubble.left.and.bubble.right" : "laptopcomputer.and.iphone")
                             .font(.system(size: 42, weight: .medium))
                             .foregroundStyle(MausPalette.color("blue"))
                     }
                     .accessibilityHidden(true)
 
-                    VStack(spacing: 8) {
-                        Text("Connect when you're ready")
-                            .font(.title2.bold())
+                    Group {
+                        if standalone { Text("Welcome to StartupBot") }
+                        else { Text("Connect when you're ready") }
+                    }
+                        .font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    if standalone {
+                        Text("Sign in with your email to chat with AI on this phone.")
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        MobileChatButton(prominent: true)
+                        Text("You can also connect a computer to use its chats and review approvals.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        connectButton.buttonStyle(.bordered)
+                    } else {
                         Text("Pair this device with StartupBot to see your chats and respond to your bots.")
                             .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text("On your computer, open StartupBot → Settings → Phone.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-
-                    Text("On your computer, open StartupBot → Settings → Phone.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-
-                    MobileChatButton()
                     Spacer(minLength: 30)
                 }
+                .multilineTextAlignment(.center)
                 .padding(28)
-                .frame(maxWidth: 520)
+                .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom) {
-                Button(action: onConnect) {
-                    Text("Connect computer")
-                        .frame(maxWidth: .infinity)
+                if !standalone {
+                    connectButton
+                        .buttonStyle(.borderedProminent)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 14)
+                        .background(.ultraThinMaterial)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 14)
-                .background(.ultraThinMaterial)
             }
             .navigationTitle("StartupBot")
             .toolbar {

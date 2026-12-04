@@ -37,6 +37,25 @@ export function ZaloOwnerQr({ onConnection }: { onConnection: (id: string | unde
     return () => window.clearTimeout(timer);
   }, [verifiedUntil]);
   useEffect(() => {
+    if (!verifiedUntil || !id.current) return;
+    const verifiedId = id.current;
+    let stopped = false;
+    let timer: number;
+    let controller: AbortController;
+    const check = () => {
+      controller = new AbortController(); active.current = controller;
+      void api<{ state: string; id?: string; expires?: number }>(path, { ...request, signal: controller.signal, method: "POST",
+        body: JSON.stringify({ action: "check", id: verifiedId }) }).then(result => {
+        if (stopped || controller.signal.aborted) return;
+        if (result.state !== "verified" || result.id !== verifiedId || result.expires !== verifiedUntil) { cancel(); setFailed(true); return; }
+        timer = window.setTimeout(check, 5000);
+      }).catch(() => { if (!stopped && !controller.signal.aborted) { cancel(); setFailed(true); } })
+        .finally(() => { if (active.current === controller) active.current = null; });
+    };
+    timer = window.setTimeout(check, 5000);
+    return () => { stopped = true; window.clearTimeout(timer); controller?.abort(); };
+  }, [verifiedUntil]);
+  useEffect(() => {
     if (!pending) return;
     const timer = window.setTimeout(() => {
       if (Date.now() >= pending.expires) { cancel(); setFailed(true); return; }

@@ -34,3 +34,25 @@ it.each(["button", "revocation"])("shows a local QR, keeps only the opaque handl
     expect(calls).toEqual(["begin", "check", "cancel"]);
   } finally { flushSync(() => root.unmount()); }
 });
+
+it("clears a verified connection when another window replaces it", async () => {
+  vi.useFakeTimers();
+  const id = "71ab96cd-b118-4055-9f3f-d8d1b66ee900", expires = Date.now() + 120_000, onConnection = vi.fn();
+  let checks = 0;
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (body.action === "begin") return Response.json({ state: "pending", id, expires, loginUrl: "https://zalo.me/s/fixture" });
+    if (body.action === "check") return Response.json(++checks === 1 ? { state: "verified", id, expires } : { state: "unavailable" });
+    return Response.json({ state: "cancelled" });
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloOwnerQr, { onConnection })));
+    await act(async () => { host.querySelector("button")!.click(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+    expect(onConnection).toHaveBeenLastCalledWith(id);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(onConnection).toHaveBeenLastCalledWith(undefined);
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  } finally { flushSync(() => root.unmount()); }
+});

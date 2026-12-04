@@ -35,6 +35,7 @@ const instructions = "You are StartupBot on a phone. Answer in the user's langua
 
 export function mobileService(ledger, settings, gateway, http, readObject, reminders,routines) {
   if (!settings.mobileOrigin) return null;
+  const canEdit = settings.mobileReminderEditing === true;
   const origin = new URL(settings.mobileOrigin);
   if (origin.origin !== settings.mobileOrigin || origin.protocol !== "https:") throw new Error("Invalid mobile HTTPS origin");
   const skin = inboxSkinCSS(readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8"));
@@ -103,6 +104,19 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const models = mobileModels(db,() => catalog(settings.catalog));
   const native = nativeChat(ledger, lists, origin.origin, historyGeneration, models);
   const releaseWriter = db.prepare("DELETE FROM mobile_history_writers WHERE id=?");
+  function accountUsage(owner) {
+    const policy = catalog(settings.catalog);
+    const now = Date.now();
+    const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
+    const buckets = ledger.balances(owner,now,policy.managedLimits?.trialPaused)
+      .filter(b => b.end || extras || b.available < 0);
+    const start = Math.floor(now / 86400000) * 86400000;
+    const byokTodayUTC = db.prepare(`SELECT coalesce(sum(cost),0) AS settled,
+      coalesce(sum(CASE WHEN cost IS NULL THEN reserved ELSE 0 END),0) AS pending
+      FROM mobile_byok_usage WHERE owner=? AND created>=?`).get(owner,start);
+    return {unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
+      expires:buckets.find(b => b.end && b.available > 0)?.end ?? null,byokTodayUTC};
+  }
   function recover(owner) {
     ledger.recoverPreparing(owner);
     db.prepare(`UPDATE mobile_turns SET state='interrupted' WHERE owner=? AND state='running' AND created<?
@@ -142,7 +156,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     const aiRoutineRoute=/^\/(?:mobile|api)\/ai-routines\/(list|quote|enable|revoke|receipt)$/.exec(path);
     const excerptRoute = /^\/(?:api|mobile)\/excerpts\/(list|citation|prepare|save|forget)$/.exec(path);
-    const nativeReminderEdit = path === "/api/reminders/create" || path === "/api/reminders/remove";
+    const nativeReminderEdit = path === "/api/reminders/update" || path === "/api/reminders/create" || path === "/api/reminders/remove";
     const hasBody = method === "PATCH" || (method === "POST" && (!companion || aiRoutineRoute || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     let owner, session, initialGeneration;
@@ -262,17 +276,22 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       result.routineCount=activity.count;
       return result;
     });
+    if (path === "/api/account-usage") {
+      if (method !== "GET") throw new Fault(404,"not_found");
+      return json(200,withSession(() => ({account:owner,...accountUsage(owner)})));
+    }
     if (method === "GET" && path === "/api/today")
       return json(200,today(new URL(req.url,origin).searchParams.get("since")));
-    if (method === "GET" && path === "/api/reminders") return json(200,{account:owner,...withSession(() => reminders.listing(owner))});
+    if (method === "GET" && path === "/api/reminders") return json(200,{account:owner,canEdit,...withSession(() => reminders.listing(owner))});
     if (method === "POST" && (path === "/mobile/today" || path === "/mobile/reminders")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       return json(200,path.endsWith("/today") ? today(body.since) : withSession(() => reminders.listing(owner)));
     }
     if (method === "POST" && (nativeReminderEdit || path === "/mobile/reminders/create" || path === "/mobile/reminders/remove")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
-      const result = reminders.edit(owner,body,path.endsWith("/remove"),requireCurrentSession);
-      return json(200,nativeReminderEdit ? {account:owner,...result} : result);
+      if (path === "/api/reminders/update" && !canEdit) throw new Fault(501,"reminder_edit_unavailable");
+      const result = reminders.edit(owner,body,path.split("/").pop(),requireCurrentSession);
+      return json(200,nativeReminderEdit ? {account:owner,canEdit,...result} : result);
     }
     if (path === "/api/routines" || path.startsWith("/api/routines/")) throw new Fault(501,"ai_routines_unavailable");
     if (method === "GET" && path === "/api/mobile-history") return json(200,{account:owner,historyGeneration:historyGeneration(owner),savedExcerpts:true});
@@ -359,17 +378,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (path === "/mobile/provider/start") return json(200, withSession(() => personalAI.start(session)));
     if (path === "/mobile/provider/complete") return json(200, await personalAI.complete(session, body,withSession));
     if (path === "/mobile/provider/disconnect") return json(200, withSession(() => personalAI.disconnect(session)));
-    if (path === "/mobile/account-usage") {
-      const policy = catalog(settings.catalog);
-      const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
-      const buckets = ledger.balances(owner, Date.now(), policy.managedLimits?.trialPaused)
-        .filter(b => b.end || extras || b.available < 0);
-      const start = Math.floor(Date.now() / 86400000) * 86400000;
-      const usage = db.prepare(`SELECT coalesce(sum(cost),0) AS settled, coalesce(sum(CASE WHEN cost IS NULL THEN reserved ELSE 0 END),0) AS pending
-        FROM mobile_byok_usage WHERE owner=? AND created>=?`).get(owner, start);
-      return json(200, { unit:"microUSD", available:buckets.reduce((sum,b) => sum+b.available,0),
-        expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage });
-    }
+    if (path === "/mobile/account-usage") return json(200,withSession(() => accountUsage(owner)));
     if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
       throw new Fault(409,"history_changed");
     const thread = body.thread;

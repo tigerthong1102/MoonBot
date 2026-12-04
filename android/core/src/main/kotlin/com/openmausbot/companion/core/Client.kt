@@ -806,7 +806,7 @@ class CompanionClient(
     @Serializable data class TodayReceipt(val id: String, val title: String, val scheduledFor: Long, val recordedAt: Long)
     @Serializable data class TodayActivity(val lines: List<TodayReply>, val moreLines: Int, val reminders: List<TodayReceipt>)
     @Serializable data class ReminderSchedule(val id: String, val title: String, val time: String, val timeZone: String, val nextAt: Long)
-    @Serializable data class ReminderList(val account: String? = null, val revision: Long, val reminders: List<ReminderSchedule>)
+    @Serializable data class ReminderList(val account: String? = null, val revision: Long, val reminders: List<ReminderSchedule>, val canEdit: Boolean = false)
 
     suspend fun mobileToday(since: Long): TodayActivity = send(makeRequest("GET", "/api/today", query = listOf("since" to since.toString())))
     suspend fun mobileReminders(): ReminderList = send(makeRequest("GET", "/api/reminders"))
@@ -814,8 +814,9 @@ class CompanionClient(
     @Serializable
     data class MobileHistoryScope(val account: String, val historyGeneration: Long, val savedExcerpts: Boolean = false)
 
-    suspend fun editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String): ReminderList {
-        val path = if (title == null) "/api/reminders/remove" else "/api/reminders/create"
+    suspend fun editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String, updating: Boolean = false): ReminderList {
+        require(!updating || (scope.canEdit && title != null && scope.reminders.any { it.id == id }))
+        val path = if (updating) "/api/reminders/update" else if (title == null) "/api/reminders/remove" else "/api/reminders/create"
         return send(makeRequest("POST", path, body = buildJsonObject {
             put("account", requireNotNull(scope.account))
             put("revision", scope.revision)
@@ -848,6 +849,21 @@ class CompanionClient(
     suspend fun citation(scope: MobileHistoryScope, id: String): Citation = send(excerptRequest("citation", scope) { put("id", id) })
     suspend fun forgetExcerpt(scope: MobileHistoryScope, id: String, revision: Int) =
         sendUnit(excerptRequest("forget", scope) { put("id", id); put("revision", revision) })
+
+    data class AccountUsage(val available: Long, val expires: Long?, val settled: Long, val pending: Long)
+
+    suspend fun accountUsage(account: String): AccountUsage {
+        val data: JsonObject = send(makeRequest("GET", "/api/account-usage"))
+        fun JsonObject.amount(key: String): Long {
+            val value = getValue(key) as JsonPrimitive
+            require(!value.isString)
+            return value.content.toLong()
+        }
+        require(account.isNotBlank() && data["account"] == JsonPrimitive(account) && data["unit"] == JsonPrimitive("microUSD"))
+        val byok = data.getValue("byokTodayUTC").jsonObject
+        val expires = if (data.getValue("expires") == JsonNull) null else data.amount("expires")
+        return AccountUsage(data.amount("available"), expires, byok.amount("settled"), byok.amount("pending"))
+    }
 
     suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))
 

@@ -1,7 +1,7 @@
-import { afterEach,expect,it } from "vitest";
-import { mkdtempSync,rmSync } from "node:fs";
+import { expect,it,onTestFinished } from "vitest";
+import { existsSync,mkdtempSync,rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname,join } from "node:path";
 import { digest,Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { gatewayExecution } from "../../apps/ai-pilot/mobile-gateway-execution.mjs";
 
@@ -17,8 +17,17 @@ function request(instanceId="a",key=id) {
 function fixture() {
   const dir=mkdtempSync(join(tmpdir(),"gateway-test-"));
   let ledger;
-  afterEach(()=>{ledger.db.close();rmSync(dir,{recursive:true,force:true});});
-  const f={time:10,calls:[],scope:{account:"alice",sessionProof:digest("session"),historyGeneration:"one",
+  const connections=[];
+  onTestFinished(()=>{
+    for(const connection of connections) if(connection.db.isOpen) connection.db.close();
+    rmSync(dir,{recursive:true,force:true});
+  });
+  const connect=()=>{
+    const connection=new Ledger(join(dir,"fixture.db"));
+    connections.push(connection);
+    return connection;
+  };
+  const f={connect,time:10,calls:[],scope:{account:"alice",sessionProof:digest("session"),historyGeneration:"one",
     threadId:"thread",threadInstance:"original",instances:["a","b","c"].map(instanceId=>({
       account:"alice",execution:"gateway",instanceId,driverKind:instanceId==="c"?"beta":"alpha"}))},
     policy:{revision:digest("revision"),credentialProof:digest("credential"),tariffProof:digest("tariff"),
@@ -31,7 +40,7 @@ function fixture() {
   f.drivers=[driver("alpha",wallet,"configured","reviewWallet"),driver("beta",personal,"connected","reviewConnection")];
   f.open=()=>{
     ledger?.db.close();
-    ledger=new Ledger(join(dir,"fixture.db"));
+    ledger=connect();
     f.db=ledger.db;
     f.ledger=ledger;
     f.db.exec("CREATE TABLE IF NOT EXISTS holds(id TEXT PRIMARY KEY COLLATE NOCASE,payer TEXT); CREATE TABLE IF NOT EXISTS events(payload TEXT); CREATE TABLE IF NOT EXISTS blocks(owner TEXT,reason TEXT)");
@@ -43,8 +52,7 @@ function fixture() {
       return result;
     };
     f.peer=()=>{
-      const peer=new Ledger(join(dir,"fixture.db"));
-      afterEach(()=>peer.db.close());
+      const peer=connect();
       return gatewayExecution({ledger:peer,drivers:f.drivers,scope:()=>f.scope,now:()=>f.time,accounting:f.accounting});
     };
     Object.assign(f,gatewayExecution({ledger,drivers:f.drivers,scope:()=>f.scope,now:()=>f.time,accounting:f.accounting={
@@ -250,8 +258,7 @@ it("sees a continuous owner fence when a peer replaces a ticket with a blocked p
   const f=fixture(),r=request(),next=request("c",id.replace("a","b"));
   await f.send(r,f.quote(r).confirmation);
   const confirmation=f.quote(next).confirmation;
-  const peer=new Ledger(f.db.prepare("PRAGMA database_list").get().file);
-  afterEach(()=>peer.db.close());
+  const peer=f.connect();
   let commits=0,armed=false,converted=false;
   f.afterCommit=()=>{
     if(++commits!==2) return;
@@ -279,6 +286,17 @@ it("sees a continuous owner fence when a peer replaces a ticket with a blocked p
   expect(converted).toBe(true);
   expect(f.calls).toEqual(["a"]);
   expect(f.rows("gateway_pins").find(row=>row.id===next.id).state).toBe("unsent");
+});
+
+it("closes reopened and peer databases before removing the fixture directory",()=>{
+  onTestFinished(()=>{
+    expect([original.isOpen,f.db.isOpen,peer.db.isOpen]).toEqual([false,false,false]);
+    expect(existsSync(directory)).toBe(false);
+  });
+  const f=fixture(),original=f.db,peer=f.connect();
+  const directory=dirname(original.prepare("PRAGMA database_list").get().file);
+  f.open();
+  expect(peer.db.isOpen && f.db.isOpen && existsSync(directory)).toBe(true);
 });
 
 it.each(["reserve","claim","success"])("shares the gateway transaction with real wallet allocations at %s",async stage=>{

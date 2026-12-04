@@ -245,3 +245,37 @@ it("retains the pending barrier after both accounting and recovery fail across r
   await expect(f.send(next,other)).rejects.toThrow();
   expect(f.calls).toEqual(["a"]);
 });
+it("sees a continuous owner fence when a peer replaces a ticket with a blocked pin during final validation",async()=>{
+  const f=fixture(),r=request(),next=request("c",id.replace("a","b"));
+  await f.send(r,f.quote(r).confirmation);
+  const confirmation=f.quote(next).confirmation;
+  const peer=new Ledger(f.db.prepare("PRAGMA database_list").get().file);
+  afterEach(()=>peer.db.close());
+  let commits=0,armed=false,converted=false;
+  f.afterCommit=()=>{
+    if(++commits!==2) return;
+    peer.db.prepare("INSERT INTO gateway_pending_evidence(owner,id) VALUES(?,?)").run("alice",id);
+    armed=true;
+  };
+  const prepare=f.db.prepare.bind(f.db);
+  f.db.prepare=sql=>{
+    const statement=prepare(sql);
+    if(!armed || !sql.includes("FROM gateway_pins") || !sql.includes("blocked")) return statement;
+    const get=statement.get.bind(statement);
+    statement.get=(...args)=>{
+      const result=get(...args);
+      armed=false;
+      peer.tx(()=>{
+        peer.db.prepare("UPDATE gateway_pins SET state='blocked' WHERE owner=? AND id=?").run("alice",id);
+        peer.db.prepare("DELETE FROM gateway_pending_evidence WHERE owner=? AND id=?").run("alice",id);
+      });
+      converted=true;
+      return result;
+    };
+    return statement;
+  };
+  await expect(f.send(next,confirmation)).rejects.toThrow();
+  expect(converted).toBe(true);
+  expect(f.calls).toEqual(["a"]);
+  expect(f.rows("gateway_pins").find(row=>row.id===next.id).state).toBe("unsent");
+});

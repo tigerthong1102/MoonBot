@@ -38,8 +38,8 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
       count(reserveMicros) && reserveMicros>0 && typeof start==="function");
     const pin = freeze({id,review,sessionProof,historyGeneration,threadId,threadInstance,promptHash:digest(prompt),
       revision,credentialProof,tariffProof,validFrom,expiresAt,reserveMicros});
-    check(!db.prepare("SELECT 1 FROM gateway_pins WHERE owner=? AND state='blocked'").get(account));
-    check(!db.prepare("SELECT 1 FROM gateway_pending_evidence WHERE owner=?").get(account));
+    check(!db.prepare(`SELECT 1 FROM gateway_pins WHERE owner=? AND state='blocked'
+      UNION ALL SELECT 1 FROM gateway_pending_evidence WHERE owner=? LIMIT 1`).get(account,account));
     fresh(pin);
     return {pin,confirmation:hash(pin),start};
   }

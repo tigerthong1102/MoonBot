@@ -155,8 +155,12 @@ final class MobileProviderRegistryTests: XCTestCase {
             .replacingOccurrences(of: #""reviewWallet""#, with: "null")
             .replacingOccurrences(of: "reviewRequired", with: "unavailable")
             .replacingOccurrences(of: "first", with: "second")
-            .replacingOccurrences(of: "openrouter", with: "anotherDriver")
         XCTAssertEqual(try decode(engine(wallet) + "," + paused).engines.map(\.instanceId), ["first", "second"])
+        for driver in ["unknown", "openai", "desktop-cli"] {
+            for source in [engine(wallet), paused] {
+                XCTAssertThrowsError(try decode(source.replacingOccurrences(of: "openrouter", with: driver)))
+            }
+        }
         XCTAssertTrue(try decode("").engines.isEmpty)
     }
 

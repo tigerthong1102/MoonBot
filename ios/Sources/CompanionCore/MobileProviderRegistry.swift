@@ -33,9 +33,9 @@ public struct MobileProviderRegistry: Sendable {
                   models.contains(where: { $0.model.utf8.elementsEqual(defaultModel.utf8) }),
                   models.allSatisfy({ validLabel($0.model) && (1...9_007_199_254_740_991).contains($0.maxOutput) &&
                       $0.maxPromptUsdPerMillion > 0 && $0.maxOutputUsdPerMillion > 0 }) else { return false }
-            switch (payer, credentialScope, auth) {
-            case ("accountWallet", "account", "accountSession") where provider == "managed": break
-            case ("personal", "session", "openRouterOAuth") where provider == "openrouter" && driver == provider: break
+            switch (driver, provider, payer, credentialScope, auth) {
+            case ("openrouter", "managed", "accountWallet", "account", "accountSession"): break
+            case ("openrouter", "openrouter", "personal", "session", "openRouterOAuth"): break
             default: return false
             }
             switch (payer, state, action, selection) {

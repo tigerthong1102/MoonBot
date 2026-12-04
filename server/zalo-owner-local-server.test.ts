@@ -1,92 +1,60 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawn } from "node:child_process";
-import { pathToFileURL } from "node:url";
-import { afterEach, expect, it, vi } from "vitest";
-import { startZaloLocalServer } from "./zalo-owner-local-server.ts";
+import { expect, it } from "vitest";
+import { resolveZaloLocalModel, startZaloLocalServer } from "./zalo-owner-local-server.ts";
 
-afterEach(() => vi.unstubAllEnvs());
-
-it.skipIf(process.platform === "win32")("starts its own loopback process with cloud and model pruning disabled", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "zalo-local-process-"));
-  const executable = join(dir, "ollama"), output = join(dir, "environment");
-  writeFileSync(executable, `#!/bin/sh
-if [ "$2" = "--help" ]; then echo 'OLLAMA_NO_CLOUD OLLAMA_NOPRUNE'; exit 0; fi
-printf '%s %s %s %s %s' "$OLLAMA_NO_CLOUD" "$OLLAMA_NOPRUNE" "$OLLAMA_DEBUG" "$OLLAMA_DEBUG_LOG_REQUESTS" "$OLLAMA_HOST" > "$ZALO_TEST_ENV_OUT"
-echo "Listening on $OLLAMA_HOST" >&2
-exec /bin/sleep 30
-`);
-  chmodSync(executable, 0o700);
-  vi.stubEnv("PATH", dir);
-  vi.stubEnv("ZALO_TEST_ENV_OUT", output);
-  vi.stubEnv("OLLAMA_NO_CLOUD", "0");
-  vi.stubEnv("OLLAMA_NOPRUNE", "0");
-  vi.stubEnv("OLLAMA_DEBUG", "1");
-  vi.stubEnv("OLLAMA_DEBUG_LOG_REQUESTS", "1");
-  let server: Awaited<ReturnType<typeof startZaloLocalServer>> | undefined;
+it.skipIf(typeof process.getuid !== "function")("accepts only local model blobs without external configuration", async () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "zalo-model-fixture-")));
+  const root = join(home, ".ollama", "models"), digest = "a".repeat(64);
+  const blobs = join(root, "blobs"), manifests = join(root, "manifests", "registry.ollama.ai", "library", "fixture");
+  mkdirSync(blobs, { recursive: true, mode: 0o700 }); mkdirSync(manifests, { recursive: true, mode: 0o700 });
+  const blob = join(blobs, `sha256-${digest}`), manifest = join(manifests, "latest");
+  const layer = { mediaType: "application/vnd.ollama.image.model", digest: `sha256:${digest}` };
   try {
-    server = await startZaloLocalServer(new AbortController().signal);
-    const endpoint = new URL(server.url);
-    expect(endpoint.hostname).toBe("127.0.0.1");
-    expect(readFileSync(output, "utf8")).toBe(`1 1 0 0 127.0.0.1:${endpoint.port}`);
-  } finally { await server?.close(); rmSync(dir, { recursive: true, force: true }); }
+    writeFileSync(blob, "fixture", { mode: 0o600 }); writeFileSync(manifest, JSON.stringify({ layers: [layer] }), { mode: 0o600 });
+    expect(await resolveZaloLocalModel(home, "fixture")).toBe(blob);
+    for (const extra of ["adapter", "template", "params", "projector", "unknown"]) {
+      writeFileSync(manifest, JSON.stringify({ layers: [layer, { mediaType: `application/vnd.ollama.image.${extra}` }] }));
+      await expect(resolveZaloLocalModel(home, "fixture")).rejects.toThrow("local-only-unavailable");
+    }
+    await expect(resolveZaloLocalModel(home, "../fixture")).rejects.toThrow("local-only-unavailable");
+  } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
-it.skipIf(process.platform === "win32")("waits for an unresponsive server to terminate before allowing another", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "zalo-local-stop-"));
-  const executable = join(dir, "ollama");
-  writeFileSync(executable, `#!/bin/sh
-if [ "$2" = "--help" ]; then echo 'OLLAMA_NO_CLOUD OLLAMA_NOPRUNE'; exit 0; fi
-trap '' TERM
-echo "Listening on $OLLAMA_HOST" >&2
-exec /bin/sleep 30
-`);
-  chmodSync(executable, 0o700);
-  vi.stubEnv("PATH", dir);
-  let server: Awaited<ReturnType<typeof startZaloLocalServer>> | undefined;
-  try {
-    server = await startZaloLocalServer(new AbortController().signal);
-    await expect(startZaloLocalServer(new AbortController().signal)).rejects.toThrow("local-server-busy");
-    const started = Date.now();
-    await server.close();
-    expect(Date.now() - started).toBeGreaterThanOrEqual(1800);
-    server = await startZaloLocalServer(new AbortController().signal);
-  } finally { await server?.close(); rmSync(dir, { recursive: true, force: true }); }
-}, 10_000);
+it("rejects an aborted start", async () => {
+  const controller = new AbortController(); controller.abort();
+  await expect(startZaloLocalServer(controller.signal, "fixture")).rejects.toThrow();
+});
 
-it.skipIf(process.platform === "win32")("stops the isolated server after its owner process is killed", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "zalo-local-parent-")), executable = join(dir, "ollama"), pidFile = join(dir, "pid");
-  writeFileSync(executable, `#!/bin/sh
-if [ "$2" = "--help" ]; then echo 'OLLAMA_NO_CLOUD OLLAMA_NOPRUNE'; exit 0; fi
-trap '' TERM
-echo $$ > "$ZALO_TEST_PID"
-echo "Listening on $OLLAMA_HOST" >&2
-exec /bin/sleep 30
-`);
-  chmodSync(executable, 0o700);
-  const moduleUrl = pathToFileURL(join(process.cwd(), "server", "zalo-owner-local-server.ts")).href;
-  const script = `import { startZaloLocalServer } from ${JSON.stringify(moduleUrl)}; await startZaloLocalServer(new AbortController().signal); console.log('ready'); setInterval(() => {}, 1000);`;
-  const parent = spawn(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", script], {
-    env: { ...process.env, PATH: dir, ZALO_TEST_PID: pidFile }, stdio: ["ignore", "pipe", "ignore"],
+it.skipIf(process.platform === "darwin")("rejects platforms without a private runner", async () => {
+  await expect(startZaloLocalServer(new AbortController().signal, "fixture")).rejects.toThrow("local-only-unavailable");
+});
+
+it.skipIf(process.platform === "win32")("stops its child after the controlling process disconnects", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "zalo-supervisor-")));
+  const runner = join(dir, "runner"), pidFile = join(dir, "pid"), socketDir = join(dir, "socket");
+  mkdirSync(socketDir);
+  writeFileSync(runner, `#!/bin/sh\necho $$ > '${pidFile}'\nexec /bin/sleep 30\n`); chmodSync(runner, 0o700);
+  const child = spawn(process.execPath, ["--experimental-strip-types", join(process.cwd(), "server/zalo-owner-ollama-supervisor.ts")], {
+    env: { ...process.env, ZALO_LOCAL_RUNNER: runner, ZALO_LOCAL_MODEL: "fixture", ZALO_LOCAL_SOCKET: join(socketDir, "model.sock"), ZALO_LOCAL_DIR: socketDir },
+    stdio: ["pipe", "ignore", "ignore"],
   });
   let pid = 0;
   const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
   try {
-    await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("parent-not-ready")), 10_000);
-      parent.stdout.once("data", () => { clearTimeout(timeout); resolve(); });
-      parent.once("exit", () => { clearTimeout(timeout); reject(new Error("parent-exited")); });
-    });
-    pid = Number(readFileSync(pidFile, "utf8"));
+    const deadline = Date.now() + 5000;
+    while (!pid && Date.now() < deadline) {
+      try { pid = Number(readFileSync(pidFile, "utf8")); } catch { await new Promise(resolve => setTimeout(resolve, 25)); }
+    }
     expect(pid).toBeGreaterThan(0);
-    parent.kill("SIGKILL");
-    const deadline = Date.now() + 8000;
-    while (alive() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
+    child.stdin.end();
+    while (alive() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
     expect(alive()).toBe(false);
   } finally {
-    if (parent.exitCode === null && parent.signalCode === null) parent.kill("SIGKILL");
-    if (pid > 0 && alive()) process.kill(pid, "SIGKILL");
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    if (pid && alive()) process.kill(pid, "SIGKILL");
     rmSync(dir, { recursive: true, force: true });
   }
-}, 20_000);
+}, 10_000);

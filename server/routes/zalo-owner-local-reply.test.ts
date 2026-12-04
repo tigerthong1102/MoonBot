@@ -14,7 +14,7 @@ import { createZaloReplyRoutes } from "./zalo-approved-send.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("allows only the desktop owner with explicit pilot and zero-cost gates to reply to the bound chat", async () => {
+it.skipIf(process.platform !== "darwin")("allows only the desktop owner with explicit pilot and zero-cost gates to reply to the bound chat", async () => {
   for (const key of ["PILOT", "WEBHOOK_PILOT", "APPROVED_SEND_PILOT"]) vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_" + key, "1");
   for (const [key, value] of Object.entries({ OFFICIAL_ACCOUNT_ID: "bot", OWNER_SENDER_ID: "owner", OWNER_CHAT_ID: "chat",
     OWNER_LOCAL_MODEL: "fixture-model", OWNER_LOCAL_REPLY: "1", OWNER_ZERO_COST_CONFIRMED: "1" })) vi.stubEnv("STARTUPBOT_ZALO_" + key, value);
@@ -34,8 +34,8 @@ it("allows only the desktop owner with explicit pilot and zero-cost gates to rep
       Response.json({ response: "Xin chào!", done: true, done_reason: "stop" }));
   const zalo = vi.fn<typeof fetch>().mockImplementation(async input => Response.json({ ok: true,
     result: String(input).endsWith("/getMe") ? { id: "bot" } : { message_id: "receipt" } }));
-  const route = createZaloOwnerLocalReplyRoutes(true, () => home, model, zalo,
-    async () => ({ url: "http://127.0.0.1:1234/api/generate", async close() {} }));
+  const route = createZaloOwnerLocalReplyRoutes(true, () => home, undefined, zalo,
+    async () => ({ url: "http://127.0.0.1:1234/api/generate", request: model, async close() {} }));
   const replyRoute = createZaloReplyRoutes(true, () => home, zalo);
   const owner: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
   let auth: RequestAuth = { ...owner, trust: "service" };

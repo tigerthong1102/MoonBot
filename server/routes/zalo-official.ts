@@ -11,7 +11,7 @@ export const isZaloDesktopOwner = (localDesktop: boolean, auth: RequestAuth) => 
 export { zaloPairingEnabled } from "../zalo-official.ts";
 
 export const zaloApprovedSendEnabled = () => zaloPairingEnabled() && process.env.STARTUPBOT_ZALO_OFFICIAL_APPROVED_SEND_PILOT === "1";
-export const zaloOwnerLocalReplyEnabled = () => zaloApprovedSendEnabled() && process.env.STARTUPBOT_ZALO_OWNER_LOCAL_REPLY === "1" &&
+export const zaloOwnerLocalReplyEnabled = () => process.platform === "darwin" && zaloApprovedSendEnabled() && process.env.STARTUPBOT_ZALO_OWNER_LOCAL_REPLY === "1" &&
   process.env.STARTUPBOT_ZALO_OWNER_ZERO_COST_CONFIRMED === "1" &&
   [process.env.STARTUPBOT_ZALO_OFFICIAL_ACCOUNT_ID, process.env.STARTUPBOT_ZALO_OWNER_SENDER_ID,
     process.env.STARTUPBOT_ZALO_OWNER_CHAT_ID].every(value => !!value && /^[A-Za-z0-9_.:-]{1,128}$/.test(value)) &&

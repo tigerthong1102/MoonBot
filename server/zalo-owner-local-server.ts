@@ -1,77 +1,101 @@
-import { execFile, spawn } from "node:child_process";
-import { createServer } from "node:net";
-import { promisify } from "node:util";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const exec = promisify(execFile);
 let claimed = false;
 
-export async function startZaloLocalServer(signal: AbortSignal) {
+export async function resolveZaloLocalModel(home: string, model: string) {
+  if (!/^[a-z0-9][a-z0-9._-]{0,63}(?::[a-z0-9][a-z0-9._-]{0,63})?$/.test(model)) throw new Error("local-only-unavailable");
+  const [name, tag = "latest"] = model.split(":");
+  const root = join(home, ".ollama", "models");
+  const manifest = join(root, "manifests", "registry.ollama.ai", "library", name, tag);
+  for (const dir of [home, join(home, ".ollama"), root, join(root, "blobs"), join(root, "manifests"),
+    join(root, "manifests", "registry.ollama.ai"), join(root, "manifests", "registry.ollama.ai", "library"), dirname(manifest)]) {
+    const info = await stat(dir);
+    if (!info.isDirectory() || info.uid !== process.getuid?.() || (info.mode & 0o022) !== 0 || await realpath(dir) !== dir) throw new Error("local-only-unavailable");
+  }
+  const info = await stat(manifest);
+  if (!info.isFile() || info.size > 65_536 || info.uid !== process.getuid?.() || (info.mode & 0o022) !== 0 || await realpath(manifest) !== manifest) throw new Error("local-only-unavailable");
+  const data: unknown = JSON.parse(await readFile(manifest, "utf8"));
+  if (!data || typeof data !== "object" || !Array.isArray((data as { layers?: unknown }).layers)) throw new Error("local-only-unavailable");
+  const layers = (data as { layers: Array<{ mediaType?: unknown; digest?: unknown }> }).layers;
+  const models = layers.filter(layer => layer?.mediaType === "application/vnd.ollama.image.model");
+  if (models.length !== 1 || layers.some(layer => !layer || !["application/vnd.ollama.image.model", "application/vnd.ollama.image.license"].includes(String(layer.mediaType)))) throw new Error("local-only-unavailable");
+  const digest = models[0].digest;
+  if (typeof digest !== "string" || !/^sha256:[a-f0-9]{64}$/.test(digest)) throw new Error("local-only-unavailable");
+  const blob = join(root, "blobs", digest.replace(":", "-")), blobInfo = await stat(blob);
+  if (!blobInfo.isFile() || blobInfo.uid !== process.getuid?.() || (blobInfo.mode & 0o022) !== 0 || await realpath(blob) !== blob) throw new Error("local-only-unavailable");
+  return blob;
+}
+
+async function send(socketPath: string, path: string, data: object | undefined, signal: AbortSignal) {
+  return await new Promise<{ status: number; body: string }>((resolve, reject) => {
+    const req = httpRequest({ socketPath, path, method: data ? "POST" : "GET", signal,
+      headers: data ? { "content-type": "application/json" } : undefined }, res => {
+      const chunks: Buffer[] = []; let size = 0;
+      res.on("data", (chunk: Buffer) => { size += chunk.length; if (size > 262_144) req.destroy(new Error("response-too-large")); else chunks.push(chunk); });
+      res.on("error", reject);
+      res.on("end", () => resolve({ status: res.statusCode ?? 500, body: Buffer.concat(chunks).toString("utf8") }));
+    });
+    req.on("error", reject); req.end(data ? JSON.stringify(data) : undefined);
+  });
+}
+
+export async function startZaloLocalServer(signal: AbortSignal, model: string): Promise<{ url: string; request?: typeof fetch; close: () => Promise<void> }> {
   if (claimed) throw new Error("local-server-busy");
   claimed = true;
-  let started = false;
+  let started = false, dir: string | undefined;
   try {
     signal.throwIfAborted();
-    const help = await exec("ollama", ["serve", "--help"], { timeout: 5000, maxBuffer: 65_536, signal });
-    if (!help.stdout.includes("OLLAMA_NO_CLOUD") || !help.stdout.includes("OLLAMA_NOPRUNE")) throw new Error("local-only-unavailable");
-    const reservation = createServer();
-    await new Promise<void>((resolve, reject) => {
-      reservation.once("error", reject);
-      reservation.listen(0, "127.0.0.1", resolve);
-    });
-    const address = reservation.address();
-    if (!address || typeof address === "string") { reservation.close(); throw new Error("local-only-unavailable"); }
-    await new Promise<void>((resolve, reject) => reservation.close(error => error ? reject(error) : resolve()));
-    signal.throwIfAborted();
-    const endpoint = `127.0.0.1:${address.port}`;
-    const extension = import.meta.url.endsWith(".ts") ? "ts" : "js";
-    const supervisor = fileURLToPath(new URL(`./zalo-owner-ollama-supervisor.${extension}`, import.meta.url));
-    const child = spawn(process.execPath, ["--experimental-strip-types", supervisor], { env: { ...process.env,
-      ELECTRON_RUN_AS_NODE: "1", OLLAMA_HOST: endpoint, OLLAMA_NO_CLOUD: "1", OLLAMA_NOPRUNE: "1",
-      OLLAMA_KEEP_ALIVE: "0", OLLAMA_DEBUG: "0", OLLAMA_DEBUG_LOG_REQUESTS: "0" },
-      stdio: ["pipe", "ignore", "pipe"] });
-    started = true;
+    if (process.platform !== "darwin") throw new Error("local-only-unavailable");
+    const runner = "/Applications/Ollama.app/Contents/Resources/llama-server";
+    if (await realpath(runner) !== runner) throw new Error("local-only-unavailable");
+    const blob = await resolveZaloLocalModel(homedir(), model);
+    dir = await mkdtemp(join(tmpdir(), "sb-zalo-"));
+    const statDir = await stat(dir), socket = join(dir, "model.sock");
+    if ((statDir.mode & 0o777) !== 0o700 || statDir.uid !== process.getuid?.()) throw new Error("local-only-unavailable");
+    const ext = import.meta.url.endsWith(".ts") ? "ts" : "js";
+    const supervisor = fileURLToPath(new URL(`./zalo-owner-ollama-supervisor.${ext}`, import.meta.url));
+    const child = spawn(process.execPath, ["--experimental-strip-types", supervisor], { env: {
+      ELECTRON_RUN_AS_NODE: "1", PATH: "/usr/bin:/bin", HOME: homedir(), ZALO_LOCAL_RUNNER: runner,
+      ZALO_LOCAL_MODEL: blob, ZALO_LOCAL_SOCKET: socket, ZALO_LOCAL_DIR: dir }, stdio: ["pipe", "ignore", "ignore"] });
+    started = true; child.on("error", () => {});
     let isClosed = false;
     const closed = new Promise<void>(resolve => child.once("close", () => { isClosed = true; claimed = false; resolve(); }));
-    const wait = async (duration: number) => {
+    const wait = async (ms: number) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([closed, new Promise<void>(resolve => { timer = setTimeout(resolve, duration); })]);
+      await Promise.race([closed, new Promise<void>(resolve => { timer = setTimeout(resolve, ms); })]);
       if (timer) clearTimeout(timer);
     };
-    const stop = async () => {
-      if (isClosed) return;
-      child.stdin.end();
-      await wait(4000);
+    const close = async () => {
+      if (!isClosed) { child.stdin.end(); await wait(4000); }
       if (!isClosed) { child.kill("SIGKILL"); await wait(2000); }
+      if (isClosed) await rm(dir!, { recursive: true, force: true });
     };
     try {
-      await new Promise<void>((resolve, reject) => {
-        let output = "";
-        const deadline = setTimeout(() => done(new Error("local-only-unavailable")), 15_000);
-        const aborted = () => done(new Error("cancelled"));
-        const exited = () => done(new Error("local-only-unavailable"));
-        const errored = () => done(new Error("local-only-unavailable"));
-        const data = (chunk: Buffer) => {
-          output += chunk.toString("utf8");
-          if (output.length > 65_536) return done(new Error("local-only-unavailable"));
-          if (output.includes(`Listening on ${endpoint}`)) done();
-        };
-        function done(error?: Error) {
-          clearTimeout(deadline);
-          signal.removeEventListener("abort", aborted);
-          child.off("exit", exited); child.off("error", errored); child.stderr.off("data", data);
-          if (error) reject(error); else resolve();
-        }
-        signal.addEventListener("abort", aborted, { once: true });
-        child.once("exit", exited); child.once("error", errored); child.stderr.on("data", data);
-        if (signal.aborted) aborted();
-      });
-      if (signal.aborted || child.exitCode !== null || child.signalCode !== null) throw new Error("local-only-unavailable");
-      child.stderr.resume();
-      return { url: `http://${endpoint}/api/generate`, close: stop };
-    } catch (error) { await stop(); throw error; }
+      let ready = false; const startup = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
+      while (!ready && !startup.aborted && !isClosed) {
+        try { ready = (await send(socket, "/health", undefined, startup)).status === 200; } catch { ready = false; }
+        if (!ready) await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      if (!ready || signal.aborted || isClosed) throw new Error("local-only-unavailable");
+      const request: typeof fetch = async (_url, init) => {
+        if (!init?.signal || typeof init.body !== "string") throw new Error("invalid-request");
+        const input = JSON.parse(init.body) as { prompt?: unknown; system?: unknown; options?: { num_predict?: unknown } };
+        if (typeof input.prompt !== "string" || (input.system !== undefined && typeof input.system !== "string") || typeof input.options?.num_predict !== "number") throw new Error("invalid-request");
+        const messages = [...(input.system ? [{ role: "system", content: input.system }] : []), { role: "user", content: input.prompt }];
+        const result = await send(socket, "/v1/chat/completions", { model: "local", stream: false, max_tokens: input.options.num_predict, messages }, init.signal);
+        const parsed = JSON.parse(result.body) as { error?: { message?: unknown }; choices?: Array<{ finish_reason?: unknown; message?: { content?: unknown } }> };
+        if (result.status !== 200) return Response.json({ error: typeof parsed.error?.message === "string" ? parsed.error.message : "unavailable" }, { status: result.status });
+        return Response.json({ response: parsed.choices?.[0]?.message?.content, done: true, done_reason: parsed.choices?.[0]?.finish_reason });
+      };
+      return { url: "http://zalo-local.invalid/api/generate", request, close };
+    } catch (error) { await close(); throw error; }
   } catch (error) {
-    if (!started) claimed = false;
+    if (!started) { claimed = false; if (dir) await rm(dir, { recursive: true, force: true }); }
     throw error;
   }
 }

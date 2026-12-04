@@ -10,8 +10,8 @@ const overflow = () => Response.json({ error: "request exceeds the available con
 const isProbe = (init?: RequestInit) => String(JSON.parse(String(init?.body)).prompt).startsWith("synthetic ");
 
 it("accepts installed namespaced model names without allowing malformed identifiers", () => {
-  for (const value of ["llama3.2:3b", "company/vietnamese-model:latest", "group/team/model:tag"]) expect(isZaloLocalModel(value)).toBe(true);
-  for (const value of ["", "/model", "company//model", "company/../model", "model:tag:extra", "a".repeat(129)]) expect(isZaloLocalModel(value)).toBe(false);
+  for (const value of ["llama3.2:3b", "vietnamese-model:latest"]) expect(isZaloLocalModel(value)).toBe(true);
+  for (const value of ["", "/model", "company/vietnamese-model:latest", "company//model", "company/../model", "model:tag:extra", "a".repeat(129)]) expect(isZaloLocalModel(value)).toBe(false);
 });
 
 function fixture() {

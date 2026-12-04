@@ -1,7 +1,11 @@
 import { spawn } from "node:child_process";
+import { rmSync } from "node:fs";
 
-const child = spawn("ollama", ["serve"], { env: process.env, stdio: ["ignore", "ignore", "pipe"] });
-child.stderr.pipe(process.stderr);
+const runner = process.env.ZALO_LOCAL_RUNNER, model = process.env.ZALO_LOCAL_MODEL;
+const socket = process.env.ZALO_LOCAL_SOCKET, dir = process.env.ZALO_LOCAL_DIR;
+if (!runner || !model || !socket || !dir) process.exit(1);
+const child = spawn(runner, ["--model", model, "--host", socket, "--ctx-size", "4096", "--no-context-shift", "--no-webui"],
+  { env: { PATH: "/usr/bin:/bin", HOME: process.env.HOME }, stdio: "ignore" });
 let stopping = false;
 function stop() {
   if (stopping) return;
@@ -12,9 +16,8 @@ function stop() {
 }
 process.stdin.on("end", stop);
 process.stdin.on("error", stop);
-process.stderr.on("error", stop);
 process.stdin.resume();
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
 child.once("error", () => process.exit(1));
-child.once("close", code => process.exit(code ?? 1));
+child.once("close", code => { rmSync(dir, { recursive: true, force: true }); process.exit(code ?? 1); });

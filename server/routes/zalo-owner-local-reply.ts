@@ -11,7 +11,7 @@ const schema = z.object({ token: z.string().min(1).max(289), approvedByOwner: z.
 const identifier = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 export function createZaloOwnerLocalReplyRoutes(local: boolean, home = homedir,
-  localRequest: typeof fetch = fetch, zaloRequest: typeof fetch = fetch, startLocalServer = startZaloLocalServer): RouteHandler {
+  localRequest: typeof fetch | undefined = undefined, zaloRequest: typeof fetch = fetch, startLocalServer = startZaloLocalServer): RouteHandler {
   let busy = false;
   return async ({ req, res, path, method, auth, readBody, json }) => {
     if (path !== "/api/zalo-official/owner-local-reply") return PASS;

@@ -202,7 +202,8 @@ struct ChatView: View {
         return max(0, session.state.unreadCount - mine)
     }
 
-    var body: some View {
+    @ViewBuilder
+    private var chatContent: some View {
         let transcript = rows
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
@@ -377,6 +378,10 @@ struct ChatView: View {
         .navigationDestination(isPresented: $showingComputer) {
             if case let .bot(bot) = current { ComputerView(bot: bot) }
         }
+    }
+
+    private var threadContent: some View {
+        chatContent
         .onChange(of: draftRequest.key) { _, key in temporaryText.retainSession(of: key) }
         .task(id: draftRequest) { [request = draftRequest] in await restoreDraft(request) }
         .onChange(of: draft) { _, _ in persistDraft() }
@@ -438,6 +443,10 @@ struct ChatView: View {
             resetFilePreview()
             cancelThreadOpen()
         }
+    }
+
+    private var conversation: some View {
+        threadContent
         .onChange(of: steerSettled) { _, settled in
             if settled { steering = false }
         }
@@ -469,6 +478,10 @@ struct ChatView: View {
         .onChange(of: dictation.isListening) { _, listening in
             if listening { composerFocused = false }
         }
+    }
+
+    var body: some View {
+        conversation
         .sheet(isPresented: $showingTasks) {
             if current.supportsTasks {
                 TaskManagerView(chat: current) { selectedThreadId = $0 }

@@ -762,7 +762,7 @@ it("returns the active-turn erasure instruction in the mobile client's requested
   }
 });
 
-it.each(["cancel","replace","expire","repin"])("preserves the personal payer when another connection changes a native wallet choice (%s)", async change => {
+it.each(["cancel","replace","expire","repin","provider"])("preserves the personal payer when another connection changes a native wallet choice (%s)", async change => {
   fixture.settings.openRouterOAuth = true;
   const account = "alice", web = await fixture.login(account), thread = randomUUID();
   const post = (path,body) => fixture.call(path,web,{account,...body});
@@ -791,6 +791,7 @@ it.each(["cancel","replace","expire","repin"])("preserves the personal payer whe
         cancel:"DELETE FROM mobile_native_choices WHERE owner=? AND thread=?",
         replace:"UPDATE mobile_native_choices SET prompt=? WHERE owner=? AND thread=?",
         expire:"UPDATE mobile_native_choices SET expires=0 WHERE owner=? AND thread=?",
+        provider:"UPDATE mobile_byok_threads SET provider='future' WHERE owner=? AND thread=?",
         repin:"UPDATE mobile_byok_threads SET keyHash='replacement' WHERE owner=? AND thread=?",
       }[change];
       const args = change === "replace" ? [earlier.prompt,account,thread] : [account,thread];
@@ -809,4 +810,224 @@ it.each(["cancel","replace","expire","repin"])("preserves the personal payer whe
   } finally {
     other.db.close();
   }
+});
+
+it("pins and prices each task model and replays its receipt independently of current settings", async () => {
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  fixture.grant("alice");
+  const initial = fixture.config.model;
+  const alternative = {model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternative];
+  fixture.save();
+  const list = await (await request(alice,"/api/instances")).json();
+  const [instance] = list.instances;
+  expect(instance.models.options.map(m => m.id)).toEqual([initial,alternative.model]);
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const path = "/api/bots/" + bot.id;
+  const patch = (token,suffix,body) => fetch(fixture.url + path + suffix,{method:"PATCH",
+    headers:{authorization:"Bearer " + token,"content-type":"application/json"},body:JSON.stringify(body)});
+  const selection = {instanceId:instance.instanceId,model:alternative.model};
+  const taskPatch = {modelSelection:selection,requireAvailableModel:true};
+  expect((await patch(bob,"/tasks/" + bot.threadId,taskPatch)).status).toBe(404);
+  expect((await patch(alice,"/model",{...selection,instanceId:"openrouter"})).status).toBe(400);
+  const updatedDefault = await (await patch(alice,"/model",selection)).json();
+  expect(updatedDefault.bot.modelSelection).toEqual(selection);
+  expect(updatedDefault.bot.tasks.find(t => t.threadId === bot.threadId).modelSelection.model).toBe(initial);
+  expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(200);
+  const {bot:withTask} = await (await request(alice,path + "/tasks",{title:"Other"})).json();
+  expect(withTask.tasks.find(t => t.threadId === withTask.threadId).modelSelection).toEqual(selection);
+  expect((await patch(alice,"/tasks/" + withTask.threadId,{...taskPatch,modelSelection:{...selection,model:initial}})).status).toBe(200);
+  const gate = Promise.withResolvers();
+  fixture.behavior.chatGate = gate.promise;
+  const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Hello"};
+  const sending = request(alice,path + "/messages",send);
+  try {
+    await expect.poll(() => fixture.generations.length).toBe(1);
+    expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(409);
+  } finally {
+    gate.resolve();
+  }
+  expect((await sending).status).toBe(200);
+  expect(fixture.generations[0]).toMatchObject({model:alternative.model,max_tokens:37,provider:{max_price:{prompt:0.5,completion:2}}});
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
+  expect((await request(alice,path + "/messages",{...send,model:initial})).status).toBe(409);
+  const changedTask = {...taskPatch,modelSelection:{...selection,model:initial}};
+  const secondDevice = await signIn("alice");
+  expect((await patch(secondDevice,"/tasks/" + bot.threadId,changedTask)).status).toBe(200);
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
+  expect((await request(alice,path + "/messages",{...send,model:initial})).status).toBe(409);
+  expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(200);
+  fixture.config.mobileModels[0].maxOutput = 38;
+  fixture.save();
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
+  fixture.config.mobileModels = [];
+  fixture.save();
+  for (const retry of [send,{...send,model:alternative.model}]) {
+    const receipt = await request(alice,path + "/messages",retry);
+    expect(receipt.status).toBe(200);
+    expect(await receipt.json()).toEqual({ok:true,threadId:bot.threadId});
+  }
+  expect((await request(alice,path + "/messages",{...send,text:"Different"})).status).toBe(409);
+  expect((await request(alice,path + "/messages",{...send,threadId:withTask.threadId})).status).toBe(409);
+  expect(fixture.ledger.db.prepare("SELECT count(*) n,sum(cost) cost FROM requests WHERE owner='alice'").get())
+    .toEqual({n:1,cost:100});
+  const next = {...send,sendId:randomUUID()};
+  expect((await request(alice,path + "/messages",next)).status).toBe(409);
+  expect(fixture.ledger.db.prepare("SELECT id FROM requests WHERE id=?").get(next.sendId)).toBeUndefined();
+  expect(fixture.generations).toHaveLength(1);
+});
+
+it("serializes a model change on a second gateway against the sending gateway's running turn", async () => {
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const alternative = {model:"fixture/other",maxOutput:10,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternative];
+  fixture.save();
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const base = "/api/bots/" + bot.id;
+  const other = new Ledger(fixture.file);
+  const service = pilotServer(other,fixture.settings,fixture.http);
+  service.listen(0,"127.0.0.1");
+  await once(service,"listening");
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  fixture.behavior.beforeKey = async () => { started.resolve(); await resume.promise; };
+  const patch = () => fetch("http://127.0.0.1:" + service.address().port + base + "/tasks/" + bot.threadId,{
+    method:"PATCH",headers:{authorization:"Bearer " + alice,"content-type":"application/json"},
+    body:JSON.stringify({requireAvailableModel:true,modelSelection:{instanceId:bot.modelSelection.instanceId,model:alternative.model}}),
+  });
+  const sending = request(alice,base + "/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"first"});
+  try {
+    await started.promise;
+    expect((await patch()).status).toBe(409);
+    resume.resolve();
+    expect((await sending).status).toBe(200);
+    expect((await patch()).status).toBe(200);
+    expect((await request(alice,base + "/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"second"})).status).toBe(200);
+    expect(fixture.generations.map(g => g.model)).toEqual([fixture.config.model,alternative.model]);
+  } finally {
+    resume.resolve();
+    await sending;
+    await new Promise(resolve => service.close(resolve));
+    other.db.close();
+  }
+});
+
+it("replays an explicit model on a computer-needed receipt without charging for inference", async () => {
+  fixture.settings.mobileAccountChat = true;
+  const alice = await signIn("alice");
+  const { bots: [bot] } = await (await request(alice, "/api/bots")).json();
+  const path = "/api/bots/" + bot.id + "/messages";
+  const body = {threadId:bot.threadId, sendId:randomUUID(), text:"Mở Excel", model:fixture.config.model};
+  expect((await request(alice,path,body)).status).toBe(200);
+  expect((await request(alice,path,body)).status).toBe(200);
+  expect((await request(alice,path,{...body,model:"another/model"})).status).toBe(409);
+  expect(fixture.generations).toEqual([]);
+});
+
+it("binds a wallet confirmation across gateways to its offer, payer and model terms", async () => {
+  fixture.settings.openRouterOAuth = true;
+  const account = "alice", web = await fixture.login(account), thread = randomUUID();
+  const alternate = {model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternate];
+  fixture.save();
+  const post = (path,body) => fixture.call(path,web,{account,...body});
+  const {url} = await (await post("/provider/start",{})).json();
+  await post("/provider/complete",{state:new URL(url).searchParams.get("state"),code:"fixture-code"});
+  expect(await (await post("/send",{thread,id:randomUUID(),prompt:"Hello",provider:"openrouter",save:true})).text()).toContain("complete");
+  fixture.grant(account);
+  const token = await signIn(account);
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const send = {threadId:thread,sendId:randomUUID(),text:"Continue",model:alternate.model};
+  const offer = () => request(token,"/api/bots/"+bot.id+"/messages",send);
+  const page = "/api/threads/"+thread;
+  const card = async () => (await (await request(token,page+"/messages")).json()).messages.at(-1).card;
+  expect((await offer()).status).toBe(409);
+  const stale = await card();
+  const other = new Ledger(fixture.file);
+  const server = pilotServer(other,fixture.settings,fixture.http);
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    const answer = (choice,index=0) => fetch("http://127.0.0.1:"+server.address().port+page+"/respond",{
+      method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},
+      body:JSON.stringify({requestId:choice.requestId,behavior:"answer",message:choice.options[index]})});
+    expect((await offer()).status).toBe(409);
+    const fresh = await card();
+    for (const index of [0,1]) expect((await answer(stale,index)).status).toBe(409);
+    for (const models of [[],[{...alternate,maxOutput:38}],[{...alternate,maxOutputUsdPerMillion:3}]]) {
+      fixture.config.mobileModels = models;
+      fixture.save();
+      expect((await answer(fresh)).status).toBe(409);
+      expect(await card()).toEqual(fresh);
+    }
+    fixture.config.mobileModels = [alternate];
+    fixture.save();
+    const db = other.db;
+    const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE thread=?").get(thread);
+    const repin = db.prepare("UPDATE mobile_byok_threads SET keyHash=? WHERE thread=?");
+    repin.run("replacement",thread);
+    expect((await answer(fresh)).status).toBe(409);
+    repin.run(pin.keyHash,thread);
+    const changeProvider = db.prepare("UPDATE mobile_byok_threads SET provider=? WHERE thread=?");
+    changeProvider.run("future",thread);
+    expect((await answer(fresh)).status).toBe(409);
+    expect(db.prepare("SELECT provider FROM mobile_byok_threads WHERE thread=?").get(thread).provider).toBe("future");
+    changeProvider.run("openrouter",thread);
+    db.prepare("UPDATE mobile_thread_models SET model=? WHERE thread=?").run(alternate.model,thread);
+    expect((await answer(fresh)).status).toBe(409);
+    const devices = JSON.parse(db.prepare("SELECT devices FROM mobile_native_choices").get().devices);
+    db.prepare("UPDATE mobile_native_choices SET devices=?").run(JSON.stringify(devices.map(({id,label})=>({id,label}))));
+    const legacy = await card();
+    expect((await answer(legacy)).status).toBe(409);
+    expect((await answer(legacy,1)).status).toBe(200);
+    expect(db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+    expect(fixture.generations).toHaveLength(1);
+    db.prepare("UPDATE mobile_thread_models SET model=? WHERE thread=?").run(fixture.config.model,thread);
+    expect((await offer()).status).toBe(409);
+    expect((await answer(await card())).status).toBe(200);
+    expect(fixture.generations[1]).toMatchObject({model:alternate.model,max_tokens:37,provider:{max_price:{prompt:0.5,completion:2}}});
+    expect((await request(token,"/api/bots/"+bot.id+"/messages",send)).status).toBe(200);
+    expect(fixture.generations).toHaveLength(2);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    other.db.close();
+  }
+});
+
+it.each(["interrupted","stopped"])("does not infer a legacy preference from a new %s override", async state => {
+  const account = "alice", web = await fixture.login(account), thread = randomUUID();
+  fixture.grant(account);
+  const alternate = {model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternate];
+  fixture.save();
+  const send = (fields) => fixture.call("/send",web,{account,thread,id:randomUUID(),prompt:"Hello",save:true,...fields});
+  const id = randomUUID();
+  if (state === "interrupted") {
+    fixture.behavior.disconnect = true;
+    expect(await (await send({id,model:alternate.model})).text()).toContain("interrupted");
+    fixture.behavior.disconnect = false;
+  } else {
+    fixture.settings.mobileAccountChat = true;
+    expect((await send({prompt:"Mở Excel"})).status).toBe(200);
+    const token = await signIn(account);
+    const {bots} = await (await request(token,"/api/bots")).json();
+    const base = "/api/bots/" + bots.find(bot => bot.threadId === thread).id;
+    const gate = Promise.withResolvers();
+    fixture.behavior.chatGate = gate.promise;
+    fixture.behavior.ignoreProviderAbort = true;
+    const sending = request(token,base+"/messages",{threadId:thread,sendId:id,text:"Hello",model:alternate.model});
+    try {
+      await expect.poll(() => fixture.generations.length).toBe(1);
+      expect((await request(token,base+"/interrupt",{threadId:thread,turnId:id})).status).toBe(200);
+    } finally {
+      gate.resolve();
+    }
+    expect((await sending).status).toBe(200);
+  }
+  const db = fixture.ledger.db;
+  expect(db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?").get(account,id).state).toBe(state);
+  expect(db.prepare("SELECT model FROM mobile_turn_models WHERE owner=? AND id=?").get(account,id).model).toBe(alternate.model);
+  expect(db.prepare("SELECT model FROM mobile_thread_models WHERE owner=? AND thread=?").get(account,thread)).toBeUndefined();
+  expect(await (await send({})).text()).toContain("complete");
+  expect(fixture.generations.map(g => g.model)).toEqual([alternate.model,fixture.config.model]);
 });

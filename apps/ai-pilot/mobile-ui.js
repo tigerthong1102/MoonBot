@@ -20,6 +20,7 @@ if (catalog) {
 }
 let historyGeneration, account, thread, busy = false, active, pending, connection;
 let conversations = [], before, newThread, syncRevision, syncTimer, syncing = false, viewVersion = 0, explicitNew = false;
+let usageVersion = 0;
 const drafts = new Map();
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-account") : null;
 channel?.addEventListener("message", () => location.reload());
@@ -52,8 +53,11 @@ function signedOut() {
   el("email").readOnly = false;
   el("loginButton").textContent = t("code");
   el("transcript").replaceChildren();
+  usageVersion++;
   el("usage").open = false;
+  el("usageReceipt").textContent = "";
   el("usageText").textContent = "";
+  el("usageReview").replaceChildren();
   el("sessions").open = false;
   el("sessionList").replaceChildren();
   el("tools").open = el("skills").open = false;
@@ -336,18 +340,48 @@ el("retry").onclick = () => action(async () => {
     throw error;
   }
 });
-el("usage").ontoggle = async () => {
+async function showUsage() {
+  const version = ++usageVersion;
+  el("usageText").textContent = "";
+  el("usageReview").replaceChildren();
   if (!el("usage").open) return;
   const initiatingAccount = account;
   try {
     const usage = await (await api("account-usage", {})).json();
-    if (!account || account !== initiatingAccount || !el("usage").open) return;
+    if (version !== usageVersion || !account || account !== initiatingAccount || !el("usage").open) return;
     const usd = micros => (micros/1000000).toLocaleString(locale, { style:"currency", currency:"USD", maximumFractionDigits:6 });
     el("usageText").textContent = [t("balance") + " · " + usd(usage.available),
       usage.expires && t("expires") + " · " + new Date(usage.expires).toLocaleDateString(locale),
-      t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending)].filter(Boolean).join("\n");
-  } catch (error) { status(error.message); }
-};
+      t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending),
+      usage.byokPendingBeforeTodayUTC > 0 && t("byokCarried") + " · " + usd(usage.byokPendingBeforeTodayUTC)].filter(Boolean).join("\n");
+    for (const item of usage.byokReview ?? []) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ui-button";
+      button.textContent = [t("byokCheck"),item.model,new Date(item.created).toLocaleString(locale),usd(item.reserved)].join(" · ");
+      button.onclick = async () => {
+        if (version !== usageVersion || account !== initiatingAccount || button.disabled) return;
+        el("usageReceipt").textContent = "";
+        const buttons = el("usageReview").querySelectorAll("button");
+        for (const item of buttons) item.disabled = true;
+        try {
+          const receipt = await (await api("provider/reconcile",{id:item.id})).json();
+          if (version === usageVersion && account === initiatingAccount) {
+            el("usageReceipt").textContent = t("byokChecked") + " " + usd(receipt.costMicros);
+            await showUsage();
+          }
+        } catch (error) {
+          if (version === usageVersion && account === initiatingAccount) {
+            status(error.message);
+            await showUsage();
+          }
+        } finally { for (const item of buttons) item.disabled = false; }
+      };
+      el("usageReview").append(button);
+    }
+  } catch (error) { if (version === usageVersion && account === initiatingAccount) status(error.message); }
+}
+el("usage").ontoggle = showUsage;
 async function showSessions() {
   const initiatingAccount = account;
   const { sessions } = await (await api("sessions", {})).json();

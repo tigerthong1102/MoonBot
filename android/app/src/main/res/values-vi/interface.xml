@@ -23,6 +23,10 @@
     <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">Cho phép dùng camera để quét mã QR ghép nối do StartupBot hiển thị.</string>
     <string name="ui_an_alias_makes_the_account_explicit_when_an_agent_uses_more_than">Tên gợi nhớ giúp bạn nhận ra đúng tài khoản khi trợ lý dùng nhiều tài khoản %1$s.</string>
     <string name="ui_answered">Đã trả lời</string>
+    <string name="chat_models_loading">Đang tải mô hình</string>
+    <string name="chat_models_unavailable">Chưa có mô hình khả dụng</string>
+    <string name="chat_models_busy">Hãy dừng lượt trả lời trước khi đổi mô hình.</string>
+    <string name="chat_choose_thread_model">Chọn mô hình cho cuộc trò chuyện này</string>
     <string name="ui_apply_model">Áp dụng mô hình</string>
     <string name="ui_archived">Đã lưu trữ</string>
     <string name="ui_art_direction">Phong cách hình ảnh</string>

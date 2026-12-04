@@ -1,6 +1,12 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Choose a model for this thread" : {
+      "localizations" : {
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Chọn mô hình cho cuộc trò chuyện này" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Escolha um modelo para esta conversa" } }
+      }
+    },
     "AI Twin is paused." : {
       "localizations" : {
         "vi" : { "stringUnit" : { "state" : "translated", "value" : "AI Twin đang tạm dừng." } }

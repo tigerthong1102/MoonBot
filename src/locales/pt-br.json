@@ -12053,6 +12053,7 @@
   "zaloSend.localFailure": "Não foi possível gerar a resposta localmente. Verifique o Ollama e o modelo selecionado. Nenhuma mensagem foi enviada.",
   "zaloSend.localBusy": "Outra resposta está em andamento. Verifique o status antes de tentar novamente.",
   "zaloSend.localRejected": "A solicitação não foi iniciada. Verifique as configurações do teste para o proprietário.",
+  "zaloSend.alreadyReplied": "Esta mensagem já foi respondida. Nenhuma resposta nova foi gerada ou enviada.",
   "zaloSend.open": "Ler a última mensagem de origem e o estado do envio",
   "zaloSend.destination": "Bot remetente {bot} · Destinatário {sender} · Conversa privada {chat}",
   "zaloSend.source": "Mensagem recebida {id} · {time}",

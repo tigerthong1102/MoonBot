@@ -12053,6 +12053,7 @@
   "zaloSend.localFailure": "The local model could not generate a reply. Check that Ollama and the selected model are available. No message was sent.",
   "zaloSend.localBusy": "Another reply is in progress. Check its status before trying again.",
   "zaloSend.localRejected": "The request was not started. Check the owner-only pilot settings and try again.",
+  "zaloSend.alreadyReplied": "This message was already answered. No new reply was generated or sent.",
   "zaloSend.open": "Read latest source and delivery status",
   "zaloSend.destination": "Sending bot {bot} · Recipient {sender} · Private chat {chat}",
   "zaloSend.source": "Incoming message {id} · {time}",

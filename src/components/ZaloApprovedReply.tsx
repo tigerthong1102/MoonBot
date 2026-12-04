@@ -10,6 +10,7 @@ const statusKeys = {
   "identity-failed": "zaloSend.identityFailed", unavailable: "zaloSend.unavailable", empty: "zaloSend.empty",
   "local-failure": "zaloSend.localFailure",
   "local-busy": "zaloSend.localBusy", "local-rejected": "zaloSend.localRejected",
+  "already-replied": "zaloSend.alreadyReplied",
 } as const;
 
 export function ZaloApprovedReply({ ownerLocalReplyPilot = false }: { ownerLocalReplyPilot?: boolean }) {
@@ -128,7 +129,7 @@ export function ZaloApprovedReply({ ownerLocalReplyPilot = false }: { ownerLocal
       const status = result.status === "unavailable" || result.status === "draft-unavailable" ? "local-failure" :
         Object.hasOwn(statusKeys, result.status) ? result.status as keyof typeof statusKeys : "unavailable";
       setNotice(status);
-      if (result.status === "acknowledged") setReceipt(result.receiptId);
+      if (result.status === "acknowledged" || result.status === "already-replied") setReceipt(result.receiptId);
     }, true);
   }
 

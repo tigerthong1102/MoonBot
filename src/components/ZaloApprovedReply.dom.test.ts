@@ -143,6 +143,23 @@ it("explains a local-model failure without claiming a send was attempted", async
   } finally { flushSync(() => root.unmount()); }
 });
 
+it("reports a reply that was already sent while this view was open", async () => {
+  setLocale("vi");
+  vi.stubGlobal("fetch", async (path: string) => path === "/api/zalo-official/reply" ?
+    Response.json({ source, ownerLocalEligible: true }) : Response.json({ status: "already-replied", receiptId: "prior-receipt" }));
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloApprovedReply, { ownerLocalReplyPilot: true })));
+    host.querySelector("button")!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Tạo và gửi một lần"));
+    const field = host.querySelector<HTMLInputElement>("input[type=password]")!;
+    field.value = "1:fixture-token";
+    field.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(host.textContent).toContain("Không tạo hoặc gửi thêm câu trả lời mới"));
+    expect(host.textContent).toContain("prior-receipt");
+  } finally { flushSync(() => root.unmount()); }
+});
+
 it.each([[409, "busy", "Một lượt trả lời khác đang xử lý"], [403, "pilot-unavailable", "Yêu cầu chưa được thực hiện"]] as const)(
   "explains a definitive %s rejection without reporting an unknown delivery", async (status, error, expected) => {
     setLocale("vi");

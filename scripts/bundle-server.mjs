@@ -55,6 +55,7 @@ const ENTRY_POINTS = [
   "pair-cli.ts",
   "workspace-backup.worker.ts",
   "reconciliation-document.worker.ts",
+  "zalo-owner-ollama-supervisor.ts",
   // the OMB Cloud Pro home image's entry point
   "cloud-home-start.ts",
   // the container image's entry point

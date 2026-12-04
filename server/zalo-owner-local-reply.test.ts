@@ -45,7 +45,7 @@ it("only replies once to the bound owner through local inference and the existin
     const runtime = f.create(), signal = new AbortController().signal;
     expect(await runtime.replyOnce(f.key, "1:fixture", signal)).toEqual({ status: "acknowledged", receiptId: "receipt" });
     expect(await runtime.replyOnce(f.key, "1:fixture", signal)).toEqual({ status: "busy" });
-    expect(await f.create().replyOnce(f.key, "1:fixture", signal)).toEqual({ status: "acknowledged", receiptId: "receipt" });
+    expect(await f.create().replyOnce(f.key, "1:fixture", signal)).toEqual({ status: "already-replied", receiptId: "receipt" });
     expect(f.localRequest).toHaveBeenCalledTimes(2);
     expect(String(f.localRequest.mock.calls[1][0])).toBe("http://127.0.0.1:1234/api/generate");
     expect(JSON.parse(String(f.localRequest.mock.calls[1][1]?.body))).toMatchObject({ truncate: false, shift: false });

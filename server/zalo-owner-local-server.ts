@@ -1,6 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 
 const exec = promisify(execFile);
 let claimed = false;
@@ -23,9 +24,12 @@ export async function startZaloLocalServer(signal: AbortSignal) {
     await new Promise<void>((resolve, reject) => reservation.close(error => error ? reject(error) : resolve()));
     signal.throwIfAborted();
     const endpoint = `127.0.0.1:${address.port}`;
-    const child = spawn("ollama", ["serve"], { env: { ...process.env, OLLAMA_HOST: endpoint, OLLAMA_NO_CLOUD: "1", OLLAMA_NOPRUNE: "1",
+    const extension = import.meta.url.endsWith(".ts") ? "ts" : "js";
+    const supervisor = fileURLToPath(new URL(`./zalo-owner-ollama-supervisor.${extension}`, import.meta.url));
+    const child = spawn(process.execPath, ["--experimental-strip-types", supervisor], { env: { ...process.env,
+      ELECTRON_RUN_AS_NODE: "1", OLLAMA_HOST: endpoint, OLLAMA_NO_CLOUD: "1", OLLAMA_NOPRUNE: "1",
       OLLAMA_KEEP_ALIVE: "0", OLLAMA_DEBUG: "0", OLLAMA_DEBUG_LOG_REQUESTS: "0" },
-      stdio: ["ignore", "ignore", "pipe"] });
+      stdio: ["pipe", "ignore", "pipe"] });
     started = true;
     let isClosed = false;
     const closed = new Promise<void>(resolve => child.once("close", () => { isClosed = true; claimed = false; resolve(); }));
@@ -36,8 +40,8 @@ export async function startZaloLocalServer(signal: AbortSignal) {
     };
     const stop = async () => {
       if (isClosed) return;
-      child.kill("SIGTERM");
-      await wait(2000);
+      child.stdin.end();
+      await wait(4000);
       if (!isClosed) { child.kill("SIGKILL"); await wait(2000); }
     };
     try {

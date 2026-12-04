@@ -30,7 +30,7 @@ export function createZaloOwnerLocalReply(options: {
         if (!source || source.senderId !== options.owner.senderId ||
             source.conversationId !== options.owner.conversationId) return { status: "source-unavailable" } as const;
         if (source.accountHeld || source.delivery === "unknown") return { status: "unknown" } as const;
-        if (source.delivery === "acknowledged") return { status: "acknowledged", ...(source.receiptId ? { receiptId: source.receiptId } : {}) } as const;
+        if (source.delivery === "acknowledged") return { status: "already-replied", ...(source.receiptId ? { receiptId: source.receiptId } : {}) } as const;
         const text = await draft(source.sourceText, signal);
         if (!text || signal.aborted || !options.allowed()) return { status: "draft-unavailable" } as const;
         const preview = store.preview({ grantId: source.grantId, sourceId: source.sourceId }, text);

@@ -66,7 +66,7 @@ it("allows only the desktop owner with explicit pilot and zero-cost gates to rep
     const response = await call(body);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({ status: "acknowledged", receiptId: "receipt" });
-    expect(await (await call(body)).json()).toEqual({ status: "acknowledged", receiptId: "receipt" });
+    expect(await (await call(body)).json()).toEqual({ status: "already-replied", receiptId: "receipt" });
     expect(model).toHaveBeenCalledTimes(2);
     expect(zalo).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(observed)).not.toContain(body.token);

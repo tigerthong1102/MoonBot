@@ -82,6 +82,7 @@ Use only mapped, tested commands:
 - [Erase a paired Zalo source and verify workspace restore](zalo-source-erasure.md)
 - [Official Zalo Bot, scoped receipts and revocation](zalo-official.md)
 - [Desktop owner approval for one private Zalo reply](zalo-official-approved-send.md)
+- [One local-model reply to an owner-bound Zalo Bot chat](zalo-owner-local-reply.md)
 - [Forget personal Second Brain pages](brain-page-erasure.md)
 - [Private Zalo source bookmarks in Second Brain](zalo-private-knowledge.md)
 - [Operator-driven Zalo Official round-trip qualification](zalo-official-roundtrip.md)

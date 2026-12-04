@@ -301,40 +301,74 @@ export class Ledger {
   }
   reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
-    this.tx(() => {
-      this.assertRequestPayer(owner,id,"managed");
-      const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
-      if (old) {
-        if (old.fingerprint !== fingerprint) throw new Fault(409,"request_conflict");
-        if (old.state !== "retryable") throw new Fault(409,"request_"+old.state);
-        this.db.prepare("DELETE FROM allocations WHERE owner=? AND request=?").run(owner,id);
-        this.db.prepare("DELETE FROM usage_details WHERE owner=? AND requestId=?").run(owner,id);
-        this.db.prepare("DELETE FROM requests WHERE owner=? AND id=?").run(owner,id);
-      }
-      if (this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) throw new Fault(403, "managed_access_revoked");
-      if (limits) {
-        this.db.prepare("DELETE FROM active_requests WHERE expires<=?").run(Date.now());
-        this.checkManagedLimits(owner, amount, limits);
-        this.db.prepare("INSERT INTO active_requests VALUES (?,?,?)").run(owner, id, Date.now() + 5 * 60000);
-      }
-      const extras = this.db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner).spendExtras;
-      const buckets = this.balances(owner, Date.now(), limits?.trialPaused).filter((b) => b.end || extras || b.available < 0);
-      if (buckets.reduce((n, b) => n + b.available, 0) < amount) throw new Fault(402, "personal_credit_exhausted");
-      this.db
-        .prepare("INSERT INTO requests(id,owner,fingerprint,state,created) VALUES (?,?,?,'held',?)")
-        .run(id, owner, fingerprint, Date.now());
-      if (attempt) this.db.prepare("INSERT INTO inference_attempts VALUES (?,?,?,1,?,?)")
-        .run(owner, id, attempt.token, Date.now() + 5 * 60000, attempt.mobileThread);
-      this.db.prepare("INSERT INTO usage_details(owner,requestId,model) VALUES (?,?,?)").run(owner, id, model);
-      for (const b of buckets) {
-        const held = Math.min(amount, Math.max(0, b.available));
-        if (!held) continue;
-        this.db.prepare("INSERT INTO allocations VALUES (?,?,?,?)").run(owner, id, b.id, held);
-        this.db.prepare("UPDATE grants SET spent=spent+? WHERE id=?").run(held, b.id);
-        amount -= held;
-        if (!amount) break;
-      }
-    });
+    this.tx(() => this.#allocate(owner,id,fingerprint,amount,model,limits,attempt));
+  }
+  #allocate(owner,id,fingerprint,amount,model,limits,attempt) {
+    this.assertRequestPayer(owner,id,"managed");
+    const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
+    if (old) {
+      if (old.fingerprint !== fingerprint) throw new Fault(409,"request_conflict");
+      if (old.state !== "retryable") throw new Fault(409,"request_"+old.state);
+      this.db.prepare("DELETE FROM allocations WHERE owner=? AND request=?").run(owner,id);
+      this.db.prepare("DELETE FROM usage_details WHERE owner=? AND requestId=?").run(owner,id);
+      this.db.prepare("DELETE FROM requests WHERE owner=? AND id=?").run(owner,id);
+    }
+    if (this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) throw new Fault(403, "managed_access_revoked");
+    if (limits) {
+      this.db.prepare("DELETE FROM active_requests WHERE expires<=?").run(Date.now());
+      this.checkManagedLimits(owner, amount, limits);
+      this.db.prepare("INSERT INTO active_requests VALUES (?,?,?)").run(owner, id, Date.now() + 5 * 60000);
+    }
+    const extras = this.db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner).spendExtras;
+    const buckets = this.balances(owner, Date.now(), limits?.trialPaused).filter((b) => b.end || extras || b.available < 0);
+    if (buckets.reduce((n, b) => n + b.available, 0) < amount) throw new Fault(402, "personal_credit_exhausted");
+    this.db
+      .prepare("INSERT INTO requests(id,owner,fingerprint,state,created) VALUES (?,?,?,'held',?)")
+      .run(id, owner, fingerprint, Date.now());
+    if (attempt) this.db.prepare("INSERT INTO inference_attempts VALUES (?,?,?,1,?,?)")
+      .run(owner, id, attempt.token, Date.now() + 5 * 60000, attempt.mobileThread);
+    this.db.prepare("INSERT INTO usage_details(owner,requestId,model) VALUES (?,?,?)").run(owner, id, model);
+    for (const b of buckets) {
+      const held = Math.min(amount, Math.max(0, b.available));
+      if (!held) continue;
+      this.db.prepare("INSERT INTO allocations VALUES (?,?,?,?)").run(owner, id, b.id, held);
+      this.db.prepare("UPDATE grants SET spent=spent+? WHERE id=?").run(held, b.id);
+      amount -= held;
+      if (!amount) break;
+    }
+  }
+  #requireWalletAttempt({owner,id,fingerprint,amount,model,token,mobileThread}) {
+    if (!this.db.isTransaction) throw new Error("transaction_required");
+    if (![owner,id,fingerprint,model,token,mobileThread].every(v=>typeof v==="string" && v.trim()) ||
+        !Number.isSafeInteger(amount) || amount<=0) throw new Fault(400,"invalid_hold");
+    if (!this.db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=? AND thread=? AND state='running'")
+      .get(owner,id,mobileThread)) throw new Fault(409,"request_attempt_expired");
+  }
+  reserveWalletInTransaction(binding,limits) {
+    this.#requireWalletAttempt(binding);
+    const {owner,id,fingerprint,amount,model,token,mobileThread} = binding;
+    if (limits?.enabled!==true || !["monthlyMicros","dailyMicros","requestsPerMinute","concurrent"]
+      .every(k=>Number.isSafeInteger(limits[k]) && limits[k]>0) ||
+      (limits.trialPaused!=null && typeof limits.trialPaused!=="boolean")) throw new Fault(503,"managed_ai_paused");
+    if (this.db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=?").get(owner,id))
+      throw new Fault(409,"request_conflict");
+    this.#allocate(owner,id,fingerprint,amount,model,limits,{token,mobileThread});
+    return true;
+  }
+  claimWalletInTransaction(binding) {
+    this.#requireWalletAttempt(binding);
+    const {owner,id,fingerprint,amount,model,token,mobileThread} = binding;
+    const now = Date.now();
+    const result = this.db.prepare(`UPDATE inference_attempts SET preparing=0
+      WHERE owner=? AND id=? AND token=? AND mobileThread=? AND preparing=1 AND expires>?
+        AND NOT EXISTS (SELECT 1 FROM managed_suspensions WHERE owner=?)
+        AND EXISTS (SELECT 1 FROM active_requests WHERE owner=? AND id=? AND expires>?)
+        AND EXISTS (SELECT 1 FROM requests WHERE owner=? AND id=? AND fingerprint=? AND state='held' AND generation IS NULL)
+        AND EXISTS (SELECT 1 FROM usage_details WHERE owner=? AND requestId=? AND model=?)
+        AND (SELECT sum(held) FROM allocations WHERE owner=? AND request=?)=?`)
+      .run(owner,id,token,mobileThread,now,owner,owner,id,now,owner,id,fingerprint,owner,id,model,owner,id,amount);
+    if (result.changes!==1) throw new Fault(409,"request_attempt_expired");
+    return true;
   }
   releasePreparing(owner, id, token) {
     const attempt = this.db.prepare(`SELECT a.mobileThread FROM inference_attempts a JOIN requests r USING(owner,id)

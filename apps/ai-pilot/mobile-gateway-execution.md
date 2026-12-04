@@ -1,0 +1,41 @@
+# Gateway execution experiment
+
+Only isolated tests construct this coordinator. No HTTP route imports it. No real driver implements the execution contract here. Catalog visibility alone grants no execution capability.
+
+The caller supplies a canonical lowercase request UUID, an exact catalog choice, text and the confirmation returned by quote. The hash detects changes. It grants no authority. Trusted synchronous scope resolution must authenticate the current session and check ownership, consent, history generation and thread identity on every call using the supplied SQLite connection. The caller must show the exact choice, target, cost ceiling and expiry before confirmation.
+
+A server driver must bind an immutable destination and credential to its start closure. Its revision covers routing and policy changes, including account or project changes. Credential and tariff proofs are nonsecret version digests. The driver must independently verify validity, context limits and worst-case cost, recheck immediately before any delayed transport, never retry or reroute internally, report final usage as soon as observed and return true only after verified completion. Catalog prices alone cannot establish a ceiling. A database transaction cannot fence an external network call.
+
+The trusted accounting implementation must use the supplied SQLite transaction synchronously. Reserve must persist the full immutable pin alongside the existing hold, enforce authorization, quota, rate and request uniqueness across every payer and historical UUID spelling, and refuse uncertain prior attempts. VerifyHold must check the exact pin and current permissions. Record must retain evidence, validate provider-specific identity and bounds, and durably block affected routes on anomalies even when returning false. Production needs provider-specific evidence beyond these synthetic counters. The fingerprint journal owns no money.
+
+An observed receipt acknowledges local evidence only. A crash, lost response, malformed evidence or pending claim can leave a hold requiring reconciliation. Even a known unsent refusal keeps its hold here. Never infer zero cost from missing evidence. There is no automatic settlement, release, retry or exactly-once guarantee. A replay requires the same still-valid scope and confirmation.
+
+Before integration, bridge the existing wallet and personal ledgers in both directions, cover legacy mixed-case aliases without folding opaque IDs, define recovery, retention and erasure, and drain incompatible workers. Verify real tariff, authorization, transport and reconciliation independently before enabling any route.
+
+A claimed hold must remain immutable and funded until reconciliation. No worker may replace, release or reduce it between claim and transport. An anomaly blocks all new execution for that owner across routes. The synchronous blockOwner hook must idempotently persist the accounting fence in the same transaction as the blocked pin. If that hook fails, the coordinator rolls back only the hook savepoint and commits the evidence and blocked pin together and refuses future execution here. Other senders must honor this fence before sharing a ledger. Storage failure requires an external stop and reconciliation. Retain blocked pins until operator resolution. Already dispatched work may continue.
+
+Each observation first commits its own pending ticket. Workers must read tickets and blocked pins in one SQLite snapshot so a transition between them cannot appear clear. All workers must refuse admission and dispatch for that owner while any ticket or blocked pin exists. A successful accounting transaction removes only its own ticket. Rejection can remove it only while committing a blocked pin. SQLite can roll back the entire accounting transaction despite a savepoint. The ticket survives that rollback, including the interval before recovery and a restart without recovery. A failed recovery leaves admission closed. A rolled-back frame may be lost. Preserve orphan tickets and holds for operator reconciliation.
+
+This costs an extra write transaction per observation and can temporarily refuse unrelated turns for that owner. Drain older workers that ignore tickets. The barrier starts at the first durable ticket commit. It cannot retract a dispatch already admitted, prevent an earlier crash before that commit or guarantee persistence on storage failure. Keep production disabled until every sender enforces the barrier and recovery is operational.
+
+## Wallet transaction prerequisites
+
+Only the isolated wallet fixture composes the two ledger primitives with gateway execution. The existing router retains its own dispatch path. No provider or endpoint is connected.
+
+Use the same Ledger and its synchronous write transaction for the entire admission. Resolve authenticated scope, consent, verified pricing, full bounded request and policy before deriving the fingerprint. Check every payer and historical UUID alias, then admit the running mobile turn and call reserveWalletInTransaction with a fresh attempt token. It rejects existing wallet IDs even when marked retryable. Propagate every exception so the outer transaction rolls back the trial, turn, rate counters, allocation and pin together.
+
+In the gateway claim transaction the accounting verifyHold callback must call claimWalletInTransaction with the original binding. It consumes the preparing attempt exactly once by matching the token, unexpired hold, running turn, request fingerprint, model and allocated amount. If recovery releases first, claim fails. Once claim commits, preparing recovery cannot release that hold. A crash or refusal after claim may therefore require reconciliation even without provider contact.
+
+These primitives check ledger state only. The caller still owns session and thread-instance checks, current policy, immutable attempt binding, cross-payer and mixed-case alias protection, event evidence, settlement and cleanup. The fixture uses an in-memory synthetic binding and minimal turn schema. Production still needs durable binding recovery, coordination with all existing senders and reconcilers, and a separate personal-payer implementation.
+
+## Text request binding
+
+The offline coordinator requires a nonnegative safe integer history generation, including zero. Trusted scope supplies the authenticated thread instance, effective skill, fully composed system instructions and a digest of the currently accepted terms. Reject missing or revoked consent before returning scope. No caller can supply history, a destination or serialized bytes.
+
+For both synthetic drivers the test encoder mirrors the existing bounded text protocol. It selects at most eight completed or limited turns in the same owner and thread, newest first with row order breaking timestamp ties. It stops before exceeding 16 KiB of UTF-8 prompt plus history and sends the selected pairs in chronological order. System instructions are separate. This framing and pricing format is specific to that protocol.
+
+The legacy ledger fingerprint continues to cover the bounded nonstream object. The gateway-wire-v1 confirmation additionally binds the digest of the final streaming UTF-8 body, terms, scope, system instructions, skill and reviewed policy. The accounting transaction stores only digests in the wire journal. The driver must send the supplied immutable string as UTF-8 without rebuilding or changing it. Its price ceiling must cover every accepted input independently of mutable history.
+
+Quote, reservation, claim and final validation each use a consistent local snapshot. After dispatch, both completion and later receipt lookup reuse the stored digests to avoid incorporating a later answer into the original request. It still checks the original prompt, authorization, terms, route and confirmation. Missing old digests fail closed. This receipt cannot reconstruct content or trigger another dispatch.
+
+The fixture injects trusted scope and synthetic pricing. It does not implement consent collection, provider transport or live thread authorization. A later revocation cannot retract an admitted network operation. Before integration, unify the history builder with the live path, bind external configuration revisions, drain old workers and establish retention and reconciliation for stored digests.

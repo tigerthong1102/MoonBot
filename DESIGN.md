@@ -133,7 +133,8 @@ Rules:
 
 - **No raw colours.** No hex, `rgb()`, or Tailwind palette classes
   (`text-gray-500`, `bg-white`, `text-black`). A skin can't restyle them.
-  The only exception is a third-party logo that needs its own plate.
+  Exceptions are a third-party logo that needs its own plate and the white
+  plate behind a black QR code, which preserves scanner contrast across skins.
 - **Hover and pressed fills are ink at low opacity:** `hover:bg-ink/[0.06]`,
   `active:bg-ink/[0.08]`. They work on every skin.
 - **Hierarchy comes from ink, not colour.** Use the three ink levels and

@@ -5,10 +5,11 @@ import { json, parsedBodyOf, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createZaloClawbotSession } from "../zalo-clawbot-session.ts";
 import { createZaloClawbotSessionRoutes } from "./zalo-clawbot-session.ts";
+import { zaloOwnerQrEnabled } from "./zalo-official.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("exposes QR and a verified handle only to the local owner, without returning session secrets", async () => {
+it.skipIf(process.platform !== "darwin")("exposes QR and a verified handle only to the local owner, without returning session secrets", async () => {
   for (const key of ["PILOT", "WEBHOOK_PILOT", "APPROVED_SEND_PILOT"]) vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_" + key, "1");
   for (const [key, value] of Object.entries({ OFFICIAL_ACCOUNT_ID: "bot", OWNER_SENDER_ID: "owner", OWNER_CHAT_ID: "chat",
     OWNER_LOCAL_MODEL: "model", OWNER_LOCAL_REPLY: "1", OWNER_ZERO_COST_CONFIRMED: "1", OWNER_QR_PILOT: "1" })) vi.stubEnv("STARTUPBOT_ZALO_" + key, value);
@@ -52,4 +53,11 @@ it("exposes QR and a verified handle only to the local owner, without returning 
     expect(sessions.token(first.id, "bot")).toBeUndefined();
     expect(JSON.stringify(observed)).not.toContain("fixture-session-secret");
   } finally { await new Promise<void>(resolve => app.close(() => resolve())); }
+});
+
+it.skipIf(process.platform === "darwin")("keeps QR unavailable on platforms without a private model runner", () => {
+  for (const key of ["PILOT", "WEBHOOK_PILOT", "APPROVED_SEND_PILOT"]) vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_" + key, "1");
+  for (const [key, value] of Object.entries({ OFFICIAL_ACCOUNT_ID: "bot", OWNER_SENDER_ID: "owner", OWNER_CHAT_ID: "chat",
+    OWNER_LOCAL_MODEL: "model", OWNER_LOCAL_REPLY: "1", OWNER_ZERO_COST_CONFIRMED: "1", OWNER_QR_PILOT: "1" })) vi.stubEnv("STARTUPBOT_ZALO_" + key, value);
+  expect(zaloOwnerQrEnabled()).toBe(false);
 });

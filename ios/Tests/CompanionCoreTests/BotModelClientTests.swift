@@ -123,6 +123,36 @@ final class BotModelClientTests: XCTestCase {
         XCTAssertEqual(body["modelSelection"] as? [String: String], ["instanceId":"codex","model":"gpt-5"])
     }
 
+    func testOrdinaryModelReplyPreservesMatchingStreamAndRejectsConflicts() throws {
+        let json = #"""
+        {"id":"bot","threadId":"other","name":"Scout","title":"Fixture","description":"Fixture",
+         "messages":[],"notifications":true,"color":"blue","unread":false,"createdAt":1,
+         "modelSelection":{"instanceId":"a","model":"m"},
+         "tasks":[{"threadId":"target","title":"A","createdAt":1,"followsBotModel":false,
+                   "modelSelection":{"instanceId":"b","model":"m"}}]}
+        """#
+        let reply = try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+        var original = reply
+        original.tasks?[0].modelSelection = original.modelSelection
+        let previous = try XCTUnwrap(original.projected(forThread: "target"))
+        let requested = try XCTUnwrap(reply.tasks?[0].modelSelection)
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [original], groups: []))
+        let snapshot = state.botSnapshotIDs["bot"]
+        var direct = state
+        XCTAssertEqual(direct.acceptOrdinaryModelReply(reply, previous: previous, snapshotID: snapshot, requested: requested), reply)
+        var streamed = reply
+        streamed.title = "Newer title"
+        state.apply(.bot(streamed))
+        XCTAssertFalse(streamed.stillShowsSelection(from: previous))
+        XCTAssertEqual(state.acceptOrdinaryModelReply(reply, previous: previous, snapshotID: snapshot, requested: requested), streamed)
+        XCTAssertEqual(state.bot("bot"), streamed)
+        state.apply(.bot(original))
+        XCTAssertNil(state.acceptOrdinaryModelReply(reply, previous: previous, snapshotID: snapshot, requested: requested))
+        XCTAssertNil(state.acceptOrdinaryModelReply(original, previous: previous, snapshotID: snapshot, requested: requested))
+        XCTAssertEqual(state.bot("bot"), original)
+    }
+
     func testCheckedReplyPreservesNewerStreamState() throws {
         let json = #"""
         {"id":"bot","threadId":"other","name":"Scout","title":"Fixture","description":"Fixture",

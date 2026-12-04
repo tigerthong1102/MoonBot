@@ -1828,9 +1828,7 @@ final class Session: ObservableObject {
             if checked {
                 return state.acceptCheckedModelReply(updated, previous: previous, snapshotID: snapshotID, threadId: bot.threadId)
             }
-            guard state.bot(bot.id)?.stillShowsSelection(from: bot) == true else { return nil }
-            state.apply(.bot(updated))
-            return updated
+            return state.acceptOrdinaryModelReply(updated, previous: bot, snapshotID: snapshotID, requested: selection)
         } catch {
             if !Task.isCancelled, revision == clientRevision, isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }
             return nil

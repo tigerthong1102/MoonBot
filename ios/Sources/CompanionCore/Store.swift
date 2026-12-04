@@ -229,6 +229,19 @@ public struct CompanionState: Sendable {
     }
 
 
+    public mutating func acceptOrdinaryModelReply(_ reply: Bot, previous: Bot, snapshotID: UUID?, requested: ModelSelection) -> Bot? {
+        guard reply.id.utf8.elementsEqual(previous.id.utf8), let live = bot(previous.id) else { return nil }
+        if botSnapshotIDs[previous.id] != snapshotID {
+            guard let confirmed = reply.projected(forThread: previous.threadId),
+                  confirmed.currentTaskModelSelection.exactlyMatches(requested),
+                  live.stillShowsSelection(from: confirmed) else { return nil }
+            return live
+        }
+        guard live.stillShowsSelection(from: previous) else { return nil }
+        apply(.bot(reply))
+        return reply
+    }
+
     public mutating func acceptCheckedModelReply(_ reply: Bot, previous: Bot, snapshotID: UUID?, threadId: String) -> Bot? {
         guard reply.id.utf8.elementsEqual(previous.id.utf8), let live = bot(previous.id),
               let confirmed = reply.projected(forThread: threadId) else { return nil }

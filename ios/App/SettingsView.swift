@@ -54,6 +54,10 @@ struct SettingsView: View {
             }
 
             MobileChatButton()
+            if session.isMobileAccount, let gateway = ReviewEntry.gateway, let origin = gateway.baseURL {
+                ReviewEntry(origin: origin, revision: session.clientRevision)
+                    .id(session.clientRevision)
+            }
             if session.isMobileAccount, let id = session.connection?.id {
                 Section {
                     NavigationLink { AccountUsageView(connectionID: id) } label: {

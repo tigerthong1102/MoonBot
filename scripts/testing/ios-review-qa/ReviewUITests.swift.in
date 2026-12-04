@@ -1,0 +1,125 @@
+import XCTest
+
+final class ReviewUITests: XCTestCase {
+    private let app = XCUIApplication()
+    private let run = UUID().uuidString
+    private let request = "Request account deletion"
+    private let lookup = "Check a deletion receipt"
+
+    private func launch(_ lang: String, disabled: Bool = false, signedOut: Bool = false, replace: Bool = false) {
+        continueAfterFailure = false
+        app.launchEnvironment = ["REVIEW_LANGUAGE":lang,"REVIEW_RUN":run]
+        app.launchArguments = ["-AppleLanguages","(\(lang))","-AppleLocale",lang] + (disabled ? ["--no-capability"] : []) + (signedOut ? ["--signed-out"] : []) + (replace ? ["--replace-on-background"] : [])
+        app.launch()
+        if !signedOut { XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10)) }
+    }
+
+    override func tearDown() {
+        if let testRun, !testRun.hasSucceeded {
+            add(XCTAttachment(string: app.debugDescription))
+            add(XCTAttachment(screenshot: app.screenshot()))
+        }
+        super.tearDown()
+    }
+
+    private func reveal(_ element: XCUIElement, enabled: Bool = true) {
+        for attempt in 0...10 {
+            if element.waitForExistence(timeout: attempt == 0 ? 3 : 1), element.isHittable || !enabled { return }
+            if attempt == 10 { break }
+            let keyboard = app.keyboards.firstMatch.exists
+            let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: keyboard ? 0.42 : 0.70))
+            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.24))
+            if attempt < 6 { bottom.press(forDuration: 0.05, thenDragTo: top) }
+            else { top.press(forDuration: 0.05, thenDragTo: bottom) }
+        }
+        XCTFail("Not reachable \(element)")
+    }
+
+    private func tap(_ element: XCUIElement) {
+        reveal(element)
+        element.tap()
+    }
+
+    private func text(_ fragment: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@",fragment)).firstMatch
+    }
+
+    func testBuildOff() {
+        launch("en")
+        XCTAssertTrue(app.buttons["Today and reminders"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons[request].exists)
+        XCTAssertFalse(app.buttons[lookup].exists)
+    }
+
+    func testServerOff() {
+        launch("en",disabled:true)
+        XCTAssertTrue(app.buttons[lookup].waitForExistence(timeout:5))
+        XCTAssertTrue(text("fixture preflight 404").waitForExistence(timeout:8))
+        XCTAssertFalse(app.buttons[request].waitForExistence(timeout:2))
+    }
+
+    func testDismissAndReplaceSameConnection() {
+        launch("en",replace:true)
+        tap(app.buttons[request])
+        reveal(text("f***@e***"))
+        tap(app.buttons["Send email code"])
+        reveal(text(String(repeating:"a",count:43)))
+        tap(app.buttons["Done"])
+        tap(app.buttons[request])
+        XCTAssertTrue(text("f***@e***").waitForExistence(timeout:5))
+        XCTAssertFalse(text(String(repeating:"a",count:43)).exists)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        tap(app.buttons[request])
+        XCTAssertTrue(text("g***@e***").waitForExistence(timeout:5))
+        XCTAssertFalse(text("f***@e***").exists)
+    }
+
+    func testEnglish() { flow(false) }
+    func testVietnamese() { flow(true) }
+
+    private func flow(_ vi: Bool) {
+        let lang = vi ? "vi" : "en"
+        let title = vi ? "Yêu cầu xóa tài khoản" : request
+        let check = vi ? "Tra cứu biên nhận xóa tài khoản" : lookup
+        let receipt = String(repeating:"a",count:43)
+        launch(lang)
+        tap(app.buttons[title])
+        reveal(text("f***@e***"))
+        reveal(text(vi ? "phát sinh phí" : "incur charges"))
+        tap(app.buttons[vi ? "Gửi mã qua email" : "Send email code"])
+        reveal(text(receipt))
+        tap(app.buttons[vi ? "Tôi đã lưu biên nhận" : "I saved my receipt"])
+        let saved = app.secureTextFields[vi ? "Nhập lại biên nhận riêng tư" : "Re-enter your private receipt"]
+        tap(saved)
+        saved.typeText(receipt)
+        let otp = app.secureTextFields[vi ? "Mã gồm 8 chữ số gửi qua email" : "Eight-digit email code"]
+        tap(otp)
+        otp.typeText("0012345")
+        let confirm = app.buttons["account-review-open-confirmation"]
+        reveal(confirm, enabled:false)
+        XCTAssertFalse(confirm.isEnabled)
+        reveal(otp)
+        otp.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        otp.typeText("6")
+        reveal(confirm)
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.tap()
+        let action = vi ? "Xóa dữ liệu và yêu cầu xem xét" : "Erase and request review"
+        XCTAssertTrue(app.buttons[action].waitForExistence(timeout:5))
+        let dialog = app.sheets.containing(.button, identifier: action).firstMatch
+        XCTAssertTrue(dialog.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", vi ? "phát sinh phí" : "incur charges")).firstMatch.exists)
+        tap(dialog.buttons[action])
+        XCTAssertTrue(text(vi ? "Chưa rõ trạng thái" : "Status unknown").waitForExistence(timeout:8))
+        XCTAssertFalse(confirm.exists)
+        app.terminate()
+        launch(lang,disabled:true,signedOut:true)
+        tap(app.buttons[vi ? "Chat không cần máy tính" : "Chat without a computer"])
+        tap(app.buttons[check])
+        let field = app.secureTextFields[vi ? "Biên nhận riêng tư" : "Private receipt"]
+        tap(field)
+        field.typeText(receipt)
+        tap(app.buttons[vi ? "Kiểm tra trạng thái" : "Check status"])
+        XCTAssertTrue(text(vi ? "Đang chờ xem xét" : "Review pending").waitForExistence(timeout:8))
+    }
+}

@@ -1,0 +1,66 @@
+import Foundation
+
+final class ReviewProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        let receipt = String(repeating: "a", count: 43)
+        let path = request.url!.path
+        let lookup = path == "/api/account-deletion/receipt"
+        precondition(request.url!.host == "fixture.invalid")
+        let auth = request.value(forHTTPHeaderField: "Authorization")
+        let replaced = auth == "Bearer sb_mobile_replacement"
+        precondition(lookup ? auth == nil : (replaced || auth == "Bearer sb_mobile_fixture"))
+        var data = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            while true {
+                let n = stream.read(&buffer, maxLength: buffer.count)
+                if n <= 0 { break }
+                data.append(contentsOf: buffer.prefix(n))
+            }
+        }
+        let body = data.isEmpty ? [:] : try! JSONDecoder().decode([String:String].self, from: data)
+        let defaults = UserDefaults.standard
+        let key = "review-fixture-" + (ProcessInfo.processInfo.environment["REVIEW_RUN"] ?? "none")
+        let response: [String:Any]
+        var status = 200
+        switch path {
+        case "/api/mobile-history":
+            response = ["account":"fixture","historyGeneration":0]
+        case "/api/account-deletion/preflight":
+            precondition(body == ["account":"fixture"])
+            if ProcessInfo.processInfo.arguments.contains("--no-capability") {
+                status = 404
+                response = ["error":"not_found"]
+            } else {
+                response = ["version":1,"maskedEmail":replaced ? "g***@e***" : "f***@e***","acceptanceState":"external_review_required"]
+            }
+        case "/api/account-deletion/start":
+            precondition(body == ["account":"fixture"])
+            response = ["receipt":receipt]
+        case "/api/account-deletion/confirm":
+            precondition(body == ["account":"fixture","receipt":receipt,"otp":"00123456","confirm":"erase-personal-gateway-data-and-request-account-review"])
+            defaults.set(defaults.integer(forKey:key) + 1, forKey:key)
+            client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            return
+        case "/api/account-deletion/receipt":
+            precondition(body == ["receipt":receipt] && defaults.integer(forKey:key) == 1)
+            response = ["id":"AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE","state":"external_review_required","gateway":"access_revoked_active_chat_removed"]
+        default: fatalError("Unexpected fixture route")
+        }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url:request.url!,statusCode:status,httpVersion:nil,
+            headerFields:["Content-Type":"application/json"])!, cacheStoragePolicy:.notAllowed)
+        client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject:response))
+        client?.urlProtocolDidFinishLoading(self)
+        if status == 404 {
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: Notification.Name("review-fixture-denied"), object: nil)
+            }
+        }
+    }
+}

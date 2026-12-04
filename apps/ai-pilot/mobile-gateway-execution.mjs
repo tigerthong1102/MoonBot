@@ -77,9 +77,12 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
     let attempted = false;
     let failed = false;
     let closed = false;
-    function blockOwner() {
+    function blockPin() {
       check(db.prepare("UPDATE gateway_pins SET state='blocked' WHERE owner=? AND id=? AND fingerprint=?")
         .run(account,id,confirmation).changes===1);
+    }
+    function blockOwner() {
+      blockPin();
       db.exec("SAVEPOINT accounting_fence");
       try {
         check(accounting.blockOwner(db,pin,"invalid_evidence")===true);
@@ -91,6 +94,7 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
     }
     function observe(eventData) {
       let accepted;
+      let fencing = false;
       try {
         const {generation,inputTokens,outputTokens,model} = eventData;
         check(typeof generation==="string" && generation.isWellFormed() && generation.trim() && generation.length<=256 &&
@@ -105,12 +109,22 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
           check(typeof permitted==="boolean");
           db.prepare("UPDATE gateway_pins SET evidence=?,state=? WHERE owner=? AND id=?")
             .run(hash(event),valid && permitted ? "attempted":"blocked",account,id);
-          if (!valid || !permitted) blockOwner();
+          if (!valid || !permitted) {
+            fencing = true;
+            blockOwner();
+          }
           return valid && permitted;
         });
       } catch {
         failed = true;
-        ledger.tx(blockOwner);
+        if (fencing) ledger.tx(blockPin);
+        else {
+          try {
+            ledger.tx(blockOwner);
+          } catch {
+            ledger.tx(blockPin);
+          }
+        }
       }
       if (!accepted) {
         failed = true;

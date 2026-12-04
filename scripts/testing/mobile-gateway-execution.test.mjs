@@ -185,3 +185,20 @@ it.each([false,true])("commits rejected evidence and the fence together even whe
   expect(f.rows("events")).toHaveLength(2);
   expect(()=>f.quote(request("c",id.replace("a","b")))).toThrow();
 });
+it.each(["conflict","malformed"])("persists an independent pin fence after full SQLite rollback for %s",async reason=>{
+  const f=fixture(),r=request(),q=f.quote(r).confirmation,next=request("c",id.replace("a","b"));
+  const other=f.quote(next).confirmation;
+  f.db.exec("CREATE TRIGGER abort_hook BEFORE INSERT ON blocks BEGIN SELECT RAISE(ROLLBACK,'hook rollback'); END");
+  const commits=[];
+  f.afterCommit=()=>commits.push(f.rows("gateway_pins")[0].state);
+  f.run=({observe})=>{observe(usage);observe(reason==="conflict"?{...usage,model:"other"}:null);return true;};
+  await expect(f.send(r,q)).rejects.toThrow();
+  expect(commits).toEqual(["held","attempted","attempted","blocked"]);
+  f.afterCommit=undefined;
+  f.open();
+  expect(f.rows("blocks")).toEqual([]);
+  expect(f.rows("events")).toHaveLength(1);
+  expect(f.rows("holds")).toHaveLength(1);
+  await expect(f.send(next,other)).rejects.toThrow();
+  expect(f.calls).toEqual(["a"]);
+});

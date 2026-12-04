@@ -43,6 +43,12 @@ final class LocalChatDraftTests: XCTestCase {
         }
         let a = try scope(), b = try scope(), revision = UUID()
         var ids = ScopedSendIDs<Int>()
+        XCTAssertFalse(ids.needsModeConfirmation(legacyPending: false))
+        XCTAssertTrue(ids.needsModeConfirmation(legacyPending: true))
+        let probe = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))
+        XCTAssertTrue(ids.needsModeConfirmation(legacyPending: false))
+        ids.acknowledge(probe, message: 0, scope: a, revision: revision)
+        XCTAssertFalse(ids.needsModeConfirmation(legacyPending: false))
         let first = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))
         for i in 1..<20 { XCTAssertNotNil(ids.reserve(i, scope: a, revision: revision)) }
         XCTAssertTrue(ids.canReserve(0, scope: a, revision: revision))

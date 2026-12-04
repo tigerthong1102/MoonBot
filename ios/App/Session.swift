@@ -152,6 +152,10 @@ final class Session: ObservableObject {
     }()
     private var attachmentCacheGeneration = 0
     private var scopedSendIDs = ScopedSendIDs<AttachmentDraftKey>()
+    var needsDraftModeConfirmation: Bool {
+        scopedSendIDs.needsModeConfirmation(legacyPending: !attachmentSendIDs.isEmpty)
+    }
+
     private var attachmentSendIDs: [AttachmentDraftKey: String] = [:]
     /// A saved connection exists, but its token could not be read yet. Keeps
     /// "the keychain is locked" from being mistaken for "not paired".
@@ -1022,6 +1026,9 @@ final class Session: ObservableObject {
                 text: text,
                 attachmentIDs: attachments.map(\.id)
             )
+            if prepareScopedSend != nil {
+                guard revision == clientRevision, (localDrafts?.enabled == true) == (draftScope != nil) else { return false }
+            }
             let sendID: String
             if let draftScope {
                 guard revision == clientRevision else { return false }

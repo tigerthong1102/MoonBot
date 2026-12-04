@@ -1,9 +1,10 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { resolveZaloLocalModel, startZaloLocalServer } from "./zalo-owner-local-server.ts";
+import { removeZaloLocalDirectory } from "./zalo-owner-local-cleanup.ts";
 
 it.skipIf(typeof process.getuid !== "function")("accepts only local model blobs without external configuration", async () => {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "zalo-model-fixture-")));
@@ -26,6 +27,17 @@ it.skipIf(typeof process.getuid !== "function")("accepts only local model blobs 
 it("rejects an aborted start", async () => {
   const controller = new AbortController(); controller.abort();
   await expect(startZaloLocalServer(controller.signal, "fixture")).rejects.toThrow();
+});
+
+it.skipIf(process.platform === "win32")("cleans up read-only copied directories without following symlinks", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "zalo-cleanup-")));
+  const outside = realpathSync(mkdtempSync(join(tmpdir(), "zalo-outside-")));
+  const nested = join(dir, "nested"); mkdirSync(nested); writeFileSync(join(nested, "file"), "fixture");
+  try {
+    writeFileSync(join(outside, "file"), "preserved"); symlinkSync(outside, join(nested, "link")); chmodSync(nested, 0o555);
+    expect(() => removeZaloLocalDirectory(dir)).not.toThrow();
+    expect(readFileSync(join(outside, "file"), "utf8")).toBe("preserved");
+  } finally { rmSync(outside, { recursive: true, force: true }); }
 });
 
 it.skipIf(process.platform === "darwin")("rejects platforms without a private runner", async () => {

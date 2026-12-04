@@ -1,10 +1,11 @@
 import { execFile, spawn } from "node:child_process";
-import { lstat, mkdtemp, readFile, readdir, realpath, rm, stat } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { removeZaloLocalDirectory } from "./zalo-owner-local-cleanup.ts";
 
 let claimed = false;
 
@@ -74,7 +75,8 @@ export async function startZaloLocalServer(signal: AbortSignal, model: string): 
     if (process.platform !== "darwin") throw new Error("local-only-unavailable");
     if (process.env.OLLAMA_MODELS) throw new Error("local-only-unavailable");
     const blob = await resolveZaloLocalModel(homedir(), model);
-    const base = Buffer.byteLength(join(tmpdir(), "sb-zalo-XXXXXX", "model.sock")) < 104 ? tmpdir() : "/private/tmp";
+    const base = "/private/tmp", tmpInfo = await stat(base), privateInfo = await stat("/private");
+    if (await realpath(base) !== base || tmpInfo.uid !== 0 || (tmpInfo.mode & 0o1000) === 0 || privateInfo.uid !== 0 || (privateInfo.mode & 0o022) !== 0) throw new Error("local-only-unavailable");
     dir = await realpath(await mkdtemp(join(base, "sb-zalo-")));
     const statDir = await stat(dir), socket = join(dir, "model.sock");
     if ((statDir.mode & 0o777) !== 0o700 || statDir.uid !== process.getuid?.()) throw new Error("local-only-unavailable");
@@ -99,7 +101,7 @@ export async function startZaloLocalServer(signal: AbortSignal, model: string): 
     const close = async () => {
       if (!isClosed) { child.stdin.end(); await wait(4000); }
       if (!isClosed) { child.kill("SIGKILL"); await wait(2000); }
-      if (isClosed) await rm(dir!, { recursive: true, force: true });
+      if (isClosed) removeZaloLocalDirectory(dir!);
     };
     try {
       let ready = false; const startup = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
@@ -121,7 +123,7 @@ export async function startZaloLocalServer(signal: AbortSignal, model: string): 
       return { url: "http://zalo-local.invalid/api/generate", request, close };
     } catch (error) { await close(); throw error; }
   } catch (error) {
-    if (!started) { claimed = false; if (dir) await rm(dir, { recursive: true, force: true }); }
+    if (!started) { claimed = false; if (dir) removeZaloLocalDirectory(dir); }
     throw error;
   }
 }

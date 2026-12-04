@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { rmSync } from "node:fs";
+import { removeZaloLocalDirectory } from "./zalo-owner-local-cleanup.ts";
 
 const runner = process.env.ZALO_LOCAL_RUNNER, model = process.env.ZALO_LOCAL_MODEL;
 const socket = process.env.ZALO_LOCAL_SOCKET, dir = process.env.ZALO_LOCAL_DIR;
@@ -20,4 +20,4 @@ process.stdin.resume();
 process.on("SIGTERM", stop);
 process.on("SIGINT", stop);
 child.once("error", () => process.exit(1));
-child.once("close", code => { rmSync(dir, { recursive: true, force: true }); process.exit(code ?? 1); });
+child.once("close", code => { removeZaloLocalDirectory(dir); process.exit(code ?? 1); });

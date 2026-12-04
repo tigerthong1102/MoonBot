@@ -169,9 +169,15 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const aiRoutineRoute=/^\/(?:mobile|api)\/ai-routines\/(list|quote|enable|revoke|receipt)$/.exec(path);
     const excerptRoute = /^\/(?:api|mobile)\/excerpts\/(list|citation|prepare|save|forget)$/.exec(path);
     const nativeReminderEdit = path === "/api/reminders/update" || path === "/api/reminders/create" || path === "/api/reminders/remove";
+    const scopedSend = method === "POST" && /^\/api\/bots\/[\da-fA-F-]{36}\/scoped-messages$/.test(path);
+    if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
     const hasBody = method === "PATCH" || (method === "POST" && (!companion || preflight || deletionRoute || aiRoutineRoute || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
+    const scope = scopedSend ? body : null;
     let owner, session, initialGeneration;
+    function requireThreadScope() {
+      if (scope) native.requireThreadScope(owner,scope);
+    }
     function requireCurrentSession() {
       if (sessions.read(req, companion).hash !== session.hash) throw new Fault(401,"signed_out");
     }
@@ -184,6 +190,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     function writeHistory(work) {
       return ledger.tx(() => {
         if (initialGeneration !== historyGeneration(owner)) throw new Fault(409,"history_changed");
+        requireThreadScope();
         return work();
       });
     }
@@ -228,6 +235,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (scopedSend) {
+        if (typeof scope?.account !== "string" || !Number.isSafeInteger(scope.historyGeneration) || scope.historyGeneration < 0 ||
+            typeof scope.threadId !== "string" || !uuid.test(scope.threadId) ||
+            typeof scope.threadInstance !== "string" || !uuid.test(scope.threadInstance)) throw new Fault(400,"invalid_request");
+        requireThreadScope();
+      }
       if (preflight) {
         const result=withSession(()=>{
           if (settings.accountDeletionReview!==true) throw new Fault(404,"not_found");
@@ -495,7 +508,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         res.writeHead(200, {"content-type":"application/x-ndjson"});
         return res.end(JSON.stringify({text:answer})+"\n"+JSON.stringify({state:"complete",computerNeeded:true})+"\n");
       }
-      if (!settings.mobileDesktopHandoff) throw new Fault(409, "desktop_required");
+      if (scopedSend || !settings.mobileDesktopHandoff) throw new Fault(409, "desktop_required");
       if (config.disabledMobileSkills?.some(value => value === "desktop" || value === skill)) throw new Fault(409,"skill_paused");
       const input = { id:body.id, prompt:body.prompt };
       if (body.target != null) {
@@ -546,7 +559,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (!connection.enabled || !connection.connected) throw new Fault(409, "provider_disconnected");
     } else {
       if (!config.managedLimits?.enabled) throw new Fault(503, "managed_ai_paused");
-      ledger.claimMobileTrial(owner, config,requireCurrentSession);
+      ledger.claimMobileTrial(owner, config,() => { requireCurrentSession(); requireThreadScope(); });
       if (!db.prepare("SELECT 1 FROM users WHERE id=?").get(owner) ||
           !ledger.balances(owner).some(b => b.available > 0)) throw new Fault(402, "personal_credit_exhausted");
     }

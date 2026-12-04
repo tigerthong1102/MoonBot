@@ -230,3 +230,11 @@ implemented. Verify each identity binding separately before any external action.
 [OpenMausBot's published guidance](https://github.com/milind-soni/OpenMausBot/blob/f146eefbcc51e51c776625180c288b33c8b84a3f/docs/ios-privacy.md#L93-L113)
 separates privately verified hosted requests from local computer data. Its
 support channel does not operate this fork.
+
+### Phạm vi bản nháp riêng trên thiết bị
+
+Gateway thử nghiệm trả `account`, `historyGeneration` và `threadInstance` cùng trang tin nhắn đã xác thực ở `GET /api/threads/:id/messages`. Có thể dùng `?limit=1` để kiểm tra lại. Mã phiên bản hội thoại được cấp khi đọc lần đầu, lưu cùng cơ sở dữ liệu và bị xóa khi xóa hội thoại. Tạo lại cùng ID công khai sẽ nhận mã khác. Mã này không thay thế xác thực.
+
+Ứng dụng phải gắn bản nháp với kết nối, tài khoản, ID hội thoại và phạm vi gốc. Chỉ hiện lại sau khi xác nhận đủ các trường và đúng phiên đang dùng. Khi gửi bản nháp, gọi `POST /api/bots/:id/scoped-messages` với ba trường gốc bên cạnh `threadId`, `sendId`, `text` và tùy chọn model. Không gắn phạm vi mới cho nội dung cũ. Khi thiếu thông tin, mất kết nối, đổi phiên hoặc gateway từ chối, không tự chuyển sang tuyến gửi cũ. Tuyến cũ vẫn dùng được cho ứng dụng cũ và không bảo vệ bản nháp đã lưu. Tuyến mới từ chối chuyển tự động sang desktop kiểu cũ.
+
+Trước phát hành cần ghép và kiểm lại trên nhánh có xóa lịch sử, chọn model và đối soát. Dừng nhận lượt, chờ xử lý xong và thay toàn bộ worker trước khi bật phía ứng dụng. Không dùng lẫn phiên bản. Khi quay lui hoặc khôi phục bản sao lưu, vô hiệu hóa bản nháp đã lưu trước khi cho phép khôi phục nội dung. Bản sao SQLite có thể chứa định danh cũ.

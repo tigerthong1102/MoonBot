@@ -16,6 +16,8 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
   const live = nativeLive(historyGeneration);
   const { changed, startTurn } = live;
   db.exec(`
+    CREATE TABLE IF NOT EXISTS mobile_thread_instances(owner TEXT NOT NULL,thread TEXT NOT NULL,instance TEXT NOT NULL UNIQUE,
+      PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_task_groups(owner TEXT NOT NULL,thread TEXT NOT NULL,bot TEXT NOT NULL,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_bot_models(owner TEXT NOT NULL,bot TEXT NOT NULL,model TEXT NOT NULL,PRIMARY KEY(owner,bot));
@@ -58,6 +60,19 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     return groups;
   }
   const select = db.prepare("INSERT INTO mobile_native_selection VALUES (?,?,?) ON CONFLICT(owner,bot) DO UPDATE SET thread=excluded.thread");
+  const instance = db.prepare("SELECT instance FROM mobile_thread_instances WHERE owner=? AND thread=?");
+  function threadScope(owner,thread) {
+    let value = instance.get(owner,thread)?.instance;
+    if (!value) {
+      value = randomUUID();
+      db.prepare("INSERT INTO mobile_thread_instances VALUES (?,?,?)").run(owner,thread,value);
+    }
+    return {account:owner,historyGeneration:historyGeneration(owner),threadInstance:value};
+  }
+  function requireThreadScope(owner,scope) {
+    if (scope.account !== owner || scope.historyGeneration !== historyGeneration(owner) ||
+        instance.get(owner,scope.threadId)?.instance !== scope.threadInstance) throw new Fault(409,"thread_changed");
+  }
   const { threadPage, search, exportTranscript } = nativeHistory(db);
   function create(owner, title = "StartupBot") {
     if (lists.all(owner).length >= 50) throw new Fault(409, "history_full");
@@ -144,7 +159,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
       const thread = lists.all(owner).find(t => t.id === id);
       if (!thread) throw new Fault(404,"not_found");
       if (action === "export") return exportTranscript(owner,thread,session,query.get("format") ?? "markdown",res);
-      json(200,threadPage(owner,id,session,limit,query.get("before"),query.get("around")));
+      json(200,{...threadPage(owner,id,session,limit,query.get("before"),query.get("around")),...threadScope(owner,id)});
       return;
     }
     if (kind === "threads" && post && action === "respond" && !taskId) {
@@ -287,5 +302,5 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     });
     changed(owner);
   }
-  return { environment, route, roster, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
+  return { environment, route, requireThreadScope, roster, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
 }

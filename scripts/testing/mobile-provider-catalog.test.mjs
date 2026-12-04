@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { openRouterRegistration, providerRegistry } from "../../apps/ai-pilot/mobile-provider-registry.mjs";
+import { gatewayCatalog } from "../../apps/ai-pilot/mobile-gateway-catalog.mjs";
+import { openRouterDriver } from "../../apps/ai-pilot/mobile-provider-registry.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
+
+function projectDescriptions(account,descriptions) {
+  return gatewayCatalog(account,descriptions.map(engine=>({...engine,account})),
+    [{...openRouterDriver,describe:engine=>engine}]).describe();
+}
 
 let f;
 beforeEach(async () => { f = await startMobileFixture(); });
@@ -132,7 +138,7 @@ it("keeps models and payment choices local to each registered instance and exclu
     defaultModel:"other",models:[{...model,model:"other"}]};
   const engine={instanceId:"a",driverKind:"openrouter",displayName:"One",execution:"gateway",routes:[route,second],privateNote:"internal"};
   const another={...engine,instanceId:"b",routes:[{...route,models:[{...model,maxOutput:64}]}]};
-  const registry=providerRegistry("alice",[engine,another]);
+  const registry=projectDescriptions("alice",[engine,another]);
   expect(JSON.stringify(registry)).not.toContain("internal");
   expect(registry.engines.map(e=>e.routes.map(r=>[r.action,r.models.map(m=>[m.model,m.maxOutput])]))).toEqual([
     [["reviewWallet",[["same-name",32]]],["connect",[["other",32]]]],
@@ -140,7 +146,7 @@ it("keeps models and payment choices local to each registered instance and exclu
   ]);
   for (const entries of [[engine,engine],[{...engine,displayName:"bad\u007f"}],[{...engine,displayName:"bad\n"}],[{...engine,execution:"desktop"}],[{...engine,routes:[route,route]}],
     [{...engine,routes:[{...route,defaultModel:"missing"}]}],[{...engine,routes:[{...route,capabilities:["tools"]}]}]])
-    expect(()=>providerRegistry("alice",entries)).toThrow("invalid_provider_registry");
+    expect(()=>projectDescriptions("alice",entries)).toThrow("invalid_provider_registry");
 });
 
 it("rejects mismatched route identity even when chat is paused",()=>{
@@ -153,10 +159,10 @@ it("rejects mismatched route identity even when chat is paused",()=>{
     [personal,[{provider:"managed"},{payer:"accountWallet"},{credentialScope:"account"},{state:"configured"},{state:"unconfigured"}]],
   ]) {
     for (const change of changes)
-      expect(()=>openRouterRegistration({...engine,routes:[{...route,...change}]},true)).toThrow("invalid_provider_registry");
-    const registered=openRouterRegistration({...engine,routes:[route]},false);
+      expect(()=>openRouterDriver.describe({...engine,chatPaused:true,routes:[{...route,...change}]})).toThrow("invalid_provider_registry");
+    const registered={...engine,...openRouterDriver.describe({...engine,chatPaused:false,routes:[route]})};
     for (const change of [...changes,{auth:"other"}])
-      expect(()=>providerRegistry("alice",[{...registered,routes:[{...registered.routes[0],...change}]}])).toThrow("invalid_provider_registry");
-    expect(()=>providerRegistry("alice",[{...registered,driverKind:"unknown"}])).toThrow("invalid_provider_registry");
+      expect(()=>projectDescriptions("alice",[{...registered,routes:[{...registered.routes[0],...change}]}])).toThrow("invalid_provider_registry");
+    expect(()=>projectDescriptions("alice",[{...registered,driverKind:"unknown"}])).toThrow("invalid_provider_registry");
   }
 });

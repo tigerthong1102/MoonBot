@@ -75,6 +75,19 @@ Trong từng tuyến, hiển thị riêng `provider`, `payer`, `auth`, `credenti
 `capabilities`, `defaultModel` và `models` cùng giới hạn. Hai engine có thể
 trùng tên model. Không ghép model của tuyến này với nguồn tiền của tuyến khác.
 
+Danh mục v2 có tối đa 64 instance, 64 tuyến mỗi instance và 128 model mỗi
+tuyến. Nhãn dài tối đa 256 đơn vị UTF-16. Máy chủ từ chối mã trùng nhau
+sau chuẩn hóa NFC để tránh nhập nhằng trên iOS, nhưng giữ nguyên mã gốc
+khi trả về và khi đối chiếu lựa chọn.
+
+Hai trần giá phải là số JSON dương, hữu hạn. Để iOS đọc đúng bằng
+`Decimal`, số mũ cơ số 10 sau khi chuyển phần định trị thành số nguyên
+phải nằm trong khoảng từ −128 đến 127. Ví dụ `1e-128` đọc được,
+`1.1e-128` bị từ chối vì cần biểu diễn thành `11e-129`. Máy chủ không
+làm tròn để ép giá vào khoảng này. Đây là giới hạn định dạng. Chính sách
+OpenRouter hiện vẫn kiểm tra trần 100 USD trên một triệu token trong
+catalog. Mỗi nhà cung cấp cần chứng cứ giá và chính sách riêng.
+
 Hiện gateway chỉ đăng ký chat văn bản qua OpenRouter. Native chỉ có ví tài khoản.
 Web có thêm OAuth cá nhân khi được bật. `reviewWallet` nhắc kiểm tra nguồn tiền,
 `connect` nhắc kết nối và `reviewConnection` nhắc kiểm tra kết nối hiện tại.
@@ -83,6 +96,14 @@ Web có thêm OAuth cá nhân khi được bật. `reviewWallet` nhắc kiểm t
 Mọi lượt vẫn cần kiểm tra khi gửi. Khi tạm dừng chat hay thiếu cấu hình, `action` là null. Không suy ra đủ tiền,
 khóa còn hiệu lực hoặc lượt sẽ được nhận từ trạng thái cấu hình. Không có nút
 chạy CLI hay ACP độc lập. Máy đã ghép dùng runtime và danh mục riêng của máy đó.
+
+Máy chủ tạo danh mục mới trong phiên đã xác minh. Adapter phía máy chủ
+khai báo các tổ hợp nhà cung cấp, nguồn tiền, phạm vi kết nối và cách xác thực.
+Hàm nội bộ `review` chỉ tra cứu đúng tài khoản, instance, driver, tuyến,
+khả năng và model trong bản danh mục đó. Hàm không nhận URL hay khóa từ
+ứng dụng, không tự chọn thay thế, không báo giá, giữ tiền hoặc gửi yêu cầu.
+Đọc lại danh mục khi trạng thái thay đổi. Kết quả xem xét cũ không cấp quyền
+thực thi. Hai driver giả trong kiểm thử không được đăng ký ở máy chủ.
 
 API này chỉ đọc. Khi thiếu phiên bản, tuyến hoặc khả năng, yêu cầu chọn lại.
 Không tự đổi engine, model hoặc nguồn tiền. Mỗi adapter mới phải kiểm lựa chọn

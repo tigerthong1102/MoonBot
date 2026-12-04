@@ -31,6 +31,8 @@ it("preserves a simple exclusion while withholding changed conditions", () => {
 it.each([
   ["Is delivery on 2026-12-03?", "Will it arrive on 2026-12-03?"],
   ["Is account No. 10 active?", "Is account 10 active?"],
+  ["Is No. 10 paid?", "Is number 10 paid?"],
+  ["Was No. 10 active?", "Was number 10 active?"],
   ["Is ticket No. 10 active?", "Is ticket 10 active?"],
   ["Is ticket no. 10 active?", "Is ticket 10 active?"],
   ["Is ticket No 10 active?", "Is ticket 10 active?"],

@@ -367,7 +367,7 @@ describe("DeepSeek Harness after a provider was added in dsh since its process s
       await removeTempDir(entry.scratch);
     }
   });
-  const open = async (textReply?: string) => {
+  const open = async (textReply?: string, extraEnv: Record<string, string> = {}) => {
     const scratch = mkdtempSync(join(tmpdir(), "omb-deepseek-stale-"));
     const modelsFile = join(scratch, "models");
     writeFileSync(modelsFile, `${base}\n`);
@@ -377,14 +377,15 @@ describe("DeepSeek Harness after a provider was added in dsh since its process s
       environment: {
         HOME: scratch, USERPROFILE: scratch, DSH_HOME: join(scratch, "dsh"), DEEPSEEK_API_KEY: "sk-fixture",
         ...(textReply ? { FAKE_ACP_TEXT_REPLY: textReply, FAKE_ACP_DUMP: join(scratch, "launch.json") } : {}),
+        ...extraEnv,
         FAKE_ACP_MODELS_FILE: modelsFile, FAKE_ACP_LAUNCH_COUNT_FILE: join(scratch, "launches"),
         FAKE_ACP_RPC_APPEND_FILE: join(scratch, "rpc.jsonl"),
       },
     });
     const recorder = recordEvents(instance.adapter);
     fixtures.push({ scratch, instance, recorder });
-    const run = async (model: string) => {
-      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-stale", text: "hello", model });
+    const run = async (model: string, variant?: string) => {
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-stale", text: "hello", model, ...(variant ? { variant, strictVariant: true } : {}) });
       const done = await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
       return { done, events: recorder.events.filter((event) => event.turnId === turnId) };
     };
@@ -393,6 +394,24 @@ describe("DeepSeek Harness after a provider was added in dsh since its process s
       .filter((line) => (JSON.parse(line) as { method: string }).method === "session/prompt").length;
     return { instance, scratch, run, launches, prompts, modelsFile };
   };
+
+  it.each(["exact", "missing", "stuck"])("checks the strict DeepSeek wire model and variant before prompting (%s)", async (mode) => {
+    const options = [{ value: "off", name: "Off" }, { value: "high", name: "High" }];
+    const variants = { currentValue: "off", options };
+    const f = await open("ok", {
+      FAKE_ACP_VARIANTS: JSON.stringify({ [base]: variants, [added]: variants }),
+      ...(mode === "stuck" ? { FAKE_ACP_VARIANT_STICKS: "1" } : {}),
+    });
+    if (mode !== "missing") writeFileSync(f.modelsFile, `${base}\n${added}\n`);
+    const { done, events } = await f.run(addedPicker, "high");
+    expect(done).toMatchObject({ ok: mode === "exact" });
+    expect(f.prompts()).toBe(mode === "exact" ? 1 : 0);
+    if (mode === "exact") {
+      expect(JSON.parse(readFileSync(join(f.scratch, "launch.json.selection.json"), "utf8")))
+        .toMatchObject({ model: added, variant: "high" });
+      expect(events).toContainEqual(expect.objectContaining({ type: "session.model-variants", model: addedPicker }));
+    }
+  });
 
   it("sends the wire pair for the picker id and reports it on session.started", async () => {
     const f = await open();

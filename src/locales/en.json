@@ -2166,6 +2166,8 @@
   "settings.aiTwin.chooseConversation": "Choose a conversation",
   "settings.aiTwin.conversation": "Private conversation",
   "settings.aiTwin.learningDisclosure": "Select up to 12 private chats. AI Twin learns from recent writing and suggests question and answer pairs from your messages. Review a suggestion to save it as a separate lesson you can forget.",
+  "settings.aiTwin.personalScanning": "Checking which personal conversations are eligible…",
+  "settings.aiTwin.personalTooLarge": "Automatic learning is paused because this workspace exceeds the current verification limit. You can turn off automatic learning and select individual conversations.",
   "settings.aiTwin.allPersonalDisclosure": "Allow learning from all eligible personal conversations now and in the future. Messages from other people and ineligible conversations remain excluded. Suggestions still require your review; this does not grant sharing or provider access.",
   "settings.aiTwin.enableAllPersonal": "Allow all personal conversations",
   "settings.aiTwin.allPersonalUnavailable": "Automatic learning from all personal conversations is currently unavailable. You can select individual conversations.",

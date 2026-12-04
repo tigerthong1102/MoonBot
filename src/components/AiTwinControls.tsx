@@ -40,6 +40,12 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
     return () => abort.abort();
   }, [open, twin?.revision, attempt, learningRefresh]);
 
+  useEffect(() => {
+    if (!open || scopes?.personalDiscovery !== "scanning" || error) return;
+    const timer = window.setTimeout(() => setAttempt(value => value + 1), 500);
+    return () => window.clearTimeout(timer);
+  }, [open, scopes, error]);
+
   if (!twin || !controls) return null;
   const roomLabels = new Map((scopes?.rooms ?? []).map((entry) => [entry.id, entry.label]));
   const sourceLabels = new Map((scopes?.conversations ?? []).map((entry) => [entry.id, entry.label]));
@@ -100,6 +106,9 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
           samples: scopes.style.samples, words: scopes.style.typicalWords,
         })}</p>}
         {loading ? <><span role="status" className="sr-only">{t("settings.aiTwin.loadingSources")}</span><div aria-hidden="true" style={{ height: resultsHeight }} /></> : <div ref={results}>
+        {scopes?.personalDiscovery && <p role="status" className="text-[13px]">
+          {t(scopes.personalDiscovery === "scanning" ? "settings.aiTwin.personalScanning" : "settings.aiTwin.personalTooLarge")}
+        </p>}
         {!!scopes?.incompleteSources?.length && <div role="status" className="text-[13px]">
           <p>{t("settings.aiTwin.incompleteSources")}</p>
           <ul className="list-disc ps-5">{scopes.incompleteSources.map(id => <li key={id}>{sourceLabels.get(id) ?? id}</li>)}</ul>

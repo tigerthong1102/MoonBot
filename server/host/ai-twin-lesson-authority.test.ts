@@ -16,6 +16,7 @@ async function fixture(verified = false, visibleBots?: Set<string>) {
   const dir = mkdtempSync(join(tmpdir(), "twin-sources-"));
   onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
   const store = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
+  store.bots = [];
   const bot = store.createBot({ name: "Fixture" }), thread = bot.threadId;
   visibleBots?.add(bot.id);
   const q = store.appendMessage(thread, { role: "user", kind: "text", text: "When are units inspected?", ...(verified ? { sender: { id: "fixture-owner", name: "Owner" } } : {}) });
@@ -671,4 +672,36 @@ it("rechecks a future broad source for conflicts before saving an already review
   expect(result.data).toMatchObject({ error: "twin_source_review_needed" });
   expect(path).not.toHaveBeenCalled();
   expect(f.disk.get().lessons).toEqual([]);
+});
+
+it("resumes broad discovery without reading histories until it has checked every candidate", async () => {
+  const f = await fixture(true);
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  for (let i = 0; i < 34; i++) {
+    const bot = f.store.createBot({ name: "Outside" });
+    f.store.patchTask(bot.id, bot.threadId, { outside: true });
+  }
+  const bounded = vi.spyOn(f.store, "boundedActivePath");
+  const first = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(first).toMatchObject({ personalDiscovery: "scanning", examples: [] });
+  expect(first.style).toBeUndefined();
+  expect(bounded).not.toHaveBeenCalled();
+  const ready = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(ready.personalDiscovery).toBeUndefined();
+  expect(ready.examples.some(example => example.message === f.a.id)).toBe(true);
+  f.policy.source = false;
+  expect((await f.call("/learning")).data.examples).toEqual([]);
+});
+
+it("withholds partial suggestions and style when broad discovery exceeds its capacity", async () => {
+  const f = await fixture(true);
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  for (let i = 0; i < 33; i++) f.store.createBot({ name: "Additional source" });
+  const bounded = vi.spyOn(f.store, "boundedActivePath");
+  await f.call("/learning");
+  const result = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(result).toMatchObject({ personalDiscovery: "too_large", examples: [] });
+  expect(result.style).toBeUndefined();
+  expect(bounded).not.toHaveBeenCalled();
+  expect((await f.call("/lessons", { ...f.approved, ...f.version() })).status).toBe(409);
 });

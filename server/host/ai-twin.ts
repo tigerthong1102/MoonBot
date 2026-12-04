@@ -1,3 +1,4 @@
+import { createTwinPersonalSourceDiscovery } from "./ai-twin-personal-sources.ts";
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
@@ -43,7 +44,8 @@ export function createAiTwinHost(deps: {
 }) {
   const { store, desktop } = deps;
   let watched: Set<string> | undefined;
-  const refreshWatched = () => { watched = undefined; };
+  const discovery = createTwinPersonalSourceDiscovery();
+  const refreshWatched = () => { watched = undefined; discovery.reset(); };
   const privateStore = createAiTwinStore(deps.dataDir, deps.workspace, undefined, refreshWatched);
   const boot = randomUUID();
   const revokedDevices = new Set<string>();
@@ -146,8 +148,10 @@ export function createAiTwinHost(deps: {
     return twinSourceIndex(twinSourceRows(learnedRows(auth, threads, false, bounded, bounded, undefined, bounded)));
   }
 
-  function learnedStyle(auth: RequestAuth, sources: readonly string[], snapshot?: LearningSnapshot) {
-    return recentTwinStyle(learnedRows(auth, sources, true, true, true, snapshot));
+  function learnedStyle(auth: RequestAuth, sources: readonly string[], snapshot?: LearningSnapshot, requireComplete = false) {
+    const rows = learnedRows(auth, sources, true, true, true, snapshot);
+    if (requireComplete && rows.some(row => row.incompleteEvidence)) return undefined;
+    return recentTwinStyle(rows);
   }
 
   function storeFor(auth: RequestAuth) {
@@ -171,6 +175,7 @@ export function createAiTwinHost(deps: {
   }
 
   if (deps.enabled) store.onChange(change => {
+    if (change.type === "bot" || change.type === "bot.deleted" || change.type === "bots.order" || change.type === "thread.deleted") discovery.reset();
     if (change.type === "thread.deleted") return privateStore.discardConversation(change.threadId);
     if (change.type === "message.patch") {
       watched ??= new Set(privateStore.conversationSources().flatMap(source => [source.message, source.parent]
@@ -184,26 +189,32 @@ export function createAiTwinHost(deps: {
   });
 
   function learningSources(auth: RequestAuth, sources: readonly string[], allPersonal = false) {
-    if (!allPersonal || !deps.verifiedAutomaticLearning?.() || !deps.mayLearn()) return sources;
+    if (!allPersonal || !deps.verifiedAutomaticLearning?.() || !deps.mayLearn()) return { sources };
+    const page = discovery.advance(store.bots);
+    if (page.status) return { sources: [], status: page.status };
     const visible = deps.visible(auth);
-    return [...new Set([...sources, ...store.bots.flatMap(bot => store.tasks(bot.id)
-      .filter(task => !task.botApi && !task.outside && eligible(visible, bot, task)).map(task => task.threadId))])];
+    const automatic = page.entries.filter(({ bot, task }) => eligible(visible, bot, task));
+    return { sources: [...new Set([...sources, ...automatic.map(({ task }) => task.threadId)])], automatic };
   }
 
   function learning(auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string; question?: string }, allPersonal = false) {
     const visible = deps.visible(auth);
-    const conversations = deps.mayLearn() ? store.bots.flatMap((bot) => store.tasks(bot.id)
-      .filter((task) => eligible(visible, bot, task))
-      .map((task) => ({ id: task.threadId, label: [bot.name, task.title].filter(Boolean).join(" · ") }))) : [];
     const rooms = store.groups.filter((group) => visible.group(group.id) && deps.roomReady(group))
       .map((group) => ({ id: group.id, label: group.name }));
-    sources = learningSources(auth, sources, allPersonal);
+    const selection = learningSources(auth, sources, allPersonal);
+    if (selection.status) return { conversations: [], rooms, examples: [], personalDiscovery: selection.status };
+    const conversations = selection.automatic ? selection.automatic.map(({ bot, task }) => ({
+      id: task.threadId, label: [bot.name, task.title].filter(Boolean).join(" · "),
+    })) : deps.mayLearn() ? store.bots.flatMap((bot) => store.tasks(bot.id)
+      .filter((task) => eligible(visible, bot, task))
+      .map((task) => ({ id: task.threadId, label: [bot.name, task.title].filter(Boolean).join(" · ") }))) : [];
+    sources = selection.sources;
     const snapshot: LearningSnapshot = { sources: new Map(), bytes: 0 };
     const rows = learnedRows(auth, sources, false, true, false, snapshot);
     const view = twinLearningView(conversations, rooms, rows, target);
     const proofSources = target ? [] : [...new Set(view.examples.map(example => example.thread))];
     const index = twinSourceIndex(twinSourceRows(learnedRows(auth, proofSources, false, true, true, snapshot)));
-    return { ...view, style: target ? undefined : learnedStyle(auth, sources, snapshot), examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
+    return { ...view, style: target || (allPersonal && view.incompleteSources?.length) ? undefined : learnedStyle(auth, sources, snapshot, allPersonal), examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
   }
 
   function roomAnswer(auth: RequestAuth, group: GroupRecord, threadId: string, text: string) {
@@ -275,7 +286,7 @@ export function createAiTwinHost(deps: {
       verifiedAutomaticLearning: () => deps.verifiedAutomaticLearning?.() === true,
       source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread], true)(thread, message),
       preview: deps.preview, zaloRecipe: deps.zaloRecipe, owner, phone, canEnablePhone: desktop, desktop, learning,
-      learnedStyle: (auth, sources, allPersonal) => learnedStyle(auth, learningSources(auth, sources, allPersonal)),
+      learnedStyle: (auth, sources, allPersonal) => learnedStyle(auth, learningSources(auth, sources, allPersonal).sources, undefined, allPersonal),
       blocked: deps.blocked,
     }),
   };

@@ -1325,6 +1325,8 @@
   "settings.aiTwin.forgetSelected": "Quên các bài đã chọn",
   "settings.aiTwin.forgetSelectedBody": "Các bài học này và quyền trả lời trong nhóm tương ứng sẽ bị xóa. Cuộc trò chuyện gốc, câu trả lời trước đây, bản sao đã gửi đến nhà cung cấp và bản sao lưu hiện có có thể vẫn còn.",
   "settings.aiTwin.lessons": "Bài học riêng tư",
+  "settings.aiTwin.personalScanning": "Đang kiểm tra những hội thoại cá nhân đủ điều kiện…",
+  "settings.aiTwin.personalTooLarge": "Đã tạm dừng học tự động vì không gian làm việc vượt giới hạn xác minh hiện tại. Bạn có thể tắt học tự động và chọn từng hội thoại.",
   "settings.aiTwin.allPersonalDisclosure": "Cho phép học từ tất cả hội thoại cá nhân đủ điều kiện hiện tại và tương lai. Tin nhắn của người khác và hội thoại không đủ điều kiện vẫn bị loại. Đề xuất vẫn cần bạn duyệt; quyền này không cho phép chia sẻ hoặc gửi cho nhà cung cấp.",
   "settings.aiTwin.enableAllPersonal": "Cho phép tất cả hội thoại cá nhân",
   "settings.aiTwin.allPersonalUnavailable": "Học tự động từ tất cả hội thoại cá nhân hiện chưa khả dụng. Bạn có thể chọn từng hội thoại.",

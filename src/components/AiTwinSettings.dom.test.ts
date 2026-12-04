@@ -594,3 +594,15 @@ it.each([false, true])("honors the host capability when reviewing a broad grant 
   await act(async () => button(profile, "Review as a lesson").click());
   expect([...profile.querySelectorAll("input")].some(input => input.value === "Hạn thanh toán?")).toBe(available);
 });
+
+it("refreshes a scanning personal scope until the finished result arrives", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, canEnableAllPersonal: true, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
+  const profile = await mount();
+  apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], personalDiscovery: "scanning" });
+  await act(async () => button(profile, "Sources and access").click());
+  expect(profile.textContent).toContain("Checking which personal conversations are eligible");
+  apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], personalDiscovery: "too_large" });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+  expect(profile.textContent).toContain("exceeds the current verification limit");
+});

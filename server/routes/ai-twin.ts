@@ -149,7 +149,7 @@ export function createAiTwinRoutes(deps: {
           }
           const learning = deps.learning(auth, current.sourceIds, { thread, message, question: next.data.question }, current.allPersonal);
           if (!learning.examples.some((example) => example.thread === thread && example.message === message)) {
-            if (learning.incompleteSources?.length) return json(res, 409, { error: "twin_source_incomplete" });
+            if (learning.personalDiscovery || learning.incompleteSources?.length) return json(res, 409, { error: "twin_source_incomplete" });
             source = deps.source(auth, thread, message);
             if (!source || source.digest !== next.data.example.digest) return json(res, 409, { error: "twin_source_unavailable" });
             return json(res, 409, { error: "twin_source_review_needed" });

@@ -83,6 +83,7 @@ export interface AiTwinLearningView {
   examples: AiTwinLearningExample[];
   conflictingQuestions?: string[];
   incompleteSources?: string[];
+  personalDiscovery?: "scanning" | "too_large";
 }
 
 export interface AiTwinLearnedStyle {

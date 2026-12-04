@@ -34,6 +34,20 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: owner.path))
     }
 
+    func testOversizedMessagesNeverNeedAReservationAndDoNotDisplaceUnknownSends() throws {
+        var ids = MobileSendIDs<Int>()
+        let revision = UUID()
+        let limit = String(repeating: "🙂", count: 2048)
+        for key in 0..<20 {
+            XCTAssertEqual(ids.admission(text: limit + "a", message: key, scope: nil, revision: revision), .oversized)
+        }
+        XCTAssertFalse(ids.needsModeConfirmation)
+        XCTAssertEqual(ids.admission(text: limit, message: 20, scope: nil, revision: revision), .ready)
+        let original = try XCTUnwrap(ids.reserve(20, scope: nil, revision: revision))
+        XCTAssertEqual(ids.admission(text: limit + "ế", message: 20, scope: nil, revision: revision), .oversized)
+        XCTAssertEqual(ids.reserve(20, scope: nil, revision: revision), original)
+    }
+
     func testMobileOffDoesNotLoseUnknownSendOrModeWarningAtCapacity() throws {
         var ids = MobileSendIDs<Int>()
         let revision = UUID()

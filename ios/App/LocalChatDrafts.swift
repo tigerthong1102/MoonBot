@@ -197,6 +197,13 @@ struct MobileSendIDs<Message: Hashable> {
         !pending.isEmpty
     }
 
+    enum Admission { case oversized, full, ready }
+
+    func admission(text: String, message: Message, scope: CompanionClient.DraftScope?, revision: UUID) -> Admission {
+        guard text.utf8.count <= 8192 else { return .oversized }
+        return canReserve(message, scope: scope, revision: revision) ? .ready : .full
+    }
+
     func canReserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID) -> Bool {
         pending.count < 20 || pending[Key(revision: revision, scope: scope, message: message)] != nil
     }

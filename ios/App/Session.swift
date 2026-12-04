@@ -151,6 +151,7 @@ final class Session: ObservableObject {
         return cache
     }()
     private var attachmentCacheGeneration = 0
+    private static var oversizedMessage: String { AppLanguage.message(LocalizedStringResource("Shorten this message to 8,192 UTF-8 bytes or less. Accented letters and emoji can use several bytes. The message was not sent.", table: "StartupBotMobile")) }
     private var mobileSendIDs = MobileSendIDs<AttachmentDraftKey>()
     var needsDraftModeConfirmation: Bool {
         mobileSendIDs.needsModeConfirmation
@@ -999,6 +1000,10 @@ final class Session: ObservableObject {
                 return false
             }
 
+            if mobileSend, trimmed.utf8.count > 8192 {
+                actionError = Self.oversizedMessage
+                return false
+            }
             if attachments.contains(where: { $0.kind == .image }) {
                 let capable: Set<String>
                 do {
@@ -1027,25 +1032,14 @@ final class Session: ObservableObject {
                 text: text,
                 attachmentIDs: attachments.map(\.id)
             )
-            if prepareScopedSend != nil {
-                guard revision == clientRevision, (localDrafts?.enabled == true) == (draftScope != nil) else { return false }
-            }
-            let sendID: String
-            if mobileSend {
-                guard revision == clientRevision else { return false }
-                guard mobileSendIDs.canReserve(draftKey, scope: draftScope, revision: revision) else {
-                    actionError = AppLanguage.message(LocalizedStringResource("20 messages are unconfirmed. Check chat history before retrying an unchanged message. Starting a new session loses retry IDs and may cause duplicate charges.", table: "StartupBotMobile"))
-                    return false
-                }
-                guard draftScope == nil || prepareScopedSend?() != false, revision == clientRevision,
-                      let reserved = mobileSendIDs.reserve(draftKey, scope: draftScope, revision: revision) else { return false }
-                sendID = reserved
-            } else {
+            var pairedID: String?
+            if !mobileSend {
                 if attachmentSendIDs.count >= 20, attachmentSendIDs[draftKey] == nil {
                     attachmentSendIDs.removeAll(keepingCapacity: true)
                 }
-                sendID = attachmentSendIDs[draftKey] ?? UUID().uuidString
+                let sendID = attachmentSendIDs[draftKey] ?? UUID().uuidString
                 attachmentSendIDs[draftKey] = sendID
+                pairedID = sendID
             }
             var uploaded: [SharedAttachmentReference] = []
             uploaded.reserveCapacity(attachments.count)
@@ -1087,6 +1081,28 @@ final class Session: ObservableObject {
                 urls: [],
                 attachments: uploaded
             )
+            if prepareScopedSend != nil {
+                guard revision == clientRevision, (localDrafts?.enabled == true) == (draftScope != nil) else { return false }
+            }
+            let sendID: String
+            if mobileSend {
+                guard revision == clientRevision else { return false }
+                switch mobileSendIDs.admission(text: message, message: draftKey, scope: draftScope, revision: revision) {
+                case .oversized:
+                    actionError = Self.oversizedMessage
+                    return false
+                case .full:
+                    actionError = AppLanguage.message(LocalizedStringResource("20 messages are unconfirmed. Check chat history before retrying an unchanged message. Starting a new session loses retry IDs and may cause duplicate charges.", table: "StartupBotMobile"))
+                    return false
+                case .ready: break
+                }
+                guard draftScope == nil || prepareScopedSend?() != false, revision == clientRevision,
+                      let reserved = mobileSendIDs.reserve(draftKey, scope: draftScope, revision: revision) else { return false }
+                sendID = reserved
+            } else {
+                guard let pairedID else { return false }
+                sendID = pairedID
+            }
             let queueRevision = chat.isBot ? state.botQueueRevision : nil
             if mobileSend, revision != clientRevision { return false }
             let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope, requireAcknowledgement: mobileSend)

@@ -367,6 +367,8 @@ public struct CompanionState: Sendable {
     }
 
     private mutating func apply(runtime event: RuntimeEvent) {
+        if let turn = event.mobileTurnId,
+           bot(forThread: event.threadId)?.tasks?.first(where: { $0.threadId == event.threadId })?.mobileTurnId != turn { return }
         switch event.type {
         case "content.delta":
             guard let delta = event.delta, !delta.isEmpty else { return }
@@ -461,8 +463,9 @@ public struct CompanionState: Sendable {
 }
 
 extension CompanionState {
-    public mutating func resetCursor(_ cursor: String) {
+    public mutating func resetCursor(_ cursor: String, replayMobileText: Bool = false) {
         self.cursor = cursor
+        if replayMobileText { streaming.removeAll() }
     }
 
     public mutating func advance(to seq: Int?) {

@@ -32,6 +32,7 @@ vi.mock("@/lib/copy-text", async (importOriginal) => ({
   copyText: async (text: string) => { copied.texts.push(text); return "copied"; },
 }));
 
+const { useAutomationActions } = await import("./actions");
 const { NewAutomation, defaultBot } = await import("./NewAutomation");
 const { AutomationPanel } = await import("./AutomationPanel");
 const { TriggersPage } = await import("../TriggersPage");
@@ -187,6 +188,57 @@ describe("Copy address", () => {
     return mount(createElement(AutomationPanel, { automation: automation!, sentence: "s", onClose: vi.fn(), onEdit: vi.fn(), onDeleted: vi.fn() }));
   };
   beforeEach(() => { copied.texts = []; credentials.items.clear(); });
+
+  describe("copy feedback lifetime", () => {
+    let actions: ReturnType<typeof useAutomationActions>;
+    function Feedback() {
+      actions = useAutomationActions();
+      return null;
+    }
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      mount(createElement(Feedback));
+    });
+    afterEach(() => {
+      root?.unmount();
+      root = null;
+      vi.useRealTimers();
+    });
+
+    it("clears the feedback timer on unmount", async () => {
+      fixture.api.mockResolvedValue({ credential: kept });
+      await actions.copyAddress(webhook.id);
+      expect(vi.getTimerCount()).toBe(1);
+      root!.unmount();
+      root = null;
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("does not start a timer when a pending copy finishes after unmount", async () => {
+      const address = Promise.withResolvers<unknown>();
+      fixture.api.mockReturnValue(address.promise);
+      const copying = actions.copyAddress(webhook.id);
+      root!.unmount();
+      root = null;
+      address.resolve({ credential: kept });
+      await copying;
+      expect(copied.texts).toEqual([kept.url]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("gives a repeated copy of the same address a full feedback interval", async () => {
+      fixture.api.mockResolvedValue({ credential: kept });
+      await actions.copyAddress(webhook.id);
+      await vi.waitFor(() => expect(actions.copied).toBe(webhook.id));
+      vi.advanceTimersByTime(900);
+      await actions.copyAddress(webhook.id);
+      expect(vi.getTimerCount()).toBe(1);
+      flushSync(() => vi.advanceTimersByTime(1_799));
+      expect(actions.copied).toBe(webhook.id);
+      flushSync(() => vi.advanceTimersByTime(1));
+      expect(actions.copied).toBeNull();
+    });
+  });
 
   it("copies the address the server keeps, which the bot that owns it may already have given an app, and never replaces it", async () => {
     fixture.api.mockImplementation(async (path: unknown) => path === "/api/webhooks/hook-1/address" ? { credential: kept } : { webhook, credential: fresh });

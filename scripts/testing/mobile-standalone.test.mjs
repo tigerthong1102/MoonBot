@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
+import { once } from "node:events";
+import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { invite } from "../../apps/ai-pilot/accounts.mjs";
 import { digest, Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
@@ -112,6 +114,440 @@ it("directs desktop work to pairing without enqueueing, charging or claiming com
     expect((await res.json()).error.code).toBe("desktop_required");
   }
   expect(f.generations).toHaveLength(0);
+});
+
+it("commits the refund and turn cleanup before the failing HTTP handler can touch a replacement", async () => {
+  const body = message();
+  const balance = f.ledger.summary("alice").purchased;
+  const snapshot = f.dir + "/after-unsent.sqlite";
+  const managementKey = f.settings.managementKey;
+  f.settings.managementKey = "";
+  const originalTx = f.ledger.tx.bind(f.ledger);
+  let captured = false;
+  f.ledger.tx = work => {
+    const result = originalTx(work);
+    if (!captured && f.ledger.db.prepare("SELECT 1 FROM requests WHERE id=? AND state='retryable'").get(body.id)) {
+      captured = true;
+      f.ledger.db.prepare("VACUUM INTO ?").run(snapshot);
+      originalTx(() => {
+        f.ledger.db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run("alice",thread,"replacement",Date.now());
+        f.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,'running',?)")
+          .run("alice",thread,body.id,body.prompt,Date.now());
+      });
+    }
+    return result;
+  };
+  try { expect((await f.call("/send",cookie,body)).status).toBe(503); }
+  finally { f.ledger.tx = originalTx; f.settings.managementKey = managementKey; }
+  expect(captured).toBe(true);
+  expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(body.id).state).toBe("running");
+  const recovered = new Ledger(snapshot);
+  const server = pilotServer(recovered,f.settings,f.http);
+  server.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  try {
+    expect(recovered.summary("alice").purchased).toBe(balance);
+    expect(recovered.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toEqual({state:"retryable",cost:0});
+    expect(recovered.db.prepare("SELECT id FROM mobile_turns WHERE id=?").get(body.id)).toBeUndefined();
+    expect(f.generations).toHaveLength(0);
+    const response = await fetch("http://127.0.0.1:" + server.address().port + "/mobile/send",{
+      method:"POST",headers:{cookie,origin:f.settings.mobileOrigin,"content-type":"application/json"},body:JSON.stringify(body),
+    });
+    expect(await response.text()).toContain('"state":"complete"');
+    expect(recovered.summary("alice").purchased).toBe(balance - 100);
+    expect(f.generations).toHaveLength(1);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    recovered.db.close();
+  }
+});
+
+it("recovers expired pre-dispatch holds once and fences the suspended worker before inference", async () => {
+  const body = message();
+  const original = f.ledger.summary("alice").purchased;
+  const paused = Promise.withResolvers(), resume = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { paused.resolve(); await resume.promise; };
+  const first = f.call("/send",cookie,body);
+  await paused.promise;
+  const snapshot = f.dir + "/crash.sqlite";
+  f.ledger.db.prepare("VACUUM INTO ?").run(snapshot);
+  const crashed = new Ledger(snapshot), second = new Ledger(f.file);
+  try {
+    for (const other of [crashed, second]) {
+      expect(other.summary("alice").purchased).toBeLessThan(original);
+      expect(other.recoverPreparing("alice",body.id)).toBe(false);
+      other.db.prepare("UPDATE inference_attempts SET expires=0 WHERE id=?").run(body.id);
+      expect(other.recoverPreparing("alice",body.id)).toBe(true);
+      expect(other.recoverPreparing("alice",body.id)).toBe(false);
+      expect(other.summary("alice").purchased).toBe(original);
+      expect(other.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toMatchObject({state:"retryable",cost:0});
+      expect(other.db.prepare("SELECT id FROM mobile_turns WHERE id=?").get(body.id)).toBeUndefined();
+      expect(other.db.prepare("SELECT id FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread)).toBeUndefined();
+      expect(other.db.prepare("SELECT id FROM active_requests WHERE id=?").get(body.id)).toBeUndefined();
+    }
+    expect(f.generations).toHaveLength(0);
+    expect((await f.call("/send",cookie,body)).status).toBe(503);
+    expect(f.behavior.keyCalls).toBe(1);
+    resume.resolve();
+    expect((await first).status).toBe(409);
+    expect(f.generations).toHaveLength(0);
+    expect(await (await f.call("/send",cookie,body)).text()).toContain('"state":"complete"');
+    expect(f.generations).toHaveLength(1);
+    expect(f.ledger.summary("alice").purchased).toBe(original - 100);
+  } finally {
+    resume.resolve();
+    crashed.db.close();
+    second.db.close();
+    await first;
+  }
+});
+
+it("preserves a renamed thread when recovering its expired first turn", async () => {
+  const body = message();
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { entered.resolve(); await release.promise; };
+  const first = f.call("/send",cookie,body);
+  try {
+    await entered.promise;
+    expect((await f.call("/rename",cookie,{account:"alice",thread:body.thread,title:"Keep this title"})).status).toBe(200);
+    f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
+    expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
+    expect(f.ledger.db.prepare("SELECT title FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread))
+      .toEqual({title:"Keep this title"});
+    expect(f.ledger.db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get("alice",body.id)).toBeUndefined();
+  } finally {
+    release.resolve();
+    await first;
+  }
+});
+
+it("keeps a renamed thread when its original worker releases an expired hold", async () => {
+  const body = message();
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { entered.resolve(); await release.promise; };
+  const first = f.call("/send",cookie,body);
+  try {
+    await entered.promise;
+    expect((await f.call("/rename",cookie,{account:"alice",thread:body.thread,title:"Keep this title"})).status).toBe(200);
+    f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
+    release.resolve();
+    expect((await first).status).toBe(409);
+    expect(f.ledger.db.prepare("SELECT title FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread))
+      .toEqual({title:"Keep this title"});
+  } finally {
+    release.resolve();
+    await first;
+  }
+});
+
+it("keeps a native task preference when recovering an expired first turn", async () => {
+  const body = message();
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { entered.resolve(); await release.promise; };
+  const first = f.call("/send",cookie,body);
+  try {
+    await entered.promise;
+    await f.call("/code",null,{email:"alice@example.test"});
+    const login = await f.call("/login",null,{email:"alice@example.test",otp:"12345678",client:"companion",desktopDrafts:"deny"});
+    const {token} = await login.json();
+    const headers = {authorization:"Bearer " + token,"content-type":"application/json"};
+    const {bots:[bot]} = await (await fetch(f.url + "/api/bots",{headers})).json();
+    const pinned = await fetch(f.url + "/api/bots/" + bot.id + "/tasks/" + body.thread,{
+      method:"PATCH",headers,body:JSON.stringify({pinned:true}),
+    });
+    expect(pinned.status).toBe(200);
+    f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
+    expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
+    expect(f.ledger.db.prepare("SELECT id FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread)).toEqual({id:body.thread});
+    expect(JSON.parse(f.ledger.db.prepare("SELECT value FROM mobile_native_task_preferences WHERE owner=? AND thread=?").get("alice",body.thread).value).pinned).toBe(true);
+  } finally {
+    release.resolve();
+    await first;
+  }
+});
+
+it("recovers a legacy mobile attempt before the new marker table is installed", async () => {
+  const body = message();
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { entered.resolve(); await release.promise; };
+  const first = f.call("/send",cookie,body);
+  try {
+    await entered.promise;
+    f.ledger.db.exec(`DROP TRIGGER preserve_edited_mobile_thread;
+      DROP TRIGGER preserve_changed_new_mobile_thread; DROP TRIGGER preserve_pinned_new_mobile_thread;
+      DROP TRIGGER preserve_new_mobile_thread_with_choice; DROP TRIGGER preserve_new_mobile_thread_with_updated_choice;
+      DROP TRIGGER preserve_selected_new_mobile_thread; DROP TRIGGER preserve_reselected_new_mobile_thread;
+      DROP TABLE mobile_new_thread_marks;`);
+    f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
+    const reopened = new Ledger(f.file);
+    try {
+      expect(reopened.recoverPreparing("alice",body.id)).toBe(true);
+      expect(reopened.db.prepare("SELECT id FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread)).toEqual({id:body.thread});
+      expect(reopened.db.prepare("SELECT state FROM requests WHERE owner=? AND id=?").get("alice",body.id).state).toBe("retryable");
+    } finally { reopened.db.close(); }
+  } finally {
+    release.resolve();
+    await first;
+  }
+});
+
+it("keeps an in-progress desktop handoff choice when recovering a first turn", async () => {
+  f.settings.mobileDesktopHandoff = true;
+  const body = message();
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { entered.resolve(); await release.promise; };
+  const first = f.call("/send",cookie,body);
+  try {
+    await entered.promise;
+    await f.call("/code",null,{email:"alice@example.test"});
+    const login = await f.call("/login",null,{email:"alice@example.test",otp:"12345678",client:"companion",desktopDrafts:"allow"});
+    const {token} = await login.json();
+    const headers = {authorization:"Bearer " + token,"content-type":"application/json"};
+    const {bots:[bot]} = await (await fetch(f.url + "/api/bots",{headers})).json();
+    f.behavior.desktopDraft = async () => ({state:"choose",devices:[
+      {id:randomUUID(),name:"Work",code:"A1B2"}, {id:randomUUID(),name:"Home",code:"C3D4"},
+    ]});
+    const response = await fetch(f.url + "/api/bots/" + bot.id + "/messages",{
+      method:"POST",headers,body:JSON.stringify({threadId:body.thread,sendId:randomUUID(),text:"Mở MISA trên máy tính"}),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({error:"Choose a computer for this request."});
+    expect(f.ledger.db.prepare("SELECT 1 FROM mobile_native_choices WHERE owner=? AND thread=?").get("alice",body.thread)).toBeTruthy();
+    f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
+    expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
+    expect(f.ledger.db.prepare("SELECT 1 FROM mobile_native_choices WHERE owner=? AND thread=?").get("alice",body.thread)).toBeTruthy();
+  } finally {
+    release.resolve();
+    await first;
+  }
+});
+
+for (const retryable of [false, true]) {
+it(`keeps a direct handoff when the first turn ${retryable ? "is rejected" : "is recovered"}`, async () => {
+  f.settings.mobileDesktopHandoff = true;
+  const body = message();
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { entered.resolve(); await release.promise; };
+  const first = f.call("/send",cookie,body);
+  const offered = Promise.withResolvers(), accept = Promise.withResolvers();
+  let handoff;
+  try {
+    await entered.promise;
+    await f.call("/code",null,{email:"alice@example.test"});
+    const login = await f.call("/login",null,{email:"alice@example.test",otp:"12345678",client:"companion",desktopDrafts:"allow"});
+    const {token} = await login.json();
+    const headers = {authorization:"Bearer " + token,"content-type":"application/json"};
+    const {bots:[bot]} = await (await fetch(f.url + "/api/bots",{headers})).json();
+    f.behavior.desktopDraft = async () => { offered.resolve(); await accept.promise; return {state:"received"}; };
+    const sendId = randomUUID();
+    handoff = fetch(f.url + "/api/bots/" + bot.id + "/messages",{
+      method:"POST",headers,body:JSON.stringify({threadId:body.thread,sendId,text:"Mở MISA trên máy tính"}),
+    });
+    await offered.promise;
+    if (retryable) {
+      f.behavior.chatRejection = 429;
+      release.resolve();
+      expect((await first).status).toBe(503);
+      expect(f.ledger.db.prepare("SELECT state FROM requests WHERE owner=? AND id=?").get("alice",body.id).state).toBe("retryable");
+    } else {
+      f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
+      expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
+    }
+    accept.resolve();
+    expect((await handoff).status).toBe(200);
+    expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?").get("alice",sendId).state).toBe("desktop");
+  } finally {
+    accept.resolve();
+    release.resolve();
+    await Promise.all([first,handoff]);
+  }
+});
+}
+
+it("keeps a user-selected native task when recovering its first turn", async () => {
+  const body = message();
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { entered.resolve(); await release.promise; };
+  const first = f.call("/send",cookie,body);
+  try {
+    await entered.promise;
+    await f.call("/code",null,{email:"alice@example.test"});
+    const login = await f.call("/login",null,{email:"alice@example.test",otp:"12345678",client:"companion",desktopDrafts:"deny"});
+    const {token} = await login.json();
+    const headers = {authorization:"Bearer " + token,"content-type":"application/json"};
+    const {bots:[bot]} = await (await fetch(f.url + "/api/bots",{headers})).json();
+    const selected = await fetch(f.url + "/api/bots/" + bot.id + "/tasks/" + body.thread,{
+      method:"POST",headers,body:"{}",
+    });
+    expect(selected.status).toBe(200);
+    f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
+    expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
+    expect(f.ledger.db.prepare("SELECT thread FROM mobile_native_selection WHERE owner=? AND bot=?").get("alice",bot.id)).toEqual({thread:body.thread});
+  } finally {
+    release.resolve();
+    await first;
+  }
+});
+
+for (const {recoverBeforeReply, editDuring} of [
+  {recoverBeforeReply:false,editDuring:false}, {recoverBeforeReply:true,editDuring:false},
+  {recoverBeforeReply:true,editDuring:true},
+]) {
+  it(`handles an offline handoff (recovery first: ${recoverBeforeReply}, edited: ${editDuring})`, async () => {
+    f.settings.mobileDesktopHandoff = true;
+    const body = message();
+    const entered = Promise.withResolvers(), release = Promise.withResolvers();
+    f.behavior.beforeKey = async () => { entered.resolve(); await release.promise; };
+    const first = f.call("/send",cookie,body);
+    const offered = Promise.withResolvers(), answer = Promise.withResolvers();
+    let handoff;
+    try {
+      await entered.promise;
+      await f.call("/code",null,{email:"alice@example.test"});
+      const login = await f.call("/login",null,{email:"alice@example.test",otp:"12345678",client:"companion",desktopDrafts:"allow"});
+      const {token} = await login.json();
+      const headers = {authorization:"Bearer " + token,"content-type":"application/json"};
+      const {bots:[bot]} = await (await fetch(f.url + "/api/bots",{headers})).json();
+      f.behavior.desktopDraft = async () => { offered.resolve(); await answer.promise; return {state:"offline"}; };
+      handoff = fetch(f.url + "/api/bots/" + bot.id + "/messages",{
+        method:"POST",headers,body:JSON.stringify({threadId:body.thread,sendId:randomUUID(),text:"Mở MISA trên máy tính"}),
+      });
+      await offered.promise;
+      if (editDuring) expect((await f.call("/rename",cookie,{account:"alice",thread:body.thread,title:"Keep me"})).status).toBe(200);
+      f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
+      if (recoverBeforeReply) expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
+      answer.resolve();
+      expect((await handoff).status).toBe(409);
+      if (!recoverBeforeReply) expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
+      const remaining = f.ledger.db.prepare("SELECT title FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread);
+      if (editDuring) expect(remaining).toEqual({title:"Keep me"});
+      else expect(remaining).toBeUndefined();
+    } finally {
+      answer.resolve(); release.resolve();
+      await Promise.all([first,handoff]);
+    }
+  });
+}
+
+it("preserves an explicitly switched wallet after an offline handoff", async () => {
+  f.settings.mobileDesktopHandoff = true;
+  const body = message();
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { entered.resolve(); await release.promise; };
+  const first = f.call("/send",cookie,body);
+  const offered = Promise.withResolvers(), answer = Promise.withResolvers();
+  let handoff;
+  try {
+    await entered.promise;
+    await f.call("/code",null,{email:"alice@example.test"});
+    const login = await f.call("/login",null,{email:"alice@example.test",otp:"12345678",client:"companion",desktopDrafts:"allow"});
+    const {token} = await login.json();
+    const headers = {authorization:"Bearer " + token,"content-type":"application/json"};
+    const {bots:[bot]} = await (await fetch(f.url + "/api/bots",{headers})).json();
+    f.behavior.desktopDraft = async () => { offered.resolve(); await answer.promise; return {state:"offline"}; };
+    handoff = fetch(f.url + "/api/bots/" + bot.id + "/messages",{
+      method:"POST",headers,body:JSON.stringify({threadId:body.thread,sendId:randomUUID(),text:"Mở MISA trên máy tính"}),
+    });
+    await offered.promise;
+    f.behavior.chatRejection = 429;
+    release.resolve();
+    expect((await first).status).toBe(503);
+    expect((await f.call("/provider/use-wallet",cookie,{account:"alice",thread:body.thread})).status).toBe(200);
+    answer.resolve();
+    expect((await handoff).status).toBe(409);
+    expect(f.ledger.db.prepare("SELECT 1 FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread)).toBeTruthy();
+  } finally {
+    answer.resolve(); release.resolve();
+    await Promise.all([first,handoff]);
+  }
+});
+
+it("keeps the thread when an uncertain expired handoff overlaps a later offline handoff", async () => {
+  f.settings.mobileDesktopHandoff = true;
+  const body = message();
+  const keyEntered = Promise.withResolvers(), releaseKey = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { keyEntered.resolve(); await releaseKey.promise; };
+  const first = f.call("/send",cookie,body);
+  const started = [Promise.withResolvers(),Promise.withResolvers()];
+  const release = [Promise.withResolvers(),Promise.withResolvers()];
+  const handoffs = [];
+  let reopened;
+  try {
+    await keyEntered.promise;
+    await f.call("/code",null,{email:"alice@example.test"});
+    const login = await f.call("/login",null,{email:"alice@example.test",otp:"12345678",client:"companion",desktopDrafts:"allow"});
+    const {token} = await login.json();
+    const headers = {authorization:"Bearer " + token,"content-type":"application/json"};
+    const {bots:[bot]} = await (await fetch(f.url + "/api/bots",{headers})).json();
+    let index = 0;
+    f.behavior.desktopDraft = async () => { const i=index++; started[i].resolve(); await release[i].promise; return {state:"offline"}; };
+    for (let i=0; i<2; i++) {
+      handoffs.push(fetch(f.url + "/api/bots/" + bot.id + "/messages",{
+        method:"POST",headers,body:JSON.stringify({threadId:body.thread,sendId:randomUUID(),text:"Mở MISA trên máy tính"}),
+      }));
+      await started[i].promise;
+    }
+    const oldest = f.ledger.db.prepare("SELECT token FROM mobile_handoff_guards WHERE owner=? AND thread=? ORDER BY rowid LIMIT 1").get("alice",body.thread);
+    const now = Date.now();
+    f.ledger.db.prepare("UPDATE mobile_handoff_guards SET expires=? WHERE token=?").run(now + 1,oldest.token);
+    reopened = new Ledger(f.file);
+    let ticks = 0;
+    const clock = vi.spyOn(Date,"now").mockImplementation(() => now + ticks++);
+    try { pilotServer(reopened,f.settings,f.http); } finally { clock.mockRestore(); }
+    expect(reopened.db.prepare("SELECT count(*) n FROM mobile_handoff_guards WHERE owner=? AND thread=?").get("alice",body.thread).n).toBe(2);
+    expect(reopened.db.prepare("SELECT 1 FROM mobile_new_thread_marks WHERE owner=? AND thread=?").get("alice",body.thread)).toBeTruthy();
+    reopened.db.prepare("UPDATE mobile_handoff_guards SET expires=0 WHERE token=?").run(oldest.token);
+    pilotServer(reopened,f.settings,f.http);
+    expect(reopened.db.prepare("SELECT valid FROM mobile_handoff_guards WHERE owner=? AND thread=?").get("alice",body.thread).valid).toBe(0);
+    reopened.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
+    expect(reopened.recoverPreparing("alice",body.id)).toBe(true);
+    release[1].resolve();
+    expect((await handoffs[1]).status).toBe(409);
+    expect(reopened.db.prepare("SELECT 1 FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread)).toBeTruthy();
+  } finally {
+    release.forEach(gate => gate.resolve()); releaseKey.resolve();
+    await Promise.all([first,...handoffs]);
+    reopened?.db.close();
+  }
+});
+
+it("cleans an empty thread when a guarded retry and its handoff both fail", async () => {
+  f.settings.mobileDesktopHandoff = true;
+  const body = message();
+  const entered = [Promise.withResolvers(),Promise.withResolvers()];
+  const keys = [Promise.withResolvers(),Promise.withResolvers()];
+  let keyIndex = 0;
+  f.behavior.beforeKey = async () => { const i=keyIndex++; entered[i].resolve(); await keys[i].promise; };
+  const first = f.call("/send",cookie,body);
+  const offered = Promise.withResolvers(), answer = Promise.withResolvers();
+  let handoff, retry;
+  try {
+    await entered[0].promise;
+    await f.call("/code",null,{email:"alice@example.test"});
+    const login = await f.call("/login",null,{email:"alice@example.test",otp:"12345678",client:"companion",desktopDrafts:"allow"});
+    const {token} = await login.json();
+    const headers = {authorization:"Bearer " + token,"content-type":"application/json"};
+    const {bots:[bot]} = await (await fetch(f.url + "/api/bots",{headers})).json();
+    f.behavior.desktopDraft = async () => { offered.resolve(); await answer.promise; return {state:"offline"}; };
+    handoff = fetch(f.url + "/api/bots/" + bot.id + "/messages",{
+      method:"POST",headers,body:JSON.stringify({threadId:body.thread,sendId:randomUUID(),text:"Mở MISA trên máy tính"}),
+    });
+    await offered.promise;
+    f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
+    expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
+    f.ledger.db.prepare("UPDATE users SET keyState=NULL WHERE id='alice' AND keyState='provisioning'").run();
+    retry = f.call("/send",cookie,body);
+    await entered[1].promise;
+    f.behavior.chatRejection = 429;
+    keys[1].resolve();
+    expect((await retry).status).toBe(503);
+    answer.resolve();
+    expect((await handoff).status).toBe(409);
+    expect(f.ledger.db.prepare("SELECT 1 FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread)).toBeUndefined();
+  } finally {
+    keys.forEach(gate => gate.resolve()); answer.resolve();
+    await Promise.all([first,retry,handoff]);
+  }
 });
 
 it("holds ambiguous charges across reopen and frees the concurrency slot on truncated streams", async () => {

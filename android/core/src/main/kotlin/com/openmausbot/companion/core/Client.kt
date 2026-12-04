@@ -791,20 +791,30 @@ class CompanionClient(
 
     suspend fun requestMobileCode(email: String): MobileCodeResponse {
         val request = mobileRequest("/mobile/code", jsonBody("client" to "companion", "email" to email))
-        return send(request, mobileLoginClient())
+        return send(request, mobileLoginClient(), MobileAuthStep.REQUEST_CODE)
     }
 
     suspend fun mobileLogin(email: String, code: String, allowDrafts: Boolean): MobileLogin = send(
         mobileRequest("/mobile/login", jsonBody("client" to "companion", "email" to email, "otp" to code,
             "desktopDrafts" to if (allowDrafts) "allow" else "deny")),
-        mobileLoginClient(),
+        mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
     )
+
+    @Serializable
+    private data class LogoutResponse(val ok: Boolean)
+
+    internal suspend fun logoutMobileSession() {
+        require(token?.startsWith("sb_mobile_") == true)
+        val request = makeRequest("POST", "/api/auth/logout")
+        check(send<LogoutResponse>(request, mobileLoginClient()).ok)
+    }
 
     private fun mobileLoginClient() = actionClient.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
     fun events(since: String?, screens: Boolean = false): Flow<StreamFrame> {
         val query = buildList {
             add("screens" to if (screens) "on" else "off")
+            if (token?.startsWith("sb_mobile_") == true) add("mobileStream" to "1")
             since?.let { add("since" to it) }
         }
         val request = makeRequest("GET", "/api/events", query).newBuilder()
@@ -846,8 +856,10 @@ class CompanionClient(
     private suspend inline fun <reified T> send(
         request: Request,
         requestClient: OkHttpClient = actionClient,
+        mobileAuth: MobileAuthStep? = null,
     ): T {
         val raw = perform(request, requestClient)
+        if (mobileAuth != null && raw.code !in 200..299) throw mobileAuth.error(raw.code)
         check(raw)
         return try {
             CompanionJson.decodeFromString(raw.data.toString(Charsets.UTF_8))

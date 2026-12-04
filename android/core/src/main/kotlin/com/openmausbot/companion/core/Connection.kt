@@ -31,6 +31,7 @@ data class Connection(
     val serverEnvironmentId: String? = null,
     val serverScopes: List<String>? = null,
 ) {
+    val isMobileAccount: Boolean get() = serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     val pairedWithServer: Boolean get() = serverEnvironmentId != null
 
     val baseUrl: URI?
@@ -500,7 +501,7 @@ data class PairingInvite(val connection: Connection, val credential: String) {
 }
 
 sealed class APIError(message: String, cause: Throwable? = null) : IOException(message, cause) {
-    class Status(val code: Int, val serverMessage: String? = null) :
+    open class Status(val code: Int, val serverMessage: String? = null) :
         APIError(serverMessage ?: defaultMessage(code))
 
     class Transport(val detail: String, cause: Throwable? = null) : APIError(detail, cause)

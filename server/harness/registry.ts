@@ -74,7 +74,7 @@ export const SNAPSHOT_REUSE_MS = 3_000;
 export const ENGINE_LIST_REUSE_MS = 60_000;
 const SNAPSHOT_DEADLINE_REASON = "This engine did not report its status within a minute. Check that its CLI starts in a terminal.";
 
-function withinDeadline(read: () => Promise<ProviderSnapshot>): Promise<ProviderSnapshot> {
+function withinDeadline<T>(read: () => Promise<T>): Promise<T> {
   let deadline: NodeJS.Timeout | undefined;
   return Promise.race([
     read(),
@@ -117,6 +117,10 @@ export class ProviderRegistry {
   /** Engines the start-up read has not probed yet; null outside that read. */
   private unread: Set<InstanceId> | null = null;
   private snapshotGeneration = 0;
+  private readOrder = new WeakMap<ProviderInstance, symbol>();
+  private freshReads = new WeakMap<ProviderInstance, () => Promise<ProviderSnapshot>>();
+  private checking = new WeakSet<ProviderInstance>();
+  private latestProbe = new WeakMap<ProviderInstance, { generation: number; snapshot: ProviderSnapshot }>();
   private manifestWatched = false;
   private readonly signedInListeners = new Set<(instanceId: InstanceId) => void>();
   /** Per instance object: settings that reload an engine make a new one, so its status is read afresh. */
@@ -229,13 +233,21 @@ export class ProviderRegistry {
   private shareSnapshot(instance: ProviderInstance): void {
     const read = instance.snapshot.bind(instance);
     let held: SharedRead | undefined;
+    const fresh = () => {
+      const current: SharedRead = { generation: this.snapshotGeneration, read: withinDeadline(read) };
+      held = current;
+      this.latestProbe.delete(instance);
+      current.read.then((snapshot) => {
+        current.settledAt = Date.now();
+        if (held === current) this.latestProbe.set(instance, { generation: current.generation, snapshot });
+      }, () => { if (held === current) held = undefined; });
+      return current.read;
+    };
+    this.freshReads.set(instance, fresh);
     instance.snapshot = () => {
       if (held && held.generation === this.snapshotGeneration
         && (held.settledAt === undefined || Date.now() - held.settledAt < SNAPSHOT_REUSE_MS)) return held.read;
-      const current: SharedRead = { generation: this.snapshotGeneration, read: withinDeadline(read) };
-      held = current;
-      current.read.then(() => { current.settledAt = Date.now(); }, () => { if (held === current) held = undefined; });
-      return current.read;
+      return fresh();
     };
   }
 
@@ -306,6 +318,34 @@ export class ProviderRegistry {
 
   get(instanceId: InstanceId): ProviderInstance | null {
     return this.byId.get(instanceId)?.live ?? null;
+  }
+
+  async probeVariantTarget(instance: ProviderInstance): Promise<() => boolean> {
+    const fresh = this.freshReads.get(instance);
+    if (!fresh || this.checking.has(instance)) return () => false;
+    this.checking.add(instance);
+    const generation = this.snapshotGeneration;
+    try {
+      if (instance.modelsUnconfirmed && instance.refreshModels) await withinDeadline(() => instance.refreshModels!());
+      if (generation !== this.snapshotGeneration || this.get(instance.instanceId) !== instance) return () => false;
+      const order = Symbol();
+      this.readOrder.set(instance, order);
+      this.readsOf.delete(instance);
+      const snapshot = await fresh();
+      const observed = this.latestProbe.get(instance);
+      if (this.readOrder.get(instance) === order && observed?.snapshot === snapshot &&
+        observed.generation === this.snapshotGeneration && this.get(instance.instanceId) === instance) {
+        this.lastSnapshots.set(instance.instanceId, snapshot);
+        this.readsOf.set(instance, { snapshot, at: Date.now(), generation: observed.generation });
+      }
+      return () => !!observed && observed.snapshot === snapshot && observed.generation === this.snapshotGeneration &&
+        this.latestProbe.get(instance) === observed && this.get(instance.instanceId) === instance &&
+        snapshot.state === "available" && snapshot.authenticated !== false && !snapshot.notEngineCli;
+    } catch {
+      return () => false;
+    } finally {
+      this.checking.delete(instance);
+    }
   }
 
   lastSnapshot(instanceId: InstanceId): ProviderSnapshot | undefined {
@@ -466,14 +506,18 @@ export class ProviderRegistry {
   private async read(instance: ProviderInstance): Promise<ProviderSnapshot> {
     let snapshot: ProviderSnapshot;
     const generation = this.snapshotGeneration;
+    const order = Symbol();
+    this.readOrder.set(instance, order);
     try {
       snapshot = await instance.snapshot();
-      this.readsOf.set(instance, { snapshot, at: Date.now(), generation });
+      if (this.readOrder.get(instance) === order && generation === this.snapshotGeneration) {
+        this.readsOf.set(instance, { snapshot, at: Date.now(), generation });
+      }
     } catch (e) {
       snapshot = { state: "unavailable", reason: e instanceof Error ? e.message : String(e) };
     }
     // Only while this is still the live instance: a reload may have replaced it during the read.
-    if (this.byId.get(instance.instanceId)?.live === instance) {
+    if (this.readOrder.get(instance) === order && generation === this.snapshotGeneration && this.byId.get(instance.instanceId)?.live === instance) {
       const before = this.lastSnapshots.get(instance.instanceId) ?? this.seeds.get(instance.instanceId);
       this.lastSnapshots.set(instance.instanceId, snapshot);
       this.unread?.delete(instance.instanceId);
@@ -551,6 +595,7 @@ export class ProviderRegistry {
             images: inst.adapter.capabilities.images === true,
             effortLevels: inst.adapter.capabilities.effortLevels,
             modelVariants: inst.adapter.capabilities.modelVariants === true,
+            strictModelVariants: inst.adapter.capabilities.strictModelVariants === true && this.freshReads.has(inst),
             queueing: inst.adapter.capabilities.queueing === true,
             localComputerMcp: inst.adapter.capabilities.localComputerMcp === true,
             approvalReview: inst.reviewPermission !== undefined,

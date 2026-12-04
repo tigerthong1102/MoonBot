@@ -517,8 +517,11 @@ public struct CompanionClient: Sendable {
     }
 
     @discardableResult
-    private func send<T: Decodable>(_ request: URLRequest, as type: T.Type) async throws -> T {
+    private func send<T: Decodable>(_ request: URLRequest, as type: T.Type, mobileAuth: MobileAuthStep? = nil) async throws -> T {
         let (data, response) = try await perform(request)
+        if let mobileAuth, let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
+            throw mobileAuth.error(status: http.statusCode)
+        }
         try Self.check(response, data)
         do {
             return try JSONDecoder().decode(T.self, from: data)
@@ -663,12 +666,12 @@ public struct CompanionClient: Sendable {
     }
 
     public func requestMobileCode(email: String) async throws -> MobileCodeResponse {
-        try await send(mobileRequest("/mobile/code", body: ["client":"companion", "email":email]), as: MobileCodeResponse.self)
+        try await send(mobileRequest("/mobile/code", body: ["client":"companion", "email":email]), as: MobileCodeResponse.self, mobileAuth: .requestCode)
     }
 
     public func mobileLogin(email: String, code: String, allowDrafts: Bool) async throws -> MobileLogin {
         let request = try mobileRequest("/mobile/login", body: ["client":"companion", "email":email, "otp":code, "desktopDrafts":allowDrafts ? "allow" : "deny"])
-        return try await send(request, as: MobileLogin.self)
+        return try await send(request, as: MobileLogin.self, mobileAuth: .verifyCode)
     }
 
     public func logout() async throws {
@@ -1524,6 +1527,7 @@ public struct CompanionClient: Sendable {
         streamingSession: URLSession? = nil
     ) throws -> AsyncThrowingStream<StreamFrame, Error> {
         var query = [URLQueryItem(name: "screens", value: screens ? "on" : "off")]
+        if token?.hasPrefix("sb_mobile_") == true { query.append(URLQueryItem(name: "mobileStream", value: "1")) }
         if let cursor { query.append(URLQueryItem(name: "since", value: cursor)) }
         var streamRequest = try makeRequest("GET", "/api/events", query: query)
         streamRequest.setValue("text/event-stream", forHTTPHeaderField: "Accept")

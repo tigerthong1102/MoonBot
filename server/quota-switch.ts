@@ -4,6 +4,7 @@ import { type ServerText } from "../shared/server-text.ts";
 // A request the job runtime still holds is never sent again: the runtime reruns its root itself.
 import { approvalModeFor, modelSwitchNeedsAsk } from "../shared/approval-mode.ts";
 import type { QuotaSwitchCardData } from "../shared/wire.ts";
+import { strictTurnSelection } from "./thread-model.ts";
 import { recoveryCapabilityError } from "./automatic-recovery.ts";
 import type { EngineAccess, ModelCatalog, ModelSelection, ProviderAdapter, ProviderSnapshot } from "./contracts.ts";
 import type { Coordinator } from "./coordinator.ts";
@@ -165,7 +166,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     if (!engine || !before || !current) return false;
     const ready = engine.instanceId === current.instanceId ? selection : await takeover(engine, before, current);
     const bot = store.projectBotForTask(botId, threadId);
-    if (!ready || ready === "timed-out" || !bot || build.stale || !store.taskByThread(botId, threadId)) return false;
+    if (!ready || ready === "timed-out" || !bot || strictTurnSelection(store, botId, threadId) || build.stale || !store.taskByThread(botId, threadId)) return false;
     const checked = deps.gate(bot, selection);
     if (!checked.ok) return false;
     try {
@@ -212,7 +213,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       const from = thread.modelSelection;
       if (scope === "engine") limited.add(from.instanceId);
       // OMB_QUOTA_SWITCH=0: nothing carries on by itself; the person still hears once that the bot waits.
-      const backups = enabled() ? deps.takeover?.backups(bot.id, from, scope, approvalModeFor(thread)) ?? [] : [];
+      const backups = enabled() && !strictTurnSelection(store, bot.id, threadId) ? deps.takeover?.backups(bot.id, from, scope, approvalModeFor(thread)) ?? [] : [];
       const resetsAt = scope === "signed-out" ? undefined : flags?.limitResetsAt;
       // A sign-out is told once, first and without a backup's name: what the person must do is sign in again.
       const told = scope === "signed-out" ? deps.takeover?.tell(thread, from, { scope }) : undefined;

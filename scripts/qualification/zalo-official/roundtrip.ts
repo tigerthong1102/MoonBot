@@ -17,7 +17,7 @@ const WINDOW = 120_000;
 
 export async function runOfficialRoundtrip(options: {
   accountId: string; token: string; db: DatabaseSync; announce: (challenge: string) => void;
-  request?: typeof fetch; signal?: AbortSignal;
+  request?: typeof fetch; signal?: AbortSignal; beforeArm?: () => void;
 }) {
   const { accountId, token, db, announce, request = fetch } = options;
   if (process.env.STARTUPBOT_ZALO_OFFICIAL_PILOT !== "1" || !/^[A-Za-z0-9_.:-]{1,128}$/.test(accountId) ||
@@ -78,6 +78,7 @@ export async function runOfficialRoundtrip(options: {
       if (!result.urgent || result.intents.length !== 1 || result.intents[0] !== "reconciliation") return "classification-failed";
       if (!await checkWebhook()) return "webhook-blocked";
       signal.throwIfAborted();
+      options.beforeArm?.();
       const confirm = lease.arm(event.conversationId, event.senderId, event.messageId, Date.now());
       if (!confirm) return "blocked-by-prior-run";
       armed = true;

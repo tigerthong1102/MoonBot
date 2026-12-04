@@ -137,12 +137,30 @@ describe("where a Skill Burger's steps run", () => {
     const cwd = folder();
     const exec = createExecutors({ botId: "b", cwd, internal: async () => ({ ok: false, body: {} }) });
     const controller = new AbortController();
-    const running = exec.shell({ command: "touch started; (sleep 0.5; printf persisted > marker) & wait", env: {}, where: "bot", tool: "shell", signal: controller.signal, maxBytes: 1_000 });
-    const startedBy = Date.now() + 5_000;
-    while (!existsSync(join(cwd, "started")) && Date.now() < startedBy) await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(existsSync(join(cwd, "started"))).toBe(true);
-    controller.abort();
-    expect(await running).toMatchObject({ ok: false });
+    const command = `(
+      touch started
+      remaining=500
+      while [ ! -f release ] && [ "$remaining" -gt 0 ]; do
+        sleep 0.02
+        remaining=$((remaining - 1))
+      done
+      printf persisted > marker
+    ) & wait`;
+    const running = exec.shell({ command, env: {}, where: "bot", tool: "shell", signal: controller.signal, maxBytes: 1_000 });
+    try {
+      const startedBy = Date.now() + 5_000;
+      while (!existsSync(join(cwd, "started")) && Date.now() < startedBy) await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(existsSync(join(cwd, "started"))).toBe(true);
+      expect(existsSync(join(cwd, "marker"))).toBe(false);
+    } finally {
+      controller.abort();
+      try {
+        writeFileSync(join(cwd, "release"), "");
+      } finally {
+        await running;
+      }
+    }
+    expect(await running).toMatchObject({ ok: false, error: "the command was stopped" });
     await new Promise((resolve) => setTimeout(resolve, 700));
     expect(existsSync(join(cwd, "marker"))).toBe(false);
   });

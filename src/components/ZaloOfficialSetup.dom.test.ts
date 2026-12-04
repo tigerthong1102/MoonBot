@@ -30,7 +30,9 @@ it("shows the verified identity and inconclusive webhook separately and clears t
     host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     expect(field.value).toBe("");
     await vi.waitFor(() => expect(host.textContent).toContain("Zalo đã xác minh bot paired."));
-    expect(host.textContent).toContain("Chưa xác minh được webhook");
+    expect(host.textContent).toContain("chưa hỗ trợ kết nối Zalo Official Account (OA)");
+    expect(host.textContent).toContain("Chưa xác minh được trạng thái webhook");
+    expect(host.textContent).not.toContain("Chức năng nhận tin đang tắt");
     expect(host.textContent).not.toContain("synthetic");
     expect(requests.at(-1)).toMatchObject({ method: "POST", mode: "same-origin", cache: "no-store", redirect: "error" });
   } finally { flushSync(() => root.unmount()); host.remove(); }

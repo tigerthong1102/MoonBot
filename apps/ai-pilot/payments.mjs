@@ -173,19 +173,39 @@ export function payments(ledger, settings, http = fetch) {
         ledger.db
           .prepare("INSERT OR IGNORE INTO reversals VALUES (?,?,?)")
           .run(event.id, charge.payment_intent, charge.amount_refunded);
-    } else if (event.type === "charge.dispute.created" || event.type === "charge.dispute.closed") {
+    } else if (["charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed", "charge.dispute.funds_reinstated"].includes(event.type)) {
       const dispute = await stripe("disputes/" + pathId);
+      if (!obj?.id || dispute.id !== obj.id || !dispute.charge || !Number.isSafeInteger(dispute.amount) || dispute.amount <= 0)
+        throw new Fault(409, "unexpected_dispute");
       const charge = await stripe("charges/" + encodeURIComponent(dispute.charge));
-      if (!charge.payment_intent || !Number.isSafeInteger(dispute.amount) || dispute.amount <= 0)
+      const payment = charge.payment_intent;
+      if (charge.id !== dispute.charge || typeof payment !== "string" || !payment ||
+          (dispute.payment_intent != null && dispute.payment_intent !== payment))
         throw new Fault(409, "unexpected_dispute");
       const final = ["won", "lost", "warning_closed"].includes(dispute.status);
       const held = ["won", "warning_closed"].includes(dispute.status) ? 0 : dispute.amount;
-      ledger.db
-        .prepare(
-          `INSERT INTO disputes VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET
-        held=excluded.held, final=excluded.final WHERE final=0 AND payment=excluded.payment`,
-        )
-        .run(dispute.id, charge.payment_intent, held, Number(final));
+      const deferredError = ledger.tx(() => {
+        const previous = ledger.db.prepare("SELECT * FROM disputes WHERE id=?").get(dispute.id);
+        if (previous && previous.payment !== payment) throw new Fault(409, "unexpected_dispute");
+        // A final positive hold (loss or unverified win) can only be released by a verified win.
+        if (previous?.final && (!previous.held || dispute.status !== "won")) return;
+        if (dispute.status === "won") {
+          if ((previous && previous.held !== dispute.amount) || !Number.isSafeInteger(charge.amount) ||
+              charge.amount < dispute.amount || !charge.currency || dispute.currency !== charge.currency)
+            throw new Fault(409, "unexpected_dispute");
+          const grant = ledger.db.prepare(`SELECT g.owner,o.owner AS buyer,o.amount,o.currency
+            FROM grants g LEFT JOIN orders o ON o.id=g.orderId WHERE g.payment=?`).get(payment);
+          if (!grant || grant.owner !== grant.buyer || grant.amount !== charge.amount || grant.currency !== charge.currency) {
+            ledger.db.prepare("INSERT INTO disputes(id,payment,held,final) VALUES (?,?,?,1) ON CONFLICT(id) DO UPDATE SET final=1")
+              .run(dispute.id, payment, dispute.amount);
+            return grant ? new Fault(409, "unexpected_dispute") : new Fault(503, "awaiting_dispute_grant");
+          }
+        }
+        ledger.db.prepare(`INSERT INTO disputes(id,payment,held,final) VALUES (?,?,?,?)
+          ON CONFLICT(id) DO UPDATE SET held=excluded.held,final=excluded.final`)
+          .run(dispute.id, payment, held, Number(final));
+      });
+      if (deferredError) throw deferredError;
     }
   }
   async function cancel(owner) {

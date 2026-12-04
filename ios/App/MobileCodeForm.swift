@@ -1,0 +1,46 @@
+import CompanionCore
+import Foundation
+
+struct MobileCodeRecovery {
+    private var emails: [String: Bool] = [:]
+    private var order: [String] = []
+
+    private func key(_ address: String) -> String { address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+
+    func handoff(for address: String) -> Bool? { emails[key(address)] }
+
+    mutating func remember(_ address: String, handoff: Bool) {
+        let normalized = key(address)
+        order.removeAll { $0 == normalized }
+        order.append(normalized)
+        emails[normalized] = handoff
+        if order.count > 16 {
+            let removed = order.removeFirst()
+            emails.removeValue(forKey: removed)
+        }
+    }
+}
+
+struct MobileCodeForm {
+    static func validEmail(_ raw: String) -> Bool {
+        let address = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return address.count <= 254 && address.range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil
+    }
+
+    var code = ""
+    var allowDrafts = false
+    var saveHistory = false
+    private(set) var acceptsCode = false
+    private(set) var handoffAvailable = false
+
+    mutating func receivedCodeResponse(desktopHandoff: Bool) {
+        self = Self()
+        acceptsCode = true
+        handoffAvailable = desktopHandoff
+    }
+
+    mutating func failedCodeRequest(_ failure: MobileAuthFailure?) {
+        self = Self()
+        acceptsCode = failure != .rateLimited
+    }
+}

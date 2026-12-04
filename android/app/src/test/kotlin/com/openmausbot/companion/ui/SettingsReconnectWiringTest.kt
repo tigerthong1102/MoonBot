@@ -70,6 +70,27 @@ class SettingsReconnectWiringTest {
     }
 
     @Test
+    fun `switching accounts dismisses the old removal confirmation`() {
+        val mobile = requireNotNull(Connection.parse("https://mobile.example.invalid")).copy(
+            id = "mobile", serverEnvironmentId = "startupbot-mobile:https://mobile.example.invalid",
+        )
+        val scene = WiringScene(connection = mac, additionalConnections = mapOf(mobile to "sb_mobile_fixture"))
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) { SettingsScreen(onBack = {}) }
+            }
+        }
+        compose.waitUntil(5_000) { scene.session.connection.value?.id == mac.id }
+        compose.onNodeWithText("Remove this computer").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").assertExists()
+        compose.runOnIdle { scene.session.switchComputer(mobile.id) }
+        compose.waitUntil(5_000) { scene.session.connection.value?.id == mobile.id }
+        compose.onNodeWithText("Cancel").assertDoesNotExist()
+        compose.onNodeWithText("Sign out").performScrollTo().assertIsEnabled()
+        assertEquals(2, scene.session.connections.value.size)
+    }
+
+    @Test
     fun `the troubleshooting line says what the connection is doing`() {
         assertEquals(
             "This computer is connected and responding normally.",

@@ -12,5 +12,16 @@
     <string name="mobile_sign_in_again">Đăng nhập lại để tiếp tục trò chuyện</string>
     <string name="mobile_save_history">Lưu lịch sử chat vào tài khoản của tôi</string>
     <string name="mobile_allow_drafts">Gửi việc cần máy tính dưới dạng bản nháp đến máy đang nhận của tôi</string>
+    <string name="mobile_sign_out">Đăng xuất</string>
+    <string name="mobile_logout_confirmation">Gỡ tài khoản khỏi điện thoại này và yêu cầu máy chủ kết thúc phiên đăng nhập này?</string>
+    <string name="mobile_logout_unconfirmed">Đã gỡ tài khoản khỏi điện thoại này. Máy chủ chưa xác nhận phiên đăng nhập đã kết thúc.</string>
+    <string name="mobile_logout_local_failed">Chưa xác nhận được việc gỡ kết nối khỏi điện thoại này. Vui lòng thử lại.</string>
+    <string name="mobile_logout_previous_unconfirmed">Máy chủ chưa xác nhận phiên trước đã kết thúc. Kết nối này vẫn còn trên điện thoại.</string>
+    <string name="mobile_logout_replacement_retained">Kết nối này vẫn còn trên điện thoại. Hãy kiểm tra trước khi thử gỡ lại.</string>
     <string name="mobile_wait_for_turn">Đợi lượt trò chuyện này hoàn tất</string>
+    <string name="mobile_auth_rate_limited">Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi rồi thử lại.</string>
+    <string name="mobile_auth_unavailable">Dịch vụ đăng nhập tạm thời không khả dụng. Vui lòng thử lại sau.</string>
+    <string name="mobile_auth_unverified_code">Không xác minh được mã. Hãy kiểm tra lại mã hoặc yêu cầu mã mới.</string>
+    <string name="mobile_auth_failed">Đăng nhập thất bại. Hãy kiểm tra lại mã và thử lại.</string>
+    <string name="mobile_use_existing_code">Tôi đã có mã</string>
 </resources>

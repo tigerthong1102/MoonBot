@@ -8,6 +8,8 @@ import com.openmausbot.companion.audio.VoiceNotePlayer
 import com.openmausbot.companion.avatar.AvatarImageStore
 import com.openmausbot.companion.core.APIError
 import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.core.ConnectionRegistry
+import com.openmausbot.companion.core.ConnectionRegistryRestore
 import com.openmausbot.companion.core.ConnectionStore
 import com.openmausbot.companion.core.Fleet
 import com.openmausbot.companion.core.Session
@@ -38,6 +40,7 @@ internal class WiringScene(
     token: String? = "device-token",
     fleet: Fleet = Fleet(emptyList(), emptyList()),
     voiceNotes: VoiceNotePlayer? = null,
+    additionalConnections: Map<Connection, String> = emptyMap(),
     private val events: (Int) -> Flow<StreamFrame> = { flow { awaitCancellation() } },
 ) {
     private val context: Context = RuntimeEnvironment.getApplication() as Application
@@ -55,8 +58,8 @@ internal class WiringScene(
 
     val session = Session(
         scope = scope,
-        connectionStore = FakeConnectionStore(connection),
-        tokenStore = FakeTokenStore(connection?.id, token),
+        connectionStore = FakeConnectionStore(connection, additionalConnections.keys),
+        tokenStore = FakeTokenStore(connection?.id, token, additionalConnections.mapKeys { it.key.id }),
         onboardingStore = onboarding,
         deviceNameProvider = { "Pixel" },
         eventsFn = { _, _, _ -> flow { emitAll(events(streamStarts.incrementAndGet())) } },
@@ -103,7 +106,13 @@ internal class WiringScene(
         override fun discover(): Flow<DiscoveryState> = emptyFlow()
     }
 
-    private class FakeConnectionStore(private var saved: Connection?) : ConnectionStore {
+    private class FakeConnectionStore(private var saved: Connection?, others: Set<Connection>) : ConnectionStore {
+        private var registry = ConnectionRegistry(listOfNotNull(saved) + others, saved?.id)
+        override suspend fun loadRegistry() = ConnectionRegistryRestore(registry, false)
+        override suspend fun saveRegistry(registry: ConnectionRegistry) {
+            this.registry = registry
+            saved = registry.activeConnection
+        }
         override suspend fun load(): Connection? = saved
         override suspend fun save(connection: Connection) {
             saved = connection
@@ -113,8 +122,9 @@ internal class WiringScene(
         }
     }
 
-    private class FakeTokenStore(id: String?, token: String?) : TokenStore {
+    private class FakeTokenStore(id: String?, token: String?, others: Map<String, String>) : TokenStore {
         private val tokens = linkedMapOf<String, String>().apply {
+            putAll(others)
             if (id != null && token != null) put(id, token)
         }
         override suspend fun save(connectionId: String, token: String) {

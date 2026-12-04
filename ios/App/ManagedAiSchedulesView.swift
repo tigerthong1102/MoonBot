@@ -52,6 +52,7 @@ struct ManagedAiSchedulesView: View {
     @State private var message: LocalizedStringKey?
     @State private var busy = false
     @State private var generation = UUID()
+    @State private var pollRevision = UUID()
     @State private var operation: Task<Void,Never>?
     private let zone = TimeZone.current.identifier
 
@@ -115,17 +116,20 @@ struct ManagedAiSchedulesView: View {
         .task(id:generation) {
             let ticket=generation
             while current(ticket) && !Task.isCancelled {
-                if !busy {
+                if !busy && review == nil {
+                    let revision=pollRevision
                     do {
                         let result=try await session.mobileAccountRequest(connectionID:connectionID) { client in
                             let user=try await client.mobileHistoryScope().account
                             return (user,try await client.aiSchedules(user))
                         }
                         guard current(ticket), !Task.isCancelled else {return}
-                        if let account, account != result.0 { clear();return }
-                        account=result.0;list=result.1
+                        if revision == pollRevision && !busy && review == nil {
+                            if let account, account != result.0 { clear();return }
+                            account=result.0;list=result.1
+                        }
                     } catch {
-                        if current(ticket) && !Task.isCancelled { list=nil;review=nil;message="Could not confirm this action. Review the current schedule before retrying." }
+                        if current(ticket) && !Task.isCancelled && revision == pollRevision && !busy && review == nil { list=nil;message="Could not confirm this action. Review the current schedule before retrying." }
                     }
                 }
                 try? await Task.sleep(for:.seconds(15))
@@ -145,6 +149,7 @@ struct ManagedAiSchedulesView: View {
     private func perform(_ work: @escaping @MainActor (UUID) async throws -> Void) {
         guard !busy else {return}
         let ticket=generation
+        pollRevision=UUID()
         busy=true;message=nil
         operation=Task { @MainActor in
             defer { if current(ticket) {busy=false} }

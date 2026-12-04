@@ -55,7 +55,7 @@ it("does not activate a grant if publishing its scope fails after the profile wr
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-it("invalidates source watchers if the scope write fails after a committed deletion", () => {
+it("does not commit deletion if revoking the scope fails", () => {
   const directory = mkdtempSync(join(tmpdir(), "twin-personal-delete-failure-"));
   try {
     const onWrite = vi.fn();
@@ -70,7 +70,29 @@ it("invalidates source watchers if the scope write fails after a committed delet
     });
     try { expect(() => store.delete({ id: view.twin!.id, revision: view.twin!.revision })).toThrow("fixture scope failure"); }
     finally { spy.mockRestore(); }
-    expect(store.get().twin).toBeNull();
+    expect(store.get().twin?.id).toBe(view.twin!.id);
+    expect(store.get().controls?.allPersonal).toBe(true);
+    expect(onWrite).not.toHaveBeenCalled();
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it("keeps the grant revoked and invalidates watchers if the profile write fails", () => {
+  const directory = mkdtempSync(join(tmpdir(), "twin-personal-profile-failure-"));
+  try {
+    const onWrite = vi.fn();
+    const store = createAiTwinStore(directory, "fixture", undefined, onWrite);
+    let { view } = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    view = store.setAllPersonal({ id: view.twin!.id, revision: view.twin!.revision, enabled: true });
+    onWrite.mockClear();
+    const write = atomic.writeFileAtomic;
+    const spy = vi.spyOn(atomic, "writeFileAtomic").mockImplementation((path, ...args) => {
+      if (String(path).endsWith("profile.json")) throw new Error("fixture profile failure");
+      return write(path, ...args);
+    });
+    try { expect(() => store.delete({ id: view.twin!.id, revision: view.twin!.revision })).toThrow("fixture profile failure"); }
+    finally { spy.mockRestore(); }
+    expect(store.get().twin?.id).toBe(view.twin!.id);
+    expect(store.get().controls?.allPersonal).toBeUndefined();
     expect(onWrite).toHaveBeenCalledOnce();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

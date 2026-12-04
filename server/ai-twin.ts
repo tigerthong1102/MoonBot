@@ -167,9 +167,12 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     const { allPersonal, ...profile } = state;
     const content = JSON.stringify({ ...profile, schemaVersion: 2 });
     if (Buffer.byteLength(content) > MAX_FILE_BYTES) throw new TwinLessonConflict("twin_lessons_full");
-    writeFileAtomic(file, content, { mode: 0o600 });
+    const revoke = hadAllPersonal && (!allPersonal || !state.twin);
+    if (revoke) writeFileAtomic(scopeFile, "{}", { mode: 0o600 });
+    try { writeFileAtomic(file, content, { mode: 0o600 }); }
+    catch (error) { if (revoke) onWrite?.(); throw error; }
     try {
-      if (allPersonal || hadAllPersonal) writeFileAtomic(scopeFile, JSON.stringify(allPersonal && state.twin ? { twin: state.twin.id, revision: state.twin.revision, enabled: true } : {}), { mode: 0o600 });
+      if (allPersonal && state.twin) writeFileAtomic(scopeFile, JSON.stringify({ twin: state.twin.id, revision: state.twin.revision, enabled: true }), { mode: 0o600 });
     } finally {
       onWrite?.();
     }

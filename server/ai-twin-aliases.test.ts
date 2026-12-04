@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
@@ -21,7 +21,7 @@ it("distinguishes permission from prohibition for cancellations", () => {
   expect(twinQuestionsCompatible("Is cancellation prohibited?", "Is cancellation forbidden?")).toBe(true);
 });
 
-const writes = vi.hoisted(() => ({ fail: false }));
+const writes = vi.hoisted(() => ({ fail: false, beforeFailure: undefined as number | undefined }));
 
 it("accepts equivalent singular and plural negative policy questions", () => {
   expect(twinQuestionsCompatible("Is there no refund?", "Are there no refunds?")).toBe(true);
@@ -103,7 +103,7 @@ it.each([
 vi.mock("./atomic.ts", async (load) => {
   const original = await load<typeof import("./atomic.ts")>();
   return { ...original, writeFileAtomic: (...args: Parameters<typeof original.writeFileAtomic>) => {
-    if (writes.fail) throw new Error("fixture write failed");
+    if (writes.fail || (writes.beforeFailure !== undefined && writes.beforeFailure-- === 0)) throw new Error("fixture write failed");
     return original.writeFileAtomic(...args);
   } };
 });
@@ -121,7 +121,7 @@ it("preserves the committed aliases when the profile write fails", () => {
   } finally { writes.fail = false; rmSync(directory, { recursive: true, force: true }); }
 });
 
-it("refuses writes without changing an existing sidecar that needs migration", () => {
+it("migrates a verified sidecar with the next profile write without reviving removed aliases", () => {
   const directory = mkdtempSync(join(tmpdir(), "omb-twin-alias-migration-"));
   try {
     const store = createAiTwinStore(directory, "fixture");
@@ -138,10 +138,33 @@ it("refuses writes without changing an existing sidecar that needs migration", (
     const legacy = JSON.stringify({ schemaVersion: 1, workspace: "fixture", twinId: saved.twin!.id, revision: saved.twin!.revision, entries: [{ lessonId: lesson.id, fingerprint, aliases: ["Terms?"] }] });
     writeFileSync(sidecar, legacy, { mode: 0o600 });
     expect(store.get().lessons![0]!.aliases).toEqual(["Terms?"]);
-    expect(() => store.update({ id: saved.twin!.id, revision: saved.twin!.revision, name: "Changed", style: "", paused: false })).toThrow("Twin alias migration required");
+    const update = { id: saved.twin!.id, revision: saved.twin!.revision, name: "Changed", style: "", paused: false };
+    writes.fail = true;
+    expect(() => store.update(update)).toThrow("fixture write failed");
+    writes.fail = false;
     expect(readFileSync(profile, "utf8")).toBe(original);
     expect(readFileSync(sidecar, "utf8")).toBe(legacy);
-  } finally { rmSync(directory, { recursive: true, force: true }); }
+    writes.beforeFailure = 1;
+    expect(() => store.update(update)).toThrow("fixture write failed");
+    writes.beforeFailure = undefined;
+    expect(existsSync(sidecar)).toBe(false);
+    expect(store.get().twin).toMatchObject({ name: "Twin", revision: saved.twin!.revision });
+    expect(store.get().lessons?.[0]?.aliases).toEqual(["Terms?"]);
+    const updated = store.update(update);
+    expect(updated.twin?.name).toBe("Changed");
+    const restarted = createAiTwinStore(directory, "fixture");
+    expect(existsSync(sidecar)).toBe(false);
+    expect(restarted.get().lessons?.[0]?.aliases).toEqual(["Terms?"]);
+    expect(restarted.lookupLesson({ id: updated.twin!.id, revision: updated.twin!.revision, question: "Terms?" })?.answer).toBe("Fixture");
+    const cleared = restarted.saveLesson({ id: updated.twin!.id, revision: updated.twin!.revision, lessonId: lesson.id,
+      question: lesson.question, answer: lesson.answer, aliases: [], saveAsLesson: true });
+    writeFileSync(sidecar, legacy, { mode: 0o600 });
+    expect(createAiTwinStore(directory, "fixture").lookupLesson({ id: cleared.twin!.id, revision: cleared.twin!.revision, question: "Terms?" })).toBeNull();
+    const unrelated = JSON.stringify({ ...JSON.parse(legacy), twinId: randomUUID() });
+    writeFileSync(sidecar, unrelated, { mode: 0o600 });
+    expect(() => restarted.update({ ...update, revision: cleared.twin!.revision })).toThrow("Twin alias migration required");
+    expect(readFileSync(sidecar, "utf8")).toBe(unrelated);
+  } finally { writes.fail = false; writes.beforeFailure = undefined; rmSync(directory, { recursive: true, force: true }); }
 });
 
 it("saves explicitly supplied aliases, resolves them locally and revokes delegated grants on editing", () => {

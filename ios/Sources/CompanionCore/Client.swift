@@ -847,6 +847,22 @@ public struct CompanionClient: Sendable {
         return result
     }
 
+    public func mobileProviderDirectory() async throws -> MobileProviderDirectory {
+        guard token?.hasPrefix("sb_mobile_") == true, let base = connection.baseURL, base.scheme == "https" else {
+            throw APIError.badURL
+        }
+        let origin = base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        var request = try makeRequest("GET", "/api/mobile-providers/v2")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, response) = try await perform(request, maximumBytes: 128 * 1024)
+        if (response as? HTTPURLResponse)?.statusCode == 404 {
+            try Task.checkCancellation()
+            return .legacy(try await mobileProviderCatalog())
+        }
+        try Self.check(response, data)
+        return .registry(try MobileProviderRegistry(data: data, origin: origin, connectionID: connection.id))
+    }
+
     public func mobileProviderCatalog() async throws -> MobileProviderCatalog {
         guard token?.hasPrefix("sb_mobile_") == true, let base = connection.baseURL, base.scheme == "https" else {
             throw APIError.badURL

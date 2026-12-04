@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { join } from "node:path";
 import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
 let fixture;
@@ -792,4 +792,107 @@ it("serializes a model change on a second gateway against the sending gateway's 
     await new Promise(resolve => service.close(resolve));
     other.db.close();
   }
+});
+
+it("reads only the bearer owner's account usage without issuing credit or recovering a hold", async ({onTestFinished}) => {
+  const f = fixture, {db} = f.ledger;
+  f.grant("alice");
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  const cookie = await f.login("alice");
+  f.config.mobileTrial = {creditMicros:30000,days:2,maxAccounts:3};
+  f.save();
+  const path = "/api/account-usage";
+  expect((await fetch(f.url + path,{headers:{cookie}})).status).toBe(401);
+  expect((await request(alice,path,{})).status).toBe(404);
+  const empty = await request(bob,path + "?account=alice");
+  expect(empty.status).toBe(200);
+  expect(empty.headers.get("cache-control")).toBe("no-store");
+  expect(await empty.json()).toEqual({account:"bob",unit:"microUSD",available:0,expires:null,byokTodayUTC:{settled:0,pending:0}});
+  expect(db.prepare("SELECT id FROM grants WHERE owner='bob'").all()).toEqual([]);
+
+  const id = randomUUID(), now = Date.now(), day = Math.floor(now / 86400000) * 86400000;
+  const clock = vi.spyOn(Date,"now").mockReturnValue(now);
+  onTestFinished(() => clock.mockRestore());
+  db.prepare("UPDATE grants SET credits=1234567 WHERE owner='alice'").run();
+  f.ledger.reserve("alice",id,"fixture",7654,null,null,{token:randomUUID(),mobileThread:null});
+  db.prepare("UPDATE inference_attempts SET expires=0 WHERE id=?").run(id);
+  const usage = db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,cost) VALUES (?,?,?,'fixture','fixture',?,?)");
+  usage.run("alice",randomUUID(),day-1,501,400);
+  usage.run("alice",randomUUID(),day-1,502,null);
+  usage.run("alice",randomUUID(),day,503,207);
+  usage.run("alice",randomUUID(),now,507,0);
+  usage.run("alice",randomUUID(),now,509,null);
+  usage.run("bob",randomUUID(),now,601,307);
+  const snapshot = {unit:"microUSD",available:1234567-7654,expires:null,byokTodayUTC:{settled:207,pending:509}};
+  const balances = f.ledger.balances.bind(f.ledger);
+  f.ledger.balances = (...args) => {
+    expect(db.isTransaction).toBe(true);
+    return balances(...args);
+  };
+  expect(await (await request(alice,path)).json()).toEqual({account:"alice",...snapshot});
+  expect(await (await request(bob,path)).json()).toEqual({
+    account:"bob",unit:"microUSD",available:0,expires:null,byokTodayUTC:{settled:307,pending:0},
+  });
+  expect(db.prepare("SELECT state FROM requests WHERE id=?").get(id).state).toBe("held");
+  expect(f.generations).toHaveLength(0);
+  expect(f.behavior.keyCalls).toBe(0);
+  db.prepare("UPDATE inference_attempts SET expires=? WHERE id=?").run(now+60000,id);
+  expect(await (await f.call("/account-usage",cookie,{account:"alice"})).json()).toEqual(snapshot);
+});
+
+it("applies expiry, disabled extra spending, negative balances and paused trials to native usage", async () => {
+  const f = fixture, {db} = f.ledger;
+  const token = await signIn("alice");
+  const read = async () => (await request(token,"/api/account-usage")).json();
+  f.grant("alice");
+  db.prepare("UPDATE grants SET credits=400 WHERE owner='alice'").run();
+  db.prepare("UPDATE users SET spendExtras=0 WHERE id='alice'").run();
+  expect((await read()).available).toBe(0);
+  db.prepare("UPDATE grants SET spent=403 WHERE owner='alice'").run();
+  expect((await read()).available).toBe(-3);
+  const expires = Date.now()+86400000;
+  db.prepare("UPDATE grants SET spent=0,end=? WHERE owner='alice'").run(expires);
+  expect(await read()).toMatchObject({available:400,expires});
+  db.prepare("UPDATE orders SET sku='mobile_trial' WHERE owner='alice'").run();
+  f.config.managedLimits.trialPaused = true;
+  f.save();
+  expect(await read()).toMatchObject({available:0,expires:null});
+  f.config.managedLimits.trialPaused = false;
+  f.save();
+  db.prepare("UPDATE grants SET start=0,end=1 WHERE owner='alice'").run();
+  expect(await read()).toMatchObject({available:0,expires:null});
+});
+
+it("rejects a native usage read when another gateway revokes the session before its transaction", async () => {
+  const token = await signIn("alice"), peer = new Ledger(fixture.file);
+  const original = fixture.ledger.tx;
+  fixture.ledger.tx = function(work) {
+    this.tx = original;
+    expect(peer.db.prepare("DELETE FROM mobile_sessions WHERE owner='alice'").run().changes).toBe(1);
+    return original.call(this,work);
+  };
+  try {
+    expect((await request(token,"/api/account-usage")).status).toBe(401);
+    expect(fixture.ledger.tx).toBe(original);
+  } finally {
+    fixture.ledger.tx = original;
+    peer.db.close();
+  }
+});
+
+it("reports the earliest expiry with spendable credit and advances it when that bucket is held", async () => {
+  const f = fixture, token = await signIn("alice");
+  const read = async () => (await request(token,"/api/account-usage")).json();
+  f.grant("alice");
+  const now = Date.now(), first = now+86400000, last = first+86400000;
+  const credits = f.config.offers.topup.creditMicros;
+  for (const end of [last,first]) {
+    const order = f.ledger.order("alice","topup",f.config,randomUUID());
+    f.ledger.grant(order,{id:randomUUID(),payment:randomUUID(),start:now-1,end});
+  }
+  expect(await read()).toMatchObject({available:3*credits,expires:first});
+  f.ledger.reserve("alice",randomUUID(),"first",credits);
+  expect(await read()).toMatchObject({available:2*credits,expires:last});
+  f.ledger.reserve("alice",randomUUID(),"last",credits);
+  expect(await read()).toMatchObject({available:credits,expires:null});
 });

@@ -113,6 +113,19 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const models = mobileModels(db,() => catalog(settings.catalog));
   const native = nativeChat(ledger, lists, origin.origin, historyGeneration, models);
   const releaseWriter = db.prepare("DELETE FROM mobile_history_writers WHERE id=?");
+  function accountUsage(owner) {
+    const policy = catalog(settings.catalog);
+    const now = Date.now();
+    const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
+    const buckets = ledger.balances(owner,now,policy.managedLimits?.trialPaused)
+      .filter(b => b.end || extras || b.available < 0);
+    const start = Math.floor(now / 86400000) * 86400000;
+    const byokTodayUTC = db.prepare(`SELECT coalesce(sum(cost),0) AS settled,
+      coalesce(sum(CASE WHEN cost IS NULL THEN reserved ELSE 0 END),0) AS pending
+      FROM mobile_byok_usage WHERE owner=? AND created>=?`).get(owner,start);
+    return {unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
+      expires:buckets.find(b => b.end && b.available > 0)?.end ?? null,byokTodayUTC};
+  }
   function recover(owner) {
     ledger.recoverPreparing(owner);
     db.prepare(`UPDATE mobile_turns SET state='interrupted' WHERE owner=? AND state='running' AND created<?
@@ -285,6 +298,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       result.routineCount=activity.count;
       return result;
     });
+    if (path === "/api/account-usage") {
+      if (method !== "GET") throw new Fault(404,"not_found");
+      return json(200,withSession(() => ({account:owner,...accountUsage(owner)})));
+    }
     if (method === "GET" && path === "/api/today")
       return json(200,today(new URL(req.url,origin).searchParams.get("since")));
     if (method === "GET" && path === "/api/reminders") return json(200,{account:owner,canEdit,...withSession(() => reminders.listing(owner))});
@@ -383,17 +400,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (path === "/mobile/provider/start") return json(200, withSession(() => personalAI.start(session)));
     if (path === "/mobile/provider/complete") return json(200, await personalAI.complete(session, body,withSession));
     if (path === "/mobile/provider/disconnect") return json(200, withSession(() => personalAI.disconnect(session)));
-    if (path === "/mobile/account-usage") {
-      const policy = catalog(settings.catalog);
-      const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
-      const buckets = ledger.balances(owner, Date.now(), policy.managedLimits?.trialPaused)
-        .filter(b => b.end || extras || b.available < 0);
-      const start = Math.floor(Date.now() / 86400000) * 86400000;
-      const usage = db.prepare(`SELECT coalesce(sum(cost),0) AS settled, coalesce(sum(CASE WHEN cost IS NULL THEN reserved ELSE 0 END),0) AS pending
-        FROM mobile_byok_usage WHERE owner=? AND created>=?`).get(owner, start);
-      return json(200, { unit:"microUSD", available:buckets.reduce((sum,b) => sum+b.available,0),
-        expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage });
-    }
+    if (path === "/mobile/account-usage") return json(200,withSession(() => accountUsage(owner)));
     if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
       throw new Fault(409,"history_changed");
     const thread = body.thread;

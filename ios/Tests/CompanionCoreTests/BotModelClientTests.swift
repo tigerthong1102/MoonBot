@@ -5,6 +5,7 @@ import XCTest
 private final class BotModelRequestStub: URLProtocol {
     static var responseBody = Data()
     static var status = 200
+    static var count = 0
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
 
@@ -12,6 +13,7 @@ private final class BotModelRequestStub: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        Self.count += 1
         Self.capturedRequest = request
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
@@ -67,6 +69,65 @@ final class BotModelClientTests: XCTestCase {
         session = nil
         client = nil
         super.tearDown()
+    }
+
+    func testVariantsBelongToOneInstanceAndModel() throws {
+        let json = #"{"instanceId":"a","driverKind":"customAcp","snapshot":{"state":"available"},"models":{"default":"m","options":[{"id":"m","label":"M","variants":[{"id":"max","label":"Max"}]}]},"capabilities":{"modelVariants":true,"strictModelVariants":true}}"#
+        func decode(_ value: String) throws -> Instance {
+            try JSONDecoder().decode(Instance.self, from: Data(value.utf8))
+        }
+        let instance = try decode(json)
+        XCTAssertEqual(instance.offeredVariants(for: "m").map(\.id), ["max"])
+        XCTAssertTrue(instance.offeredVariants(for: "other").isEmpty)
+        XCTAssertTrue(try decode(json.replacingOccurrences(of: "modelVariants", with: "old")).offeredVariants(for: "m").isEmpty)
+        XCTAssertTrue(try decode(json.replacingOccurrences(of: "strictModelVariants", with: "old")).offeredVariants(for: "m").isEmpty)
+        XCTAssertTrue(try decode(json.replacingOccurrences(of: #""snapshot":"#, with: #""modelsUnconfirmed":true,"snapshot":"#)).offeredVariants(for: "m").isEmpty)
+        let saved = ModelSelection(instanceId: "a", model: "m", variant: "no-longer-listed")
+        XCTAssertEqual(try JSONDecoder().decode(ModelSelection.self, from: JSONEncoder().encode(saved)), saved)
+        XCTAssertNil(saved.switching(to: "a", model: "other", saved: saved).variant)
+        let other = saved.switching(to: "b", model: "m", saved: saved)
+        XCTAssertNil(other.variant)
+        XCTAssertEqual(other.switching(to: "a", model: "m", saved: saved), saved)
+    }
+
+    func testVariantRequiresStrictThreadCheckAndMatchingReply() async throws {
+        let selection = ModelSelection(instanceId: "a", model: "m", variant: "max")
+        let reply = #"""
+        {"bot":{"id":"bot-1","threadId":"other","name":"Scout","title":"Researcher",
+        "description":"Fixture","notifications":true,"color":"blue","unread":false,"createdAt":1,
+        "modelSelection":{"instanceId":"a","model":"m","variant":"max"},
+        "tasks":[{"threadId":"target","title":"A","createdAt":1,"modelSelection":{"instanceId":"a","model":"m","variant":"max"}}]}}
+        """#
+        BotModelRequestStub.responseBody = Data(reply.utf8)
+        let bot = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target")
+        XCTAssertEqual(bot.projected(forThread: "target")?.currentTaskModelSelection, selection)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(BotModelRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["requireAvailableModel"] as? String, "variant")
+        XCTAssertEqual(body["modelSelection"] as? [String: String], ["instanceId":"a","model":"m","variant":"max"])
+        BotModelRequestStub.responseBody = Data(reply.replacingOccurrences(of: "target", with: "different").utf8)
+        do {
+            _ = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target")
+            XCTFail("A matching profile default cannot confirm another thread")
+        } catch is DecodingError {}
+        for status in [400, 403, 409] {
+            BotModelRequestStub.status = status
+            BotModelRequestStub.count = 0
+            do {
+                _ = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target")
+                XCTFail("Do not downgrade a rejected request")
+            } catch APIError.status(let code, _) { XCTAssertEqual(code, status) }
+            XCTAssertEqual(BotModelRequestStub.count, 1)
+        }
+        BotModelRequestStub.count = 0
+        var mixed = selection
+        mixed.effort = "high"
+        for (choice, thread) in [(mixed, Optional("target")), (selection, nil)] {
+            do {
+                _ = try await client.updateModel(botId: "bot-1", selection: choice, threadId: thread)
+                XCTFail("Reject unsupported combinations locally")
+            } catch APIError.badURL {}
+        }
+        XCTAssertEqual(BotModelRequestStub.count, 0)
     }
 
     func testPairedInstancesWithMatchingNamesAndModelsRemainDistinct() async throws {

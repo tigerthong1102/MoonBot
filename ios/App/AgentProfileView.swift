@@ -21,10 +21,11 @@ struct AgentProfileView: View {
     @State private var config: ConfigStatus?
     @State private var instances: [Instance] = []
     @State private var modelsLoaded = false
-    @State private var selectedInstanceID: String
-    @State private var selectedModelID: String
-    @State private var selectedEffort: String?
+    @State private var modelDraft: ModelSelection
+    private var selectedInstanceID: String { modelDraft.instanceId }
+    private var selectedModelID: String { modelDraft.model }
     @State private var savedModel: ModelSelection
+    @State private var modelChangeUnconfirmed = false
     @State private var busy = false
     @StateObject private var voicePreview = VoicePreviewPlayer()
     @State private var baseline: ProfileFormSnapshot
@@ -38,9 +39,7 @@ struct AgentProfileView: View {
         _crop = State(initialValue: bot.avatarCrop ?? .mascot)
         _voice = State(initialValue: bot.voice ?? "")
         _speakReplies = State(initialValue: bot.speakReplies == true)
-        _selectedInstanceID = State(initialValue: bot.currentTaskModelSelection.instanceId)
-        _selectedModelID = State(initialValue: bot.currentTaskModelSelection.model)
-        _selectedEffort = State(initialValue: bot.currentTaskModelSelection.effort)
+        _modelDraft = State(initialValue: bot.currentTaskModelSelection)
         _savedModel = State(initialValue: bot.currentTaskModelSelection)
         _baseline = State(initialValue: ProfileFormSnapshot(bot: bot))
     }
@@ -88,25 +87,67 @@ struct AgentProfileView: View {
             !$0.isEmpty && seen.insert($0).inserted
         }
     }
-    private var modelDraft: ModelSelection {
-        ModelSelection(instanceId: selectedInstanceID, model: selectedModelID, effort: selectedEffort)
+    private var variants: [ModelVariant] {
+        session.isMobileAccount ? [] : selectedInstance?.offeredVariants(for: selectedModelID) ?? []
     }
+
     private var canApplyModel: Bool {
         guard modelsLoaded, current.busy != true,
               let selectedInstance, selectedInstance.snapshot.isAvailable
         else { return false }
         let modelIsOffered = selectedModelID == selectedInstance.models.default
             || selectedInstance.models.options.contains { $0.id == selectedModelID }
-        let effortIsOffered = selectedEffort.map(effortLevels.contains) ?? true
+        let effortIsOffered = modelDraft.effort.map(effortLevels.contains) ?? true
+        if let variant = modelDraft.variant {
+            guard modelDraft.effort == nil, variants.contains(where: { $0.id == variant }) else { return false }
+        }
         return modelIsOffered && effortIsOffered && modelDraft != savedModel
     }
     private var usesSystemVoices: Bool { config?.voiceProvider == .system }
+
+    @ViewBuilder private var reasoningControls: some View {
+        if !session.isMobileAccount && (!variants.isEmpty || modelDraft.variant != nil) {
+            Picker("Model variant", selection: $modelDraft.variant) {
+                Text("Do not request a variant").tag(String?.none)
+                if let stored = modelDraft.variant, !variants.contains(where: { $0.id == stored }) {
+                    Text(verbatim: stored).tag(Optional(stored)).disabled(true)
+                }
+                ForEach(variants) { variant in
+                    Text(verbatim: variant.label == variant.id ? variant.id : "\(variant.label) · \(variant.id)")
+                        .tag(Optional(variant.id))
+                }
+            }
+            .disabled(busy || modelDraft.effort != nil)
+            if let stored = modelDraft.variant, !variants.contains(where: { $0.id == stored }) {
+                Text("The saved variant is unavailable for selection.")
+            }
+            Text("Omitting a variant does not reset the running session.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+
+        if !effortLevels.isEmpty || modelDraft.effort != nil {
+            Picker("Reasoning effort", selection: $modelDraft.effort) {
+                Text("Default").tag(String?.none)
+                if let stored = modelDraft.effort, !effortLevels.contains(stored) {
+                    Text(verbatim: stored).tag(Optional(stored)).disabled(true)
+                }
+                ForEach(effortLevels, id: \.self) { level in
+                    Text(effortLabel(level)).tag(Optional(level))
+                }
+            }
+            .disabled(busy || modelDraft.variant != nil)
+        }
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 if session.canAdminister || session.isMobileAccount {
                     Section {
+                        if !session.isMobileAccount, let stored = savedModel.variant {
+                            LabeledContent("Saved variant") { Text(verbatim: stored) }
+                        }
                         if !modelsLoaded {
                             HStack {
                                 Text("Loading models")
@@ -118,7 +159,7 @@ struct AgentProfileView: View {
                                 .foregroundStyle(.secondary)
                         } else {
                             if !session.isMobileAccount {
-                                Picker("Provider", selection: $selectedInstanceID) {
+                                Picker("Provider", selection: Binding(get: { selectedInstanceID }, set: selectDefaults)) {
                                     if !instances.contains(where: { $0.instanceId == selectedInstanceID }) {
                                         Text("Current provider (unavailable)")
                                             .tag(selectedInstanceID)
@@ -130,27 +171,18 @@ struct AgentProfileView: View {
                                             .disabled(!instance.snapshot.isAvailable)
                                     }
                                 }
-                                .onChange(of: selectedInstanceID) { _, instanceID in
-                                    selectDefaults(for: instanceID)
-                                }
+                                .disabled(busy)
                             }
 
-                            Picker("Model", selection: $selectedModelID) {
+                            Picker("Model", selection: Binding(get: { selectedModelID }, set: selectModel)) {
                                 ForEach(selectedModelChoices) { option in
                                     Text(option.label).tag(option.id)
                                         .disabled(session.isMobileAccount && selectedInstance?.models.options.contains { $0.id == option.id } != true)
                                 }
                             }
-                            .disabled(selectedInstance?.snapshot.isAvailable != true)
+                            .disabled(busy || selectedInstance?.snapshot.isAvailable != true)
 
-                            if !effortLevels.isEmpty {
-                                Picker("Reasoning effort", selection: $selectedEffort) {
-                                    Text("Default").tag(String?.none)
-                                    ForEach(effortLevels, id: \.self) { level in
-                                        Text(effortLabel(level)).tag(Optional(level))
-                                    }
-                                }
-                            }
+                            reasoningControls
 
                             if current.busy == true {
                                 Label("Stop this bot before changing its model.", systemImage: "hourglass")
@@ -166,6 +198,10 @@ struct AgentProfileView: View {
                                 Task { await saveModel() }
                             }
                             .disabled(busy || !canApplyModel)
+                            if modelChangeUnconfirmed {
+                                Text("Model change not confirmed. Reopen the profile to check the current selection.")
+                                    .font(.footnote)
+                            }
                         }
                     } header: {
                         Text("Model")
@@ -361,28 +397,28 @@ struct AgentProfileView: View {
     }
 
     private func saveModel() async {
-        guard canApplyModel else { return }
+        guard !busy, canApplyModel else { return }
+        modelChangeUnconfirmed = false
         busy = true
         defer { busy = false }
         if let updated = await session.updateModel(modelDraft, for: current) {
             let model = updated.projected(forThread: bot.threadId)?.currentTaskModelSelection ?? modelDraft
-            selectedInstanceID = model.instanceId
-            selectedModelID = model.model
-            selectedEffort = model.effort
+            modelDraft = model
             savedModel = model
+        } else {
+            modelChangeUnconfirmed = true
         }
     }
 
     private func selectDefaults(for instanceID: String) {
-        guard let instance = instances.first(where: { $0.instanceId == instanceID }) else { return }
-        if instanceID == savedModel.instanceId {
-            selectedModelID = savedModel.model
-            let supported = instance.capabilities?.effortLevels ?? []
-            selectedEffort = savedModel.effort.flatMap { supported.contains($0) ? $0 : nil }
-        } else {
-            selectedModelID = instance.models.default
-            selectedEffort = nil
-        }
+        guard instanceID != selectedInstanceID,
+              let instance = instances.first(where: { $0.instanceId == instanceID }) else { return }
+        let model = instanceID == savedModel.instanceId ? savedModel.model : instance.models.default
+        modelDraft = modelDraft.switching(to: instanceID, model: model, saved: savedModel)
+    }
+
+    private func selectModel(_ model: String) {
+        modelDraft = modelDraft.switching(to: selectedInstanceID, model: model, saved: savedModel)
     }
 
     private func instanceLabel(_ instance: Instance) -> String {

@@ -236,10 +236,19 @@ public struct ModelSelection: Codable, Hashable, Sendable {
     /// Older computers omit this field, which means the engine default.
     public var effort: String?
 
-    public init(instanceId: String, model: String, effort: String? = nil) {
+    public var variant: String?
+
+    public init(instanceId: String, model: String, effort: String? = nil, variant: String? = nil) {
+        self.variant = variant
         self.instanceId = instanceId
         self.model = model
         self.effort = effort
+    }
+
+    public func switching(to instance: String, model next: String, saved: ModelSelection) -> ModelSelection {
+        if instance == instanceId && next == model { return self }
+        if instance == saved.instanceId && next == saved.model { return saved }
+        return ModelSelection(instanceId: instance, model: next, effort: instance == instanceId ? effort : nil)
     }
 }
 
@@ -636,7 +645,18 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
     public var isAvailable: Bool { state == "available" }
 }
 
+public struct ModelVariant: Codable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let label: String
+
+    static func valid(_ id: String) -> Bool {
+        !id.isEmpty && id.utf16.count <= 256 && id == id.trimmingCharacters(in: .whitespacesAndNewlines)
+            && id.rangeOfCharacter(from: .controlCharacters) == nil
+    }
+}
+
 public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
+    public var variants: [ModelVariant]? = nil
     public var id: String
     public var label: String
 }
@@ -650,6 +670,8 @@ public struct ModelCatalog: Codable, Hashable, Sendable {
 /// settings. Missing capabilities or effort levels mean the engine does not
 /// offer a reasoning control.
 public struct InstanceCapabilities: Codable, Hashable, Sendable {
+    public var modelVariants: Bool?
+    public var strictModelVariants: Bool?
     public var effortLevels: [String]?
     /// The engine can take a message into a turn that is already running.
     /// Engines without it hold mid-turn sends until the turn settles, which
@@ -669,6 +691,17 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
     public var snapshot: ProviderSnapshot
     public var models: ModelCatalog
     public var capabilities: InstanceCapabilities? = nil
+    public var modelsUnconfirmed: Bool? = nil
+
+    public func offeredVariants(for model: String) -> [ModelVariant] {
+        let matches = models.options.filter { $0.id == model }
+        guard capabilities?.modelVariants == true, capabilities?.strictModelVariants == true,
+              snapshot.isAvailable, modelsUnconfirmed != true, matches.count == 1,
+              let variants = matches.first?.variants,
+              Set(variants.map(\.id)).count == variants.count,
+              variants.allSatisfy({ ModelVariant.valid($0.id) }) else { return [] }
+        return variants
+    }
 
     private var providerName: String {
         let name = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

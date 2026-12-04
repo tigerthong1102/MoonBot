@@ -1291,15 +1291,27 @@ public struct CompanionClient: Sendable {
 
     public func updateModel(botId: String, selection: ModelSelection, threadId: String? = nil) async throws -> Bot {
         guard Self.validRouteID(botId) else { throw APIError.badURL }
+        var requirement: Any = true
+        if let variant = selection.variant {
+            guard threadId != nil, selection.effort == nil, ModelVariant.valid(variant) else { throw APIError.badURL }
+            requirement = "variant"
+        }
         if let threadId {
             guard Self.validRouteID(threadId) else { throw APIError.badURL }
             let model = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selection))
-            return try await send(
+            let updated = try await send(
                 try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: [
-                    "modelSelection": model, "requireAvailableModel": true,
+                    "modelSelection": model, "requireAvailableModel": requirement,
                 ]),
                 as: BotResponse.self
             ).bot
+            if selection.variant != nil {
+                guard updated.id == botId,
+                      updated.tasks?.first(where: { $0.threadId == threadId })?.modelSelection == selection else {
+                    throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Unconfirmed thread variant"))
+                }
+            }
+            return updated
         }
         return try await send(
             try makeRequest("PATCH", "/api/bots/\(botId)/model", encodedBody: selection),

@@ -171,3 +171,17 @@ it.each(["generation","model","count","hook"])("fences the owner after malformed
   await f.send(next,f.quote(next).confirmation);
   expect(f.calls).toEqual(["a","c"]);
 });
+it.each([false,true])("commits rejected evidence and the fence together even when hook rollback is %s",async failHook=>{
+  const f=fixture(),r=request(),q=f.quote(r).confirmation;
+  f.failHook=failHook;
+  const committed=[];
+  f.afterCommit=()=>{
+    if(f.rows("events").length===2) committed.push([f.rows("gateway_pins")[0].state,f.rows("blocks").length]);
+  };
+  f.run=({observe})=>{observe(usage);observe({...usage,model:"different"});return true;};
+  await expect(f.send(r,q)).rejects.toThrow();
+  expect(committed).toEqual([["blocked",failHook?0:1]]);
+  f.open();
+  expect(f.rows("events")).toHaveLength(2);
+  expect(()=>f.quote(request("c",id.replace("a","b")))).toThrow();
+});

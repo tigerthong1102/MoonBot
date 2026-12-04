@@ -77,13 +77,26 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
     let attempted = false;
     let failed = false;
     let closed = false;
+    function blockOwner() {
+      check(db.prepare("UPDATE gateway_pins SET state='blocked' WHERE owner=? AND id=? AND fingerprint=?")
+        .run(account,id,confirmation).changes===1);
+      db.exec("SAVEPOINT accounting_fence");
+      try {
+        check(accounting.blockOwner(db,pin,"invalid_evidence")===true);
+      } catch {
+        db.exec("ROLLBACK TO accounting_fence");
+      } finally {
+        db.exec("RELEASE accounting_fence");
+      }
+    }
     function observe(eventData) {
+      let accepted;
       try {
         const {generation,inputTokens,outputTokens,model} = eventData;
         check(typeof generation==="string" && generation.isWellFormed() && generation.trim() && generation.length<=256 &&
           typeof model==="string" && model.isWellFormed() && count(inputTokens) && count(outputTokens));
         const event = freeze({generationHash:digest(generation),modelHash:digest(model),inputTokens,outputTokens});
-        const accepted = ledger.tx(()=>{
+        accepted = ledger.tx(()=>{
           const row = read(account,id);
           check(row?.fingerprint===confirmation);
           const valid = !closed && !failed && row.state==="attempted" && model===pin.review.choice.model &&
@@ -92,20 +105,15 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
           check(typeof permitted==="boolean");
           db.prepare("UPDATE gateway_pins SET evidence=?,state=? WHERE owner=? AND id=?")
             .run(hash(event),valid && permitted ? "attempted":"blocked",account,id);
+          if (!valid || !permitted) blockOwner();
           return valid && permitted;
         });
-        check(accepted);
       } catch {
         failed = true;
-        const block = db.prepare("UPDATE gateway_pins SET state='blocked' WHERE owner=? AND id=? AND fingerprint=?");
-        try {
-          ledger.tx(()=>{
-            check(block.run(account,id,confirmation).changes===1);
-            check(accounting.blockOwner(db,pin,"invalid_evidence")===true);
-          });
-        } catch {
-          check(block.run(account,id,confirmation).changes===1);
-        }
+        ledger.tx(blockOwner);
+      }
+      if (!accepted) {
+        failed = true;
         throw new Error("gateway_evidence_refused");
       }
     }

@@ -5,6 +5,7 @@ import type { DatabaseSync } from "node:sqlite";
 export function createZaloOaRotationLedger(db: DatabaseSync) {
   if (db.isTransaction) throw new Error("transaction-active");
   db.exec(`CREATE TABLE IF NOT EXISTS zalo_oa_rotation_key (id INTEGER PRIMARY KEY CHECK(id=1), secret BLOB NOT NULL);
+    CREATE TABLE IF NOT EXISTS zalo_oa_code_exchange (fingerprint TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS zalo_oa_rotation_attempt (scope TEXT NOT NULL, fingerprint TEXT NOT NULL UNIQUE,
       nonce TEXT PRIMARY KEY, status TEXT NOT NULL CHECK(status IN ('unknown','committed')));
     CREATE TABLE IF NOT EXISTS zalo_oa_rotation_recovery (fingerprint TEXT PRIMARY KEY, scope TEXT);
@@ -36,7 +37,8 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
     db.exec("CREATE UNIQUE INDEX IF NOT EXISTS zalo_oa_rotation_current_scope ON zalo_oa_rotation_recovery(scope) WHERE scope IS NOT NULL");
     let row = db.prepare("SELECT secret FROM zalo_oa_rotation_key WHERE id=1").get() as { secret: Uint8Array } | undefined;
     if (!row) {
-      if (db.prepare("SELECT 1 FROM zalo_oa_rotation_attempt LIMIT 1").get() ||
+      if (db.prepare("SELECT 1 FROM zalo_oa_code_exchange LIMIT 1").get() ||
+          db.prepare("SELECT 1 FROM zalo_oa_rotation_attempt LIMIT 1").get() ||
           db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery LIMIT 1").get() ||
           db.prepare("SELECT 1 FROM zalo_oa_rotation_replacement LIMIT 1").get() ||
           db.prepare("SELECT 1 FROM zalo_oa_rotation_retired LIMIT 1").get() ||
@@ -92,6 +94,11 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
     });
   }
   return {
+    reserveCode(appId: string, code: string) {
+      if (!/^[0-9]{1,32}$/.test(appId) || !/^[^\p{Cc}\p{Cf}\p{Cs}\s]{1,4096}$/u.test(code)) throw new Error("invalid-input");
+      const fingerprint = digest("authorization-code", appId, code);
+      return transaction(() => Number(db.prepare("INSERT OR IGNORE INTO zalo_oa_code_exchange VALUES (?)").run(fingerprint).changes) === 1);
+    },
     reserve(appId: string, accountId: string, refreshToken: string) {
       if (db.isTransaction) throw new Error("transaction-active");
       if (!valid(appId, accountId, refreshToken)) throw new Error("invalid-input");

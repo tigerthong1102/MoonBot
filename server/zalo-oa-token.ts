@@ -37,7 +37,7 @@ async function postToken(body: URLSearchParams, secretKey: string, signal: Abort
 }
 
 /** An OAuth code is single-use; an ambiguous exchange must start a new authorization. */
-export function createZaloOaCodeExchange(input: { appId: string; secretKey: string; code: string; verifier: string }, request: typeof fetch = fetch) {
+export function createZaloOaCodeExchange(input: { appId: string; secretKey: string; code: string; verifier: string }, ledger: ReturnType<typeof createZaloOaRotationLedger>, request: typeof fetch = fetch) {
   const { appId, secretKey, code, verifier } = input;
   if (!/^[0-9]{1,32}$/.test(appId) || !headerSecret.safeParse(secretKey).success ||
       !opaque.safeParse(code).success || !/^[A-Za-z0-9]{43}$/.test(verifier)) throw new Error("invalid-input");
@@ -47,6 +47,17 @@ export function createZaloOaCodeExchange(input: { appId: string; secretKey: stri
     if (attempted) throw new Error("already-attempted");
     if (signal.aborted) throw new Error("cancelled");
     attempted = true;
+    let reserved: boolean;
+    try {
+      reserved = ledger.reserveCode(credentials!.appId, credentials!.code);
+    } catch {
+      credentials = undefined;
+      throw new Error("outcome-unknown");
+    }
+    if (!reserved) {
+      credentials = undefined;
+      throw new Error("already-attempted");
+    }
     try {
       const body = new URLSearchParams({ app_id: credentials!.appId, code: credentials!.code, code_verifier: credentials!.verifier, grant_type: "authorization_code" });
       return await postToken(body, credentials!.secretKey, signal, request);

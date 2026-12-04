@@ -1,15 +1,25 @@
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createZaloOaCodeExchange, rotateZaloOaToken } from "./zalo-oa-token.ts";
 import { createZaloOaRotationLedger } from "./zalo-oa-rotation-ledger.ts";
 
 const credentials = () => ({ appId: "123", secretKey: "secret-fixture", code: "code-fixture", verifier: "a".repeat(43) });
 const signal = () => new AbortController().signal;
+const databases: DatabaseSync[] = [];
+afterEach(() => { for (const db of databases.splice(0)) db.close(); });
+function exchangeForTest(input: ReturnType<typeof credentials>, request: typeof fetch) {
+  const db = new DatabaseSync(":memory:");
+  databases.push(db);
+  return createZaloOaCodeExchange(input, createZaloOaRotationLedger(db), request);
+}
 
 it("posts the documented OA PKCE form once and returns validated tokens", async () => {
   const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ access_token: "access", refresh_token: "refresh", expires_in: "90000" }));
   const input = credentials();
-  const exchange = createZaloOaCodeExchange(input, request);
+  const exchange = exchangeForTest(input, request);
   input.appId = "changed";
   expect(await exchange(signal())).toEqual({ accessToken: "access", refreshToken: "refresh", expiresIn: 90000 });
   expect(request).toHaveBeenCalledTimes(1);
@@ -31,7 +41,7 @@ it.each([
   async () => Response.json({ access_token: "access", refresh_token: "refresh", expires_in: "90000", error: -1 }),
 ])("does not leak or retry an ambiguous exchange", async response => {
   const request = vi.fn<typeof fetch>(response);
-  const exchange = createZaloOaCodeExchange(credentials(), request);
+  const exchange = exchangeForTest(credentials(), request);
   await expect(exchange(signal())).rejects.toThrow(/^outcome-unknown$/);
   await expect(exchange(signal())).rejects.toThrow(/^already-attempted$/);
   expect(request).toHaveBeenCalledTimes(1);
@@ -39,10 +49,10 @@ it.each([
 
 it("rejects malformed inputs and a cancelled request before calling the provider", async () => {
   const request = vi.fn<typeof fetch>();
-  expect(() => createZaloOaCodeExchange({ ...credentials(), appId: "123/invalid" }, request)).toThrow("invalid-input");
+  expect(() => exchangeForTest({ ...credentials(), appId: "123/invalid" }, request)).toThrow("invalid-input");
   const controller = new AbortController();
   controller.abort();
-  const exchange = createZaloOaCodeExchange(credentials(), request);
+  const exchange = exchangeForTest(credentials(), request);
   await expect(exchange(controller.signal)).rejects.toThrow("cancelled");
   expect(request).not.toHaveBeenCalled();
 });
@@ -53,10 +63,58 @@ it("does not retry after cancellation during the provider request", async () => 
     controller.abort();
     return Response.json({ access_token: "access", refresh_token: "refresh", expires_in: "90000" });
   });
-  const exchange = createZaloOaCodeExchange(credentials(), request);
+  const exchange = exchangeForTest(credentials(), request);
   await expect(exchange(controller.signal)).rejects.toThrow("outcome-unknown");
   await expect(exchange(signal())).rejects.toThrow("already-attempted");
   expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("does not resend an ambiguous authorization code after reopening the ledger", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "zalo-oa-code-"));
+  const path = join(dir, "ledger.sqlite");
+  const request = vi.fn<typeof fetch>(async () => { throw new Error("network"); });
+  try {
+    const first = new DatabaseSync(path);
+    const initial = createZaloOaCodeExchange(credentials(), createZaloOaRotationLedger(first), request);
+    await expect(initial(signal())).rejects.toThrow("outcome-unknown");
+    first.close();
+    const reopened = new DatabaseSync(path);
+    try {
+      const retry = createZaloOaCodeExchange(credentials(), createZaloOaRotationLedger(reopened), request);
+      await expect(retry(signal())).rejects.toThrow("already-attempted");
+      expect(request).toHaveBeenCalledTimes(1);
+      const stored = reopened.prepare("SELECT fingerprint FROM zalo_oa_code_exchange").get() as { fingerprint: string };
+      expect(stored.fingerprint).not.toContain(credentials().code);
+    } finally { reopened.close(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("allows only one exchange across independent ledger connections", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "zalo-oa-concurrent-"));
+  const path = join(dir, "ledger.sqlite");
+  const first = new DatabaseSync(path), second = new DatabaseSync(path);
+  try {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ access_token: "access", refresh_token: "refresh", expires_in: "90000" }));
+    const a = createZaloOaCodeExchange(credentials(), createZaloOaRotationLedger(first), request);
+    const b = createZaloOaCodeExchange(credentials(), createZaloOaRotationLedger(second), request);
+    const results = await Promise.allSettled([a(signal()), b(signal())]);
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.filter(result => result.status === "rejected")).toHaveLength(1);
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {
+    first.close(); second.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("refuses to regenerate the fingerprint key when an exchange record exists", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const ledger = createZaloOaRotationLedger(db);
+    expect(ledger.reserveCode("123", "code-fixture")).toBe(true);
+    db.exec("DELETE FROM zalo_oa_rotation_key");
+    expect(() => createZaloOaRotationLedger(db)).toThrow("missing-key");
+  } finally { db.close(); }
 });
 
 it("fences concurrent refreshes and commits only after replacement credentials are saved", async () => {

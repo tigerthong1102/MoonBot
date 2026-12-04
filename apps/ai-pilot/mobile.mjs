@@ -11,7 +11,7 @@ import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
 import { personalReconciliation } from "./mobile-byok-reconcile.mjs";
 import { personalUsage } from "./mobile-byok-ledger.mjs";
-import { providerRegistry, openRouterRegistration } from "./mobile-provider-registry.mjs";
+import { providerRegistry } from "./mobile-provider-registry.mjs";
 import { mobileOpenRouter } from "./mobile-openrouter.mjs";
 import { mobileTextSkills } from "./mobile-text-skills.mjs";
 import { mobileCatalog, preferredMobileLanguage, renderMobilePage } from "./mobile-catalog.mjs";
@@ -334,7 +334,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         const engine = models.openRouterEngine(config,gateway.configured(),companion ? null : personalAI.info(session));
         if (path === providers) return {version:1,account:owner,engines:[engine]};
         const chatPaused = config.disabledMobileSkills?.includes("chat");
-        return providerRegistry(owner,[openRouterRegistration(engine,chatPaused)]);
+        return providerRegistry(owner,engine,chatPaused);
       }));
     }
     if (method === "GET" && path === "/api/mobile-history") return json(200,{account:owner,historyGeneration:historyGeneration(owner)});

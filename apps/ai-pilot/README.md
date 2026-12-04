@@ -84,6 +84,14 @@ Mọi lượt vẫn cần kiểm tra khi gửi. Khi tạm dừng chat hay thiế
 khóa còn hiệu lực hoặc lượt sẽ được nhận từ trạng thái cấu hình. Không có nút
 chạy CLI hay ACP độc lập. Máy đã ghép dùng runtime và danh mục riêng của máy đó.
 
+Máy chủ tạo danh mục mới trong phiên đã xác minh. Adapter phía máy chủ
+khai báo các tổ hợp nhà cung cấp, nguồn tiền, phạm vi kết nối và cách xác thực.
+Hàm nội bộ `review` chỉ tra cứu đúng tài khoản, instance, driver, tuyến,
+khả năng và model trong bản danh mục đó. Hàm không nhận URL hay khóa từ
+ứng dụng, không tự chọn thay thế, không báo giá, giữ tiền hoặc gửi yêu cầu.
+Đọc lại danh mục khi trạng thái thay đổi. Kết quả xem xét cũ không cấp quyền
+thực thi. Hai driver giả trong kiểm thử không được đăng ký ở máy chủ.
+
 API này chỉ đọc. Khi thiếu phiên bản, tuyến hoặc khả năng, yêu cầu chọn lại.
 Không tự đổi engine, model hoặc nguồn tiền. Mỗi adapter mới phải kiểm lựa chọn
 và chính sách lúc nhận lượt, lưu theo lượt và từ chối retry khác lựa chọn trước

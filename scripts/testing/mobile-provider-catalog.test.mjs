@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { providerRegistry } from "../../apps/ai-pilot/mobile-provider-registry.mjs";
+import { openRouterRegistration, providerRegistry } from "../../apps/ai-pilot/mobile-provider-registry.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
 let f;
@@ -126,12 +126,12 @@ it("makes browser OAuth actions session-specific without exposing a key or chang
 
 it("keeps models and payment choices local to each registered instance and excludes adapter internals",()=>{
   const model={model:"same-name",maxOutput:32,maxPromptUsdPerMillion:1,maxOutputUsdPerMillion:2,privateNote:"internal"};
-  const route={...wallet,routeId:"wallet",provider:"fixture",auth:"accountSession",capabilities:["textChat"],
+  const route={...wallet,routeId:"wallet",auth:"accountSession",capabilities:["textChat"],
     defaultModel:model.model,models:[model],privateNote:"internal"};
-  const second={...route,routeId:"personal",payer:"personal",credentialScope:"session",auth:"fixtureLogin",state:"connectionRequired",
+  const second={...route,routeId:"personal",provider:"openrouter",payer:"personal",credentialScope:"session",auth:"openRouterOAuth",state:"connectionRequired",
     defaultModel:"other",models:[{...model,model:"other"}]};
-  const engine={instanceId:"a",driverKind:"fixture-one",displayName:"One",execution:"gateway",routes:[route,second],privateNote:"internal"};
-  const another={...engine,instanceId:"b",driverKind:"fixture-two",routes:[{...route,models:[{...model,maxOutput:64}]}]};
+  const engine={instanceId:"a",driverKind:"openrouter",displayName:"One",execution:"gateway",routes:[route,second],privateNote:"internal"};
+  const another={...engine,instanceId:"b",routes:[{...route,models:[{...model,maxOutput:64}]}]};
   const registry=providerRegistry("alice",[engine,another]);
   expect(JSON.stringify(registry)).not.toContain("internal");
   expect(registry.engines.map(e=>e.routes.map(r=>[r.action,r.models.map(m=>[m.model,m.maxOutput])]))).toEqual([
@@ -141,4 +141,22 @@ it("keeps models and payment choices local to each registered instance and exclu
   for (const entries of [[engine,engine],[{...engine,execution:"desktop"}],[{...engine,routes:[route,route]}],
     [{...engine,routes:[{...route,defaultModel:"missing"}]}],[{...engine,routes:[{...route,capabilities:["tools"]}]}]])
     expect(()=>providerRegistry("alice",entries)).toThrow("invalid_provider_registry");
+});
+
+it("rejects mismatched route identity even when chat is paused",()=>{
+  const model={model:"fixture",maxOutput:32,maxPromptUsdPerMillion:1,maxOutputUsdPerMillion:2};
+  const engine={instanceId:"example",driverKind:"openrouter",displayName:"Example",execution:"gateway",
+    capabilities:["textChat"],defaultModel:model.model,models:[model]};
+  const personal={provider:"openrouter",payer:"personal",credentialScope:"session",state:"connected"};
+  for (const [route,changes] of [
+    [wallet,[{provider:"openrouter"},{payer:"personal"},{credentialScope:"session"},{state:"connected"}]],
+    [personal,[{provider:"managed"},{payer:"accountWallet"},{credentialScope:"account"},{state:"configured"},{state:"unconfigured"}]],
+  ]) {
+    for (const change of changes)
+      expect(()=>openRouterRegistration({...engine,routes:[{...route,...change}]},true)).toThrow("invalid_provider_registry");
+    const registered=openRouterRegistration({...engine,routes:[route]},false);
+    for (const change of [...changes,{auth:"other"}])
+      expect(()=>providerRegistry("alice",[{...registered,routes:[{...registered.routes[0],...change}]}])).toThrow("invalid_provider_registry");
+    expect(()=>providerRegistry("alice",[{...registered,driverKind:"unknown"}])).toThrow("invalid_provider_registry");
+  }
 });

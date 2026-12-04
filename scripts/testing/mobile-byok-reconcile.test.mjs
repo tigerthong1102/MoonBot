@@ -556,3 +556,42 @@ it("keeps a finite review lease out of session checks when SQLite cannot read su
   const report = db.prepare(readFileSync(new URL("../../apps/ai-pilot/byok-holds.sql",import.meta.url),"utf8"));
   expect(report.all()).toEqual([{first_observation:"clock_unavailable",holds:1,reserved_micro_usd:row().reserved}]);
 });
+
+it("keeps an erased personal ID out of scoped wallet sends before and after reconciliation", async () => {
+  f.grant(account);
+  const email = account+"@example.test";
+  await f.call("/code",null,{email});
+  const {token} = await (await f.call("/login",null,{email,otp:"12345678",client:"companion"})).json();
+  const headers = {authorization:"Bearer "+token,"content-type":"application/json"};
+  async function target() {
+    const {bots:[bot]} = await (await fetch(f.url+"/api/bots",{headers})).json();
+    const {historyGeneration,threadInstance} = await (await fetch(f.url+"/api/threads/"+bot.threadId+"/messages?limit=1",{headers})).json();
+    return {bot:bot.id,threadId:bot.threadId,historyGeneration,threadInstance};
+  }
+  const old = await target();
+  expect((await post("history/erase",{historyGeneration:0,confirm:"erase-standalone-history"})).status).toBe(200);
+  await f.reopen();
+  const fresh = await target();
+  expect(fresh.historyGeneration).toBe(1);
+  expect(fresh.threadInstance).not.toBe(old.threadInstance);
+  const send = ({bot,...scope}) => fetch(f.url+"/api/bots/"+bot+"/scoped-messages",{
+    method:"POST",headers,body:JSON.stringify({...scope,account,sendId:id,text:"hello"}),
+  });
+  const stale = await send(old);
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toEqual({error:"thread_changed"});
+  const expectPayerConflict = async () => {
+    const response = await send(fresh);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({error:"request_exists"});
+  };
+  await expectPayerConflict();
+  expect(row().cost).toBeNull();
+  expect(await (await check({historyGeneration:1})).json()).toMatchObject({id,costMicros:101});
+  await expectPayerConflict();
+  expect(row().cost).toBe(101);
+  expect(calls).toBe(1);
+  expect(f.generations).toHaveLength(1);
+  for (const table of ["requests","mobile_turns","mobile_history_writers"])
+    expect(f.ledger.db.prepare("SELECT count(*) n FROM "+table).get().n).toBe(0);
+});

@@ -42,6 +42,7 @@ function fixture() {
     ledger?.db.close();
     ledger=connect();
     f.db=ledger.db;
+    f.ledger=ledger;
     f.db.exec("CREATE TABLE IF NOT EXISTS holds(id TEXT PRIMARY KEY COLLATE NOCASE,payer TEXT); CREATE TABLE IF NOT EXISTS events(payload TEXT); CREATE TABLE IF NOT EXISTS blocks(owner TEXT,reason TEXT)");
     const tx=ledger.tx.bind(ledger);
     ledger.tx=work=>{
@@ -296,4 +297,40 @@ it("closes reopened and peer databases before removing the fixture directory",()
   const directory=dirname(original.prepare("PRAGMA database_list").get().file);
   f.open();
   expect(peer.db.isOpen && f.db.isOpen && existsSync(directory)).toBe(true);
+});
+
+it.each(["reserve","claim","success"])("shares the gateway transaction with real wallet allocations at %s",async stage=>{
+  const f=fixture(),r=request();
+  const limits={enabled:true,monthlyMicros:10,dailyMicros:10,requestsPerMinute:1,concurrent:1};
+  f.db.exec("CREATE TABLE mobile_turns(owner TEXT,id TEXT,thread TEXT,state TEXT,PRIMARY KEY(owner,id))");
+  const binding=pin=>({
+    owner:pin.review.choice.account,id:pin.id,fingerprint:digest(JSON.stringify(pin)),amount:pin.reserveMicros,
+    model:pin.review.choice.model,token:"fixture-attempt",mobileThread:pin.threadId,
+  });
+  f.accounting.reserve=(db,pin)=>{
+    if(pin.review.choice.payer!=="accountWallet") return false;
+    f.ledger.claimMobileTrialInTransaction("alice",{version:"fixture",currency:"usd",managedLimits:limits,
+      mobileTrial:{creditMicros:10,days:1,maxAccounts:1}});
+    db.prepare("INSERT INTO mobile_turns VALUES(?,?,?,'running')").run("alice",pin.id,pin.threadId);
+    f.ledger.reserveWalletInTransaction(binding(pin),limits);
+    return stage!=="reserve";
+  };
+  f.accounting.verifyHold=(_db,pin)=>f.ledger.claimWalletInTransaction(binding(pin));
+  if(stage==="claim") f.db.exec(`CREATE TRIGGER reject_claim BEFORE UPDATE OF state ON gateway_pins
+    WHEN NEW.state='attempted' BEGIN SELECT RAISE(ABORT,'claim failed'); END`);
+  const pending=f.send(r,f.quote(r).confirmation);
+  if(stage==="success") await expect(pending).resolves.toMatchObject({settlement:"pending"});
+  else await expect(pending).rejects.toThrow();
+  expect(f.calls).toEqual(stage==="success"?["a"]:[]);
+  if(stage==="reserve"){
+    for(const table of ["gateway_pins","grants","allocations","managed_rate","mobile_turns"]) expect(f.rows(table)).toEqual([]);
+    return;
+  }
+  expect(f.rows("gateway_pins")[0].state).toBe(stage==="claim"?"unsent":"observed");
+  expect(f.rows("inference_attempts")[0].preparing).toBe(stage==="claim"?1:0);
+  expect(f.rows("grants")[0].spent).toBe(10);
+  f.db.exec("UPDATE inference_attempts SET expires=0");
+  f.open();
+  expect(f.ledger.recoverPreparing()).toBe(stage==="claim");
+  expect(f.rows("grants")[0].spent).toBe(stage==="claim"?0:10);
 });

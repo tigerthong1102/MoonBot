@@ -145,3 +145,33 @@ Worker kiểm tra phiên email và chủ sở hữu installation. Mỗi ô soạ
 ### Chat đồng bộ theo tài khoản
 
 Bật `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1` ở gateway để iPhone và máy tính đọc cùng hội thoại sau khi đăng nhập. Khi cửa sổ đang hiển thị, danh sách hội thoại và nội dung mới được cập nhật tự động. Yêu cầu cần ứng dụng trên máy tính hiện một thông báo trong hội thoại và có thể đọc lại khi máy lên mạng. Trong pilot Electron, đặt `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` bằng origin HTTPS đã cấu hình trong `OMB_CONTROL_PLANE_URL` để mở chat tài khoản bằng phiên đăng nhập desktop hiện tại.
+
+### OpenAI direct text pricing contract (offline only)
+
+`mobile-openai-policy.mjs` has no route, deployed catalog entry, credential
+loader, reservation writer or settlement path. The synthetic examples in
+`scripts/testing/mobile-openai-policy.test.mjs` are not provider prices.
+
+Supply a trusted, unambiguous operator record with explicit enablement,
+revision, provider `openai-direct`, exact model, tier `default`, currency
+`USD`, positive integer strings for maxInput and maxOutput, and usdPerMillion
+decimal strings for input, cached input (`cached`) and output. Up to nine
+fractional digits are supported. Cached input must be explicit, may be zero
+and cannot exceed regular input. No other tier, surcharge or pricing band
+is represented. Reject ambiguous source records before constructing objects.
+
+The immutable snapshot binds the personal payer, owner, session proof, key
+hash, thread and send ID to canonical terms. Keep the policy string private
+in the existing usage row and bind its digest into the request fingerprint.
+The ceiling assumes all input misses the cache and both token caps are
+enforced. It is neither evidence of a charge nor a safe limit without a
+verified bound on the entire encoded request including message overhead.
+
+The read-only pin check compares the expected digest, current terms and
+unsettled row inside the caller's transaction, including the separate session
+proof column when present. Use the ledger's immediate write transaction for
+admission. A match alone must never authorize dispatch or a retry. A future
+adapter must independently verify the current session, key and project,
+cross-payer history, request fingerprint, offer consent, actual model and
+service tier, checked aggregate limits and the single dispatch transition.
+Keep uncertain charges pending until authoritative evidence is available.

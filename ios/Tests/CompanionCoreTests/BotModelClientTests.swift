@@ -86,6 +86,10 @@ final class BotModelClientTests: XCTestCase {
             let blocked = json.replacingOccurrences(of: #""variants":"#, with: field + #","variants":"#)
             XCTAssertTrue(try decode(blocked).offeredVariants(for: "m").isEmpty)
         }
+        for field in [#""authenticated":false"#, #""notEngineCli":true"#] {
+            let blocked = json.replacingOccurrences(of: #""state":"#, with: field + #","state":"#)
+            XCTAssertTrue(try decode(blocked).offeredVariants(for: "m").isEmpty)
+        }
         let saved = ModelSelection(instanceId: "a", model: "m", variant: "no-longer-listed")
         XCTAssertEqual(try JSONDecoder().decode(ModelSelection.self, from: JSONEncoder().encode(saved)), saved)
         XCTAssertNil(saved.switching(to: "a", model: "other", saved: saved).variant)

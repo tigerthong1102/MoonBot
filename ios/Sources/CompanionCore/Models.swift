@@ -648,6 +648,8 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
     public var authenticated: Bool?
     public var version: String?
 
+    public var notEngineCli: Bool? = nil
+
     public var isAvailable: Bool { state == "available" }
 }
 
@@ -704,7 +706,8 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
     public func offeredVariants(for model: String) -> [ModelVariant] {
         let matches = models.options.filter { $0.id == model }
         guard capabilities?.modelVariants == true, capabilities?.strictModelVariants == true,
-              snapshot.isAvailable, modelsUnconfirmed != true, matches.count == 1,
+              snapshot.isAvailable, snapshot.authenticated != false, snapshot.notEngineCli != true,
+              modelsUnconfirmed != true, matches.count == 1,
               let option = matches.first, option.id.utf8.elementsEqual(model.utf8),
               option.orgBlocked != true, option.needsCliUpdate == nil,
               let variants = option.variants,

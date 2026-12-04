@@ -155,12 +155,13 @@ const POPUP_WAIT_MS = 2_000;
 
 /** A tab the action made the page open, such as a sign-in popup: it is set up, then named. */
 async function openedNote(context: ToolContext, tab: Tab, known: ReadonlySet<string>): Promise<string | null> {
-  for (const page of context.browser.settingUp()) {
-    if (page.openerId === tab.page.targetId) await context.browser.waitForPage((candidate) => candidate === page, POPUP_WAIT_MS).catch(() => undefined);
-  }
+  const budget = remaining(context, POPUP_WAIT_MS);
+  const deadline = Date.now() + budget;
+  await context.browser.waitForPopups(tab.page.targetId, budget);
   const opened = context.tabs.list().filter((candidate) => !known.has(candidate.id) && candidate.openerTabId === tab.id);
   if (!opened.length) return null;
-  await context.browser.refreshTargets().catch(() => undefined);
+  const left = deadline - Date.now();
+  if (left > 0) await context.browser.refreshTargets(left).catch(() => undefined);
   const front = context.active();
   return opened.map((candidate) => `The page opened a new tab ${candidate.id} at ${sanitizeUrl(candidate.page.url()) || candidate.page.url()}${candidate === front ? ", now in front" : ""}; take a snapshot to act on it.`).join(" ");
 }

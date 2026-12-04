@@ -163,6 +163,17 @@ confirmation. Do not enable this for customers until there is a staffed process,
 purpose-specific verification mail, a retention decision, a way to record external
 outcomes and a tested restore procedure that reapplies revocations.
 
+Native clients can check availability without sending mail by posting only
+`{"account":"<current account id>"}` to `/api/account-deletion/preflight` with
+their current gateway session. Show the option only on HTTP 200 with version
+`1`, acceptanceState `external_review_required`, and a valid maskedEmail hint
+(e.g. `a***@e***`). Hide it on any other result, including unsupported email
+formats. Discard stale responses after a session change. Never cache or log
+the hint. It may collide or change and is only for display. Bind requests to
+the same account and session. Preflight creates no challenge or receipt and
+does not guarantee eligibility. Start and confirm still enforce their own
+checks. Only an accepted confirmation establishes a pending review.
+
 This review depends on the integrated reminder, excerpt, model and AI schedule
 tables. Do not apply it to a history-only gateway. Before any rollout, integrate
 and retest current session, payer and provider-ledger changes together. Drain

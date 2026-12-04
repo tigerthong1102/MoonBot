@@ -102,3 +102,16 @@ export function accountDeletion(ledger,accounts) {
   }
   return {start,confirm,receipt};
 }
+
+export function deletionPreflight(email) {
+  const unavailable=()=>new Fault(409,"deletion_identity_unavailable");
+  if (typeof email!=="string" || email.length>254) throw unavailable();
+  const parts=email.split("@");
+  const [local,domain]=parts;
+  if (parts.length!==2 || local.length<2 || local.length>64 || !/^[a-z0-9][a-z0-9._+-]*$/i.test(local) ||
+      local.endsWith(".") || local.includes("..")) throw unavailable();
+  const labels=domain.split(".");
+  if (labels.length<2 || labels[0].length<2 ||
+      labels.some(label=>!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))) throw unavailable();
+  return {version:1,acceptanceState:"external_review_required",maskedEmail:local[0]+"***@"+domain[0]+"***"};
+}

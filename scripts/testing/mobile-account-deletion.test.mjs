@@ -226,3 +226,59 @@ test("a new request can close only after ordinary provider settlement and replay
  expect(db.prepare("SELECT cost FROM mobile_byok_usage").get().cost).toBe(100);
  expect(f.generations).toHaveLength(1);
 }));
+
+test("native deletion preflight is private, read-only and rechecks issuer and local session",async()=>{
+ const f=await startMobileFixture();
+ try {
+   const email="alice@example.test", account="alice", otp="12345678";
+   await f.call("/code",null,{email});
+   const {token}=await (await f.call("/login",null,{client:"companion",email,otp})).json();
+   const post=(data={account},bearer=token,op="preflight")=>fetch(f.url+"/api/account-deletion/"+op,{
+     method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+bearer},body:JSON.stringify(data)
+   });
+   const denied=async(p,status)=>{
+     const r=await p, body=await r.json();
+     expect(r.status,JSON.stringify(body)).toBe(status);
+     expect(Object.keys(body)).toEqual(["error"]);
+     expect(typeof body.error).toBe("string");
+     expect(JSON.stringify(body)).not.toMatch(/alice|example|maskedEmail/);
+   };
+   await denied(post(),404);
+   f.settings.accountDeletionReview=true;
+   await denied(post({account},"invalid"),401);
+   await denied(post({account:"bob"}),409);
+   await denied(post({account,otp}),400);
+   const check=async()=>{
+     const r=await post();
+     expect(r.headers.get("cache-control")).toBe("no-store");
+     expect(await r.json()).toEqual({version:1,acceptanceState:"external_review_required",maskedEmail:"a***@e***"});
+   };
+   await check();
+   expect((await f.call("/login",null,{client:"companion",email,otp})).ok).toBe(false);
+   const rows=()=>f.ledger.db.prepare("SELECT * FROM deletion_challenges").all();
+   expect(rows()).toEqual([]);
+   expect((await post({account},token,"start")).status).toBe(200);
+   const before=rows();
+   expect(before).toHaveLength(1);
+   await check();
+   expect(rows()).toEqual(before);
+   const user=[...f.tokens.values()][0];
+   user.id="bob";
+   await denied(post(),401);
+   user.id=account;
+   f.behavior.authOffline=true;
+   await denied(post(),503);
+   f.behavior.authOffline=false;
+   user.emailVerified=false;
+   await denied(post(),401);
+   user.emailVerified=true;
+   user.email="a@example.test";
+   await denied(post(),409);
+   user.email=email;
+   f.behavior.beforeMe=()=>{f.settings.accountDeletionReview=false};
+   await denied(post(),404);
+   f.settings.accountDeletionReview=true;
+   f.behavior.beforeMe=()=>f.ledger.db.exec("DELETE FROM mobile_sessions WHERE owner='alice'");
+   await denied(post(),401);
+ } finally {await f.close()}
+});

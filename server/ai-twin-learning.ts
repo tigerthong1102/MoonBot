@@ -30,6 +30,18 @@ export function hasTwinAnswerMarker(value: string, afterFirst = false): boolean 
   return normalizeLearningText(value).split("\n").some((line, index) => (!afterFirst || index > 0) && (hasAnswerLabel(line.trimStart()) || hasCorrectionLabel(line.trimStart())));
 }
 export const isTwinAcknowledgment = (text: string) => /^(?:(?:thanks|thank you)(?: very much| for (?:checking|letting me know|your help|the update))?|noted|got it|cảm ơn(?: bạn)?|đã rõ|obrigad[oa])[!.\s]*$/iu.test(text.normalize("NFC").trim());
+function isPaymentFeeQuestion(text: string): boolean {
+  const clauses = text.replace(/[^\S\n]+/gu, " ").split(/ *[,，] */u);
+  if (clauses.length !== 2) return false;
+  const [condition, question] = clauses as [string, string];
+  if (/^(?:is there (?:a|any) fee|are there any fees)\s*[?？]$/iu.test(question)) {
+    return /^(?:when|if) (?:paying|(?:i|we|you) pay) (?:by|via|with) (?:(?:(?:a|my|our|your) )?(?:(?:credit|debit) )?card|cash|(?:bank|wire) transfer)$/iu.test(condition);
+  }
+  if (/^(?:(?:tôi|mình|bạn) )?có (?:(?:mất|tốn) phí|phụ phí) không(?: ạ)?\s*[?？]$/iu.test(question)) {
+    return /^(?:khi|nếu) (?:(?:tôi|mình|bạn) )?(?:thanh toán (?:bằng|qua) (?:thẻ(?: (?:tín dụng|ghi nợ))?|tiền mặt|chuyển khoản(?: ngân hàng)?)|chuyển khoản(?: ngân hàng)?)$/iu.test(condition);
+  }
+  return false;
+}
 export function hasAmbiguousTwinAnswerQuestion(value: string): boolean {
   if (value.length > 2_000) return true;
   let text = normalizeLearningText(value).replaceAll("’", "'").trim();
@@ -49,7 +61,7 @@ export function hasAmbiguousTwinAnswerQuestion(value: string): boolean {
   const clauses = text.split(/[?？]/u).map(clause => clause.trim()).filter(Boolean);
   if (clauses.length > 1 && clauses.every(clause => /^(?:can|could|would|will|should|must|is|are|was|were|do|does|did|have|has|had|may|which|why|what|when|where|who|how)\b/iu.test(clause) && !/[.!。！;；,:：，\n—–]/u.test(clause.replace(/(?<=\d)\.(?=\d)/gu, "")))) return false;
   const contextualQuestion = /^(?:for|about|regarding)\s+(?:this|the|your|our)\s+(?:invoice|order|payment|receipt|account|contract|delivery|refund)\s*[,，]\s*(?:can|could|would|will|should|is|are|do|does|why|what|when|where|who|how)\b[^,，]*[?？]$/iu.test(text);
-  const paymentMethodQuestion = /^(?:when|if)\s+paying\s+by\s+(?:card|cash)\s*[,，]\s*is\s+there\s+(?:a|any)\s+fee\s*[?？]$/iu.test(text);
+  const paymentMethodQuestion = isPaymentFeeQuestion(text);
   const wrappedQuestion = questionLead && /^[^\n]+\n\s*(?:by|with|in|on|at|for|from|to|using|via|the\s+(?:fee|invoice|amount|bill|payment))\b[^\n]*[?？]$/iu.test(text);
   const politeQuestion = questionLead && /^[^,，\n]+[,，]\s*please\s*[?？]$/iu.test(text);
   const afterLabel = text.replace(/^(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]/iu, "");

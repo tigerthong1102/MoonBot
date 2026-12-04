@@ -3,10 +3,25 @@
     <string name="mobile_standalone_chat">Chat without a computer</string>
     <string name="mobile_browser_unavailable">Install a browser to open chat.</string>
     <string name="mobile_otp">Email code</string>
+    <string name="mobile_code_help">Enter the code if it arrives. To request another code, choose Change email.</string>
+    <string name="mobile_invalid_email">Enter a valid email address.</string>
+    <string name="mobile_code_uncertain">We could not confirm that the code was sent. Check your email, or request another code.</string>
     <string name="mobile_change_email">Change email or resend</string>
     <string name="mobile_sign_in">Sign in</string>
     <string name="mobile_send_code">Send email code</string>
     <string name="mobile_sign_in_again">Sign in again to continue chatting</string>
     <string name="mobile_save_history">Save chats to my account</string>
     <string name="mobile_allow_drafts">Send desktop tasks to my receiving computer</string>
+    <string name="mobile_sign_out">Sign out</string>
+    <string name="mobile_logout_confirmation">Remove this account from this phone and ask the server to end this sign-in session?</string>
+    <string name="mobile_logout_unconfirmed">The account was removed from this phone. The server did not confirm that the session ended.</string>
+    <string name="mobile_logout_local_failed">Could not confirm removal from this phone. Please try again.</string>
+    <string name="mobile_logout_previous_unconfirmed">The server did not confirm that the previous session ended. This connection remains on the phone.</string>
+    <string name="mobile_logout_replacement_retained">This connection remains on the phone. Check it before trying to remove it again.</string>
+    <string name="mobile_wait_for_turn">Wait for this turn to finish</string>
+    <string name="mobile_auth_rate_limited">Too many sign-in attempts. Wait before trying again.</string>
+    <string name="mobile_auth_unavailable">The sign-in service is unavailable. Try again later.</string>
+    <string name="mobile_auth_unverified_code">The code could not be verified. Check the code or request a new one.</string>
+    <string name="mobile_auth_failed">Sign-in failed. Check the code and try again.</string>
+    <string name="mobile_use_existing_code">I already have a code</string>
 </resources>

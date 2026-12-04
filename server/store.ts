@@ -1,5 +1,4 @@
-import { existsSync, readFileSync, mkdirSync, rmSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { existsSync, readFileSync, mkdirSync, rmSync } from "node:fs"; import { createHash } from "node:crypto"; import { boundedActivePath, boundedCompleteEvidence } from "./bounded-active-path.ts";
 import { persistedPin, tightenRegistryFile } from "./store-persistence-helpers.ts";
 import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
 import { OwnedFile, writeFileAtomic } from "./atomic.ts"; import { saveLater, saveSoon, supersedeLaterSave } from "./save-batch.ts"; import { discardTranscriptFiles, messagesFile, resetTranscriptState } from "./transcript-cleanup.ts";
@@ -34,7 +33,7 @@ import type { AgentPart, PartPair, RoomPart } from "./package-parts.ts";
 import type {
   BotActivity, GroupDefaultResponder, GroupTask as GroupTaskRecord,
   TaskClosedBy, TaskOpenedBy, TaskUsage, WireBot, WireGroup,
-  WireMessage, WireTask, BotProject as BotProjectRecord,
+  WireMessage, BotProject as BotProjectRecord,
 } from "../shared/wire.ts";
 import { movesThreadToTop, nextOpenThread } from "../shared/wire.ts";
 import { parseConnectorTools } from "./connector-tools.ts"; import { recoverThreadGrantsOnce, rewriteGrantLists, type GrantRewrite } from "./always-allow.ts";
@@ -44,7 +43,10 @@ import { appsFromCreator } from "./inherited-apps.ts"; import { newBotOwner, sha
 import { ThreadCache, type ThreadState } from "./thread-cache.ts";
 import { newestBranchLeaf } from "./thread-branch.ts";
 import { titleFromMessage, UNTITLED_TASK } from "./thread-title.ts"; export { titleFromLlm } from "./thread-title.ts";
-import { buildTask, mirrorActiveTask, threadTitleFrom, UNTITLED_THREAD } from "./task-record.ts"; export { toWireTask } from "./task-record.ts";
+import { TASK_PATCH_FIELDS, type TaskPatch, type TaskRecord, type AssertExact, type AssertSameKeys,
+  buildTask, mirrorActiveTask, threadTitleFrom, UNTITLED_THREAD } from "./task-record.ts";
+export { toWireTask, taskWireProjectionIsExact, type TaskRecord, type TaskPatch,
+  type TaskWirePrivateKeys, type TaskWireDerivedKeys, type TaskWireProjection, type TaskWireProjectionIsExact } from "./task-record.ts";
 import { createBotFork, createGroupFork } from "./store-forks.ts";
 import { activeGroupTask, groupTaskByThread, groupTasks, migrateGroupTaskRead, mirrorActiveGroupTask, refreshGroupUnread, setGroupTaskRead, syncGroupReadPatch } from "./group-task-state.ts";
 export { titleFromMessage, UNTITLED_TASK } from "./thread-title.ts";
@@ -77,36 +79,7 @@ export function isProjectEmoji(value: unknown): value is string {
   return typeof value === "string" && value.length <= 64 && projectEmojiPattern.exec(value)?.[0] === value;
 }
 
-export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
-  resumeCursors: Record<string, unknown>;
-  lastInstanceId?: string;
-  handedMessages?: Record<string, HandedState>;
-  appliedCompactionId?: string;
-  contextFloor?: number;
-  lastContextModel?: string;
-  /** Absent (legacy) may be a person's choice: only an "auto" pin yields to a Works on change. */
-  surfaceSource?: "user" | "auto";
-  /** Epoch ms a person last wrote here: never a teammate, routine, webhook, the bot itself or a Slack relay. */
-  askedAt?: number;
-}
-
-export type TaskWirePrivateKeys = "resumeCursors" | "lastInstanceId" | "handedMessages" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "surfaceSource" | "askedAt";
-export type TaskWireDerivedKeys = "surfaceAuto" | "followsBotModel";
-export type TaskWireProjection = Pick<TaskRecord, Exclude<keyof TaskRecord, TaskWirePrivateKeys>> & Pick<WireTask, TaskWireDerivedKeys>;
-type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
-type AssertSameKeys<A, B> = [keyof A] extends [keyof B] ? ([keyof B] extends [keyof A] ? true : never) : never;
-/** TS lets an optional extra field through (a type without it still extends {field?: T}), so keys are checked too. */
-export type TaskWireProjectionIsExact = AssertExact<WireTask, TaskWireProjection> & AssertSameKeys<WireTask, TaskWireProjection>;
-export const taskWireProjectionIsExact: TaskWireProjectionIsExact = true;
-
 const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] as string[] };
-
-const TASK_PATCH_FIELDS = [
-  "title", "projectId", "modelSelection", "approvalMode", "autoApprove", "alwaysAllow",
-  "unread", "lastReadMessageId", "rewound", "archivedAt", "pinned", "pinnedMessageId", "resumeCursors", "lastInstanceId", "cwd",
-  "routineRunId", "surface", "surfaceSource", "snoozedUntil", "link", "linkAuto", "doneWhen", "dueDate", "appliedCompactionId", "contextFloor", "lastContextModel", "usage", "setupRequest", "botApi", "botApiAsOwner", "outside",
-] as const satisfies readonly (keyof TaskRecord)[];
-export type TaskPatch = Partial<Pick<TaskRecord, typeof TASK_PATCH_FIELDS[number]>>;
 
 export type GroupTaskPatch = Partial<Pick<GroupTaskRecord, "title" | "pinned">> & { turnTimeoutMinutes?: number | null; archivedAt?: number | null; activity?: "waiting-on-you" | null };
 
@@ -125,7 +98,8 @@ export type StoreChange =
   | { type: "group"; groupId: string }
   | { type: "group.deleted"; groupId: string };
 
-export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks"> {
+export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks" | "strictModelVariant"> {
+  strictVariant?: ModelSelection;
   tasks?: TaskRecord[];
   avatarUrl?: string;
   resumeCursors: Record<string, unknown>; home?: { place: string; placeName: string; botId: string; kind?: "computer" | "cloud"; gone?: "off" | "missing" }; mainThreadChoice?: string; // mainThreadChoice ("Set as main thread") is host-only; clients get mainThreadId.
@@ -145,9 +119,9 @@ export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks"> {
   assignedSkills?: string[];
 }
 
-export type BotWirePrivateKeys = "resumeCursors" | "home" | "mainThreadChoice" | "tasks" | "avatarUrl" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "packageBase" | "assignedSkills";
+export type BotWirePrivateKeys = "strictVariant" | "resumeCursors" | "home" | "mainThreadChoice" | "tasks" | "avatarUrl" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "packageBase" | "assignedSkills";
 export type BotWireProjection = Pick<BotRecord, Exclude<keyof BotRecord, BotWirePrivateKeys>>;
-export type BotWireProjectionIsExact = AssertExact<Omit<WireBot, "avatarUrl" | "tasks">, BotWireProjection> & AssertSameKeys<Omit<WireBot, "avatarUrl" | "tasks">, BotWireProjection>;
+export type BotWireProjectionIsExact = AssertExact<Omit<WireBot, "avatarUrl" | "tasks" | "strictModelVariant">, BotWireProjection> & AssertSameKeys<Omit<WireBot, "avatarUrl" | "tasks" | "strictModelVariant">, BotWireProjection>;
 export const botWireProjectionIsExact: BotWireProjectionIsExact = true;
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
@@ -245,6 +219,15 @@ export class Store {
   private personName: () => string | undefined;
   /** How a new bot is shared; a Team Cloud sets its own rule. */
   newBotSharing: NewBotSharingRule = sharedUnlessRestricted;
+  private modelWrites = new WeakMap<BotRecord | TaskRecord, symbol>();
+
+  watchModelSelection(bot: BotRecord, task: TaskRecord): () => boolean {
+    const botWrite = this.modelWrites.get(bot), taskWrite = this.modelWrites.get(task);
+    const defaults = bot.modelSelection, own = task.modelSelection;
+    return () => this.modelWrites.get(bot) === botWrite && this.modelWrites.get(task) === taskWrite &&
+      bot.modelSelection === defaults && task.modelSelection === own;
+  }
+
   private listeners = new Set<(change: StoreChange) => void>();
   private registeringInitialSections = true;
   private readonly botsFile = new OwnedFile(BOTS_FILE, { mode: 0o600 }); private readonly groupsFile = new OwnedFile(GROUPS_FILE, { mode: 0o600 });
@@ -475,7 +458,7 @@ export class Store {
         botsMigrated = true;
       }
       for (const task of b.tasks) {
-        if (clearModelCopies && task.modelSelection !== undefined && sameModelSelection(task.modelSelection, b.modelSelection)) {
+        if (clearModelCopies && !task.strictVariant && task.modelSelection !== undefined && sameModelSelection(task.modelSelection, b.modelSelection)) {
           delete task.modelSelection;
           botsMigrated = true;
         }
@@ -1100,6 +1083,8 @@ export class Store {
     }
     return path.reverse();
   }
+  readonly savedSourcePath = mdb.readSavedSourcePath;
+  boundedActivePath(threadId: string, limit: number, maxRowBytes: number, requireComplete = false, onHistory?: (history: Message[]) => void, omitBotText = false): Message[] | null { const state = this.threads.get(threadId) ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes); if (onHistory) { const complete = requireComplete ? boundedCompleteEvidence(state, limit, maxRowBytes) : null; if (complete) onHistory(complete.history); return complete?.path ?? null; } return boundedActivePath(state, limit, maxRowBytes, requireComplete, omitBotText) ?? (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes, omitBotText) : null); }
 
   markTerminalAssistantMessage(threadId: string, turnId: string): Message | null {
     const path = this.activePath(threadId);
@@ -1416,7 +1401,7 @@ export class Store {
   applyModelDefault(id: string, modelSelection: ModelSelection): BotRecord | null {
     const previous = this.own(id);
     if (!previous) return null;
-    const next: BotRecord = { ...previous, modelSelection: structuredClone(modelSelection), tasks: this.withDefaultModel(previous, modelSelection) };
+    const next: BotRecord = { ...previous, strictVariant: undefined, modelSelection: structuredClone(modelSelection), tasks: this.withDefaultModel(previous, modelSelection) };
     this.saveBots(this.bots.map((candidate) => candidate.id === id ? next : candidate));
     this.bots = this.bots.map((candidate) => candidate.id === id ? next : candidate);
     this.emit({ type: "bot", botId: id });
@@ -1486,6 +1471,7 @@ export class Store {
     if (Object.hasOwn(patch, "groupUsername")) throw new Error("Bot usernames require identity verification");
     const bot = this.own(id);
     if (!bot) return null; patch = reshowWhenMoved(bot, patch);
+    if (patch.modelSelection && !Object.hasOwn(patch, "strictVariant")) patch = { ...patch, strictVariant: undefined };
     if (patch.connectorTools !== undefined) {
       const parsed = parseConnectorTools(patch.connectorTools);
       if (!parsed.ok) throw new Error(parsed.error);
@@ -1505,6 +1491,7 @@ export class Store {
     const toAsk = patch.modelSelection ? (bot.tasks ?? []).filter((task) => task.modelSelection === undefined &&
       this.switchNeedsAsk(id, task.threadId, bot.modelSelection, patch.modelSelection!)) : [];
     // Revocations take effect in memory even when the disk write fails.
+    if (patch.modelSelection) this.modelWrites.set(bot, Symbol());
     Object.assign(bot, patch); if (patch.connectorScopes !== undefined) grantScopedApps(bot);
     for (const task of toAsk) Object.assign(task, structuredClone(ASK_NOW));
     const task = this.activeTask(id);
@@ -1542,7 +1529,7 @@ export class Store {
     const bot = this.own(id);
     if (!bot) return null;
     const next = { ...bot, ...reshowWhenMoved(bot, patch), ...(modelSelection ? {
-      modelSelection: structuredClone(modelSelection), tasks: this.withDefaultModel(bot, modelSelection),
+      strictVariant: undefined, modelSelection: structuredClone(modelSelection), tasks: this.withDefaultModel(bot, modelSelection),
     } : {}) };
     if (patch.soul !== undefined) {
       next.soulHash = soulHash(patch.soul);
@@ -2036,6 +2023,10 @@ export class Store {
     if (patch.projectId !== undefined && !this.project(botId, patch.projectId)) return null;
     const revocation = keptRevocation(threadApproval(task, bot), threadApproval({ ...task, ...patch }, bot), patch);
     this.commitBotChange(bot, "the thread change", () => {
+      if (Object.hasOwn(patch, "modelSelection")) {
+        this.modelWrites.set(task, Symbol());
+        delete task.strictVariant;
+      }
       for (const key of TASK_PATCH_FIELDS) {
         if (Object.prototype.hasOwnProperty.call(patch, key)) {
           Object.assign(task, { [key]: structuredClone(patch[key]) });
@@ -2075,20 +2066,24 @@ export class Store {
 
   /** One write: never publish a new provider before its approval downgrade. */
   switchTaskModel(botId: string, threadId: string, selection: ModelSelection,
-    updateBotDefault: boolean, resetApprovalToAsk: boolean, taskPatch: TaskPatch = {}): TaskRecord | null {
+    updateBotDefault: boolean, resetApprovalToAsk: boolean, taskPatch: TaskPatch = {}, strict = false): TaskRecord | null {
     const bot = this.own(botId);
     const task = this.taskByThread(botId, threadId);
     if (!bot || !task) return null;
     const approval = resetApprovalToAsk ? structuredClone(ASK_NOW) : {};
-    const own = sameModelSelection(selection, updateBotDefault ? selection : bot.modelSelection) ? undefined : structuredClone(selection);
-    const nextTask = persistedPin({ ...task, ...taskPatch, modelSelection: own, ...approval,
+    const followsDefault = updateBotDefault || (!strict && sameModelSelection(selection, bot.modelSelection));
+    const own = followsDefault ? undefined : structuredClone(selection);
+    const strictVariant = strict ? structuredClone(selection) : undefined;
+    const nextTask = persistedPin({ ...task, ...taskPatch, strictVariant: own ? strictVariant : undefined, modelSelection: own, ...approval,
       ...(typeof taskPatch.title === "string" ? { title: taskPatch.title.trim().slice(0, 80) || UNTITLED_THREAD } : {}) });
     const others = updateBotDefault ? this.withDefaultModel(bot, selection)! : bot.tasks!;
     const nextTasks = bot.tasks!.map((candidate, index) => candidate === task ? nextTask : others[index]!);
-    const botPatch = updateBotDefault ? { modelSelection: structuredClone(selection), ...approval } : {};
+    const botPatch = updateBotDefault ? { strictVariant, modelSelection: structuredClone(selection), ...approval } : {};
     this.saveBots(this.bots.map((candidate) => candidate === bot ? { ...bot, ...botPatch, tasks: nextTasks } : candidate));
     bot.tasks!.forEach((candidate, index) => Object.assign(candidate, nextTasks[index]));
     Object.assign(bot, botPatch);
+    this.modelWrites.set(task, Symbol());
+    if (updateBotDefault) this.modelWrites.set(bot, Symbol());
     this.emit({ type: "bot", botId });
     return task;
   }
@@ -2101,13 +2096,18 @@ export class Store {
     const patches = bot.tasks.map((task): Partial<TaskRecord> | null => !listed.has(task.threadId) || task.modelSelection === undefined ? null : {
       ...reset(task.modelSelection, bot.modelSelection),
       modelSelection: undefined,
+      strictVariant: undefined,
       ...(this.switchNeedsAsk(botId, task.threadId, task.modelSelection, bot.modelSelection) ? structuredClone(ASK_NOW) : {}),
     });
     const moved = bot.tasks.filter((_, index) => patches[index]).map((task) => task.threadId);
     if (!moved.length) return [];
     const nextTasks = bot.tasks.map((task, index) => patches[index] ? { ...task, ...patches[index] } : task);
     this.saveBots(this.bots.map((candidate) => candidate === bot ? { ...bot, tasks: nextTasks } : candidate));
-    bot.tasks.forEach((task, index) => { if (patches[index]) Object.assign(task, patches[index]); });
+    bot.tasks.forEach((task, index) => {
+      if (!patches[index]) return;
+      this.modelWrites.set(task, Symbol());
+      Object.assign(task, patches[index]);
+    });
     const active = bot.tasks.find((task) => task.threadId === bot.threadId);
     if (active) mirrorActiveTask(bot, active);
     this.emit({ type: "bot", botId });

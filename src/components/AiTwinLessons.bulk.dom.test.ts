@@ -59,3 +59,65 @@ it("uses the reviewed revision and asks for refresh if the Twin changed", async 
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   expect(document.activeElement).toBe(button(host, "Teach a lesson"));
 });
+
+it("keeps the failed draft and error when another review arrives during save", async () => {
+  const host = document.createElement("div"); document.body.append(host);
+  const root = createRoot(host); roots.push(root);
+  const first = { thread: "one", message: "first", question: "Old question?", text: "Old answer." };
+  const next = { thread: "one", message: "next", question: "New question?", text: "New answer." };
+  const props = { twin, lessons: [], changed: vi.fn(), refresh: vi.fn() };
+  let fail: (reason: unknown) => void = () => {};
+  vi.mocked(api).mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; }));
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: first })));
+  await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: next })));
+  await act(async () => fail(new Error("offline")));
+  expect(host.querySelector<HTMLInputElement>('input:not([type="checkbox"])')?.value).toBe("Old question?");
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: { ...next } })));
+  expect(host.querySelector<HTMLInputElement>('input:not([type="checkbox"])')?.value).toBe("New question?");
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
+it("keeps edited text after a conflict and requires renewed review", async () => {
+  const host = document.createElement("div"); document.body.append(host);
+  const root = createRoot(host); roots.push(root);
+  const example = { thread: "one", message: "first", question: "Question?", text: "Original answer.", digest: "a".repeat(64) };
+  const props = { twin, lessons: [], changed: vi.fn(), refresh: vi.fn(), refreshLearning: vi.fn() };
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example })));
+  const answer = host.querySelector("textarea")!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(answer, "My edited answer."); answer.dispatchEvent(new Event("input", { bubbles: true })); });
+  vi.mocked(api).mockRejectedValueOnce(new ApiError("twin_source_review_needed", 409, { error: "twin_source_review_needed" }));
+  await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(host.querySelector("textarea")?.value).toBe("My edited answer.");
+  expect(host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  expect(props.refreshLearning).toHaveBeenCalledOnce();
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: null, allowedSources: ["one"] })));
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: { ...example, digest: "b".repeat(64) }, allowedSources: ["one"] })));
+  expect(host.querySelector("textarea")?.value).toBe("My edited answer.");
+  expect(host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: null, allowedSources: ["one"] })));
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: { ...example, digest: "a".repeat(64) }, allowedSources: ["one"] })));
+  expect(host.querySelector("textarea")?.value).toBe("My edited answer.");
+  expect(host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example: null, allowedSources: [] })));
+  expect(host.querySelector("textarea")).toBeNull();
+});
+
+it("rechecks the original source when a reviewed draft is no longer in the suggestion list", async () => {
+  const host = document.createElement("div"); document.body.append(host);
+  const root = createRoot(host); roots.push(root);
+  const example = { thread: "one", message: "first", question: "Question?", text: "Original answer.", digest: "a".repeat(64) };
+  const props = { twin, lessons: [], changed: vi.fn(), refresh: vi.fn(), refreshLearning: vi.fn(), allowedSources: ["one"] };
+  await act(async () => root.render(createElement(AiTwinLessons, { ...props, example })));
+  const answer = host.querySelector("textarea")!;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(answer, "My edited answer."); answer.dispatchEvent(new Event("input", { bubbles: true })); });
+  vi.mocked(api).mockRejectedValueOnce(new ApiError("twin_source_review_needed", 409, { error: "twin_source_review_needed" }));
+  await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  vi.mocked(api).mockRejectedValueOnce(new ApiError("twin_source_review_needed", 409, { error: "twin_source_review_needed" }));
+  await act(async () => button(host, "Check source and save").click());
+  expect(host.querySelector("textarea")?.value).toBe("My edited answer.");
+  const body = JSON.parse(String(vi.mocked(api).mock.calls[1]![1]?.body));
+  expect(body).toMatchObject({ answer: "My edited answer.", example: { thread: "one", message: "first", digest: "a".repeat(64) } });
+});

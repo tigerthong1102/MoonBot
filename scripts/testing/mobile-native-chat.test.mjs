@@ -1,5 +1,9 @@
 import { draftKeys, unsealDraft } from "../../electron/mobile-desktop-envelope.mjs";
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { join } from "node:path";
+import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
+import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
@@ -21,6 +25,133 @@ function request(token, path, body) {
     headers:{ authorization:"Bearer " + token, "content-type":"application/json" },
     body:body && JSON.stringify(body) });
 }
+
+async function previewFeed(token) {
+  const response = await fetch(fixture.url + "/api/events?mobileStream=1",{
+    headers:{authorization:"Bearer " + token},signal:AbortSignal.timeout(10_000),
+  });
+  expect(response.status).toBe(200);
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffered = "";
+  async function next() {
+    while (!buffered.includes("\n\n")) {
+      const {done,value} = await reader.read();
+      if (done) return null;
+      buffered += value;
+    }
+    const boundary = buffered.indexOf("\n\n");
+    const frame = JSON.parse(buffered.slice(6,boundary));
+    buffered = buffered.slice(boundary + 2);
+    return frame;
+  }
+  return {next,close:() => reader.cancel()};
+}
+
+it("streams incremental native text before the send receipt and replays the current prefix on reconnect", async () => {
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const base = "/api/bots/" + (await (await request(alice,"/api/bots")).json()).bots[0].id;
+  const thread = base.slice("/api/bots/".length), turn = randomUUID();
+  fixture.behavior.delay = 12_000;
+  let provider;
+  fixture.behavior.onProviderStream = stream => { provider = stream; };
+  let feed = await previewFeed(alice);
+  let sending, received = false;
+  try {
+    expect(await feed.next()).toMatchObject({kind:"hello",resumed:false});
+    sending = request(alice,base + "/messages",{threadId:thread,sendId:turn,text:"Hello"}).then(response => {
+      received = true;
+      return response;
+    });
+    expect(await feed.next()).toMatchObject({kind:"hello",resumed:false});
+    const expected = delta => ({kind:"runtime",event:{type:"content.delta",threadId:thread,mobileTurnId:turn,streamKind:"assistant_text",delta}});
+    expect(await feed.next()).toEqual(expected("Xin "));
+    expect(received).toBe(false);
+    provider.delta("bạn ");
+    expect(await feed.next()).toEqual(expected("bạn "));
+    expect((await (await request(alice,"/api/threads/" + thread + "/messages")).json()).messages.map(m=>m.role)).toEqual(["user"]);
+    await feed.close();
+    feed = await previewFeed(alice);
+    expect(await feed.next()).toMatchObject({kind:"hello",resumed:false});
+    expect(await feed.next()).toEqual(expected("Xin bạn "));
+    expect(received).toBe(false);
+    provider.finish();
+    expect((await sending).status).toBe(200);
+    expect(await feed.next()).toMatchObject({kind:"hello",resumed:false});
+    const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+    expect(bot.busy).toBe(false);
+    expect(bot.messages.map(m => m.text)).toEqual(["Hello","Xin bạn chào"]);
+    expect(fixture.generations).toHaveLength(1);
+  } finally {
+    await feed.close();
+    if (provider && !received) provider.finish();
+    await sending;
+  }
+},12_000);
+
+it("publishes only the signed-in owner's active turns", async () => {
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  fixture.grant("alice");
+  fixture.grant("bob");
+  fixture.behavior.delay = 10_000;
+  const providers = [];
+  fixture.behavior.onProviderStream = stream => providers.push(stream);
+  const send = async (token,turn) => {
+    const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+    return request(token,"/api/bots/" + bot.id + "/messages",{threadId:bot.threadId,sendId:turn,text:"Hello"});
+  };
+  const aliceTurn = randomUUID(), bobTurn = randomUUID();
+  const first = send(alice,aliceTurn);
+  await expect.poll(() => providers.length).toBe(1);
+  providers[0].delta("Alice private text");
+  const second = send(bob,bobTurn);
+  await expect.poll(() => providers.length).toBe(2);
+  providers[1].delta("Bob private text");
+  const feed = await previewFeed(bob);
+  try {
+    expect(await feed.next()).toMatchObject({kind:"hello"});
+    expect(await feed.next()).toMatchObject({kind:"runtime",event:{mobileTurnId:bobTurn,delta:"Xin Bob private text"}});
+    providers[1].delta(" only");
+    expect(await feed.next()).toMatchObject({kind:"runtime",event:{mobileTurnId:bobTurn,delta:" only"}});
+  } finally {
+    await feed.close();
+    for (const provider of providers) provider.finish();
+    await Promise.all([first,second]);
+  }
+});
+
+it("withholds native preview text when the session is revoked during the issuer check", async () => {
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  fixture.behavior.delay = 10_000;
+  let provider;
+  fixture.behavior.onProviderStream = stream => { provider = stream; };
+  const feed = await previewFeed(alice);
+  const checking = Promise.withResolvers(), release = Promise.withResolvers();
+  let sending;
+  try {
+    expect(await feed.next()).toMatchObject({kind:"hello"});
+    sending = request(alice,"/api/bots/" + bot.id + "/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"Hello"});
+    await expect.poll(() => Boolean(provider)).toBe(true);
+    fixture.behavior.beforeMe = () => {
+      delete fixture.behavior.beforeMe;
+      checking.resolve();
+      return release.promise;
+    };
+    await checking.promise;
+    expect((await request(alice,"/api/auth/logout",{})).status).toBe(200);
+    release.resolve();
+    expect(await feed.next()).toMatchObject({kind:"hello"});
+    expect(await feed.next()).toBeNull();
+  } finally {
+    delete fixture.behavior.beforeMe;
+    release.resolve();
+    await feed.close();
+    provider?.finish();
+    await sending;
+  }
+},12_000);
 
 it("continues a web OpenRouter conversation natively only after its owner selects the wallet", async () => {
   fixture.settings.openRouterOAuth = true;
@@ -101,6 +232,221 @@ it("creates and switches tasks from the original thread picker without mixing hi
   const { bot:previous } = await (await request(token,route+"/"+first.threadId,{})).json();
   expect(previous.threadId).toBe(first.threadId);
   expect((await request(await signIn("bob"),route,{})).status).toBe(404);
+});
+
+it("stops only the observed native turn and retains the supplier hold for reconciliation", async () => {
+  fixture.behavior.delay = 3000;
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  fixture.grant("alice");
+  const bots = async () => (await (await request(alice,"/api/bots")).json()).bots;
+  const [bot] = await bots();
+  const base = "/api/bots/" + bot.id;
+  const {bot:alternate} = await (await request(alice,base + "/tasks",{title:"Other"})).json();
+  const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Hello"};
+  const events = await request(alice,"/api/events");
+  const reader = events.body.pipeThrough(new TextDecoderStream()).getReader();
+  let sending;
+  try {
+    expect((await reader.read()).value).toContain('"kind":"hello"');
+    sending = request(alice,base + "/messages",send);
+    // Both native sessions rehydrate the roster on this frame while the send receipt is pending.
+    expect((await reader.read()).value).toContain('"resumed":false');
+  } finally {
+    await reader.cancel();
+  }
+  const charge = () => fixture.ledger.db.prepare("SELECT state,generation FROM requests WHERE owner=? AND id=?").get("alice",send.sendId);
+  await expect.poll(() => charge()?.generation).toBeTruthy();
+  const [view] = await bots();
+  expect(view.busy).toBe(false);
+  expect(view.tasks.find(t => t.threadId === bot.threadId)).toMatchObject({busy:true,mobileTurnId:send.sendId});
+  const {bot:selected} = await (await request(alice,base + "/tasks/" + bot.threadId,{})).json();
+  expect(selected.busy).toBe(true);
+  const stop = {threadId:bot.threadId,turnId:send.sendId};
+  const interrupt = (token, body) => request(token,base + "/interrupt",body);
+  expect((await interrupt(bob,stop)).status).toBe(404);
+  const changed = await fetch(fixture.url + base + "/interrupt", { method:"POST",
+    headers:{ authorization:"Bearer " + alice, "content-type":"application/json", "accept-language":"vi" },
+    body:JSON.stringify({threadId:bot.threadId}) });
+  expect(changed.status).toBe(409);
+  expect(await changed.json()).toEqual({ error:"Lượt trò chuyện đã thay đổi. Hãy làm mới và thử lại." });
+  expect((await interrupt(alice,{...stop,threadId:alternate.threadId})).status).toBe(409);
+  expect((await interrupt(alice,{...stop,turnId:randomUUID()})).status).toBe(409);
+  expect((await interrupt(alice,stop)).status).toBe(200);
+  expect((await sending).status).toBe(200);
+  expect(charge()).toMatchObject({state:"held"});
+  expect((await bots())[0].busy).toBe(false);
+  const web = await fixture.login("alice");
+  const history = await (await fixture.call("/history",web,{account:"alice",thread:bot.threadId})).json();
+  expect(history.turns).toEqual([expect.objectContaining({id:send.sendId,state:"interrupted",answer:""})]);
+  expect((await request(alice,base + "/messages",send)).status).toBe(200);
+  expect(fixture.generations).toHaveLength(1);
+  const next = {...send,sendId:randomUUID(),text:"Next"};
+  let releaseSecond;
+  fixture.behavior.chatGate = new Promise(resolve => { releaseSecond = resolve; });
+  const second = request(alice,base + "/messages",next);
+  try {
+    await expect.poll(() => fixture.generations.length).toBe(2);
+    expect((await interrupt(alice,stop)).status).toBe(200);
+  } finally {
+    releaseSecond();
+  }
+  expect((await second).status).toBe(200);
+  expect((await interrupt(alice,{...stop,turnId:next.sendId})).status).toBe(200);
+  expect((await bots())[0].messages.at(-1).text).toBe("Xin chào");
+});
+
+it("keeps a stopped native turn interrupted if a supplier finishes and charges it anyway", async () => {
+  fixture.behavior.ignoreProviderAbort = true;
+  let releaseChat;
+  fixture.behavior.chatGate = new Promise(resolve => { releaseChat = resolve; });
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const base = "/api/bots/" + bot.id;
+  const body = {threadId:bot.threadId,sendId:randomUUID(),text:"Hello"};
+  const sending = request(alice,base + "/messages",body);
+  try {
+    await expect.poll(() => fixture.generations.length).toBe(1);
+    expect((await request(alice,base + "/interrupt",{threadId:bot.threadId,turnId:body.sendId})).status).toBe(200);
+  } finally {
+    releaseChat();
+  }
+  expect((await sending).status).toBe(200);
+  expect(fixture.ledger.db.prepare("SELECT state,answer FROM mobile_turns WHERE owner=? AND id=?")
+    .get("alice",body.sendId)).toEqual({state:"stopped",answer:""});
+  expect(fixture.ledger.db.prepare("SELECT state FROM requests WHERE owner=? AND id=?")
+    .get("alice",body.sendId).state).toBe("settled");
+});
+
+it("releases a managed attempt even if historical personal usage reused its id", async () => {
+  const token = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const sendId = randomUUID();
+  fixture.ledger.db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES (?,?,?,?,?,?)")
+    .run("alice",sendId,Date.now(),"fixture","old-key",1);
+  fixture.behavior.beforeKey = async () => { throw Error("fixture key failure"); };
+  const response = await request(token,"/api/bots/" + bot.id + "/messages",{threadId:bot.threadId,sendId,text:"Try"});
+  expect(response.status).toBe(503);
+  expect(fixture.ledger.db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get("alice",sendId)).toBeUndefined();
+  expect(fixture.ledger.db.prepare("SELECT state FROM requests WHERE owner=? AND id=?").get("alice",sendId).state).toBe("retryable");
+});
+
+it("rejects Stop on the old gateway and honors Stop on the replacement before inference", async () => {
+  const token = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const base = "/api/bots/" + bot.id;
+  const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Try again"};
+  const stop = {threadId:bot.threadId,turnId:send.sendId};
+  const gates = [Promise.withResolvers(),Promise.withResolvers()];
+  const entered = [Promise.withResolvers(),Promise.withResolvers()];
+  let keys = 0;
+  fixture.behavior.beforeKey = async () => {
+    const i = keys++;
+    entered[i].resolve();
+    await gates[i].promise;
+  };
+  const other = new Ledger(fixture.file);
+  const server = pilotServer(other,fixture.settings,fixture.http);
+  server.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  const second = (path,body) => fetch("http://127.0.0.1:" + server.address().port + base + path,{
+    method:"POST",headers:{authorization:"Bearer " + token,"content-type":"application/json"},body:JSON.stringify(body),
+  });
+  const first = request(token,base + "/messages",send);
+  let replacement;
+  try {
+    await entered[0].promise;
+    other.db.prepare("UPDATE inference_attempts SET expires=0 WHERE id=?").run(send.sendId);
+    expect(other.recoverPreparing("alice",send.sendId)).toBe(true);
+    const {bots:[afterRecovery]} = await (await request(token,"/api/bots")).json();
+    expect(afterRecovery.busy).toBe(false);
+    expect(afterRecovery.tasks.find(task => task.threadId === bot.threadId).busy).toBe(false);
+    other.db.prepare("UPDATE users SET keyState=NULL WHERE id='alice' AND keyState='provisioning'").run();
+    replacement = second("/messages",send);
+    await entered[1].promise;
+    expect((await request(token,base + "/interrupt",stop)).status).toBe(409);
+    expect(other.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(send.sendId).state).toBe("running");
+    expect((await second("/interrupt",stop)).status).toBe(200);
+    gates.forEach(g => g.resolve());
+    const expired = await first;
+    expect(expired.status).toBe(409);
+    expect((await expired.json()).error).toBe("This request expired before it was sent. Refresh the conversation and check before trying again.");
+    expect((await replacement).status).toBe(200);
+    expect(fixture.generations).toHaveLength(0);
+    expect(other.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(send.sendId).state).toBe("stopped");
+    expect(other.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(send.sendId)).toEqual({state:"retryable",cost:0});
+  } finally {
+    gates.forEach(g => g.resolve());
+    await Promise.all([first,replacement]);
+    await new Promise(resolve => server.close(resolve));
+    other.db.close();
+  }
+});
+
+it("recovers the pre-dispatch wallet hold while preserving an acknowledged native Stop", async () => {
+  const token = await signIn("alice");
+  fixture.grant("alice");
+  const balance = fixture.ledger.summary("alice").purchased;
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const base = "/api/bots/" + bot.id;
+  const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Stop before inference"};
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  fixture.behavior.beforeKey = async () => { started.resolve(); await resume.promise; };
+  const sending = request(token,base + "/messages",send);
+  try {
+    await started.promise;
+    expect((await request(token,base + "/interrupt",{threadId:bot.threadId,turnId:send.sendId})).status).toBe(200);
+    fixture.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE id=?").run(send.sendId);
+    expect(fixture.ledger.summary("alice").purchased).toBe(balance);
+    expect(fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(send.sendId).state).toBe("stopped");
+    resume.resolve();
+    expect((await sending).status).toBe(200);
+    expect((await request(token,base + "/messages",send)).status).toBe(200);
+    expect(fixture.generations).toHaveLength(0);
+  } finally { resume.resolve(); await sending; }
+});
+
+it("restores an acknowledged stop from SQLite before the old supplier or handler finishes", async () => {
+  fixture.behavior.ignoreProviderAbort = true;
+  fixture.behavior.delay = 2500;
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const base = "/api/bots/" + bot.id;
+  const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Hello"};
+  const stop = {threadId:bot.threadId,turnId:send.sendId};
+  const sending = request(alice,base + "/messages",send);
+  const charge = db => db.prepare("SELECT state,generation FROM requests WHERE owner=? AND id=?").get("alice",send.sendId);
+  await expect.poll(() => charge(fixture.ledger.db)?.generation).toBeTruthy();
+  expect((await request(alice,base + "/interrupt",stop)).status).toBe(200);
+  const state = db => db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?").get("alice",send.sendId).state;
+  expect(state(fixture.ledger.db)).toBe("stopping");
+  expect((await request(alice,base + "/messages",{...send,sendId:randomUUID()})).status).toBe(409);
+
+  // Snapshot the precise crash boundary without giving the old request a chance to clean up this copy.
+  const file = join(fixture.dir,"after-ack.sqlite");
+  fixture.ledger.db.prepare("VACUUM INTO ?").run(file);
+  const recovered = new Ledger(file);
+  const server = pilotServer(recovered,fixture.settings,fixture.http);
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    const post = (path,body) => fetch("http://127.0.0.1:" + server.address().port + base + path,{
+      method:"POST",headers:{authorization:"Bearer " + alice,"content-type":"application/json"},body:JSON.stringify(body),
+    });
+    expect(state(recovered.db)).toBe("stopped");
+    expect(charge(recovered.db)).toEqual(charge(fixture.ledger.db));
+    expect(charge(recovered.db).state).toBe("held");
+    expect((await post("/interrupt",stop)).status).toBe(200);
+    expect((await post("/messages",send)).status).toBe(200);
+    expect(fixture.generations).toHaveLength(1);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    recovered.db.close();
+    await sending;
+  }
 });
 
 it("finishes an accepted native turn after the phone disconnects without charging its retry twice", async () => {

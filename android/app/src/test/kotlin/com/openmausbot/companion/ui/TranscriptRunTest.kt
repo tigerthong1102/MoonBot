@@ -1,6 +1,7 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.Message
@@ -139,6 +140,18 @@ class ChatActionsTest {
             listOf(ChatActionId.NEW_TASK, ChatActionId.TASKS, ChatActionId.SHARE_MARKDOWN, ChatActionId.SHARE_JSON),
             actions.filter { it.enabled }.map { it.id },
         )
+    }
+
+    @Test
+    fun `standalone chat enables text import without enabling desktop attachments`() {
+        val actions = ChatActions.sheet(
+            Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = false,
+            desktopControls = false, canImportText = true,
+        )
+        assertFalse(actions.single { it.id == ChatActionId.PHOTOS }.enabled)
+        val files = actions.single { it.id == ChatActionId.FILES }
+        assertTrue(files.enabled)
+        assertEquals(R.string.mobile_import_text, files.title)
     }
 
     @Test

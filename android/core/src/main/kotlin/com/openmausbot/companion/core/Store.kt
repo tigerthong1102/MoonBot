@@ -368,7 +368,8 @@ data class CompanionState(
     private fun reconcileAllQueued(): CompanionState =
         pendingQueued.keys.toList().fold(this) { state, threadId -> state.reconcileQueued(threadId) }
 
-    fun resetCursor(cursor: String): CompanionState = copy(cursor = cursor)
+    fun resetCursor(cursor: String, replayMobileText: Boolean = false): CompanionState =
+        copy(cursor = cursor, streaming = if (replayMobileText) emptyMap() else streaming)
 
     fun advance(seq: Int?): CompanionState {
         val current = cursor ?: return this
@@ -503,6 +504,9 @@ data class CompanionState(
     }
 
     private fun applyRuntime(event: RuntimeEvent): CompanionState {
+        if (event.mobileTurnId != null && botForThread(event.threadId)?.tasks.orEmpty().none {
+                it.threadId == event.threadId && it.mobileTurnId == event.mobileTurnId
+            }) return this
         return when (event.type) {
             "content.delta" -> {
                 val delta = event.delta

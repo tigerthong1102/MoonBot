@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { CONTROL_PLANE_ENV, PROVIDER_CREDENTIAL_ENV, WORKSPACE_CREDENTIAL_ENV } from "./config.ts";
+import { CONTROL_PLANE_ENV, PROVIDER_CREDENTIAL_ENV, WORKSPACE_CREDENTIAL_ENV, instanceConfigs, parseStoredConfig } from "./config.ts";
+import { PRODUCT_FLEET_ADDITIONS } from "./instance-fleets.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
 
@@ -66,13 +67,16 @@ if (args[0] === "probe" || args[0] === "update") writeFileSync(join(${JSON.strin
 if (args[0] === "auth") console.log(JSON.stringify({ loggedIn: true, authMethod: "claude.ai", apiProvider: "firstParty" }));
 else if (args.at(-1) === "--version") console.log("9.9.9 (Claude Code)");
 `);
-  writeFileSync(join(dataDir, "config.json"), JSON.stringify({
+  const config = JSON.stringify({
     instances: {
-      // Pin the fleet's other defaults so this never probes an installed CLI.
-      ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "mistral", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
+      ...Object.fromEntries(Object.keys(PRODUCT_FLEET_ADDITIONS).map((id) => [id, { driver: "not-a-real-driver" }])),
       claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: stubCli() } },
     },
-  }));
+  });
+  const fleet = instanceConfigs(parseStoredConfig(JSON.parse(config)));
+  expect(Object.keys(fleet).filter((id) => fleet[id]!.driver !== "not-a-real-driver")).toEqual(["claude"]);
+  expect(fleet.claude).toMatchObject({ driver: "claudeAgent", config: { cli: stubCli() } });
+  writeFileSync(join(dataDir, "config.json"), config);
   const port = await freePortBlock([0, 1]);
   base = `http://127.0.0.1:${port}`;
   const offlinePrelude = `data:text/javascript,${encodeURIComponent('globalThis.fetch = async () => new Response("offline fixture", { status: 503 });')}`;

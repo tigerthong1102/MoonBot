@@ -2,6 +2,7 @@
 package com.openmausbot.companion.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,11 +53,18 @@ fun CompanionRoot(
     val scope = rememberCoroutineScope()
 
     val status by session.status.collectAsState()
+    val textImport: MobileTextImportModel = viewModel()
     val connection by session.connection.collectAsState()
     val connections by session.connections.collectAsState()
     val pairingRequested by session.pairingRequested.collectAsState()
     val invite by session.pairingInvite.collectAsState()
     val restoreState by session.restoreState.collectAsState()
+    LaunchedEffect(status, connection?.id, restoreState, pairingRequested, invite) {
+        if (status is Session.Status.Unauthorized || pairingRequested || invite != null ||
+            (restoreState != Session.RestoreState.Pending &&
+                textImport.pending?.destination?.firstOrNull()?.let { it != connection?.id } == true)
+        ) textImport.discard()
+    }
     val notificationAccess by environment.notifications.access.collectAsState()
     val welcomeSeen by onboarding.welcomeSeen.collectAsState()
     val notificationPromptSeen by onboarding.notificationPromptSeen.collectAsState()
@@ -131,7 +139,21 @@ fun CompanionRoot(
         tapCoordinator.onPending(session, target, onPendingTargetConsumed)
     }
 
+    val logoutNotice by session.logoutNotice.collectAsState()
     CompanionTheme {
+        logoutNotice?.let { notice ->
+            val message = when (notice) {
+                Session.LogoutNotice.LOCAL_REMOVAL_FAILED -> R.string.mobile_logout_local_failed
+                Session.LogoutNotice.REMOTE_UNCONFIRMED -> R.string.mobile_logout_unconfirmed
+                Session.LogoutNotice.PREVIOUS_SESSION_UNCONFIRMED -> R.string.mobile_logout_previous_unconfirmed
+                Session.LogoutNotice.REPLACEMENT_RETAINED -> R.string.mobile_logout_replacement_retained
+            }
+            AlertDialog(
+                onDismissRequest = session::dismissLogoutNotice,
+                text = { Text(stringResource(message)) },
+                confirmButton = { TextButton(onClick = session::dismissLogoutNotice) { Text("OK") } },
+            )
+        }
         if (otherComputer != null && pendingNotification != null) {
             AlertDialog(
                 onDismissRequest = { onPendingTargetConsumed(pendingNotification) },

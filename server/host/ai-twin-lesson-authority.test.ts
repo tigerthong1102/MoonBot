@@ -4,23 +4,26 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { AI_TWIN_PATH, type AiTwinLesson, type AiTwinLearningExample, type AiTwinView } from "../../shared/ai-twin.ts";
+import { AI_TWIN_PATH, type AiTwinLesson, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView } from "../../shared/ai-twin.ts";
+import { addHeldSecretScrubber } from "../../shared/redact.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
+import { twinSourceIndex } from "../ai-twin-lesson-sources.ts";
 import { json, readBody } from "../harness/http.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
-async function fixture(verified = false) {
+async function fixture(verified = false, visibleBots?: Set<string>) {
   const dir = mkdtempSync(join(tmpdir(), "twin-sources-"));
   onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
   const store = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
   const bot = store.createBot({ name: "Fixture" }), thread = bot.threadId;
+  visibleBots?.add(bot.id);
   const q = store.appendMessage(thread, { role: "user", kind: "text", text: "When are units inspected?", ...(verified ? { sender: { id: "fixture-owner", name: "Owner" } } : {}) });
   const a = store.appendMessage(thread, { role: "user", kind: "text", text: "Every third Tuesday afternoon.", replyToId: q.id, ...(verified ? { sender: { id: "fixture-owner", name: "Owner" } } : {}) });
   const disk = createAiTwinStore(dir, "fixture");
   const twin = disk.create({ name: "Fixture", creationEpoch: "initial", creationId: randomUUID(), createConsent: true }).view.twin!;
   disk.setLearning({ id: twin.id, revision: twin.revision, thread, enabled: true });
-  const policy = { source: true, visible: true, mayLearn: true, phone: false, verified };
+  const policy = { source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false };
   const ownerThread = vi.fn(() => policy.source);
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
   const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
@@ -28,9 +31,10 @@ async function fixture(verified = false) {
     enabled: true, desktop: true, dataDir: dir, workspace: "fixture", store,
     preview: { selection: () => ({ instanceId: "fixture", model: "fixture" }), jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: writer }) } },
     blocked: () => false, liveSession: () => false, sessionRecord: () => null,
-    visible: () => ({ bot: () => policy.visible, thread: () => policy.visible, group: () => true }),
+    visible: () => ({ bot: id => policy.visible && (!visibleBots || visibleBots.has(id)), thread: () => policy.visible, group: () => true }),
     ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
     ...(verified && { verifiedAutomaticLearning: () => policy.verified }),
+    requiresCompleteOwnerHistory: () => policy.completeHistory,
     roomReady: () => true, roomSendRefused: () => null, sender: () => undefined,
   });
   const server = createServer((req, res) => {
@@ -97,6 +101,438 @@ it("refuses a broad-scope suggestion if its conversation becomes external before
   const result = await f.call("/lessons", { ...f.approved, ...f.version(), example: { thread: f.thread, message: f.a.id, digest: example.digest } });
   expect(result.status).toBe(409);
   expect(f.disk.get().lessons).toEqual([]);
+});
+
+it("pauses inline FAQ bundles even when an answer is withheld from the learning view", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: Who approves? A: See https://example.test. Q: When are units inspected? A: Monday." });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(view.examples).toEqual([]);
+});
+
+it("does not skip a long bot reply containing an inline FAQ", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Please clarify." });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `${"x".repeat(2001)} Q: When are units inspected? A: Monday.`, replyToId: bot.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(view.examples).toEqual([]);
+});
+
+it("pauses suggestions and identifies a conversation that exceeds the evidence budget", async () => {
+  const f = await fixture();
+  const spy = vi.spyOn(f.store, "boundedActivePath").mockReturnValue(null);
+  const path = vi.spyOn(f.store, "activePath");
+  try {
+    const response = await f.call("/learning");
+    const learning = response.data as unknown as AiTwinLearningView;
+    expect(response.status).toBe(200);
+    expect(learning.examples).toEqual([]);
+    expect(learning.incompleteSources).toEqual([f.thread]);
+    expect(path).not.toHaveBeenCalled();
+  } finally { spy.mockRestore(); path.mockRestore(); }
+});
+
+it.each(["Q: When do we pay fixture@example.test?", "Payment details for fixture@example.test", "x".repeat(2_001)])("withholds replies when their parent cannot be used as conflict evidence", async text => {
+  const f = await fixture();
+  const question = f.store.appendMessage(f.thread, { role: "user", kind: "text", text });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "On Friday morning.", replyToId: question.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "On Monday afternoon.", replyToId: question.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(view.examples).toEqual([]);
+  expect(JSON.stringify(view)).not.toContain("fixture@example.test");
+  const result = await f.call("/lessons", f.approved);
+  expect(result.status).toBe(409);
+  expect(result.data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
+it("withholds reply chains through a masked parent", async () => {
+  const f = await fixture();
+  const statement = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Payment context for this invoice." });
+  const masked = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Payment details for fixture@example.test", replyToId: statement.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "On Friday morning.", replyToId: masked.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "On Monday afternoon.", replyToId: masked.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(view.examples).toEqual([]);
+});
+
+it.each(["See https://example.test\nCorrection: Monday afternoon.", "See https://example.test\nCorrection: Monday instead. Can you confirm?"])("withholds a masked multiline correction to an existing answer", async text => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text, replyToId: f.a.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(JSON.stringify(view)).not.toContain("example.test");
+  expect((await f.call("/lessons", f.approved)).data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
+it("does not lose a normalized held credential when checking conflicts", async () => {
+  const f = await fixture();
+  const secret = "mật-khẩu-fixture";
+  const remove = addHeldSecretScrubber(text => text.replaceAll(secret, "[held]"));
+  try {
+    f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `Q: When are units inspected?\nA: Monday ${secret.normalize("NFD")}` });
+    const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(view.incompleteSources).toContain(f.thread);
+    expect(JSON.stringify(view)).not.toContain(secret);
+    expect((await f.call("/lessons", f.approved)).data).toMatchObject({ error: "twin_source_incomplete" });
+  } finally { remove(); }
+});
+
+it("withholds masked FAQ evidence when a later question wraps", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: Who approves?\nA: Email fixture@example.test.\nQ: When are units\ninspected?\nA: Monday." });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(JSON.stringify(view)).not.toContain("fixture@example.test");
+  expect((await f.call("/lessons", f.approved)).data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
+it("withholds a masked inline FAQ with a second correction", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Friday; email fixture@example.test\nCorrection: Monday" });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect(JSON.stringify(view)).not.toContain("fixture@example.test");
+  expect((await f.call("/lessons", f.approved)).data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
+it("does not let an ineligible automated reply pause unrelated lessons", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "An automated reply.", automated: true, replyToId: bot.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
+});
+
+it("does not pause unrelated suggestions for an unanswered filtered URL question", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Can you check https://example.com?" });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
+});
+
+it("withholds a long bot reply containing unlabeled conflicting evidence", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `When are units inspected?\nA: Monday.\n${"x".repeat(2_001)}`, replyToId: bot.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toContain(f.thread);
+  expect((await f.call("/lessons", f.approved)).status).toBe(409);
+});
+
+it("bounds total retained history across selected sources", async () => {
+  const f = await fixture();
+  const other = f.store.createBot({ name: "Other" }).threadId;
+  f.disk.setLearning({ ...f.version(), thread: other, enabled: true });
+  const later = f.store.createBot({ name: "Later" }).threadId;
+  f.disk.setLearning({ ...f.version(), thread: later, enabled: true });
+  const large = Array.from({ length: 1_000 }, (_, index) => ({ id: `m-${index}`, at: index, role: "user", kind: "text", text: "x".repeat(9_000), parentId: null } as const));
+  const scan = vi.spyOn(f.store, "boundedActivePath").mockReturnValue(large);
+  try {
+    const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(view.incompleteSources).toContain(other);
+    expect(view.incompleteSources).toContain(later);
+    expect(view.examples).toEqual([]);
+    expect(scan.mock.calls.some(([thread]) => thread === later)).toBe(false);
+  } finally { scan.mockRestore(); }
+});
+
+it("does not charge pre-reset history against the learning snapshot", async () => {
+  const f = await fixture();
+  f.policy.completeHistory = true;
+  const prior = Array.from({ length: 1_900 }, (_, index) => ({ id: `old-${index}`, at: index, role: "user", kind: "text", text: "x".repeat(9_000), parentId: null } as const));
+  const fresh = { id: "fresh", at: 2_000, role: "bot", kind: "compaction", text: "", compaction: { fresh: true, summary: "", firstKeptId: "fresh", foldedThroughId: "old-1899", tokensBefore: 0, by: "person" }, parentId: null } as const;
+  const history = [...prior, fresh, f.q, f.a];
+  const evidence = vi.spyOn(f.store, "boundedActivePath").mockImplementation((_thread, _limit, _bytes, _complete, onHistory) => { onHistory?.(history); return history; });
+  try {
+    const result = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(result.incompleteSources).toBeUndefined();
+    expect(result.examples.some(example => example.message === f.a.id)).toBe(true);
+  } finally { evidence.mockRestore(); }
+});
+
+it("keeps cached style evidence after another source exceeds the snapshot budget", async () => {
+  const f = await fixture();
+  const extra = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please use a concise and helpful explanation." });
+  const other = f.store.createBot({ name: "Other" }).threadId;
+  f.disk.setLearning({ ...f.version(), thread: other, enabled: true });
+  const padding = Array.from({ length: 1_000 }, (_, index) => ({ id: `padding-${index}`, at: index, role: "bot", kind: "text", text: "x".repeat(9_000), parentId: null } as const));
+  const scan = vi.spyOn(f.store, "boundedActivePath").mockImplementation(thread => thread === f.thread ? [...padding, f.q, f.a, extra] : padding);
+  try {
+    const result = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(result.incompleteSources).toContain(other);
+    expect(result.style?.samples).toBeGreaterThanOrEqual(3);
+  } finally { scan.mockRestore(); }
+});
+
+it("validates saved lesson origins independently of the review snapshot budget", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  const other = f.store.createBot({ name: "Other" }).threadId;
+  const question = f.store.appendMessage(other, { role: "user", kind: "text", text: "When is delivery expected?" });
+  const answer = f.store.appendMessage(other, { role: "user", kind: "text", text: "Every Wednesday afternoon.", replyToId: question.id });
+  f.disk.setLearning({ ...f.version(), thread: other, enabled: true });
+  const candidate = (await f.call("/learning")).data.examples.find(entry => entry.message === answer.id)!;
+  expect((await f.call("/lessons", { ...f.version(), saveAsLesson: true, question: "When is delivery expected?", answer: "Every Wednesday afternoon.", example: { thread: other, message: answer.id, digest: candidate.digest } })).status).toBe(200);
+  const filler = Array.from({ length: 1_000 }, (_, index) => ({ id: `padding-${index}`, at: index, role: "bot", kind: "text", text: "x".repeat(9_000), parentId: null } as const));
+  const scan = vi.spyOn(f.store, "boundedActivePath").mockImplementation(thread => [...filler, ...(thread === other ? [question, answer] : [f.q, f.a])]);
+  try { expect((await f.call()).data.lessons).toHaveLength(2); }
+  finally { scan.mockRestore(); }
+});
+
+it("does not let an acknowledgment to a bot pause unrelated lessons", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Thanks!", replyToId: bot.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Could you send the invoice?", replyToId: bot.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please send the revised document.", replyToId: bot.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please check this.\nhttps://example.test", replyToId: bot.id });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "x".repeat(2_001), replyToId: bot.id });
+  const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples.some(entry => entry.message === f.a.id)).toBe(true);
+  expect(view.examples.some(entry => entry.text === "Please send the revised document.")).toBe(true);
+});
+
+it("uses the same parent proof for review suggestions and saves", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
+  const parent = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please review the schedule.", replyToId: bot.id });
+  const answer = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: Which day?\nA: Wednesday afternoon.", replyToId: parent.id });
+  const candidate = (await f.call("/learning")).data.examples.find(entry => entry.message === answer.id)!;
+  expect(candidate?.digest).toBeDefined();
+  const result = await f.call("/lessons", { ...f.version(), saveAsLesson: true, question: "Which day?", answer: "Wednesday afternoon.", example: { thread: f.thread, message: answer.id, digest: candidate.digest } });
+  expect(result.status).toBe(200);
+});
+
+it("preserves an approved bot-reply lesson when its source is patched unchanged", async () => {
+  const f = await fixture();
+  const bot = f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "A bot message." });
+  const line = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please review the schedule.", replyToId: bot.id });
+  const source = twinSourceIndex([{ thread: f.thread, message: line.id, text: line.text!, ts: line.at, replyToId: bot.id }])(f.thread, line.id)!;
+  const trusted = createAiTwinStore(f.dir, "fixture", sources => new Set(sources.map(item => item.digest)));
+  trusted.saveLesson({ ...f.version(), saveAsLesson: true, question: "What should I review?", answer: "The schedule.", example: { thread: f.thread, message: line.id, digest: source.digest } }, source);
+  f.store.patchMessage(f.thread, line.id, { text: line.text });
+  expect((await f.call()).data.lessons.some(lesson => lesson.question === "What should I review?")).toBe(true);
+});
+
+it("does not run a full ownership scan when complete history exceeds the budget", async () => {
+  const f = await fixture();
+  f.policy.completeHistory = true;
+  f.ownerThread.mockClear();
+  const spy = vi.spyOn(f.store, "boundedActivePath").mockReturnValue(null);
+  try {
+    const result = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(result.incompleteSources).toEqual([f.thread]);
+    expect(f.ownerThread).not.toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledWith(f.thread, 2_000, 16_384, true, expect.any(Function));
+  } finally { spy.mockRestore(); }
+});
+
+it("fails closed when bounded ownership evidence is absent", async () => {
+  const f = await fixture();
+  f.policy.completeHistory = true;
+  f.ownerThread.mockClear();
+  const spy = vi.spyOn(f.store, "boundedActivePath").mockReturnValue([f.q, f.a]);
+  try {
+    const result = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(result.examples).toEqual([]);
+    expect(result.incompleteSources).toContain(f.thread);
+    expect(f.ownerThread).not.toHaveBeenCalled();
+  } finally { spy.mockRestore(); }
+});
+
+it("rejects a stale review before reading its source history", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  const path = vi.spyOn(f.store, "activePath");
+  try {
+    const result = await f.call("/lessons", { ...f.approved, revision: f.version().revision + 1 });
+    expect(result.status).toBe(409);
+    expect(path).not.toHaveBeenCalled();
+  } finally { path.mockRestore(); }
+});
+
+it("lists learning with saved lessons without loading unbounded history", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  const path = vi.spyOn(f.store, "activePath");
+  try {
+    expect((await f.call("/learning")).status).toBe(200);
+    expect(path).not.toHaveBeenCalled();
+  } finally { path.mockRestore(); }
+});
+
+it("hides saved lessons when source ownership cannot be checked within the budget", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  f.policy.completeHistory = true;
+  const bounded = vi.spyOn(f.store, "boundedActivePath").mockReturnValue(null);
+  const path = vi.spyOn(f.store, "activePath");
+  try {
+    const response = await f.call();
+    expect(response.data.lessons).toEqual([]);
+    expect(response.data.unavailableLessonIds).toHaveLength(1);
+    expect(path).not.toHaveBeenCalled();
+  } finally { bounded.mockRestore(); path.mockRestore(); }
+});
+
+it("checks saved lessons on long active paths without offering new suggestions", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  for (let i = 0; i < 2_000; i++) f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Acknowledged" });
+  expect((await f.call()).data.lessons).toHaveLength(1);
+  expect(((await f.call("/learning")).data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
+  f.policy.visible = false;
+  expect((await f.call()).data.lessons).toEqual([]);
+  f.policy.visible = true;
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Follow the other branch.", parentId: f.q.id });
+  expect((await f.call()).data.lessons).toEqual([]);
+});
+
+it("retains a valid saved lesson after an unrelated oversized bot reply", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "x".repeat(20_000) });
+  expect((await f.call()).data.lessons).toHaveLength(1);
+  f.policy.completeHistory = true;
+  expect((await f.call()).data.lessons).toEqual([]);
+  f.policy.completeHistory = false;
+  f.store.patchMessage(f.thread, f.a.id, { text: "The schedule has changed." });
+  expect((await f.call()).data.lessons).toEqual([]);
+});
+
+it("does not apply style evidence hidden by the bounded learning view", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please explain this using simple and concise language." });
+  f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "x".repeat(20_000) });
+  const learning = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(learning.style).toBeUndefined();
+  const view = (await f.call()).data;
+  const response = await f.call("/preview", { ...f.version(), useProvider: true, key: view.preview!.key, question: "How should we reply?", useMemory: true });
+  expect(response.status).toBe(200);
+  expect(f.writer).toHaveBeenCalledOnce();
+  expect(f.writer.mock.calls[0]![0]).not.toContain("observedWritingHabits");
+});
+
+it("verifies ownership from bounded complete history without loading the transcript", async () => {
+  const f = await fixture();
+  f.policy.completeHistory = true;
+  f.ownerThread.mockClear();
+  const fullRead = vi.spyOn(f.store, "messagesFor");
+  try {
+    const response = await f.call("/learning");
+    expect(response.status).toBe(200);
+    expect(f.ownerThread).toHaveBeenCalledWith(f.thread, expect.arrayContaining([expect.objectContaining({ id: f.q.id }), expect.objectContaining({ id: f.a.id })]));
+    expect(fullRead).not.toHaveBeenCalled();
+  } finally { fullRead.mockRestore(); }
+});
+
+it("requests a profile refresh if any selected source is incomplete", async () => {
+  const f = await fixture();
+  const other = f.store.createBot({ name: "Other" }).threadId;
+  f.store.appendMessage(other, { role: "user", kind: "text", text: "Another private statement." });
+  f.disk.setLearning({ ...f.version(), thread: other, enabled: true });
+  const original = f.store.boundedActivePath.bind(f.store);
+  const bounded = vi.spyOn(f.store, "boundedActivePath").mockImplementation((thread, ...args) => thread === other ? null : original(thread, ...args));
+  try {
+    const result = await f.call("/lessons", { ...f.approved, ...f.version() });
+    expect(result.status).toBe(409);
+    expect(result.data).toMatchObject({ error: "twin_source_incomplete" });
+  } finally { bounded.mockRestore(); }
+});
+
+it("retains a saved lesson when unrelated FAQ expansion exceeds the learning budget", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  const faq = Array.from({ length: 120 }, (_, i) => `Q: ${i}?\nA: Yes.`).join("\n");
+  for (let i = 0; i < 35; i++) f.store.appendMessage(f.thread, { role: "user", kind: "text", text: faq });
+  expect((await f.call()).data.lessons).toHaveLength(1);
+  expect(((await f.call("/learning")).data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
+});
+
+it("rejects conflicting reviews without loading the unbounded transcript", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Every Monday morning.", replyToId: f.q.id });
+  const path = vi.spyOn(f.store, "activePath");
+  try {
+    const result = await f.call("/lessons", f.approved);
+    expect(result.status).toBe(409);
+    expect(result.data).toMatchObject({ error: "twin_source_review_needed" });
+    expect(path).not.toHaveBeenCalled();
+  } finally { path.mockRestore(); }
+});
+
+it.each(["The date is Monday. Can you confirm?", "The date is Monday: can you confirm?", "If paying by card the deadline is Monday, can you confirm?", "When paying by card the deadline is Monday, OK? Can you confirm?"])("rejects a reviewed lesson when a reply includes a conflicting statement and a question: %s", async text => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text, replyToId: f.q.id });
+  const learning = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(learning.incompleteSources).toContain(f.thread);
+  expect(learning.examples).toEqual([]);
+  const result = await f.call("/lessons", f.approved);
+  expect(result.status).toBe(409);
+  expect(result.data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
+it("rejects an edited review question even beyond the displayed conflict limit", async () => {
+  const f = await fixture();
+  for (let i = 0; i < 13; i++) {
+    f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `Q: Topic ${i}?\nA: First answer.` });
+    f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `Q: Topic ${i}?\nA: Other answer.` });
+  }
+  const result = await f.call("/lessons", { ...f.approved, question: "Topic 0?" });
+  expect(result.status).toBe(409);
+  expect(result.data).toMatchObject({ error: "twin_source_review_needed" });
+});
+
+it("reuses a bounded source snapshot when no suggestion can be offered", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Every Monday morning.", replyToId: f.q.id });
+  const scan = vi.spyOn(f.store, "boundedActivePath");
+  try {
+    const view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    expect(view.examples).toEqual([]);
+    expect(scan).toHaveBeenCalledTimes(1);
+  } finally { scan.mockRestore(); }
+});
+
+it("requires a profile refresh when source authority disappears during review", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  f.policy.source = false;
+  const result = await f.call("/lessons", { ...f.approved, ...f.version() });
+  expect(result.status).toBe(409);
+  expect(result.data).toMatchObject({ error: "twin_source_unavailable" });
+  expect((await f.call()).data.lessons).toEqual([]);
+});
+
+it("keeps an approved source containing package-version syntax available", async () => {
+  const f = await fixture();
+  const answer = "Install widget@latest before opening it.";
+  f.store.patchMessage(f.thread, f.a.id, { text: answer });
+  const example = (await f.call("/learning")).data.examples.find(item => item.message === f.a.id)!;
+  expect(example).toBeDefined();
+  const saved = await f.call("/lessons", { ...f.approved, ...f.version(), answer, example: { ...f.approved.example, digest: example.digest } });
+  expect(saved.status).toBe(200);
+  expect((await f.call()).data.lessons[0]?.answer).toBe(answer);
+});
+
+it("withholds credential fragments and identifies their source until learning is revoked", async () => {
+  const f = await fixture();
+  const fixtureSecret = "-----BEGIN PRIVATE KEY-----\nsynthetic-private-fragment\n-----END PRIVATE KEY-----";
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `Q: ${fixtureSecret}\nA: Not for sharing.` });
+  const response = await f.call("/learning");
+  const learning = response.data as unknown as AiTwinLearningView;
+  expect(learning.examples).toEqual([]);
+  expect(learning.incompleteSources).toEqual([f.thread]);
+  expect(JSON.stringify(learning)).not.toContain("synthetic-private-fragment");
+  expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH")).status).toBe(200);
+  expect((await f.call("/learning")).data.examples).toEqual([]);
 });
 
 it("binds both reviewed messages independently of edited lesson text and later acquisition choices", async () => {
@@ -218,4 +654,21 @@ it("ignores an existing broad grant without reading histories when the host lack
   expect(history).not.toHaveBeenCalled();
   expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(403);
   expect((await f.call("/learning/all-personal", { ...f.version(), enabled: false }, "PATCH")).status).toBe(200);
+});
+
+it("rechecks a future broad source for conflicts before saving an already reviewed answer", async () => {
+  const visibleBots = new Set<string>();
+  const f = await fixture(true, visibleBots);
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  const sender = { id: "fixture-owner", name: "Owner" };
+  const future = f.store.createBot({ name: "Later conversation" });
+  visibleBots.add(future.id);
+  const question = f.store.appendMessage(future.threadId, { role: "user", kind: "text", text: f.q.text, sender });
+  f.store.appendMessage(future.threadId, { role: "user", kind: "text", replyToId: question.id, text: "Every Monday morning.", sender });
+  const path = vi.spyOn(f.store, "activePath");
+  const result = await f.call("/lessons", { ...f.approved, ...f.version() });
+  expect(result.status).toBe(409);
+  expect(result.data).toMatchObject({ error: "twin_source_review_needed" });
+  expect(path).not.toHaveBeenCalled();
+  expect(f.disk.get().lessons).toEqual([]);
 });

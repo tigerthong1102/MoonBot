@@ -79,7 +79,11 @@ export function createPersonalSessions() {
         set("awaiting_confirmation");
       }
     }
-    set(phase);
+    try { set(phase); } catch (error) {
+      sessions.delete(accountId);
+      scope.clear();
+      throw error;
+    }
     const ready = (async () => {
       try {
         let api;
@@ -115,4 +119,90 @@ export function createPersonalSessions() {
     };
   }
   return { begin };
+}
+
+export function createRestoredPersonalSession(manager, options, timer = { set: setTimeout, clear: clearTimeout }) {
+  if (typeof options.restoreCredentials !== "function") throw new Error("restore_required");
+  const config = { ...options };
+  const delays = [1_000, 5_000, 30_000];
+  let conversations = Array.isArray(config.conversations) ? config.conversations.map(c => ({ ...c })) : config.conversations;
+  let session, pending, generation = 0, attempts = 0, stopped = false, phase = "restoring";
+  const unsettled = new Set();
+  function readiness() {
+    const deferred = Promise.withResolvers();
+    unsettled.add(deferred);
+    return deferred;
+  }
+  function settle(deferred) {
+    if (unsettled.delete(deferred)) deferred.resolve();
+  }
+  let currentReady = readiness();
+  const notify = (next) => { phase = next; config.onState(next); };
+  function start() {
+    if (stopped) return;
+    const current = ++generation;
+    const scopeAtStart = conversations;
+    const attemptReady = currentReady;
+    let initializing = true;
+    try {
+      const nextSession = manager.begin({ ...config, conversations: scopeAtStart, onState: (next) => {
+        if (stopped || current !== generation) return;
+        try {
+          const willRetry = ["coverage_unknown", "connector_error"].includes(next) && attempts < delays.length;
+          if (willRetry) currentReady = readiness();
+          if (!["restoring", "connecting", "awaiting_confirmation"].includes(next)) settle(attemptReady);
+          notify(next);
+          if (stopped || current !== generation || !["coverage_unknown", "connector_error"].includes(next)) return;
+          if (attempts === delays.length) { notify("reconnect_exhausted"); return; }
+          const delay = delays[attempts++];
+          notify("reconnecting");
+          if (stopped || current !== generation) return;
+          pending = timer.set(() => { pending = undefined; start(); }, delay);
+        } catch (error) {
+          stopped = true; generation++;
+          try { session?.stop(); } finally {
+            for (const deferred of unsettled) settle(deferred);
+            phase = "connector_error";
+          }
+          if (initializing && next === "restoring") throw error;
+        }
+      } });
+      initializing = false;
+      if (stopped || current !== generation) { nextSession.stop(); return; }
+      if (Array.isArray(scopeAtStart) && Array.isArray(conversations)) {
+        for (const entry of scopeAtStart) {
+          if (!conversations.some(c => c.type === entry.type && c.id === entry.id)) nextSession.removeConversation(entry.type, entry.id);
+        }
+      }
+      session = nextSession;
+      Promise.resolve(nextSession.ready).catch(() => settle(attemptReady));
+    } catch (error) {
+      settle(attemptReady);
+      if (!stopped && current === generation) notify(error?.message === "listener_conflict" ? "listener_conflict" : "connector_error");
+    }
+  }
+  start();
+  return {
+    status: () => phase,
+    ready: () => currentReady.promise,
+    removeConversation(type, thread) {
+      if (!Array.isArray(conversations)) return;
+      conversations = conversations.filter(c => c.type !== type || c.id !== thread);
+      session?.removeConversation(type, thread);
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true; generation++;
+      try {
+        try {
+          if (pending !== undefined) timer.clear(pending);
+        } finally {
+          session?.stop();
+        }
+      } finally {
+        for (const deferred of unsettled) settle(deferred);
+        notify("disconnected");
+      }
+    },
+  };
 }

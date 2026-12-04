@@ -250,6 +250,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     get(): AiTwinView {
       return view(read());
     },
+    reviewContext() {
+      const { twin, allPersonal } = read();
+      return { allPersonal, twin: twin && publicProfile(twin), sourceIds: twin?.controls?.sourceIds ?? [] };
+    },
     create(input: z.infer<typeof createTwinInput>): { view: AiTwinView; created: boolean } {
       const state = read();
       if (state.creationEpoch !== input.creationEpoch) throw new TwinConflict("Twin changed");

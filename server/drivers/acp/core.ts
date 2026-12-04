@@ -992,10 +992,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
           model: resolvedModel, requestedModel: turn.model, fullAuto: turnConfig.fullAuto === true, botId: turn.botId, cwd, toolScope: turn.toolScope,
           threadId, mcpServers,
         });
-        let cliTurn =
-          resolvedModel !== undefined && resolvedModel !== turn.model
-            ? { ...turn, model: resolvedModel }
-            : turn;
+        const requestedWireModel = resolvedModel ?? turn.model;
+        let cliTurn = requestedWireModel !== turn.model ? { ...turn, model: requestedWireModel } : turn;
         let launch: { command: string; args?: string[]; env?: Record<string, string | undefined>; ro?: readonly string[] };
         try {
           launch = support.resolveCommand
@@ -1294,7 +1292,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
                 selectedModel = modelControls.modelOf(session.sessionConfigResult);
                 // Committed before the setter runs: a failed switch still reports the session and respawns a stale process.
                 const pick = pickSessionModel(support, {
-                  configId: support.selectModel.configId, session, requested: turn, turn: cliTurn, variant, reportedModel,
+                  configId: support.selectModel.configId, session, requested: turn, requestedWireModel, turn: cliTurn, variant, reportedModel,
                   catalog: catalog.models, launchedThisTurn,
                 });
                 if (pick.accountModels) catalog.accountModels = pick.accountModels;
@@ -1389,7 +1387,12 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             }
             if (variant !== undefined && requestedVariantOption().currentValue !== variant) {
               throw new Error(`${support.displayName} changed variant before the prompt`);
-            } const promptOutcome = await support.promptOutcome?.(instanceId, sessionId);
+            }
+            const promptOutcome = await support.promptOutcome?.(instanceId, sessionId);
+            if (turn.strictVariant && (!requestedWireModel || !modelControls.confirms(requestedWireModel) || cliTurn.model !== requestedWireModel ||
+              !turn.variant || variant !== turn.variant || requestedVariantOption().currentValue !== turn.variant)) {
+              throw new Error(`${support.displayName} could not confirm the requested model and variant`);
+            }
             if (state.settled || state.stopped || session.closing) throw new Error("turn stopped");
             state.promptSent = true;
             if (!support.promptUnreachedModel) acknowledge();

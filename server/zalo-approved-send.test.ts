@@ -141,7 +141,7 @@ it("allows just one of two concurrent approvals to dispatch and removes grant-sp
 it("returns no participant or receipt after revocation while the provider handles a reserved request", async () => {
   const f = fixture(), p = f.draft();
   const t = transport(undefined, () => { f.pilot.remove(f.endpoint.endpoint); return ok({ message_id: "fixture-receipt" }); });
-  expect(await f.store.send(from(p), token, signal(), t.request)).toEqual({ status: "changed" });
+  expect(await f.store.send(from(p), token, signal(), t.request)).toEqual({ status: "unknown" });
   expect(t.sent).toHaveLength(1);
 });
 

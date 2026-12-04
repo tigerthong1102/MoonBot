@@ -69,6 +69,19 @@ describe("shared wire model", () => {
     expect(toWireTask(fullTask, botModel)).toMatchObject({ modelSelection: fullTask.modelSelection, followsBotModel: false });
   });
 
+  it("reports strictness from the effective selection and keeps the history flag private", () => {
+    const selected = { ...botModel, variant: "high" };
+    const own = { ...fullTask, modelSelection: selected, hasStrictTurns: true as const };
+    expect(toWireTask(own, selected, selected).strictModelVariant).toBeUndefined();
+    const strict = toWireTask({ ...own, strictVariant: selected }, selected);
+    expect(strict.strictModelVariant).toBe(true);
+    expect(strict).not.toHaveProperty("strictVariant");
+    expect(strict).not.toHaveProperty("hasStrictTurns");
+    const follower = { ...own, modelSelection: undefined };
+    expect(toWireTask(follower, selected, selected).strictModelVariant).toBe(true);
+    expect(toWireTask(follower, selected, { ...selected, variant: "low" }).strictModelVariant).toBeUndefined();
+  });
+
   it("bot and group wire projections stay exact (compile-enforced)", () => {
     // Referencing the guard constants keeps the exactness assertions live.
     expect(botWireProjectionIsExact).toBe(true);

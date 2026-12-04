@@ -24,6 +24,31 @@ final class StoreTests: XCTestCase {
     }
 
 
+    func testMobileReconnectReplaysOnlyTheCurrentTurnPrefix() throws {
+        var bot = try XCTUnwrap(fleet().bots.first)
+        let thread = bot.threadId
+        let task = BotTask(threadId: thread, title: "First", createdAt: 0, busy: true, mobileTurnId: "current")
+        bot.tasks = [task]
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        func fragment(_ turn: String, _ delta: String) throws -> Frame {
+            let event = ["type":"content.delta","threadId":thread,"mobileTurnId":turn,"streamKind":"assistant_text","delta":delta]
+            let data = try JSONSerialization.data(withJSONObject: ["kind":"runtime","event":event])
+            return try JSONDecoder().decode(Frame.self, from: data)
+        }
+        state.apply(try fragment("current", "Xin "))
+        state.apply(try fragment("old", "stale"))
+        XCTAssertEqual(state.streaming[thread], "Xin ")
+        state.resetCursor("new", replayMobileText: true)
+        state.apply(try fragment("current", "Xin bạn"))
+        XCTAssertEqual(state.streaming[thread], "Xin bạn")
+        bot.tasks = []
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        state.resetCursor("done", replayMobileText: true)
+        state.apply(try fragment("current", "late"))
+        XCTAssertNil(state.streaming[thread])
+    }
+
     func testClearedFrameResetsOnlyItsThreadAndAcceptsNewMessages() throws {
         var state = CompanionState()
         state.hydrate(try fleet())

@@ -18,6 +18,7 @@ export interface RouteContext {
   auth: RequestAuth;
   json: typeof json;
   readBody: typeof readBody;
+  probeVariant?: (botId: string, threadId: string | undefined, selection: unknown) => Promise<(() => boolean) | null>;
 }
 
 /** Resolve with PASS to decline; anything else means the request was answered. */

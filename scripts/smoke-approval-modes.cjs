@@ -72,7 +72,8 @@ app.whenReady().then(async () => {
       ...(toolCall ? { FAKE_ACP_PERMISSION_TOOL_CALL: JSON.stringify(toolCall) } : {}),
     },
   });
-  writeFileSync(join(home, "config.json"), JSON.stringify({ instances: {
+  const { PRODUCT_FLEET_ADDITIONS } = await import("../server/instance-fleets.ts");
+  const instances = {
     claude: { driver: "claudeAgent", config: { cli: join(root, "server/testing/fake-claude-cli.ts") },
       ...(process.argv.includes("--model-ui-only") ? { environment: { FAKE_CLAUDE_VERSION: "2.1.284" } } : {}) },
     codex: { driver: "codex", config: { cli: join(root, "server/testing/fake-codex-app-server.ts") }, environment: { FAKE_CODEX_MODE: "approval", FAKE_CODEX_DUMP: codexDump } },
@@ -87,7 +88,11 @@ app.whenReady().then(async () => {
       "claude-signed-out": { driver: "claudeAgent", displayName: "Signed-out fixture", config: { cli: join(root, "server/testing/fake-claude-cli.ts") }, environment: { FAKE_CLAUDE_AUTH: "out" } },
       "missing-codex": { driver: "codex", displayName: "Missing provider fixture", config: { cli: join(home, "not-installed") } },
     } : {}),
-  } }));
+  };
+  for (const id of Object.keys(PRODUCT_FLEET_ADDITIONS)) {
+    instances[id] ??= { driver: "fixture-shadow" };
+  }
+  writeFileSync(join(home, "config.json"), JSON.stringify({ instances }));
   const dump = join(home, "claude-argv.json");
   const testCapabilityKey = randomUUID();
   const coordinator = createTrustedApprovalModeCoordinator({ randomId: randomUUID });

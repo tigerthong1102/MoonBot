@@ -14,7 +14,12 @@ import { Card, SETTINGS_INPUT, SettingsField } from "./SettingsPrimitives";
 export function AiTwinSettings() {
   const [view, setView] = useState<AiTwinView | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [learningRefresh, setLearningRefresh] = useState(0);
   const [example, setExample] = useState<AiTwinLearningExample | null>(null);
+  const [sourceUnavailable, setSourceUnavailable] = useState<string | null>(null);
+  const [lessonPending, setLessonPending] = useState(false);
+  const sourceNotice = useRef<HTMLParagraphElement>(null);
+  const reviewSerial = useRef(0);
   const [retrying, setRetrying] = useState(false);
   const [draft, setDraft] = useState<{ version: string; name: string; style: string } | null>(null);
   const [pairing, setPairing] = useState<{ version: string; panel: TwinPairingPanelState }>();
@@ -29,6 +34,7 @@ export function AiTwinSettings() {
   const authority = useRef(0);
   const profileWrite = useRef<Promise<AiTwinView> | null>(null);
   const generation = authority.current;
+  const reviewGeneration = reviewSerial.current;
   const current = () => alive.current && authority.current === generation;
   const accept = (next: AiTwinView) => { if (current()) setView(next); };
   const visibleLessons = (view?.lessons ?? []).map(lesson => lesson.id).join(",");
@@ -40,6 +46,8 @@ export function AiTwinSettings() {
   const confirming = deleteVersion !== null && deleteVersion === version;
   const reviewableExample = example && twin && !twin.paused && ((view?.canEnableAllPersonal && view.controls?.allPersonal) || view?.controls?.sourceIds.includes(example.thread)) ? example : null;
 
+  useEffect(() => { if (sourceUnavailable) sourceNotice.current?.focus(); }, [sourceUnavailable]);
+
   useEffect(() => { if (!reviewableExample) setExample(null); }, [reviewableExample]);
 
   useEffect(() => {
@@ -50,6 +58,8 @@ export function AiTwinSettings() {
       abort.abort();
       setView(null);
       setExample(null);
+      setSourceUnavailable(null);
+      setLessonPending(false);
       setPending(false);
       if (document.visibilityState === "hidden") return;
       backgroundRead.current = true;
@@ -197,11 +207,11 @@ export function AiTwinSettings() {
           </div>
           {twin.style && <p dir="auto" className="whitespace-pre-wrap break-words text-[13px] text-ink-secondary">{twin.style}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="ui-button" disabled={pending} onClick={begin}>{t("settings.aiTwin.edit")}</button>
-            <button type="button" className="ui-button" disabled={pending} onClick={() => void write("PATCH", {
+            <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={begin}>{t("settings.aiTwin.edit")}</button>
+            <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={() => void write("PATCH", {
               id: twin.id, revision: twin.revision, name: twin.name, style: twin.style, paused: !twin.paused,
             })}>{t(twin.paused ? "settings.aiTwin.resume" : "settings.aiTwin.pause")}</button>
-            <button type="button" className="ui-button" disabled={pending} onClick={() => { setError(null); setDeleteVersion(version); }}>
+            <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={() => { setError(null); setDeleteVersion(version); }}>
               {t("settings.aiTwin.delete")}
             </button>
           </div>
@@ -219,10 +229,12 @@ export function AiTwinSettings() {
               });
             }}
           />}
-          <AiTwinLessons key={"lessons:" + twin.id + ":" + visibleLessons} twin={twin} lessons={view?.lessons ?? []} unavailable={view?.unavailableLessonIds}
-            changed={accept} refresh={() => void reload()} example={reviewableExample} />
-          {view && <AiTwinControls key={"controls:" + twin.id + ":" + visibleLessons} view={view} changed={accept}
-            refresh={() => void reload()} reviewExample={(entry) => setExample({ ...entry })} />}
+          {sourceUnavailable === twin.id && <p ref={sourceNotice} role="alert" tabIndex={-1} className="text-[12px] text-danger">{t("settings.aiTwin.sourceReviewNeeded")}</p>}
+          <AiTwinLessons key={"lessons:" + twin.id + ":" + visibleLessons} twin={twin} lessons={view?.lessons ?? []} unavailable={view?.unavailableLessonIds} allowedSources={view?.controls?.sourceIds} onSourceUnavailable={() => { if (current() && reviewSerial.current === reviewGeneration) setSourceUnavailable(twin.id); }} onPendingChange={value => { if (current()) setLessonPending(value); }}
+            changed={accept} refresh={() => { if (!current()) return; if (reviewSerial.current === reviewGeneration) { reviewSerial.current++; setExample(null); } setLearningRefresh(value => value + 1); void reload(); }}
+            refreshLearning={() => { if (!current()) return; if (reviewSerial.current === reviewGeneration) { reviewSerial.current++; setExample(null); } setLearningRefresh(value => value + 1); }} example={reviewableExample} />
+          {view && <AiTwinControls key={"controls:" + twin.id + ":" + visibleLessons} view={view} reviewDisabled={lessonPending} changed={next => { if (current()) { setSourceUnavailable(null); accept(next); } }}
+            refresh={() => void reload()} learningRefresh={learningRefresh} reviewExample={(entry) => { setSourceUnavailable(null); reviewSerial.current++; setExample({ ...entry }); }} />}
           {view?.canReviewOwnerStyle && <AiTwinZaloOwnerStyle twin={twin} refresh={() => void reload()} />}
           {!twin.paused && <AiTwinPreview key={"preview:" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "") + ":" + visibleLessons}
             twin={twin} provider={view?.preview} allowSemantic={view?.lessons?.some((lesson) => lesson.allowProvider) === true} refresh={() => void reload()} />}

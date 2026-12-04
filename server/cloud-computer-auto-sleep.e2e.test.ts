@@ -36,9 +36,10 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
   const calls: Call[] = [];
   const boxId = (n: number) => `bx_${"23456789abcdefgh"[n]}3456789`;
 
-  const api = async (method: string, path: string, body?: unknown) => {
+  let teamStop: Promise<void> | undefined;
+  const api = async (method: string, path: string, body?: unknown, signal?: AbortSignal) => {
     const response = await fetch(base + path, {
-      method, headers: { "content-type": "application/json" },
+      method, signal, headers: { "content-type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     return { status: response.status, body: await response.json().catch(() => null) as any };
@@ -57,7 +58,7 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
       await new Promise(resolve => setTimeout(resolve, 40));
     }
   }
-  const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+  const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
   const stopsOf = (id: string) => calls.filter(call => call.method === "POST" && call.path === `/boxes/${id}/stop`);
   const resumesOf = (id: string) => calls.filter(call => call.method === "POST" && call.path === `/boxes/${id}/resume`);
   const rowOf = (name: string | undefined) => rows.find(row => row.name === name)!;
@@ -118,6 +119,7 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
         if (path === "/boxes" && req.method === "GET") return send(200, { ok: true, boxes: rows, pageInfo: { nextCursor: null } });
         if (path === "/boxes" && req.method === "POST") {
           const row = { id: boxId(rows.length), state: "provisioning" };
+          if (teamStop) teamBox = row.id;
           rows.push(row);
           return send(201, { ok: true, box: row });
         }
@@ -138,8 +140,12 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
           return send(200, { ok: true, box: row });
         }
         if (verb === "stop" && req.method === "POST") {
-          row.state = "archived";
-          return send(200, { ok: true, box: row });
+          const finish = () => {
+            row.state = "archived";
+            send(200, { ok: true, box: row });
+          };
+          if (id === teamBox && teamStop) return void teamStop.then(finish);
+          return finish();
         }
         if (verb === "desktop" && req.method === "POST") return send(200, { desktopUrl: `https://desktop.invalid/${row.id}` });
         if (verb === "commands" && req.method === "POST") return send(200, { exitCode: 0, stdout: "captured", stderr: "" });
@@ -267,11 +273,34 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
 
   it("a team's shared computer sleeps only once every bot on the team is idle", async () => {
     const requestId = randomUUID();
-    await apiOk("POST", "/api/team-computers", { requestId, name: "Ops desktop", acknowledgeCost: true });
-    teamBox = rows.at(-1)!.id;
     ada = await newBot("Ada", { ...model("uses"), section: "Ops" });
     ben = await newBot("Ben", { ...model("slow"), section: "Ops", computer: "off" });
-    await apiOk("PATCH", `/api/team-computers/${requestId}`, { section: "Ops", acknowledgeSharedAccess: true });
+    let releaseStop!: () => void;
+    const stop = new Promise<void>(resolve => { releaseStop = resolve; });
+    teamStop = stop.then(() => pause(1_200));
+    try {
+      await apiOk("POST", "/api/team-computers", { requestId, name: "Ops desktop", acknowledgeCost: true });
+      expect(teamBox).toBeTruthy();
+      await until(() => stopsOf(teamBox), found => found.length > 0);
+      const path = `/api/team-computers/${requestId}`;
+      const signal = AbortSignal.timeout(10_000);
+      let conflicts = 0;
+      for (;;) {
+        const result = await api("PATCH", path, { section: "Ops", acknowledgeSharedAccess: true }, signal);
+        if (result.status !== 409 || result.body?.error !== "this bot's cloud computer is being changed — wait for it to finish") {
+          expect(result.status, JSON.stringify(result.body)).toBe(200);
+          expect(result.body).toEqual({ ok: true });
+          break;
+        }
+        conflicts++;
+        releaseStop();
+        await pause(40);
+      }
+      expect(conflicts).toBeGreaterThan(0);
+    } finally {
+      releaseStop();
+      teamStop = undefined;
+    }
 
     rmSync(gate, { force: true });
     await send(ben.id, "Draft the quarterly plan");

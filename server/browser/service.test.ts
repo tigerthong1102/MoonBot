@@ -173,16 +173,55 @@ describe("the bots' browser tools", () => {
     expect((await call("agent_browser_click", { x: 1279, y: 799 })).isError).toBeUndefined();
   });
 
-  it("names a tab the page opened, which comes to the front", async () => {
+  it.each([false, true])("names a tab the page opened, which comes to the front (late attachment: %s)", async (late) => {
     const { call, text, backend } = setup();
     await call("agent_browser_open", { url: "https://example.com/form" });
     const page = [...backend.chrome.pages.values()].find((candidate) => candidate.url.endsWith("/form"))!;
+    if (late) {
+      const chrome = backend.chrome;
+      const emit = chrome.event.bind(chrome);
+      let attach: (() => void) | undefined;
+      chrome.event = (method, params, session) => {
+        if (method === "Target.attachedToTarget") attach = () => emit(method, params, session);
+        else emit(method, params, session);
+      };
+      chrome.delay = (method) => {
+        if (method === "Target.getTargets" && attach) {
+          setImmediate(attach);
+          attach = undefined;
+        }
+        return 0;
+      };
+    }
     page.elements[3]!.onClick = (opener: FakePage) => { backend.chrome.popup(opener, "https://example.com/popup"); };
     const clicked = text(await call("agent_browser_click", { ref: "e3" }));
     expect(clicked).toMatch(/The page opened a new tab t2 at https:\/\/example\.com\/popup, now in front/);
     const status = JSON.parse(text(await call("agent_browser_status"))) as { tab: string; tabs: Array<{ tab: string; openedBy?: string }> };
     expect(status.tab).toBe("t2");
     expect(status.tabs.find((tab) => tab.tab === "t2")?.openedBy).toBe("t1");
+  });
+
+  it("keeps the completed click result when popup discovery never answers", async () => {
+    const { call, text, backend } = setup();
+    await call("agent_browser_open", { url: "https://example.com/form" });
+    backend.chrome.hang = (method) => method === "Target.getTargets";
+    const clicked = text(await call("agent_browser_click", { ref: "e2" }));
+    expect(clicked).toContain("Clicked e2.");
+    expect(clicked).toContain('Text that appeared on the page: "Hello".');
+    expect(clicked).not.toContain("opened a new tab");
+  });
+
+  it("skips optional popup discovery near the deadline without losing the click or blocking the next call", async () => {
+    const { call, text, backend } = setup({ callBudgetMs: 700 });
+    await call("agent_browser_open", { url: "https://example.com/form" });
+    const chrome = backend.chrome;
+    const start = chrome.sent.length;
+    chrome.hang = (method) => method === "Target.getTargets";
+    const clicked = await call("agent_browser_click", { ref: "e2" });
+    chrome.hang = () => false;
+    expect(text(clicked)).toContain("Clicked e2.");
+    expect(chrome.sent.slice(start).some(({ method }) => method === "Target.getTargets")).toBe(false);
+    expect(JSON.parse(text(await call("agent_browser_status"))).tab).toBe("t1");
   });
 
   it("aims a click where its element is once the pointer people watch has moved there, not where it was before", async () => {

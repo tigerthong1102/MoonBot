@@ -205,7 +205,7 @@ struct ChatView: View {
     }
 
     private var storedChips: [ActionChipItem] {
-        QuickReply.decode(quickReplies).map {
+        QuickReply.composerReplies(quickReplies, standalone: session.isMobileAccount).map {
             ActionChipItem(id: $0.id, title: $0.title, icon: $0.icon, prompt: $0.prompt)
         }
     }

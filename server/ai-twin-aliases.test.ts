@@ -20,6 +20,11 @@ it("recognizes reordered independent measures while retaining localized duration
   expect(twinQuestionsCompatible("Shop bảo hành 10 ngày?", "Shop bảo hành 10 tháng?")).toBe(false);
   expect(twinQuestionsCompatible("Is the total 10 + 5?", "Is the total 10 - 5?")).toBe(false);
   expect(twinQuestionsCompatible("Is the total 10 × 5?", "Is the total 10 ÷ 5?")).toBe(false);
+  expect(twinQuestionsCompatible("How much is 10 * (5 + 2)?", "How much is (10 * 5 + 2)?")).toBe(false);
+  expect(twinQuestionsCompatible("Chi phí 10 CAD?", "Chi phí 10 AUD?")).toBe(false);
+  expect(twinQuestionsCompatible("Do I pay JPY 10?", "Do I pay CNY 10?")).toBe(false);
+  expect(twinQuestionsCompatible("Is the price 10 CAD?", "Is the price CAD 10?")).toBe(true);
+  expect(twinQuestionsCompatible("10 CAD?", "10 cad?")).toBe(true);
   expect(twinQuestionsCompatible("Is the total (10 + 5) * 2?", "Is the total 10 + (5 * 2)?")).toBe(false);
   expect(twinQuestionsCompatible("Is the total 10 × 5?", "What is 10 * 5?")).toBe(true);
 });

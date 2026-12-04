@@ -45,17 +45,28 @@ function asksForReason(text: string): boolean {
 }
 
 
+const currencyCodes = new Set(Intl.supportedValuesOf("currency").map(code => code.toLowerCase()));
+
+function currencies(text: string) {
+  const amounts: { index: number; code: string; amount: string }[] = [];
+  for (const match of text.matchAll(/(?<![\p{L}\p{N}])([a-z]{3})\s*([+-]?\d+(?:[.,]\d+)*)/gu)) {
+    if (currencyCodes.has(match[1]!)) amounts.push({ index: match.index, code: match[1]!, amount: match[2]! });
+  }
+  for (const match of text.matchAll(/([+-]?\d+(?:[.,]\d+)*)\s*([a-z]{3})(?![\p{L}\p{N}])/gu)) {
+    if (currencyCodes.has(match[2]!)) amounts.push({ index: match.index, code: match[2]!, amount: match[1]! });
+  }
+  return amounts.sort((a, b) => a.index - b.index).map(({ code, amount }) => [code, amount]);
+}
+
 function quantityContext(text: string): string {
   const normalized = text.normalize("NFKC").toLowerCase().replaceAll("−", "-");
   const durations = [...normalized.matchAll(/(\d+(?:[.,]\d+)*)\s*((?:business|calendar)\s+days?|ngày(?:\s+(?:làm việc|lịch))?|tuần|tháng|năm|giờ|phút|giây|nghìn|ngàn|triệu|tỷ|tỉ)(?![\p{L}\p{N}])/gu)]
     .map(match => [match[1], match[2]]);
-  const operators = [...normalized.matchAll(/(?<=\d)\s*([+*/×÷^])\s*(?=[(+-]?\s*\d)/gu)]
-    .map(match => match[1]!.replace("×", "*").replace("÷", "/"));
-  const expression = /(?:^|[^\p{L}\p{N}])(?:total|calculate|compute|tính|tổng|kết quả|what is)\s*(?:is|là|của)?\s*([()\d+*/×÷^.,\s-]+)[?.!]*$/u.exec(normalized)?.[1];
-  const grouping = expression && /[()+*/×÷^-]/u.test(expression)
-    ? expression.trim().replace(/[?.!]+$/u, "").replace(/\s+/gu, "").replaceAll("×", "*").replaceAll("÷", "/")
-    : "";
-  return JSON.stringify([durations, operators, grouping]);
+  const math = normalized.replaceAll("×", "*").replaceAll("÷", "/");
+  const expression = /[\d)]\s*(?:[%$€£₫]|[a-z]{1,3})?\s*[+*/^]\s*(?:[(+$€£₫-]\s*)*\d/u.test(math)
+    || /[()]/u.test(math) && /\d\s*-\s*\d/u.test(math);
+  const tokens = expression ? math.match(/\d+(?:[.,]\d+)*|\*\*|[+*/^()-]/gu) : null;
+  return JSON.stringify([durations, currencies(normalized), tokens]);
 }
 
 function normalizeIndependentMeasures(text: string): string {
@@ -108,8 +119,10 @@ export function twinQuestionsCompatible(a: string, b: string): boolean {
   if (firstCancellationPolarity.negative !== secondCancellationPolarity.negative && !(firstCancellation && firstCancellation === secondCancellation)) return false;
   const simpleCurrencyQuestion = (text: string) => {
     const question = text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
-    const match = /^(is the (?:price|amount)|giá là|số tiền là)\s+(?:(usd|eur|vnd|[$€£₫])\s*(\d+(?:[.,]\d+)*)|(\d+(?:[.,]\d+)*)\s*(usd|eur|vnd|[$€£₫]))$/u.exec(question);
-    return match ? JSON.stringify([match[1], match[2] ?? match[5], match[3] ?? match[4]]) : undefined;
+    const match = /^(is the (?:price|amount)|giá là|số tiền là)\s+(?:([a-z]{3}|[$€£₫])\s*(\d+(?:[.,]\d+)*)|(\d+(?:[.,]\d+)*)\s*([a-z]{3}|[$€£₫]))$/u.exec(question);
+    const code = match?.[2] ?? match?.[5];
+    if (!match || !code || !(currencyCodes.has(code) || /^[$€£₫]$/u.test(code))) return undefined;
+    return JSON.stringify([match[1], code, match[3] ?? match[4]]);
   };
   const firstCurrency = simpleCurrencyQuestion(a);
   if (firstCurrency && firstCurrency === simpleCurrencyQuestion(b)) return true;

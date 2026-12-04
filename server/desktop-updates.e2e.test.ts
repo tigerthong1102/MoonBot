@@ -2,7 +2,7 @@
 // docker standing in for a VPS: a bot's old desktop is never swapped for the person's own computer, an old Local VM updates
 // itself while nothing uses it and keeps its sign-ins, and a turn that needs that desktop waits for it.
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -49,7 +49,7 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
   let home = "";
   let data = "";
   let stateFile = "";
-  let dumpFile = "";
+  let dumpDir = "";
   let finishFile = "";
   let fakeBin = "";
   let output = "";
@@ -79,14 +79,13 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
       await new Promise(resolve => setTimeout(resolve, 40));
     }
   }
-  /** The dump is rewritten by every dispatch; this waits for the turn that was sent `text`. */
-  const dumpFor = (text: string) => until<any>(() => {
-    if (!existsSync(dumpFile)) return null;
-    try {
-      const sent = JSON.parse(readFileSync(dumpFile, "utf8"));
-      return JSON.stringify(sent.prompt ?? "").includes(text) ? sent : null;
-    } catch { return null; }
-  }, Boolean, `the turn for "${text}"`);
+  const turnsFor = (threadId: string) => readdirSync(dumpDir)
+    .filter(file => file.endsWith(".json"))
+    .map(file => JSON.parse(readFileSync(join(dumpDir, file), "utf8")))
+    .filter(turn => turn.mcpConfig?.mcpServers?.agents?.env?.OMB_THREAD_ID === threadId);
+  const dumpFor = (threadId: string, text: string) => until<any>(() =>
+    turnsFor(threadId).find(turn => JSON.stringify(turn.prompt ?? "").includes(text)) ?? null,
+    Boolean, `the turn for "${text}" in ${threadId}`);
   const messages = async (threadId: string) => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).body.messages as any[];
   const idle = (botId: string, threadId: string) => until(() => api("GET", "/api/bots?messages=0").then(({ body }) =>
     body.bots.find((bot: any) => bot.id === botId)?.tasks.find((task: any) => task.threadId === threadId)), task => !task?.busy, "the turn ending");
@@ -126,9 +125,6 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
       if (proc.exitCode !== null) throw new Error(`server exited during boot:\n${output}`);
       try { return (await fetch(base + "/api/health")).ok; } catch { return false; }
     }, Boolean, "the server starting");
-    // Chief first makes the seeded bot its team's Chief, which answers a teammate's failed run with a Problems to look at turn
-    // of its own that quotes the failed request, on this computer: dumpFor would take it for the turn under test. Stepped
-    // down, each dump is the test's own. Only the first boot finds it a Chief.
     const seeded = (await apiOk("GET", "/api/bots?messages=0")).bots.find((bot: any) => bot.chiefOfStaff);
     if (seeded) await apiOk("PATCH", `/api/bots/${seeded.id}`, { chiefOfStaff: false });
   }
@@ -145,7 +141,8 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
     home = mkdtempSync(join(tmpdir(), "omb-desktop-updates-"));
     data = join(home, "data");
     stateFile = join(home, "vm.json");
-    dumpFile = join(home, "dump.json");
+    dumpDir = join(home, "turns");
+    mkdirSync(dumpDir);
     finishFile = join(home, "finish");
     fakeBin = join(home, "fakebin");
     mkdirSync(data);
@@ -165,7 +162,7 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
     }), { mode: 0o600 });
     writeFileSync(join(data, "config.json"), JSON.stringify({ instances: { claude: {
       driver: "claudeAgent", config: { cli: join(ROOT, "server/testing/fake-claude-cli.ts") },
-      environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
+      environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_HISTORY_DIR: dumpDir, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
     } } }));
   });
   afterAll(async () => {
@@ -174,7 +171,6 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
   });
   afterEach(async () => {
     await stop();
-    rmSync(dumpFile, { force: true });
   });
 
   it("gives an Auto chat no computer and a plain note, updates the desktop by itself keeping sign-ins, then uses it", async () => {
@@ -182,7 +178,7 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
     await start();
     const { bot } = await apiOk("POST", "/api/bots", { name: "Desk Auto Bot", browser: false });
     const threadId = await send(bot.id, "Check the dashboard on the desktop.");
-    const sent = await dumpFor("Check the dashboard on the desktop.");
+    const sent = await dumpFor(threadId, "Check the dashboard on the desktop.");
     expect(sent.mcpConfig?.mcpServers?.computer, "neither the old desktop nor this computer is mounted").toBeUndefined();
     expect(sent.systemPrompt).toContain("This bot's Local VM desktop is being updated to the new version");
     expect(sent.systemPrompt).toContain("do not use another computer");
@@ -206,7 +202,7 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
     console.info(`automatic update after the image was ready: ${updateMs} ms`);
 
     const nextThread = await send(bot.id, "Now check the dashboard again.");
-    const next = await dumpFor("Now check the dashboard again.");
+    const next = await dumpFor(nextThread, "Now check the dashboard again.");
     const computer = next.mcpConfig.mcpServers.computer;
     expect(computer.args.some((arg: string) => arg.includes("container-mcp"))).toBe(true);
     expect(computer.args.some((arg: string) => arg.includes("local-computer-proxy"))).toBe(false);
@@ -221,10 +217,10 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
     await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "vm" });
     const threadId = await send(bot.id, "Fill the form in your desktop.");
     await until(() => messages(threadId), list => list.some(m => m.tool?.name === LOCAL_VM_UPDATING), "the plain waiting line");
-    expect(existsSync(dumpFile)).toBe(false);
+    expect(turnsFor(threadId).length).toBe(0);
     expect(actions()).toEqual([]);
     vm({ ...readVm(), holdPull: false });
-    const sent = await dumpFor("Fill the form in your desktop.");
+    const sent = await dumpFor(threadId, "Fill the form in your desktop.");
     expect(sent.mcpConfig.mcpServers.computer.args.some((arg: string) => arg.includes("container-mcp"))).toBe(true);
     expect(actions()).toEqual(["pull", "stop", "rescue", "remove", "run"]);
     expect((await messages(threadId)).filter(m => String(m.tool?.name ?? "").startsWith("error:"))).toEqual([]);
@@ -243,9 +239,9 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
     const threadId = await until<string>(() => api("GET", "/api/routines").then(({ body }) =>
       body.runs.find((run: any) => run.id === started.run.id)?.threadId), Boolean, "the routine thread");
     await until(() => messages(threadId), list => list.some(m => m.tool?.name === LOCAL_VM_UPDATING), "the routine waiting for the desktop");
-    expect(existsSync(dumpFile)).toBe(false);
+    expect(turnsFor(threadId).length).toBe(0);
     vm({ ...readVm(), holdPull: false });
-    const sent = await dumpFor("Open the morning report on the desktop.");
+    const sent = await dumpFor(threadId, "Open the morning report on the desktop.");
     const computer = sent.mcpConfig.mcpServers.computer;
     expect(computer.args.some((arg: string) => arg.includes("container-mcp"))).toBe(true);
     expect(computer.args.some((arg: string) => arg.includes("local-computer-proxy"))).toBe(false);
@@ -261,7 +257,7 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
     expect(actions()).toEqual(["pull", "stop"]);
     const { bot } = await apiOk("POST", "/api/bots", { name: "Desk Kept Bot", browser: false });
     const threadId = await send(bot.id, "Look at the desktop.");
-    const sent = await dumpFor("Look at the desktop.");
+    const sent = await dumpFor(threadId, "Look at the desktop.");
     expect(sent.mcpConfig?.mcpServers?.computer).toBeUndefined();
     expect(sent.systemPrompt).toContain("could not be updated automatically (could not copy the desktop's Firefox profile");
     await finish(bot.id, threadId);
@@ -290,7 +286,7 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
     const { bot } = await apiOk("POST", "/api/bots", { name, browser: false });
     await apiOk("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps", computer: null, ...(botAlias ? { vpsAlias: botAlias } : {}) });
     const threadId = await send(bot.id, "Check the VPS desktop.");
-    const sent = await dumpFor("Check the VPS desktop.");
+    const sent = await dumpFor(threadId, "Check the VPS desktop.");
     expect(sent.mcpConfig?.mcpServers?.computer, "this computer must not stand in for the VPS").toBeUndefined();
     expect(readFileSync(join(fakeBin, "docker.log"), "utf8")).toContain(`-H ssh://old-vps inspect ${vpsContainerName(bot.id)}`);
     // Nor can the bot pick it: select_computer offers this computer to no bot whose own desktop awaits its update.
@@ -305,5 +301,24 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
     const picked = await select("POST");
     expect(picked.body.surface).not.toBe("local");
     await finish(bot.id, threadId);
+  }, 60_000);
+
+  it("keeps the original dispatch when another thread quotes its request", async () => {
+    vm({ noContainers: true });
+    await start();
+    const { bot } = await apiOk("POST", "/api/bots", { name: "Original", browser: false, computer: "off" });
+    const { bot: other } = await apiOk("POST", "/api/bots", { name: "Other", browser: false, computer: "off" });
+    const text = "Check the original report.";
+    const first = await send(bot.id, text);
+    await dumpFor(first, text);
+    const quote = `Another request said: ${text}`;
+    const second = await send(other.id, quote);
+    await dumpFor(second, quote);
+    const original = await dumpFor(first, text);
+    expect(original.mcpConfig.mcpServers.agents.env.OMB_THREAD_ID).toBe(first);
+    const quoted = await dumpFor(second, text);
+    expect(quoted.mcpConfig.mcpServers.agents.env.OMB_THREAD_ID).toBe(second);
+    expect(JSON.stringify(quoted.prompt)).toContain(quote);
+    expect(turnsFor(first).length).toBe(1);
   }, 60_000);
 });

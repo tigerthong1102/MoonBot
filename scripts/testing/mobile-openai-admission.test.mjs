@@ -19,7 +19,7 @@ function fixture(t) {
     frame({choices:[{index:0,delta:{content:"answer"},finish_reason:"stop"}]})+
     frame({choices:[],usage:{prompt_tokens:2,completion_tokens:3,total_tokens:5}})+"data: [DONE]\n\n",
     {headers:{"content-type":"text/event-stream"}}));
-  const send=options=>dispatchOpenAI({ledger,policy,current,messages,fingerprint,key,http,admit:()=>true,
+  const send=options=>dispatchOpenAI({ledger,policy,current,messages,fingerprint,key,project:"proj_fixture",http,admit:()=>true,
     signal:new AbortController().signal,onDelta:()=>{},...options});
   return {send,http,db:ledger.db,rows:()=>ledger.db.prepare("SELECT * FROM mobile_byok_usage").all()};
 }

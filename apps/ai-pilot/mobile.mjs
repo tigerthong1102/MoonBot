@@ -11,6 +11,7 @@ import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
 import { personalReconciliation } from "./mobile-byok-reconcile.mjs";
 import { personalUsage } from "./mobile-byok-ledger.mjs";
+import { personalText } from "./mobile-personal-text.mjs";
 import { mobileOpenRouter } from "./mobile-openrouter.mjs";
 import { mobileTextSkills } from "./mobile-text-skills.mjs";
 import { mobileCatalog, preferredMobileLanguage, renderMobilePage } from "./mobile-catalog.mjs";
@@ -207,12 +208,13 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       res.writeHead(200, { "content-type": type + "; charset=utf-8" });
       return res.end(source);
     }
+    const personal = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/personal-(quote|messages)$/.exec(path);
     const scopedSend = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/scoped-messages$/.exec(path);
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
-    const hasBody = method === "PATCH" || (method === "POST" && (!companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (personal || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
-    const scope = scopedSend ? {account:body?.account,historyGeneration:body?.historyGeneration,
-      threadId:body?.threadId,threadInstance:body?.threadInstance,bot:scopedSend[1]} : null;
+    const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
+      threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
     let owner, session, initialGeneration;
     async function verifyIssuer() {
       const current = await accounts.me(session.token,{requireVerifiedEmail:true});
@@ -273,7 +275,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
-      if (scopedSend) {
+      if (scope) {
         if (typeof scope.account !== "string" || !Number.isSafeInteger(scope.historyGeneration) || scope.historyGeneration < 0 ||
             typeof scope.threadId !== "string" || !uuid.test(scope.threadId) ||
             typeof scope.threadInstance !== "string" || !uuid.test(scope.threadInstance)) throw new Fault(400,"invalid_request");
@@ -346,6 +348,12 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       return json(200,{historyGeneration:generation});
     }
     recover(owner);
+    if (personal) {
+      if (catalog(settings.catalog).disabledMobileSkills?.includes("chat")) throw new Fault(409,"skill_paused");
+      return json(200,await personalText({ledger,profile:settings.openAITextPolicy,session,scope,body,
+        send:personal[2]==="messages",http,native,verifyIssuer,
+        check() { requireCurrentSession(); requireThreadScope(); }}));
+    }
     if (path === "/mobile/send" || (companion && method === "POST" && /\/(messages|respond)$/.test(path))) {
       request.writer = randomUUID();
       admitHistory(() => {
@@ -428,6 +436,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     if (path !== "/mobile/send") throw new Fault(404, "not_found");
     if (!uuid.test(body.id) || typeof body.prompt !== "string" || !body.prompt.trim() ||
         Buffer.byteLength(body.prompt) > 8192 || body.save !== true) throw new Fault(400, "invalid_message");
+    if (threadProvider.get(owner,thread)?.provider === "openai-direct") throw new Fault(409,"provider_conflict");
     const skill = body.skill ?? "chat";
     const config = catalog(settings.catalog);
     if (!["desktop","text"].includes(body.runtime ?? "text")) throw new Fault(409,"runtime_unavailable");

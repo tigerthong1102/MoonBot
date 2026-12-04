@@ -316,6 +316,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
       return;
     }
     if (thread && action === "messages") {
+      if (thread.provider === "openai-direct") throw new Fault(409,"provider_conflict");
       const previous = db.prepare("SELECT thread,prompt,state FROM mobile_turns WHERE owner=? AND id=?").get(owner,body.sendId ?? "");
       if (previous?.state === "desktop") {
         const receipt = db.prepare("SELECT fingerprint FROM mobile_native_receipts WHERE owner=? AND id=? AND session=?").get(owner,body.sendId,session.hash);

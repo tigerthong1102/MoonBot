@@ -146,11 +146,51 @@ Worker kiểm tra phiên email và chủ sở hữu installation. Mỗi ô soạ
 
 Bật `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1` ở gateway để iPhone và máy tính đọc cùng hội thoại sau khi đăng nhập. Khi cửa sổ đang hiển thị, danh sách hội thoại và nội dung mới được cập nhật tự động. Yêu cầu cần ứng dụng trên máy tính hiện một thông báo trong hội thoại và có thể đọc lại khi máy lên mạng. Trong pilot Electron, đặt `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` bằng origin HTTPS đã cấu hình trong `OMB_CONTROL_PLANE_URL` để mở chat tài khoản bằng phiên đăng nhập desktop hiện tại.
 
-### OpenAI direct text pricing contract (offline only)
+### Native personal OpenAI text pilot (disabled by default)
 
-`mobile-openai-policy.mjs` has no route, deployed catalog entry, credential
-loader, reservation writer or settlement path. The synthetic examples in
-`scripts/testing/mobile-openai-policy.test.mjs` are not provider prices.
+Leave `STARTUPBOT_MOBILE_OPENAI_POLICY_FILE` unset outside an approved pilot.
+This backend slice has isolated HTTP coverage only. It adds no mobile UI,
+managed billing, production credential, automatic settlement or deployment.
+Never embed a service key in an app. A personal key passes through the trusted
+gateway in memory on each HTTPS request. Disable body/header capture in the
+proxy, tracing, crash reporting and client. Never paste a real key into a
+ticket, shell command, repo, telemetry or chat.
+
+The optional private JSON file contains `owner`, `project` (OpenAI project ID),
+`keyHash` (lowercase SHA-256 of that owner's project-specific key),
+`contextTokens` (verified full model context window), and `policy` below.
+Verify ownership, project, exact dated model, full context and highest applicable
+rates independently before enablement. Reserve the full possible input window.
+Reject configurations with unsupported charges or uncertain bounds. The gateway
+checks the configured ceiling against that declared window. It cannot verify
+operator declarations against an invoice. The project header selects the project.
+This single-owner pilot cannot share a founder key among other accounts.
+
+Use native session authorization and obtain account, historyGeneration, threadId
+and threadInstance from the authenticated messages scope. Start in an empty
+thread. POST JSON to `/api/bots/{bot}/personal-quote` with those fields plus
+`provider` (openai-direct), `payer` (personal), exact `model`, lowercase UUID
+`id`, `prompt` (up to 8192 UTF-8 bytes) and transient `key`. Show the project,
+terms, reservedMicros, provider, payer, single-prompt context and pending billing
+to the user before consent. The gateway sends only this prompt to OpenAI Chat
+Completions with store disabled. No tools, prior history or provider fallback.
+After explicit consent POST the same fields plus the returned `confirmation`
+to `/api/bots/{bot}/personal-messages`. Read the answer from thread history.
+Use a compatible client that understands the provider pin. Legacy send is refused.
+After a lost response refresh history and check the original ID. A duplicate
+conflicts without dispatch. Never silently retry under a new ID.
+
+The account/provider limit is ten admissions per minute and 250000 micro-USD
+exposure including unresolved prior UTC days. This internal limit cannot cap
+external project spending. Even completed streams leave cost unknown. Timeout,
+stop, logout, erasure and HTTP errors do not prove absence of charges. Usage
+counts are evidence only. The OpenRouter reconciler cannot settle these rows.
+Without approved independent reconciliation, holds can block future sends
+indefinitely. Keep rollout blocked pending that process, retention review,
+verified terms and project, client consent UI and an authorized real smoke.
+Drain writers before upgrade or rollback, preserve ledger rows and disable new
+admissions before restoring. Reconcile restored holds against external evidence.
+Use one process for live stop and preview.
 
 Supply a trusted, unambiguous operator record with explicit enablement,
 revision, provider `openai-direct`, exact model, tier `default`, currency
@@ -170,11 +210,7 @@ verified bound on the entire encoded request including message overhead.
 The read-only pin check compares the expected digest, current terms and
 unsettled row inside the caller's transaction, including the separate session
 proof column when present. Use the ledger's immediate write transaction for
-admission. A match alone must never authorize dispatch or a retry. A future
-adapter must independently verify the current session, key and project,
-cross-payer history, request fingerprint, offer consent, actual model and
-service tier, checked aggregate limits and the single dispatch transition.
-Keep uncertain charges pending until authoritative evidence is available.
+admission. A match alone must never authorize dispatch or a retry. Keep uncertain charges pending until authoritative evidence is available.
 
 #### Trực vận hành khi còn dự phòng BYOK sau sự cố
 

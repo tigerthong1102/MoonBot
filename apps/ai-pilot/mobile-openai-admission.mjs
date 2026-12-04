@@ -13,16 +13,17 @@ export function quoteOpenAI(policy,current,messages) {
   return {price,config,fingerprint};
 }
 
-export async function dispatchOpenAI({ledger,policy,current,messages,fingerprint,key,signal,http,admit,onDelta}) {
+export async function dispatchOpenAI({ledger,policy,current,messages,fingerprint,key,project,signal,http,admit,onDelta}) {
   current = structuredClone(current);
   messages = structuredClone(messages);
   const {db} = ledger;
   const {owner,id,provider,keyHash,model,sessionProof} = current;
   const {price,config,fingerprint:expected} = quoteOpenAI(policy,current,messages);
-  if (fingerprint !== expected || typeof key !== "string" || !/^[A-Za-z0-9_-]{1,512}$/.test(key) ||
+  if (typeof project !== "string" || !/^proj_[A-Za-z0-9_-]{1,100}$/.test(project) || fingerprint !== expected || typeof key !== "string" || !/^[A-Za-z0-9_-]{1,512}$/.test(key) ||
       digest(key) !== keyHash || !(signal instanceof AbortSignal) || signal.aborted ||
       typeof http !== "function" || typeof onDelta !== "function") conflict();
 
+  const record = usage => JSON.stringify({schema:"openai-unverified-v1",project,fingerprint,usage});
   ledger.tx(() => {
     ledger.assertRequestPayer(owner,id,provider);
     ledger.assertPersonalRetry(owner,id,provider,keyHash,fingerprint);
@@ -32,8 +33,8 @@ export async function dispatchOpenAI({ledger,policy,current,messages,fingerprint
     if (recent >= 10) throw new Fault(429,"account_rate_limit");
     const {settled,pending,carried} = personalUsage(db,owner,provider,now);
     if (settled+pending+carried+price.ceilingMicros > 250000) throw new Fault(429,"provider_daily_limit");
-    db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,provider,policy,sessionProof) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run(owner,id,now,model,keyHash,price.ceilingMicros,provider,price.policy,sessionProof);
+    db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,provider,policy,sessionProof,streamEvidence) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run(owner,id,now,model,keyHash,price.ceilingMicros,provider,price.policy,sessionProof,record(null));
     if (admit() !== true || signal.aborted) conflict();
     requirePinnedOpenAIPrice(db,policy,current,price.policyHash);
   });
@@ -44,12 +45,12 @@ export async function dispatchOpenAI({ledger,policy,current,messages,fingerprint
         .get(provider,generation,owner,id)) conflict();
       const saved = db.prepare(`UPDATE mobile_byok_usage SET generation=?,streamEvidence=?
         WHERE owner=? AND id=? AND provider=? AND policy=? AND cost IS NULL AND (generation IS NULL OR generation=?)`)
-        .run(generation,JSON.stringify({schema:"openai-unverified-v1",fingerprint,usage}),owner,id,provider,price.policy,generation);
+        .run(generation,record(usage),owner,id,provider,price.policy,generation);
       if (saved.changes !== 1) conflict();
     });
   }
   let recorded = false;
-  const result = await sendOpenAIText({config,current,messages,admittedFingerprint:fingerprint,key,http,signal,
+  const result = await sendOpenAIText({config,current,messages,admittedFingerprint:fingerprint,key,project,http,signal,
     onDelta(delta,abort) {
       if (!recorded) {
         evidence(delta.generation);

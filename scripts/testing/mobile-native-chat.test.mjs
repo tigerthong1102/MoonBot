@@ -2,7 +2,7 @@ import { draftKeys, unsealDraft } from "../../electron/mobile-desktop-envelope.m
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { join } from "node:path";
-import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
+import { digest, Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
@@ -1169,4 +1169,77 @@ it("rejects a deleted draft scope on both the replacement and a sibling under it
     expect(snapshot()).toEqual(before);
     expect(fixture.generations).toHaveLength(1);
   }
+});
+
+async function personalFixture() {
+  const token=await signIn("alice");
+  const {bots:[bot]}=await (await request(token,"/api/bots")).json();
+  const threadId=bot.threadId;
+  const {account,historyGeneration,threadInstance}=await (await request(token,"/api/threads/"+threadId+"/messages")).json();
+  const input={account,historyGeneration,threadInstance,threadId,id:randomUUID(),provider:"openai-direct",payer:"personal",
+    model:"fixture",key:"synthetic-test-only",prompt:"test message"};
+  const post=(action,fields)=>request(token,"/api/bots/"+bot.id+"/personal-"+action,fields);
+  expect((await post("quote",input)).status).toBe(404);
+  fixture.settings.openAITextPolicy={owner:account,keyHash:digest(input.key),project:"proj_fixture",contextTokens:100000,policy:{enabled:true,revision:"one",provider:input.provider,model:input.model,tier:"default",currency:"USD",
+    maxInput:"100000",maxOutput:"32",usdPerMillion:{input:"1",cached:"0.5",output:"2"}}};
+  const quote=await (await post("quote",input)).json();
+  expect(quote).toMatchObject({reservedMicros:100064,context:"current-prompt-only"});
+  expect(JSON.stringify(quote)).not.toContain(input.key);
+  const send={...input,confirmation:quote.confirmation};
+  return {post,send,input,token,bot};
+}
+
+it("quotes and dispatches personal OpenAI once without a wallet, key persistence or provider fallback",async()=>{
+  const {post,send,input,token,bot}=await personalFixture();
+  const {threadId}=input;
+  const chunk=fields=>"data: "+JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"fixture-id",...fields})+"\n\n";
+  fixture.behavior.openAI=vi.fn(async init=>{
+    expect(init.headers.authorization).toBe("Bearer "+input.key);
+    expect(init.headers["OpenAI-Project"]).toBe("proj_fixture");
+    expect(JSON.parse(init.body)).toMatchObject({store:false,service_tier:"default",messages:[{role:"user",content:input.prompt}]});
+    return new Response(chunk({choices:[{index:0,delta:{content:"answer"},finish_reason:"stop"}]})+
+      chunk({choices:[],usage:{prompt_tokens:2,completion_tokens:3,total_tokens:5}})+"data: [DONE]\n\n",
+      {headers:{"content-type":"text/event-stream"}});
+  });
+  for(const change of [{prompt:"changed"},{threadInstance:randomUUID()},{key:"other"}])
+    expect((await post("messages",{...send,...change})).status).toBe(409);
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  expect(await (await post("messages",send)).json()).toMatchObject({ok:true,billing:"unverified",threadId});
+  expect((await post("messages",send)).status).toBe(409);
+  expect((await request(token,"/api/bots/"+bot.id+"/messages",{threadId,sendId:input.id,text:input.prompt})).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+  const db=fixture.ledger.db;
+  expect(db.prepare("SELECT state,answer FROM mobile_turns").all()).toEqual([{state:"complete",answer:"answer"}]);
+  expect(db.prepare("SELECT * FROM requests").all()).toEqual([]);
+  expect(db.prepare("SELECT * FROM mobile_provider_keys").all()).toEqual([]);
+  expect(db.prepare("SELECT cost,reserved FROM mobile_byok_usage").all()).toEqual([{cost:null,reserved:100064}]);
+  expect(fixture.generations).toEqual([]);
+});
+
+it.each(["stop","logout"])("retains personal exposure but discards late OpenAI output after %s",async action=>{
+  const {post,send,input,token,bot}=await personalFixture();
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();
+  fixture.behavior.openAI=async()=>{
+    entered.resolve();
+    await release.promise;
+    const event=JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"late",
+      choices:[{index:0,delta:{content:"late answer"},finish_reason:"stop"}]});
+    const usage=JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"late",choices:[],
+      usage:{prompt_tokens:2,completion_tokens:3,total_tokens:5}});
+    return new Response("data: "+event+"\n\ndata: "+usage+"\n\ndata: [DONE]\n\n",{headers:{"content-type":"text/event-stream"}});
+  };
+  const running=post("messages",send);
+  try {
+    await entered.promise;
+    const response=action==="stop"
+      ? await request(token,"/api/bots/"+bot.id+"/interrupt",{threadId:input.threadId,turnId:input.id})
+      : await request(token,"/api/auth/logout",{});
+    expect(response.status).toBe(200);
+  } finally {
+    release.resolve();
+  }
+  expect((await running).ok).toBe(false);
+  const db=fixture.ledger.db;
+  expect(db.prepare("SELECT state,answer FROM mobile_turns").get()).toEqual({state:action==="stop"?"stopped":"interrupted",answer:""});
+  expect(db.prepare("SELECT reserved,cost FROM mobile_byok_usage").get()).toEqual({reserved:100064,cost:null});
 });

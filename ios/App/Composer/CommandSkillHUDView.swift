@@ -32,7 +32,7 @@ public struct CommandSkillHUDView: View {
         defaultCommands.filter { item in
             switch item.id {
             case "computer": return bot && !standalone
-            case "diff": return !standalone
+            case "diff", "retry": return !standalone
             case "tasks": return (bot && !standalone) || supportsTasks
             default: return true
             }

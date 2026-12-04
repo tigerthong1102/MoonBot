@@ -9,8 +9,8 @@ final class VietnameseMessageTests: XCTestCase {
         func ids(_ standalone: Bool, _ bot: Bool, _ tasks: Bool) -> [String] {
             CommandSkillHUDView.commands(standalone: standalone, bot: bot, supportsTasks: tasks).map(\.id)
         }
-        XCTAssertEqual(ids(true, true, true), ["tasks", "retry", "steer"])
-        XCTAssertEqual(ids(true, true, false), ["retry", "steer"])
+        XCTAssertEqual(ids(true, true, true), ["tasks", "steer"])
+        XCTAssertEqual(ids(true, true, false), ["steer"])
         XCTAssertEqual(ids(false, true, false), CommandSkillHUDView.defaultCommands.map(\.id))
         XCTAssertEqual(ids(false, false, false), ["diff", "retry", "steer"])
     }

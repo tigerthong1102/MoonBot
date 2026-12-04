@@ -2,6 +2,18 @@
 
 Kết quả kiểm thử nội bộ ngày 28–29/11/2026. [Quyết định kiến trúc và bộ dữ liệu tiếng Việt ban đầu](zalo-intelligence.md).
 
+## Phân biệt sản phẩm Zalo — 03/12/2026
+
+Mã `server/zalo-official.ts` dùng `bot-api.zaloplatforms.com`, phương thức `getMe` và token Zalo Bot. Tài liệu webhook, kết quả callback thật và các bảng lịch sử gọi đường này là “Official” đều nói về **Zalo Bot Platform**, không chứng minh kết nối **Zalo Official Account (OA) OpenAPI**. Hai tài khoản và hai hợp đồng API không thể thay thế nhau. [Tài liệu Bot](https://bot.zapps.me/docs/) · [Tài liệu OA](https://oa.zalo.me/home/documents/guides/tong-quan-cac-loai-tin-nhan-tren-zalo-official-account-_3651713298729094511)
+
+| Phạm vi | Quyết định hiện tại | Giới hạn bằng chứng |
+|---|---|---|
+| Zalo Bot chính thức | NO-GO thương mại; pilot riêng có giám sát | Đã có callback xác minh thật và fixture Inbox/reply; chưa có bằng chứng tin thật qua toàn bộ luồng, vận hành nhiều tài khoản, chính sách và bảo vệ Windows. |
+| Zalo OA OpenAPI | NO-GO | Chưa có bằng chứng triển khai kết nối OAuth, refresh token, webhook OA hay gửi tin OA trong đường Bot hiện có. Cần kiểm thử trên OA và app có quyền thực tế. |
+| Zalo Personal | NO-GO thương mại | SDK không chính thức chỉ ở lab, chưa chứng minh quyền thương mại hoặc vận hành thật. [Zalo cảnh báo công cụ bên thứ ba có thể dẫn tới hạn chế tài khoản](https://help.zalo.me/doc-tag/zalo-dien-thoai/page/2/). |
+
+Theo [bảng giá OA của Zalo](https://zalo.solutions/oa/pricing) được đối chiếu ngày 03/12/2026, kết nối ứng dụng qua OpenAPI cần gói Tăng trưởng hoặc Toàn diện. Trang niêm yết gói Tăng trưởng 2.500.000 đồng/năm/OA và các khoản theo lượt riêng; giá và quyền có thể thay đổi. [Hướng dẫn tin nhắn OA](https://oa.zalo.me/home/documents/guides/tong-quan-cac-loai-tin-nhan-tren-zalo-official-account-_3651713298729094511) nêu khung gửi tư vấn OpenAPI tối đa 7 ngày từ tương tác cuối và có chi phí ngoài khung 48 giờ theo bảng giá, điều kiện và hạn mức hiện hành. Không áp các điều kiện hoặc giá OA này cho Zalo Bot mà không kiểm tra hợp đồng Bot tương ứng.
+
 ## Trạng thái đối chiếu ngày 03/12/2026
 
 Bảng này phân biệt bằng chứng của mã đã ghép và việc nghiệm thu sản phẩm. Các kết quả từ commit cũ bên dưới là lịch sử, không thay thế kiểm thử trên bản phát hành mới. Không có bằng chứng đủ để tuyên bố hoàn thành toàn bộ Zalo hoặc sẵn sàng triển khai rộng rãi.

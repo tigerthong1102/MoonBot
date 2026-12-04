@@ -82,13 +82,13 @@ async function order(sku, token = a, id = randomUUID()) {
   expect(response.status).toBe(200);
   return { id, session: remote.get("/v1/checkout/sessions/cs_test_" + id) };
 }
-function notify(type, object, eventId = randomUUID(), valid = true, live = false) {
+function notify(type, object, eventId = randomUUID(), valid = true, live = false, origin = url) {
   const body = JSON.stringify({ id: eventId, type, livemode: live, data: { object } });
   const t = stamp(),
     v = createHmac("sha256", valid ? settings.webhookSecret : "wrong")
       .update(t + "." + body)
       .digest("hex");
-  return fetch(url + "/stripe/webhook", {
+  return fetch(origin + "/stripe/webhook", {
     method: "POST",
     headers: { "stripe-signature": "t=" + t + ",v1=" + v },
     body,
@@ -225,7 +225,7 @@ it("rejects stale quotes, bogus webhooks, live keys and amount mismatches before
 });
 it("deduplicates out-of-order cumulative refunds and accounts for a dispute after spend", async () => {
   const o = await order("topup");
-  const ch = { id: "ch_1", payment_intent: "pi_x", amount: 300, amount_refunded: 150, livemode: false };
+  const ch = { id: "ch_1", payment_intent: "pi_x", amount: 300, currency: "usd", amount_refunded: 150, livemode: false };
   remote.set("/v1/charges/ch_1", ch);
   await notify("charge.refunded", ch);
   Object.assign(o.session, {
@@ -240,7 +240,7 @@ it("deduplicates out-of-order cumulative refunds and accounts for a dispute afte
   await notify("charge.refunded", ch);
   expect((await summary()).purchased).toBe(500000);
   await chat();
-  const dispute = { id: "dp1", charge: "ch_1", amount: 150, status: "needs_response", livemode: false };
+  const dispute = { id: "dp1", charge: "ch_1", amount: 150, currency: "usd", status: "needs_response", livemode: false };
   remote.set("/v1/disputes/dp1", dispute);
   await notify("charge.dispute.created", dispute);
   expect((await summary()).purchased).toBe(-250);
@@ -251,6 +251,118 @@ it("deduplicates out-of-order cumulative refunds and accounts for a dispute afte
   await notify("charge.dispute.created", dispute);
   expect((await summary()).purchased).toBe(499750);
 });
+async function lostDispute() {
+  const order = await paidTopup();
+  const charge = { id: "ch_late", payment_intent: order.session.payment_intent, amount: 300, currency: "usd", livemode: false };
+  const dispute = { id: "dp_late", charge: charge.id, payment_intent: charge.payment_intent, amount: 150, currency: "usd", status: "lost", livemode: false };
+  remote.set("/v1/charges/" + charge.id, charge);
+  remote.set("/v1/disputes/" + dispute.id, dispute);
+  expect((await notify("charge.dispute.closed", dispute)).status).toBe(200);
+  return { charge, dispute };
+}
+
+it("restores only the disputed share on an authoritative late win, preserving refunds and spend", async () => {
+  const { charge, dispute } = await lostDispute();
+  expect((await chat()).status).toBe(200);
+  charge.amount_refunded = 60;
+  await notify("charge.refunded", charge);
+  expect((await summary()).purchased).toBe(299750);
+  const event = "charge.dispute.funds_reinstated";
+  expect((await notify(event, { ...dispute, status: "won" })).status).toBe(200);
+  expect((await summary()).purchased).toBe(299750);
+  dispute.status = "warning_closed";
+  expect((await notify("charge.dispute.closed", dispute)).status).toBe(200);
+  expect((await summary()).purchased).toBe(299750);
+  dispute.status = "won";
+  for (const id of ["late", "late", "redelivery"]) {
+    expect((await notify(event, { ...dispute, status: "lost" }, id)).status).toBe(200);
+    expect((await summary()).purchased).toBe(799750);
+  }
+  expect(ledger.db.prepare("SELECT spent FROM grants").all()).toEqual([{ spent: 250 }]);
+  expect((await summary(b)).purchased).toBe(0);
+});
+
+it("keeps the loss when the provider returns inconsistent dispute, payment or amount details", async () => {
+  const { charge, dispute } = await lostDispute();
+  const other = await paidTopup(b);
+  const payment = other.session.payment_intent;
+  for (const [change, changedCharge] of [
+    [{ id: "dp_other" }, {}],
+    [{ amount: 149 }, {}],
+    [{ currency: "eur" }, {}],
+    [{}, { id: "ch_other" }],
+    [{}, { amount: 301 }],
+    [{ payment_intent: payment }, {}],
+    [{ payment_intent: payment }, { payment_intent: payment }],
+  ]) {
+    remote.set("/v1/disputes/" + dispute.id, { ...dispute, status: "won", ...change });
+    remote.set("/v1/charges/" + charge.id, { ...charge, ...changedCharge });
+    expect((await notify("charge.dispute.funds_reinstated", dispute)).status).toBe(409);
+    expect((await summary()).purchased).toBe(500000);
+    expect((await summary(b)).purchased).toBe(1000000);
+  }
+});
+
+it.each([[true, true], [false, true], [false, false]])("holds a win until checkout matches and Stripe retries (prior loss %s, early %s)", async (priorLoss, early) => {
+  const o = await order("topup");
+  const charge = { id: "ch_early", payment_intent: "pi_early", amount: 300, currency: "usd", livemode: false };
+  const dispute = { id: "dp_early", charge: charge.id, amount: 150, currency: "usd", status: "lost", livemode: false };
+  remote.set("/v1/charges/" + charge.id, charge);
+  remote.set("/v1/disputes/" + dispute.id, dispute);
+  if (priorLoss) expect((await notify("charge.dispute.closed", dispute)).status).toBe(200);
+  dispute.status = "won";
+  charge.amount = 301;
+  const retry = () => notify("charge.dispute.updated", dispute, "same_win");
+  if (early) expect((await retry()).status).toBe(503);
+  expect((await summary()).purchased).toBe(0);
+  Object.assign(o.session, {
+    mode: "payment", payment_status: "paid", payment_intent: charge.payment_intent,
+    created: stamp(), amount_total: 300, currency: charge.currency,
+  });
+  for (let attempt = 0; attempt < 2; attempt++)
+    expect((await notify("checkout.session.completed", o.session)).status).toBe(200);
+  if (early) expect((await summary()).purchased).toBe(500000);
+  expect((await retry()).status).toBe(409);
+  charge.amount = 300;
+  charge.currency = dispute.currency = "eur";
+  expect((await retry()).status).toBe(409);
+  expect((await summary()).purchased).toBe(500000);
+  charge.currency = dispute.currency = "usd";
+  expect((await retry()).status).toBe(200);
+  expect((await retry()).status).toBe(200);
+  expect((await summary()).purchased).toBe(1000000);
+});
+
+it("keeps a late win when a second worker commits an older loss response afterwards", async () => {
+  const { charge, dispute } = await lostDispute();
+  const peer = new Ledger(join(dir, "ledger.sqlite"));
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  const slow = pilotServer(peer, settings, async (raw, init) => {
+    if (new URL(raw).pathname === "/v1/charges/" + charge.id) {
+      entered.resolve();
+      await release.promise;
+    }
+    return http(raw, init);
+  });
+  slow.listen(0, "127.0.0.1");
+  await once(slow, "listening");
+  try {
+    const origin = "http://127.0.0.1:" + slow.address().port;
+    const delayed = notify("charge.dispute.closed", dispute, randomUUID(), true, false, origin);
+    await entered.promise;
+    dispute.status = "won";
+    expect((await notify("charge.dispute.closed", dispute)).status).toBe(200);
+    release.resolve();
+    expect((await delayed).status).toBe(200);
+    expect((await summary()).purchased).toBe(1000000);
+    expect(peer.db.prepare("SELECT held,final FROM disputes").get()).toEqual({ held: 0, final: 1 });
+  } finally {
+    release.resolve();
+    await new Promise(resolve => slow.close(resolve));
+    peer.db.close();
+  }
+});
+
 it("holds ambiguous calls across reopen and settles each allocation to its original grant", async () => {
   config.offers.topup.creditMicros = 15000;
   writeFileSync(settings.catalog, JSON.stringify(config));

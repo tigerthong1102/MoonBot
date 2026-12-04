@@ -1,7 +1,7 @@
-import { afterEach,expect,it } from "vitest";
-import { mkdtempSync,rmSync } from "node:fs";
+import { expect,it,onTestFinished } from "vitest";
+import { existsSync,mkdtempSync,rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname,join } from "node:path";
 import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
 
 const limits={enabled:true,monthlyMicros:100,dailyMicros:100,requestsPerMinute:10,concurrent:4};
@@ -15,7 +15,7 @@ function fixture(){
     connections.push(ledger);
     return ledger;
   };
-  afterEach(()=>{
+  onTestFinished(()=>{
     for(const ledger of connections) if(ledger.db.isOpen) ledger.db.close();
     rmSync(dir,{recursive:true,force:true});
   });
@@ -96,4 +96,14 @@ it.each(["UPDATE mobile_turns SET state='stopping'","UPDATE inference_attempts S
   b.db.exec(sql);
   expect(()=>claim(a)).toThrow("request_attempt_expired");
   expect(rows("inference_attempts")[0].preparing).toBe(1);
+});
+
+it("disposes every wallet connection and its temporary directory",()=>{
+  onTestFinished(()=>{
+    expect([a,b,c].every(ledger=>!ledger.db.isOpen)).toBe(true);
+    expect(existsSync(directory)).toBe(false);
+  });
+  const {a,b,open}=fixture(),c=open();
+  const directory=dirname(a.db.prepare("PRAGMA database_list").get().file);
+  expect([a,b,c].every(ledger=>ledger.db.isOpen) && existsSync(directory)).toBe(true);
 });

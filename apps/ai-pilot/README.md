@@ -62,6 +62,19 @@ Dùng `pnpm exec vitest run scripts/testing/mobile-standalone.test.mjs scripts/t
 
 Rollback bằng cách tắt admission, gỡ route thử khỏi proxy và điểm vào native, đợi request đang chạy, sao lưu ledger kèm WAL nhất quán bằng SQLite Backup API. Khi rollback binary, giữ schema bổ sung và đối soát các hold. Bản gateway cũ chưa hiểu global cap/suspension nên phải khóa inference tại ingress đến khi kiểm soát chi phí tương đương được phục hồi.
 
+## Danh mục engine cho chat độc lập
+
+Chuyển tiếp thêm `GET /api/mobile-providers` cho app native và `GET /mobile/providers` cho web. Cả hai yêu cầu phiên hiện tại đã xác minh với issuer. Phản hồi có `version: 1`, `account` và `engines`. Khi đổi tài khoản hoặc phiên, bỏ kết quả cũ. Nếu gateway cũ trả 404, tiếp tục luồng hiện có qua `/api/instances` hoặc `/mobile/threads`.
+
+Mỗi engine có `instanceId`, `driverKind`, nơi chạy `execution`, danh sách `capabilities`, `defaultModel`, `models` và `routes`. Hiện chỉ có `startupbot-text` chạy chat văn bản tại gateway qua OpenRouter. Tên model như `openai/gpt-4.1-mini` không chứng minh có kết nối trực tiếp tới OpenAI. Mỗi model công bố số token đầu ra tối đa và trần giá đầu vào, đầu ra tính bằng USD trên một triệu token. Không suy ra hỗ trợ công cụ, tệp, lịch tự động hay engine trên máy tính từ quyền chat văn bản.
+
+Mỗi route giữ giá trị `provider` của giao thức gửi hiện tại. `payer` cho biết nguồn chi phí và `credentialScope` cho biết phạm vi kết nối.
+
+- `managed` dùng ví tài khoản. Trạng thái `paused` khi thiếu hoặc tắt ngân sách chung, `unconfigured` khi thiếu cấu hình khóa, `configured` khi có cấu hình cục bộ.
+- `openrouter` dùng kết nối cá nhân của phiên web, chỉ xuất hiện khi bật OAuth. Trạng thái là `connectionRequired` hoặc `connected`. Đăng nhập cùng email trên điện thoại không chuyển kết nối từ trình duyệt.
+
+Danh mục chỉ mô tả cấu hình cho chat mới. Việc đọc danh mục không cấp credit, tạo khóa, đổi bên trả phí hay gọi model. Mỗi lần gửi vẫn kiểm tra ràng buộc hội thoại, quyền, ngân sách và hạn mức. Trạng thái cấu hình không xác nhận số dư hay kết nối thực tế. Giữ nguyên lựa chọn khi gặp engine hoặc route chưa hỗ trợ và yêu cầu người dùng quyết định trước khi đổi bên trả phí.
+
 ## OpenRouter của người dùng
 
 Đặt `STARTUPBOT_MOBILE_OPENROUTER_OAUTH=1` trong môi trường thử để hiện mục Nhà cung cấp AI. Mỗi phiên cần người dùng tự chọn kết nối. Gateway dùng callback cố định `/mobile/callback`, state một lần, S256, xác minh phiên và kiểm tra hạn mức còn dương qua API thông tin khóa. Cấu hình reverse proxy phải bỏ toàn bộ query string khỏi access log của callback. Trang callback bỏ mã khỏi URL trước khi xử lý. Không bật trên origin chứa script hoặc analytics bên thứ ba.

@@ -1,0 +1,156 @@
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { join } from "node:path";
+import { backup } from "node:sqlite";
+import { expect,it } from "vitest";
+import { digest,Ledger } from "../../apps/ai-pilot/ledger.mjs";
+import { pilotServer } from "../../apps/ai-pilot/server.mjs";
+import { startMobileFixture } from "./mobile-chat-fixture.mjs";
+
+async function request(url,token,path,body) {
+  const response=await fetch(url+path,{method:body?"POST":"GET",
+    headers:{authorization:"Bearer "+token,"content-type":"application/json"},
+    body:body && JSON.stringify(body)});
+  return {status:response.status,body:await response.json()};
+}
+
+async function readScope(url,{token,threadId}) {
+  const result=await request(url,token,"/api/threads/"+threadId+"/messages?limit=1");
+  expect(result.status).toBe(200);
+  const {account,historyGeneration,threadInstance}=result.body;
+  expect(threadInstance).toMatch(/^[0-9a-f-]{36}$/);
+  return {account,historyGeneration,threadInstance,threadId};
+}
+
+async function createOwner(f,account) {
+  f.grant(account);
+  const email=account+"@example.test";
+  await f.call("/code",null,{email});
+  const {token}=await (await f.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
+  const {id:bot,threadId}=(await request(f.url,token,"/api/bots")).body.bots[0];
+  const owner={token,threadId,bot};
+  const scope=await readScope(f.url,owner);
+  expect(scope.account).toBe(account);
+  return {...owner,scope};
+}
+
+function send(url,owner,scope,text) {
+  return request(url,owner.token,"/api/bots/"+owner.bot+"/scoped-messages",{...scope,sendId:randomUUID(),text});
+}
+
+function erase(url,owner) {
+  const {account,historyGeneration}=owner.scope;
+  return request(url,owner.token,"/api/mobile-history/erase",{account,historyGeneration,confirm:"erase-standalone-history"});
+}
+
+function contents(db) {
+  const tables=db.prepare("SELECT name FROM sqlite_schema WHERE type='table' ORDER BY name").all();
+  return Object.fromEntries(tables.map(({name})=>{
+    const rows=db.prepare('SELECT * FROM "' + name.replaceAll('"','""') + '"').all();
+    return [name,digest(JSON.stringify(rows))];
+  }));
+}
+
+function invalidateFixtureScopes(ledger) {
+  return ledger.tx(()=>{
+    const {db}=ledger;
+    if(db.prepare("SELECT 1 FROM mobile_history_writers LIMIT 1").get() ||
+       db.prepare("SELECT 1 FROM mobile_turns WHERE state IN ('running','stopping') LIMIT 1").get())
+      throw new Error("fixture_not_idle");
+    return db.prepare("DELETE FROM mobile_thread_instances").run().changes;
+  });
+}
+
+it("rehearses scoped draft invalidation on disposable SQLite backups and exposes remaining restore risks",async()=>{
+  const f=await startMobileFixture();
+  const raw=join(f.dir,"raw.sqlite"),rotated=join(f.dir,"rotated.sqlite");
+  async function offline(file,work) {
+    const ledger=new Ledger(file);
+    try { return await work(ledger); }
+    finally { ledger.db.close(); }
+  }
+  async function serve(file,work) {
+    await offline(file,async ledger=>{
+      const server=pilotServer(ledger,f.settings,f.http);
+      try {
+        server.listen(0,"127.0.0.1");
+        await once(server,"listening");
+        await work("http://127.0.0.1:"+server.address().port,ledger.db);
+      } finally {
+        await new Promise(resolve=>server.close(resolve));
+      }
+    });
+  }
+  try {
+    const alice=await createOwner(f,"alice"),bob=await createOwner(f,"bob");
+    expect((await send(f.url,alice,alice.scope,"before backup")).status).toBe(200);
+    f.ledger.reserve("alice",randomUUID(),"unresolved",100);
+    f.ledger.db.prepare(`INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,reviewToken)
+      VALUES('bob',?,?,'fixture','synthetic',123,'unresolved')`).run(randomUUID(),Date.now());
+    const original=contents(f.ledger.db);
+    await backup(f.ledger.db,raw);
+    await backup(f.ledger.db,rotated);
+    expect((await erase(f.url,alice)).status).toBe(200);
+    expect((await send(f.url,alice,alice.scope,"stale")).status).toBe(409);
+    f.ledger.db.exec("DELETE FROM mobile_sessions");
+    expect((await request(f.url,bob.token,"/api/bots")).status).toBe(401);
+
+    await serve(raw,async(url,db)=>{
+      expect(db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner='alice' AND prompt='before backup'").get().n).toBe(1);
+      const calls=f.generations.length;
+      expect(await readScope(url,alice)).toEqual(alice.scope);
+      expect((await send(url,alice,alice.scope,"stale")).status).toBe(200);
+      expect(f.generations).toHaveLength(calls+1);
+    });
+
+    await offline(rotated,ledger=>{
+      const {db}=ledger;
+      expect(contents(db)).toEqual(original);
+      db.exec("INSERT INTO mobile_history_writers VALUES('fixture','alice',0)");
+      expect(()=>invalidateFixtureScopes(ledger)).toThrow("fixture_not_idle");
+      db.exec("DELETE FROM mobile_history_writers");
+      db.exec(`CREATE TEMP TRIGGER interrupt_rotation AFTER DELETE ON mobile_thread_instances
+        WHEN (SELECT count(*) FROM mobile_thread_instances)=1 BEGIN SELECT RAISE(ABORT,'interrupted'); END`);
+      expect(()=>invalidateFixtureScopes(ledger)).toThrow("interrupted");
+    });
+    await offline(rotated,ledger=>{
+      expect(contents(ledger.db)).toEqual(original);
+      expect(invalidateFixtureScopes(ledger)).toBe(2);
+      expect(invalidateFixtureScopes(ledger)).toBe(0);
+    });
+    await offline(rotated,({db})=>{
+      expect(contents(db)).toEqual({...original,mobile_thread_instances:digest("[]")});
+      expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    });
+
+    const fresh=[];
+    await serve(rotated,async(url,db)=>{
+      const empty=contents(db),beforeCalls=f.generations.length;
+      expect((await send(url,alice,alice.scope,"before refresh")).status).toBe(409);
+      expect(f.generations).toHaveLength(beforeCalls);
+      expect(contents(db)).toEqual(empty);
+      for(const owner of [alice,bob]) {
+        const scope=await readScope(url,owner);
+        expect(scope).toEqual({...owner.scope,threadInstance:expect.any(String)});
+        expect(scope.threadInstance).not.toBe(owner.scope.threadInstance);
+        fresh.push(scope);
+        const before=contents(db),calls=f.generations.length;
+        expect((await send(url,owner,owner.scope,"stale")).status).toBe(409);
+        expect(f.generations).toHaveLength(calls);
+        expect(contents(db)).toEqual(before);
+      }
+    });
+    await serve(rotated,async(url,db)=>{
+      for(const [i,owner] of [alice,bob].entries()) {
+        expect(await readScope(url,owner)).toEqual(fresh[i]);
+        expect((await send(url,owner,fresh[i],"newly authored")).status).toBe(200);
+      }
+      expect(db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner='alice'").get().n).toBeGreaterThan(0);
+      expect((await erase(url,alice)).status).toBe(200);
+      expect(db.prepare("SELECT count(*) n FROM mobile_threads WHERE owner='alice'").get().n).toBe(0);
+      expect(await readScope(url,bob)).toEqual(fresh[1]);
+    });
+  } finally {
+    await f.close();
+  }
+});

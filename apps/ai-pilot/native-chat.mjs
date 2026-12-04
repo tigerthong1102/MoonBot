@@ -61,7 +61,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
   }
   const select = db.prepare("INSERT INTO mobile_native_selection VALUES (?,?,?) ON CONFLICT(owner,bot) DO UPDATE SET thread=excluded.thread");
   const instance = db.prepare("SELECT instance FROM mobile_thread_instances WHERE owner=? AND thread=?");
+  const membership = db.prepare("SELECT bot FROM mobile_native_task_groups WHERE owner=? AND thread=?");
   function threadScope(owner,thread) {
+    if (!membership.get(owner,thread)) roster(owner);
     let value = instance.get(owner,thread)?.instance;
     if (!value) {
       value = randomUUID();
@@ -71,7 +73,8 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
   }
   function requireThreadScope(owner,scope) {
     if (scope.account !== owner || scope.historyGeneration !== historyGeneration(owner) ||
-        instance.get(owner,scope.threadId)?.instance !== scope.threadInstance) throw new Fault(409,"thread_changed");
+        instance.get(owner,scope.threadId)?.instance !== scope.threadInstance ||
+        membership.get(owner,scope.threadId)?.bot !== scope.bot) throw new Fault(409,"thread_changed");
   }
   const { threadPage, search, exportTranscript } = nativeHistory(db);
   function create(owner, title = "StartupBot") {

@@ -915,7 +915,18 @@ it("binds a scoped draft to the thread lifetime even when the public ID is reuse
     expect((await post({...send,[field]:undefined})).status).toBe(400);
   expect((await post({...send,historyGeneration:1})).status).toBe(409);
   expect((await post({...send,account:"bob"})).status).toBe(409);
-  expect((await request(alice,base+"/tasks",{title:"Other"})).status).toBe(200);
+  const sibling = (await (await request(alice,base+"/tasks",{title:"Other"})).json()).bot.threadId;
+  expect(sibling).not.toBe(threadId);
+  expect((await request(alice,"/api/threads/"+sibling+"/messages")).status).toBe(200);
+  expect((await post({...send,threadId:sibling})).status).toBe(409);
+  fixture.ledger.db.prepare("UPDATE mobile_native_task_groups SET bot=thread WHERE owner=? AND thread=?").run(account,sibling);
+  try {
+    expect((await request(alice,"/api/bots/"+sibling+"/scoped-messages",send)).status).toBe(409);
+  } finally {
+    fixture.ledger.db.prepare("UPDATE mobile_native_task_groups SET bot=? WHERE owner=? AND thread=?").run(bot.id,account,sibling);
+  }
+  expect(fixture.ledger.db.prepare("SELECT count(*) n FROM mobile_turns").get().n).toBe(0);
+  expect(fixture.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
   const removed = await fetch(fixture.url+base+"/tasks/"+threadId,{
     method:"DELETE",headers:{authorization:"Bearer "+alice},
   });

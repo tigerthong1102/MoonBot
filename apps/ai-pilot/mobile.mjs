@@ -169,11 +169,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const aiRoutineRoute=/^\/(?:mobile|api)\/ai-routines\/(list|quote|enable|revoke|receipt)$/.exec(path);
     const excerptRoute = /^\/(?:api|mobile)\/excerpts\/(list|citation|prepare|save|forget)$/.exec(path);
     const nativeReminderEdit = path === "/api/reminders/update" || path === "/api/reminders/create" || path === "/api/reminders/remove";
-    const scopedSend = method === "POST" && /^\/api\/bots\/[\da-fA-F-]{36}\/scoped-messages$/.test(path);
+    const scopedSend = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/scoped-messages$/.exec(path);
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
     const hasBody = method === "PATCH" || (method === "POST" && (!companion || preflight || deletionRoute || aiRoutineRoute || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
-    const scope = scopedSend ? body : null;
+    const scope = scopedSend ? {account:body?.account,historyGeneration:body?.historyGeneration,
+      threadId:body?.threadId,threadInstance:body?.threadInstance,bot:scopedSend[1]} : null;
     let owner, session, initialGeneration;
     function requireThreadScope() {
       if (scope) native.requireThreadScope(owner,scope);
@@ -236,7 +237,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
       if (scopedSend) {
-        if (typeof scope?.account !== "string" || !Number.isSafeInteger(scope.historyGeneration) || scope.historyGeneration < 0 ||
+        if (typeof scope.account !== "string" || !Number.isSafeInteger(scope.historyGeneration) || scope.historyGeneration < 0 ||
             typeof scope.threadId !== "string" || !uuid.test(scope.threadId) ||
             typeof scope.threadInstance !== "string" || !uuid.test(scope.threadInstance)) throw new Fault(400,"invalid_request");
         requireThreadScope();
@@ -378,6 +379,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       const route = () => native.route({ req, res, json, path, body, owner, session, authorizePreview });
       const input = path === "/api/events" ? route() : admitHistory(route);
       if (!input || input.events) return input?.events;
+      if (scope && (input.thread !== scope.threadId || input.account !== scope.account || input.source))
+        throw new Fault(409,"thread_changed");
       body = input;
       path = input.source ? "/mobile/desktop-draft" : "/mobile/send";
     }

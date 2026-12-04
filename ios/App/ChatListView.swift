@@ -106,7 +106,7 @@ struct ChatListView: View {
             }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Chat.self) { ChatView(chat: $0).id(session.localDrafts) }
+            .navigationDestination(for: Chat.self) { ChatView(chat: $0).id(session.localDrafts).id(session.localDrafts?.enabled == true ? session.clientRevision : nil) }
             .onChange(of: session.notificationChat) { _, chat in
                 guard let chat else { return }
                 path.append(chat)

@@ -90,28 +90,43 @@ struct LocalChatDrafts: Hashable {
 }
 
 struct TemporaryChatText {
+    struct Key: Hashable {
+        let store: LocalChatDrafts?
+        let revision: UUID
+        let thread: String
+    }
+
     private struct Entry {
         let original: CompanionClient.DraftScope?
         var text: String
     }
 
-    private var entries: [String: Entry] = [:]
+    private var entries: [Key: Entry] = [:]
 
-    func text(for thread: String) -> String { entries[thread]?.text ?? "" }
+    func text(for key: Key) -> String { entries[key]?.text ?? "" }
 
-    mutating func edit(_ text: String, thread: String, original: CompanionClient.DraftScope?) {
-        if text.isEmpty { entries[thread] = nil }
-        else if entries[thread] != nil { entries[thread]?.text = text }
-        else { entries[thread] = Entry(original: original, text: text) }
+    mutating func retainSession(of key: Key) {
+        entries = entries.filter { $0.key.store == key.store && $0.key.revision == key.revision }
     }
 
-    func canUse(thread: String, verified: CompanionClient.DraftScope?, composer: String) -> Bool {
-        guard let entry = entries[thread], let verified, composer.isEmpty else { return false }
-        return entry.original == nil || entry.original == verified
+    mutating func revalidate(_ key: Key, scope: CompanionClient.DraftScope) {
+        if let original = entries[key]?.original, original != scope { entries[key] = nil }
     }
 
-    mutating func take(thread: String, verified: CompanionClient.DraftScope?, composer: String) -> String? {
-        guard canUse(thread: thread, verified: verified, composer: composer) else { return nil }
-        return entries.removeValue(forKey: thread)?.text
+    mutating func edit(_ text: String, key: Key, original: CompanionClient.DraftScope?) {
+        guard key.store != nil else { return }
+        if text.isEmpty { entries[key] = nil }
+        else if entries[key] != nil { entries[key]?.text = text }
+        else { entries[key] = Entry(original: original, text: text) }
+    }
+
+    func canUse(key: Key, verified: CompanionClient.DraftScope?, composer: String) -> Bool {
+        guard let verified, composer.isEmpty else { return false }
+        return entries[key]?.original == verified
+    }
+
+    mutating func take(key: Key, verified: CompanionClient.DraftScope?, composer: String) -> String? {
+        guard canUse(key: key, verified: verified, composer: composer) else { return nil }
+        return entries.removeValue(forKey: key)?.text
     }
 }

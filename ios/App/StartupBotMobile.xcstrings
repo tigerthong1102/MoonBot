@@ -1,6 +1,12 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "This text cannot be moved automatically. Check the chat and copy only what you need.": {
+      "localizations": {
+        "vi": { "stringUnit": { "state": "translated", "value": "Không thể chuyển tự động văn bản này. Hãy kiểm tra cuộc trò chuyện và chỉ sao chép phần bạn cần." } },
+        "pt-BR": { "stringUnit": { "state": "translated", "value": "Não é possível mover este texto automaticamente. Confira a conversa e copie apenas o que precisar." } }
+      }
+    },
     "Temporary text stays separate. It is lost when you leave this chat.": {
       "localizations": {
         "vi": {

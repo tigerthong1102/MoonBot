@@ -21,6 +21,7 @@ struct ChatView: View {
         let thread: String
         let active: Bool
         let retry: Int
+        var key: TemporaryChatText.Key { .init(store: store, revision: revision, thread: thread) }
     }
     private var draftRequest: DraftRequest {
         DraftRequest(store: session.localDrafts.flatMap { $0.enabled ? $0 : nil },
@@ -41,6 +42,7 @@ struct ChatView: View {
             let client = try session.reviewClient(request.revision)
             let scope = try await client.draftScope(threadId: request.thread)
             guard !Task.isCancelled, draftRequest == request else { return }
+            temporaryText.revalidate(request.key, scope: scope)
             if let previous = draftScope, previous != scope {
                 draft = ""
                 excludedDraft = nil
@@ -332,7 +334,7 @@ struct ChatView: View {
                     }
                 }
             } else {
-                if !temporaryText.text(for: threadId).isEmpty { temporaryComposer }
+                if !temporaryText.text(for: draftRequest.key).isEmpty { temporaryComposer }
                 composer
             }
         }
@@ -343,6 +345,7 @@ struct ChatView: View {
         .navigationDestination(isPresented: $showingComputer) {
             if case let .bot(bot) = current { ComputerView(bot: bot) }
         }
+        .onChange(of: draftRequest.key) { _, key in temporaryText.retainSession(of: key) }
         .task(id: draftRequest) { [request = draftRequest] in await restoreDraft(request) }
         .onChange(of: draft) { _, _ in persistDraft() }
         .task(id: showingPlus) {
@@ -1130,27 +1133,30 @@ struct ChatView: View {
             Text("Temporary text stays separate. It is lost when you leave this chat.", tableName: "StartupBotMobile")
                 .font(.footnote)
             TextField(text: Binding(
-                get: { temporaryText.text(for: request.thread) },
+                get: { request.key == draftRequest.key ? temporaryText.text(for: request.key) : "" },
                 set: { value in
-                    guard request.thread == threadId, request.store == draftRequest.store else { return }
-                    temporaryText.edit(value, thread: request.thread, original: draftScope)
+                    guard request.key == draftRequest.key else { return }
+                    temporaryText.edit(value, key: request.key, original: draftScope)
                 }
             ), axis: .vertical) {
                 Text("Write temporary text", tableName: "StartupBotMobile")
             }
             .textFieldStyle(.roundedBorder)
             .lineLimit(1...4)
-            .id(request.thread)
-            if temporaryText.canUse(thread: request.thread, verified: scope, composer: draft) {
+            .id(request.key)
+            if temporaryText.canUse(key: request.key, verified: scope, composer: draft) {
                 Button {
                     guard request == draftRequest, verifiedDraft == request, scope == draftScope,
-                          let text = temporaryText.take(thread: request.thread, verified: scope, composer: draft) else { return }
+                          let text = temporaryText.take(key: request.key, verified: scope, composer: draft) else { return }
                     draft = text
                 } label: {
                     Text("Move to empty draft", tableName: "StartupBotMobile")
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
+            } else if scope != nil {
+                Text("This text cannot be moved automatically. Check the chat and copy only what you need.", tableName: "StartupBotMobile")
+                    .font(.footnote)
             }
         }
         .padding(.horizontal)

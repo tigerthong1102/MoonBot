@@ -19,17 +19,56 @@ export function nativeChat(ledger, lists, origin) {
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_task_preferences(owner TEXT NOT NULL,thread TEXT NOT NULL,value TEXT NOT NULL,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
+    CREATE TRIGGER IF NOT EXISTS preserve_pinned_new_mobile_thread AFTER INSERT ON mobile_native_task_preferences
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS preserve_changed_new_mobile_thread AFTER UPDATE ON mobile_native_task_preferences
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_task_insert AFTER INSERT ON mobile_native_task_preferences
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_task_update AFTER UPDATE ON mobile_native_task_preferences
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
+    CREATE TABLE IF NOT EXISTS mobile_native_turn_instances(owner TEXT NOT NULL,id TEXT NOT NULL,instance TEXT NOT NULL,
+      PRIMARY KEY(owner,id), FOREIGN KEY(owner,id) REFERENCES mobile_turns(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_receipts(owner TEXT NOT NULL,id TEXT NOT NULL,session TEXT NOT NULL REFERENCES mobile_sessions(handle) ON DELETE CASCADE,
       fingerprint TEXT NOT NULL,PRIMARY KEY(owner,id), FOREIGN KEY(owner,id) REFERENCES mobile_turns(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_choices(session TEXT NOT NULL REFERENCES mobile_sessions(handle) ON DELETE CASCADE,
       owner TEXT NOT NULL,thread TEXT NOT NULL,id TEXT NOT NULL,prompt BLOB NOT NULL,devices TEXT NOT NULL,title TEXT NOT NULL,expires INTEGER NOT NULL,
       PRIMARY KEY(session,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
+    CREATE TRIGGER IF NOT EXISTS preserve_new_mobile_thread_with_choice AFTER INSERT ON mobile_native_choices
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS preserve_new_mobile_thread_with_updated_choice AFTER UPDATE ON mobile_native_choices
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_choice_insert AFTER INSERT ON mobile_native_choices
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_choice_update AFTER UPDATE ON mobile_native_choices
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
     CREATE TABLE IF NOT EXISTS mobile_native_selection(owner TEXT NOT NULL,bot TEXT NOT NULL,thread TEXT NOT NULL,
       PRIMARY KEY(owner,bot), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
+    CREATE TRIGGER IF NOT EXISTS preserve_selected_new_mobile_thread AFTER INSERT ON mobile_native_selection
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS preserve_reselected_new_mobile_thread AFTER UPDATE ON mobile_native_selection
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_selection_insert AFTER INSERT ON mobile_native_selection
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_selection_update AFTER UPDATE ON mobile_native_selection
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
   `);
   // Only the previously running gateway owned these controllers. Its accepted stops survive restart.
   db.prepare("UPDATE mobile_turns SET state='stopped' WHERE state='stopping'").run();
-  const requestStop = db.prepare("UPDATE mobile_turns SET state='stopping' WHERE owner=? AND thread=? AND id=? AND state IN ('running','stopping')");
+  const requestStop = db.prepare(`UPDATE mobile_turns SET state='stopping' WHERE owner=? AND thread=? AND id=? AND state IN ('running','stopping')
+    AND EXISTS (SELECT 1 FROM mobile_native_turn_instances i WHERE i.owner=mobile_turns.owner AND i.id=mobile_turns.id AND i.instance=?)`);
   const assign = db.prepare("INSERT INTO mobile_native_task_groups VALUES (?,?,?)");
   function roster(owner) {
     const groups = new Map();
@@ -67,14 +106,20 @@ export function nativeChat(ledger, lists, origin) {
     threads.unshift(thread);
     return thread;
   }
+  const currentInstance = db.prepare(`SELECT 1 FROM mobile_turns t JOIN mobile_native_turn_instances i USING(owner,id)
+    WHERE t.owner=? AND t.thread=? AND t.id=? AND t.state IN ('running','stopping') AND i.instance=?`);
+  function visibleTurn(owner, thread) {
+    const turn = live.turn(owner,thread);
+    return turn && currentInstance.get(owner,thread,turn.id,turn.instance) ? turn : undefined;
+  }
   function bot(owner, id, threads, limit, session) {
     const selected = db.prepare("SELECT thread FROM mobile_native_selection WHERE owner=? AND bot=?").get(owner,id);
     const thread = threads.find(t => t.id === selected?.thread) ?? threads[0];
     const root = threads.find(t => t.id === id) ?? thread;
     return { id, threadId:thread.id, name:root.title, title:"", description:"",
-      notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:Boolean(live.turn(owner,thread.id)),
+      notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
       tasks:threads.map(t => {
-        const turn = live.turn(owner,t.id);
+        const turn = visibleTurn(owner,t.id);
         return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,busy:Boolean(turn),mobileTurnId:turn?.id};
       }),
       modelSelection:{instanceId:thread.provider, model:thread.provider},
@@ -185,7 +230,7 @@ export function nativeChat(ledger, lists, origin) {
     if (thread && action === "interrupt") {
       const turn = live.turn(owner,thread.id);
       if (turn && turn.id === body.turnId) {
-        if (!requestStop.run(owner,thread.id,body.turnId).changes) throw new Fault(409,"turn_changed");
+        if (!requestStop.run(owner,thread.id,body.turnId,turn.instance).changes) throw new Fault(409,"turn_changed");
         turn.controller.abort();
       } else if (typeof body.turnId !== "string" || !db.prepare(
         "SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state IN ('stopping','stopped','complete','limited','interrupted')",

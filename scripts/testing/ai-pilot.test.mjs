@@ -251,6 +251,14 @@ it("deduplicates out-of-order cumulative refunds and accounts for a dispute afte
   await notify("charge.dispute.created", dispute);
   expect((await summary()).purchased).toBe(499750);
 });
+it("rejects unscoped reconciliation before attempting recovery", async () => {
+  const recover = vi.spyOn(ledger, "recoverPreparing");
+  const gateway = router(ledger, settings, http);
+  await expect(gateway.reconcile()).rejects.toThrow("invalid_request_id");
+  await expect(gateway.reconcile("account-a")).rejects.toThrow("invalid_request_id");
+  await expect(gateway.reconcile("", "request-a")).rejects.toThrow("invalid_request_id");
+  expect(recover).not.toHaveBeenCalled();
+});
 async function lostDispute() {
   const order = await paidTopup();
   const charge = { id: "ch_late", payment_intent: order.session.payment_intent, amount: 300, currency: "usd", livemode: false };
@@ -379,6 +387,12 @@ it("holds ambiguous calls across reopen and settles each allocation to its origi
   try {
     const row = reopened.summary("account-a").recent[0];
     expect(row.state).toBe("held");
+    reopened.db.prepare("UPDATE inference_attempts SET expires=0 WHERE id=?").run(row.id);
+    expect(reopened.recoverPreparing("account-a",row.id)).toBe(false);
+    await expect(router(reopened,settings,http).reconcile("account-a",row.id)).rejects.toThrow("generation_id_required");
+    reopened.db.prepare("DELETE FROM inference_attempts WHERE id=?").run(row.id);
+    expect(reopened.recoverPreparing("account-a",row.id)).toBe(false);
+    await expect(router(reopened,settings,http).reconcile("account-a",row.id)).rejects.toThrow("generation_id_required");
     reopened.db.prepare("UPDATE requests SET generation=? WHERE id=?").run("gen-known", row.id);
     remote.set("/api/v1/generation", { data: { id: "gen-known", total_cost: 0.001 } });
     await router(reopened, settings, http).reconcile("account-a", row.id);

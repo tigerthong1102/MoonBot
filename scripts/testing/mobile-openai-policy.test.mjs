@@ -106,3 +106,8 @@ for (const addProof of [false,true]) test("existing ledger pin across writers, r
     rmSync(dir,{recursive:true});
   }
 });
+
+test("operator terms alone cannot enable an unreviewed production model",async()=>{
+  const {quoteOpenAI}=await import("../../apps/ai-pilot/mobile-openai-admission.mjs");
+  expect(()=>quoteOpenAI(config,turn,[{role:"user",content:"fixture"}])).toThrow("openai_snapshot_unverified");
+});

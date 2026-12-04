@@ -17,7 +17,7 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
   const current={owner,thread,id,provider,payer,model,keyHash:send ? digest(key) : profile.keyHash,sessionProof:usageSession(session)};
   if (profile.owner!==owner || profile.keyHash!==current.keyHash ||
       typeof project!=="string" || !/^proj_[A-Za-z0-9_-]{1,100}$/.test(project) ||
-      !Number.isSafeInteger(contextTokens) || contextTokens<1 || Number(policy.maxInput)<contextTokens)
+      !Number.isSafeInteger(contextTokens) || contextTokens<1 || Number(policy.maxInput)!==contextTokens)
     throw new Fault(409,"provider_conflict");
   const messages=[{role:"user",content:prompt}];
   const {price,fingerprint}=quoteOpenAI(policy,current,messages);

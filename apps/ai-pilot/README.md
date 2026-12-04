@@ -148,7 +148,13 @@ Bật `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1` ở gateway để iPhone và máy tính
 
 ### Native personal OpenAI text pilot (disabled by default)
 
-Leave `STARTUPBOT_MOBILE_OPENAI_POLICY_FILE` unset outside an approved pilot.
+The independently reviewed model list is empty. Production refuses every
+quote and admission, even with a policy file. The isolated tests replace the
+list with a synthetic record. Leave `STARTUPBOT_MOBILE_OPENAI_POLICY_FILE` unset.
+Adding a real record requires a separately reviewed code change with evidence
+for the exact dated snapshot, project pricing, tier, full context window,
+output bound and validity interval. Use a new revision for changed terms.
+Do not register models with variable charges outside the supported contract.
 This backend slice has isolated HTTP coverage only. It adds no mobile UI,
 managed billing, production credential, automatic settlement or deployment.
 Never embed a service key in an app. A personal key passes through the trusted
@@ -159,11 +165,14 @@ ticket, shell command, repo, telemetry or chat.
 The optional private JSON file contains `owner`, `project` (OpenAI project ID),
 `keyHash` (lowercase SHA-256 of that owner's project-specific key),
 `contextTokens` (verified full model context window), and `policy` below.
-Verify ownership, project, exact dated model, full context and highest applicable
-rates independently before enablement. Reserve the full possible input window.
-Reject configurations with unsupported charges or uncertain bounds. The gateway
-checks the configured ceiling against that declared window. It cannot verify
-operator declarations against an invoice. The project header selects the project.
+Verify ownership and project independently. Both contextTokens and maxInput
+must equal the reviewed full context window. Prices must match exactly and
+the requested output cap cannot exceed the reviewed bound. The gateway checks
+these constraints when quoting and again inside the admission transaction.
+It reserves the full context at the uncached input rate plus the enforced
+output cap at the output rate, rounding the sum up to whole micro-USD.
+Unresolved rows from before independent bounds block new admissions until
+reviewed. A matching specification cannot verify an invoice. The project header selects the project.
 This single-owner pilot cannot share a founder key among other accounts.
 
 Use native session authorization and obtain account, historyGeneration, threadId

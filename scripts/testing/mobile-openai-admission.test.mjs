@@ -3,6 +3,12 @@ import {Ledger,digest} from "../../apps/ai-pilot/ledger.mjs";
 import {mobileOpenRouter} from "../../apps/ai-pilot/mobile-openrouter.mjs";
 import {dispatchOpenAI,quoteOpenAI} from "../../apps/ai-pilot/mobile-openai-admission.mjs";
 
+vi.mock("../../apps/ai-pilot/mobile-openai-specs.mjs",()=>({
+  reviewedOpenAISpec:()=>({model:"fixture",revision:"one",tier:"default",currency:"USD",
+    validFrom:0,expiresAt:4102444800000,contextTokens:100000,maxOutput:32,
+    usdPerMillion:{input:"1",cached:"0.5",output:"2"}}),
+}));
+
 const key="synthetic-test-value";
 const policy={enabled:true,revision:"one",provider:"openai-direct",model:"fixture",tier:"default",currency:"USD",
   maxInput:"100000",maxOutput:"32",usdPerMillion:{input:"1",cached:"0.5",output:"2"}};
@@ -70,4 +76,25 @@ it("fences legacy mixed-case UUIDs in both payer directions without folding opaq
   insert.run("Opaque-Id");
   expect(()=>ledger.assertRequestPayer("alice","opaque-id","openai-direct")).not.toThrow();
   expect(()=>ledger.assertRequestPayer("alice","Opaque-Id","openai-direct")).toThrow("request_conflict");
+});
+
+it("rechecks expiry in the admission transaction and rolls back before HTTP",async t=>{
+  const {send,http,rows}=fixture(t);
+  const clock=vi.spyOn(Date,"now").mockReturnValue(4102444799999);
+  try {
+    await expect(send({admit:()=>{clock.mockReturnValue(4102444800000);return true;}})).rejects.toThrow("openai_snapshot_unverified");
+    expect(rows()).toEqual([]);
+    expect(http).not.toHaveBeenCalled();
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("requires review of legacy unresolved reserves that lacked an independent bound",async t=>{
+  const {send,http,db}=fixture(t);
+  await send();
+  db.prepare("UPDATE mobile_byok_usage SET streamEvidence=?,reserved=1,created=0").run(JSON.stringify({schema:"openai-unverified-v1"}));
+  const next={...current,id:"next"};
+  await expect(send({current:next,fingerprint:quoteOpenAI(policy,next,messages).fingerprint})).rejects.toThrow("provider_review_required");
+  expect(http).toHaveBeenCalledTimes(1);
 });

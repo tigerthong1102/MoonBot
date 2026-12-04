@@ -2,15 +2,28 @@ import { digest, Fault } from "./ledger.mjs";
 import { personalUsage } from "./mobile-byok-ledger.mjs";
 import { openAIPriceSnapshot, requirePinnedOpenAIPrice } from "./mobile-openai-policy.mjs";
 import { openAITextFingerprint } from "./mobile-openai-direct.mjs";
+import { reviewedOpenAISpec } from "./mobile-openai-specs.mjs";
 import { sendOpenAIText } from "./mobile-openai-transport.mjs";
 
 const conflict = () => { throw new Fault(409,"openai_admission_conflict"); };
 
 export function quoteOpenAI(policy,current,messages) {
   const price = openAIPriceSnapshot(policy,current);
-  const config = {enabled:true,model:policy.model,maxOutput:Number(policy.maxOutput),policyHash:price.policyHash};
+  const spec = reviewedOpenAISpec(policy.model,policy.revision);
+  const now = Date.now();
+  if (!spec || spec.model !== policy.model || spec.revision !== policy.revision ||
+      spec.tier !== policy.tier || spec.currency !== policy.currency ||
+      !Number.isSafeInteger(spec.validFrom) || !Number.isSafeInteger(spec.expiresAt) ||
+      now < spec.validFrom || now >= spec.expiresAt ||
+      !Number.isSafeInteger(spec.contextTokens) || String(spec.contextTokens) !== policy.maxInput ||
+      !Number.isSafeInteger(spec.maxOutput) || Number(policy.maxOutput) > spec.maxOutput ||
+      !["input","cached","output"].every(k => spec.usdPerMillion?.[k] === policy.usdPerMillion[k]))
+    throw new Fault(409,"openai_snapshot_unverified");
+  const specHash = digest(JSON.stringify(spec));
+  const config = {enabled:true,model:policy.model,maxOutput:Number(policy.maxOutput),
+    policyHash:digest(JSON.stringify([price.policyHash,specHash]))};
   const fingerprint = openAITextFingerprint(config,current,messages);
-  return {price,config,fingerprint};
+  return {price,config,fingerprint,specHash};
 }
 
 export async function dispatchOpenAI({ledger,policy,current,messages,fingerprint,key,project,signal,http,admit,onDelta}) {
@@ -18,18 +31,19 @@ export async function dispatchOpenAI({ledger,policy,current,messages,fingerprint
   messages = structuredClone(messages);
   const {db} = ledger;
   const {owner,id,provider,keyHash,model,sessionProof} = current;
-  const {price,config,fingerprint:expected} = quoteOpenAI(policy,current,messages);
+  const {price,config,specHash,fingerprint:expected} = quoteOpenAI(policy,current,messages);
   if (typeof project !== "string" || !/^proj_[A-Za-z0-9_-]{1,100}$/.test(project) || fingerprint !== expected || typeof key !== "string" || !/^[A-Za-z0-9_-]{1,512}$/.test(key) ||
       digest(key) !== keyHash || !(signal instanceof AbortSignal) || signal.aborted ||
       typeof http !== "function" || typeof onDelta !== "function") conflict();
 
-  const evidence = {schema:"openai-unverified-v1",project,fingerprint,usage:null,observations:[]};
+  const evidence = {schema:"openai-unverified-v2",specHash,project,fingerprint,usage:null,observations:[]};
   const limits = JSON.parse(price.policy);
   ledger.tx(() => {
     ledger.assertRequestPayer(owner,id,provider);
     ledger.assertPersonalRetry(owner,id,provider,keyHash,fingerprint);
     if (db.prepare(`SELECT 1 FROM mobile_byok_usage WHERE owner=? AND provider=? AND cost IS NULL AND
-      (json_extract(streamEvidence,'$.blocked')=1 OR
+      (json_extract(streamEvidence,'$.schema') IS NOT 'openai-unverified-v2' OR
+       json_extract(streamEvidence,'$.specHash') IS NULL OR json_extract(streamEvidence,'$.blocked')=1 OR
        json_extract(streamEvidence,'$.usage.input')>json_extract(policy,'$.maxInput') OR
        json_extract(streamEvidence,'$.usage.output')>json_extract(policy,'$.maxOutput')) LIMIT 1`)
       .get(owner,provider)) throw new Fault(409,"provider_review_required");
@@ -43,6 +57,7 @@ export async function dispatchOpenAI({ledger,policy,current,messages,fingerprint
       .run(owner,id,now,model,keyHash,price.ceilingMicros,provider,price.policy,sessionProof,JSON.stringify(evidence));
     if (admit() !== true || signal.aborted) conflict();
     requirePinnedOpenAIPrice(db,policy,current,price.policyHash);
+    if (quoteOpenAI(policy,current,messages).fingerprint !== expected) conflict();
   });
 
   function persist(generation,observation) {

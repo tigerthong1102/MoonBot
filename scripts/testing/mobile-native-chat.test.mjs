@@ -7,6 +7,12 @@ import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
+vi.mock("../../apps/ai-pilot/mobile-openai-specs.mjs",()=>({
+  reviewedOpenAISpec:()=>({model:"fixture",revision:"one",tier:"default",currency:"USD",
+    validFrom:0,expiresAt:4102444800000,contextTokens:100000,maxOutput:32,
+    usdPerMillion:{input:"1",cached:"0.5",output:"2"}}),
+}));
+
 let fixture;
 beforeEach(async () => { fixture = await startMobileFixture(); });
 afterEach(async () => { await fixture.close(); });
@@ -1332,4 +1338,60 @@ it.each(["model","tier","generation"])("blocks after contradictory %s on an Open
   const quote=await (await post("quote",{...next,key:undefined})).json();
   expect((await post("messages",{...next,confirmation:quote.confirmation})).status).toBe(409);
   expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+});
+
+it("rejects a self-declared tiny context or reduced prices before quoting or dispatching",async()=>{
+  const {post,input,send}=await personalFixture();
+  const profile=fixture.settings.openAITextPolicy;
+  const policy=profile.policy;
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  for(const changed of [
+    {contextTokens:64,policy:{...policy,maxInput:"64"}},
+    {contextTokens:64},
+    {policy:{...policy,usdPerMillion:{...policy.usdPerMillion,input:"0.5"}}},
+    {policy:{...policy,usdPerMillion:{...policy.usdPerMillion,output:"1"}}},
+    {policy:{...policy,maxOutput:"33"}},
+  ]) {
+    fixture.settings.openAITextPolicy={...profile,...changed};
+    expect((await post("quote",{...input,key:undefined,prompt:"x".repeat(8192)})).status).toBe(409);
+    expect((await post("messages",send)).status).toBe(409);
+  }
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  expect(fixture.ledger.db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(0);
+});
+
+it("reserves the full reviewed window before concurrent dispatch and carries it across restart",async()=>{
+  const {post,input,token,bot}=await personalFixture();
+  const base="/api/bots/"+bot.id;
+  const make=async()=>{
+    const threadId=(await (await request(token,base+"/tasks",{title:"Other"})).json()).bot.threadId;
+    const {threadInstance}=await (await request(token,"/api/threads/"+threadId+"/messages")).json();
+    const next={...input,id:randomUUID(),threadId,threadInstance,prompt:"x".repeat(8192)};
+    const quote=await (await post("quote",{...next,key:undefined})).json();
+    expect(quote.reservedMicros).toBe(100064);
+    return {...next,confirmation:quote.confirmation};
+  };
+  const sends=[];
+  for(let i=0;i<13;i++) sends.push(await make());
+  const release=Promise.withResolvers();
+  fixture.behavior.openAI=vi.fn(async()=>{
+    await release.promise;
+    return new Response("",{status:429});
+  });
+  const statuses=[];
+  const pending=sends.slice(0,12).map(async body=>statuses.push((await post("messages",body)).status));
+  try {
+    await vi.waitFor(()=>expect(statuses).toHaveLength(10),{timeout:3000});
+    expect(statuses.every(status=>status===429)).toBe(true);
+    expect(fixture.behavior.openAI).toHaveBeenCalledTimes(2);
+    expect(fixture.ledger.db.prepare("SELECT sum(reserved) n FROM mobile_byok_usage WHERE cost IS NULL").get().n).toBe(200128);
+  } finally {
+    release.resolve();
+    await Promise.all(pending);
+  }
+  expect(statuses.filter(status=>status===503)).toHaveLength(2);
+  fixture.ledger.db.prepare("UPDATE mobile_byok_usage SET created=0").run();
+  await fixture.reopen();
+  expect((await post("messages",sends[12])).status).toBe(429);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(2);
 });

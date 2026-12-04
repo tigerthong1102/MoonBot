@@ -1,0 +1,13 @@
+# Gateway execution experiment
+
+Only isolated tests construct this coordinator. No HTTP route imports it. No real driver implements the execution contract here. Catalog visibility alone grants no execution capability.
+
+The caller supplies a canonical lowercase request UUID, an exact catalog choice, text and the confirmation returned by quote. The hash detects changes. It grants no authority. Trusted synchronous scope resolution must authenticate the current session and check ownership, consent, history generation and thread identity on every call, including outside transactions. The caller must show the exact choice, target, cost ceiling and expiry before confirmation.
+
+A server driver must bind an immutable destination and credential to its start closure. Its revision covers routing and policy changes, including account or project changes. Credential and tariff proofs are nonsecret version digests. The driver must independently verify validity, context limits and worst-case cost, recheck immediately before any delayed transport, never retry or reroute internally, report final usage as soon as observed and return true only after verified completion. Catalog prices alone cannot establish a ceiling. A database transaction cannot fence an external network call.
+
+The trusted accounting implementation must use the supplied SQLite transaction synchronously. Reserve must persist the full immutable pin alongside the existing hold, enforce authorization, quota, rate and request uniqueness across every payer and historical UUID spelling, and refuse uncertain prior attempts. VerifyHold must check the exact pin and current permissions. Record must retain evidence, validate provider-specific identity and bounds, and durably block affected routes on anomalies even when returning false. Production needs provider-specific evidence beyond these synthetic counters. The fingerprint journal owns no money.
+
+An observed receipt acknowledges local evidence only. A crash, lost response, malformed evidence or pending claim can leave a hold requiring reconciliation. Even a known unsent refusal keeps its hold here. Never infer zero cost from missing evidence. There is no automatic settlement, release, retry or exactly-once guarantee. A replay requires the same still-valid scope and confirmation.
+
+Before integration, bridge the existing wallet and personal ledgers in both directions, cover legacy mixed-case aliases without folding opaque IDs, define recovery, retention and erasure, and drain incompatible workers. Verify real tariff, authorization, transport and reconciliation independently before enabling any route.

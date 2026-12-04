@@ -1,0 +1,143 @@
+import { afterEach,expect,it } from "vitest";
+import { mkdtempSync,rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { digest,Ledger } from "../../apps/ai-pilot/ledger.mjs";
+import { gatewayExecution } from "../../apps/ai-pilot/mobile-gateway-execution.mjs";
+
+const wallet={provider:"first",payer:"accountWallet",credentialScope:"account",auth:"accountSession"};
+const personal={provider:"second",payer:"personal",credentialScope:"session",auth:"fixtureOAuth"};
+const id="abcd0123-1234-4321-abcd-123456789abc";
+const usage={generation:"generation",model:"shared",inputTokens:4,outputTokens:2};
+function request(instanceId="a",key=id) {
+  return {id:key,prompt:"private prompt",choice:{account:"alice",execution:"gateway",instanceId,
+    driverKind:instanceId==="c"?"beta":"alpha",...instanceId==="c"?personal:wallet,
+    routeId:"same",capability:"textChat",model:"shared"}};
+}
+function fixture() {
+  const dir=mkdtempSync(join(tmpdir(),"gateway-test-"));
+  let ledger;
+  afterEach(()=>{ledger.db.close();rmSync(dir,{recursive:true,force:true});});
+  const f={time:10,calls:[],scope:{account:"alice",sessionProof:digest("session"),historyGeneration:"one",
+    threadId:"thread",threadInstance:"original",instances:["a","b","c"].map(instanceId=>({
+      account:"alice",execution:"gateway",instanceId,driverKind:instanceId==="c"?"beta":"alpha"}))},
+    policy:{revision:digest("revision"),credentialProof:digest("credential"),tariffProof:digest("tariff"),
+      validFrom:5,expiresAt:20,reserveMicros:10},
+    run:({observe})=>{observe(usage);return true;}};
+  const driver=(driverKind,contract,state,action)=>({driverKind,contracts:[{...contract,actions:{[state]:action}}],
+    describe:()=>({displayName:driverKind,routes:[{...contract,routeId:"same",state,capabilities:["textChat"],
+      defaultModel:"shared",models:[{model:"shared",maxOutput:64,maxPromptUsdPerMillion:2,maxOutputUsdPerMillion:5}]}]}),
+    prepareExecution:({instanceId})=>({...f.policy,start:args=>{f.calls.push(instanceId);return f.run(args);}})});
+  f.drivers=[driver("alpha",wallet,"configured","reviewWallet"),driver("beta",personal,"connected","reviewConnection")];
+  f.open=()=>{
+    ledger?.db.close();
+    ledger=new Ledger(join(dir,"fixture.db"));
+    f.db=ledger.db;
+    f.db.exec("CREATE TABLE IF NOT EXISTS holds(id TEXT PRIMARY KEY COLLATE NOCASE,payer TEXT); CREATE TABLE IF NOT EXISTS events(payload TEXT)");
+    const tx=ledger.tx.bind(ledger);
+    ledger.tx=work=>{const result=tx(work);f.afterCommit?.();return result;};
+    Object.assign(f,gatewayExecution({ledger,drivers:f.drivers,scope:()=>f.scope,now:()=>f.time,accounting:{
+      reserve(db,pin){
+        expect(db.isTransaction && Object.isFrozen(pin.review.choice)).toBe(true);
+        db.prepare("INSERT INTO holds VALUES(?,?)").run(pin.id,pin.review.choice.payer);
+        f.onReserve?.();
+        return !f.deny;
+      },
+      verifyHold:(db,pin)=>db.prepare("SELECT payer FROM holds WHERE id=?").get(pin.id)?.payer===pin.review.choice.payer,
+      record(db,pin,event,valid){
+        db.prepare("INSERT INTO events VALUES(?)").run(JSON.stringify({event,valid}));
+        return event.inputTokens<=100;
+      },
+    }}));
+  };
+  f.rows=table=>f.db.prepare("SELECT * FROM "+table).all();
+  f.open();
+  return f;
+}
+it("pins instance and payer across overlap, concurrent retry and reopen",async()=>{
+  const f=fixture(),r=request("b"),q=f.quote(r).confirmation;
+  const first=f.send(r,q);
+  await expect(f.send(r,q)).rejects.toThrow();
+  const receipt=await first;
+  f.open();
+  expect(await f.send(r,q)).toEqual(receipt);
+  const other=request("c");
+  await expect(f.send(other,f.quote(other).confirmation)).rejects.toThrow();
+  other.id=id.replace("a","b");
+  await f.send(other,f.quote(other).confirmation);
+  expect(f.calls).toEqual(["b","c"]);
+  expect(f.rows("holds").map(h=>h.payer)).toEqual(["accountWallet","personal"]);
+  expect(JSON.stringify(f.rows("gateway_pins"))).not.toContain(r.prompt);
+});
+it("rejects overrides, identity mismatches, non-executable adapters and legacy UUID aliases",async()=>{
+  const f=fixture(),r=request();
+  for(const change of [{account:"bob"},{provider:"second"},{payer:"personal"},{instanceId:"c"},{routeId:"missing"},
+    {capability:"images"},{endpoint:"external"}]) expect(()=>f.quote({...r,choice:{...r.choice,...change}})).toThrow();
+  expect(()=>f.quote({...r,endpoint:"external"})).toThrow();
+  expect(()=>f.quote({...r,id:id.toUpperCase()})).toThrow();
+  f.db.prepare("INSERT INTO holds VALUES(?,?)").run(id.toUpperCase(),"personal");
+  await expect(f.send(r,f.quote(r).confirmation)).rejects.toThrow();
+  delete f.drivers[0].prepareExecution;
+  expect(()=>f.quote(r)).toThrow();
+  expect(f.calls).toEqual([]);
+});
+it.each(["deny","sessionProof","historyGeneration","threadInstance","revision","credentialProof","tariffProof"])("rolls back changed admission %s",async key=>{
+  const f=fixture(),r=request(),q=f.quote(r).confirmation;
+  f.onReserve=()=>{if(key==="deny") f.deny=true;else (key in f.scope?f.scope:f.policy)[key]=digest("changed");};
+  await expect(f.send(r,q)).rejects.toThrow();
+  expect([f.rows("holds"),f.rows("gateway_pins"),f.calls]).toEqual([[],[],[]]);
+});
+it.each([1,2])("refuses expired policy after commit %i",async n=>{
+  const f=fixture(),r=request(),q=f.quote(r).confirmation;
+  let commits=0;
+  f.afterCommit=()=>{if(++commits===n) f.time=20;};
+  await expect(f.send(r,q)).rejects.toThrow();
+  expect(f.rows("gateway_pins")[0].state).toBe("unsent");
+  expect(f.calls).toEqual([]);
+});
+it.each(["EOF","conflict","overrun","revoked","missing"])("retains hold and refuses redispatch after %s",async reason=>{
+  const f=fixture(),r=request(),q=f.quote(r).confirmation;
+  f.run=({observe})=>{
+    if(reason==="missing") return true;
+    observe(usage);
+    if(reason==="EOF") throw new Error("private");
+    if(reason==="revoked") f.scope.threadInstance="changed";
+    else expect(()=>observe({...usage,inputTokens:reason==="overrun"?101:5})).toThrow();
+    return true;
+  };
+  await expect(f.send(r,q)).rejects.toThrow("gateway_reconciliation_required");
+  f.open();
+  f.scope.threadInstance="original";
+  await expect(f.send(r,q)).rejects.toThrow();
+  expect(f.calls).toEqual(["a"]);
+  expect(f.rows("holds")).toHaveLength(1);
+  expect(f.rows("events")).toHaveLength(({missing:0,EOF:1,revoked:1,conflict:2,overrun:2})[reason]);
+});
+it("rejects credential rotation after the dispatch claim commits",async()=>{
+  const f=fixture(),r=request(),q=f.quote(r).confirmation;
+  let commits=0;
+  f.afterCommit=()=>{if(++commits===2) f.policy.credentialProof=digest("replacement");};
+  await expect(f.send(r,q)).rejects.toThrow();
+  expect(f.calls).toEqual([]);
+  expect(f.rows("gateway_pins")[0].state).toBe("unsent");
+});
+it("blocks replay after late contradictory evidence",async()=>{
+  const f=fixture(),r=request(),q=f.quote(r).confirmation;
+  let late;
+  f.run=({observe})=>{late=observe;observe(usage);return true;};
+  await f.send(r,q);
+  expect(()=>late({...usage,model:"other"})).toThrow();
+  expect(f.rows("events")).toHaveLength(2);
+  await expect(f.send(r,q)).rejects.toThrow();
+  expect(f.calls).toEqual(["a"]);
+});
+it("keeps a committed orphan hold across reopen",async()=>{
+  const f=fixture(),r=request(),q=f.quote(r).confirmation;
+  f.afterCommit=()=>{throw new Error("interrupted");};
+  await expect(f.send(r,q)).rejects.toThrow("interrupted");
+  f.afterCommit=undefined;
+  f.open();
+  await expect(f.send(r,q)).rejects.toThrow();
+  expect(f.rows("holds")).toHaveLength(1);
+  expect(f.calls).toEqual([]);
+});

@@ -11,7 +11,7 @@ const request = { mode: "same-origin", redirect: "error", cache: "no-store", tim
 type Snapshot = ZaloPairingStatus & { command?: string };
 const stamp = (time: number) => new Date(time).toLocaleString(document.documentElement.lang || undefined);
 
-export function ZaloPairingSetup({ approvedSendPilot = false, ownerLocalReplyPilot = false }: { approvedSendPilot?: boolean; ownerLocalReplyPilot?: boolean }) {
+export function ZaloPairingSetup({ approvedSendPilot = false, ownerLocalReplyPilot = false, connectionId }: { approvedSendPilot?: boolean; ownerLocalReplyPilot?: boolean; connectionId?: string }) {
   const pending = useRef<AbortController | null>(null);
   const [status, setStatus] = useState<Snapshot>();
   const [busy, setBusy] = useState(false);
@@ -102,7 +102,7 @@ export function ZaloPairingSetup({ approvedSendPilot = false, ownerLocalReplyPil
         onClick={() => void update({ action: "invite", revision: status.revision })}>{t(status.state === "ready" ? "zaloPair.invite" : "zaloPair.replace")}</button>}
       {status?.revision && !confirmRevoke && <button className="ui-button" type="button" onClick={() => setConfirmRevoke(true)}>{t("zaloPair.revoke")}</button>}
     </div>
-    {approvedSendPilot && status?.state === "paired" && <ZaloApprovedReply key={`reply-${status.revision}`} ownerLocalReplyPilot={ownerLocalReplyPilot} />}
+    {approvedSendPilot && status?.state === "paired" && <ZaloApprovedReply key={`reply-${status.revision}`} ownerLocalReplyPilot={ownerLocalReplyPilot} connectionId={connectionId} />}
     {confirmRevoke && status?.revision && <div className="grid gap-2 text-sm">
       <p>{t("zaloPair.deleteNotice")}</p>
       <div className="flex gap-2">

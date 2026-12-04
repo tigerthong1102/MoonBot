@@ -11,6 +11,7 @@ import { createZaloInbox } from "../zalo-inbox.ts";
 import { createZaloWebhookPilot } from "../zalo-webhook.ts";
 import { createZaloOwnerLocalReplyRoutes } from "./zalo-owner-local-reply.ts";
 import { createZaloReplyRoutes } from "./zalo-approved-send.ts";
+import { createZaloClawbotSession } from "../zalo-clawbot-session.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -34,8 +35,18 @@ it.skipIf(process.platform !== "darwin")("allows only the desktop owner with exp
       Response.json({ response: "Xin chào!", done: true, done_reason: "stop" }));
   const zalo = vi.fn<typeof fetch>().mockImplementation(async input => Response.json({ ok: true,
     result: String(input).endsWith("/getMe") ? { id: "bot" } : { message_id: "receipt" } }));
+  const qrRequest: typeof fetch = async input => {
+    const url = new URL(String(input));
+    if (url.pathname === "/agent/request-login") return Response.json({ loginUrl: "https://zalo.me/s/fixture", zbsk: "fixture-session" });
+    if (url.pathname === "/agent/get-login-status") return Response.json({ result: { isLogin: true, botToken: "1:fixture-secret" } });
+    return Response.json({ ok: true, result: { id: "bot" } });
+  };
+  const sessions = createZaloClawbotSession({ allowed: () => true, request: qrRequest });
+  const login = await sessions.begin("bot", new AbortController().signal);
+  if (login.state !== "pending") throw Error();
+  expect((await sessions.check(login.id, "bot", new AbortController().signal)).state).toBe("verified");
   const route = createZaloOwnerLocalReplyRoutes(true, () => home, undefined, zalo,
-    async () => ({ url: "http://127.0.0.1:1234/api/generate", request: model, async close() {} }));
+    async () => ({ url: "http://127.0.0.1:1234/api/generate", request: model, async close() {} }), sessions);
   const replyRoute = createZaloReplyRoutes(true, () => home, zalo);
   const owner: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
   let auth: RequestAuth = { ...owner, trust: "service" };
@@ -63,7 +74,7 @@ it.skipIf(process.platform !== "darwin")("allows only the desktop owner with exp
     expect(await (await fetch(readUrl)).json()).not.toHaveProperty("ownerLocalEligible");
     vi.stubEnv("STARTUPBOT_ZALO_OWNER_SENDER_ID", "owner");
     expect((await call({ ...body, conversationId: "different" })).status).toBe(400);
-    const response = await call(body);
+    const response = await call({ connectionId: login.id, approvedByOwner: true, grantId: grant, sourceId: "message" });
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({ status: "acknowledged", receiptId: "receipt" });
     expect(await (await call(body)).json()).toEqual({ status: "already-replied", receiptId: "receipt" });
@@ -71,6 +82,7 @@ it.skipIf(process.platform !== "darwin")("allows only the desktop owner with exp
     expect(zalo).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(observed)).not.toContain(body.token);
   } finally {
+    sessions.cancel(login.id, "bot");
     await new Promise<void>(resolve => app.close(() => resolve())); db.close(); rmSync(home, { recursive: true, force: true });
   }
 });

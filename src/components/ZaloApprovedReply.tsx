@@ -13,7 +13,7 @@ const statusKeys = {
   "already-replied": "zaloSend.alreadyReplied",
 } as const;
 
-export function ZaloApprovedReply({ ownerLocalReplyPilot = false }: { ownerLocalReplyPilot?: boolean }) {
+export function ZaloApprovedReply({ ownerLocalReplyPilot = false, connectionId }: { ownerLocalReplyPilot?: boolean; connectionId?: string }) {
   const pending = useRef<{ controller: AbortController; sending: boolean } | null>(null);
   const secret = useRef<HTMLInputElement>(null);
   const localSecret = useRef<HTMLInputElement>(null);
@@ -108,7 +108,7 @@ export function ZaloApprovedReply({ ownerLocalReplyPilot = false }: { ownerLocal
     event.preventDefault();
     const token = localSecret.current?.value.trim();
     if (localSecret.current) localSecret.current.value = "";
-    if (!token || !source) return;
+    if ((!token && !connectionId) || !source) return;
     if (source.sourceExpires <= Date.now()) { invalidate("changed"); return; }
     const selected = source;
     void run(async signal => {
@@ -116,13 +116,13 @@ export function ZaloApprovedReply({ ownerLocalReplyPilot = false }: { ownerLocal
       let result: { status: string; receiptId?: string };
       try {
         result = await api("/api/zalo-official/owner-local-reply", {
-          ...request, timeoutMs: 75_000, signal, method: "POST", body: JSON.stringify({ token, approvedByOwner: true,
+          ...request, timeoutMs: 75_000, signal, method: "POST", body: JSON.stringify({ ...(connectionId ? { connectionId } : { token }), approvedByOwner: true,
             grantId: selected.grantId, sourceId: selected.sourceId }),
         });
       } catch (error) {
         if (signal.aborted) return;
         if (error instanceof ApiError && error.status === 409 && error.body?.error === "busy") return setNotice("local-busy");
-        if (error instanceof ApiError && ["pilot-unavailable", "unconfigured", "invalid-action", "json-required"].includes(String(error.body?.error)) &&
+        if (error instanceof ApiError && ["pilot-unavailable", "unconfigured", "invalid-action", "json-required", "connection-unavailable"].includes(String(error.body?.error)) &&
             [400, 403, 409, 415].includes(error.status)) return setNotice("local-rejected");
         throw error;
       }
@@ -152,8 +152,8 @@ export function ZaloApprovedReply({ ownerLocalReplyPilot = false }: { ownerLocal
     </form>}
     {ownerLocalReplyPilot && ownerLocalEligible && source && !source.delivery && !source.accountHeld && !preview && !text && <form onSubmit={sendLocal} autoComplete="off" className="grid gap-2 border-t border-hairline pt-2">
       <p>{t("zaloSend.localNotice")}</p>
-      <label className="grid gap-1">{t("zaloOfficial.token")}<input type="password" ref={localSecret} autoComplete="off" spellCheck={false}
-        maxLength={289} required disabled={busy} className="rounded-md border border-hairline bg-card px-2 py-1" /></label>
+      {!connectionId && <label className="grid gap-1">{t("zaloOfficial.token")}<input type="password" ref={localSecret} autoComplete="off" spellCheck={false}
+        maxLength={289} required disabled={busy} className="rounded-md border border-hairline bg-card px-2 py-1" /></label>}
       <button type="submit" className="ui-button justify-self-start" disabled={busy}>{t("zaloSend.localSend")}</button>
     </form>}
     {preview && <form onSubmit={send} autoComplete="off" className="grid gap-2">

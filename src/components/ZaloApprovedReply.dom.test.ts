@@ -99,6 +99,28 @@ it("sends one local-model reply only for the selected source when the owner pilo
   } finally { flushSync(() => root.unmount()); }
 });
 
+it("uses an opaque verified QR handle without asking for or sending the token", async () => {
+  setLocale("vi");
+  const sends: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
+    if (path === "/api/zalo-official/reply") return Response.json({ source, ownerLocalEligible: true });
+    sends.push(JSON.parse(String(init.body)));
+    return Response.json({ status: "acknowledged", receiptId: "receipt" });
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloApprovedReply, { ownerLocalReplyPilot: true, connectionId: "fixture-handle" })));
+    host.querySelector("button")!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Tạo và gửi một lần"));
+    expect(host.querySelector("input[type=password]")).toBeNull();
+    const button = [...host.querySelectorAll("button")].find(element => element.textContent === "Tạo và gửi một lần")!;
+    button.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(host.textContent).toContain("receipt"));
+    expect(sends).toEqual([{ connectionId: "fixture-handle", approvedByOwner: true, grantId: source.grantId, sourceId: source.sourceId }]);
+    expect(sends[0]).not.toHaveProperty("token");
+  } finally { flushSync(() => root.unmount()); }
+});
+
 it("keeps a manual draft until the owner clears it before starting a generated reply", async () => {
   setLocale("vi");
   vi.stubGlobal("fetch", async () => Response.json({ source, ownerLocalEligible: true }));

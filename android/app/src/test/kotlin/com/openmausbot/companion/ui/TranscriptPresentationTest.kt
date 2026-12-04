@@ -188,6 +188,7 @@ class TranscriptPresentationTest {
             }
         }
         mount(ActivityDetail.FULL, mobileTurn = "turn-on-screen", mobile = true)
+        compose.onNodeWithText("Xin bạn", substring = true).assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("Keep this draft")
         compose.onNodeWithContentDescription("Send").assertIsNotEnabled()
         compose.onNodeWithContentDescription("More").performClick()
@@ -250,6 +251,9 @@ class TranscriptPresentationTest {
         ) {
             flow {
                 emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
+                if (mobileTurn != null) emit(StreamFrame(Frame.Runtime(
+                    RuntimeEvent("content.delta", fixture.threadId, "Xin bạn", "assistant_text", mobileTurnId = mobileTurn),
+                )))
                 if (reasoning) emit(StreamFrame(Frame.Runtime(RuntimeEvent("content.delta", fixture.threadId, "Reviewing the build", "reasoning_text")), seq = 2))
                 awaitCancellation()
             }

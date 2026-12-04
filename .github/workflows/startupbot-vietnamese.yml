@@ -59,9 +59,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Test native stop client
+      - name: Test native stop and stream replay
         working-directory: ios
-        run: swift test --filter ApprovalClientTests
+        run: |
+          swift test --filter ApprovalClientTests
+          swift test --filter testMobileReconnectReplaysOnlyTheCurrentTurnPrefix
       - name: Generate the app and test it on an iPhone simulator
         working-directory: ios
         run: |

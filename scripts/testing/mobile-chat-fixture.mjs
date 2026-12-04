@@ -94,13 +94,14 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     generations.push(body);
     behavior.chatKeys.push(new Headers(init.headers).get("authorization"));
     const id = "gen-" + randomUUID(), encoder = new TextEncoder();
-    let timer, cancelled = false;
+    let timer, cancelled = false, finished = false;
     const stream = new ReadableStream({
       start(controller) {
         const emit = (payload) => controller.enqueue(encoder.encode("data: " + JSON.stringify({ id, ...payload }) + "\r\n\r\n"));
         emit({ choices:[{ delta:{ content:"Xin " } }] });
         const finish = () => {
-          if (cancelled) return;
+          if (cancelled || finished) return;
+          finished = true;
           if (!behavior.disconnect) {
             emit({ choices:[{ delta:{ content:"chào" }, finish_reason:behavior.finish }], usage:{ cost:0.0001, prompt_tokens:20, completion_tokens:3 } });
             controller.enqueue(encoder.encode("data: [DONE]\n\n"));
@@ -109,6 +110,10 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
         };
         if (behavior.chatGate) behavior.chatGate.then(finish);
         else timer = setTimeout(finish, behavior.delay);
+        behavior.onProviderStream?.({
+          delta(text) { if (!cancelled && !finished) emit({choices:[{delta:{content:text}}]}); },
+          finish() { clearTimeout(timer); finish(); },
+        });
         if (!behavior.ignoreProviderAbort) {
           init.signal.addEventListener("abort", () => { cancelled = true; clearTimeout(timer); try { controller.error(Error("cancelled")); } catch {} }, { once:true });
         }

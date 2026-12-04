@@ -16,7 +16,7 @@ function contractFor(driverKind,route) {
 }
 
 function label(value) {
-  if (typeof value !== "string" || !value.trim() || value.length > 256 || /[\x00-\x1f\x7f]/.test(value)) invalid();
+  if (typeof value !== "string" || !value.trim() || value.length > 256 || Array.from(value).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) invalid();
   return value;
 }
 

@@ -138,7 +138,7 @@ it("keeps models and payment choices local to each registered instance and exclu
     [["reviewWallet",[["same-name",32]]],["connect",[["other",32]]]],
     [["reviewWallet",[["same-name",64]]]],
   ]);
-  for (const entries of [[engine,engine],[{...engine,execution:"desktop"}],[{...engine,routes:[route,route]}],
+  for (const entries of [[engine,engine],[{...engine,displayName:"bad\u007f"}],[{...engine,displayName:"bad\n"}],[{...engine,execution:"desktop"}],[{...engine,routes:[route,route]}],
     [{...engine,routes:[{...route,defaultModel:"missing"}]}],[{...engine,routes:[{...route,capabilities:["tools"]}]}]])
     expect(()=>providerRegistry("alice",entries)).toThrow("invalid_provider_registry");
 });

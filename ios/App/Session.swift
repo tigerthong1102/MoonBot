@@ -1092,7 +1092,7 @@ final class Session: ObservableObject {
                     actionError = Self.oversizedMessage
                     return false
                 case .full:
-                    actionError = AppLanguage.message(LocalizedStringResource("20 messages are unconfirmed. Check chat history before retrying an unchanged message. Starting a new session loses retry IDs and may cause duplicate charges.", table: "StartupBotMobile"))
+                    actionError = AppLanguage.message(LocalizedStringResource("New messages are paused because 20 sends are unconfirmed. Check chat history and usage. If you still need to send one, retry it unchanged in the same chat and saving mode. A server acknowledgement frees a slot. If unsure, contact support before resending. Restarting loses retry IDs and can lead to duplicate charges.", table: "StartupBotMobile"))
                     return false
                 case .ready: break
                 }

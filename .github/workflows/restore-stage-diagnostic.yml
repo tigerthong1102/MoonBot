@@ -1,0 +1,55 @@
+name: Windows restore stage diagnostic
+on:
+  push:
+    branches: [diag/windows-restore-stages]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [isolated, shard]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: Copy-Item .github/diagnostics/restore-stages.mjs "$env:RUNNER_TEMP/restore-stages.mjs"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: bbca4ea68c909e25bc4bc95431b51ff1a301639e
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24.22.3
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node --input-type=commonjs -e "require('electron')"
+      - run: node "$env:RUNNER_TEMP/restore-stages.mjs"
+      - name: Run the original assertions
+        env:
+          OMB_VITEST_E2E: host
+          OMB_VITEST_SUBSET: ""
+          OMB_VITEST_WORKERS: "1"
+          TARGET: ${{ matrix.target }}
+        run: |
+          $targetArgs = if ($env:TARGET -eq "isolated") { "server/workspace-restore-holders.test.ts" } else { "--shard=6/16" }
+          $events = @(pnpm exec vitest run $targetArgs --reporter=default 2>&1 |
+            ForEach-Object {
+              $line = "$_" -replace '\x1b\[[0-9;]*m', ''
+              if ($line -match '(RESTORE_STAGE_MS (?:no-marker|(?:(?:reading|decoded|opening|busy|denied|closed)@-?[0-9]+,?)+) elapsed [0-9]+ exit (?:null|[0-9]+) timeout (?:true|false))') {
+                $Matches[1]
+              }
+            })
+          $status = $LASTEXITCODE
+          $events
+          if ($status -ne 0) { exit $status }
+          if (!($events -match 'busy@.* exit 2 timeout false') -or !($events -match 'closed@.* exit 0 timeout false')) {
+            throw "Missing expected restore probe stages"
+          }

@@ -82,7 +82,7 @@ export function createZaloReplyStore(db: DatabaseSync, accountId: string, allowe
         const receipt = await sendZaloPrivateText(token, reserved.chatId, input.text, signal, request);
         return zaloWrite(db, () => {
           reserved.confirm();
-          if (!source(input)) return { status: "changed" } as const;
+          if (!source(input)) return { status: "unknown" } as const;
           db.prepare("UPDATE zalo_reply_actions SET state='acknowledged',receiptId=? WHERE actionId=?").run(receipt, input.actionId);
           return { status: "acknowledged", receiptId: receipt } as const;
         });

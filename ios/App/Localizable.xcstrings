@@ -5675,6 +5675,22 @@
         }
       }
     },
+    "Wait for this turn to finish": {
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguarde a conclusão desta resposta"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đợi lượt trò chuyện này hoàn tất"
+          }
+        }
+      }
+    },
     "Sending…": {
       "localizations": {
         "pt-BR": {

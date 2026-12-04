@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { nativeLive } from "./native-live.mjs";
 import { nativeHistory } from "./native-history.mjs";
 import { Fault } from "./ledger.mjs";
 
@@ -6,25 +7,68 @@ export function nativePath(path) {
   return path === "/.well-known/openmausbot/environment" || path?.startsWith("/api/");
 }
 
-const threadRoute = /^\/api\/(bots|threads)\/([\da-fA-F-]{36})\/(read|messages|tasks|respond|export)(?:\/([\da-fA-F-]{36}))?$/;
+const threadRoute = /^\/api\/(bots|threads)\/([\da-fA-F-]{36})\/(read|messages|tasks|respond|export|interrupt)(?:\/([\da-fA-F-]{36}))?$/;
 
 export function nativeChat(ledger, lists, origin) {
   const { db } = ledger;
   const environment = { label:"StartupBot", platform:"cloud", environmentId:"startupbot-mobile:" + origin };
-  const activeStreams = new Map();
+  const live = nativeLive();
+  const { changed, startTurn } = live;
   db.exec(`
     CREATE TABLE IF NOT EXISTS mobile_native_task_groups(owner TEXT NOT NULL,thread TEXT NOT NULL,bot TEXT NOT NULL,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_task_preferences(owner TEXT NOT NULL,thread TEXT NOT NULL,value TEXT NOT NULL,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
+    CREATE TRIGGER IF NOT EXISTS preserve_pinned_new_mobile_thread AFTER INSERT ON mobile_native_task_preferences
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS preserve_changed_new_mobile_thread AFTER UPDATE ON mobile_native_task_preferences
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_task_insert AFTER INSERT ON mobile_native_task_preferences
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_task_update AFTER UPDATE ON mobile_native_task_preferences
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
+    CREATE TABLE IF NOT EXISTS mobile_native_turn_instances(owner TEXT NOT NULL,id TEXT NOT NULL,instance TEXT NOT NULL,
+      PRIMARY KEY(owner,id), FOREIGN KEY(owner,id) REFERENCES mobile_turns(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_receipts(owner TEXT NOT NULL,id TEXT NOT NULL,session TEXT NOT NULL REFERENCES mobile_sessions(handle) ON DELETE CASCADE,
       fingerprint TEXT NOT NULL,PRIMARY KEY(owner,id), FOREIGN KEY(owner,id) REFERENCES mobile_turns(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_choices(session TEXT NOT NULL REFERENCES mobile_sessions(handle) ON DELETE CASCADE,
       owner TEXT NOT NULL,thread TEXT NOT NULL,id TEXT NOT NULL,prompt BLOB NOT NULL,devices TEXT NOT NULL,title TEXT NOT NULL,expires INTEGER NOT NULL,
       PRIMARY KEY(session,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
+    CREATE TRIGGER IF NOT EXISTS preserve_new_mobile_thread_with_choice AFTER INSERT ON mobile_native_choices
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS preserve_new_mobile_thread_with_updated_choice AFTER UPDATE ON mobile_native_choices
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_choice_insert AFTER INSERT ON mobile_native_choices
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_choice_update AFTER UPDATE ON mobile_native_choices
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
     CREATE TABLE IF NOT EXISTS mobile_native_selection(owner TEXT NOT NULL,bot TEXT NOT NULL,thread TEXT NOT NULL,
       PRIMARY KEY(owner,bot), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
+    CREATE TRIGGER IF NOT EXISTS preserve_selected_new_mobile_thread AFTER INSERT ON mobile_native_selection
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS preserve_reselected_new_mobile_thread AFTER UPDATE ON mobile_native_selection
+    BEGIN
+      DELETE FROM mobile_new_thread_marks WHERE owner=NEW.owner AND thread=NEW.thread;
+    END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_selection_insert AFTER INSERT ON mobile_native_selection
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_handoff_on_selection_update AFTER UPDATE ON mobile_native_selection
+    BEGIN UPDATE mobile_handoff_guards SET valid=0 WHERE owner=NEW.owner AND thread=NEW.thread; END;
   `);
+  // Only the previously running gateway owned these controllers. Its accepted stops survive restart.
+  db.prepare("UPDATE mobile_turns SET state='stopped' WHERE state='stopping'").run();
+  const requestStop = db.prepare(`UPDATE mobile_turns SET state='stopping' WHERE owner=? AND thread=? AND id=? AND state IN ('running','stopping')
+    AND EXISTS (SELECT 1 FROM mobile_native_turn_instances i WHERE i.owner=mobile_turns.owner AND i.id=mobile_turns.id AND i.instance=?)`);
   const assign = db.prepare("INSERT INTO mobile_native_task_groups VALUES (?,?,?)");
   function roster(owner) {
     const groups = new Map();
@@ -62,13 +106,22 @@ export function nativeChat(ledger, lists, origin) {
     threads.unshift(thread);
     return thread;
   }
+  const currentInstance = db.prepare(`SELECT 1 FROM mobile_turns t JOIN mobile_native_turn_instances i USING(owner,id)
+    WHERE t.owner=? AND t.thread=? AND t.id=? AND t.state IN ('running','stopping') AND i.instance=?`);
+  function visibleTurn(owner, thread) {
+    const turn = live.turn(owner,thread);
+    return turn && currentInstance.get(owner,thread,turn.id,turn.instance) ? turn : undefined;
+  }
   function bot(owner, id, threads, limit, session) {
     const selected = db.prepare("SELECT thread FROM mobile_native_selection WHERE owner=? AND bot=?").get(owner,id);
     const thread = threads.find(t => t.id === selected?.thread) ?? threads[0];
     const root = threads.find(t => t.id === id) ?? thread;
     return { id, threadId:thread.id, name:root.title, title:"", description:"",
-      notifications:false, unread:false, color:"cyan", createdAt:root.updated,
-      tasks:threads.map(t => ({threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences})),
+      notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
+      tasks:threads.map(t => {
+        const turn = visibleTurn(owner,t.id);
+        return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,busy:Boolean(turn),mobileTurnId:turn?.id};
+      }),
       modelSelection:{instanceId:thread.provider, model:thread.provider},
       ...threadPage(owner,thread.id,session,limit) };
   }
@@ -93,41 +146,11 @@ export function nativeChat(ledger, lists, origin) {
         .run(owner,task.id,JSON.stringify(task.preferences));
     });
   }
-  function changed(owner) {
-    const streams = activeStreams.get(owner);
-    if (streams) streams.revision++;
-  }
-  async function events(owner, res) {
-    if (res.destroyed) return;
-    const streams = activeStreams.get(owner) ?? { count:0, revision:0 };
-    if (streams.count >= 8) throw new Fault(429, "too_many_connections");
-    activeStreams.set(owner,streams);
-    streams.count++;
-    try {
-      let revision = streams.revision;
-      const hydrate = () => res.write("data: " + JSON.stringify({kind:"hello",cursor:randomUUID(),resumed:false}) + "\n\n");
-      res.writeHead(200, { "content-type":"text/event-stream", "cache-control":"no-store", "x-accel-buffering":"no" });
-      hydrate();
-      await new Promise(resolve => {
-        const poll = setInterval(() => {
-          if (res.destroyed || revision === streams.revision) return;
-          revision = streams.revision;
-          hydrate();
-        }, 750);
-        const close = () => { clearInterval(poll); clearTimeout(deadline); resolve(); };
-        const deadline = setTimeout(close, 45_000);
-        res.on("close", close);
-      });
-    } finally {
-      if (!--streams.count) activeStreams.delete(owner);
-      if (!res.destroyed) res.end();
-    }
-  }
-  function route({ req,res,json,path,body,owner,session }) {
+  function route({ req,res,json,path,body,owner,session,authorizePreview }) {
     const query = new URL(req.url,origin).searchParams;
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(query.get("limit") || query.get("messages"))) || 50));
     const get = req.method === "GET", post = req.method === "POST";
-    if (get && path === "/api/events") return { events:events(owner,res) };
+    if (get && path === "/api/events") return { events:live.events(owner,res,query.get("mobileStream") === "1" ? authorizePreview : null) };
     if (get && path === "/api/instances") { json(200,{instances:[]}); return; }
     if (get && path === "/api/search") {
       json(200,{hits:search(owner,query.get("q"),limit,roster(owner))});
@@ -177,7 +200,7 @@ export function nativeChat(ledger, lists, origin) {
       const task = threads.find(t => t.id === taskId);
       if (!task) throw new Fault(404,"not_found");
       if (req.method === "DELETE") {
-        if (threads.length < 2 || db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state='running'").get(owner,taskId))
+        if (threads.length < 2 || db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner,taskId))
           throw new Fault(409,"turn_in_progress");
         db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner,taskId);
         threads.splice(threads.indexOf(task),1);
@@ -204,6 +227,19 @@ export function nativeChat(ledger, lists, origin) {
     if (taskId) throw new Fault(404,"not_found");
     if (action === "read") { json(200,{ok:true}); return; }
     const thread = threads.find(t => t.id === body.threadId);
+    if (thread && action === "interrupt") {
+      const turn = live.turn(owner,thread.id);
+      if (turn && turn.id === body.turnId) {
+        if (!requestStop.run(owner,thread.id,body.turnId,turn.instance).changes) throw new Fault(409,"turn_changed");
+        turn.controller.abort();
+      } else if (typeof body.turnId !== "string" || !db.prepare(
+        "SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state IN ('stopping','stopped','complete','limited','interrupted')",
+      ).get(owner,thread.id,body.turnId)) {
+        throw new Fault(409,"turn_changed");
+      }
+      json(200,{ok:true});
+      return;
+    }
     if (thread && action === "messages") {
       const previous = db.prepare("SELECT thread,prompt,state FROM mobile_turns WHERE owner=? AND id=?").get(owner,body.sendId ?? "");
       if (previous?.state === "desktop") {
@@ -211,7 +247,7 @@ export function nativeChat(ledger, lists, origin) {
         if (previous.thread !== thread.id || typeof body.text !== "string" || receipt?.fingerprint !== session.draftFingerprint(body.sendId,body.text)) throw new Fault(409,"request_exists");
         json(200,{ok:true,threadId:thread.id}); return;
       }
-      if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed"].includes(previous.state)) {
+      if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopping","stopped"].includes(previous.state)) {
         json(200,{ok:true,threadId:thread.id}); return;
       }
       return { account:owner, thread:thread.id, id:body.sendId, prompt:body.text, save:true, provider:thread.provider };
@@ -249,5 +285,5 @@ export function nativeChat(ledger, lists, origin) {
     });
     changed(owner);
   }
-  return { environment, route, changed, allowsDrafts, choose, received, offerWallet, clearChoice };
+  return { environment, route, changed, startTurn, allowsDrafts, choose, received, offerWallet, clearChoice };
 }

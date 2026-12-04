@@ -112,7 +112,7 @@ describe("ACP session model controls", () => {
 describe("picking the session model before the setter runs", () => {
   const catalog = { default: "one", options: [{ id: "one", label: "One" }, { id: "two", label: "Two" }] };
   const pick = (support: Parameters<typeof pickSessionModel>[0], model: string, session: any = { sessionConfigResult: modern("one") }) =>
-    pickSessionModel(support, { configId: "model", session, requested: { threadId: "t", text: "hi", model }, turn: { threadId: "t", text: "hi", model },
+    pickSessionModel(support, { configId: "model", session, requestedWireModel: model, requested: { threadId: "t", text: "hi", model }, turn: { threadId: "t", text: "hi", model },
       variant: undefined, reportedModel: model, catalog, launchedThisTurn: true });
 
   it("maps a legacy pick onto the live catalog before the stale and fallback checks", () => {
@@ -120,6 +120,14 @@ describe("picking the session model before the setter runs", () => {
     const picked = pick({ displayName: "Agent", normalizeSessionSelection, fallbackModel: () => "one" }, "two-max");
     expect(normalizeSessionSelection).toHaveBeenCalledWith(expect.objectContaining({ model: "two-max" }), ["one", "two"]);
     expect(picked).toMatchObject({ turn: { model: "two", variant: "max" }, variant: "max", reportedModel: "two-max", staleProcess: false, notice: null });
+  });
+
+  it("refuses fallback and normalization for an exact variant selection", () => {
+    const requested = { threadId: "t", text: "hi", model: "retired", variant: "high", strictVariant: true };
+    const input = { configId: "model", session: { sessionConfigResult: modern("one") }, requested, requestedWireModel: requested.model, turn: requested,
+      variant: requested.variant, reportedModel: requested.model, catalog, launchedThisTurn: true };
+    expect(() => pickSessionModel({ displayName: "Agent", fallbackModel: () => "one" }, input)).toThrow("unavailable");
+    expect(() => pickSessionModel({ displayName: "Agent", normalizeSessionSelection: turn => ({ ...turn, model: "two" }) }, input)).toThrow("substituted");
   });
 
   it("falls back to the driver's pick with one notice per session for a model the session no longer offers", () => {

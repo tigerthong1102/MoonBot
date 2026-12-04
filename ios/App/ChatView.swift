@@ -639,7 +639,7 @@ struct ChatView: View {
     private var canSend: Bool {
         let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let acceptsAttachmentsOnly = !supportsCouncil || council == .off
-        return (acceptsAttachmentsOnly || attachments.isEmpty) && (hasText || !attachments.isEmpty) && !preparingAttachments && !sendingMessage
+        return (acceptsAttachmentsOnly || attachments.isEmpty) && (hasText || !attachments.isEmpty) && !preparingAttachments && !sendingMessage && !(session.isMobileAccount && current.busy)
     }
 
     private var composerDraft: Binding<String> {
@@ -689,12 +689,13 @@ struct ChatView: View {
     }
 
     private var willQueue: Bool {
-        current.busy && !engineCanSteer
+        current.busy && !engineCanSteer && !session.isMobileAccount
     }
 
     private var composerPrompt: String {
         if sendingMessage { return "Sending…" }
         if dictation.isListening { return "Listening…" }
+        if session.isMobileAccount && current.busy { return AppLanguage.message("Wait for this turn to finish") }
         guard current.busy else { return "Ask \(current.name)" }
         if engineCanSteer { return "Sends into this turn" }
         return "Sends after this turn"
@@ -712,7 +713,8 @@ struct ChatView: View {
         let chatAtSend = current
         guard !text.isEmpty || !outgoingAttachments.isEmpty,
               !preparingAttachments,
-              !sendingMessage
+              !sendingMessage,
+              !(session.isMobileAccount && chatAtSend.busy)
         else { return }
         sendingMessage = true
         attachmentError = nil
@@ -1009,11 +1011,15 @@ struct ChatView: View {
                         .controlSize(.small)
                     Text(preparingAttachments ? "Preparing attachments…" : "Sending…")
                         .font(.system(size: 13, weight: .medium))
+                    if sendingMessage, session.isMobileAccount, current.busy, case let .bot(bot) = current {
+                        Button("Interrupt", role: .destructive) { Task { await session.interrupt(bot: bot) } }
+                            .accessibilityIdentifier("mobile-stop-turn")
+                    }
                 }
                 .foregroundStyle(Color.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 4)
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .contain)
             }
 
             if let openingFileName {
@@ -1068,7 +1074,8 @@ struct ChatView: View {
                         : CommandSkillHUDView.defaultCommands.filter {
                             $0.id != "computer" && (current.supportsTasks || $0.id != "tasks")
                         },
-                    accentColor: MausPalette.color(current.color)
+                    accentColor: MausPalette.color(current.color),
+                    disabledCommand: { session.isMobileAccount && current.busy && $0.id != "computer" && $0.id != "tasks" }
                 ) { command in
                     switch command.id {
                     case "computer":
@@ -1223,8 +1230,9 @@ struct ChatView: View {
                         .padding(.bottom, 6)
                         .animation(.easeOut(duration: 0.15), value: canSend)
                         .accessibilityLabel(
-                            willQueue
-                                ? "Queue this message for when the turn finishes"
+                            session.isMobileAccount && current.busy
+                                ? "Wait for this turn to finish"
+                                : willQueue ? "Queue this message for when the turn finishes"
                                 : current.busy ? "Send into the running turn" : "Send message"
                         )
                     }

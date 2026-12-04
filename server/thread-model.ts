@@ -1,4 +1,5 @@
 // A model missing from its engine's catalog is no reason to fall back: engines run IDs their catalog does not list.
+import type { Store } from "./store.ts";
 import type { ModelSelection } from "./contracts.ts";
 import { readyToRun, signedOut, type DefaultSelectionContext, type SelectableInstance } from "./default-model-selection.ts";
 import { sameModelSelection } from "../shared/thread-model.ts";
@@ -14,6 +15,14 @@ export interface ThreadModelContext extends DefaultSelectionContext {
 function canRunOn(engine: ThreadEngine | undefined, selection: ModelSelection, context: ThreadModelContext): engine is ThreadEngine {
   return Boolean(engine?.enabled) && engine!.snapshot.state === "available" && context.refusal?.(engine!) === undefined &&
     context.allows?.(selection) !== false;
+}
+
+export function strictTurnSelection(store: Pick<Store, "bot" | "taskByThread">, botId: string, threadId: string): ModelSelection | undefined {
+  const bot = store.bot(botId);
+  const task = store.taskByThread(botId, threadId);
+  if (!bot || !task) return;
+  const selection = task.modelSelection ?? bot.modelSelection;
+  if (sameModelSelection(selection, task.modelSelection ? task.strictVariant : bot.strictVariant)) return selection;
 }
 
 export function threadModelFallback(

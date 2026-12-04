@@ -166,3 +166,43 @@ every bug this design can have lives in the seam between them: an SSE event
 that never terminates, a resume cursor dropped in transit, a `content-length`
 set beside a `transfer-encoding`. None of those are visible to a unit test —
 the last one was found by this suite within a minute of it existing.
+
+### Paired model variants
+
+For an explicit variant, require both `capabilities.modelVariants` and
+`capabilities.strictModelVariants` on the paired host instance. Refresh an
+unconfirmed catalog. The host probes only the selected instance on a strict
+save, then checks authorization, task identity, activity and catalog again.
+A missing, invalidated, signed-out or unavailable snapshot cannot authorize
+this save. Availability may change after observation. Use the opaque ID from the selected model's own
+`variants` list. Never derive it from a label, another model or an effort level.
+
+Send `requireAvailableModel: "variant"` beside `modelSelection` on
+`PATCH /api/bots/:bot/tasks/:thread`. For `PATCH /api/bots/:bot/model`, send
+the same flag beside the top-level instanceId, model and variant. Check the
+returned selection for the intended target and require `strictModelVariant: true`
+on the task (or bot for its default). Missing or false means legacy, even if the
+IDs match. Show that distinction and ask before upgrading. A thread-only strict save must
+return `followsBotModel: false`, even when its selection currently equals the
+bot default. Setting `updateBotDefault: true` makes that thread follow future
+default changes. On refusal, refresh and ask for
+a new choice. Do not retry with weaker validation. Older hosts do not advertise
+this flag. Boolean task checks retain their existing model-only semantics.
+
+For direct chat the host remembers the exact selection across restarts. It
+checks the selected instance again during turn setup and refuses substitution
+by startup recovery, quota switching or ACP session fallback. A save receipt
+does not guarantee that a later turn will run. Ask for a new selection if the
+engine disappears or its session cannot confirm the model and variant.
+
+Tell the person before selecting that some background features will be skipped.
+Once a direct thread starts a strict turn, the host keeps it out of automatic
+conversation recall into other threads, memory capture, skill review, generated
+titles and work-bot suggestions, including after a later model change. Harness
+compaction uses a local summary. Start a new ordinary thread for those features.
+
+This applies to direct turns on an upgraded paired host. Separate actions such
+as changing the selected model, sharing history, group work and explicit tools
+may send context elsewhere. Existing copies and already running jobs are
+unaffected. Older hosts do not enforce these settings on downgrade. This
+contract does not provide an agent runtime on an unpaired phone.

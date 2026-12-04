@@ -352,6 +352,7 @@ data class BotTask(
      * still checks the clock, because a live stream never refreshes one.
      */
     val snoozedUntil: Double? = null,
+    val mobileTurnId: String? = null,
 )
 
 /** The time the thread list sorts and stamps by. */

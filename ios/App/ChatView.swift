@@ -20,17 +20,21 @@ struct ChatView: View {
         let revision: UUID
         let thread: String
         let active: Bool
+        let retry: Int
     }
     private var draftRequest: DraftRequest {
         DraftRequest(store: session.localDrafts.flatMap { $0.enabled ? $0 : nil },
-                     revision: session.clientRevision, thread: threadId, active: scenePhase == .active)
+                     revision: session.clientRevision, thread: threadId, active: scenePhase == .active, retry: draftRetry)
     }
+    @State private var draftRetry = 0
     @State private var verifiedDraft: DraftRequest?
     @State private var draftScope: CompanionClient.DraftScope?
     @State private var draftUnavailable = false
     @State private var excludedDraft: String?
 
     private func restoreDraft(_ request: DraftRequest) async {
+        guard request == draftRequest else { return }
+        verifiedDraft = nil
         guard let store = request.store, request.active else { return }
         do {
             let client = try session.reviewClient(request.revision)
@@ -47,7 +51,7 @@ struct ChatView: View {
             if draft.isEmpty, let saved {
                 excludedDraft = saved
                 draft = saved
-            } else if draft != saved { persistDraft() }
+            }
         } catch {
             guard !Task.isCancelled, draftRequest == request else { return }
             verifiedDraft = nil
@@ -312,7 +316,20 @@ struct ChatView: View {
             .id(threadId)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            composer
+            if draftRequest.store != nil && (verifiedDraft != draftRequest || !draftRequest.active) {
+                if draftUnavailable {
+                    draftWarning
+                    Button {
+                        draftRetry += 1
+                    } label: {
+                        Text("Retry draft check", tableName: "StartupBotMobile")
+                    }
+                } else {
+                    ProgressView()
+                }
+            } else {
+                composer
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .overlay(alignment: .bottom) { plusSheet }
@@ -1099,6 +1116,11 @@ struct ChatView: View {
         filePreview = nil
     }
 
+    private var draftWarning: some View {
+        Text("Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings.", tableName: "StartupBotMobile")
+            .font(.footnote)
+    }
+
     private var composer: some View {
         VStack(spacing: 6) {
             if supportsCouncil {
@@ -1151,10 +1173,7 @@ struct ChatView: View {
                 .accessibilityElement(children: .combine)
             }
 
-            if draftUnavailable {
-                Text("Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings.", tableName: "StartupBotMobile")
-                    .font(.footnote)
-            }
+            if draftUnavailable { draftWarning }
             if let error = fileOpenError ?? attachmentError {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")

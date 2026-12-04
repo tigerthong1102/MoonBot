@@ -1,6 +1,12 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Retry draft check": {
+      "localizations": {
+        "vi": { "stringUnit": { "state": "translated", "value": "Kiểm tra lại bản nháp" } },
+        "pt-BR": { "stringUnit": { "state": "translated", "value": "Verificar rascunho novamente" } }
+      }
+    },
     "Keep unsent text on this device": {
       "localizations": {
         "vi": {

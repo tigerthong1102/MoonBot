@@ -7,16 +7,19 @@ private final class ApprovalRequestStub: URLProtocol {
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
     static var responseBody = Data()
+    static var status = 200
+    static var paths: [String] = []
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        Self.paths.append(request.url!.path)
         Self.capturedRequest = request
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
             url: request.url!,
-            statusCode: 200,
+            statusCode: Self.status,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
@@ -50,6 +53,8 @@ final class ApprovalClientTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        ApprovalRequestStub.status = 200
+        ApprovalRequestStub.paths = []
         ApprovalRequestStub.capturedRequest = nil
         ApprovalRequestStub.capturedBody = nil
         ApprovalRequestStub.responseBody = Data()
@@ -84,6 +89,16 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(body["account"] as? String, "alice")
         XCTAssertEqual(body["historyGeneration"] as? Int, 3)
         XCTAssertEqual(body["sendId"] as? String, id)
+        for status in [404, 409] {
+            ApprovalRequestStub.status = status
+            ApprovalRequestStub.paths = []
+            do {
+                _ = try await client.send(text: "sample", to: .bot(id: "bot", threadId: "thread"), sendId: id, draftScope: scope)
+                XCTFail("A missing or stale scope must not be accepted")
+            } catch {}
+            XCTAssertEqual(ApprovalRequestStub.paths, ["/api/bots/bot/scoped-messages"])
+        }
+        ApprovalRequestStub.status = 200
         _ = try await client.send(text: "ordinary", to: .bot(id: "bot", threadId: "thread"), sendId: UUID().uuidString)
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
     }

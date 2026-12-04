@@ -82,12 +82,41 @@ final class BotModelClientTests: XCTestCase {
         XCTAssertTrue(try decode(json.replacingOccurrences(of: "modelVariants", with: "old")).offeredVariants(for: "m").isEmpty)
         XCTAssertTrue(try decode(json.replacingOccurrences(of: "strictModelVariants", with: "old")).offeredVariants(for: "m").isEmpty)
         XCTAssertTrue(try decode(json.replacingOccurrences(of: #""snapshot":"#, with: #""modelsUnconfirmed":true,"snapshot":"#)).offeredVariants(for: "m").isEmpty)
+        for field in [#""orgBlocked":true"#, #""needsCliUpdate":"2.0""#] {
+            let blocked = json.replacingOccurrences(of: #""variants":"#, with: field + #","variants":"#)
+            XCTAssertTrue(try decode(blocked).offeredVariants(for: "m").isEmpty)
+        }
         let saved = ModelSelection(instanceId: "a", model: "m", variant: "no-longer-listed")
         XCTAssertEqual(try JSONDecoder().decode(ModelSelection.self, from: JSONEncoder().encode(saved)), saved)
         XCTAssertNil(saved.switching(to: "a", model: "other", saved: saved).variant)
         let other = saved.switching(to: "b", model: "m", saved: saved)
         XCTAssertNil(other.variant)
         XCTAssertEqual(other.switching(to: "a", model: "m", saved: saved), saved)
+    }
+
+    func testClearingOrMovingFromVariantRequiresTheExactThreadEvenWithoutVariant() async throws {
+        let selection = ModelSelection(instanceId: "codex", model: "gpt-5")
+        let reply = #"""
+        {"bot":{"id":"bot-1","threadId":"other","name":"Scout","title":"Researcher",
+        "description":"Fixture","notifications":true,"color":"blue","unread":false,"createdAt":1,
+        "modelSelection":{"instanceId":"codex","model":"gpt-5"},
+        "tasks":[{"threadId":"target","title":"A","createdAt":1,"modelSelection":{"instanceId":"codex","model":"gpt-5"}}]}}
+        """#
+        for invalid in [reply.replacingOccurrences(of: "target", with: "other"),
+                        reply.replacingOccurrences(of: #""model":"gpt-5""#, with: #""model":"gpt-5","variant":"max""#),
+                        reply.replacingOccurrences(of: "codex", with: "other-instance"),
+                        reply.replacingOccurrences(of: "bot-1", with: "bot-2")] {
+            BotModelRequestStub.responseBody = Data(invalid.utf8)
+            do {
+                _ = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target", confirmThread: true)
+                XCTFail("An unrelated or stale selection cannot confirm the change")
+            } catch is DecodingError {}
+        }
+        BotModelRequestStub.responseBody = Data(reply.utf8)
+        _ = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target", confirmThread: true)
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(BotModelRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["requireAvailableModel"] as? Bool, true)
+        XCTAssertEqual(body["modelSelection"] as? [String: String], ["instanceId":"codex","model":"gpt-5"])
     }
 
     func testVariantRequiresStrictThreadCheckAndMatchingReply() async throws {
@@ -104,6 +133,13 @@ final class BotModelClientTests: XCTestCase {
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(BotModelRequestStub.capturedBody)) as? [String: Any])
         XCTAssertEqual(body["requireAvailableModel"] as? String, "variant")
         XCTAssertEqual(body["modelSelection"] as? [String: String], ["instanceId":"a","model":"m","variant":"max"])
+        var accented = selection
+        accented.variant = "é"
+        BotModelRequestStub.responseBody = Data(reply.replacingOccurrences(of: "max", with: "e\u{301}").utf8)
+        do {
+            _ = try await client.updateModel(botId: "bot-1", selection: accented, threadId: "target")
+            XCTFail("Opaque variant IDs must match byte for byte")
+        } catch is DecodingError {}
         BotModelRequestStub.responseBody = Data(reply.replacingOccurrences(of: "target", with: "different").utf8)
         do {
             _ = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target")

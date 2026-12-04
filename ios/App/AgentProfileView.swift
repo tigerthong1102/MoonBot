@@ -30,7 +30,10 @@ struct AgentProfileView: View {
     @StateObject private var voicePreview = VoicePreviewPlayer()
     @State private var baseline: ProfileFormSnapshot
 
-    init(bot: Bot) {
+    @State private var revision: UUID
+
+    init(bot: Bot, revision: UUID) {
+        _revision = State(initialValue: revision)
         self.bot = bot
         _name = State(initialValue: bot.name)
         _title = State(initialValue: bot.title)
@@ -95,30 +98,34 @@ struct AgentProfileView: View {
         guard modelsLoaded, current.busy != true,
               let selectedInstance, selectedInstance.snapshot.isAvailable
         else { return false }
+        guard !selectedInstance.models.options.contains(where: { $0.id == selectedModelID && ($0.orgBlocked == true || $0.needsCliUpdate != nil) }) else { return false }
         let modelIsOffered = selectedModelID == selectedInstance.models.default
             || selectedInstance.models.options.contains { $0.id == selectedModelID }
         let effortIsOffered = modelDraft.effort.map(effortLevels.contains) ?? true
         if let variant = modelDraft.variant {
-            guard modelDraft.effort == nil, variants.contains(where: { $0.id == variant }) else { return false }
+            guard modelDraft.effort == nil, variants.contains(where: { $0.id.utf8.elementsEqual(variant.utf8) }) else { return false }
         }
-        return modelIsOffered && effortIsOffered && modelDraft != savedModel
+        return modelIsOffered && effortIsOffered && !modelDraft.exactlyMatches(savedModel)
     }
     private var usesSystemVoices: Bool { config?.voiceProvider == .system }
 
     @ViewBuilder private var reasoningControls: some View {
         if !session.isMobileAccount && (!variants.isEmpty || modelDraft.variant != nil) {
-            Picker("Model variant", selection: $modelDraft.variant) {
-                Text("Do not request a variant").tag(String?.none)
-                if let stored = modelDraft.variant, !variants.contains(where: { $0.id == stored }) {
-                    Text(verbatim: stored).tag(Optional(stored)).disabled(true)
+            Picker("Model variant", selection: Binding<Data?>(
+                get: { modelDraft.variant.map { Data($0.utf8) } },
+                set: { modelDraft.variant = $0.map { String(decoding: $0, as: UTF8.self) } }
+            )) {
+                Text("Do not request a variant").tag(Data?.none)
+                if let stored = modelDraft.variant, !variants.contains(where: { $0.id.utf8.elementsEqual(stored.utf8) }) {
+                    Text(verbatim: stored).tag(Optional(Data(stored.utf8))).disabled(true)
                 }
                 ForEach(variants) { variant in
                     Text(verbatim: variant.label == variant.id ? variant.id : "\(variant.label) · \(variant.id)")
-                        .tag(Optional(variant.id))
+                        .tag(Optional(Data(variant.id.utf8)))
                 }
             }
             .disabled(busy || modelDraft.effort != nil)
-            if let stored = modelDraft.variant, !variants.contains(where: { $0.id == stored }) {
+            if let stored = modelDraft.variant, !variants.contains(where: { $0.id.utf8.elementsEqual(stored.utf8) }) {
                 Text("The saved variant is unavailable for selection.")
             }
             Text("Omitting a variant does not reset the running session.")
@@ -141,6 +148,16 @@ struct AgentProfileView: View {
     }
 
     var body: some View {
+        Group {
+            if revision == session.clientRevision {
+                profile
+            } else {
+                Text("Connection changed. Reopen the profile.").onAppear { dismiss() }
+            }
+        }
+    }
+
+    private var profile: some View {
         NavigationStack {
             Form {
                 if session.canAdminister || session.isMobileAccount {
@@ -347,7 +364,9 @@ struct AgentProfileView: View {
             .onDisappear { voicePreview.stop() }
             .task {
                 if session.isMobileAccount {
-                    instances = await session.modelInstances()
+                    let loaded = await session.modelInstances(revision: revision)
+                    guard !Task.isCancelled, revision == session.clientRevision else { return }
+                    instances = loaded
                     modelsLoaded = true
                     return
                 }
@@ -355,6 +374,7 @@ struct AgentProfileView: View {
                 async let options = session.voiceOptions()
                 async let catalog = loadModelCatalog()
                 let (loadedConfig, loadedVoices, loadedInstances) = await (status, options, catalog)
+                guard !Task.isCancelled, revision == session.clientRevision else { return }
                 config = loadedConfig
                 voices = loadedVoices
                 instances = loadedInstances
@@ -393,7 +413,7 @@ struct AgentProfileView: View {
     }
 
     private func loadModelCatalog() async -> [Instance] {
-        session.canAdminister ? await session.modelInstances() : []
+        session.canAdminister ? await session.modelInstances(revision: revision) : []
     }
 
     private func saveModel() async {
@@ -401,7 +421,11 @@ struct AgentProfileView: View {
         modelChangeUnconfirmed = false
         busy = true
         defer { busy = false }
-        if let updated = await session.updateModel(modelDraft, for: current) {
+        let confirm = savedModel.variant != nil || selectedInstance?.capabilities?.strictModelVariants == true ||
+            instances.contains { $0.instanceId == savedModel.instanceId && $0.capabilities?.strictModelVariants == true }
+        let result = await session.updateModel(modelDraft, for: current, revision: revision, confirmThread: confirm)
+        guard !Task.isCancelled, revision == session.clientRevision else { return }
+        if let updated = result {
             let model = updated.projected(forThread: bot.threadId)?.currentTaskModelSelection ?? modelDraft
             modelDraft = model
             savedModel = model

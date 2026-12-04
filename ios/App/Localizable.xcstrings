@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Connection changed. Reopen the profile." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kết nối đã thay đổi. Hãy mở lại hồ sơ."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A conexão mudou. Reabra o perfil."}}}},
     "Model change not confirmed. Reopen the profile to check the current selection." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được thay đổi mô hình. Hãy mở lại hồ sơ để kiểm tra lựa chọn hiện tại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A alteração do modelo não foi confirmada. Reabra o perfil para conferir a seleção atual."}}}},
     "Saved variant" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Biến thể đã lưu"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Variante salva"}}}},
     "Omitting a variant does not reset the running session." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bỏ yêu cầu biến thể không đặt lại phiên đang chạy."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Omitir a variante não redefine a sessão em andamento."}}}},

@@ -245,9 +245,15 @@ public struct ModelSelection: Codable, Hashable, Sendable {
         self.effort = effort
     }
 
+    public func exactlyMatches(_ other: ModelSelection) -> Bool {
+        instanceId.utf8.elementsEqual(other.instanceId.utf8) && model.utf8.elementsEqual(other.model.utf8)
+            && effort.map { Array($0.utf8) } == other.effort.map { Array($0.utf8) }
+            && variant.map { Array($0.utf8) } == other.variant.map { Array($0.utf8) }
+    }
+
     public func switching(to instance: String, model next: String, saved: ModelSelection) -> ModelSelection {
-        if instance == instanceId && next == model { return self }
-        if instance == saved.instanceId && next == saved.model { return saved }
+        if instance.utf8.elementsEqual(instanceId.utf8) && next.utf8.elementsEqual(model.utf8) { return self }
+        if instance.utf8.elementsEqual(saved.instanceId.utf8) && next.utf8.elementsEqual(saved.model.utf8) { return saved }
         return ModelSelection(instanceId: instance, model: next, effort: instance == instanceId ? effort : nil)
     }
 }
@@ -656,6 +662,8 @@ public struct ModelVariant: Codable, Hashable, Identifiable, Sendable {
 }
 
 public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
+    public var orgBlocked: Bool? = nil
+    public var needsCliUpdate: String? = nil
     public var variants: [ModelVariant]? = nil
     public var id: String
     public var label: String
@@ -697,7 +705,9 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
         let matches = models.options.filter { $0.id == model }
         guard capabilities?.modelVariants == true, capabilities?.strictModelVariants == true,
               snapshot.isAvailable, modelsUnconfirmed != true, matches.count == 1,
-              let variants = matches.first?.variants,
+              let option = matches.first, option.id.utf8.elementsEqual(model.utf8),
+              option.orgBlocked != true, option.needsCliUpdate == nil,
+              let variants = option.variants,
               Set(variants.map(\.id)).count == variants.count,
               variants.allSatisfy({ ModelVariant.valid($0.id) }) else { return [] }
         return variants

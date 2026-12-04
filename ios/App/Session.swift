@@ -1802,27 +1802,29 @@ final class Session: ObservableObject {
         catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return false }
     }
 
-    func modelInstances() async -> [Instance] {
+    func modelInstances(revision: UUID) async -> [Instance] {
         let requestGeneration = runtimeGeneration
-        guard let client else { return [] }
+        guard !Task.isCancelled, revision == clientRevision, let client else { return [] }
         do {
-            return try currentResult(try await client.instances(), using: client, generation: requestGeneration)
+            let instances = try currentResult(try await client.instances(), using: client, generation: requestGeneration)
+            guard !Task.isCancelled, revision == clientRevision else { return [] }
+            return instances
         } catch {
-            if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }
+            if !Task.isCancelled, revision == clientRevision, isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }
             return []
         }
     }
 
-    func updateModel(_ selection: ModelSelection, for bot: Bot) async -> Bot? {
+    func updateModel(_ selection: ModelSelection, for bot: Bot, revision: UUID, confirmThread: Bool) async -> Bot? {
         let requestGeneration = runtimeGeneration
-        guard let client else { return nil }
+        guard !Task.isCancelled, revision == clientRevision, let client else { return nil }
         do {
-            let updated = try currentResult(try await client.updateModel(botId: bot.id, selection: selection, threadId: bot.threadId), using: client, generation: requestGeneration)
-            guard !Task.isCancelled else { return nil }
+            let updated = try currentResult(try await client.updateModel(botId: bot.id, selection: selection, threadId: bot.threadId, confirmThread: confirmThread || bot.currentTaskModelSelection.variant != nil), using: client, generation: requestGeneration)
+            guard !Task.isCancelled, revision == clientRevision else { return nil }
             state.apply(.bot(updated))
             return updated
         } catch {
-            if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }
+            if !Task.isCancelled, revision == clientRevision, isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }
             return nil
         }
     }

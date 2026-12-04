@@ -47,6 +47,13 @@ function asksForReason(text: string): boolean {
 export function twinQuestionsCompatible(a: string, b: string): boolean {
   a = a.replace(/\s+/gu, " ");
   b = b.replace(/\s+/gu, " ");
+  const simpleCurrencyQuestion = (text: string) => {
+    const question = text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
+    const match = /^(is the (?:price|amount)|giá là|số tiền là)\s+(?:(usd|eur|vnd|[$€£₫])\s*(\d+(?:[.,]\d+)*)|(\d+(?:[.,]\d+)*)\s*(usd|eur|vnd|[$€£₫]))$/u.exec(question);
+    return match ? JSON.stringify([match[1], match[2] ?? match[5], match[3] ?? match[4]]) : undefined;
+  };
+  const firstCurrency = simpleCurrencyQuestion(a);
+  if (firstCurrency && firstCurrency === simpleCurrencyQuestion(b)) return true;
   const simpleUnavailablePolicy = (text: string) => {
     const question = text.toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
     const match = /^(?:is|are)\s+(?:there\s+no\s+(refunds?|returns?|payments?|discounts?|credits?|guarantees?)|(refunds?|returns?|payments?|discounts?|credits?|guarantees?)\s+unavailable)$/u.exec(question);

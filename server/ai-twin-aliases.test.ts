@@ -37,6 +37,9 @@ it("preserves a simple exclusion while withholding changed conditions", () => {
 it.each([
   ["Is delivery on 2026-12-03?", "Will it arrive on 2026-12-03?"],
   ["Is account No. 10 active?", "Is account 10 active?"],
+  ["Is the price 10 USD?", "Is the price USD 10?"],
+  ["Is the price $10?", "Is the price 10$"],
+  ["Giá là 10 VND?", "Giá là VND 10?"],
   ["Is No. 10 paid?", "Is number 10 paid?"],
   ["Was No. 10 active?", "Was number 10 active?"],
   ["Is ticket No. 10 active?", "Is ticket 10 active?"],
@@ -176,6 +179,9 @@ it("rejects duplicate and oversized alias lists", () => {
 
 it.each([
   ["Is invoice 10 paid?", "Is invoice 20 paid?"],
+  ["Is coupon code USD10 valid?", "Is coupon code 10USD valid?"],
+  ["Is the price $10?", "Is the price 10€?"],
+  ["Is the price $10²?", "Is the price 102$?"],
   ["Is the deadline 30 days?", "Is the deadline 30 months?"],
   ["Is the deadline 30-day?", "Is the deadline 30-month?"],
   ["Is the amount $10?", "Is the amount €10?"],

@@ -64,6 +64,33 @@ Rollback bằng cách tắt admission, gỡ route thử khỏi proxy và điểm
 
 ## Danh mục engine cho chat độc lập
 
+### Phiên bản 2
+
+Native đọc `GET /api/mobile-providers/v2`. Web đọc `GET /mobile/providers/v2`.
+Giữ riêng kết quả theo tài khoản, phiên và kết nối. Bỏ phản hồi đến muộn sau khi
+đổi phiên. Mỗi engine có `instanceId`, `driverKind`, `displayName` và `execution`.
+Mỗi tuyến có `routeId` ổn định trong một instance. Đó là vị trí kết nối,
+không xác nhận danh tính khóa. Khi thay kết nối phải đọc lại và xác nhận lại.
+Trong từng tuyến, hiển thị riêng `provider`, `payer`, `auth`, `credentialScope`,
+`capabilities`, `defaultModel` và `models` cùng giới hạn. Hai engine có thể
+trùng tên model. Không ghép model của tuyến này với nguồn tiền của tuyến khác.
+
+Hiện gateway chỉ đăng ký chat văn bản qua OpenRouter. Native chỉ có ví tài khoản.
+Web có thêm OAuth cá nhân khi được bật. `reviewWallet` nhắc kiểm tra nguồn tiền,
+`connect` nhắc kết nối và `reviewConnection` nhắc kiểm tra kết nối hiện tại.
+`selection=reviewRequired` cho phép xem xét lựa chọn trước khi xin xác nhận.
+`selection=unavailable` yêu cầu dừng hoặc hoàn tất kết nối trước khi chọn.
+Mọi lượt vẫn cần kiểm tra khi gửi. Khi tạm dừng chat hay thiếu cấu hình, `action` là null. Không suy ra đủ tiền,
+khóa còn hiệu lực hoặc lượt sẽ được nhận từ trạng thái cấu hình. Không có nút
+chạy CLI hay ACP độc lập. Máy đã ghép dùng runtime và danh mục riêng của máy đó.
+
+API này chỉ đọc. Khi thiếu phiên bản, tuyến hoặc khả năng, yêu cầu chọn lại.
+Không tự đổi engine, model hoặc nguồn tiền. Mỗi adapter mới phải kiểm lựa chọn
+và chính sách lúc nhận lượt, lưu theo lượt và từ chối retry khác lựa chọn trước
+khi được đăng ký. Danh mục không cấp quyền gửi hay tự bật adapter OpenAI.
+
+### Phiên bản 1
+
 Chuyển tiếp thêm `GET /api/mobile-providers` cho app native và `GET /mobile/providers` cho web. Cả hai yêu cầu phiên hiện tại đã xác minh với issuer. Phản hồi có `version: 1`, `account` và `engines`. Khi đổi tài khoản hoặc phiên, bỏ kết quả cũ. Nếu gateway cũ trả 404, tiếp tục luồng hiện có qua `/api/instances` hoặc `/mobile/threads`.
 
 Mỗi engine có `instanceId`, `driverKind`, nơi chạy `execution`, danh sách `capabilities`, `defaultModel`, `models` và `routes`. Hiện chỉ có `startupbot-text` chạy chat văn bản tại gateway qua OpenRouter. Tên model như `openai/gpt-4.1-mini` không chứng minh có kết nối trực tiếp tới OpenAI. Mỗi model công bố số token đầu ra tối đa và trần giá đầu vào, đầu ra tính bằng USD trên một triệu token. Không suy ra hỗ trợ công cụ, tệp, lịch tự động hay engine trên máy tính từ quyền chat văn bản.

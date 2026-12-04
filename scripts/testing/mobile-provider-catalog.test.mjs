@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { providerRegistry } from "../../apps/ai-pilot/mobile-provider-registry.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
 let f;
@@ -83,4 +84,61 @@ it("requires the matching transport and a live issuer session", async () => {
   f.tokens.clear();
   expect((await native(token)).status).toBe(401);
   expect((await f.call("/providers",cookie)).status).toBe(401);
+});
+
+it("keeps v1 intact and exposes only verified-session gateway routes in v2",async()=>{
+  const token=await nativeLogin("alice");
+  f.settings.openRouterOAuth=true;
+  const before=await (await native(token)).json();
+  const path="/api/mobile-providers/v2";
+  const response=await native(token,path);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const registry=await response.json();
+  expect(registry).toEqual({version:2,account:"alice",engines:[{
+    instanceId:"startupbot-text",driverKind:"openrouter",displayName:"OpenRouter",execution:"gateway",
+    routes:[{...wallet,routeId:"account-wallet",selection:"reviewRequired",auth:"accountSession",action:"reviewWallet",capabilities:["textChat"],
+      defaultModel:f.config.model,models:before.engines[0].models}],
+  }]});
+  expect(await (await native(token)).json()).toEqual(before);
+  f.config.disabledMobileSkills=["chat"];
+  f.save();
+  expect((await (await native(token,path)).json()).engines[0].routes[0]).toMatchObject({state:"paused",action:null,selection:"unavailable"});
+  expect((await native(token,"/mobile/providers/v2")).status).toBe(401);
+  f.tokens.clear();
+  expect((await native(token,path)).status).toBe(401);
+  expect(f.generations).toHaveLength(0);
+  expect(f.behavior.keyCalls).toBe(0);
+});
+
+it("makes browser OAuth actions session-specific without exposing a key or changing native eligibility",async()=>{
+  const a=await f.login("alice"),b=await f.login("alice"),token=await nativeLogin("alice");
+  f.settings.openRouterOAuth=true;
+  const read=async cookie=>(await (await f.call("/providers/v2",cookie)).json()).engines[0].routes;
+  const start=await (await f.call("/provider/start",a,{account:"alice"})).json();
+  expect((await f.call("/provider/complete",a,{account:"alice",state:new URL(start.url).searchParams.get("state"),code:"fixture-code"})).status).toBe(200);
+  const routes=await read(a);
+  expect(routes[1]).toMatchObject({provider:"openrouter",payer:"personal",credentialScope:"session",
+    routeId:"session-openrouter",selection:"reviewRequired",auth:"openRouterOAuth",state:"connected",action:"reviewConnection"});
+  expect(JSON.stringify(routes)).not.toContain(f.behavior.personalKey);
+  expect((await read(b))[1]).toMatchObject({state:"connectionRequired",action:"connect",selection:"unavailable"});
+  expect((await (await native(token,"/api/mobile-providers/v2")).json()).engines[0].routes).toHaveLength(1);
+});
+
+it("keeps models and payment choices local to each registered instance and excludes adapter internals",()=>{
+  const model={model:"same-name",maxOutput:32,maxPromptUsdPerMillion:1,maxOutputUsdPerMillion:2,privateNote:"internal"};
+  const route={...wallet,routeId:"wallet",provider:"fixture",auth:"accountSession",capabilities:["textChat"],
+    defaultModel:model.model,models:[model],privateNote:"internal"};
+  const second={...route,routeId:"personal",payer:"personal",credentialScope:"session",auth:"fixtureLogin",state:"connectionRequired",
+    defaultModel:"other",models:[{...model,model:"other"}]};
+  const engine={instanceId:"a",driverKind:"fixture-one",displayName:"One",execution:"gateway",routes:[route,second],privateNote:"internal"};
+  const another={...engine,instanceId:"b",driverKind:"fixture-two",routes:[{...route,models:[{...model,maxOutput:64}]}]};
+  const registry=providerRegistry("alice",[engine,another]);
+  expect(JSON.stringify(registry)).not.toContain("internal");
+  expect(registry.engines.map(e=>e.routes.map(r=>[r.action,r.models.map(m=>[m.model,m.maxOutput])]))).toEqual([
+    [["reviewWallet",[["same-name",32]]],["connect",[["other",32]]]],
+    [["reviewWallet",[["same-name",64]]]],
+  ]);
+  for (const entries of [[engine,engine],[{...engine,execution:"desktop"}],[{...engine,routes:[route,route]}],
+    [{...engine,routes:[{...route,defaultModel:"missing"}]}],[{...engine,routes:[{...route,capabilities:["tools"]}]}]])
+    expect(()=>providerRegistry("alice",entries)).toThrow("invalid_provider_registry");
 });

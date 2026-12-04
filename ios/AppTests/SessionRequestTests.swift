@@ -212,10 +212,7 @@ final class SessionRequestTests: XCTestCase {
                                      restartRuntime: false)
         XCTAssertNotEqual(session.clientRevision, previous)
         try DeferredResponseProtocol.finish(status: 200, body: """
-        {"version":1,"account":"alice","engines":[{"instanceId":"startupbot-text","driverKind":"openrouter",
-        "execution":"gateway","capabilities":["textChat"],"defaultModel":"test/model",
-        "models":[{"model":"test/model","maxOutput":20,"maxPromptUsdPerMillion":1,"maxOutputUsdPerMillion":2}],
-        "routes":[{"provider":"managed","payer":"accountWallet","credentialScope":"account","state":"configured"}]}]}
+        {"version":2,"account":"alice","engines":[]}
         """)
         do { _ = try await pending.value; XCTFail("Discard the previous client's catalog") }
         catch is CancellationError {}

@@ -645,9 +645,9 @@ final class Session: ObservableObject {
         return result
     }
 
-    func mobileProviderCatalog(connectionID: String, revision: UUID) async throws -> MobileProviderCatalog {
+    func mobileProviderCatalog(connectionID: String, revision: UUID) async throws -> MobileProviderDirectory {
         guard revision == clientRevision else { throw CancellationError() }
-        let result = try await mobileAccountRequest(connectionID: connectionID) { try await $0.mobileProviderCatalog() }
+        let result = try await mobileAccountRequest(connectionID: connectionID) { try await $0.mobileProviderDirectory() }
         guard revision == clientRevision else { throw CancellationError() }
         return result
     }

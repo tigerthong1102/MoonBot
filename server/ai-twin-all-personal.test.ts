@@ -144,3 +144,21 @@ it("keeps a failed grant inactive after restart and an old writer publishes iden
     expect(createAiTwinStore(directory, "fixture").get().controls?.allPersonal).toBeUndefined();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
+
+it("retires a legacy grant that cannot prove which profile bytes the owner approved", () => {
+  const directory = mkdtempSync(join(tmpdir(), "twin-personal-legacy-"));
+  try {
+    const store = createAiTwinStore(directory, "fixture");
+    const { view } = store.create({ name: "Original", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    const profilePath = join(directory, "ai-twin", "profile.json");
+    const scope = join(directory, "ai-twin", "personal-scope.json");
+    atomic.writeFileAtomic(scope, JSON.stringify({ twin: view.twin!.id, revision: view.twin!.revision, enabled: true }), { mode: 0o600 });
+    const profile = JSON.parse(readFileSync(profilePath, "utf8"));
+    profile.twin.name = "Edited by older client";
+    atomic.writeFileAtomic(profilePath, JSON.stringify(profile), { mode: 0o600 });
+    const restarted = createAiTwinStore(directory, "fixture").get();
+    expect(restarted.twin?.name).toBe("Edited by older client");
+    expect(restarted.controls?.allPersonal).toBeUndefined();
+    expect(JSON.parse(readFileSync(scope, "utf8"))).toEqual({});
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});

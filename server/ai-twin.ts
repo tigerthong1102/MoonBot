@@ -139,9 +139,13 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
           const scope = JSON.parse(readFileSync(scopeFd, "utf8")) as unknown;
           const parsed = z.strictObject({ twin: id, revision, enabled: z.literal(true) }).safeParse(scope);
           const receipts = z.strictObject({ profiles: z.array(z.string().regex(/^[0-9a-f]{64}$/u)).max(2) }).safeParse(scope);
+          if (parsed.success) {
+            closeSync(scopeFd);
+            scopeFd = undefined;
+            writeFileAtomic(scopeFile, "{}", { mode: 0o600 });
+          }
           const fingerprint = profileFingerprint(fstatSync(fd, { bigint: true }), content);
-          state.allPersonal = (parsed.success && parsed.data.twin === state.twin.id && parsed.data.revision === state.twin.revision)
-            || (receipts.success && receipts.data.profiles.includes(fingerprint));
+          state.allPersonal = receipts.success && receipts.data.profiles.includes(fingerprint);
           if (state.allPersonal) rememberGrant?.(fingerprint);
         } catch { state.allPersonal = false; }
         finally { if (scopeFd !== undefined) closeSync(scopeFd); }

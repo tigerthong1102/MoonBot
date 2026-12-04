@@ -68,6 +68,8 @@ Chuyển tiếp thêm `GET /api/mobile-providers` cho app native và `GET /mobil
 
 Mỗi engine có `instanceId`, `driverKind`, nơi chạy `execution`, danh sách `capabilities`, `defaultModel`, `models` và `routes`. Hiện chỉ có `startupbot-text` chạy chat văn bản tại gateway qua OpenRouter. Tên model như `openai/gpt-4.1-mini` không chứng minh có kết nối trực tiếp tới OpenAI. Mỗi model công bố số token đầu ra tối đa và trần giá đầu vào, đầu ra tính bằng USD trên một triệu token. Không suy ra hỗ trợ công cụ, tệp, lịch tự động hay engine trên máy tính từ quyền chat văn bản.
 
+Trên iOS, mở **Cài đặt → AI cho cuộc trò chuyện mới** trong phiên độc lập để xem cấu hình ví, cổng xử lý, nhà cung cấp và trần giá của từng model. Màn hình chỉ đọc này xác minh tài khoản theo mã kết nối của phiên đăng nhập. Khi gateway cũ hoặc danh mục không tương thích, ứng dụng báo không xem được cấu hình. Việc ghép máy tính và chọn model hiện có vẫn giữ nguyên. Danh mục chưa cho biết nguồn trả phí của từng hội thoại.
+
 Mỗi route giữ giá trị `provider` của giao thức gửi hiện tại. `payer` cho biết nguồn chi phí và `credentialScope` cho biết phạm vi kết nối.
 
 - `managed` dùng ví tài khoản. Trạng thái `paused` khi thiếu hoặc tắt ngân sách chung, `unconfigured` khi thiếu cấu hình khóa, `configured` khi có cấu hình cục bộ.

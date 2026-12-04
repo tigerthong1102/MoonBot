@@ -61,6 +61,9 @@ struct SettingsView: View {
                             Text("Balance and usage", tableName: "StartupBotMobile")
                         } icon: { Image(systemName: "chart.bar") }
                     }
+                    NavigationLink { MobileProvidersView(connectionID: id) } label: {
+                        Label("AI for new chats", systemImage: "text.bubble")
+                    }
                     NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
                         Label("Scheduled AI",systemImage:"clock")
                     }

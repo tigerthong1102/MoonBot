@@ -130,8 +130,8 @@ final class Session: ObservableObject {
         if let fleet { state.hydrate(fleet) }
     }
 
-    func replaceFixtureClient(_ replacement: CompanionClient) {
-        stopActiveRuntime()
+    func replaceFixtureClient(_ replacement: CompanionClient, restartRuntime: Bool = true) {
+        if restartRuntime { stopActiveRuntime() }
         client = replacement
         connection = replacement.connection
         status = .live
@@ -579,6 +579,13 @@ final class Session: ObservableObject {
         let result = try await operation(client)
         try requireCurrent(client, generation: generation)
         try Task.checkCancellation()
+        return result
+    }
+
+    func mobileProviderCatalog(connectionID: String, revision: UUID) async throws -> MobileProviderCatalog {
+        guard revision == clientRevision else { throw CancellationError() }
+        let result = try await mobileAccountRequest(connectionID: connectionID) { try await $0.mobileProviderCatalog() }
+        guard revision == clientRevision else { throw CancellationError() }
         return result
     }
 

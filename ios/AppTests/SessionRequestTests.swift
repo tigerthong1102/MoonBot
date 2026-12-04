@@ -77,6 +77,51 @@ final class SessionRequestTests: XCTestCase {
         } catch is CancellationError {}
     }
 
+    @MainActor
+    func testCatalogDiscardsResponseAfterSameIDClientRotation() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.id = "mobile-880ca4d3990056ebbd7ea0743222fff59447d195f918b2c2932c191c844aed6e"
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let session = Session(fixtureClient: CompanionClient(connection: connection, token: "sb_mobile_old", session: transport))
+        let identity = expectation(description: "Verify gateway")
+        DeferredResponseProtocol.started = { identity.fulfill() }
+        let id = connection.id
+        let previous = session.clientRevision
+        let pending = Task { try await session.mobileProviderCatalog(connectionID: id, revision: previous) }
+        await fulfillment(of: [identity], timeout: 5)
+        let catalog = expectation(description: "Load account catalog")
+        DeferredResponseProtocol.started = { catalog.fulfill() }
+        try DeferredResponseProtocol.finish(status: 200, body: """
+        {"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}
+        """)
+        await fulfillment(of: [catalog], timeout: 5)
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: "sb_mobile_new", session: transport),
+                                     restartRuntime: false)
+        XCTAssertNotEqual(session.clientRevision, previous)
+        try DeferredResponseProtocol.finish(status: 200, body: """
+        {"version":1,"account":"alice","engines":[{"instanceId":"startupbot-text","driverKind":"openrouter",
+        "execution":"gateway","capabilities":["textChat"],"defaultModel":"test/model",
+        "models":[{"model":"test/model","maxOutput":20,"maxPromptUsdPerMillion":1,"maxOutputUsdPerMillion":2}],
+        "routes":[{"provider":"managed","payer":"accountWallet","credentialScope":"account","state":"configured"}]}]}
+        """)
+        do { _ = try await pending.value; XCTFail("Discard the previous client's catalog") }
+        catch is CancellationError {}
+
+        DeferredResponseProtocol.started = {
+            XCTFail("A stale view requested the replacement client's catalog")
+            try? DeferredResponseProtocol.finish(status: 500, body: "{}")
+        }
+        do {
+            _ = try await session.mobileProviderCatalog(connectionID: id, revision: previous)
+            XCTFail("Reject a request from the previous view")
+        } catch is CancellationError {}
+    }
+
     private func bot() throws -> Bot {
         try JSONDecoder().decode(Bot.self, from: Data("""
         {"id":"bot","threadId":"thread","name":"Fixture","title":"","description":"",

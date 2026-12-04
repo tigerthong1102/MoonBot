@@ -72,6 +72,40 @@ final class ServerPairingTests: XCTestCase {
         session = URLSession(configuration: configuration)
     }
 
+    func testMobileSignInExplainsGatewayErrorsWithoutEchoingResponseBodies() async throws {
+        let connection = try XCTUnwrap(Connection.parse("https://mobile.example.invalid"))
+        let client = CompanionClient(connection: connection, token: nil, session: session)
+        let failures = [
+            (401, #"{"error":{"code":"signed_out","message":"private fixture detail"}}"#,
+             MobileAuthFailure.unverifiedCode),
+            (429, #"{"error":{"code":"account_rate_limit"}}"#, MobileAuthFailure.rateLimited),
+            (503, #"{"error":{"code":"account_unavailable"}}"#, MobileAuthFailure.unavailable),
+            (401, #"{"error":"Hãy đăng nhập để tiếp tục."}"#, MobileAuthFailure.unverifiedCode),
+            (401, "unparseable private fixture", MobileAuthFailure.unverifiedCode),
+            (403, "unparseable private fixture", MobileAuthFailure.signInFailed)
+        ]
+        for (status, body, expected) in failures {
+            ServerRequestStub.reset { _ in (status, Data(body.utf8)) }
+            do {
+                _ = try await client.mobileLogin(email: "user@example.invalid", code: "000000", allowDrafts: false)
+                XCTFail("Expected sign-in to fail")
+            } catch let error as MobileAuthError {
+                XCTAssertEqual(error.status, status)
+                XCTAssertEqual(error.reason, expected)
+            }
+        }
+        ServerRequestStub.reset { _ in (401, Data(#"{"error":"Hãy đăng nhập để tiếp tục."}"#.utf8)) }
+        do {
+            _ = try await client.requestMobileCode(email: "user@example.invalid")
+            XCTFail("Expected code request to fail")
+        } catch let error as MobileAuthError {
+            XCTAssertEqual(error.reason, .sendUnconfirmed)
+        }
+        ServerRequestStub.reset { _ in (200, Data(#"{"desktopHandoff":true}"#.utf8)) }
+        let success = try await client.requestMobileCode(email: "user@example.invalid")
+        XCTAssertTrue(success.desktopHandoff)
+    }
+
     private func fixture(_ name: String) throws -> Data {
         let url = try XCTUnwrap(
             Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")

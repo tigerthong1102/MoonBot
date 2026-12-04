@@ -177,6 +177,11 @@ Completions with store disabled. No tools, prior history or provider fallback.
 After explicit consent POST the same fields plus transient `key` and the returned `confirmation`
 to `/api/bots/{bot}/personal-messages`. Read the answer from thread history.
 Use a compatible client that understands the provider pin. Legacy send is refused.
+A pinned task reports its last admitted model, provider and personal payer.
+Its model selection is read-only. Each message reports the model of its turn.
+The bot default still applies to new ordinary tasks. UUID variants that differ
+only in case conflict within the same owner, including pre-upgrade mixed-case
+records. Preserve the original spelling for retries. Opaque IDs remain exact.
 After a lost response refresh history and check the original ID. A duplicate
 conflicts without dispatch. Never silently retry under a new ID.
 
@@ -184,7 +189,13 @@ The account/provider limit is ten admissions per minute and 250000 micro-USD
 exposure including unresolved prior UTC days. This internal limit cannot cap
 external project spending. Even completed streams leave cost unknown. Timeout,
 stop, logout, erasure and HTTP errors do not prove absence of charges. Usage
-counts are evidence only. The OpenRouter reconciler cannot settle these rows.
+counts are evidence only. A parsed usage frame is recorded before DONE. An
+interruption before receipt can still leave no counts. Contradictory or
+over-limit evidence blocks new direct admissions for that owner across restarts
+and UTC boundaries. The original reserve can then understate exposure. Treat
+the total as unknown, investigate the provider project and review all in-flight
+work before resuming. Older lost observations cannot be reconstructed locally.
+The OpenRouter reconciler cannot settle these rows.
 Without approved independent reconciliation, holds can block future sends
 indefinitely. Keep rollout blocked pending that process, retention review,
 verified terms and project, client consent UI and an authorized real smoke.

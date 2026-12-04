@@ -160,7 +160,10 @@ struct TemporaryChatText {
     }
 
     mutating func revalidate(_ key: Key, scope: CompanionClient.DraftScope) {
-        if let original = entries[key]?.original, original != scope { entries[key] = nil }
+        if let entry = entries[key], let original = entry.original, original != scope {
+            reject(key, text: entry.text)
+            entries[key] = nil
+        }
     }
 
     mutating func edit(_ text: String, key: Key, original: CompanionClient.DraftScope?) {

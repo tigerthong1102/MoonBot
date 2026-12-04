@@ -74,7 +74,7 @@ final class ApprovalClientTests: XCTestCase {
         connection.serverEnvironmentId = "startupbot-mobile:" + origin
         let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
         ApprovalRequestStub.responseBody = Data("""
-        {"environmentId":"startupbot-mobile:\(origin)","label":"Fixture"}
+        {"ok":true,"threadId":"thread","environmentId":"startupbot-mobile:\(origin)","label":"Fixture"}
         """.utf8)
         let scope = CompanionClient.DraftScope(account: "alice", historyGeneration: 1, threadInstance: UUID())
         _ = try await mobile.send(text: "sample", to: .bot(id: "bot", threadId: "thread"),
@@ -96,6 +96,21 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/threads/thread/messages")
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.query, "limit=1")
         let id = UUID().uuidString
+        let valid = #"{"ok":true,"threadId":"thread"}"#
+        for (status, body) in [(200, ""), (200, "<html>"), (204, valid),
+                               (200, #"{"ok":false,"threadId":"thread"}"#),
+                               (200, #"{"ok":true,"threadId":"other"}"#), (200, "{}")] {
+            ApprovalRequestStub.status = status
+            ApprovalRequestStub.responseBody = Data(body.utf8)
+            ApprovalRequestStub.paths = []
+            do {
+                _ = try await client.send(text: "sample", to: .bot(id: "bot", threadId: "thread"), sendId: id, draftScope: scope)
+                XCTFail("Invalid scoped acknowledgement")
+            } catch APIError.transport {}
+            XCTAssertEqual(ApprovalRequestStub.paths, ["/api/bots/bot/scoped-messages"])
+        }
+        ApprovalRequestStub.status = 200
+        ApprovalRequestStub.responseBody = Data(valid.utf8)
         _ = try await client.send(text: "sample", to: .bot(id: "bot", threadId: "thread"), sendId: id, draftScope: scope)
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/scoped-messages")
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String:Any])

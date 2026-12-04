@@ -68,7 +68,7 @@ final class LocalChatDraftTests: XCTestCase {
         temporary.retry(a)
         temporary.revalidate(a, scope: replaced)
         XCTAssertFalse(temporary.blocked.contains(a))
-        XCTAssertEqual(temporary.copies[a], ["edited during send"])
+        XCTAssertEqual(temporary.copies[a], ["old", "edited during send"])
         XCTAssertNil(temporary.take(key: a, verified: replaced, composer: ""))
         for next in [TemporaryChatText.Key(store: other, revision: revision, thread: "a"),
                      TemporaryChatText.Key(store: store, revision: UUID(), thread: "a")] {

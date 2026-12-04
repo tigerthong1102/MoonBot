@@ -46,6 +46,7 @@ struct ChatView: View {
                 refuseDraft(request, scope: previous)
                 return
             }
+            guard !temporaryText.blocked.contains(request.key) else { return }
             let saved = try store.restore(request.thread, scope: scope)
             draftScope = scope
             verifiedDraft = request

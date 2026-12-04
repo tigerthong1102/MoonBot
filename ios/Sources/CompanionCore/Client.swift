@@ -1557,7 +1557,20 @@ public struct CompanionClient: Sendable {
             body["historyGeneration"] = draftScope.historyGeneration
             body["threadInstance"] = draftScope.threadInstance.uuidString.lowercased()
         }
-        return try await sendForReceipt(try makeRequest("POST", route, body: body))
+        let request = try makeRequest("POST", route, body: body)
+        guard draftScope != nil else { return try await sendForReceipt(request) }
+        struct Acknowledgement: Decodable {
+            let ok: Bool
+            let threadId: String
+        }
+        let (data, response) = try await perform(request)
+        try Self.check(response, data)
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              let ack = try? JSONDecoder().decode(Acknowledgement.self, from: data),
+              ack.ok, ack.threadId == threadId else {
+            throw APIError.transport("The computer sent something this app couldn't read.")
+        }
+        return .sent(threadId: threadId, steered: false)
     }
 
     private static func validRouteID(_ value: String) -> Bool {

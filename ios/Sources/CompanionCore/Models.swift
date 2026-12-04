@@ -275,6 +275,13 @@ public struct BotProject: Codable, Hashable, Identifiable, Sendable {
 }
 
 public struct BotTask: Codable, Hashable, Sendable {
+    public var followsBotModel: Bool?
+    public var strictModelVariant: Bool?
+
+    public var hasIndependentVariant: Bool {
+        strictModelVariant == true && followsBotModel == false && modelSelection?.variant != nil
+    }
+
     public var threadId: String
     public var title: String
     public var createdAt: Double

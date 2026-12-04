@@ -94,6 +94,10 @@ struct AgentProfileView: View {
         session.isMobileAccount ? [] : selectedInstance?.offeredVariants(for: selectedModelID) ?? []
     }
 
+    private var needsIndependentSelection: Bool {
+        modelDraft.variant != nil && current.tasks?.first(where: { $0.threadId == bot.threadId })?.hasIndependentVariant != true
+    }
+
     private var canApplyModel: Bool {
         guard modelsLoaded, current.busy != true,
               let selectedInstance, selectedInstance.snapshot.isAvailable
@@ -105,7 +109,7 @@ struct AgentProfileView: View {
         if let variant = modelDraft.variant {
             guard modelDraft.effort == nil, variants.contains(where: { $0.id.utf8.elementsEqual(variant.utf8) }) else { return false }
         }
-        return modelIsOffered && effortIsOffered && !modelDraft.exactlyMatches(savedModel)
+        return modelIsOffered && effortIsOffered && (!modelDraft.exactlyMatches(savedModel) || needsIndependentSelection)
     }
     private var usesSystemVoices: Bool { config?.voiceProvider == .system }
 
@@ -200,6 +204,13 @@ struct AgentProfileView: View {
                             .disabled(busy || selectedInstance?.snapshot.isAvailable != true)
 
                             reasoningControls
+                            if modelDraft.variant != nil {
+                                if needsIndependentSelection && modelDraft.exactlyMatches(savedModel) {
+                                    Text("Apply again to confirm this variant for this thread.")
+                                }
+                                Text("Applying a variant gives this thread its own model. Later changes to the bot default will not update it.")
+                                    .font(.footnote)
+                            }
 
                             if current.busy == true {
                                 Label("Stop this bot before changing its model.", systemImage: "hourglass")

@@ -1310,8 +1310,9 @@ public struct CompanionClient: Sendable {
                 let matches = updated.tasks?.filter { $0.threadId == threadId } ?? []
                 guard updated.id.utf8.elementsEqual(botId.utf8), matches.count == 1,
                       let task = matches.first, task.threadId.utf8.elementsEqual(threadId.utf8),
+                      (selection.variant == nil ? task.strictModelVariant != true : task.hasIndependentVariant),
                       task.modelSelection?.exactlyMatches(selection) == true else {
-                    throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Unconfirmed thread variant"))
+                    throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Unconfirmed thread selection"))
                 }
             }
             return updated

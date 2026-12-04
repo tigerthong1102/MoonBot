@@ -129,7 +129,7 @@ final class BotModelClientTests: XCTestCase {
         {"bot":{"id":"bot-1","threadId":"other","name":"Scout","title":"Researcher",
         "description":"Fixture","notifications":true,"color":"blue","unread":false,"createdAt":1,
         "modelSelection":{"instanceId":"a","model":"m","variant":"max"},
-        "tasks":[{"threadId":"target","title":"A","createdAt":1,"modelSelection":{"instanceId":"a","model":"m","variant":"max"}}]}}
+        "tasks":[{"threadId":"other","title":"B","createdAt":1},{"threadId":"target","title":"A","createdAt":1,"followsBotModel":false,"strictModelVariant":true,"modelSelection":{"instanceId":"a","model":"m","variant":"max"}}]}}
         """#
         BotModelRequestStub.responseBody = Data(reply.utf8)
         let bot = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target")
@@ -137,6 +137,18 @@ final class BotModelClientTests: XCTestCase {
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(BotModelRequestStub.capturedBody)) as? [String: Any])
         XCTAssertEqual(body["requireAvailableModel"] as? String, "variant")
         XCTAssertEqual(body["modelSelection"] as? [String: String], ["instanceId":"a","model":"m","variant":"max"])
+        XCTAssertTrue(try XCTUnwrap(bot.tasks?.last).hasIndependentVariant)
+        for invalid in [reply.replacingOccurrences(of: #""strictModelVariant":true"#, with: #""strictModelVariant":false"#),
+                        reply.replacingOccurrences(of: #""strictModelVariant":true,"#, with: ""),
+                        reply.replacingOccurrences(of: #""followsBotModel":false"#, with: #""followsBotModel":true"#),
+                        reply.replacingOccurrences(of: #""followsBotModel":false,"#, with: ""),
+                        reply.replacingOccurrences(of: #""threadId":"other","title":"B""#, with: #""threadId":"target","title":"B""#)] {
+            BotModelRequestStub.responseBody = Data(invalid.utf8)
+            do {
+                _ = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "target")
+                XCTFail("Only one independent thread can confirm an explicit variant")
+            } catch is DecodingError {}
+        }
         var accented = selection
         accented.variant = "é"
         BotModelRequestStub.responseBody = Data(reply.replacingOccurrences(of: "max", with: "e\u{301}").utf8)

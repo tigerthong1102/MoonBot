@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Apply again to confirm this variant for this thread." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hãy áp dụng lại để xác nhận biến thể cho cuộc trò chuyện này."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Aplique novamente para confirmar esta variante para a conversa."}}}},
+    "Applying a variant gives this thread its own model. Later changes to the bot default will not update it." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Khi áp dụng biến thể, cuộc trò chuyện này sẽ dùng mô hình riêng. Những thay đổi sau đó đối với mô hình mặc định của bot sẽ không áp dụng ở đây."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Ao aplicar uma variante, esta conversa passa a usar um modelo próprio. Alterações posteriores no modelo padrão do bot não afetam esta conversa."}}}},
     "Connection changed. Reopen the profile." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kết nối đã thay đổi. Hãy mở lại hồ sơ."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A conexão mudou. Reabra o perfil."}}}},
     "Model change not confirmed. Reopen the profile to check the current selection." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được thay đổi mô hình. Hãy mở lại hồ sơ để kiểm tra lựa chọn hiện tại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A alteração do modelo não foi confirmada. Reabra o perfil para conferir a seleção atual."}}}},
     "Saved variant" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Biến thể đã lưu"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Variante salva"}}}},

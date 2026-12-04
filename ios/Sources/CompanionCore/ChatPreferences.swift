@@ -63,9 +63,7 @@ public struct QuickReply: Codable, Hashable, Identifiable, Sendable {
     public static func composerReplies(_ json: String, standalone: Bool) -> [QuickReply] {
         let replies = decode(json)
         guard standalone else { return replies }
-        return replies.filter { reply in
-            !desktopDefaults.contains { $0.id == reply.id && $0.prompt == reply.prompt }
-        }
+        return replies.filter { !desktopDefaults.contains($0) }
     }
 
     public static let iconChoices = [

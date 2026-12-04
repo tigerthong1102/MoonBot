@@ -116,6 +116,17 @@ final class ChatPreferencesTests: XCTestCase {
         XCTAssertTrue(QuickReply.composerReplies("[]", standalone: true).isEmpty)
     }
 
+    func testComposerPreservesTitleOnlyAndIconOnlyEditsToDesktopDefaults() {
+        var renamed = QuickReply.defaults[0]
+        renamed.title = "Review my changes"
+        var restyled = QuickReply.defaults[1]
+        restyled.icon = "ladybug"
+        let edited = [restyled, renamed]
+        let stored = QuickReply.encode(edited)
+        XCTAssertEqual(QuickReply.composerReplies(stored, standalone: true), edited)
+        XCTAssertEqual(QuickReply.composerReplies(stored, standalone: false), edited)
+    }
+
     func testQuickRepliesSurviveARoundTrip() {
         let mine = [
             QuickReply(title: "Deploy", prompt: "Deploy to staging", icon: "paperplane"),

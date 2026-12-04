@@ -91,6 +91,7 @@ it("rehearses scoped draft invalidation on disposable SQLite backups and exposes
     await backup(f.ledger.db,raw);
     await backup(f.ledger.db,rotated);
     expect((await erase(f.url,alice)).status).toBe(200);
+    expect(f.ledger.db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner='alice'").get().n).toBe(0);
     expect((await send(f.url,alice,alice.scope,"stale")).status).toBe(409);
     f.ledger.db.exec("DELETE FROM mobile_sessions");
     expect((await request(f.url,bob.token,"/api/bots")).status).toBe(401);
@@ -145,7 +146,13 @@ it("rehearses scoped draft invalidation on disposable SQLite backups and exposes
         expect(await readScope(url,owner)).toEqual(fresh[i]);
         expect((await send(url,owner,fresh[i],"newly authored")).status).toBe(200);
       }
-      expect(db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner='alice'").get().n).toBeGreaterThan(0);
+      const calls=f.generations.length;
+      const legacy=await request(url,alice.token,"/api/bots/"+alice.bot+"/messages",{
+        threadId:alice.scope.threadId,sendId:randomUUID(),text:"stale",
+      });
+      expect(legacy.status).toBe(200);
+      expect(f.generations).toHaveLength(calls+1);
+      expect(db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner='alice' AND prompt='newly authored'").get().n).toBe(1);
       expect((await erase(url,alice)).status).toBe(200);
       expect(db.prepare("SELECT count(*) n FROM mobile_threads WHERE owner='alice'").get().n).toBe(0);
       expect(await readScope(url,bob)).toEqual(fresh[1]);

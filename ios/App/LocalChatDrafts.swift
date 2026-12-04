@@ -32,10 +32,34 @@ struct LocalChatDrafts: Hashable {
         try? FileManager.default.removeItem(at: root.appending(path: "LocalChatDrafts/" + owner))
     }
 
+    static func sweep(root: URL = URL.applicationSupportDirectory, now: Date = Date()) {
+        let fm = FileManager.default
+        let base = root.appending(path: "LocalChatDrafts")
+        guard let owners = try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil) else { return }
+        for owner in owners {
+            let selected = UserDefaults.standard.string(forKey: "localChatDrafts." + owner.lastPathComponent)
+            guard let sessions = try? fm.contentsOfDirectory(at: owner, includingPropertiesForKeys: nil) else { continue }
+            for folder in sessions {
+                guard folder.lastPathComponent == selected else {
+                    try? fm.removeItem(at: folder)
+                    continue
+                }
+                guard let files = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else { continue }
+                for file in files {
+                    if let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                       now.timeIntervalSince(date) >= 86400 {
+                        try? fm.removeItem(at: file)
+                    }
+                }
+            }
+        }
+    }
+
     func setEnabled(_ value: Bool) throws {
         UserDefaults.standard.removeObject(forKey: preference)
         let fm = FileManager.default
-        if fm.fileExists(atPath: directory.path) { try fm.removeItem(at: directory) }
+        let owner = directory.deletingLastPathComponent()
+        if fm.fileExists(atPath: owner.path) { try fm.removeItem(at: owner) }
         guard value else { return }
         var folder = directory
         try fm.createDirectory(at: folder, withIntermediateDirectories: true,
@@ -70,13 +94,6 @@ struct LocalChatDrafts: Hashable {
 
     func restore(_ thread: String, scope: CompanionClient.DraftScope, now: Date = Date()) throws -> String? {
         guard enabled else { return nil }
-        let fm = FileManager.default
-        for url in try fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey]) {
-            if let date = try url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
-               now.timeIntervalSince(date) >= 86400 {
-                try fm.removeItem(at: url)
-            }
-        }
         let data: Data
         do { data = try Data(contentsOf: file(thread)) }
         catch CocoaError.fileReadNoSuchFile { return nil }

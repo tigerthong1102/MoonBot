@@ -68,6 +68,24 @@ final class Session: ObservableObject {
     private var client: CompanionClient? {
         didSet { clientRevision = UUID() }
     }
+    private func rejectCurrentSession(_ revision: UUID) {
+        guard revision == clientRevision else { return }
+        if isMobileAccount, let id = connection?.id { LocalChatDrafts.forget(id) }
+        status = .unauthorized
+    }
+
+    func verifiedDraftScope(thread: String, revision: UUID) async throws -> CompanionClient.DraftScope {
+        let client = try reviewClient(revision)
+        do {
+            let scope = try await client.draftScope(threadId: thread)
+            guard revision == clientRevision else { throw CancellationError() }
+            return scope
+        } catch let error as APIError where error.isUnauthorized {
+            rejectCurrentSession(revision)
+            throw error
+        }
+    }
+
     func reviewClient(_ revision: UUID) throws -> CompanionClient {
         guard !Task.isCancelled, clientRevision == revision, isMobileAccount, let client,
               client.connection.id == connection?.id else { throw CancellationError() }
@@ -253,6 +271,7 @@ final class Session: ObservableObject {
             return
         }
         guard let stored else {
+            LocalChatDrafts.forget(saved.id)
             registry.remove(id: saved.id)
             persistRegistry()
             connections = registry.connections
@@ -648,14 +667,17 @@ final class Session: ObservableObject {
     func prepareMobileHistoryErasure(language: String) async -> (() async -> Void)? {
         guard isMobileAccount, let client else { return nil }
         let generation = runtimeGeneration
+        let revision = clientRevision
         do {
             let scope = try await client.mobileHistoryScope()
             try requireCurrent(client, generation: generation)
+            guard revision == clientRevision else { return nil }
             return { [weak self] in
-                guard let self, self.isCurrent(client, generation: generation) else { return }
+                guard let self, revision == self.clientRevision, self.isCurrent(client, generation: generation) else { return }
                 await self.perform { active in
                     try await active.eraseMobileHistory(scope, language: language)
                     try self.requireCurrent(client, generation: generation)
+                    guard revision == self.clientRevision else { return }
                     if let id = self.connection?.id { LocalChatDrafts.forget(id) }
                     await self.refresh()
                 }
@@ -738,6 +760,7 @@ final class Session: ObservableObject {
     private func run() async {
         while !Task.isCancelled {
             guard let client else { return }
+            let revision = clientRevision
             status = .connecting
             // A replacement server must not receive a saved bearer credential.
             if let expected = client.connection.serverEnvironmentId {
@@ -780,7 +803,7 @@ final class Session: ObservableObject {
                 status = .offline(AppLanguage.message("Lost the connection."))
             } catch let error as APIError where error.isUnauthorized {
                 log.error("stream refused: unauthorized")
-                status = .unauthorized
+                rejectCurrentSession(revision)
                 return
             } catch {
                 if Task.isCancelled || error is CancellationError {
@@ -949,6 +972,7 @@ final class Session: ObservableObject {
         draftScope: CompanionClient.DraftScope? = nil,
         expectedRevision: UUID? = nil
     ) async -> Bool {
+        let revision = clientRevision
         guard expectedRevision == nil || expectedRevision == clientRevision else { return false }
         guard let client else {
             actionError = AppLanguage.message("This computer is offline.")
@@ -1054,7 +1078,7 @@ final class Session: ObservableObject {
             return false
         } catch let error as APIError where error.isUnauthorized {
             guard isCurrent(client, generation: generation) else { return false }
-            status = .unauthorized
+            rejectCurrentSession(revision)
             actionError = error.localizedDescription
             return false
         } catch {
@@ -1679,9 +1703,11 @@ final class Session: ObservableObject {
     @discardableResult
     func deleteTask(_ task: BotTask, for bot: Bot) async -> Bot? {
         let requestGeneration = runtimeGeneration
+        let revision = clientRevision
         guard let client else { return nil }
         do {
             let updated = try currentResult(try await client.deleteTask(botId: bot.id, threadId: task.threadId), using: client, generation: requestGeneration)
+            guard revision == clientRevision else { return nil }
             try? localDrafts?.clear(task.threadId)
             state.apply(.bot(updated))
             return updated

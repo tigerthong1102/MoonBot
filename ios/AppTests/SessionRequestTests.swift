@@ -78,6 +78,41 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    func testDraftRefusalPurgesOnlyForCurrentUnauthorizedClient() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.id = UUID().uuidString
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        defer { LocalChatDrafts.forget(connection.id) }
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture")
+        let store = try XCTUnwrap(session.localDrafts)
+        try store.setEnabled(true)
+        for (status, replace) in [(503, false), (401, true), (401, false)] {
+            let identity = expectation(description: "Verify gateway")
+            DeferredResponseProtocol.started = { identity.fulfill() }
+            let revision = session.clientRevision
+            let pending = Task { try await session.verifiedDraftScope(thread: "same", revision: revision) }
+            await fulfillment(of: [identity], timeout: 5)
+            let page = expectation(description: "Read scope")
+            DeferredResponseProtocol.started = { page.fulfill() }
+            try DeferredResponseProtocol.finish(status: 200, body: """
+            {"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}
+            """)
+            await fulfillment(of: [page], timeout: 5)
+            if replace { session.replaceFixtureClient(client, restartRuntime: false) }
+            try DeferredResponseProtocol.finish(status: status, body: "{}")
+            do { _ = try await pending.value; XCTFail("Expected refusal") }
+            catch APIError.status(let code, _) { XCTAssertEqual(code, status) }
+            XCTAssertEqual(store.enabled, replace || status != 401)
+        }
+    }
+
+    @MainActor
     func testTemporaryDraftDisappearsOnSameIDClientReplacementBeforeScopeLoads() throws {
         let origin = "https://mobile.example.invalid"
         var connection = try XCTUnwrap(Connection.parse(origin))

@@ -39,8 +39,7 @@ struct ChatView: View {
         verifiedDraft = nil
         guard let store = request.store, request.active else { return }
         do {
-            let client = try session.reviewClient(request.revision)
-            let scope = try await client.draftScope(threadId: request.thread)
+            let scope = try await session.verifiedDraftScope(thread: request.thread, revision: request.revision)
             guard !Task.isCancelled, draftRequest == request else { return }
             temporaryText.revalidate(request.key, scope: scope)
             if let previous = draftScope, previous != scope {

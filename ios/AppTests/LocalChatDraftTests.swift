@@ -3,6 +3,37 @@ import CompanionCore
 @testable import StartupBot
 
 final class LocalChatDraftTests: XCTestCase {
+    func testForegroundSweepRemovesExpiredAndOrphanFilesWithoutOpeningThreads() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let id = UUID().uuidString
+        defer {
+            LocalChatDrafts.forget(id, root: root)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let fm = FileManager.default
+        let store = LocalChatDrafts(connection: id, origin: "https://qa.invalid", session: "one", root: root)
+        let data = try JSONSerialization.data(withJSONObject: [
+            "account": "alice", "historyGeneration": 1, "threadInstance": UUID().uuidString
+        ])
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: data)
+        try store.setEnabled(true)
+        try store.save("expired", thread: "old", scope: scope)
+        let base = root.appending(path: "LocalChatDrafts")
+        let owner = try XCTUnwrap(fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil).first)
+        let active = try XCTUnwrap(fm.contentsOfDirectory(at: owner, includingPropertiesForKeys: nil).first)
+        let old = try XCTUnwrap(fm.contentsOfDirectory(at: active, includingPropertiesForKeys: nil).first)
+        try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-86401)], ofItemAtPath: old.path)
+        let orphan = owner.appending(path: "previous")
+        try fm.copyItem(at: active, to: orphan)
+        try store.save("fresh", thread: "new", scope: scope)
+        LocalChatDrafts.sweep(root: root)
+        XCTAssertFalse(fm.fileExists(atPath: old.path))
+        XCTAssertFalse(fm.fileExists(atPath: orphan.path))
+        XCTAssertEqual(try store.restore("new", scope: scope), "fresh")
+        LocalChatDrafts.forget(id, root: root)
+        XCTAssertFalse(fm.fileExists(atPath: owner.path))
+    }
+
     func testTemporaryTextNeverOverwritesRecoveryOrMovesAcrossThreadsOrInstances() throws {
         func scope() throws -> CompanionClient.DraftScope {
             let data = try JSONSerialization.data(withJSONObject: [

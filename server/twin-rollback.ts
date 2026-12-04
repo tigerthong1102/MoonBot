@@ -1,9 +1,9 @@
-import { closeSync, constants, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { closeSync, constants, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, realpathSync, rmSync } from "node:fs";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { AI_TWIN_PRIVATE_DIR, TWIN_MAX_FILE_BYTES, aliasFingerprint, readOwnedTwinFile, twinDiskState } from "../server/ai-twin.ts";
-import { writeFileAtomic } from "../server/atomic.ts";
-import { twinLessonKey } from "../server/ai-twin-lessons.ts";
+import { AI_TWIN_PRIVATE_DIR, TWIN_MAX_FILE_BYTES, aliasFingerprint, readOwnedTwinFile, twinDiskState } from "./ai-twin.ts";
+import { writeFileAtomic } from "./atomic.ts";
+import { twinLessonKey } from "./ai-twin-lessons.ts";
 
 function readProfile(dataDirectory: string) {
   const dir = join(dataDirectory, AI_TWIN_PRIVATE_DIR);
@@ -23,6 +23,15 @@ function syncDirectory(dir: string) {
 }
 
 export function exportTwinRollback(dataDirectory: string, parent: string, archiveDirectory?: string) {
+  const outputParent = realpathSync(parent);
+  const parentStat = lstatSync(parent);
+  if (!parentStat.isDirectory() || (process.getuid && (parentStat.uid !== process.getuid() || (parentStat.mode & 0o077) !== 0))) {
+    throw new Error("Choose a private output directory owned by the current user");
+  }
+  for (const input of archiveDirectory ? [dataDirectory, archiveDirectory] : [dataDirectory]) {
+    const distance = relative(realpathSync(input), outputParent);
+    if (distance === "" || (!isAbsolute(distance) && distance.split(/[\\/]/u)[0] !== "..")) throw new Error("Choose an output directory outside the source workspaces");
+  }
   const state = readProfile(dataDirectory);
   const lessons = state.twin?.lessons ?? [];
   if (state.schemaVersion === 1) for (const lesson of lessons) delete lesson.origin;
@@ -58,7 +67,7 @@ export function exportTwinRollback(dataDirectory: string, parent: string, archiv
   delete state.migratedAliasDigest;
   const output = JSON.stringify(state);
   if (Buffer.byteLength(output) > TWIN_MAX_FILE_BYTES) throw new Error("Twin profile exceeds the supported size");
-  const root = mkdtempSync(join(resolve(parent), "twin-export-"));
+  const root = mkdtempSync(join(outputParent, "twin-export-"));
   try {
     const dir = join(root, AI_TWIN_PRIVATE_DIR);
     mkdirSync(dir, { mode: 0o700 });
@@ -66,7 +75,7 @@ export function exportTwinRollback(dataDirectory: string, parent: string, archiv
     if (readOwnedTwinFile(join(dir, "profile.json")) !== output) throw new Error("Twin export verification failed");
     syncDirectory(dir);
     syncDirectory(root);
-    syncDirectory(resolve(parent));
+    syncDirectory(outputParent);
     return { root, restored, withheld: preserved - restored };
   } catch (error) {
     rmSync(root, { recursive: true, force: true });

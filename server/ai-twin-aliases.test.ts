@@ -8,8 +8,15 @@ import { persistedTwinLesson } from "./ai-twin-lessons.ts";
 import { twinQuestionsCompatible, twinRecallCandidateCompatible } from "./ai-twin-recall-guards.ts";
 
 it("recognizes reordered independent measures while retaining localized durations and arithmetic operators", () => {
+  expect(twinRecallCandidateCompatible("Is delivery within 10 days?", "Shop giao hàng trong 10 ngày?")).toBe(true);
+  expect(twinRecallCandidateCompatible("Is delivery within 10 days?", "Shop giao hàng trong 10 tháng?")).toBe(false);
+  expect(twinRecallCandidateCompatible("Is delivery within 10 days?", "Entrega em 10 dias?")).toBe(true);
+  expect(twinRecallCandidateCompatible("Is delivery within 10 business days?", "Shop giao hàng trong 10 ngày lịch?")).toBe(false);
   expect(twinRecallCandidateCompatible("Is the parcel limit 10 kg and 20 cm?", "Is the parcel limit 20 cm and 10 kg?")).toBe(true);
   expect(twinRecallCandidateCompatible("Is the parcel limit 10 kg and 20 cm?", "Is the parcel limit 20 kg and 10 cm?")).toBe(false);
+  expect(twinQuestionsCompatible("No cancellations on Sundays?", "Are cancellations permitted on Sundays?")).toBe(false);
+  expect(twinQuestionsCompatible("Chi phí 10 nghìn đồng?", "Chi phí 10 triệu đồng?")).toBe(false);
+  expect(twinQuestionsCompatible("Bảo hành 10 ngày làm việc?", "Bảo hành 10 ngày lịch?")).toBe(false);
   expect(twinQuestionsCompatible("Shop bảo hành 10 ngày?", "Shop bảo hành 10 tháng?")).toBe(false);
   expect(twinQuestionsCompatible("Is the total 10 + 5?", "Is the total 10 - 5?")).toBe(false);
   expect(twinQuestionsCompatible("Is the total 10 × 5?", "Is the total 10 ÷ 5?")).toBe(false);

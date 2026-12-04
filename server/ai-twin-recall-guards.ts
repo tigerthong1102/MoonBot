@@ -47,7 +47,7 @@ function asksForReason(text: string): boolean {
 
 function quantityContext(text: string): string {
   const normalized = text.normalize("NFKC").toLowerCase().replaceAll("−", "-");
-  const durations = [...normalized.matchAll(/(\d+(?:[.,]\d+)*)\s*(ngày|tuần|tháng|năm|giờ|phút|giây)(?![\p{L}\p{N}])/gu)]
+  const durations = [...normalized.matchAll(/(\d+(?:[.,]\d+)*)\s*((?:business|calendar)\s+days?|ngày(?:\s+(?:làm việc|lịch))?|tuần|tháng|năm|giờ|phút|giây|nghìn|ngàn|triệu|tỷ|tỉ)(?![\p{L}\p{N}])/gu)]
     .map(match => [match[1], match[2]]);
   const operators = [...normalized.matchAll(/(?<=\d)\s*([+*/×÷^])\s*(?=[(+-]?\s*\d)/gu)]
     .map(match => match[1]!.replace("×", "*").replace("÷", "/"));
@@ -67,8 +67,22 @@ function normalizeIndependentMeasures(text: string): string {
     });
 }
 
+const translatedDurations: Record<string, string> = {
+  "ngày làm việc": "business days", "ngày lịch": "calendar days", ngày: "days", tuần: "weeks", tháng: "months",
+  năm: "years", giờ: "hours", phút: "minutes", giây: "seconds", dia: "days", dias: "days", semana: "weeks",
+  semanas: "weeks", mês: "months", meses: "months", ano: "years", anos: "years", hora: "hours", horas: "hours",
+  minuto: "minutes", minutos: "minutes", segundo: "seconds", segundos: "seconds",
+};
+function normalizeRecallMeasures(text: string): string {
+  return normalizeIndependentMeasures(text.normalize("NFC").replace(/(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)\s+([\p{L}]+(?:\s+làm\s+việc|\s+lịch)?)(?![\p{L}\p{N}])/giu,
+    (original, amount: string, unit: string) => {
+      const translated = Object.hasOwn(translatedDurations, unit.toLowerCase()) && translatedDurations[unit.toLowerCase()];
+      return translated ? amount + " " + translated : original;
+    }));
+}
+
 export function twinRecallCandidateCompatible(a: string, b: string): boolean {
-  return twinQuestionsCompatible(normalizeIndependentMeasures(a), normalizeIndependentMeasures(b));
+  return twinQuestionsCompatible(normalizeRecallMeasures(a), normalizeRecallMeasures(b));
 }
 
 export function twinQuestionsCompatible(a: string, b: string): boolean {
@@ -91,6 +105,7 @@ export function twinQuestionsCompatible(a: string, b: string): boolean {
   const firstCancellation = simpleCancellationPolicy(a);
   const secondCancellation = simpleCancellationPolicy(b);
   if (firstCancellation && secondCancellation && firstCancellation !== secondCancellation) return false;
+  if (firstCancellationPolarity.negative !== secondCancellationPolarity.negative && !(firstCancellation && firstCancellation === secondCancellation)) return false;
   const simpleCurrencyQuestion = (text: string) => {
     const question = text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
     const match = /^(is the (?:price|amount)|giá là|số tiền là)\s+(?:(usd|eur|vnd|[$€£₫])\s*(\d+(?:[.,]\d+)*)|(\d+(?:[.,]\d+)*)\s*(usd|eur|vnd|[$€£₫]))$/u.exec(question);

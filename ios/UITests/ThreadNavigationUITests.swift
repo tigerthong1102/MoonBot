@@ -3,6 +3,23 @@ import XCTest
 
 final class ThreadNavigationUITests: XCTestCase {
     @MainActor
+    func testBackCenterReturnsToRosterWithFocusedComposer() throws {
+        let app = launchPreview()
+        openGmail(in: app)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("Unsent navigation test")
+        XCTAssertEqual(input.value as? String, "Unsent navigation test")
+        try XCTSkipUnless(app.keyboards.firstMatch.waitForExistence(timeout: 2),
+                          "Disconnect the hardware keyboard to exercise the software keyboard.")
+        let back = app.buttons["Back"]
+        XCTAssertTrue(back.isHittable)
+        back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testRosterShowsFolderThreadsAndSwitchesLocally() {
         let app = launchPreview()
         openGmail(in: app)

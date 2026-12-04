@@ -48,7 +48,7 @@ export function mobileModels(db, readCatalog) {
   function policies(config) {
     return [config,...(config.mobileModels ?? [])];
   }
-  function providerCatalog(account,config,managedConfigured,personal) {
+  function openRouterEngine(config,managedConfigured,personal) {
     const routes = [{
       provider:"managed", payer:"accountWallet", credentialScope:"account",
       state:!config.managedLimits?.enabled ? "paused" : managedConfigured ? "configured" : "unconfigured",
@@ -59,10 +59,10 @@ export function mobileModels(db, readCatalog) {
     });
     const models = policies(config).map(({model,maxOutput,maxPromptUsdPerMillion,maxOutputUsdPerMillion}) =>
       ({model,maxOutput,maxPromptUsdPerMillion,maxOutputUsdPerMillion}));
-    return {version:1,account,engines:[{
+    return {
       instanceId,driverKind,execution:"gateway",capabilities:["textChat"],
       defaultModel:config.model,models,routes,
-    }]};
+    };
   }
   function instances(config) {
     const options = policies(config).map(({model}) => ({id:model,label:model}));
@@ -70,5 +70,5 @@ export function mobileModels(db, readCatalog) {
   }
   const turn = db.prepare("SELECT model,policy FROM mobile_turn_models WHERE owner=? AND id=?");
   const record = db.prepare("INSERT INTO mobile_turn_models VALUES (?,?,?,?)");
-  return {readCatalog,providerCatalog,instanceId,validate,selected,selection,resolve,change,instances,turn,record,save,signature:mobileModelPolicy};
+  return {readCatalog,openRouterEngine,instanceId,validate,selected,selection,resolve,change,instances,turn,record,save,signature:mobileModelPolicy};
 }

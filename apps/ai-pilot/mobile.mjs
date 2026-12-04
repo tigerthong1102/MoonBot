@@ -11,6 +11,7 @@ import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
 import { personalReconciliation } from "./mobile-byok-reconcile.mjs";
 import { personalUsage } from "./mobile-byok-ledger.mjs";
+import { providerRegistry } from "./mobile-provider-registry.mjs";
 import { mobileOpenRouter } from "./mobile-openrouter.mjs";
 import { mobileTextSkills } from "./mobile-text-skills.mjs";
 import { mobileCatalog, preferredMobileLanguage, renderMobilePage } from "./mobile-catalog.mjs";
@@ -326,9 +327,15 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (error.status >= 500 || ["network_unavailable", "control_plane_unavailable", "invalid_response"].includes(error.code)) throw new Fault(503, "account_unavailable");
       throw new Fault(401, "signed_out");
     }
-    if (method === "GET" && (path === "/api/mobile-providers" || path === "/mobile/providers")) {
-      return json(200,withSession(() => models.providerCatalog(owner,models.readCatalog(),gateway.configured(),
-        companion ? null : personalAI.info(session))));
+    const providers = companion ? "/api/mobile-providers" : "/mobile/providers";
+    if (method === "GET" && (path === providers || path === providers + "/v2")) {
+      return json(200,withSession(() => {
+        const config = models.readCatalog();
+        const engine = models.openRouterEngine(config,gateway.configured(),companion ? null : personalAI.info(session));
+        if (path === providers) return {version:1,account:owner,engines:[engine]};
+        const chatPaused = config.disabledMobileSkills?.includes("chat");
+        return providerRegistry(owner,engine,chatPaused);
+      }));
     }
     if (method === "GET" && path === "/api/mobile-history") return json(200,{account:owner,historyGeneration:historyGeneration(owner)});
     if (method === "POST" && (path === "/mobile/history/erase" || path === "/api/mobile-history/erase")) {

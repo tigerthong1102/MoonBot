@@ -61,6 +61,25 @@ describe("Zalo ClawBot qualification session", () => {
     expect(await client.check("fake-session", 2000, new AbortController().signal)).toEqual({ state: "expired" });
   });
 
+  it("starts the session lifetime before requesting the QR", async () => {
+    let time = 1000;
+    const request = vi.fn<typeof fetch>().mockImplementation(async () => {
+      time += 9000;
+      return Response.json({ loginUrl: "https://zalo.me/s/fixture", zbsk: "fake-session" });
+    });
+    const session = await clawbotQualification(request, () => time).begin(new AbortController().signal);
+    expect(session.expires).toBe(301000);
+  });
+
+  it("fails closed if the clock moves backwards while checking a session", async () => {
+    let time = 1000;
+    const request = vi.fn<typeof fetch>().mockImplementation(async () => {
+      time = 999;
+      return Response.json({ result: { isLogin: true, botToken: "123:fake-token" } });
+    });
+    expect(await clawbotQualification(request, () => time).check("fake-session", 2000, new AbortController().signal)).toEqual({ state: "expired" });
+  });
+
   it("rejects malformed envelopes and cancellation during login", async () => {
     const controller = new AbortController();
     const request = vi.fn<typeof fetch>()

@@ -47,8 +47,13 @@ export function clawbotQualification(request: typeof fetch, now = Date.now) {
   return {
     async begin(signal: AbortSignal) {
       if (signal.aborted) throw new Error("cancelled");
+      const started = now();
+      if (!Number.isSafeInteger(started) || started < 0 || started > Number.MAX_SAFE_INTEGER - 300_000) throw new Error("protocol");
       const reply = await call(`${service}/agent/request-login`, signal);
       if (signal.aborted) throw new Error("cancelled");
+      const received = now();
+      if (!Number.isSafeInteger(received) || received < started) throw new Error("protocol");
+      if (received >= started + 300_000) throw new Error("expired");
       if (reply.ok === false || (reply.error_code && reply.error_code !== 0)) throw new Error("unavailable");
       const result = z.object({ loginUrl: z.string().max(4096), zbsk: secret }).safeParse(reply.result);
       if (!result.success) throw new Error("protocol");
@@ -56,16 +61,18 @@ export function clawbotQualification(request: typeof fetch, now = Date.now) {
       try { url = new URL(result.data.loginUrl); } catch { throw new Error("protocol"); }
       if (url.protocol !== "https:" || url.username || url.password || url.port ||
           !["zalo.me", "zaloapp.com", "zaloplatforms.com"].some(host => url.hostname === host || url.hostname.endsWith(`.${host}`))) throw new Error("protocol");
-      return { loginUrl: url.href, session: result.data.zbsk, expires: now() + 300_000 };
+      return { loginUrl: url.href, session: result.data.zbsk, expires: started + 300_000 };
     },
     async check(session: string, expires: number, signal: AbortSignal) {
       if (signal.aborted) throw new Error("cancelled");
-      if (!secret.safeParse(session).success || !Number.isSafeInteger(expires) || now() >= expires) return { state: "expired" } as const;
+      const started = now();
+      if (!secret.safeParse(session).success || !Number.isSafeInteger(expires) || !Number.isSafeInteger(started) || started < 0 || started >= expires) return { state: "expired" } as const;
       const url = new URL("/agent/get-login-status", service);
       url.searchParams.set("zbsk", session);
       const reply = await call(url.href, signal);
       if (signal.aborted) throw new Error("cancelled");
-      if (now() >= expires) return { state: "expired" } as const;
+      const received = now();
+      if (!Number.isSafeInteger(received) || received < started || received >= expires) return { state: "expired" } as const;
       if (reply.error_code === 498) return { state: "expired" } as const;
       if (reply.error_code === 202 || reply.httpStatus === 202) return { state: "pending" } as const;
       if (reply.ok === false || (reply.error_code && reply.error_code !== 0 && reply.error_code !== 202)) throw new Error("unavailable");

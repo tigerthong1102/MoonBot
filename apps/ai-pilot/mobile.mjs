@@ -1,3 +1,5 @@
+import { boundedRequest } from "./router.mjs";
+import { mobileModels } from "./mobile-models.mjs";
 import { nativeChat, nativePath } from "./native-chat.mjs";
 import { needsDesktop } from "./mobile-desktop-task.mjs";
 import { sealDraft } from "../../electron/mobile-desktop-envelope.mjs";
@@ -7,6 +9,8 @@ import { stripTypeScriptTypes } from "node:module";
 import { createControlPlaneClient, ControlPlaneError } from "../../electron/control-plane-client.mjs";
 import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
+import { personalReconciliation } from "./mobile-byok-reconcile.mjs";
+import { personalUsage } from "./mobile-byok-ledger.mjs";
 import { mobileOpenRouter } from "./mobile-openrouter.mjs";
 import { mobileTextSkills } from "./mobile-text-skills.mjs";
 import { mobileCatalog, preferredMobileLanguage, renderMobilePage } from "./mobile-catalog.mjs";
@@ -82,18 +86,23 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
   if (db.prepare("SELECT origin FROM mobile_identity_authority WHERE singleton=1").get().origin !== accounts.origin)
     throw new Error("Mobile account issuer differs from the existing database");
   const personalAI = mobileOpenRouter(ledger, settings, http);
-  const lists = db.prepare(`SELECT t.id,t.title,t.updated,CASE WHEN b.thread IS NULL THEN 'managed' ELSE 'openrouter' END AS provider
+  const reconciliation = personalReconciliation(db,settings,http);
+  const lists = db.prepare(`SELECT t.id,t.title,t.updated,coalesce(b.provider,'managed') AS provider
     FROM mobile_threads t LEFT JOIN mobile_byok_threads b ON b.owner=t.owner AND b.thread=t.id
     WHERE t.owner=? ORDER BY t.updated DESC,t.id LIMIT 50`);
   const history = db.prepare(`SELECT id,prompt,answer,CASE WHEN state IN ('stopping','stopped') THEN 'interrupted' ELSE state END AS state,created FROM mobile_turns WHERE owner=? AND thread=?
     AND (created,id)<(?,?) ORDER BY created DESC,id DESC LIMIT 13`);
   const lookup = db.prepare("SELECT id FROM mobile_threads WHERE owner=? AND id=?");
   const finish = db.prepare("UPDATE mobile_turns SET state=?,answer=? WHERE owner=? AND id=? AND state='running'");
+  const threadProvider = db.prepare("SELECT provider,keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?");
+  const pinOpenRouter = db.prepare("INSERT INTO mobile_byok_threads(owner,thread,keyHash,provider) VALUES (?,?,?,'openrouter')");
   function useWallet(owner,thread) {
     if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner,thread)) throw new Fault(409,"turn_in_progress");
+    const pinned = threadProvider.get(owner,thread);
+    if (pinned && pinned.provider !== "openrouter") throw new Fault(409,"provider_conflict");
     db.prepare("DELETE FROM mobile_new_thread_marks WHERE owner=? AND thread=?").run(owner,thread);
     db.prepare("UPDATE mobile_handoff_guards SET valid=0 WHERE owner=? AND thread=?").run(owner,thread);
-    db.prepare("DELETE FROM mobile_byok_threads WHERE owner=? AND thread=?").run(owner,thread);
+    db.prepare("DELETE FROM mobile_byok_threads WHERE owner=? AND thread=? AND provider='openrouter'").run(owner,thread);
   }
   async function desktopDraft(session, body, operation, authorize) {
     try {
@@ -122,7 +131,8 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     }
   }
   const historyGeneration = owner => db.prepare("SELECT generation FROM mobile_history_generations WHERE owner=?").get(owner)?.generation ?? 0;
-  const native = nativeChat(ledger, lists, origin.origin, historyGeneration);
+  const models = mobileModels(db,() => catalog(settings.catalog));
+  const native = nativeChat(ledger, lists, origin.origin, historyGeneration, models);
   const releaseWriter = db.prepare("DELETE FROM mobile_history_writers WHERE id=?");
   function beginHandoff(owner, thread, companion, authorize) {
     return ledger.tx(() => {
@@ -200,6 +210,10 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     const hasBody = method === "PATCH" || (method === "POST" && (!companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     let owner, session, initialGeneration;
+    async function verifyIssuer() {
+      const current = await accounts.me(session.token,{requireVerifiedEmail:true});
+      if (current.id !== owner) throw new Fault(401,"signed_out");
+    }
     function requireCurrentSession() {
       if (sessions.read(req, companion).hash !== session.hash) throw new Fault(401,"signed_out");
     }
@@ -251,6 +265,12 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (method === "POST" && path === "/mobile/provider/reconcile") {
+        if (body.account !== owner) throw new Fault(409,"account_changed");
+        if (typeof body.id !== "string" || !uuid.test(body.id) ||
+            Object.keys(body).some(key => !["account","id","historyGeneration"].includes(key))) throw new Fault(400,"invalid_request");
+        return json(200,await reconciliation.reconcile(session,body.id,withSession,verifyIssuer));
+      }
       if (method === "POST" && ["/mobile/sessions", "/mobile/sessions/revoke", "/mobile/sessions/logout-all"].includes(path)) {
         if (body.account !== owner) throw new Fault(409, "account_changed");
         if (path === "/mobile/sessions") {
@@ -346,11 +366,10 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
       const buckets = ledger.balances(owner, Date.now(), policy.managedLimits?.trialPaused)
         .filter(b => b.end || extras || b.available < 0);
-      const start = Math.floor(Date.now() / 86400000) * 86400000;
-      const usage = db.prepare(`SELECT coalesce(sum(cost),0) AS settled, coalesce(sum(CASE WHEN cost IS NULL THEN reserved ELSE 0 END),0) AS pending
-        FROM mobile_byok_usage WHERE owner=? AND created>=?`).get(owner, start);
+      const {carried,...usage} = personalUsage(db,owner,"openrouter",Date.now());
       return json(200, { unit:"microUSD", available:buckets.reduce((sum,b) => sum+b.available,0),
-        expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage });
+        expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage,byokPendingBeforeTodayUTC:carried,
+        byokReview:withSession(() => reconciliation.list(session)) });
     }
     if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
       throw new Fault(409,"history_changed");
@@ -404,6 +423,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
           const saved = db.prepare("SELECT thread,prompt,answer,state FROM mobile_turns WHERE owner=? AND id=?").get(owner,body.id);
           if (saved) {
             if (saved.thread !== thread || saved.prompt !== body.prompt || saved.state !== "computer_needed") throw new Fault(409, "request_exists");
+            if (body.model !== undefined && models.turn.get(owner,body.id)?.model !== body.model) throw new Fault(409,"request_conflict");
             return saved.answer;
           }
           const now = Date.now();
@@ -413,11 +433,15 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
             if (body.provider === "openrouter") {
               const key = personalAI.keyHash(session);
               if (!key) throw new Fault(409,"provider_disconnected");
-              db.prepare("INSERT INTO mobile_byok_threads VALUES (?,?,?)").run(owner,thread,key);
+              pinOpenRouter.run(owner,thread,key);
             }
           }
           if (db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND thread=?").get(owner,thread).n >= 80) throw new Fault(409,"thread_full");
           db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'computer_needed',?)").run(owner,thread,body.id,body.prompt,notice,now);
+          if (body.model !== undefined) {
+            const policy = models.resolve(config,body.model);
+            models.record.run(owner,body.id,policy.model,models.signature(policy));
+          }
           db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(now,owner,thread);
           return notice;
         });
@@ -478,7 +502,8 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     const expectedKeyHash = ownKey ? personalAI.keyHash(session) : null;
     const isNew = !lookup.get(owner, thread);
     if (!isNew) {
-      const pinned = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(owner, thread);
+      const pinned = threadProvider.get(owner,thread);
+      if (pinned && pinned.provider !== "openrouter") throw new Fault(409,"provider_conflict");
       const current = expectedKeyHash;
       if (companion && pinned && ownKey && current !== pinned.keyHash) {
         admitHistory(() => native.offerWallet(session,body,mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages));
@@ -491,19 +516,20 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (!connection.enabled || !connection.connected) throw new Fault(409, "provider_disconnected");
     }
     const instance = companion ? randomUUID() : null;
-    const messages = admitHistory(() => {
-      let createdHere = false;
+    const {messages,policy} = admitHistory(() => {
+      const config = models.readCatalog();
+      if (config.disabledMobileSkills?.includes(skill)) throw new Fault(409,"skill_paused");
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get(owner, body.id))
         throw new Fault(409, "request_exists");
       checkPayer();
       if (ownKey && (!expectedKeyHash || personalAI.keyHash(session) !== expectedKeyHash)) throw new Fault(409,"provider_conflict");
       const existingThread = lookup.get(owner,thread);
       if (companion && body.consumeWalletChoice) {
-        body.consumeWalletChoice();
+        body.consumeWalletChoice(config);
         useWallet(owner,thread);
       } else if (existingThread) {
-        const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(owner,thread);
-        if (Boolean(pin) !== ownKey || (pin && pin.keyHash !== expectedKeyHash)) throw new Fault(409,"provider_conflict");
+        const pin = threadProvider.get(owner,thread);
+        if (Boolean(pin) !== ownKey || (pin && (pin.provider !== provider || pin.keyHash !== expectedKeyHash))) throw new Fault(409,"provider_conflict");
       }
       if (!ownKey) {
         if (!config.managedLimits?.enabled) throw new Fault(503, "managed_ai_paused");
@@ -512,13 +538,13 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
             !ledger.balances(owner).some(b => b.available > 0)) throw new Fault(402, "personal_credit_exhausted");
       }
       if (!existingThread) {
-        createdHere = true;
         if (lists.all(owner).length >= 50) throw new Fault(409, "history_full");
         db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner, thread, body.prompt.trim().slice(0, 80), Date.now());
-        if (ownKey) db.prepare("INSERT INTO mobile_byok_threads VALUES (?,?,?)").run(owner, thread, expectedKeyHash);
+        if (ownKey) pinOpenRouter.run(owner, thread, expectedKeyHash);
       }
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner, thread))
         throw new Fault(409, "turn_in_progress");
+      const policy = models.resolve(config,body.model === undefined ? models.selected(owner,thread,config) : body.model);
       const count = db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND thread=?").get(owner, thread).n;
       if (count >= 80) throw new Fault(409, "thread_full");
       const previous = db.prepare("SELECT prompt,answer FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('complete','limited') ORDER BY created DESC,rowid DESC LIMIT 8").all(owner, thread);
@@ -529,13 +555,19 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         if (size > 16384) break;
         context.unshift({ role: "user", content: turn.prompt }, { role: "assistant", content: turn.answer });
       }
+      const messages = [{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }];
+      const fingerprint = digest(JSON.stringify(boundedRequest({model:policy.model,messages},policy,owner)));
+      if (ownKey) ledger.assertPersonalRetry(owner,body.id,provider,expectedKeyHash,fingerprint);
+      else if (db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=? AND fingerprint<>?").get(owner,body.id,fingerprint))
+        throw new Fault(409,"request_conflict");
       db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,'running',?)").run(owner, thread, body.id, body.prompt, Date.now());
+      models.record.run(owner,body.id,policy.model,models.signature(policy));
       if (instance) db.prepare("INSERT INTO mobile_native_turn_instances VALUES (?,?,?)").run(owner,body.id,instance);
       db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(Date.now(), owner, thread);
       const guardedRetry = db.prepare("SELECT 1 FROM mobile_handoff_guards WHERE owner=? AND thread=? AND original=? AND valid=1 LIMIT 1")
         .get(owner,thread,body.id);
-      if (createdHere || guardedRetry) db.prepare("INSERT OR IGNORE INTO mobile_new_thread_marks VALUES (?,?,?)").run(owner,body.id,thread);
-      return [{ role: "system", content: [instructions, textSkills.get(skill)].filter(Boolean).join(" ") }, ...context, { role: "user", content: body.prompt }];
+      if (!existingThread || guardedRetry) db.prepare("INSERT OR IGNORE INTO mobile_new_thread_marks VALUES (?,?,?)").run(owner,body.id,thread);
+      return {policy,messages};
     });
     const controller = new AbortController();
     const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller,instance,initialGeneration) : null;
@@ -573,14 +605,18 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         onPreparingReleased() { preparingReleased = true; },
         delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }),
       };
-      const request = { model:config.model, messages };
-      const result = ownKey ? await personalAI.run(session, body.id, request, config, stream, expectedKeyHash)
-        : await gateway.run(owner, body.id, request, config, stream);
+      const inference = { model:policy.model, messages };
+      const result = ownKey ? await personalAI.run(session, body.id, inference, policy, stream, expectedKeyHash)
+        : await gateway.run(owner, body.id, inference, policy, stream);
       // Accounting may complete even if the supplier answers after acknowledging Stop locally.
       if (companion) controller.signal.throwIfAborted();
       const choice = result.choices[0];
       const state = choice.finish_reason === "stop" ? "complete" : "limited";
-      writeHistory(() => finish.run(state, choice.message.content, owner, body.id));
+      writeHistory(() => {
+        if (finish.run(state,choice.message.content,owner,body.id).changes)
+          models.save.run(owner,thread,policy.model);
+      });
+      if (ownKey) request.afterCompletion = () => reconciliation.afterCompletion(session,body.id,withSession,verifyIssuer);
       native.changed(owner);
       if (companion) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
       frame({ state });
@@ -636,6 +672,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       json(error.status, {error:messages[error.message] ?? error.message});
     } finally {
       if (request.writer) releaseWriter.run(request.writer);
+      if (request.afterCompletion) void request.afterCompletion().catch(() => {});
     }
   };
 }

@@ -970,6 +970,7 @@ private fun LoadedChat(
     if (showingProfile && bot != null) {
         AgentProfileSheet(
             bot = bot,
+            modelOnly = !desktopControls,
             onDismiss = { showingProfile = false },
             onOpenOverview = {
                 onOpenOverview(it)

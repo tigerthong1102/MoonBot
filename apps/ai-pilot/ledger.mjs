@@ -29,6 +29,17 @@ export function catalog(file) {
   ) {
     throw new Fault(503, "invalid_catalog");
   }
+  if (data.mobileModels != null) {
+    const ids = new Set([data.model]);
+    if (!Array.isArray(data.mobileModels) || data.mobileModels.length > 31) throw new Fault(503,"invalid_catalog");
+    for (const item of data.mobileModels) {
+      if (!item || typeof item.model !== "string" || item.model.length > 160 || !/^[\w.-]+\/[\w.-]+$/.test(item.model)
+        || ids.has(item.model) || !integer(item.maxOutput,32768)
+        || ![item.maxPromptUsdPerMillion,item.maxOutputUsdPerMillion].every(n => Number.isFinite(n) && n > 0 && n <= 100))
+        throw new Fault(503,"invalid_catalog");
+      ids.add(item.model);
+    }
+  }
   if (data.managedLimits != null) {
     for (const field of ["monthlyMicros", "dailyMicros", "requestsPerMinute", "concurrent"]) {
       if (!integer(data.managedLimits[field], Number.MAX_SAFE_INTEGER)) throw new Fault(503, "invalid_catalog");
@@ -255,16 +266,28 @@ export class Ledger {
       orders,
     };
   }
+  assertPersonalRetry(owner,id,provider,keyHash,fingerprint) {
+    if (this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? AND provider=? AND (keyHash<>? OR fingerprint<>?) LIMIT 1")
+      .get(owner,id,provider,keyHash,fingerprint)) throw new Fault(409,"request_conflict");
+  }
+  generationConflict(owner, id, provider, generation) {
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_usage'").get()) return false;
+    const scoped = this.db.prepare("SELECT 1 FROM pragma_table_info('mobile_byok_usage') WHERE name='provider'").get();
+    const personal = this.db.prepare(`SELECT 1 FROM mobile_byok_usage WHERE ${scoped ? "provider='openrouter' AND" : ""} generation=?
+      AND (?='managed' OR owner<>? OR id<>?) LIMIT 1`).get(generation,provider,owner,id);
+    return Boolean(personal || (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE generation=?").get(generation)));
+  }
   assertRequestPayer(owner, id, provider) {
     if (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=?").get(owner,id))
       throw new Fault(409,"request_conflict");
     if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_usage'").get()) return;
     if (this.db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(owner,id))
       throw new Fault(409,"request_exists");
-    if (provider === "managed" &&
-        this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_rejections'").get() &&
-        this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(owner,id))
-      throw new Fault(409,"request_conflict");
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_rejections'").get()) return;
+    const conflict = provider === "managed"
+      ? this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(owner,id)
+      : this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? AND provider<>? LIMIT 1").get(owner,id,provider);
+    if (conflict) throw new Fault(409,"request_conflict");
   }
   reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
@@ -369,6 +392,7 @@ export class Ledger {
       if (row.cost !== cost) throw new Fault(409, "cost_conflict");
       return;
     }
+    if (this.generationConflict(owner,id,"managed",generation)) throw new Fault(409,"generation_conflict");
     const parts = this.db
       .prepare(
         `SELECT a.* FROM allocations a JOIN grants g ON g.id=a.grantId

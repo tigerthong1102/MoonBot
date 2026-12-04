@@ -16,7 +16,8 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
   const {db} = ledger;
   db.exec(`CREATE TABLE IF NOT EXISTS gateway_pins(
     owner TEXT, id TEXT, fingerprint TEXT NOT NULL, state TEXT NOT NULL, evidence TEXT,
-    PRIMARY KEY(owner,id))`);
+    PRIMARY KEY(owner,id)); CREATE INDEX IF NOT EXISTS gateway_blocked_owner ON gateway_pins(owner) WHERE state='blocked'`);
+  check(typeof accounting.blockOwner==="function");
   const read = (owner,id) => db.prepare("SELECT * FROM gateway_pins WHERE owner=? AND id=?").get(owner,id);
   function current(request) {
     const {id,choice,prompt} = request;
@@ -34,6 +35,7 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
       count(reserveMicros) && reserveMicros>0 && typeof start==="function");
     const pin = freeze({id,review,sessionProof,historyGeneration,threadId,threadInstance,promptHash:digest(prompt),
       revision,credentialProof,tariffProof,validFrom,expiresAt,reserveMicros});
+    check(!db.prepare("SELECT 1 FROM gateway_pins WHERE owner=? AND state='blocked'").get(account));
     fresh(pin);
     return {pin,confirmation:hash(pin),start};
   }
@@ -78,8 +80,8 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
     function observe(eventData) {
       try {
         const {generation,inputTokens,outputTokens,model} = eventData;
-        check(typeof generation==="string" && generation.trim() && generation.length<=256 &&
-          typeof model==="string" && count(inputTokens) && count(outputTokens));
+        check(typeof generation==="string" && generation.isWellFormed() && generation.trim() && generation.length<=256 &&
+          typeof model==="string" && model.isWellFormed() && count(inputTokens) && count(outputTokens));
         const event = freeze({generationHash:digest(generation),modelHash:digest(model),inputTokens,outputTokens});
         const accepted = ledger.tx(()=>{
           const row = read(account,id);
@@ -95,8 +97,15 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
         check(accepted);
       } catch {
         failed = true;
-        db.prepare("UPDATE gateway_pins SET state='blocked' WHERE owner=? AND id=? AND fingerprint=?")
-          .run(account,id,confirmation);
+        const block = db.prepare("UPDATE gateway_pins SET state='blocked' WHERE owner=? AND id=? AND fingerprint=?");
+        try {
+          ledger.tx(()=>{
+            check(block.run(account,id,confirmation).changes===1);
+            check(accounting.blockOwner(db,pin,"invalid_evidence")===true);
+          });
+        } catch {
+          check(block.run(account,id,confirmation).changes===1);
+        }
         throw new Error("gateway_evidence_refused");
       }
     }

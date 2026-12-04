@@ -33,7 +33,7 @@ function fixture() {
     ledger?.db.close();
     ledger=new Ledger(join(dir,"fixture.db"));
     f.db=ledger.db;
-    f.db.exec("CREATE TABLE IF NOT EXISTS holds(id TEXT PRIMARY KEY COLLATE NOCASE,payer TEXT); CREATE TABLE IF NOT EXISTS events(payload TEXT)");
+    f.db.exec("CREATE TABLE IF NOT EXISTS holds(id TEXT PRIMARY KEY COLLATE NOCASE,payer TEXT); CREATE TABLE IF NOT EXISTS events(payload TEXT); CREATE TABLE IF NOT EXISTS blocks(owner TEXT,reason TEXT)");
     const tx=ledger.tx.bind(ledger);
     ledger.tx=work=>{const result=tx(work);f.afterCommit?.();return result;};
     Object.assign(f,gatewayExecution({ledger,drivers:f.drivers,scope:()=>f.scope,now:()=>f.time,accounting:{
@@ -44,6 +44,11 @@ function fixture() {
         return !f.deny;
       },
       verifyHold:(db,pin)=>db.prepare("SELECT payer FROM holds WHERE id=?").get(pin.id)?.payer===pin.review.choice.payer,
+      blockOwner(db,pin,reason){
+        expect(db.isTransaction).toBe(true);
+        db.prepare("INSERT INTO blocks VALUES(?,?)").run(pin.review.choice.account,reason);
+        return !f.failHook;
+      },
       record(db,pin,event,valid){
         db.prepare("INSERT INTO events VALUES(?)").run(JSON.stringify({event,valid}));
         return event.inputTokens<=100;
@@ -140,4 +145,29 @@ it("keeps a committed orphan hold across reopen",async()=>{
   await expect(f.send(r,q)).rejects.toThrow();
   expect(f.rows("holds")).toHaveLength(1);
   expect(f.calls).toEqual([]);
+});
+it.each(["generation","model","count","hook"])("fences the owner after malformed %s even across reopen",async reason=>{
+  const f=fixture(),r=request(),next=request("c",id.replace("a","b"));
+  const confirmation=f.quote(next).confirmation;
+  f.failHook=reason==="hook";
+  f.run=({observe})=>{
+    const first={...usage,generation:"\ufffd"};
+    observe(first);
+    const change=reason==="generation"?{generation:"\ud800"}:reason==="model"?{model:"\udfff"}:{inputTokens:-1};
+    expect(()=>observe({...first,...change})).toThrow();
+    return true;
+  };
+  await expect(f.send(r,f.quote(r).confirmation)).rejects.toThrow();
+  f.open();
+  expect(f.rows("blocks")).toEqual(f.failHook?[]:[{owner:"alice",reason:"invalid_evidence"}]);
+  expect(f.rows("events")).toHaveLength(1);
+  expect(f.rows("holds")).toHaveLength(1);
+  expect(()=>f.quote(next)).toThrow();
+  await expect(f.send(next,confirmation)).rejects.toThrow();
+  expect(f.calls).toEqual(["a"]);
+  f.scope.account=next.choice.account="bob";
+  for(const instance of f.scope.instances) instance.account="bob";
+  f.run=({observe})=>{observe(usage);return true;};
+  await f.send(next,f.quote(next).confirmation);
+  expect(f.calls).toEqual(["a","c"]);
 });

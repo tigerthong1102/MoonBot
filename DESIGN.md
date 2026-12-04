@@ -54,8 +54,12 @@ where they belong instead of adding new places.
   safely for everyone. Keep these controls together in Settings.
   AI Twin is available in the local desktop workspace and in the owner's
   personal Cloud. Your account holds its profile, approved lessons, learning
-  sources and access controls. The person creates the Twin, chooses each
-  learning source, and approves each learned answer before it can appear in a group.
+  sources and access controls. The person creates the Twin and chooses individual
+  learning sources, or explicitly opts in to eligible personal conversations,
+  including future ones. That broader choice never includes organization, group,
+  customer or third-party data without separate authority, and can be stopped or
+  revoked. Learning, provider use and sharing remain separate permissions. The
+  person approves each learned answer before it can appear in a group.
   Paired phone access from a desktop is off until enabled. Provider-backed
   actions show the destination. Each lesson needs permission before Twin shares it with its provider.
   Stopping a learning source stops new learning. A saved conversation lesson still depends on current

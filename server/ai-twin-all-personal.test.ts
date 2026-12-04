@@ -32,7 +32,7 @@ it("requires explicit consent, preserves it across current writes and fails clos
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-it("does not activate a grant if publishing its scope fails after the profile write", () => {
+it("preserves the old revision if preparing the scope fails", () => {
   const directory = mkdtempSync(join(tmpdir(), "twin-personal-scope-failure-"));
   try {
     const store = createAiTwinStore(directory, "fixture");
@@ -45,7 +45,7 @@ it("does not activate a grant if publishing its scope fails after the profile wr
     try { expect(() => store.setAllPersonal({ id: view.twin!.id, revision: view.twin!.revision, enabled: true })).toThrow(); }
     finally { spy.mockRestore(); }
     const afterFailure = store.get();
-    expect(afterFailure.twin!.revision).toBe(view.twin!.revision + 1);
+    expect(afterFailure.twin!.revision).toBe(view.twin!.revision);
     expect(afterFailure.controls?.allPersonal).toBeUndefined();
     const profilePath = join(directory, "ai-twin", "profile.json");
     const profile = JSON.parse(readFileSync(profilePath, "utf8"));
@@ -76,7 +76,7 @@ it("does not commit deletion if revoking the scope fails", () => {
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-it("keeps the grant revoked and invalidates watchers if the profile write fails", () => {
+it("keeps both the old profile and grant if the commit rename fails", () => {
   const directory = mkdtempSync(join(tmpdir(), "twin-personal-profile-failure-"));
   try {
     const onWrite = vi.fn();
@@ -84,16 +84,12 @@ it("keeps the grant revoked and invalidates watchers if the profile write fails"
     let { view } = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
     view = store.setAllPersonal({ id: view.twin!.id, revision: view.twin!.revision, enabled: true });
     onWrite.mockClear();
-    const write = atomic.writeFileAtomic;
-    const spy = vi.spyOn(atomic, "writeFileAtomic").mockImplementation((path, ...args) => {
-      if (String(path).endsWith("profile.json")) throw new Error("fixture profile failure");
-      return write(path, ...args);
-    });
-    try { expect(() => store.delete({ id: view.twin!.id, revision: view.twin!.revision })).toThrow("fixture profile failure"); }
+    const spy = vi.spyOn(atomic, "renameWithRetry").mockImplementation(() => { throw new Error("fixture rename failure"); });
+    try { expect(() => store.delete({ id: view.twin!.id, revision: view.twin!.revision })).toThrow("fixture rename failure"); }
     finally { spy.mockRestore(); }
-    expect(store.get().twin?.id).toBe(view.twin!.id);
-    expect(store.get().controls?.allPersonal).toBeUndefined();
-    expect(onWrite).toHaveBeenCalledOnce();
+    expect(store.get().twin).toEqual(view.twin);
+    expect(store.get().controls?.allPersonal).toBe(true);
+    expect(onWrite).not.toHaveBeenCalled();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
@@ -127,5 +123,24 @@ it("does not write the scope file for unrelated edits without an active grant", 
       store.delete({ id: updated.twin!.id, revision: updated.twin!.revision });
       expect(store.get().twin).toBeNull();
     } finally { spy.mockRestore(); }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it("keeps a failed grant inactive after restart and an old writer publishes identical profile bytes", () => {
+  const directory = mkdtempSync(join(tmpdir(), "twin-personal-atomic-restart-"));
+  try {
+    const store = createAiTwinStore(directory, "fixture");
+    const { view } = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    let candidate = "";
+    const spy = vi.spyOn(atomic, "renameWithRetry").mockImplementation(staged => {
+      candidate = readFileSync(staged, "utf8");
+      throw new Error("interrupted before commit");
+    });
+    try {
+      expect(() => store.setAllPersonal({ id: view.twin!.id, revision: view.twin!.revision, enabled: true })).toThrow("interrupted before commit");
+    } finally { spy.mockRestore(); }
+    expect(createAiTwinStore(directory, "fixture").get()).toEqual(view);
+    atomic.writeFileAtomic(join(directory, "ai-twin", "profile.json"), candidate, { mode: 0o600 });
+    expect(createAiTwinStore(directory, "fixture").get().controls?.allPersonal).toBeUndefined();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

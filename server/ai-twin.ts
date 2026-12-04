@@ -1,11 +1,11 @@
 import type { CheckTwinSources, TwinExampleSource } from "./ai-twin-lesson-sources.ts";
-import { randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { AI_TWIN_NAME_MAX, AI_TWIN_STYLE_MAX, type AiTwinControls, type AiTwinLesson, type AiTwinProfile, type AiTwinView } from "../shared/ai-twin.ts";
 import { OWNER_STYLE_TRAITS, type ApprovedOwnerStyle } from "../shared/zalo-owner-style.ts";
-import { writeFileAtomic } from "./atomic.ts";
+import { renameWithRetry, writeFileAtomic } from "./atomic.ts";
 import { MAX_TWIN_LESSONS, storedTwinLesson, twinLessonFields, twinLessonKey, twinLessonLookupFields } from "./ai-twin-lessons.ts";
 
 export const AI_TWIN_PRIVATE_DIR = "ai-twin";
@@ -78,6 +78,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
   const directory = join(dataDir, AI_TWIN_PRIVATE_DIR);
   const file = join(directory, "profile.json");
   const scopeFile = join(directory, "personal-scope.json");
+  const staged = join(directory, "profile.pending");
 
   function directoryExists(): boolean {
     try {
@@ -92,8 +93,15 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
 
   const empty: StoredState = { schemaVersion: 1, owner: "desktop-owner", workspace, creationEpoch: "initial", twin: null };
 
-  function read(): StoredState {
+  function profileFingerprint(stat: { dev: bigint; ino: bigint; birthtimeNs: bigint }, content: string): string {
+    if (!stat.ino || !stat.birthtimeNs) throw new Error("Twin consent requires a stable file identity");
+    return createHash("sha256").update(`${stat.dev}:${stat.ino}:${stat.birthtimeNs}:`).update(content).digest("hex");
+  }
+
+  function read(rememberGrant?: (fingerprint: string) => void): StoredState {
     if (!directoryExists()) return empty;
+    // The host holds the data-directory lease. A leftover staged profile never reached the commit rename.
+    rmSync(staged, { force: true });
     let fd: number;
     let original;
     try {
@@ -112,7 +120,8 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       }
       const uid = process.getuid?.();
       if (uid !== undefined && (stat.uid !== uid || (stat.mode & 0o077) !== 0)) throw new Error("Invalid Twin file permissions");
-      const state: StoredState = storedState.parse(JSON.parse(readFileSync(fd, "utf8")));
+      const content = readFileSync(fd, "utf8");
+      const state: StoredState = storedState.parse(JSON.parse(content));
       if (state.workspace !== workspace) throw new Error("Twin belongs to another workspace");
       if (state.schemaVersion === 1) {
         for (const lesson of state.twin?.lessons ?? []) delete lesson.origin;
@@ -129,7 +138,11 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
               (uid !== undefined && (scopeStat.uid !== uid || (scopeStat.mode & 0o077) !== 0))) throw new Error("Invalid Twin scope file");
           const scope = JSON.parse(readFileSync(scopeFd, "utf8")) as unknown;
           const parsed = z.strictObject({ twin: id, revision, enabled: z.literal(true) }).safeParse(scope);
-          state.allPersonal = parsed.success && parsed.data.twin === state.twin.id && parsed.data.revision === state.twin.revision;
+          const receipts = z.strictObject({ profiles: z.array(z.string().regex(/^[0-9a-f]{64}$/u)).max(2) }).safeParse(scope);
+          const fingerprint = profileFingerprint(fstatSync(fd, { bigint: true }), content);
+          state.allPersonal = (parsed.success && parsed.data.twin === state.twin.id && parsed.data.revision === state.twin.revision)
+            || (receipts.success && receipts.data.profiles.includes(fingerprint));
+          if (state.allPersonal) rememberGrant?.(fingerprint);
         } catch { state.allPersonal = false; }
         finally { if (scopeFd !== undefined) closeSync(scopeFd); }
       }
@@ -163,19 +176,25 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
 
   function save(state: StoredState): AiTwinView {
     if (!directoryExists()) mkdirSync(directory, { mode: 0o700 });
-    const hadAllPersonal = read().allPersonal === true;
     const { allPersonal, ...profile } = state;
     const content = JSON.stringify({ ...profile, schemaVersion: 2 });
     if (Buffer.byteLength(content) > MAX_FILE_BYTES) throw new TwinLessonConflict("twin_lessons_full");
-    const revoke = hadAllPersonal && (!allPersonal || !state.twin);
-    if (revoke) writeFileAtomic(scopeFile, "{}", { mode: 0o600 });
-    try { writeFileAtomic(file, content, { mode: 0o600 }); }
-    catch (error) { if (revoke) onWrite?.(); throw error; }
-    try {
-      if (allPersonal && state.twin) writeFileAtomic(scopeFile, JSON.stringify({ twin: state.twin.id, revision: state.twin.revision, enabled: true }), { mode: 0o600 });
-    } finally {
-      onWrite?.();
+    const profiles: string[] = [];
+    read(fingerprint => profiles.push(fingerprint));
+    if (profiles.length || allPersonal) {
+      try {
+        writeFileAtomic(staged, content, { mode: 0o600 });
+        if (allPersonal && state.twin) profiles.push(profileFingerprint(lstatSync(staged, { bigint: true }), content));
+        // Only the profile rename commits the new state. A downgraded writer creates an unrelated inode.
+        writeFileAtomic(scopeFile, JSON.stringify({ profiles }), { mode: 0o600 });
+        renameWithRetry(staged, file);
+      } finally {
+        rmSync(staged, { force: true });
+      }
+    } else {
+      writeFileAtomic(file, content, { mode: 0o600 });
     }
+    onWrite?.();
     return view(state);
   }
 

@@ -22,3 +22,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vitest run evals/unified-memory
+      - name: Verify atomic Twin consent on Windows
+        run: pnpm exec vitest run server/ai-twin-all-personal.test.ts

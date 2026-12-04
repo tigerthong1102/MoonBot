@@ -37,14 +37,14 @@ struct ChatView: View {
     private func restoreDraft(_ request: DraftRequest) async {
         guard request == draftRequest else { return }
         verifiedDraft = nil
-        guard let store = request.store, request.active else { return }
+        guard let store = request.store, request.active, !temporaryText.blocked.contains(request.key) else { return }
         do {
             let scope = try await session.verifiedDraftScope(thread: request.thread, revision: request.revision)
-            guard !Task.isCancelled, draftRequest == request else { return }
+            guard !Task.isCancelled, draftRequest == request, !temporaryText.blocked.contains(request.key) else { return }
             temporaryText.revalidate(request.key, scope: scope)
             if let previous = draftScope, previous != scope {
-                draft = ""
-                excludedDraft = nil
+                refuseDraft(request, scope: previous)
+                return
             }
             let saved = try store.restore(request.thread, scope: scope)
             draftScope = scope
@@ -59,6 +59,28 @@ struct ChatView: View {
             verifiedDraft = nil
             draftUnavailable = true
         }
+    }
+
+    private func refuseDraft(_ request: DraftRequest, scope: CompanionClient.DraftScope) {
+        guard request.store == draftRequest.store, request.revision == session.clientRevision else { return }
+        if request.thread == threadId {
+            guard draftScope == scope else { return }
+            verifiedDraft = nil
+            temporaryText.reject(request.key, text: draft)
+            draftScope = nil
+            excludedDraft = nil
+            dictation.stop()
+            draft = ""
+            attachments = []
+            council = .off
+            textImport = nil
+            draftRetry += 1
+        } else {
+            guard let snapshot = threadDrafts[request.thread], snapshot.scope == scope else { return }
+            temporaryText.reject(request.key, text: snapshot.text)
+            threadDrafts[request.thread] = nil
+        }
+        try? request.store?.clear(request.thread, scope: scope)
     }
 
     private func persistDraft() {
@@ -318,12 +340,22 @@ struct ChatView: View {
             .id(threadId)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
+            if let copies = temporaryText.copies[draftRequest.key], draftRequest.active {
+                Text("This chat changed or could not be verified. The text below is only on this screen. Check the chat again and copy what you need.", tableName: "StartupBotMobile").font(.footnote)
+                ScrollView {
+                    ForEach(copies.indices, id: \.self) { i in Text(verbatim: copies[i]).textSelection(.enabled) }
+                }.frame(maxHeight: 100)
+                Button { temporaryText.dismissCopies(draftRequest.key) } label: {
+                    Text("Discard copies", tableName: "StartupBotMobile")
+                }
+            }
             if draftRequest.store != nil && verifiedDraft != draftRequest {
                 if draftRequest.active {
                     temporaryComposer
-                    if draftUnavailable {
+                    if draftUnavailable || temporaryText.blocked.contains(draftRequest.key) {
                         draftWarning
                         Button {
+                            temporaryText.retry(draftRequest.key)
                             draftRetry += 1
                         } label: {
                             Text("Retry draft check", tableName: "StartupBotMobile")
@@ -846,11 +878,11 @@ struct ChatView: View {
         let request = draftRequest
         let scope = draftScope
         if request.store != nil || scope != nil {
-            guard verifiedDraft == request, let store = request.store, scope != nil else {
+            guard verifiedDraft == request, let store = request.store, let scope else {
                 draftUnavailable = true
                 return
             }
-            do { try store.clear(request.thread) }
+            do { try store.clear(request.thread, scope: scope) }
             catch { draftUnavailable = true; return }
             excludedDraft = draftAtSend
         }
@@ -862,7 +894,8 @@ struct ChatView: View {
             let sent = await session.send(
                 text: modeAtSend.message(text),
                 attachments: outgoingAttachments,
-                to: chatAtSend, draftScope: scope, expectedRevision: request.revision
+                to: chatAtSend, draftScope: scope, expectedRevision: request.revision,
+                scopeRefused: { if let scope { refuseDraft(request, scope: scope) } }
             )
             sendingMessage = false
             guard request.store == draftRequest.store, request.revision == session.clientRevision else { return }

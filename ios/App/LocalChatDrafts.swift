@@ -70,24 +70,44 @@ struct LocalChatDrafts: Hashable {
         UserDefaults.standard.set(directory.lastPathComponent, forKey: preference)
     }
 
-    private func file(_ thread: String) -> URL { directory.appending(path: Self.digest(thread)) }
+    private func file(_ thread: String, _ scope: CompanionClient.DraftScope) -> URL {
+        let identity = "\(scope.account)\0\(scope.historyGeneration)\0\(scope.threadInstance)"
+        return directory.appending(path: Self.digest(thread) + "." + Self.digest(identity))
+    }
 
-    func clear(_ thread: String) throws {
-        do { try FileManager.default.removeItem(at: file(thread)) }
+    func pendingThreadRemoval(_ thread: String) -> () -> Void {
+        let prefix = Self.digest(thread) + "."
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        let captured = files.filter { $0.lastPathComponent.hasPrefix(prefix) }
+        return { for file in captured { try? FileManager.default.removeItem(at: file) } }
+    }
+
+    func removeHistory(account: String, generation: Int) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for file in files {
+            guard let data = try? Data(contentsOf: file),
+                  let entry = try? JSONDecoder().decode(Entry.self, from: data),
+                  entry.scope.account == account, entry.scope.historyGeneration == generation else { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
+    func clear(_ thread: String, scope: CompanionClient.DraftScope) throws {
+        do { try FileManager.default.removeItem(at: file(thread, scope)) }
         catch CocoaError.fileNoSuchFile {}
     }
 
     func save(_ text: String, thread: String, scope: CompanionClient.DraftScope, now: Date = Date()) throws {
         guard enabled else { throw CancellationError() }
-        guard !text.isEmpty else { return try clear(thread) }
+        guard !text.isEmpty else { return try clear(thread, scope: scope) }
         guard text.utf8.count <= 32768 else {
-            try clear(thread)
+            try clear(thread, scope: scope)
             throw CocoaError(.fileWriteOutOfSpace)
         }
         let data = try JSONEncoder().encode(Entry(scope: scope, text: text, saved: now))
-        do { try data.write(to: file(thread), options: [.atomic, .completeFileProtection]) }
+        do { try data.write(to: file(thread, scope), options: [.atomic, .completeFileProtection]) }
         catch {
-            try clear(thread)
+            try clear(thread, scope: scope)
             throw error
         }
     }
@@ -95,11 +115,11 @@ struct LocalChatDrafts: Hashable {
     func restore(_ thread: String, scope: CompanionClient.DraftScope, now: Date = Date()) throws -> String? {
         guard enabled else { return nil }
         let data: Data
-        do { data = try Data(contentsOf: file(thread)) }
+        do { data = try Data(contentsOf: file(thread, scope)) }
         catch CocoaError.fileReadNoSuchFile { return nil }
         let entry = try JSONDecoder().decode(Entry.self, from: data)
         guard entry.scope == scope, entry.saved <= now, now.timeIntervalSince(entry.saved) < 86400 else {
-            try clear(thread)
+            try clear(thread, scope: scope)
             return nil
         }
         return entry.text
@@ -119,10 +139,23 @@ struct TemporaryChatText {
     }
 
     private var entries: [Key: Entry] = [:]
+    private(set) var blocked: Set<Key> = []
+    private(set) var copies: [Key: [String]] = [:]
+
+    mutating func reject(_ key: Key, text: String) {
+        blocked.insert(key)
+        if !text.isEmpty && copies[key]?.last != text { copies[key, default: []].append(text) }
+    }
+
+    mutating func retry(_ key: Key) { blocked.remove(key) }
+    mutating func dismissCopies(_ key: Key) { copies[key] = nil }
+
 
     func text(for key: Key) -> String { entries[key]?.text ?? "" }
 
     mutating func retainSession(of key: Key) {
+        blocked = blocked.filter { $0.store == key.store && $0.revision == key.revision }
+        copies = copies.filter { $0.key.store == key.store && $0.key.revision == key.revision }
         entries = entries.filter { $0.key.store == key.store && $0.key.revision == key.revision }
     }
 

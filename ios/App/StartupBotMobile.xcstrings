@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Discard copies": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bỏ các bản sao"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Descartar cópias"}}}},
+    "This chat changed or could not be verified. The text below is only on this screen. Check the chat again and copy what you need.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cuộc trò chuyện đã thay đổi hoặc không thể xác minh. Văn bản dưới đây chỉ còn trên màn hình này. Hãy kiểm tra lại cuộc trò chuyện và sao chép phần bạn cần."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A conversa mudou ou não pôde ser verificada. O texto abaixo está apenas nesta tela. Confira a conversa novamente e copie o que precisar."}}}},
     "This text cannot be moved automatically. Check the chat and copy only what you need.": {
       "localizations": {
         "vi": { "stringUnit": { "state": "translated", "value": "Không thể chuyển tự động văn bản này. Hãy kiểm tra cuộc trò chuyện và chỉ sao chép phần bạn cần." } },

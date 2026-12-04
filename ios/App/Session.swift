@@ -678,7 +678,7 @@ final class Session: ObservableObject {
                     try await active.eraseMobileHistory(scope, language: language)
                     try self.requireCurrent(client, generation: generation)
                     guard revision == self.clientRevision else { return }
-                    if let id = self.connection?.id { LocalChatDrafts.forget(id) }
+                    self.localDrafts?.removeHistory(account: scope.account, generation: scope.historyGeneration)
                     await self.refresh()
                 }
             }
@@ -970,7 +970,8 @@ final class Session: ObservableObject {
         attachments: [PendingMessageAttachment],
         to chat: Chat,
         draftScope: CompanionClient.DraftScope? = nil,
-        expectedRevision: UUID? = nil
+        expectedRevision: UUID? = nil,
+        scopeRefused: (() -> Void)? = nil
     ) async -> Bool {
         let revision = clientRevision
         guard expectedRevision == nil || expectedRevision == clientRevision else { return false }
@@ -1083,6 +1084,10 @@ final class Session: ObservableObject {
             return false
         } catch {
             guard isCurrent(client, generation: generation) else { return false }
+            if draftScope != nil, revision == clientRevision,
+               case APIError.status(let code, _) = error, code == 404 || code == 409 {
+                scopeRefused?()
+            }
             actionError = error.localizedDescription
             return false
         }
@@ -1705,10 +1710,11 @@ final class Session: ObservableObject {
         let requestGeneration = runtimeGeneration
         let revision = clientRevision
         guard let client else { return nil }
+        let removeDrafts = localDrafts?.pendingThreadRemoval(task.threadId)
         do {
             let updated = try currentResult(try await client.deleteTask(botId: bot.id, threadId: task.threadId), using: client, generation: requestGeneration)
             guard revision == clientRevision else { return nil }
-            try? localDrafts?.clear(task.threadId)
+            removeDrafts?()
             state.apply(.bot(updated))
             return updated
         } catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return nil }

@@ -34,6 +34,28 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: owner.path))
     }
 
+    func testMobileOffDoesNotLoseUnknownSendOrModeWarningAtCapacity() throws {
+        var ids = MobileSendIDs<Int>()
+        let revision = UUID()
+        let first = try XCTUnwrap(ids.reserve(0, scope: nil, revision: revision))
+        for i in 1..<20 { XCTAssertNotNil(ids.reserve(i, scope: nil, revision: revision)) }
+        XCTAssertFalse(ids.canReserve(20, scope: nil, revision: revision))
+        XCTAssertNil(ids.reserve(20, scope: nil, revision: revision))
+        XCTAssertTrue(ids.needsModeConfirmation)
+        XCTAssertEqual(ids.reserve(0, scope: nil, revision: revision), first)
+        ids.acknowledge(first, message: 0, scope: nil, revision: revision)
+        let next = try XCTUnwrap(ids.reserve(0, scope: nil, revision: revision))
+        ids.acknowledge(first, message: 0, scope: nil, revision: revision)
+        XCTAssertEqual(ids.reserve(0, scope: nil, revision: revision), next)
+        for i in 1..<20 {
+            let id = try XCTUnwrap(ids.reserve(i, scope: nil, revision: revision))
+            ids.acknowledge(id, message: i, scope: nil, revision: revision)
+        }
+        XCTAssertTrue(ids.needsModeConfirmation)
+        ids.acknowledge(next, message: 0, scope: nil, revision: revision)
+        XCTAssertFalse(ids.needsModeConfirmation)
+    }
+
     func testScopedRetryCapacityLateAcknowledgementAndRotation() throws {
         func scope() throws -> CompanionClient.DraftScope {
             let data = try JSONSerialization.data(withJSONObject: [
@@ -42,13 +64,12 @@ final class LocalChatDraftTests: XCTestCase {
             return try JSONDecoder().decode(CompanionClient.DraftScope.self, from: data)
         }
         let a = try scope(), b = try scope(), revision = UUID()
-        var ids = ScopedSendIDs<Int>()
-        XCTAssertFalse(ids.needsModeConfirmation(legacyPending: false))
-        XCTAssertTrue(ids.needsModeConfirmation(legacyPending: true))
+        var ids = MobileSendIDs<Int>()
+        XCTAssertFalse(ids.needsModeConfirmation)
         let probe = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))
-        XCTAssertTrue(ids.needsModeConfirmation(legacyPending: false))
+        XCTAssertTrue(ids.needsModeConfirmation)
         ids.acknowledge(probe, message: 0, scope: a, revision: revision)
-        XCTAssertFalse(ids.needsModeConfirmation(legacyPending: false))
+        XCTAssertFalse(ids.needsModeConfirmation)
         let first = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))
         for i in 1..<20 { XCTAssertNotNil(ids.reserve(i, scope: a, revision: revision)) }
         XCTAssertTrue(ids.canReserve(0, scope: a, revision: revision))

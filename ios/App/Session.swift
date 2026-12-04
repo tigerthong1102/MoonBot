@@ -67,7 +67,7 @@ final class Session: ObservableObject {
     @Published private(set) var clientRevision = UUID()
     private var client: CompanionClient? {
         didSet {
-            scopedSendIDs = .init()
+            mobileSendIDs = .init()
             clientRevision = UUID()
         }
     }
@@ -151,9 +151,9 @@ final class Session: ObservableObject {
         return cache
     }()
     private var attachmentCacheGeneration = 0
-    private var scopedSendIDs = ScopedSendIDs<AttachmentDraftKey>()
+    private var mobileSendIDs = MobileSendIDs<AttachmentDraftKey>()
     var needsDraftModeConfirmation: Bool {
-        scopedSendIDs.needsModeConfirmation(legacyPending: !attachmentSendIDs.isEmpty)
+        mobileSendIDs.needsModeConfirmation
     }
 
     private var attachmentSendIDs: [AttachmentDraftKey: String] = [:]
@@ -983,6 +983,7 @@ final class Session: ObservableObject {
         scopeRefused: (() -> Void)? = nil
     ) async -> Bool {
         let revision = clientRevision
+        let mobileSend = isMobileAccount || draftScope != nil
         guard expectedRevision == nil || expectedRevision == clientRevision else { return false }
         guard let client else {
             actionError = AppLanguage.message("This computer is offline.")
@@ -1030,14 +1031,14 @@ final class Session: ObservableObject {
                 guard revision == clientRevision, (localDrafts?.enabled == true) == (draftScope != nil) else { return false }
             }
             let sendID: String
-            if let draftScope {
+            if mobileSend {
                 guard revision == clientRevision else { return false }
-                guard scopedSendIDs.canReserve(draftKey, scope: draftScope, revision: revision) else {
+                guard mobileSendIDs.canReserve(draftKey, scope: draftScope, revision: revision) else {
                     actionError = AppLanguage.message(LocalizedStringResource("20 messages are unconfirmed. Check chat history before retrying an unchanged message. Starting a new session loses retry IDs and may cause duplicate charges.", table: "StartupBotMobile"))
                     return false
                 }
-                guard prepareScopedSend?() != false, revision == clientRevision,
-                      let reserved = scopedSendIDs.reserve(draftKey, scope: draftScope, revision: revision) else { return false }
+                guard draftScope == nil || prepareScopedSend?() != false, revision == clientRevision,
+                      let reserved = mobileSendIDs.reserve(draftKey, scope: draftScope, revision: revision) else { return false }
                 sendID = reserved
             } else {
                 if attachmentSendIDs.count >= 20, attachmentSendIDs[draftKey] == nil {
@@ -1087,8 +1088,8 @@ final class Session: ObservableObject {
                 attachments: uploaded
             )
             let queueRevision = chat.isBot ? state.botQueueRevision : nil
-            if draftScope != nil, revision != clientRevision { return false }
-            let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope)
+            if mobileSend, revision != clientRevision { return false }
+            let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope, requireAcknowledgement: mobileSend)
             try requireCurrent(client, generation: generation)
             record(
                 receipt,
@@ -1096,8 +1097,8 @@ final class Session: ObservableObject {
                 fallbackThreadId: chat.threadId,
                 botQueueRevision: queueRevision
             )
-            if let draftScope {
-                scopedSendIDs.acknowledge(sendID, message: draftKey, scope: draftScope, revision: revision)
+            if mobileSend {
+                mobileSendIDs.acknowledge(sendID, message: draftKey, scope: draftScope, revision: revision)
             } else if attachmentSendIDs[draftKey] == sendID {
                 attachmentSendIDs.removeValue(forKey: draftKey)
             }

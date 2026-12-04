@@ -128,6 +128,12 @@ final class ApprovalClientTests: XCTestCase {
             XCTAssertEqual(ApprovalRequestStub.paths, ["/api/bots/bot/scoped-messages"])
         }
         ApprovalRequestStub.status = 200
+        ApprovalRequestStub.responseBody = Data()
+        do {
+            _ = try await client.send(text: "mobile off", to: .bot(id: "bot", threadId: "thread"), sendId: id, requireAcknowledgement: true)
+            XCTFail("Mobile without saved drafts still needs a matching acknowledgement")
+        } catch APIError.transport {}
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
         _ = try await client.send(text: "ordinary", to: .bot(id: "bot", threadId: "thread"), sendId: UUID().uuidString)
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
     }

@@ -1535,7 +1535,8 @@ public struct CompanionClient: Sendable {
         text: String,
         to destination: MessageDestination,
         sendId: String,
-        draftScope: DraftScope? = nil
+        draftScope: DraftScope? = nil,
+        requireAcknowledgement: Bool = false
     ) async throws -> SendReceipt {
         let route: String
         let threadId: String
@@ -1558,7 +1559,7 @@ public struct CompanionClient: Sendable {
             body["threadInstance"] = draftScope.threadInstance.uuidString.lowercased()
         }
         let request = try makeRequest("POST", route, body: body)
-        guard draftScope != nil else { return try await sendForReceipt(request) }
+        guard draftScope != nil || requireAcknowledgement else { return try await sendForReceipt(request) }
         struct Acknowledgement: Decodable {
             let ok: Bool
             let threadId: String

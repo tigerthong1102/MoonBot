@@ -184,24 +184,24 @@ struct TemporaryChatText {
     }
 }
 
-struct ScopedSendIDs<Message: Hashable> {
+struct MobileSendIDs<Message: Hashable> {
     private struct Key: Hashable {
         let revision: UUID
-        let scope: CompanionClient.DraftScope
+        let scope: CompanionClient.DraftScope?
         let message: Message
     }
 
     private var pending: [Key: String] = [:]
 
-    func needsModeConfirmation(legacyPending: Bool) -> Bool {
-        legacyPending || !pending.isEmpty
+    var needsModeConfirmation: Bool {
+        !pending.isEmpty
     }
 
-    func canReserve(_ message: Message, scope: CompanionClient.DraftScope, revision: UUID) -> Bool {
+    func canReserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID) -> Bool {
         pending.count < 20 || pending[Key(revision: revision, scope: scope, message: message)] != nil
     }
 
-    mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope, revision: UUID) -> String? {
+    mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID) -> String? {
         let key = Key(revision: revision, scope: scope, message: message)
         if let existing = pending[key] { return existing }
         guard pending.count < 20 else { return nil }
@@ -210,7 +210,7 @@ struct ScopedSendIDs<Message: Hashable> {
         return id
     }
 
-    mutating func acknowledge(_ id: String, message: Message, scope: CompanionClient.DraftScope, revision: UUID) {
+    mutating func acknowledge(_ id: String, message: Message, scope: CompanionClient.DraftScope?, revision: UUID) {
         let key = Key(revision: revision, scope: scope, message: message)
         if pending[key] == id { pending[key] = nil }
     }

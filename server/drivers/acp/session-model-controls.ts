@@ -130,6 +130,7 @@ export function pickSessionModel(
     session: Pick<AcpSession, "sessionConfigResult" | "launchModel" | "fallbackNotice">;
     /** The turn as sent, with picker ids. */
     requested: SendTurnInput;
+    requestedWireModel: string | undefined;
     /** The turn as the CLI runs it (a resolved wire model). */
     turn: SendTurnInput;
     variant: string | undefined;
@@ -146,7 +147,7 @@ export function pickSessionModel(
     turn = normalized;
     variant = turn.variant;
   }
-  if (requested.strictVariant && (turn.model !== requested.model || variant !== requested.variant)) {
+  if (requested.strictVariant && (!input.requestedWireModel || turn.model !== input.requestedWireModel || variant !== requested.variant)) {
     throw new Error("The requested model and variant cannot be substituted");
   }
   const wanted = turn.model;

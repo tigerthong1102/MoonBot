@@ -30,7 +30,7 @@ async function fixture(verified = false) {
     blocked: () => false, liveSession: () => false, sessionRecord: () => null,
     visible: () => ({ bot: () => policy.visible, thread: () => policy.visible, group: () => true }),
     ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
-    verifiedAutomaticLearning: () => policy.verified,
+    ...(verified && { verifiedAutomaticLearning: () => policy.verified }),
     roomReady: () => true, roomSendRefused: () => null, sender: () => undefined,
   });
   const server = createServer((req, res) => {
@@ -206,4 +206,16 @@ it.each([undefined, "manual"])("quarantines version-one Q&A and old grants, even
   expect(readFileSync(file, "utf8")).toBe(original);
   expect((await f.call("/lessons", { ...f.version(), lessonId: legacyId }, "DELETE")).status).toBe(200);
   expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ schemaVersion: 2, twin: { lessons: [] } });
+});
+
+it("ignores an existing broad grant without reading histories when the host lacks automatic learning", async () => {
+  const f = await fixture();
+  f.disk.setLearning({ ...f.version(), thread: f.thread, enabled: false });
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  const history = vi.spyOn(f.store, "activePath");
+  expect((await f.call()).data.canEnableAllPersonal).toBeUndefined();
+  expect((await f.call("/learning")).data.examples).toEqual([]);
+  expect(history).not.toHaveBeenCalled();
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(403);
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: false }, "PATCH")).status).toBe(200);
 });

@@ -485,13 +485,14 @@ it.each(["hidden", "refocused"])("keeps the one-shot key confirmation across foc
   }
 });
 
-it("opens review for an example covered by the all-personal grant", async () => {
+it.each([false, true])("honors the host capability when reviewing a broad grant (available=%s)", async available => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
-  apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
+  apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial", lessons: [], canEnableAllPersonal: available, controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
   const profile = await mount();
   apiMock.mockResolvedValueOnce({ conversations: [{ id: "personal", label: "Personal" }], rooms: [],
     examples: [{ thread: "personal", message: "message", question: "Hạn thanh toán?", text: "Ba mươi ngày.", digest: "a".repeat(64) }] });
   await act(async () => button(profile, "Sources and access").click());
+  expect(profile.textContent?.includes("Automatic learning from all personal conversations is currently unavailable.")).toBe(!available);
   await act(async () => button(profile, "Review as a lesson").click());
-  expect([...profile.querySelectorAll("input")].some(input => input.value === "Hạn thanh toán?")).toBe(true);
+  expect([...profile.querySelectorAll("input")].some(input => input.value === "Hạn thanh toán?")).toBe(available);
 });

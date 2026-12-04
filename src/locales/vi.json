@@ -1327,7 +1327,7 @@
   "settings.aiTwin.lessons": "Bài học riêng tư",
   "settings.aiTwin.allPersonalDisclosure": "Cho phép học từ tất cả hội thoại cá nhân đủ điều kiện hiện tại và tương lai. Tin nhắn của người khác và hội thoại không đủ điều kiện vẫn bị loại. Đề xuất vẫn cần bạn duyệt; quyền này không cho phép chia sẻ hoặc gửi cho nhà cung cấp.",
   "settings.aiTwin.enableAllPersonal": "Cho phép tất cả hội thoại cá nhân",
-  "settings.aiTwin.allPersonalUnavailable": "Thiết bị này chưa xác minh được tác giả của toàn bộ lịch sử hội thoại. Hãy chọn từng hội thoại thay thế.",
+  "settings.aiTwin.allPersonalUnavailable": "Học tự động từ tất cả hội thoại cá nhân hiện chưa khả dụng. Bạn có thể chọn từng hội thoại.",
   "settings.aiTwin.disableAllPersonal": "Ngừng học từ tất cả hội thoại cá nhân",
   "settings.aiTwin.allPersonalOverlap": "Hãy tắt quyền cho tất cả hội thoại trước khi ngừng học từ một hội thoại riêng. Các hội thoại được chọn riêng vẫn được phép sau khi bạn tắt quyền rộng.",
   "settings.aiTwin.lessonQuestion": "Câu hỏi cần nhớ",

@@ -211,6 +211,19 @@ describe("the bots' browser tools", () => {
     expect(clicked).not.toContain("opened a new tab");
   });
 
+  it("skips optional popup discovery near the deadline without losing the click or blocking the next call", async () => {
+    const { call, text, backend } = setup({ callBudgetMs: 700 });
+    await call("agent_browser_open", { url: "https://example.com/form" });
+    const chrome = backend.chrome;
+    const start = chrome.sent.length;
+    chrome.hang = (method) => method === "Target.getTargets";
+    const clicked = await call("agent_browser_click", { ref: "e2" });
+    chrome.hang = () => false;
+    expect(text(clicked)).toContain("Clicked e2.");
+    expect(chrome.sent.slice(start).some(({ method }) => method === "Target.getTargets")).toBe(false);
+    expect(JSON.parse(text(await call("agent_browser_status"))).tab).toBe("t1");
+  });
+
   it("aims a click where its element is once the pointer people watch has moved there, not where it was before", async () => {
     const { service, call, text, target, backend } = setup();
     const opened = text(await call("agent_browser_open", { url: "https://example.com/swap" }));

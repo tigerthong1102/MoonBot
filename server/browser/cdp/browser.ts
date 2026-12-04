@@ -334,7 +334,7 @@ export class CdpBrowser implements PageHost {
   }
 
   async waitForPopups(openerId: string, timeoutMs: number): Promise<void> {
-    if (this.#options.ownTabsOnly) return;
+    if (this.#options.ownTabsOnly || timeoutMs <= 0) return;
     const deadline = Date.now() + timeoutMs;
     // Chrome can list a popup before its Target.attachedToTarget event has been processed.
     const targets = await this.connection.root.send<{ targetInfos: TargetInfo[] }>("Target.getTargets", {}, { timeoutMs })

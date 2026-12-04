@@ -155,9 +155,9 @@ const POPUP_WAIT_MS = 2_000;
 
 /** A tab the action made the page open, such as a sign-in popup: it is set up, then named. */
 async function openedNote(context: ToolContext, tab: Tab, known: ReadonlySet<string>): Promise<string | null> {
-  const budget = remaining(context, POPUP_WAIT_MS);
-  const deadline = Date.now() + budget;
-  await context.browser.waitForPopups(tab.page.targetId, budget);
+  const deadline = Math.min(Date.now() + POPUP_WAIT_MS, context.deadline - FOLLOW_UP_MS);
+  const budget = deadline - Date.now();
+  if (budget > 0) await context.browser.waitForPopups(tab.page.targetId, budget);
   const opened = context.tabs.list().filter((candidate) => !known.has(candidate.id) && candidate.openerTabId === tab.id);
   if (!opened.length) return null;
   const left = deadline - Date.now();

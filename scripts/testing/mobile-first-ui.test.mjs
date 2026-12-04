@@ -9,11 +9,15 @@ const saved = "970f6a6d-8f24-4331-8400-7d673278185a";
 const el = id => document.getElementById(id);
 const idle = () => vi.waitFor(() => expect(el("send").disabled).toBe(false));
 
+function mountPage(language) {
+  const catalog = mobileCatalog(language);
+  document.documentElement.lang = catalog.locale;
+  document.body.innerHTML = renderMobilePage(html, catalog).split("<body>")[1].split('<script type="module"')[0];
+}
+
 beforeEach(() => {
   vi.resetModules();
-  document.documentElement.lang = "en";
-  const body = renderMobilePage(html, mobileCatalog("en")).split("<body>")[1].split('<script type="module"')[0];
-  document.body.innerHTML = body;
+  mountPage("en");
   vi.stubGlobal("BroadcastChannel", undefined);
   // happy-dom lacks the browser's Option(text, value) constructor.
   vi.stubGlobal("Option", function Option(text, value) {
@@ -454,4 +458,120 @@ it("does not misreport a schedule stop while its own request is pending",async()
   expect(el("announcement").textContent).not.toContain("try again");
   release.resolve();await idle();
   expect(el("aiRoutineList").querySelector("button")).toBeNull();
+});
+
+it("keeps cancellation local and recovers a lost deletion response by private receipt",async()=>{
+ const receipt="x".repeat(43), calls=[];
+ vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+   if(path.endsWith("/threads")) return Response.json({account:"alice",threads:[],accountDeletionReview:true});
+   if(path.includes("account-deletion")) {
+     calls.push(path);
+     if(path.endsWith("/start")) return Response.json({receipt});
+     if(path.endsWith("/confirm")) throw TypeError("lost response");
+     expect(JSON.parse(init.body).receipt).toBe(receipt);
+     return Response.json({state:"external_review_required",id:"private-reference"});
+   }
+   return Response.json({});
+ }));
+ await import("../../apps/ai-pilot/mobile-ui.js");
+ await vi.waitFor(()=>expect(el("deletionPanel").hidden).toBe(false));
+ const start=async()=>{
+   el("deletionPanel").open=true;
+   el("deletionStart").click();
+   await vi.waitFor(()=>expect(el("deletionToken").value).toBe(receipt));
+ };
+ await start();
+ el("deletionCancel").click();
+ expect(el("deletionToken").value).toBe("");
+ expect(calls).toHaveLength(1);
+ await start();
+ el("deletionOtp").value="12345678";
+ el("receiptSave").click();
+ expect(el("deletionToken").value).toBe("");
+ el("receiptRepeat").value="y".repeat(43);
+ el("deletionForm").requestSubmit();
+ expect(calls).toHaveLength(2);
+ el("receiptRepeat").value=receipt;
+ el("deletionForm").requestSubmit();
+ await vi.waitFor(()=>expect(el("receiptResult").textContent).toContain("private-reference"));
+ el("deletionPanel").dispatchEvent(new Event("toggle"));
+ expect(el("receiptResult").textContent).toContain("private-reference");
+ expect(el("chat").hidden).toBe(true);
+ expect(calls.filter(x=>x.endsWith("/confirm"))).toHaveLength(1);
+});
+
+it("checks a saved receipt on a fresh signed-out page without putting the key in the URL",async()=>{
+ const receipt="r".repeat(43);
+ el("receiptPanel").hidden=false;
+ vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+   expect(path).not.toContain(receipt);
+   if(path.endsWith("/receipt")){
+     expect(JSON.parse(init.body).receipt).toBe(receipt);
+     return Response.json({state:"external_review_required",id:"persisted-reference"});
+   }
+   return Response.json({error:{code:"signed_out"}},{status:401});
+ }));
+ await import("../../apps/ai-pilot/mobile-ui.js");
+ await vi.waitFor(()=>expect(el("login").hidden).toBe(false));
+ el("receiptLookup").value=receipt;
+ el("receiptCheck").click();
+ await vi.waitFor(()=>expect(el("receiptResult").textContent).toContain("persisted-reference"));
+ expect(el("receiptLookup").value).toBe("");
+});
+
+it("explains a pending personal charge without retrying closure or displaying private details",async()=>{
+ const receipt="r".repeat(43), calls=[];
+ vi.stubGlobal("fetch",vi.fn(async path=>{
+   if(path.endsWith("/threads")) return Response.json({account:"alice",threads:[],accountDeletionReview:true});
+   if(path.includes("account-deletion")) {
+     calls.push(path);
+     if(path.endsWith("/start")) return Response.json({receipt});
+     return Response.json({error:{code:"deletion_usage_pending",message:"private billing details"}},{status:409});
+   }
+   return Response.json({});
+ }));
+ await import("../../apps/ai-pilot/mobile-ui.js");
+ await vi.waitFor(()=>expect(el("deletionPanel").hidden).toBe(false));
+ el("deletionPanel").open=true;
+ el("deletionStart").click();
+ await vi.waitFor(()=>expect(el("deletionToken").value).toBe(receipt));
+ el("receiptSave").click();
+ el("receiptRepeat").value=receipt;
+ el("deletionOtp").value="12345678";
+ el("deletionForm").requestSubmit();
+ await vi.waitFor(()=>expect(el("announcement").textContent).toBe(mobileCatalog("en").messages.deletion_usage_pending));
+ expect(el("announcement").textContent).not.toContain("private billing details");
+ expect(el("deletionForm").hidden).toBe(true);
+ expect(el("deletionOtp").value).toBe("");
+ expect(el("receiptRepeat").value).toBe("");
+ expect(el("chat").hidden).toBe(false);
+ expect(calls).toHaveLength(2);
+});
+
+it.each([
+  ["en","may continue and incur charges","cannot recall drafts or other copies"],
+  ["vi","có thể tiếp tục và phát sinh phí","không thể thu hồi bản nháp hoặc bản sao"],
+  ["pt-BR","podem continuar e gerar cobranças","não pode recuperar nem apagar rascunhos"],
+])("warns about ongoing work, charges and transferred copies before confirmation in %s",async(language,work,copies)=>{
+  mountPage(language);
+  const requests=[];
+  vi.stubGlobal("fetch",vi.fn(async path=>{
+    if(path.endsWith("/threads")) return Response.json({account:"alice",threads:[],accountDeletionReview:true});
+    if(path.includes("account-deletion")) requests.push(path);
+    return Response.json({receipt:"x".repeat(43)});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(()=>expect(el("deletionPanel").hidden).toBe(false));
+  el("deletionPanel").open=true;
+  el("deletionStart").click();
+  await vi.waitFor(()=>expect(el("deletionToken").value).toHaveLength(43));
+  el("receiptSave").click();
+  const confirm=el("deletionForm").querySelector('[data-t="deletionConfirm"]');
+  const warning=el(confirm.getAttribute("aria-describedby"));
+  expect(el("deletionOtp").getAttribute("aria-describedby")?.split(/\s+/)).toContain(warning.id);
+  expect(warning.textContent).toContain(work);
+  expect(warning.textContent).toContain(copies);
+  expect(warning.closest("[hidden]")).toBeNull();
+  expect(warning.nextElementSibling).toBe(confirm);
+  expect(requests).toEqual(["/mobile/account-deletion/start"]);
 });

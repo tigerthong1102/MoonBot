@@ -63,6 +63,7 @@ export class Ledger {
     this.db = new DatabaseSync(file);
     this.db.exec(`
       PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
+      CREATE TABLE IF NOT EXISTS account_deletions(owner TEXT PRIMARY KEY,id TEXT UNIQUE NOT NULL,proof TEXT UNIQUE NOT NULL,requested INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, spendExtras INTEGER DEFAULT 1,
         engineToken TEXT UNIQUE, keyState TEXT, keyName TEXT, keyHash TEXT, secret TEXT);
       CREATE TABLE IF NOT EXISTS invites(owner TEXT PRIMARY KEY REFERENCES users(id),email TEXT NOT NULL UNIQUE);
@@ -118,7 +119,12 @@ export class Ledger {
       throw e;
     }
   }
+  requireOpen(owner) {
+    if (this.db.prepare("SELECT 1 FROM account_deletions WHERE owner=?").get(owner)) throw new Fault(403,"gateway_access_closed");
+  }
   issue(owner) {
+    if (!this.db.isTransaction) return this.tx(()=>this.issue(owner));
+    this.requireOpen(owner);
     if (!/^[a-zA-Z0-9_-]{1,128}$/.test(owner)) throw new Fault(400, "invalid_account");
     const token = "sbpilot_" + randomBytes(32).toString("base64url");
     this.db
@@ -129,6 +135,8 @@ export class Ledger {
     return token;
   }
   issueEngineToken(owner) {
+    if (!this.db.isTransaction) return this.tx(()=>this.issueEngineToken(owner));
+    this.requireOpen(owner);
     const token = "sbpilot_engine_" + randomBytes(32).toString("base64url");
     this.db.prepare("UPDATE users SET engineToken=? WHERE id=?").run(digest(token), owner);
     return token;
@@ -140,12 +148,14 @@ export class Ledger {
         .prepare("SELECT owner FROM wallet_sessions WHERE token=? AND expires>?")
         .get(hash, Date.now());
       if (!session) throw new Fault(401, "invalid_pilot_token");
+      this.requireOpen(session.owner);
       return session.owner;
     }
     const row = inference
       ? this.db.prepare("SELECT id FROM users WHERE token=? OR engineToken=?").get(hash, hash)
       : this.db.prepare("SELECT id FROM users WHERE token=?").get(hash);
     if (!row) throw new Fault(401, "invalid_pilot_token");
+    this.requireOpen(row.id);
     return row.id;
   }
   claimMobileTrial(owner, config, authorize) {
@@ -181,6 +191,7 @@ export class Ledger {
     if (!Object.hasOwn(config.offers, sku)) throw new Fault(400, "unknown_offer");
     const offer = config.offers[sku];
     return this.tx(() => {
+      this.requireOpen(owner);
       const query = this.db.prepare("SELECT * FROM orders WHERE id=?");
       const old = query.get(id);
       if (old && (old.owner !== owner || old.sku !== sku)) throw new Fault(409, "order_conflict");
@@ -276,6 +287,7 @@ export class Ledger {
   reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
     this.tx(() => {
+      this.requireOpen(owner);
       attempt?.authorize?.(amount);
       const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
       if (old) {

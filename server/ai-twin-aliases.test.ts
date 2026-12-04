@@ -7,6 +7,17 @@ import { AI_TWIN_PRIVATE_DIR, createAiTwinStore, saveTwinLessonInput } from "./a
 import { persistedTwinLesson } from "./ai-twin-lessons.ts";
 import { twinQuestionsCompatible, twinRecallCandidateCompatible } from "./ai-twin-recall-guards.ts";
 
+it("preserves translated and reformatted candidates without changing bounds or polarity", () => {
+  expect(twinQuestionsCompatible("Is the temperature range 10 °C - 20 °C?", "Is the temperature range 10 °C to 20 °C?")).toBe(true);
+  expect(twinQuestionsCompatible("Is the temperature range 10 °C - 20 °C?", "Is the temperature range 10 °C to -20 °C?")).toBe(false);
+  expect(twinQuestionsCompatible("Shop không hoàn tiền cho khách?", "Doesn't the shop offer refunds to customers?")).toBe(true);
+  expect(twinQuestionsCompatible("Shop không hoàn tiền cho khách?", "Does the shop offer refunds to customers?")).toBe(false);
+  expect(twinQuestionsCompatible("Qual o prazo do reembolso no cartão?", "Em quanto tempo recebo o reembolso no cartão?")).toBe(true);
+  expect(twinQuestionsCompatible("Qual o prazo do reembolso no cartão?", "Não recebo o reembolso no cartão?")).toBe(false);
+  expect(twinQuestionsCompatible("Is the discount 10%?", "Is the discount 10 percent?")).toBe(true);
+  expect(twinQuestionsCompatible("Is the discount 10%?", "Is the discount 10 percentage points?")).toBe(false);
+});
+
 it("recognizes reordered independent measures while retaining localized durations and arithmetic operators", () => {
   expect(twinRecallCandidateCompatible("Is delivery within 10 days?", "Shop giao hàng trong 10 ngày?")).toBe(true);
   expect(twinRecallCandidateCompatible("Is delivery within 10 days?", "Shop giao hàng trong 10 tháng?")).toBe(false);

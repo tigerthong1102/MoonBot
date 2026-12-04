@@ -1,6 +1,11 @@
-const normalizeUnits = (text: string) => text.replace(/(\d)\s*(?:kilograms?|kilos?)(?![\p{L}\p{N}])/giu, "$1 kg");
+const normalizeUnits = (text: string) => text
+  .replace(/(\d)\s*(?:percent|por cento|phần trăm)(?![\p{L}\p{N}]|\s+points?\b)/giu, "$1%")
+  .replace(/(\d)\s*(?:kilograms?|kilos?)(?![\p{L}\p{N}])/giu, "$1 kg");
 function numbers(text: string): string {
-  const normalized = normalizeUnits(text.normalize("NFKC").replaceAll("−", "-").replaceAll("\u0000", " "));
+  let normalized = normalizeUnits(text.normalize("NFKC").replaceAll("−", "-").replaceAll("\u0000", " "));
+  if (/(?:^|[^\p{L}])(?:range|between|khoảng)(?!\p{L})/iu.test(normalized)) {
+    normalized = normalized.replace(/(\d+(?:[.,]\d+)*\s*(°[cf]))\s+-\s+(\d+(?:[.,]\d+)*\s*\2)(?![\p{L}\p{N}])/giu, "$1 to $3");
+  }
   let ambiguous = false;
   const compact = (normalized.match(/\d+(?:[.,]\d+)*(?:-\d+(?:[.,]\d+)*)+/gu) ?? []).join(" ");
   const units = [...normalized.matchAll(/(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)*)(?:\s*|-\s*)(kg|g|lb|oz|cm|mm|km|usd|vnd|eur|days?|weeks?|months?|years?|hours?|minutes?|seconds?|%|₫|đ|[$€£])(?![\p{L}\p{N}])/giu)].map(match => `${match[1]}:${match[2]!.toLowerCase().replace(/^(days|weeks|months|years|hours|minutes|seconds)$/u, value => value.slice(0, -1))}`).join(" ");
@@ -27,7 +32,8 @@ function explicitNegation(text: string): string {
   const numbered = normalizeUnits(text.normalize("NFC")).replaceAll("’", "'").replace(/([\p{L}]+)\s+no\.(?=\s*\d+(?:-\d+)*(?![\p{L}\p{N}-]))/giu, (match, previous: string) =>
     /^(?:a|an|and|are|do|does|had|has|have|is|not|or|the|there|was|were)$/iu.test(previous) ? match : `${previous} number`);
   const normalized = numbered.toLowerCase().replace(/(\d)\s+%/gu, "$1%").replace(/(\d)\s*(kg|g|lb|oz|cm|mm|km)(?![\p{L}\p{N}])/gu, "$1 $2");
-  const englishNo = normalized.replace(/\b(account|invoice|document|order|receipt|ticket|room|policy|contract|reservation|flight|booking)\s+no\.?(?=\s*\d+(?:-?(?!(?:days?|weeks?|months?|years?)\b)[a-z]+|(?:-\d+)*)?(?![\p{L}\p{N}-]))/gu, "$1 number").replace(/\b(is|was)\s+no\.(?=\s*\d+(?:\s+(?:paid|active|available)\b))/gu, "$1 number").replace(/\bno\.(?=\s*\d)/gu, "no ").replace(/\b(?:at|for) no (?:charge|cost|fee)\b/gu, "").replace(/\bno-(?:charge|cost|fee)\b/gu, "free").replace(/\bno longer\b/gu, "");
+  const portugueseQuestion = /^(?:qual|quais|quanto|quando|onde|como|em quanto|por que|posso|você|vocês)(?!\p{L})/u.test(normalized.trimStart());
+  const englishNo = (portugueseQuestion ? normalized.replace(/\bno(?=\s+\p{L})/gu, "em o") : normalized).replace(/\b(account|invoice|document|order|receipt|ticket|room|policy|contract|reservation|flight|booking)\s+no\.?(?=\s*\d+(?:-?(?!(?:days?|weeks?|months?|years?)\b)[a-z]+|(?:-\d+)*)?(?![\p{L}\p{N}-]))/gu, "$1 number").replace(/\b(is|was)\s+no\.(?=\s*\d+(?:\s+(?:paid|active|available)\b))/gu, "$1 number").replace(/\bno\.(?=\s*\d)/gu, "no ").replace(/\b(?:at|for) no (?:charge|cost|fee)\b/gu, "").replace(/\bno-(?:charge|cost|fee)\b/gu, "free").replace(/\bno longer\b/gu, "");
   const english = normalized.match(/\b(?:no longer|not|never|cannot|can't|won't|don't|doesn't|isn't|aren't|wasn't|weren't|shouldn't|wouldn't|couldn't|mustn't|hasn't|haven't|hadn't|didn't)\b/gu)?.length ?? 0;
   const noNouns = (/\b(?:is|are|was|were|do|does|did|can|could|would|should|there|have|has|had|will)\b/u.test(englishNo)
     ? (englishNo.match(/\bno\s+(?:\d+(?:[.,]\d+)*(?:-\d+(?:[.,]\d+)*)?(?:%|[- ]\p{L}+)?(?:\s+\p{L}+)?|\p{L}+)/gu) ?? [])
@@ -36,7 +42,7 @@ function explicitNegation(text: string): string {
   const vietnamese = normalized.match(/(?:^|[^\p{L}\p{N}])(?:không|chẳng)\s+(?!(?:(?:ạ|vậy|nhỉ|nhé|nha|anh|chị|em|bạn|shop|ad|admin|mình|ơi)\s*)+[?.!？。！]*\s*$)(?=\p{L})/gu)?.length ?? 0;
   const portuguese = normalized.match(/(?:^|[^\p{L}\p{N}])(?:não|nunca|jamais)(?![\p{L}\p{N}])/gu)?.length ?? 0;
   const without = normalized.match(/\bwithout\b/gu)?.length ?? 0;
-  return `${english}:${noNouns}:${vietnamese}:${portuguese}:${without}`;
+  return `${english + vietnamese + portuguese}:${noNouns}:${without}`;
 }
 
 function asksForReason(text: string): boolean {

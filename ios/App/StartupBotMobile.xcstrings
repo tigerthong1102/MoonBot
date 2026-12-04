@@ -1,6 +1,54 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Temporary text stays separate. It is lost when you leave this chat.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Văn bản tạm được giữ riêng và sẽ mất khi bạn rời cuộc trò chuyện này."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O texto temporário fica separado e será perdido ao sair desta conversa."
+          }
+        }
+      }
+    },
+    "Write temporary text": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soạn văn bản tạm"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escrever texto temporário"
+          }
+        }
+      }
+    },
+    "Move to empty draft": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chuyển vào bản nháp trống"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para o rascunho vazio"
+          }
+        }
+      }
+    },
     "Retry draft check": {
       "localizations": {
         "vi": { "stringUnit": { "state": "translated", "value": "Kiểm tra lại bản nháp" } },

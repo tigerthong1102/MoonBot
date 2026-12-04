@@ -1682,6 +1682,7 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let updated = try currentResult(try await client.deleteTask(botId: bot.id, threadId: task.threadId), using: client, generation: requestGeneration)
+            try? localDrafts?.clear(task.threadId)
             state.apply(.bot(updated))
             return updated
         } catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return nil }

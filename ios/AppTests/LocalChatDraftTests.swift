@@ -3,6 +3,28 @@ import CompanionCore
 @testable import StartupBot
 
 final class LocalChatDraftTests: XCTestCase {
+    func testTemporaryTextNeverOverwritesRecoveryOrMovesAcrossThreadsOrInstances() throws {
+        func scope() throws -> CompanionClient.DraftScope {
+            let data = try JSONSerialization.data(withJSONObject: [
+                "account": "alice", "historyGeneration": 1, "threadInstance": UUID().uuidString
+            ])
+            return try JSONDecoder().decode(CompanionClient.DraftScope.self, from: data)
+        }
+        let original = try scope(), replaced = try scope()
+        var temporary = TemporaryChatText()
+        temporary.edit("offline", thread: "a", original: original)
+        temporary.edit("other", thread: "b", original: nil)
+        XCTAssertNil(temporary.take(thread: "a", verified: nil, composer: ""))
+        XCTAssertNil(temporary.take(thread: "a", verified: original, composer: "saved"))
+        temporary.edit("edited", thread: "a", original: replaced)
+        XCTAssertNil(temporary.take(thread: "a", verified: replaced, composer: ""))
+        XCTAssertEqual(temporary.text(for: "a"), "edited")
+        XCTAssertEqual(temporary.take(thread: "a", verified: original, composer: ""), "edited")
+        XCTAssertNil(temporary.take(thread: "a", verified: original, composer: ""))
+        XCTAssertEqual(temporary.text(for: "b"), "other")
+        XCTAssertEqual(temporary.take(thread: "b", verified: replaced, composer: ""), "other")
+    }
+
     func testRestartIsolationExpiryAndPreDispatchRemoval() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let id = UUID().uuidString

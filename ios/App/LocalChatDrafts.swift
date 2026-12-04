@@ -88,3 +88,30 @@ struct LocalChatDrafts: Hashable {
         return entry.text
     }
 }
+
+struct TemporaryChatText {
+    private struct Entry {
+        let original: CompanionClient.DraftScope?
+        var text: String
+    }
+
+    private var entries: [String: Entry] = [:]
+
+    func text(for thread: String) -> String { entries[thread]?.text ?? "" }
+
+    mutating func edit(_ text: String, thread: String, original: CompanionClient.DraftScope?) {
+        if text.isEmpty { entries[thread] = nil }
+        else if entries[thread] != nil { entries[thread]?.text = text }
+        else { entries[thread] = Entry(original: original, text: text) }
+    }
+
+    func canUse(thread: String, verified: CompanionClient.DraftScope?, composer: String) -> Bool {
+        guard let entry = entries[thread], let verified, composer.isEmpty else { return false }
+        return entry.original == nil || entry.original == verified
+    }
+
+    mutating func take(thread: String, verified: CompanionClient.DraftScope?, composer: String) -> String? {
+        guard canUse(thread: thread, verified: verified, composer: composer) else { return nil }
+        return entries.removeValue(forKey: thread)?.text
+    }
+}

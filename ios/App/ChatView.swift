@@ -26,6 +26,7 @@ struct ChatView: View {
         DraftRequest(store: session.localDrafts.flatMap { $0.enabled ? $0 : nil },
                      revision: session.clientRevision, thread: threadId, active: scenePhase == .active, retry: draftRetry)
     }
+    @State private var temporaryText = TemporaryChatText()
     @State private var draftRetry = 0
     @State private var verifiedDraft: DraftRequest?
     @State private var draftScope: CompanionClient.DraftScope?
@@ -316,18 +317,22 @@ struct ChatView: View {
             .id(threadId)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            if draftRequest.store != nil && (verifiedDraft != draftRequest || !draftRequest.active) {
-                if draftUnavailable {
-                    draftWarning
-                    Button {
-                        draftRetry += 1
-                    } label: {
-                        Text("Retry draft check", tableName: "StartupBotMobile")
+            if draftRequest.store != nil && verifiedDraft != draftRequest {
+                if draftRequest.active {
+                    temporaryComposer
+                    if draftUnavailable {
+                        draftWarning
+                        Button {
+                            draftRetry += 1
+                        } label: {
+                            Text("Retry draft check", tableName: "StartupBotMobile")
+                        }
+                    } else {
+                        ProgressView()
                     }
-                } else {
-                    ProgressView()
                 }
             } else {
+                if !temporaryText.text(for: threadId).isEmpty { temporaryComposer }
                 composer
             }
         }
@@ -858,7 +863,9 @@ struct ChatView: View {
                 to: chatAtSend, draftScope: scope, expectedRevision: request.revision
             )
             sendingMessage = false
-            guard request.store == draftRequest.store else { return }
+            guard request.store == draftRequest.store, request.revision == session.clientRevision else { return }
+            let activeScope = threadId == chatAtSend.threadId ? draftScope : threadDrafts[chatAtSend.threadId]?.scope
+            guard activeScope == scope else { return }
             guard sent else {
                 let failure = session.actionError ?? AppLanguage.message("Couldn't send this message. Try again.")
                 if threadId == chatAtSend.threadId { attachmentError = failure }
@@ -1114,6 +1121,39 @@ struct ChatView: View {
         fileOpenError = nil
         filePreview?.cleanUp()
         filePreview = nil
+    }
+
+    private var temporaryComposer: some View {
+        let request = draftRequest
+        let scope = request == verifiedDraft ? draftScope : nil
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Temporary text stays separate. It is lost when you leave this chat.", tableName: "StartupBotMobile")
+                .font(.footnote)
+            TextField(text: Binding(
+                get: { temporaryText.text(for: request.thread) },
+                set: { value in
+                    guard request.thread == threadId, request.store == draftRequest.store else { return }
+                    temporaryText.edit(value, thread: request.thread, original: draftScope)
+                }
+            ), axis: .vertical) {
+                Text("Write temporary text", tableName: "StartupBotMobile")
+            }
+            .textFieldStyle(.roundedBorder)
+            .lineLimit(1...4)
+            .id(request.thread)
+            if temporaryText.canUse(thread: request.thread, verified: scope, composer: draft) {
+                Button {
+                    guard request == draftRequest, verifiedDraft == request, scope == draftScope,
+                          let text = temporaryText.take(thread: request.thread, verified: scope, composer: draft) else { return }
+                    draft = text
+                } label: {
+                    Text("Move to empty draft", tableName: "StartupBotMobile")
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+            }
+        }
+        .padding(.horizontal)
     }
 
     private var draftWarning: some View {

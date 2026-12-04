@@ -35,6 +35,15 @@ export function contractFor(contracts,route) {
   return {auth:matches[0].auth,action};
 }
 
+function decimalPrice(value) {
+  if (!Number.isFinite(value) || value <= 0) return false;
+  const [mantissa,exponent] = value.toExponential().split("e");
+  const fractionalDigits = mantissa.split(".")[1]?.length ?? 0;
+  // Foundation Decimal decodes the JSON coefficient with a signed 8-bit base-ten exponent.
+  const coefficientExponent = Number(exponent) - fractionalDigits;
+  return coefficientExponent >= -128 && coefficientExponent <= 127;
+}
+
 function publicRoute(contracts,route) {
   const contract = contractFor(contracts,route);
   const {provider,payer,credentialScope,auth,state,defaultModel} = route;
@@ -44,7 +53,7 @@ function publicRoute(contracts,route) {
     if (!entry) invalidRegistry();
     const {model,maxOutput,maxPromptUsdPerMillion,maxOutputUsdPerMillion} = entry;
     if (!Number.isSafeInteger(maxOutput) || maxOutput < 1 ||
-        ![maxPromptUsdPerMillion,maxOutputUsdPerMillion].every(n => Number.isFinite(n) && n > 0)) invalidRegistry();
+        ![maxPromptUsdPerMillion,maxOutputUsdPerMillion].every(decimalPrice)) invalidRegistry();
     return {model,maxOutput,maxPromptUsdPerMillion,maxOutputUsdPerMillion};
   });
   distinct(models.map(entry => entry.model));

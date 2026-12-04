@@ -80,6 +80,14 @@ tuyến. Nhãn dài tối đa 256 đơn vị UTF-16. Máy chủ từ chối mã 
 sau chuẩn hóa NFC để tránh nhập nhằng trên iOS, nhưng giữ nguyên mã gốc
 khi trả về và khi đối chiếu lựa chọn.
 
+Hai trần giá phải là số JSON dương, hữu hạn. Để iOS đọc đúng bằng
+`Decimal`, số mũ cơ số 10 sau khi chuyển phần định trị thành số nguyên
+phải nằm trong khoảng từ −128 đến 127. Ví dụ `1e-128` đọc được,
+`1.1e-128` bị từ chối vì cần biểu diễn thành `11e-129`. Máy chủ không
+làm tròn để ép giá vào khoảng này. Đây là giới hạn định dạng. Chính sách
+OpenRouter hiện vẫn kiểm tra trần 100 USD trên một triệu token trong
+catalog. Mỗi nhà cung cấp cần chứng cứ giá và chính sách riêng.
+
 Hiện gateway chỉ đăng ký chat văn bản qua OpenRouter. Native chỉ có ví tài khoản.
 Web có thêm OAuth cá nhân khi được bật. `reviewWallet` nhắc kiểm tra nguồn tiền,
 `connect` nhắc kết nối và `reviewConnection` nhắc kiểm tra kết nối hiện tại.

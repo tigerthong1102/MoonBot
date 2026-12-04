@@ -39,11 +39,38 @@ final class MobileProviderCatalogTests: XCTestCase {
     func testAccountWalletStatesAndPublishedLimits() throws {
         for state in ["configured", "paused", "unconfigured"] {
             let catalog = try decode(catalogJSON.replacingOccurrences(of: "configured", with: state))
+            XCTAssertNil(catalog.personal)
             XCTAssertEqual(catalog.wallet.rawValue, state)
             XCTAssertEqual(catalog.defaultModel, "openai/example")
             XCTAssertEqual(catalog.models.first?.maxOutput, 200)
             XCTAssertEqual(catalog.models.first?.maxPromptUsdPerMillion, Decimal(string: "0.25"))
         }
+    }
+
+    func testPersonalRouteIsOptionalSessionScopedAndIndependentOfWallet() throws {
+        let wallet = #"{"provider":"managed","payer":"accountWallet","credentialScope":"account","state":"configured"}"#
+        let personal = #"{"provider":"openrouter","payer":"personal","credentialScope":"session","state":"connected"}"#
+        func response(_ routes: String) -> String {
+            catalogJSON.replacingOccurrences(of: wallet, with: routes)
+        }
+        let connected = try decode(response(wallet + "," + personal))
+        XCTAssertEqual(connected.wallet, .configured)
+        XCTAssertEqual(connected.personal, .connected)
+        let reversed = response(personal + "," + wallet)
+            .replacingOccurrences(of: "connected", with: "connectionRequired")
+            .replacingOccurrences(of: "configured", with: "paused")
+        XCTAssertEqual(try decode(reversed).wallet, .paused)
+        XCTAssertEqual(try decode(reversed).personal, .connectionRequired)
+        for routes in ["", personal, wallet + "," + wallet, personal + "," + personal,
+                       wallet + "," + personal + "," + personal] {
+            XCTAssertThrowsError(try decode(response(routes)))
+        }
+        for (field, value) in [("openrouter", "unknown"), ("personal", "accountWallet"),
+                               ("session", "account"), ("connected", "configured"), ("connected", "unknown")] {
+            let invalid = personal.replacingOccurrences(of: field, with: value)
+            XCTAssertThrowsError(try decode(response(wallet + "," + invalid)), field)
+        }
+        XCTAssertThrowsError(try decode(reversed.replacingOccurrences(of: "alice", with: "bob")))
     }
 
     func testRejectsWrongIdentityAndUnsupportedRoutesInsteadOfInferringFromModel() {

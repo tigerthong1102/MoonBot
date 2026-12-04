@@ -35,16 +35,23 @@ private struct CatalogView: View {
                 Section {
                     LabeledContent("Chat provider") { Text(verbatim: "OpenRouter") }
                     LabeledContent("Runs through") { Text("StartupBot gateway") }
-                    LabeledContent("Payment source") { Text("Account wallet") }
-                    LabeledContent("Wallet configuration") {
+                    LabeledContent("Account wallet") {
                         switch catalog.wallet {
                         case .configured: Text("Configured")
                         case .paused: Text("Paused")
                         case .unconfigured: Text("Not configured")
                         }
                     }
+                    if let personal = catalog.personal {
+                        LabeledContent("Personal OpenRouter for this session") {
+                            switch personal {
+                            case .connected: Text("Account connected")
+                            case .connectionRequired: Text("Connection needed")
+                            }
+                        }
+                    }
                 } footer: {
-                    Text("A bot may have its own default model. Existing chats may use a different payment source. Permissions and budget are checked when you send.")
+                    Text("This list does not show who pays for a message. A bot may have its own default model. Permissions and budget are checked when you send.")
                 }
                 Section {
                     ForEach(catalog.models, id: \.model) { model in

@@ -19,6 +19,11 @@ public struct MobileProviderCatalog: Sendable {
         }
     }
 
+    public enum PersonalState: String, Sendable {
+        case connected, connectionRequired
+    }
+
+    public let personal: PersonalState?
     public let wallet: WalletState
     public let defaultModel: String
     public let models: [Model]
@@ -38,7 +43,7 @@ public struct MobileProviderCatalog: Sendable {
 
     private struct Route: Decodable {
         let provider, payer, credentialScope: String
-        let state: WalletState
+        let state: String
     }
 
     init(data: Data, origin: String, connectionID: String) throws {
@@ -52,12 +57,20 @@ public struct MobileProviderCatalog: Sendable {
               catalog.engines.count == 1, let engine = catalog.engines.first,
               engine.instanceId == "startupbot-text", engine.driverKind == "openrouter",
               engine.execution == "gateway", engine.capabilities == ["textChat"],
-              engine.routes.count == 1, let route = engine.routes.first,
-              route.provider == "managed", route.payer == "accountWallet", route.credentialScope == "account",
+              (1...2).contains(engine.routes.count), let route = engine.routes.first(where: { $0.provider == "managed" }),
+              let walletState = WalletState(rawValue: route.state), route.payer == "accountWallet", route.credentialScope == "account",
               (1...32).contains(engine.models.count), engine.models.allSatisfy(\.valid),
               Set(engine.models.map(\.model)).count == engine.models.count,
               engine.models.contains(where: { $0.model == engine.defaultModel }) else { throw APIError.badURL }
-        wallet = route.state
+        if engine.routes.count == 2 {
+            guard let other = engine.routes.first(where: { $0.provider == "openrouter" }),
+                  other.payer == "personal", other.credentialScope == "session",
+                  let state = PersonalState(rawValue: other.state) else { throw APIError.badURL }
+            personal = state
+        } else {
+            personal = nil
+        }
+        wallet = walletState
         defaultModel = engine.defaultModel
         models = engine.models
     }

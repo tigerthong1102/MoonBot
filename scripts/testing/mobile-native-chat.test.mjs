@@ -1208,6 +1208,18 @@ it("quotes and dispatches personal OpenAI once without a wallet, key persistence
   expect(await (await post("messages",send)).json()).toMatchObject({ok:true,billing:"unverified",threadId});
   expect((await post("messages",send)).status).toBe(409);
   expect((await request(token,"/api/bots/"+bot.id+"/messages",{threadId,sendId:input.id,text:input.prompt})).status).toBe(409);
+  const roster=await (await request(token,"/api/bots")).json();
+  const task=roster.bots[0].tasks.find(t=>t.threadId===threadId);
+  expect(task).toMatchObject({provider:input.provider,payer:"personal",modelReadOnly:true,
+    modelSelection:{instanceId:"openai-direct",model:input.model}});
+  const page=await (await request(token,"/api/threads/"+threadId+"/messages")).json();
+  expect(page.messages).toHaveLength(2);
+  for (const message of page.messages)
+    expect(message).toMatchObject({provider:input.provider,payer:"personal",model:input.model});
+  const patch=await fetch(fixture.url+"/api/bots/"+bot.id+"/tasks/"+threadId,{method:"PATCH",
+    headers:{authorization:"Bearer "+token,"content-type":"application/json"},
+    body:JSON.stringify({modelSelection:bot.modelSelection,requireAvailableModel:true})});
+  expect(patch.status).toBe(409);
   expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
   const db=fixture.ledger.db;
   expect(db.prepare("SELECT state,answer FROM mobile_turns").all()).toEqual([{state:"complete",answer:"answer"}]);

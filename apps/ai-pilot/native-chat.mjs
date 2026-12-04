@@ -159,6 +159,8 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     const turn = live.turn(owner,thread);
     return turn && currentInstance.get(owner,thread,turn.id,turn.instance) ? turn : undefined;
   }
+  const latestDirect = db.prepare(`SELECT u.model FROM mobile_turns t JOIN mobile_byok_usage u USING(owner,id)
+    WHERE t.owner=? AND t.thread=? AND u.provider='openai-direct' ORDER BY t.created DESC,t.rowid DESC LIMIT 1`);
   function bot(owner, id, threads, limit, session) {
     const selected = db.prepare("SELECT thread FROM mobile_native_selection WHERE owner=? AND bot=?").get(owner,id);
     const thread = threads.find(t => t.id === selected?.thread) ?? threads[0];
@@ -168,7 +170,11 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
       notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
       tasks:threads.map(t => {
         const turn = visibleTurn(owner,t.id);
-        return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,modelSelection:models.selection(owner,t.id,config),busy:Boolean(turn),mobileTurnId:turn?.id};
+        const selection = t.provider === "openai-direct"
+          ? {provider:t.provider,payer:"personal",modelReadOnly:true,
+              modelSelection:{instanceId:t.provider,model:latestDirect.get(owner,t.id)?.model ?? ""}}
+          : {modelSelection:models.selection(owner,t.id,config)};
+        return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,...selection,busy:Boolean(turn),mobileTurnId:turn?.id};
       }),
       modelSelection:{instanceId:models.instanceId,model:botDefault(owner,id,config)},
       ...threadPage(owner,thread.id,session,limit) };
@@ -276,6 +282,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
         db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner,taskId);
         threads.splice(threads.indexOf(task),1);
       } else if ("modelSelection" in body) {
+        if (task.provider === "openai-direct") throw new Fault(409,"provider_conflict");
         if (body.requireAvailableModel !== true || Object.keys(body).some(k => !["modelSelection","requireAvailableModel"].includes(k)))
           throw new Fault(400,"invalid_model");
         models.change(owner,task.id,body.modelSelection,models.readCatalog());

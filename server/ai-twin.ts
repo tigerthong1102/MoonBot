@@ -10,7 +10,7 @@ import { MAX_TWIN_LESSONS, persistedTwinLesson, storedTwinLesson, twinLessonAlia
 import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
 
 export const AI_TWIN_PRIVATE_DIR = "ai-twin";
-const MAX_FILE_BYTES = 512 * 1024;
+export const TWIN_MAX_FILE_BYTES = 512 * 1024;
 const id = z.uuid();
 const revision = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const style = z.string().trim().max(AI_TWIN_STYLE_MAX);
@@ -64,12 +64,12 @@ const storedState = z.strictObject({
   twin: storedTwin.nullable(),
   migratedAliasDigest: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
 });
-const diskState = storedState;
+export const twinDiskState = storedState;
 const aliasState = z.strictObject({ schemaVersion: z.literal(1), workspace: z.string().min(1), twinId: id.nullable(), revision: revision.nullable(),
   entries: z.array(z.strictObject({ lessonId: id, fingerprint: z.string().regex(/^[a-f0-9]{64}$/), aliases: twinLessonAliases.unwrap() })).max(MAX_TWIN_LESSONS) });
 type StoredState = z.infer<typeof storedState>;
 
-function aliasFingerprint(lesson: z.infer<typeof persistedTwinLesson>): string {
+export function aliasFingerprint(lesson: z.infer<typeof persistedTwinLesson>): string {
   return createHash("sha256").update(JSON.stringify([lesson.id, lesson.question, lesson.answer, lesson.origin ?? null, lesson.allowProvider ?? false, lesson.updatedAt])).digest("hex");
 }
 
@@ -83,6 +83,32 @@ export class TwinLessonConflict extends Error {
     this.code = code;
   }
 }
+
+export function readOwnedTwinFile(path: string): string | undefined {
+  let fd: number;
+  let original;
+  try {
+    original = lstatSync(path);
+    if (!original.isFile()) throw new Error("Invalid Twin file");
+    const noFollow = process.platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK;
+    fd = openSync(path, constants.O_RDONLY | noFollow);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.nlink !== 1 || stat.dev !== original.dev || stat.ino !== original.ino || stat.size > TWIN_MAX_FILE_BYTES) {
+      throw new Error("Invalid Twin file");
+    }
+    const uid = process.getuid?.();
+    if (uid !== undefined && (stat.uid !== uid || (stat.mode & 0o077) !== 0)) throw new Error("Invalid Twin file permissions");
+    return readFileSync(fd, "utf8");
+  } finally {
+    closeSync(fd);
+  }
+}
+
 
 export function createAiTwinStore(dataDir: string, workspace: string, checkSources?: CheckTwinSources, onWrite?: () => void) {
   const directory = join(dataDir, AI_TWIN_PRIVATE_DIR);
@@ -102,41 +128,16 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
 
   const empty: StoredState = { schemaVersion: 1, owner: "desktop-owner", workspace, creationEpoch: "initial", twin: null };
 
-  function readOwned(path: string): string | undefined {
-    let fd: number;
-    let original;
-    try {
-      original = lstatSync(path);
-      if (!original.isFile()) throw new Error("Invalid Twin file");
-      const noFollow = process.platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK;
-      fd = openSync(path, constants.O_RDONLY | noFollow);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-      throw error;
-    }
-    try {
-      const stat = fstatSync(fd);
-      if (!stat.isFile() || stat.nlink !== 1 || stat.dev !== original.dev || stat.ino !== original.ino || stat.size > MAX_FILE_BYTES) {
-        throw new Error("Invalid Twin file");
-      }
-      const uid = process.getuid?.();
-      if (uid !== undefined && (stat.uid !== uid || (stat.mode & 0o077) !== 0)) throw new Error("Invalid Twin file permissions");
-      return readFileSync(fd, "utf8");
-    } finally {
-      closeSync(fd);
-    }
-  }
-
   function read(): StoredState {
     if (!directoryExists()) return empty;
-    const content = readOwned(file);
+    const content = readOwnedTwinFile(file);
     if (content === undefined) return empty;
-    const state: StoredState = diskState.parse(JSON.parse(content));
+    const state: StoredState = twinDiskState.parse(JSON.parse(content));
     if (state.workspace !== workspace) throw new Error("Twin belongs to another workspace");
     if (state.schemaVersion === 1) {
       for (const lesson of state.twin?.lessons ?? []) delete lesson.origin;
     }
-    const savedAliases = state.schemaVersion !== 3 && state.twin ? readOwned(aliasesFile) : undefined;
+    const savedAliases = state.schemaVersion !== 3 && state.twin ? readOwnedTwinFile(aliasesFile) : undefined;
     if (savedAliases !== undefined && state.twin) {
       const sidecar = aliasState.parse(JSON.parse(savedAliases));
       if (sidecar.workspace !== workspace) throw new Error("Twin alias owner changed");
@@ -185,8 +186,8 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
   function save(state: StoredState): AiTwinView {
     if (!directoryExists()) mkdirSync(directory, { mode: 0o700 });
     const content = JSON.stringify({ ...state, schemaVersion: state.schemaVersion === 3 ? 3 : 2 });
-    if (Buffer.byteLength(content) > MAX_FILE_BYTES) throw new TwinLessonConflict("twin_lessons_full");
-    const legacy = readOwned(aliasesFile);
+    if (Buffer.byteLength(content) > TWIN_MAX_FILE_BYTES) throw new TwinLessonConflict("twin_lessons_full");
+    const legacy = readOwnedTwinFile(aliasesFile);
     if (legacy !== undefined) {
       const current = read();
       const digest = createHash("sha256").update(legacy).digest("hex");
@@ -194,7 +195,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
         throw new TwinAliasMigrationRequired("Twin alias migration required");
       }
       const migrated = JSON.stringify(current);
-      if (Buffer.byteLength(migrated) > MAX_FILE_BYTES) throw new TwinAliasMigrationRequired("Twin alias migration required");
+      if (Buffer.byteLength(migrated) > TWIN_MAX_FILE_BYTES) throw new TwinAliasMigrationRequired("Twin alias migration required");
       writeFileAtomic(file, migrated, { mode: 0o600 });
       if (process.platform !== "win32") {
         const dir = openSync(directory, constants.O_RDONLY | constants.O_DIRECTORY);

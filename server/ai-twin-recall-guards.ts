@@ -50,6 +50,7 @@ export function twinQuestionsCompatible(a: string, b: string): boolean {
   const simpleCancellationPolicy = (text: string) => {
     const question = text.toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
     if (/^(?:(?:is|are)\s+)?cancellations?\s+(?:(?:is|are)\s+)?(?:allowed|permitted)$/u.test(question)) return "allowed";
+    if (/^(?:(?:is|are)\s+)?cancellations?\s+(?:(?:is|are)\s+)?(?:prohibited|forbidden)$/u.test(question)) return "prohibited";
     if (/^(?:(?:is|are)\s+(?:there\s+)?)?no\s+cancellations?\s+(?:(?:is|are)\s+)?(?:allowed|permitted)$/u.test(question)) return "prohibited";
     return undefined;
   };

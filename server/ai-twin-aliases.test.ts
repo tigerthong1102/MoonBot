@@ -7,6 +7,12 @@ import { AI_TWIN_PRIVATE_DIR, createAiTwinStore, saveTwinLessonInput } from "./a
 import { persistedTwinLesson } from "./ai-twin-lessons.ts";
 import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
 
+it("distinguishes permission from prohibition for cancellations", () => {
+  expect(twinQuestionsCompatible("Is cancellation allowed?", "Is cancellation prohibited?")).toBe(false);
+  expect(twinQuestionsCompatible("Are cancellations permitted?", "Are cancellations forbidden?")).toBe(false);
+  expect(twinQuestionsCompatible("Is cancellation prohibited?", "Is cancellation forbidden?")).toBe(true);
+});
+
 const writes = vi.hoisted(() => ({ fail: false }));
 
 it("accepts equivalent singular and plural negative policy questions", () => {

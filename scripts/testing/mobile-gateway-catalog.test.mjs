@@ -139,11 +139,11 @@ it("preserves positive JSON price ceilings that fit the native Decimal coefficie
     displayName:"Fixture",routes:[{...route,models:[{...model,[field]:value}]}],
   })}]).describe().engines[0].routes[0].models[0][field];
   for (const field of ["maxPromptUsdPerMillion","maxOutputUsdPerMillion"]) {
-    for (const value of [1e-128,1.1e-127,1.2345678901234567e-112,0.25,100,1e127,1.1e128,1.2345678901234567e143]) {
+    for (const value of [1e-128,1.1e-127,1.2345678901234007e-112,0.25,100,1e127,1.1e128,1.2345678901234007e143]) {
       expect(JSON.stringify(read(field,value))).toBe(JSON.stringify(value));
     }
     for (const value of [0,-1,NaN,Infinity,"0.25",Number.MIN_VALUE,1e-200,1e-129,1.1e-128,
-      1.2345678901234567e-113,1e128,1.2345678901234567e144,Number.MAX_VALUE]) {
+      1.2345678901234007e-113,1e128,1.2345678901234007e144,Number.MAX_VALUE]) {
       expect(()=>read(field,value)).toThrow("invalid_provider_registry");
     }
   }

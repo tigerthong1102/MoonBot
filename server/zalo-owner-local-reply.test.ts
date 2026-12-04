@@ -75,6 +75,22 @@ it("does not pass the private message to a model server that cannot prove trunca
   } finally { f.db.close(); }
 });
 
+it.each(["revoke", "disable", "source-changed"])("does not pass a private message to the model after %s during its probe", async condition => {
+  const f = fixture();
+  try {
+    f.localRequest.mockImplementation(async () => {
+      if (condition === "revoke") f.pilot.remove(f.endpoint.endpoint);
+      if (condition === "disable") f.disable();
+      if (condition === "source-changed") f.db.prepare("UPDATE zalo_events SET text=?").run("changed");
+      return overflow();
+    });
+    expect(await f.create().replyOnce(f.key, "1:fixture", new AbortController().signal)).toEqual({ status: "draft-unavailable" });
+    expect(f.localRequest).toHaveBeenCalledOnce();
+    expect(String(f.localRequest.mock.calls[0][1]?.body)).not.toContain("Xin chào");
+    expect(f.zaloRequest).not.toHaveBeenCalled();
+  } finally { f.db.close(); }
+});
+
 it("accepts a short reply with bounded model context metadata larger than 16 KiB", async () => {
   const f = fixture();
   try {

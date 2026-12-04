@@ -6,7 +6,7 @@ const responseSchema = z.object({ response: z.string().max(2000), done: z.litera
 
 export function createZaloOwnerDraft(model: string, request: typeof fetch = fetch, startServer = startZaloLocalServer) {
   if (!isZaloLocalModel(model)) throw new Error("invalid-local-model");
-  return async (message: string, signal: AbortSignal) => {
+  return async (message: string, signal: AbortSignal, beforePrompt: () => boolean) => {
     if (!message || message.length > 8000 || signal.aborted) return;
     const timeout = AbortSignal.any([signal, AbortSignal.timeout(60_000)]);
     const server = await startServer(timeout);
@@ -30,6 +30,7 @@ export function createZaloOwnerDraft(model: string, request: typeof fetch = fetc
         if (!parsed.success || !/exceeds.*context/i.test(parsed.data.error) || timeout.aborted) return;
       } catch { return; }
       finally { await probeReader.cancel().catch(() => {}); }
+      if (timeout.aborted || !beforePrompt()) return;
       const response = await request(server.url, {
         method: "POST", redirect: "error", signal: timeout, headers: { "content-type": "application/json" },
         body: JSON.stringify({ model, stream: false, truncate: false, shift: false, options: { num_predict: 256 },

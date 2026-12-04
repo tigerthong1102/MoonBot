@@ -31,7 +31,14 @@ export function createZaloOwnerLocalReply(options: {
             source.conversationId !== options.owner.conversationId) return { status: "source-unavailable" } as const;
         if (source.accountHeld || source.delivery === "unknown") return { status: "unknown" } as const;
         if (source.delivery === "acknowledged") return { status: "already-replied", ...(source.receiptId ? { receiptId: source.receiptId } : {}) } as const;
-        const text = await draft(source.sourceText, signal);
+        const sourceCurrent = () => {
+          if (!options.allowed() || signal.aborted) return false;
+          const current = store.source(key);
+          return !!current && !current.delivery && !current.accountHeld && current.accountId === source.accountId &&
+            current.senderId === source.senderId && current.conversationId === source.conversationId &&
+            current.sourceText === source.sourceText && current.sourceTime === source.sourceTime;
+        };
+        const text = await draft(source.sourceText, signal, sourceCurrent);
         if (!text || signal.aborted || !options.allowed()) return { status: "draft-unavailable" } as const;
         const preview = store.preview({ grantId: source.grantId, sourceId: source.sourceId }, text);
         if (!preview || preview.source.accountId !== source.accountId || preview.source.senderId !== source.senderId ||

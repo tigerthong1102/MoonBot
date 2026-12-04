@@ -361,6 +361,21 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
         tasks?.first { $0.threadId == threadId }?.modelSelection ?? modelSelection
     }
 
+    public func stillShowsSelection(from saved: Bot) -> Bool {
+        guard id.utf8.elementsEqual(saved.id.utf8),
+              let shown = projected(forThread: saved.threadId),
+              shown.currentTaskModelSelection.exactlyMatches(saved.currentTaskModelSelection) else { return false }
+        let before = saved.tasks?.filter { $0.threadId == saved.threadId } ?? []
+        let after = tasks?.filter { $0.threadId == saved.threadId } ?? []
+        guard before.count == after.count, after.count <= 1 else { return false }
+        if let task = after.first {
+            return task.threadId.utf8.elementsEqual(saved.threadId.utf8) &&
+                task.strictModelVariant == before.first?.strictModelVariant &&
+                task.followsBotModel == before.first?.followsBotModel
+        }
+        return threadId.utf8.elementsEqual(saved.threadId.utf8)
+    }
+
     public var currentTaskBusy: Bool? {
         tasks?.first { $0.threadId == threadId }?.busy ?? busy
     }

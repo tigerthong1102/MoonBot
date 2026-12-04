@@ -27,7 +27,12 @@ struct AgentProfileView: View {
     @State private var modelDraft: ModelSelection
     private var selectedInstanceID: String { modelDraft.instanceId }
     private var selectedModelID: String { modelDraft.model }
-    @State private var savedModel: ModelSelection
+    @State private var savedBot: Bot
+    private var savedModel: ModelSelection { savedBot.currentTaskModelSelection }
+    private var selectionUnchanged: Bool {
+        savedBot.id == bot.id && savedBot.threadId == bot.threadId &&
+            session.state.bot(bot.id)?.stillShowsSelection(from: savedBot) == true
+    }
     @State private var modelChangeUnconfirmed = false
     @State private var busy = false
     @StateObject private var voicePreview = VoicePreviewPlayer()
@@ -46,7 +51,7 @@ struct AgentProfileView: View {
         _voice = State(initialValue: bot.voice ?? "")
         _speakReplies = State(initialValue: bot.speakReplies == true)
         _modelDraft = State(initialValue: bot.currentTaskModelSelection)
-        _savedModel = State(initialValue: bot.currentTaskModelSelection)
+        _savedBot = State(initialValue: bot)
         _baseline = State(initialValue: ProfileFormSnapshot(bot: bot))
     }
 
@@ -102,7 +107,7 @@ struct AgentProfileView: View {
     }
 
     private var canApplyModel: Bool {
-        guard modelsLoaded, current.busy != true,
+        guard selectionUnchanged, modelsLoaded, current.busy != true,
               let selectedInstance, selectedInstance.snapshot.isAvailable
         else { return false }
         guard !selectedInstance.models.options.contains(where: { $0.id == selectedModelID && ($0.orgBlocked == true || $0.needsCliUpdate != nil) }) else { return false }
@@ -169,10 +174,12 @@ struct AgentProfileView: View {
             Form {
                 if session.canAdminister || session.isMobileAccount {
                     Section {
-                        if !session.isMobileAccount, let stored = savedModel.variant {
+                        if selectionUnchanged, !session.isMobileAccount, let stored = savedModel.variant {
                             LabeledContent("Saved variant") { Text(verbatim: stored) }
                         }
-                        if !modelsLoaded {
+                        if !selectionUnchanged {
+                            Text("The thread or its model changed. Reopen the profile to see the current selection.")
+                        } else if !modelsLoaded {
                             HStack {
                                 Text("Loading models")
                                 Spacer()
@@ -446,10 +453,9 @@ struct AgentProfileView: View {
             instances.contains { $0.instanceId == savedModel.instanceId && $0.capabilities?.strictModelVariants == true }
         let result = await session.updateModel(modelDraft, for: current, revision: revision, confirmThread: confirm)
         guard !Task.isCancelled, revision == session.clientRevision else { return }
-        if let updated = result {
-            let model = updated.projected(forThread: bot.threadId)?.currentTaskModelSelection ?? modelDraft
-            modelDraft = model
-            savedModel = model
+        if let updated = result?.projected(forThread: bot.threadId) {
+            modelDraft = updated.currentTaskModelSelection
+            savedBot = updated
         } else {
             modelChangeUnconfirmed = true
         }

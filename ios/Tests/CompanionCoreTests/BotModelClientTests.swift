@@ -137,6 +137,20 @@ final class BotModelClientTests: XCTestCase {
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(BotModelRequestStub.capturedBody)) as? [String: Any])
         XCTAssertEqual(body["requireAvailableModel"] as? String, "variant")
         XCTAssertEqual(body["modelSelection"] as? [String: String], ["instanceId":"a","model":"m","variant":"max"])
+        let saved = try XCTUnwrap(bot.projected(forThread: "target"))
+        XCTAssertTrue(bot.stillShowsSelection(from: saved))
+        var peer = bot
+        peer.tasks?[1].modelSelection?.variant = "different"
+        XCTAssertFalse(peer.stillShowsSelection(from: saved))
+        peer = bot
+        peer.tasks?[1].strictModelVariant = nil
+        XCTAssertFalse(peer.stillShowsSelection(from: saved))
+        peer = bot
+        peer.tasks?[1].followsBotModel = true
+        XCTAssertFalse(peer.stillShowsSelection(from: saved))
+        peer = bot
+        peer.tasks?.removeLast()
+        XCTAssertFalse(peer.stillShowsSelection(from: saved))
         XCTAssertTrue(try XCTUnwrap(bot.tasks?.last).hasIndependentVariant)
         for invalid in [reply.replacingOccurrences(of: #""strictModelVariant":true"#, with: #""strictModelVariant":false"#),
                         reply.replacingOccurrences(of: #""strictModelVariant":true,"#, with: ""),

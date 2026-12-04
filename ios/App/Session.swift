@@ -1817,10 +1817,10 @@ final class Session: ObservableObject {
 
     func updateModel(_ selection: ModelSelection, for bot: Bot, revision: UUID, confirmThread: Bool) async -> Bot? {
         let requestGeneration = runtimeGeneration
-        guard !Task.isCancelled, revision == clientRevision, let client else { return nil }
+        guard !Task.isCancelled, revision == clientRevision, state.bot(bot.id)?.stillShowsSelection(from: bot) == true, let client else { return nil }
         do {
             let updated = try currentResult(try await client.updateModel(botId: bot.id, selection: selection, threadId: bot.threadId, confirmThread: confirmThread || bot.currentTaskModelSelection.variant != nil), using: client, generation: requestGeneration)
-            guard !Task.isCancelled, revision == clientRevision else { return nil }
+            guard !Task.isCancelled, revision == clientRevision, state.bot(bot.id)?.stillShowsSelection(from: bot) == true else { return nil }
             state.apply(.bot(updated))
             return updated
         } catch {

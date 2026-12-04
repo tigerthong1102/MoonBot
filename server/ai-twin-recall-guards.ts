@@ -47,6 +47,13 @@ function asksForReason(text: string): boolean {
 export function twinQuestionsCompatible(a: string, b: string): boolean {
   a = a.replace(/\s+/gu, " ");
   b = b.replace(/\s+/gu, " ");
+  const simpleUnavailablePolicy = (text: string) => {
+    const question = text.toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
+    const match = /^(?:is|are)\s+(?:there\s+no\s+(refunds?|returns?|payments?|discounts?|credits?|guarantees?)|(refunds?|returns?|payments?|discounts?|credits?|guarantees?)\s+unavailable)$/u.exec(question);
+    return (match?.[1] ?? match?.[2])?.replace(/s$/u, "");
+  };
+  const firstPolicy = simpleUnavailablePolicy(a);
+  if (firstPolicy && firstPolicy === simpleUnavailablePolicy(b)) return true;
   const comparisonText = (text: string) => text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
   if ((/\bwithout\b/iu.test(a) || /\bwithout\b/iu.test(b)) && comparisonText(a) !== comparisonText(b)) {
     const condition = (text: string) => /^(?:(?!\b(?:with|without)\b).)*\bwithout\s+(?:(?:a|an|the)\s+)?([\p{L}]+(?:\s+[\p{L}]+)*)[?.!]*$/iu.exec(text.trim())?.[1]?.toLowerCase();

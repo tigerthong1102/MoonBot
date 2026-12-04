@@ -12,6 +12,10 @@ const writes = vi.hoisted(() => ({ fail: false }));
 it("accepts equivalent singular and plural negative policy questions", () => {
   expect(twinQuestionsCompatible("Is there no refund?", "Are there no refunds?")).toBe(true);
   expect(twinQuestionsCompatible("Is there no delivery on Sunday?", "Are there no deliveries on Sunday?")).toBe(true);
+  expect(twinQuestionsCompatible("Are there no refunds?", "Are refunds unavailable？")).toBe(true);
+  expect(twinQuestionsCompatible("Are there no refunds on Sunday?", "Are refunds unavailable?")).toBe(false);
+  expect(twinQuestionsCompatible("Are there no refunds?", "Are returns unavailable?")).toBe(false);
+  expect(twinQuestionsCompatible("Are there no refunds?", "Are refunds available?")).toBe(false);
 });
 
 it("recognizes an unqualified combined policy without allowing a changed policy", () => {

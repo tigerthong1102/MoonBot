@@ -16,7 +16,10 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
   const {db} = ledger;
   db.exec(`CREATE TABLE IF NOT EXISTS gateway_pins(
     owner TEXT, id TEXT, fingerprint TEXT NOT NULL, state TEXT NOT NULL, evidence TEXT,
-    PRIMARY KEY(owner,id)); CREATE INDEX IF NOT EXISTS gateway_blocked_owner ON gateway_pins(owner) WHERE state='blocked'`);
+    PRIMARY KEY(owner,id)); CREATE INDEX IF NOT EXISTS gateway_blocked_owner ON gateway_pins(owner) WHERE state='blocked';
+    CREATE TABLE IF NOT EXISTS gateway_pending_evidence(
+      ticket INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, id TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS gateway_pending_owner ON gateway_pending_evidence(owner)`);
   check(typeof accounting.blockOwner==="function");
   const read = (owner,id) => db.prepare("SELECT * FROM gateway_pins WHERE owner=? AND id=?").get(owner,id);
   function current(request) {
@@ -36,6 +39,7 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
     const pin = freeze({id,review,sessionProof,historyGeneration,threadId,threadInstance,promptHash:digest(prompt),
       revision,credentialProof,tariffProof,validFrom,expiresAt,reserveMicros});
     check(!db.prepare("SELECT 1 FROM gateway_pins WHERE owner=? AND state='blocked'").get(account));
+    check(!db.prepare("SELECT 1 FROM gateway_pending_evidence WHERE owner=?").get(account));
     fresh(pin);
     return {pin,confirmation:hash(pin),start};
   }
@@ -94,8 +98,16 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
     }
     function observe(eventData) {
       let accepted;
-      let fencing = false;
+      let ticket;
+      let hookAttempted = false;
+      function finish() {
+        check(db.prepare("DELETE FROM gateway_pending_evidence WHERE ticket=? AND owner=? AND id=?")
+          .run(ticket,account,id).changes===1);
+      }
       try {
+        // A full adapter rollback must leave an independently committed owner fence.
+        ticket = ledger.tx(()=>db.prepare("INSERT INTO gateway_pending_evidence(owner,id) VALUES(?,?)")
+          .run(account,id).lastInsertRowid);
         const {generation,inputTokens,outputTokens,model} = eventData;
         check(typeof generation==="string" && generation.isWellFormed() && generation.trim() && generation.length<=256 &&
           typeof model==="string" && model.isWellFormed() && count(inputTokens) && count(outputTokens));
@@ -110,20 +122,22 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
           db.prepare("UPDATE gateway_pins SET evidence=?,state=? WHERE owner=? AND id=?")
             .run(hash(event),valid && permitted ? "attempted":"blocked",account,id);
           if (!valid || !permitted) {
-            fencing = true;
+            hookAttempted = true;
             blockOwner();
           }
+          finish();
           return valid && permitted;
         });
       } catch {
         failed = true;
-        if (fencing) ledger.tx(blockPin);
-        else {
-          try {
-            ledger.tx(blockOwner);
-          } catch {
-            ledger.tx(blockPin);
-          }
+        try {
+          ledger.tx(()=>{
+            if (hookAttempted) blockPin();
+            else blockOwner();
+            if (ticket!==undefined) finish();
+          });
+        } catch {
+          ledger.tx(blockPin);
         }
       }
       if (!accepted) {

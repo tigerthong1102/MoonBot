@@ -35,8 +35,18 @@ function fixture() {
     f.db=ledger.db;
     f.db.exec("CREATE TABLE IF NOT EXISTS holds(id TEXT PRIMARY KEY COLLATE NOCASE,payer TEXT); CREATE TABLE IF NOT EXISTS events(payload TEXT); CREATE TABLE IF NOT EXISTS blocks(owner TEXT,reason TEXT)");
     const tx=ledger.tx.bind(ledger);
-    ledger.tx=work=>{const result=tx(work);f.afterCommit?.();return result;};
-    Object.assign(f,gatewayExecution({ledger,drivers:f.drivers,scope:()=>f.scope,now:()=>f.time,accounting:{
+    ledger.tx=work=>{
+      let result;
+      try { result=tx(work); } catch(error) { f.afterRollback?.();throw error; }
+      f.afterCommit?.();
+      return result;
+    };
+    f.peer=()=>{
+      const peer=new Ledger(join(dir,"fixture.db"));
+      afterEach(()=>peer.db.close());
+      return gatewayExecution({ledger:peer,drivers:f.drivers,scope:()=>f.scope,now:()=>f.time,accounting:f.accounting});
+    };
+    Object.assign(f,gatewayExecution({ledger,drivers:f.drivers,scope:()=>f.scope,now:()=>f.time,accounting:f.accounting={
       reserve(db,pin){
         expect(db.isTransaction && Object.isFrozen(pin.review.choice)).toBe(true);
         db.prepare("INSERT INTO holds VALUES(?,?)").run(pin.id,pin.review.choice.payer);
@@ -193,11 +203,44 @@ it.each(["conflict","malformed"])("persists an independent pin fence after full 
   f.afterCommit=()=>commits.push(f.rows("gateway_pins")[0].state);
   f.run=({observe})=>{observe(usage);observe(reason==="conflict"?{...usage,model:"other"}:null);return true;};
   await expect(f.send(r,q)).rejects.toThrow();
-  expect(commits).toEqual(["held","attempted","attempted","blocked"]);
+  expect(commits).toEqual(["held","attempted","attempted","attempted","attempted","blocked"]);
   f.afterCommit=undefined;
   f.open();
   expect(f.rows("blocks")).toEqual([]);
   expect(f.rows("events")).toHaveLength(1);
+  expect(f.rows("holds")).toHaveLength(1);
+  await expect(f.send(next,other)).rejects.toThrow();
+  expect(f.calls).toEqual(["a"]);
+});
+it.each(["blocks","events"])("denies a second connection in the rollback window for %s",async table=>{
+  const f=fixture(),peer=f.peer(),r=request(),next=request("c",id.replace("a","b"));
+  const other=peer.quote(next).confirmation;
+  f.db.exec("CREATE TRIGGER abort_write BEFORE INSERT ON "+table+" BEGIN SELECT RAISE(ROLLBACK,'abort'); END");
+  let concurrent;
+  f.afterRollback=()=>{
+    f.afterRollback=undefined;
+    concurrent=peer.send(next,other);
+  };
+  f.run=({observe})=>{observe({...usage,model:"different"});return true;};
+  await expect(f.send(r,f.quote(r).confirmation)).rejects.toThrow();
+  await expect(concurrent).rejects.toThrow("gateway_execution_refused");
+  expect(f.calls).toEqual(["a"]);
+  expect(f.rows("holds")).toHaveLength(1);
+  f.open();
+  await expect(f.send(next,other)).rejects.toThrow();
+});
+it("retains the pending barrier after both accounting and recovery fail across reopen",async()=>{
+  const f=fixture(),r=request(),next=request("c",id.replace("a","b"));
+  const other=f.quote(next).confirmation;
+  f.db.exec(`
+    CREATE TRIGGER abort_record BEFORE INSERT ON events BEGIN SELECT RAISE(ROLLBACK,'abort record'); END;
+    CREATE TRIGGER abort_recovery BEFORE UPDATE OF state ON gateway_pins WHEN NEW.state='blocked'
+      BEGIN SELECT RAISE(ROLLBACK,'abort recovery'); END;
+  `);
+  await expect(f.send(r,f.quote(r).confirmation)).rejects.toThrow();
+  f.open();
+  expect(f.rows("gateway_pins")[0].state).toBe("uncertain");
+  expect(f.rows("gateway_pending_evidence")).toHaveLength(1);
   expect(f.rows("holds")).toHaveLength(1);
   await expect(f.send(next,other)).rejects.toThrow();
   expect(f.calls).toEqual(["a"]);

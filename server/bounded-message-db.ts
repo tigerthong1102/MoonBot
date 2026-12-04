@@ -10,15 +10,16 @@ type Bounded = { message: Message; screenBytes: number };
 const parse = (json: string): Message => JSON.parse(json) as Message;
 
 export function createBoundedMessageReads(prepared: (sql: string) => StatementSync) {
-  function boundedMessage(threadId: string, id: string, kind: string, role: string, size: number, maxRowBytes: number): Bounded | null {
+  function boundedMessage(threadId: string, id: string, kind: string, role: string, size: number, maxRowBytes: number, omitBotText = false): Bounded | null {
     const screen = size > maxRowBytes && kind === "screen" && role === "bot";
-    if (size > maxRowBytes && (!screen || size > MAX_BOUNDED_SCREEN_BYTES)) return null;
-    const sql = screen ? "SELECT CASE WHEN kind = 'screen' AND role = 'bot' AND octet_length(json) <= ? THEN json_remove(json, '$.png') ELSE NULL END AS json, octet_length(json) AS actual_size FROM messages WHERE thread_id = ? AND id = ?" : "SELECT json, octet_length(json) AS actual_size FROM messages WHERE thread_id = ? AND id = ?";
-    const row = (screen ? prepared(sql).get(MAX_BOUNDED_SCREEN_BYTES, threadId, id) : prepared(sql).get(threadId, id)) as { json: string | null; actual_size: number } | undefined;
-    if (!row?.json || Buffer.byteLength(row.json) > maxRowBytes || (!screen && row.actual_size > maxRowBytes)) return null;
+    const botText = omitBotText && size > maxRowBytes && kind === "text" && role === "bot";
+    if (size > maxRowBytes && (!(screen || botText) || size > MAX_BOUNDED_SCREEN_BYTES)) return null;
+    const sql = screen ? "SELECT CASE WHEN kind = 'screen' AND role = 'bot' AND octet_length(json) <= ? THEN json_remove(json, '$.png') ELSE NULL END AS json, octet_length(json) AS actual_size FROM messages WHERE thread_id = ? AND id = ?" : botText ? "SELECT CASE WHEN kind = 'text' AND role = 'bot' AND octet_length(json) <= ? THEN json_remove(json, '$.text') ELSE NULL END AS json, octet_length(json) AS actual_size FROM messages WHERE thread_id = ? AND id = ?" : "SELECT json, octet_length(json) AS actual_size FROM messages WHERE thread_id = ? AND id = ?";
+    const row = (screen || botText ? prepared(sql).get(MAX_BOUNDED_SCREEN_BYTES, threadId, id) : prepared(sql).get(threadId, id)) as { json: string | null; actual_size: number } | undefined;
+    if (!row?.json || Buffer.byteLength(row.json) > maxRowBytes || (!(screen || botText) && row.actual_size > maxRowBytes)) return null;
     const message = parse(row.json);
     if (message.kind !== kind || message.role !== role) return null;
-    return { message, screenBytes: screen ? row.actual_size : 0 };
+    return { message, screenBytes: screen || botText ? row.actual_size : 0 };
   }
 
   function readBoundedThreadTail(threadId: string, legacyFile: string, limit: number, maxRowBytes: number): Tail {
@@ -43,7 +44,7 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     return { messages, activeLeafId, hasMore };
   }
 
-  function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number): Message[] | null {
+  function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number, omitBotText = false): Message[] | null {
     const path: Message[] = [], seen = new Set<string>();
     let screenBytes = 0;
     let id: string | null = leaf;
@@ -51,8 +52,8 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
       if (seen.has(id) || path.length >= limit) return null;
       seen.add(id);
       const row = prepared("SELECT kind, role, octet_length(json) AS size, CASE WHEN octet_length(json) <= ? THEN json ELSE NULL END AS small_json FROM messages WHERE thread_id = ? AND id = ?").get(maxRowBytes, threadId, id) as Omit<Meta, "id"> | undefined;
-      if (!row || (row.size > maxRowBytes && row.kind === "screen" && row.role === "bot" && screenBytes + row.size > MAX_BOUNDED_SCREEN_TOTAL_BYTES)) return null;
-      const bounded: Bounded | null = row.small_json ? { message: parse(row.small_json), screenBytes: 0 } : boundedMessage(threadId, id, row.kind, row.role, row.size, maxRowBytes);
+      if (!row || (row.size > maxRowBytes && row.role === "bot" && (row.kind === "screen" || (omitBotText && row.kind === "text")) && screenBytes + row.size > MAX_BOUNDED_SCREEN_TOTAL_BYTES)) return null;
+      const bounded: Bounded | null = row.small_json ? { message: parse(row.small_json), screenBytes: 0 } : boundedMessage(threadId, id, row.kind, row.role, row.size, maxRowBytes, omitBotText);
       if (!bounded || bounded.message.kind !== row.kind || bounded.message.role !== row.role) return null;
       screenBytes += bounded.screenBytes;
       if (screenBytes > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return null;

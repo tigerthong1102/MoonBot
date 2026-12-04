@@ -669,6 +669,30 @@ describe("message-db", () => {
     screens.messagesFor("bounded-screen");
     expect(screens.boundedActivePath("bounded-screen", 3, 1_024)?.map(item => item.id)).toEqual(["before", "screen", "after"]);
     expect(screens.boundedActivePath("bounded-screen", 3, 1_024)?.[1]?.png).toBeUndefined();
+    insertMessage("bounded-bot-text", msg("before", "question", { parentId: null }));
+    insertMessage("bounded-bot-text", msg("large", "x".repeat(20_000), { parentId: "before", role: "bot", workBotReviewHold: true }));
+    insertMessage("bounded-bot-text", msg("after", "answer", { parentId: "large" }));
+    setActiveLeaf("bounded-bot-text", "after");
+    const botText = new Store(selection);
+    expect(botText.boundedActivePath("bounded-bot-text", 3, 1_024)).toBeNull();
+    const coldText = botText.boundedActivePath("bounded-bot-text", 3, 1_024, false, undefined, true);
+    expect(coldText?.map(item => item.id)).toEqual(["before", "large", "after"]);
+    expect(coldText?.[1]).toMatchObject({ role: "bot", workBotReviewHold: true });
+    expect(coldText?.[1]?.text).toBeUndefined();
+    botText.messagesFor("bounded-bot-text");
+    expect(botText.boundedActivePath("bounded-bot-text", 3, 1_024, false, undefined, true)).toEqual(coldText);
+    expect(botText.boundedActivePath("bounded-bot-text", 3, 1_024, true, undefined, true)).toBeNull();
+    let parent: string | null = null;
+    for (let index = 0; index < 10; index++) {
+      const id = `large-${index}`;
+      insertMessage("bounded-bot-budget", msg(id, "x".repeat(900_000), { parentId: parent, role: "bot" }));
+      parent = id;
+    }
+    setActiveLeaf("bounded-bot-budget", parent);
+    const botBudget = new Store(selection);
+    expect(botBudget.boundedActivePath("bounded-bot-budget", 10, 1_024, false, undefined, true)).toBeNull();
+    botBudget.messagesFor("bounded-bot-budget");
+    expect(botBudget.boundedActivePath("bounded-bot-budget", 10, 1_024, false, undefined, true)).toBeNull();
     insertMessage("bounded-cycle", msg("cycle", "circular", { parentId: "cycle" }));
     setActiveLeaf("bounded-cycle", "cycle");
     expect(new Store(selection).boundedActivePath("bounded-cycle", 2, 1_024)).toBeNull();

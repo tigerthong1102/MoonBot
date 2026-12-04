@@ -106,7 +106,7 @@ export function createAiTwinHost(deps: {
     return rows;
   }
 
-  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false, proof = false, snapshot?: LearningSnapshot) {
+  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false, proof = false, snapshot?: LearningSnapshot, omitBotText = false) {
     if (!sources.length || !deps.mayLearn()) return [];
     const visible = deps.visible(auth);
     const currentSnapshot: LearningSnapshot | undefined = snapshot ?? (evidence ? { sources: new Map(), bytes: 0 } : undefined);
@@ -120,7 +120,9 @@ export function createAiTwinHost(deps: {
         if (currentSnapshot?.exhausted) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
         const requireComplete = deps.requiresCompleteOwnerHistory?.() === true;
         let history: Message[] | undefined;
-        let path = store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, requireComplete, requireComplete ? rows => { history = rows; } : undefined);
+        let path = omitBotText && !requireComplete
+          ? store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, false, undefined, true)
+          : store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, requireComplete, requireComplete ? rows => { history = rows; } : undefined);
         if (requireComplete && !history) path = null;
         if (path && !deps.ownerThread(thread, history)) { currentSnapshot?.sources.set(thread, { path: [], owner: false }); return []; }
         if (path) path = sinceFreshStart(path);
@@ -140,7 +142,7 @@ export function createAiTwinHost(deps: {
   }
 
   function sourceIndex(auth: RequestAuth, threads: readonly string[], bounded = false) {
-    return twinSourceIndex(twinSourceRows(learnedRows(auth, threads, false, bounded, bounded)));
+    return twinSourceIndex(twinSourceRows(learnedRows(auth, threads, false, bounded, bounded, undefined, bounded)));
   }
 
   function learnedStyle(auth: RequestAuth, sources: readonly string[], snapshot?: LearningSnapshot) {

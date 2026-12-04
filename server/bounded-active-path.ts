@@ -24,7 +24,7 @@ function withinRowBytes(value: unknown, max: number): boolean {
   try { return Buffer.byteLength(JSON.stringify(value)) <= max; } catch { return false; }
 }
 
-export function boundedActivePath(state: { messages: Message[]; activeLeafId: string | null; hasMore?: boolean }, limit: number, maxRowBytes: number, requireComplete = false): Message[] | null {
+export function boundedActivePath(state: { messages: Message[]; activeLeafId: string | null; hasMore?: boolean }, limit: number, maxRowBytes: number, requireComplete = false, omitBotText = false): Message[] | null {
   const hasMore = state.hasMore || state.messages.length > limit;
   if (requireComplete && hasMore) return null;
   const tail = state.messages.slice(-limit);
@@ -32,6 +32,14 @@ export function boundedActivePath(state: { messages: Message[]; activeLeafId: st
   let screenBytes = 0;
   for (const message of tail) {
     if (withinRowBytes(message, maxRowBytes)) { bounded.push(message); continue; }
+    if (omitBotText && !requireComplete && message.kind === "text" && message.role === "bot" && withinRowBytes(message, MAX_BOUNDED_SCREEN_BYTES)) {
+      const { text: _text, ...metadata } = message;
+      if (!withinRowBytes(metadata, maxRowBytes)) return null;
+      screenBytes += Buffer.byteLength(JSON.stringify(message));
+      if (screenBytes > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return null;
+      bounded.push(metadata as Message);
+      continue;
+    }
     if (message.kind !== "screen" || message.role !== "bot" || !withinRowBytes(message, MAX_BOUNDED_SCREEN_BYTES)) return null;
     const { png: _png, ...metadata } = message;
     if (!withinRowBytes(metadata, maxRowBytes)) return null;

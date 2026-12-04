@@ -336,6 +336,31 @@ it("hides saved lessons when source ownership cannot be checked within the budge
   } finally { bounded.mockRestore(); path.mockRestore(); }
 });
 
+it("retains a valid saved lesson after an unrelated oversized bot reply", async () => {
+  const f = await fixture();
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "x".repeat(20_000) });
+  expect((await f.call()).data.lessons).toHaveLength(1);
+  f.policy.completeHistory = true;
+  expect((await f.call()).data.lessons).toEqual([]);
+  f.policy.completeHistory = false;
+  f.store.patchMessage(f.thread, f.a.id, { text: "The schedule has changed." });
+  expect((await f.call()).data.lessons).toEqual([]);
+});
+
+it("does not apply style evidence hidden by the bounded learning view", async () => {
+  const f = await fixture();
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Please explain this using simple and concise language." });
+  f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "x".repeat(20_000) });
+  const learning = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(learning.style).toBeUndefined();
+  const view = (await f.call()).data;
+  const response = await f.call("/preview", { ...f.version(), useProvider: true, key: view.preview!.key, question: "How should we reply?", useMemory: true });
+  expect(response.status).toBe(200);
+  expect(f.writer).toHaveBeenCalledOnce();
+  expect(f.writer.mock.calls[0]![0]).not.toContain("observedWritingHabits");
+});
+
 it("verifies ownership from bounded complete history without loading the transcript", async () => {
   const f = await fixture();
   f.policy.completeHistory = true;

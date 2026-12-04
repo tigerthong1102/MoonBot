@@ -285,6 +285,9 @@ The [GitHub Copilot engine checks](copilot-engine.md) cover its ACP catalog,
 model and effort selection, sign-in detection, and moving a bot or conversation
 between Claude, Copilot and a custom ACP agent with fake engines.
 
+The [standalone draft restore rehearsal](mobile-restore-rehearsal.md) checks
+scoped draft invalidation and demonstrates remaining risks on disposable backups.
+
 The [mobile generated-image checks](mobile-generated-images.md) cover native image
 attachments and message-scoped download authorization using isolated fixtures.
 

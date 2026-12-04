@@ -47,6 +47,15 @@ function asksForReason(text: string): boolean {
 export function twinQuestionsCompatible(a: string, b: string): boolean {
   a = a.replace(/\s+/gu, " ");
   b = b.replace(/\s+/gu, " ");
+  const simpleCancellationPolicy = (text: string) => {
+    const question = text.toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
+    if (/^(?:(?:is|are)\s+)?cancellations?\s+(?:(?:is|are)\s+)?(?:allowed|permitted)$/u.test(question)) return "allowed";
+    if (/^(?:(?:is|are)\s+(?:there\s+)?)?no\s+cancellations?\s+(?:(?:is|are)\s+)?(?:allowed|permitted)$/u.test(question)) return "prohibited";
+    return undefined;
+  };
+  const firstCancellation = simpleCancellationPolicy(a);
+  const secondCancellation = simpleCancellationPolicy(b);
+  if (firstCancellation && secondCancellation && firstCancellation !== secondCancellation) return false;
   const simpleCurrencyQuestion = (text: string) => {
     const question = text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
     const match = /^(is the (?:price|amount)|giá là|số tiền là)\s+(?:(usd|eur|vnd|[$€£₫])\s*(\d+(?:[.,]\d+)*)|(\d+(?:[.,]\d+)*)\s*(usd|eur|vnd|[$€£₫]))$/u.exec(question);

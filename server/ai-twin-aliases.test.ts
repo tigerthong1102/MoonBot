@@ -198,6 +198,8 @@ it.each([
   ["Is the refund allowed?", "Why is the refund allowed?"],
   ["The refund is allowed?", "The refund is not allowed?"],
   ["Cancellation is allowed?", "Cancellation is  not allowed?"],
+  ["Is cancellation allowed?", "No cancellation allowed?"],
+  ["Are cancellations permitted?", "No cancellations are allowed ?"],
   ["Refund is allowed?", "What is  the reason refund is allowed?"],
   ["Should I refund this order?", "Should I not refund this order?"],
   ["Is the refund allowed?", "Isn’t the refund allowed?"],

@@ -32,6 +32,7 @@ final class VietnameseOnboardingTests: XCTestCase {
         later.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
         XCTAssertTrue(app.buttons["Kết nối máy tính"].waitForExistence(timeout: 8))
         #if MOBILE_CHAT_FIXTURE
+        XCTAssertTrue(app.staticTexts["Chào mừng bạn đến với StartupBot"].exists)
         let homeChat = app.buttons["Chat không cần máy tính"]
         XCTAssertTrue(homeChat.isHittable)
         XCTAssertLessThan(homeChat.frame.minY, app.buttons["Kết nối máy tính"].frame.minY)
@@ -42,6 +43,7 @@ final class VietnameseOnboardingTests: XCTestCase {
         app.buttons["mobile-login-cancel"].tap()
         #elseif PAIRING_ONLY_FIXTURE
         XCTAssertFalse(app.buttons["Chat không cần máy tính"].exists)
+        XCTAssertTrue(app.staticTexts["Kết nối khi bạn sẵn sàng"].exists)
         XCTAssertTrue(app.staticTexts["Kết hợp thiết bị này với StartupBot để thấy các cuộc trò chuyện của bạn và trả lời bot."].exists)
         #endif
         app.terminate()

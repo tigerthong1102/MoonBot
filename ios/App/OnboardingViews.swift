@@ -150,23 +150,30 @@ struct UnpairedHomeView: View {
                     }
                     .accessibilityHidden(true)
 
-                    Text("Connect when you're ready")
+                    Group {
+                        if standalone { Text("Welcome to StartupBot") }
+                        else { Text("Connect when you're ready") }
+                    }
                         .font(.title2.bold())
                         .accessibilityAddTraits(.isHeader)
                     if standalone {
                         Text("Sign in with your email to chat with AI on this phone.")
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         MobileChatButton(prominent: true)
                         Text("You can also connect a computer to use its chats and review approvals.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         connectButton.buttonStyle(.bordered)
                     } else {
                         Text("Pair this device with StartupBot to see your chats and respond to your bots.")
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Text("On your computer, open StartupBot → Settings → Phone.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 30)
                 }

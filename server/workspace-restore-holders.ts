@@ -81,20 +81,30 @@ function checkLinuxFileLeases(files: readonly string[]) {
 
 const windowsProbe = `
 $ErrorActionPreference = 'Stop'
+[Console]::Out.WriteLine('reading input')
 $paths = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd()))
+[Console]::Out.WriteLine('checking files')
 foreach ($file in $paths.Split([char]0)) {
   try { $handle = [IO.File]::Open($file, 'Open', 'Read', 'None'); $handle.Dispose() }
-  catch [UnauthorizedAccessException] { exit 3 }
-  catch [IO.IOException] { exit 2 }
+  catch [UnauthorizedAccessException] { [Console]::Out.WriteLine('exiting'); exit 3 }
+  catch [IO.IOException] { [Console]::Out.WriteLine('exiting'); exit 2 }
 }
+[Console]::Out.WriteLine('exiting')
 `;
 
-export function assertWindowsRestoreProbe(probe: { status: number | null; error?: NodeJS.ErrnoException; signal?: string | null }) {
+function lastWindowsStage(stdout?: Buffer | null) {
+  const lines = stdout?.toString("utf8").split(/\r?\n/) ?? [];
+  lines.pop();
+  return lines.findLast(line => line === "reading input" || line === "checking files" || line === "exiting") ?? "none";
+}
+
+export function assertWindowsRestoreProbe(probe: { status: number | null; error?: NodeJS.ErrnoException; signal?: string | null; stdout?: Buffer | null }) {
   if (probe.status === 2 && !probe.error) throw new Error("Another process has a workspace SQLite file open. Close it before restoring.");
   if (probe.status !== 0 || probe.error) {
     const code = probe.error?.code;
     const detail = code && /^E[A-Z0-9]+$/.test(code) ? code : probe.signal ? "signal" : `exit ${probe.status ?? "unknown"}`;
-    throw new Error(`Cannot access SQLite files for the restore preflight (${detail}).`);
+    const stage = code === "ETIMEDOUT" ? ` Last reported stage: ${lastWindowsStage(probe.stdout)}.` : "";
+    throw new Error(`Cannot access SQLite files for the restore preflight (${detail}).${stage}`);
   }
 }
 

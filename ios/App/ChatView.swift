@@ -116,13 +116,17 @@ struct ChatView: View {
     @State private var showingFileImporter = false
     @State private var selectedPhotos: [PhotosPickerItem] = []
     @State private var attachments: [PendingMessageAttachment] = []
-    private struct ComposerSnapshot {
+    struct ComposerSnapshot {
         var text = ""
         var scope: CompanionClient.DraftScope?
         var excluded: String?
         var council = RoomCouncilMode.off
         var attachments: [PendingMessageAttachment] = []
         var error: String?
+
+        @MainActor mutating func acknowledge(_ submitted: String) {
+            ChatView.acknowledge(submitted, text: &text, council: &council)
+        }
     }
     @State private var threadDrafts: [String: ComposerSnapshot] = [:]
     @State private var preparingAttachments = false
@@ -884,6 +888,12 @@ struct ChatView: View {
         return "Sends after this turn"
     }
 
+    static func acknowledge(_ submitted: String, text: inout String, council: inout RoomCouncilMode) {
+        guard text.utf8.elementsEqual(submitted.utf8) else { return }
+        text = ""
+        council = .off
+    }
+
     private func submit(_ explicitText: String? = nil) {
         // This also cancels an in-flight permission prompt before it can
         // open the microphone after the message has already been sent.
@@ -917,7 +927,7 @@ struct ChatView: View {
                 to: chatAtSend, draftScope: scope, expectedRevision: request.revision,
                 prepareScopedSend: {
                     guard request == draftRequest, verifiedDraft == request, let store = request.store,
-                          let scope, draftScope == scope, draft == draftAtSend else { return false }
+                          let scope, draftScope == scope, draft.utf8.elementsEqual(draftAtSend.utf8) else { return false }
                     do { try store.clear(request.thread, scope: scope) }
                     catch { draftUnavailable = true; return false }
                     excludedDraft = draftAtSend
@@ -937,19 +947,13 @@ struct ChatView: View {
                 return
             }
             if threadId != chatAtSend.threadId {
-                if threadDrafts[chatAtSend.threadId]?.text == draftAtSend {
-                    threadDrafts[chatAtSend.threadId]?.text = ""
-                    threadDrafts[chatAtSend.threadId]?.council = .off
-                }
+                threadDrafts[chatAtSend.threadId]?.acknowledge(draftAtSend)
                 if threadDrafts[chatAtSend.threadId]?.attachments.map(\.id) == outgoingAttachments.map(\.id) {
                     threadDrafts[chatAtSend.threadId]?.attachments = []
                 }
                 return
             }
-            if draft == draftAtSend {
-                draft = ""
-                council = .off
-            }
+            Self.acknowledge(draftAtSend, text: &draft, council: &council)
             if attachments.map(\.id) == outgoingAttachments.map(\.id) {
                 attachments = []
             }

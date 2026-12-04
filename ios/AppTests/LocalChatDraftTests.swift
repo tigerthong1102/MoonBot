@@ -50,6 +50,24 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertNil(try open().restore("qa", scope: scope))
     }
 
+    @MainActor
+    func testLateReceiptPreservesNewBytesInVisibleAndSwitchedDrafts() {
+        let submitted = "\u{00E9}", replacement = "e\u{0301}"
+        XCTAssertEqual(submitted, replacement)
+        var text = replacement
+        var council = RoomCouncilMode.off
+        var snapshots = ["thread": ChatView.ComposerSnapshot(text: replacement)]
+        ChatView.acknowledge(submitted, text: &text, council: &council)
+        snapshots["thread"]?.acknowledge(submitted)
+        XCTAssertEqual(Array(text.utf8), Array(replacement.utf8))
+        XCTAssertEqual(snapshots["thread"].map { Array($0.text.utf8) }, Array(replacement.utf8))
+
+        ChatView.acknowledge(replacement, text: &text, council: &council)
+        snapshots["thread"]?.acknowledge(replacement)
+        XCTAssertEqual(text, "")
+        XCTAssertEqual(snapshots["thread"]?.text, "")
+    }
+
     func testForegroundSweepRemovesExpiredAndOrphanFilesWithoutOpeningThreads() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let id = UUID().uuidString

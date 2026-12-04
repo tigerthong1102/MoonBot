@@ -3,6 +3,11 @@ import XCTest
 @testable import StartupBot
 
 final class MobileRoutineLocaleTests: XCTestCase {
+    func testAccountUsagePreservesSignedMicros() {
+        XCTAssertEqual(usageAmount(-1, locale: Locale(identifier: "vi_VN")), "USD -0,000001")
+        XCTAssertEqual(usageAmount(1234567, locale: Locale(identifier: "en_US")), "USD 1.234567")
+    }
+
     @MainActor
     func testStandaloneRoutineNoticeInEnglishAndVietnamese() {
         let defaults = UserDefaults.standard
@@ -15,6 +20,10 @@ final class MobileRoutineLocaleTests: XCTestCase {
             "Workspace routines need a connected workspace"
         )
         defaults.set("vi", forKey: PrefKey.language)
+        XCTAssertEqual(
+            AppLanguage.message(LocalizedStringResource("Pending reservation", table: "StartupBotMobile")),
+            "Khoản tạm giữ đang chờ"
+        )
         XCTAssertEqual(
             AppLanguage.message(LocalizedStringResource("Workspace routines need a connected workspace", table: "StartupBotMobile")),
             "Lịch của không gian làm việc cần kết nối với không gian đó"

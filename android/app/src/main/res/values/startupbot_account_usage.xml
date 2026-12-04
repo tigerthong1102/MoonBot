@@ -1,0 +1,12 @@
+<resources>
+    <string name="usage_title">Balance and usage</string>
+    <string name="usage_available">Available for AI</string>
+    <string name="usage_expiry">Next credit expires</string>
+    <string name="usage_byok">Your own API key today (UTC)</string>
+    <string name="usage_settled">Settled usage</string>
+    <string name="usage_pending">Pending reservation</string>
+    <string name="usage_failed">Balance and usage are unavailable. Try refreshing.</string>
+    <string name="usage_refresh">Refresh balance and usage</string>
+    <string name="usage_loading">Loading balance and usage</string>
+    <string name="usage_close">Close</string>
+</resources>

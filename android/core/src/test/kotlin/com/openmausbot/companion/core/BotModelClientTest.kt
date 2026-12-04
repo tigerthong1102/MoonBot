@@ -32,6 +32,22 @@ class BotModelClientTest {
     }
 
     @Test
+    fun accountUsagePreservesSignedMicrosAndRejectsUnknownValues() = runBlocking {
+        val body = """{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"""
+        server.enqueue(json(body))
+        assertEquals(CompanionClient.AccountUsage(-1, null, 0, 1234567), client.accountUsage("alice"))
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/api/account-usage", request.path)
+        assertEquals("Bearer paired-token", request.getHeader("Authorization"))
+        for (bad in listOf(body.replace("alice", "bob"), body.replace("microUSD", "USD"),
+            body.replace("1234567", "null"), body.replace("expires", "missing"), body.replace("-1", "0.5"))) {
+            server.enqueue(json(bad))
+            assertFailsWith<Exception> { client.accountUsage("alice") }
+        }
+    }
+
+    @Test
     fun updatesModelAndReasoningThroughTheNarrowRoute() = runBlocking {
         server.enqueue(json(botResponse(effort = "\"high\"")))
 

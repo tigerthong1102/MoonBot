@@ -45,7 +45,7 @@ describe("offline OpenAI direct text contract", () => {
       const {request} = start();
       expect(request.endpoint).toBe("https://api.openai.com/v1/chat/completions");
       expect(JSON.parse(request.body)).toEqual({model,messages,max_completion_tokens:100,stream:true,
-        stream_options:{include_usage:true},store:false,safety_identifier:expect.stringMatching(/^[a-f0-9]{64}$/)});
+        stream_options:{include_usage:true},service_tier:"default",store:false,safety_identifier:expect.stringMatching(/^[a-f0-9]{64}$/)});
       expect(fetch).not.toHaveBeenCalled();
     } finally { fetch.mockRestore(); }
   });

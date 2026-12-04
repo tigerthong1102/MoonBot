@@ -36,7 +36,7 @@ function prepare(config, turn, messages) {
     if (bytes > 32768) invalid();
     return {role,content};
   });
-  const body = JSON.stringify({model,messages:text,max_completion_tokens:maxOutput,store:false,
+  const body = JSON.stringify({model,messages:text,max_completion_tokens:maxOutput,service_tier:"default",store:false,
     stream:true,stream_options:{include_usage:true},safety_identifier:digest(turn.owner)});
   const fingerprint = digest(JSON.stringify(["openai-direct-v1",endpoint,turn.provider,turn.payer,turn.owner,
     turn.sessionProof,turn.keyHash,turn.thread,turn.id,policyHash,body]));
@@ -62,7 +62,7 @@ export function openAITextContract(config, current, messages, admittedFingerprin
       return {kind:"complete",fingerprint:request.fingerprint,generation,finish,usage,billing:"unverified"};
     }
     const event = parseEvent(data);
-    if (usage || event?.object !== "chat.completion.chunk" || event.error != null ||
+    if (usage || event?.object !== "chat.completion.chunk" || event.error != null || (event.service_tier != null && event.service_tier !== "default") ||
         !identifier(event.id) || (generation && generation !== event.id) || event.model !== model ||
         !Array.isArray(event.choices)) invalid();
     generation = event.id;

@@ -15,6 +15,57 @@ struct ChatView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft = ""
+    private struct DraftRequest: Equatable {
+        let store: LocalChatDrafts?
+        let revision: UUID
+        let thread: String
+        let active: Bool
+    }
+    private var draftRequest: DraftRequest {
+        DraftRequest(store: session.localDrafts.flatMap { $0.enabled ? $0 : nil },
+                     revision: session.clientRevision, thread: threadId, active: scenePhase == .active)
+    }
+    @State private var verifiedDraft: DraftRequest?
+    @State private var draftScope: CompanionClient.DraftScope?
+    @State private var draftUnavailable = false
+    @State private var excludedDraft: String?
+
+    private func restoreDraft(_ request: DraftRequest) async {
+        guard let store = request.store, request.active else { return }
+        do {
+            let client = try session.reviewClient(request.revision)
+            let scope = try await client.draftScope(threadId: request.thread)
+            guard !Task.isCancelled, draftRequest == request else { return }
+            if let previous = draftScope, previous != scope {
+                draft = ""
+                excludedDraft = nil
+            }
+            let saved = try store.restore(request.thread, scope: scope)
+            draftScope = scope
+            verifiedDraft = request
+            draftUnavailable = false
+            if draft.isEmpty, let saved {
+                excludedDraft = saved
+                draft = saved
+            } else if draft != saved { persistDraft() }
+        } catch {
+            guard !Task.isCancelled, draftRequest == request else { return }
+            verifiedDraft = nil
+            draftUnavailable = true
+        }
+    }
+
+    private func persistDraft() {
+        let request = draftRequest
+        guard verifiedDraft == request, let store = request.store, let draftScope else { return }
+        guard draft != excludedDraft else { return }
+        excludedDraft = nil
+        do {
+            try store.save(draft, thread: request.thread, scope: draftScope)
+            draftUnavailable = false
+        } catch { draftUnavailable = true }
+    }
+
     @State private var council = RoomCouncilMode.off
     @State private var showingTasks = false
     @State private var showingComputer = false
@@ -37,6 +88,8 @@ struct ChatView: View {
     @State private var attachments: [PendingMessageAttachment] = []
     private struct ComposerSnapshot {
         var text = ""
+        var scope: CompanionClient.DraftScope?
+        var excluded: String?
         var council = RoomCouncilMode.off
         var attachments: [PendingMessageAttachment] = []
         var error: String?
@@ -268,6 +321,8 @@ struct ChatView: View {
         .navigationDestination(isPresented: $showingComputer) {
             if case let .bot(bot) = current { ComputerView(bot: bot) }
         }
+        .task(id: draftRequest) { [request = draftRequest] in await restoreDraft(request) }
+        .onChange(of: draft) { _, _ in persistDraft() }
         .task(id: showingPlus) {
             guard showingPlus, session.isMobileAccount, let id = session.connection?.id else { return }
             let scope = try? await session.excerptRequest(connectionID: id) { try await $0.mobileHistoryScope() }
@@ -298,8 +353,11 @@ struct ChatView: View {
             textImport = nil
             excerptsTarget = nil
             dictation.stop()
-            threadDrafts[previous] = ComposerSnapshot(text: draft, council: council, attachments: attachments, error: attachmentError)
+            threadDrafts[previous] = ComposerSnapshot(text: draft, scope: draftScope, excluded: excludedDraft, council: council, attachments: attachments, error: attachmentError)
             let restored = threadDrafts.removeValue(forKey: next) ?? ComposerSnapshot()
+            verifiedDraft = nil
+            draftScope = restored.scope
+            excludedDraft = restored.excluded
             draft = restored.text
             council = restored.council
             attachments = restored.attachments
@@ -761,6 +819,17 @@ struct ChatView: View {
               !preparingAttachments,
               !sendingMessage
         else { return }
+        let request = draftRequest
+        let scope = draftScope
+        if request.store != nil || scope != nil {
+            guard verifiedDraft == request, let store = request.store, scope != nil else {
+                draftUnavailable = true
+                return
+            }
+            do { try store.clear(request.thread) }
+            catch { draftUnavailable = true; return }
+            excludedDraft = draftAtSend
+        }
         sendingMessage = true
         attachmentError = nil
         showCommandHUD = false
@@ -769,9 +838,10 @@ struct ChatView: View {
             let sent = await session.send(
                 text: modeAtSend.message(text),
                 attachments: outgoingAttachments,
-                to: chatAtSend
+                to: chatAtSend, draftScope: scope, expectedRevision: request.revision
             )
             sendingMessage = false
+            guard request.store == draftRequest.store else { return }
             guard sent else {
                 let failure = session.actionError ?? AppLanguage.message("Couldn't send this message. Try again.")
                 if threadId == chatAtSend.threadId { attachmentError = failure }
@@ -1081,6 +1151,10 @@ struct ChatView: View {
                 .accessibilityElement(children: .combine)
             }
 
+            if draftUnavailable {
+                Text("Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings.", tableName: "StartupBotMobile")
+                    .font(.footnote)
+            }
             if let error = fileOpenError ?? attachmentError {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")

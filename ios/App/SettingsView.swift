@@ -80,6 +80,7 @@ struct SettingsView: View {
                     .id(session.clientRevision)
             }
             if session.isMobileAccount, let id = session.connection?.id {
+                if let drafts = session.localDrafts { LocalDraftPreference(store: drafts).id(session.clientRevision) }
                 Section {
                     NavigationLink { AccountUsageView(connectionID: id) } label: {
                         Label {
@@ -607,5 +608,25 @@ private extension Session.Status {
         case .unauthorized: return standalone ? Text("Sign in again") : Text("Needs pairing")
         case .offline: return Text("Offline")
         }
+    }
+}
+
+private struct LocalDraftPreference: View {
+    let store: LocalChatDrafts
+    @State private var enabled = false
+    @State private var failed = false
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { enabled }, set: { value in
+                do { try store.setEnabled(value); failed = false }
+                catch { failed = true }
+                enabled = store.enabled
+            })) { Text("Keep unsent text on this device", tableName: "StartupBotMobile") }
+            if failed { Text("Could not update local drafts.", tableName: "StartupBotMobile") }
+        } footer: {
+            Text("Includes imported and dictated text, up to 32 KiB per chat. Restore within 24 hours after reconnecting. Attachments are excluded. Sending clears the saved copy before delivery. Turning this off removes local drafts.", tableName: "StartupBotMobile")
+        }
+        .onAppear { enabled = store.enabled }
     }
 }

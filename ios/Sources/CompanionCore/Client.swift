@@ -1014,6 +1014,21 @@ public struct CompanionClient: Sendable {
         return (fleet, waitingThreads)
     }
 
+    public struct DraftScope: Codable, Equatable, Sendable {
+        public let account: String
+        public let historyGeneration: Int
+        public let threadInstance: UUID
+    }
+
+    public func draftScope(threadId: String) async throws -> DraftScope {
+        guard Self.validRouteID(threadId) else { throw APIError.badURL }
+        let request = try makeRequest("GET", "/api/threads/\(threadId)/messages",
+                                      query: [URLQueryItem(name: "limit", value: "1")])
+        let scope = try await send(request, as: DraftScope.self)
+        guard !scope.account.isEmpty, scope.historyGeneration >= 0 else { throw APIError.badURL }
+        return scope
+    }
+
     public func messages(threadId: String, before: String? = nil, limit: Int = 50) async throws -> ThreadPage {
         var query = [URLQueryItem(name: "limit", value: String(limit))]
         if let before { query.append(URLQueryItem(name: "before", value: before)) }
@@ -1518,26 +1533,30 @@ public struct CompanionClient: Sendable {
     public func send(
         text: String,
         to destination: MessageDestination,
-        sendId: String
+        sendId: String,
+        draftScope: DraftScope? = nil
     ) async throws -> SendReceipt {
         let route: String
         let threadId: String
         switch destination {
         case let .bot(id, selectedThreadId):
             guard Self.validRouteID(id) else { throw APIError.badURL }
-            route = "/api/bots/\(id)/messages"
+            route = "/api/bots/\(id)/" + (draftScope == nil ? "messages" : "scoped-messages")
             threadId = selectedThreadId
         case let .room(id, selectedThreadId):
+            guard draftScope == nil else { throw APIError.badURL }
             guard Self.validRouteID(id) else { throw APIError.badURL }
             route = "/api/groups/\(id)/messages"
             threadId = selectedThreadId
         }
         guard Self.validRouteID(threadId), Self.validSendID(sendId) else { throw APIError.badURL }
-        return try await sendForReceipt(try makeRequest(
-            "POST",
-            route,
-            body: ["text": text, "threadId": threadId, "sendId": sendId]
-        ))
+        var body: [String: Any] = ["text": text, "threadId": threadId, "sendId": sendId]
+        if let draftScope {
+            body["account"] = draftScope.account
+            body["historyGeneration"] = draftScope.historyGeneration
+            body["threadInstance"] = draftScope.threadInstance.uuidString.lowercased()
+        }
+        return try await sendForReceipt(try makeRequest("POST", route, body: body))
     }
 
     private static func validRouteID(_ value: String) -> Bool {

@@ -77,6 +77,11 @@ final class Session: ObservableObject {
     /// disconnects so a retry cannot accidentally reseal the same value with
     /// a different HPKE operation id. Nothing here is persisted to disk.
     private var preparedPhoneCredentials: [String: PreparedPhoneCredential] = [:]
+    var localDrafts: LocalChatDrafts? {
+        guard isMobileAccount, let connection, let origin = connection.baseURL, let token, !token.isEmpty else { return nil }
+        return LocalChatDrafts(connection: connection.id, origin: origin.absoluteString, session: token)
+    }
+
     /// The device token, kept in memory so the client can be rebuilt when the
     /// dial moves to another stored host. The keychain remains the only place
     /// it is persisted.
@@ -340,6 +345,7 @@ final class Session: ObservableObject {
     /// Device tokens must remain in Keychain, separate from backed-up connection metadata.
     private func commitPairing(_ stored: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
         try Keychain.save(token, for: stored.id)
+        LocalChatDrafts.forget(stored.id)
         let firstPairing = registry.connections.isEmpty
         var updatedRegistry = registry
         updatedRegistry.upsert(stored)
@@ -459,6 +465,7 @@ final class Session: ObservableObject {
         }
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
+        LocalChatDrafts.forget(id)
         Keychain.remove(id)
         registry.remove(id: id)
         persistRegistry()
@@ -649,6 +656,7 @@ final class Session: ObservableObject {
                 await self.perform { active in
                     try await active.eraseMobileHistory(scope, language: language)
                     try self.requireCurrent(client, generation: generation)
+                    if let id = self.connection?.id { LocalChatDrafts.forget(id) }
                     await self.refresh()
                 }
             }
@@ -937,8 +945,11 @@ final class Session: ObservableObject {
     func send(
         text: String,
         attachments: [PendingMessageAttachment],
-        to chat: Chat
+        to chat: Chat,
+        draftScope: CompanionClient.DraftScope? = nil,
+        expectedRevision: UUID? = nil
     ) async -> Bool {
+        guard expectedRevision == nil || expectedRevision == clientRevision else { return false }
         guard let client else {
             actionError = AppLanguage.message("This computer is offline.")
             return false
@@ -1028,7 +1039,7 @@ final class Session: ObservableObject {
                 attachments: uploaded
             )
             let queueRevision = chat.isBot ? state.botQueueRevision : nil
-            let receipt = try await client.send(text: message, to: destination, sendId: sendID)
+            let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope)
             try requireCurrent(client, generation: generation)
             record(
                 receipt,

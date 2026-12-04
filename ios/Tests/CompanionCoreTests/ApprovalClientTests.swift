@@ -63,6 +63,31 @@ final class ApprovalClientTests: XCTestCase {
         )
     }
 
+    func testDraftScopeRequiresFreshThreadIdentityAndUsesDedicatedRoute() async throws {
+        ApprovalRequestStub.responseBody = Data(#"{"account":"alice","historyGeneration":3}"#.utf8)
+        do {
+            _ = try await client.draftScope(threadId: "thread")
+            XCTFail("Legacy metadata must not restore drafts")
+        } catch {}
+        let instance = UUID().uuidString.lowercased()
+        ApprovalRequestStub.responseBody = Data("""
+        {"account":"alice","historyGeneration":3,"threadInstance":"\(instance)"}
+        """.utf8)
+        let scope = try await client.draftScope(threadId: "thread")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/threads/thread/messages")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.query, "limit=1")
+        let id = UUID().uuidString
+        _ = try await client.send(text: "sample", to: .bot(id: "bot", threadId: "thread"), sendId: id, draftScope: scope)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/scoped-messages")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String:Any])
+        XCTAssertEqual(body["threadInstance"] as? String, instance)
+        XCTAssertEqual(body["account"] as? String, "alice")
+        XCTAssertEqual(body["historyGeneration"] as? Int, 3)
+        XCTAssertEqual(body["sendId"] as? String, id)
+        _ = try await client.send(text: "ordinary", to: .bot(id: "bot", threadId: "thread"), sendId: UUID().uuidString)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
+    }
+
     func testAccountUsageRequiresOwnerUnitsAndCompleteAmounts() async throws {
         let body = #"{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"#
         ApprovalRequestStub.responseBody = Data(body.utf8)

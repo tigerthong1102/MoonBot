@@ -1,6 +1,70 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Keep unsent text on this device": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giữ văn bản chưa gửi trên thiết bị này"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter texto não enviado neste dispositivo"
+          }
+        }
+      }
+    },
+    "Could not update local drafts.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể cập nhật bản nháp trên thiết bị."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível atualizar os rascunhos locais."
+          }
+        }
+      }
+    },
+    "Includes imported and dictated text, up to 32 KiB per chat. Restore within 24 hours after reconnecting. Attachments are excluded. Sending clears the saved copy before delivery. Turning this off removes local drafts.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bao gồm văn bản nhập từ tệp và giọng nói, tối đa 32 KiB mỗi cuộc trò chuyện. Kết nối lại trong vòng 24 giờ để khôi phục. Không lưu tệp đính kèm. Khi bạn gửi, ứng dụng xóa bản lưu trước khi chuyển tin. Tắt tùy chọn này sẽ xóa các bản nháp trên thiết bị."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inclui texto importado e ditado, até 32 KiB por conversa. Reconecte-se em até 24 horas para restaurar. Não inclui anexos. Ao enviar, o app apaga a cópia salva antes da entrega. Desativar esta opção remove os rascunhos locais."
+          }
+        }
+      }
+    },
+    "Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản nháp trên thiết bị không khả dụng. Mở lại cuộc trò chuyện để kiểm tra hoặc tắt lưu bản nháp trong Cài đặt."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rascunho local indisponível. Reabra a conversa para verificar ou desative os rascunhos locais em Ajustes."
+          }
+        }
+      }
+    },
     "Balance and usage": {
       "localizations": {
         "vi": {

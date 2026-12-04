@@ -117,6 +117,8 @@ export class ProviderRegistry {
   /** Engines the start-up read has not probed yet; null outside that read. */
   private unread: Set<InstanceId> | null = null;
   private snapshotGeneration = 0;
+  private freshReads = new WeakMap<ProviderInstance, () => Promise<ProviderSnapshot>>();
+  private checking = new WeakSet<ProviderInstance>();
   private latestProbe = new WeakMap<ProviderInstance, { generation: number; snapshot: ProviderSnapshot }>();
   private manifestWatched = false;
   private readonly signedInListeners = new Set<(instanceId: InstanceId) => void>();
@@ -230,9 +232,7 @@ export class ProviderRegistry {
   private shareSnapshot(instance: ProviderInstance): void {
     const read = instance.snapshot.bind(instance);
     let held: SharedRead | undefined;
-    instance.snapshot = () => {
-      if (held && held.generation === this.snapshotGeneration
-        && (held.settledAt === undefined || Date.now() - held.settledAt < SNAPSHOT_REUSE_MS)) return held.read;
+    const fresh = () => {
       const current: SharedRead = { generation: this.snapshotGeneration, read: withinDeadline(read) };
       held = current;
       this.latestProbe.delete(instance);
@@ -241,6 +241,12 @@ export class ProviderRegistry {
         if (held === current) this.latestProbe.set(instance, { generation: current.generation, snapshot });
       }, () => { if (held === current) held = undefined; });
       return current.read;
+    };
+    this.freshReads.set(instance, fresh);
+    instance.snapshot = () => {
+      if (held && held.generation === this.snapshotGeneration
+        && (held.settledAt === undefined || Date.now() - held.settledAt < SNAPSHOT_REUSE_MS)) return held.read;
+      return fresh();
     };
   }
 
@@ -313,12 +319,21 @@ export class ProviderRegistry {
     return this.byId.get(instanceId)?.live ?? null;
   }
 
-  confirmedAvailable(instance: ProviderInstance): boolean {
-    const latest = this.latestProbe.get(instance);
-    if (!latest || latest.generation !== this.snapshotGeneration || this.get(instance.instanceId) !== instance) return false;
-    const { snapshot } = latest;
-    return this.lastSnapshot(instance.instanceId) === snapshot && snapshot.state === "available" &&
-      snapshot.authenticated !== false && !snapshot.notEngineCli;
+  async probeVariantTarget(instance: ProviderInstance): Promise<() => boolean> {
+    const fresh = this.freshReads.get(instance);
+    if (!fresh || this.checking.has(instance)) return () => false;
+    this.checking.add(instance);
+    try {
+      const snapshot = await fresh();
+      const observed = this.latestProbe.get(instance);
+      return () => !!observed && observed.snapshot === snapshot && observed.generation === this.snapshotGeneration &&
+        this.latestProbe.get(instance) === observed && this.get(instance.instanceId) === instance &&
+        snapshot.state === "available" && snapshot.authenticated !== false && !snapshot.notEngineCli;
+    } catch {
+      return () => false;
+    } finally {
+      this.checking.delete(instance);
+    }
   }
 
   lastSnapshot(instanceId: InstanceId): ProviderSnapshot | undefined {
@@ -564,7 +579,7 @@ export class ProviderRegistry {
             images: inst.adapter.capabilities.images === true,
             effortLevels: inst.adapter.capabilities.effortLevels,
             modelVariants: inst.adapter.capabilities.modelVariants === true,
-            strictModelVariants: inst.adapter.capabilities.modelVariants === true,
+            strictModelVariants: inst.adapter.capabilities.modelVariants === true && this.freshReads.has(inst),
             queueing: inst.adapter.capabilities.queueing === true,
             localComputerMcp: inst.adapter.capabilities.localComputerMcp === true,
             approvalReview: inst.reviewPermission !== undefined,

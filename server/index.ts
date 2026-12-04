@@ -2656,7 +2656,7 @@ function checkedModelSelection(
     if (requireAvailableModel === "variant") {
       const options = target.models.options.filter(option => option.id === selection.model);
       const option = options[0];
-      if (!target.enabled || !registry.confirmedAvailable(target) || target.modelsUnconfirmed || value.instanceId !== selection.instanceId || value.model !== selection.model ||
+      if (!target.enabled || target.modelsUnconfirmed || value.instanceId !== selection.instanceId || value.model !== selection.model ||
           !selection.variant || options.length !== 1 || option.orgBlocked || option.needsCliUpdate ||
           !option.variants?.some(variant => variant.id === selection.variant)) {
         return { ok: false, status: 400, error: "Choose a variant advertised for this model by the selected engine" };
@@ -12671,7 +12671,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         ...phoneRelay?.pairedOver(req),
       } satisfies PairResponse);
     }
-    const gate = resolveRequestAuth(req, {
+    const requestGate = () => resolveRequestAuth(req, {
       sessions,
       cookieName: SESSION_COOKIE,
       streamPath: "/api/events",
@@ -12682,6 +12682,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       loopbackTrust: LOOPBACK.trust,
       cliOwnerToken, trustLocalBrowser: LOOPBACK.localBrowsers, restricted: (session, m, p, u) => linkSessionRefusal(session, m, p) ?? (CLOUD_TEAM ? moveInRefusal(session, m, p, u) : null), scopeRefusal: (m, p) => liveScopeRefusal(cfg, m, p),
     });
+    const gate = requestGate();
     if (gate.auth?.kind === "session") res.setHeader("cache-control", "private, no-store");
     // Public reachability probe: a stranger learns only the app name; pid and the static flag stay behind the gate.
     if (method === "GET" && path === "/api/health" && !gate.auth) {
@@ -12694,6 +12695,11 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     if (!gate.auth) return json(res, gate.status, { error: gate.error });
     if (cloudPower && gate.auth.kind === "session") cloudPower.request(path, req.headers, res); // someone using a Cloud home keeps it awake
     const auth = gate.auth;
+    const identity = (actor: RequestAuth) => actor.kind === "loopback" ? JSON.stringify(actor) :
+      JSON.stringify([actor.kind, actor.via, actor.scopes, actor.session.id, actor.session.owner,
+        actor.session.userId, actor.session.email, actor.session.teamRole, actor.session.membershipAuthority]);
+    const original = method === "PATCH" ? identity(auth) : undefined;
+
     if (HOSTED_WORKSPACE && auth.kind === "session") {
       const failure = workspaceAccess
         ? await workspaceAccess.authorize(req, auth)
@@ -12719,8 +12725,38 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       releaseWorkspaceRequest = workspaceMaintenance.request();
     }
 
+    const probeVariant = async (botId: string, requested: string | undefined, raw: unknown) => {
+      const checked = checkedModelSelection(raw, undefined, "variant");
+      if (!checked.ok) return null;
+      const { instanceId } = checked.selection;
+      const engine = registry.get(instanceId);
+      const bot = store.bot(botId);
+      const thread = requested ?? bot?.threadId;
+      if (!engine || !bot || !thread) return () => false;
+      const task = store.taskByThread(botId, thread);
+      if (!task) return () => false;
+      const authorized = () => {
+        const current = requestGate().auth;
+        if (!current || identity(current) !== original || res.destroyed) return false;
+        const access = visibleTo(viewerFor(current));
+        const subject = access.everything ? null : pathSubject(path);
+        return !(subject && !subjectVisible(subject, access)) &&
+          !hiddenThreadRefusal(req, path, url.searchParams, access, id => store.bot(id)?.threadId) &&
+          !botAccess.accessRefusal(req, current, method, path, access) && !cloudThreadRefusal(current, thread) &&
+          !standInWriteRefusal(store.standIns, method, url);
+      };
+      const unchanged = () => store.bot(botId) === bot && store.taskByThread(botId, thread) === task &&
+        registry.get(instanceId) === engine && !providerInstancesChanging.has(instanceId) &&
+        !threadBusy(botId, thread) && !activeGroupTurnForBot(botId) && !bot.approvalGrant;
+      const state = () => JSON.stringify([bot.threadId, bot.modelSelection, task.modelSelection, engine.models]);
+      if (!authorized() || !unchanged()) return () => false;
+      const before = state();
+      const available = await registry.probeVariantTarget(engine);
+      if (HOSTED_WORKSPACE && auth.kind === "session" && (!workspaceAccess || await workspaceAccess.authorize(req, auth))) return () => false;
+      return () => authorized() && unchanged() && state() === before && available();
+    };
     // Route modules are tried here, behind the gate; do not add route `if`s below.
-    const standInRefused = standInWriteRefusal(store.standIns, method, url); if (standInRefused) { req.resume(); return json(res, 409, standInRefused); } if (await dispatchRoutes(ROUTES, { req, res, url, path, method, auth, json, readBody })) return;
+    const standInRefused = standInWriteRefusal(store.standIns, method, url); if (standInRefused) { req.resume(); return json(res, 409, standInRefused); } if (await dispatchRoutes(ROUTES, { req, res, url, path, method, auth, json, readBody, probeVariant })) return;
 
     if (method === "GET" && path === "/api/auth/session") {
       return json(

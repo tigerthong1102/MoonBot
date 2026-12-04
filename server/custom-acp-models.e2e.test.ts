@@ -151,12 +151,30 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     await api("POST", `/api/instances/${engineId}/refresh-models`, {});
     await api("PATCH", taskPath, { modelSelection: chosen.a, requireAvailableModel: "variant", updateBotDefault: true });
     await api("PATCH", modelPath, { ...chosen.b, requireAvailableModel: "variant" });
+    const ready = join(nativeDir, "probe-ready");
+    const release = join(nativeDir, "probe-release");
+    writeFileSync(fakeCli, `
+      import { existsSync, writeFileSync } from "node:fs";
+      writeFileSync(${JSON.stringify(ready)}, "ready");
+      const deadline = Date.now() + 10000;
+      while (!existsSync(${JSON.stringify(release)}) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+      if (!existsSync(${JSON.stringify(release)})) process.exit(1);
+      console.log("custom-acp-models-fixture 1.0.0");
+    `);
+    const pending = Promise.allSettled([api("PATCH", taskPath, { modelSelection: chosen.sibling, requireAvailableModel: "variant", updateBotDefault: true }, 409)]);
+    try {
+      await expect.poll(() => existsSync(ready), { timeout: 5000 }).toBe(true);
+      await save(a.id, threadA, chosen.b);
+    } finally {
+      writeFileSync(release, "release");
+      const [result] = await pending;
+      if (result.status === "rejected") throw result.reason;
+    }
+    expect((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === a.id).modelSelection).toEqual(chosen.b);
+    await save(a.id, threadA, chosen.a);
     writeFileSync(fakeCli, "process.exit(1);");
-    const offline = (await api("GET", "/api/instances?fresh=1")).instances.find((entry: any) => entry.instanceId === engineId);
-    expect(offline.snapshot.state).toBe("unavailable");
-    expect(offline.models).toEqual(engine.models);
-    await api("PATCH", taskPath, { modelSelection: chosen.sibling, requireAvailableModel: "variant", updateBotDefault: true }, 400);
-    await api("PATCH", modelPath, { ...chosen.sibling, requireAvailableModel: "variant" }, 400);
+    await api("PATCH", taskPath, { modelSelection: chosen.sibling, requireAvailableModel: "variant", updateBotDefault: true }, 409);
+    await api("PATCH", modelPath, { ...chosen.sibling, requireAvailableModel: "variant" }, 409);
     await assertSelections();
   } finally {
     const evidencePath = `${logPath}.custom-acp-models.json`;

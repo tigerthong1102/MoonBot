@@ -171,11 +171,10 @@ the last one was found by this suite within a minute of it existing.
 
 For an explicit variant, require both `capabilities.modelVariants` and
 `capabilities.strictModelVariants` on the paired host instance. Refresh an
-unconfirmed catalog. Read `GET /api/instances?fresh=1` before saving and
-require the intended live engine to be available. The host checks the latest
-observed snapshot for that instance synchronously with the write. A missing,
-invalidated, signed-out or unavailable snapshot cannot authorize this save.
-Availability may change after observation. Use the opaque ID from the selected model's own
+unconfirmed catalog. The host probes only the selected instance on a strict
+save, then checks authorization, task identity, activity and catalog again.
+A missing, invalidated, signed-out or unavailable snapshot cannot authorize
+this save. Availability may change after observation. Use the opaque ID from the selected model's own
 `variants` list. Never derive it from a label, another model or an effort level.
 
 Send `requireAvailableModel: "variant"` beside `modelSelection` on

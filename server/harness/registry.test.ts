@@ -281,6 +281,11 @@ describe("ProviderRegistry", () => {
       const described = Object.fromEntries((await read).map((d) => [d.instanceId, d.snapshot.state]));
       expect(described).toEqual({ a: "unavailable", b: "available" });
 
+      const strict = registry.probeVariantTarget(registry.get("a")!);
+      expect((await registry.probeVariantTarget(registry.get("a")!))()).toBe(false);
+      await vi.advanceTimersByTimeAsync(SNAPSHOT_DEADLINE_MS);
+      expect((await strict)()).toBe(false);
+
       const direct = registry.get("a")!.snapshot();
       const settled = expect(direct).rejects.toThrow("did not report its status within a minute");
       await vi.advanceTimersByTimeAsync(SNAPSHOT_DEADLINE_MS);
@@ -308,27 +313,28 @@ describe("ProviderRegistry", () => {
     expect(described.capabilities.effortLevels).toBeUndefined();
   });
 
-  it("requires a current live availability observation and forgets it on invalidation or replacement", async () => {
+  it("probes only the requested variant target and invalidates the result on replacement or refresh", async () => {
     let authenticated = true;
     const fake = makeFakeDriver({ get answer() { return { state: "available" as const, authenticated }; } });
     const registry = new ProviderRegistry([fake.driver]);
-    await registry.load({ a: { driver: "fake" } });
+    await registry.load({ a: { driver: "fake" }, b: { driver: "fake" } });
     const first = registry.get("a")!;
-    expect(registry.confirmedAvailable(first)).toBe(false);
-    await registry.describe();
-    expect(registry.confirmedAvailable(first)).toBe(true);
-    registry.forgetSnapshots();
-    expect(registry.confirmedAvailable(first)).toBe(false);
+    const before = await registry.probeVariantTarget(first);
+    expect(before()).toBe(true);
     authenticated = false;
-    await registry.describe();
-    expect(registry.confirmedAvailable(first)).toBe(false);
+    expect((await registry.probeVariantTarget(first))()).toBe(false);
+    expect(before()).toBe(false);
     authenticated = true;
+    const refreshed = await registry.probeVariantTarget(first);
+    expect(refreshed()).toBe(true);
     registry.forgetSnapshots();
-    await registry.describe();
-    expect(registry.confirmedAvailable(first)).toBe(true);
+    expect(refreshed()).toBe(false);
+    const last = await registry.probeVariantTarget(first);
+    expect(last()).toBe(true);
+    expect(fake.probes).toEqual(["a", "a", "a", "a"]);
     await registry.load({ a: { driver: "fake", displayName: "Replacement" } });
     expect(registry.get("a")).not.toBe(first);
-    expect(registry.confirmedAvailable(first)).toBe(false);
+    expect(last()).toBe(false);
   });
 
   it("exposes model-variant support without manufacturing an effort list", async () => {

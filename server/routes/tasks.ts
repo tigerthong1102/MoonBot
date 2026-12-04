@@ -117,7 +117,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
     }
     return result;
   };
-  return Object.assign(async ({ req, res, url, path, method, auth, json, readBody }: Parameters<RouteHandler>[0]) => {
+  return Object.assign(async ({ req, res, url, path, method, auth, json, readBody, probeVariant }: Parameters<RouteHandler>[0]) => {
     let m: RegExpMatchArray | null = null;
 
     m = path.match(/^\/api\/bots\/([\w-]+)\/tasks\/([\w-]+)\/clear-messages$/);
@@ -301,7 +301,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
     if (m && method === "PATCH") {
       const body = await readBody(req);
       if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "body must be a JSON object" });
-      const current = store.projectBotForTask(m[1], m[2]);
+      let current = store.projectBotForTask(m[1], m[2]);
       if (!current) return json(res, 404, { error: "no such task" });
       const allowed = new Set(["title", "projectId", "modelSelection", "updateBotDefault", "resetApprovalToAsk", "approvalMode", "autoApprove", "requireAvailableModel", "pinnedMessageId", "acknowledgeLocalAuto", "archivedAt", "pinned", "snoozedUntil", "surface", "refreshPermissions", "link", "doneWhen", "dueDate"]);
       if (Object.keys(body).some((key) => !allowed.has(key))) return json(res, 400, { error: "unsupported thread setting" });
@@ -327,6 +327,13 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       if (body.resetApprovalToAsk === true && (body.modelSelection === undefined ||
         (body.approvalMode !== undefined && body.approvalMode !== "ask") || body.autoApprove === true)) {
         return json(res, 400, { error: "resetApprovalToAsk requires a model selection and cannot be combined with another approval mode" });
+      }
+      if (body.requireAvailableModel === "variant") {
+        const currentTarget = await probeVariant?.(m[1], m[2], body.modelSelection);
+        if (currentTarget === null) return json(res, 400, { error: "Choose an advertised model variant" });
+        if (!currentTarget?.()) return json(res, 409, { error: "Refresh the engine and task before selecting a variant" });
+        current = store.projectBotForTask(m[1], m[2]);
+        if (!current) return json(res, 404, { error: "no such task" });
       }
       if (body.refreshPermissions !== undefined && body.refreshPermissions !== true) {
         return json(res, 400, { error: "refreshPermissions must be true" });

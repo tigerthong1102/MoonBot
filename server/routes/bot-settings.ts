@@ -66,7 +66,7 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
     canManageCommandAllowlist, commandAllowlistResponse, cardAnswerRefusal,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
-  return async ({ req, res, url, path, method, auth, json, readBody }) => {
+  return async ({ req, res, url, path, method, auth, json, readBody, probeVariant }) => {
     let m: RegExpMatchArray | null = null;
     const requirePinnedClientThread = pinnedClientThread(auth, req);
     m = path.match(/^\/api\/bots\/([\w-]+)\/avatar\/generate$/);
@@ -132,6 +132,11 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
           (key) => key !== "instanceId" && key !== "model" && key !== "effort" && key !== "variant" && !(strictVariant && key === "requireAvailableModel"),
         );
         if (unsupported) return json(res, 400, { error: `unsupported model field: ${unsupported}` });
+      }
+      if (strictVariant) {
+        const currentTarget = await probeVariant?.(m[1], undefined, body);
+        if (currentTarget === null) return json(res, 400, { error: "Choose an advertised model variant" });
+        if (!currentTarget?.()) return json(res, 409, { error: "Refresh the engine and task before selecting a variant" });
       }
       const existing = store.bot(m[1]);
       if (!existing) return json(res, 404, { error: "no such bot" });

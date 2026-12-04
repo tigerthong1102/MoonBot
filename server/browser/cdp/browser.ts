@@ -328,14 +328,26 @@ export class CdpBrowser implements PageHost {
   }
 
   /** Titles a page sets after it loads reach no event (measured on 153); Target.getTargets has them. */
-  async refreshTargets(): Promise<void> {
-    const { targetInfos } = await this.connection.root.send<{ targetInfos: TargetInfo[] }>("Target.getTargets", {});
+  async refreshTargets(timeoutMs?: number): Promise<void> {
+    const { targetInfos } = await this.connection.root.send<{ targetInfos: TargetInfo[] }>("Target.getTargets", {}, timeoutMs === undefined ? {} : { timeoutMs });
     for (const info of targetInfos) this.#pages.get(info.targetId)?.updateInfo(info);
   }
 
-  /** Pages Chrome has attached that are still being set up, such as a popup a click just opened. */
-  settingUp(): CdpPage[] {
-    return [...this.#pages.values()].filter((page) => !page.closed && !this.#ready.has(page));
+  async waitForPopups(openerId: string, timeoutMs: number): Promise<void> {
+    if (this.#options.ownTabsOnly || timeoutMs <= 0) return;
+    const deadline = Date.now() + timeoutMs;
+    // Chrome can list a popup before its Target.attachedToTarget event has been processed.
+    const targets = await this.connection.root.send<{ targetInfos: TargetInfo[] }>("Target.getTargets", {}, { timeoutMs })
+      .then(({ targetInfos }) => targetInfos, () => []);
+    const pending = new Set(targets.filter((info) => info.type === "page" && info.openerId === openerId).map((info) => info.targetId));
+    for (const page of this.#pages.values()) {
+      if (page.openerId === openerId && !page.closed) pending.add(page.targetId);
+      if (page.closed || this.#ready.has(page)) pending.delete(page.targetId);
+    }
+    const left = deadline - Date.now();
+    if (left <= 0) return;
+    await Promise.all([...pending].map((id) =>
+      this.waitForPage((page) => page.targetId === id && page.openerId === openerId, left).catch(() => undefined)));
   }
 
   async version(): Promise<{ product: string; userAgent: string; protocolVersion: string; revision: string }> {

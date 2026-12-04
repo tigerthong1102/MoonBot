@@ -1,5 +1,5 @@
 // What a person can do to an automation, the same from the page, its panel and the chat card.
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import type { Automation } from "@/lib/automations";
 import { copyText } from "@/lib/copy-text";
@@ -19,14 +19,30 @@ export function useAutomationActions() {
   const [errorFor, setErrorFor] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
+  const mounted = useRef(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearTimeout(copyTimer.current);
+    };
+  }, []);
+
   const attempt = async (key: string, work: () => Promise<unknown>) => {
-    if (busy) return;
+    if (busy || !mounted.current) return;
     setBusy(key);
     setError("");
     setErrorFor(null);
     try { await work(); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); setErrorFor(key); }
-    finally { setBusy(null); }
+    catch (failure) {
+      if (mounted.current) {
+        setError(failure instanceof Error ? failure.message : String(failure));
+        setErrorFor(key);
+      }
+    } finally {
+      if (mounted.current) setBusy(null);
+    }
   };
 
   const toggle = (automation: Automation) => attempt(`toggle:${automation.id}`, async () => {
@@ -74,8 +90,10 @@ export function useAutomationActions() {
       saveWebhookCredential(webhookCredentialStore(), webhookId, credential);
     }
     if (await copyText(credential.url) !== "copied") throw new Error(t("automations.address.copyAddressFailed"));
+    if (!mounted.current) return;
+    clearTimeout(copyTimer.current);
     setCopied(webhookId);
-    setTimeout(() => setCopied((current) => (current === webhookId ? null : current)), 1_800);
+    copyTimer.current = setTimeout(() => setCopied(null), 1_800);
   });
 
   const openRun = (automation: Automation, run: RoutineRun | undefined) => {

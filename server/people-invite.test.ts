@@ -93,11 +93,12 @@ beforeAll(async () => {
   stub = await startControlPlaneStub();
   home = mkdtempSync(join(tmpdir(), "omb-people-invite-"));
   const staticDir = join(home, "static");
-  mkdirSync(join(home, ".openmausbot"), { recursive: true });
+  const dataDir = join(home, "data");
+  mkdirSync(dataDir);
   mkdirSync(join(staticDir, "assets"), { recursive: true });
   writeFileSync(join(staticDir, "index.html"), "<!doctype html><title>Served UI</title>");
   // No sign-in list on disk and none in the environment: nobody is welcome yet.
-  writeFileSync(join(home, ".openmausbot", "config.json"), JSON.stringify({ instances: { fixture: { driver: "people-invite-test-shadow" } } }));
+  writeFileSync(join(dataDir, "config.json"), JSON.stringify({ instances: { fixture: { driver: "people-invite-test-shadow" } } }));
   child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
     cwd: ROOT,
     env: {
@@ -105,6 +106,7 @@ beforeAll(async () => {
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home,
       USERPROFILE: home,
+      OMB_DATA_DIR: dataDir,
       OMB_PORT: String(port),
       OMB_WEBHOOK_PORT: String(port + 1),
       OMB_STATIC_DIR: staticDir,
@@ -137,6 +139,12 @@ afterAll(async () => {
   if (child) await waitForExit(child, { signal: "SIGTERM" });
   if (stub) await stub.close();
   if (home) await removeTempDir(home);
+});
+
+it("loads only the fixture engine instead of discovering installed providers", async () => {
+  const catalog = await owner("/api/instances");
+  expect(catalog.status).toBe(200);
+  expect(catalog.body.instances.map((instance: { instanceId: string }) => instance.instanceId)).toEqual(["fixture"]);
 });
 
 describe("adding people to a hosted workspace", () => {

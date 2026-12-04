@@ -2,7 +2,7 @@
 
 Only isolated tests construct this coordinator. No HTTP route imports it. No real driver implements the execution contract here. Catalog visibility alone grants no execution capability.
 
-The caller supplies a canonical lowercase request UUID, an exact catalog choice, text and the confirmation returned by quote. The hash detects changes. It grants no authority. Trusted synchronous scope resolution must authenticate the current session and check ownership, consent, history generation and thread identity on every call, including outside transactions. The caller must show the exact choice, target, cost ceiling and expiry before confirmation.
+The caller supplies a canonical lowercase request UUID, an exact catalog choice, text and the confirmation returned by quote. The hash detects changes. It grants no authority. Trusted synchronous scope resolution must authenticate the current session and check ownership, consent, history generation and thread identity on every call using the supplied SQLite connection. The caller must show the exact choice, target, cost ceiling and expiry before confirmation.
 
 A server driver must bind an immutable destination and credential to its start closure. Its revision covers routing and policy changes, including account or project changes. Credential and tariff proofs are nonsecret version digests. The driver must independently verify validity, context limits and worst-case cost, recheck immediately before any delayed transport, never retry or reroute internally, report final usage as soon as observed and return true only after verified completion. Catalog prices alone cannot establish a ceiling. A database transaction cannot fence an external network call.
 
@@ -27,3 +27,15 @@ Use the same Ledger and its synchronous write transaction for the entire admissi
 In the gateway claim transaction the accounting verifyHold callback must call claimWalletInTransaction with the original binding. It consumes the preparing attempt exactly once by matching the token, unexpired hold, running turn, request fingerprint, model and allocated amount. If recovery releases first, claim fails. Once claim commits, preparing recovery cannot release that hold. A crash or refusal after claim may therefore require reconciliation even without provider contact.
 
 These primitives check ledger state only. The caller still owns session and thread-instance checks, current policy, immutable attempt binding, cross-payer and mixed-case alias protection, event evidence, settlement and cleanup. The fixture uses an in-memory synthetic binding and minimal turn schema. Production still needs durable binding recovery, coordination with all existing senders and reconcilers, and a separate personal-payer implementation.
+
+## Text request binding
+
+The offline coordinator requires a nonnegative safe integer history generation, including zero. Trusted scope supplies the authenticated thread instance, effective skill, fully composed system instructions and a digest of the currently accepted terms. Reject missing or revoked consent before returning scope. No caller can supply history, a destination or serialized bytes.
+
+For both synthetic drivers the test encoder mirrors the existing bounded text protocol. It selects at most eight completed or limited turns in the same owner and thread, newest first with row order breaking timestamp ties. It stops before exceeding 16 KiB of UTF-8 prompt plus history and sends the selected pairs in chronological order. System instructions are separate. This framing and pricing format is specific to that protocol.
+
+The legacy ledger fingerprint continues to cover the bounded nonstream object. The gateway-wire-v1 confirmation additionally binds the digest of the final streaming UTF-8 body, terms, scope, system instructions, skill and reviewed policy. The accounting transaction stores only digests in the wire journal. The driver must send the supplied immutable string as UTF-8 without rebuilding or changing it. Its price ceiling must cover every accepted input independently of mutable history.
+
+Quote, reservation, claim and final validation each use a consistent local snapshot. After dispatch, both completion and later receipt lookup reuse the stored digests to avoid incorporating a later answer into the original request. It still checks the original prompt, authorization, terms, route and confirmation. Missing old digests fail closed. This receipt cannot reconstruct content or trigger another dispatch.
+
+The fixture injects trusted scope and synthetic pricing. It does not implement consent collection, provider transport or live thread authorization. A later revocation cannot retract an admitted network operation. Before integration, unify the history builder with the live path, bind external configuration revisions, drain old workers and establish retention and reconciliation for stored digests.

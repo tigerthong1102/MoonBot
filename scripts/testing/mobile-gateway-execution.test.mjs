@@ -3,6 +3,7 @@ import { existsSync,mkdtempSync,rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname,join } from "node:path";
 import { digest,Ledger } from "../../apps/ai-pilot/ledger.mjs";
+import { boundedStreamingText } from "../../apps/ai-pilot/mobile-gateway-text.mjs";
 import { gatewayExecution } from "../../apps/ai-pilot/mobile-gateway-execution.mjs";
 
 const wallet={provider:"first",payer:"accountWallet",credentialScope:"account",auth:"accountSession"};
@@ -27,7 +28,8 @@ function fixture() {
     connections.push(connection);
     return connection;
   };
-  const f={connect,time:10,calls:[],scope:{account:"alice",sessionProof:digest("session"),historyGeneration:"one",
+  const f={connect,time:10,calls:[],scope:{account:"alice",sessionProof:digest("session"),historyGeneration:0,
+    termsProof:digest("accepted terms"),skill:"chat",system:"Trusted system",
     threadId:"thread",threadInstance:"original",instances:["a","b","c"].map(instanceId=>({
       account:"alice",execution:"gateway",instanceId,driverKind:instanceId==="c"?"beta":"alpha"}))},
     policy:{revision:digest("revision"),credentialProof:digest("credential"),tariffProof:digest("tariff"),
@@ -36,6 +38,7 @@ function fixture() {
   const driver=(driverKind,contract,state,action)=>({driverKind,contracts:[{...contract,actions:{[state]:action}}],
     describe:()=>({displayName:driverKind,routes:[{...contract,routeId:"same",state,capabilities:["textChat"],
       defaultModel:"shared",models:[{model:"shared",maxOutput:64,maxPromptUsdPerMillion:2,maxOutputUsdPerMillion:5}]}]}),
+    encodeText:boundedStreamingText,
     prepareExecution:({instanceId})=>({...f.policy,start:args=>{f.calls.push(instanceId);return f.run(args);}})});
   f.drivers=[driver("alpha",wallet,"configured","reviewWallet"),driver("beta",personal,"connected","reviewConnection")];
   f.open=()=>{
@@ -43,6 +46,7 @@ function fixture() {
     ledger=connect();
     f.db=ledger.db;
     f.ledger=ledger;
+    f.db.exec("CREATE TABLE IF NOT EXISTS mobile_turns(owner TEXT,id TEXT,thread TEXT,state TEXT,prompt TEXT,answer TEXT,created INTEGER,PRIMARY KEY(owner,id))");
     f.db.exec("CREATE TABLE IF NOT EXISTS holds(id TEXT PRIMARY KEY COLLATE NOCASE,payer TEXT); CREATE TABLE IF NOT EXISTS events(payload TEXT); CREATE TABLE IF NOT EXISTS blocks(owner TEXT,reason TEXT)");
     const tx=ledger.tx.bind(ledger);
     ledger.tx=work=>{
@@ -80,13 +84,14 @@ function fixture() {
 }
 it("pins instance and payer across overlap, concurrent retry and reopen",async()=>{
   const f=fixture(),r=request("b"),q=f.quote(r).confirmation;
+  const other=request("c"),otherQuote=f.quote(other).confirmation;
   const first=f.send(r,q);
   await expect(f.send(r,q)).rejects.toThrow();
   const receipt=await first;
   f.open();
   expect(await f.send(r,q)).toEqual(receipt);
-  const other=request("c");
-  await expect(f.send(other,f.quote(other).confirmation)).rejects.toThrow();
+  expect(()=>f.quote(other)).toThrow();
+  await expect(f.send(other,otherQuote)).rejects.toThrow();
   other.id=id.replace("a","b");
   await f.send(other,f.quote(other).confirmation);
   expect(f.calls).toEqual(["b","c"]);
@@ -105,9 +110,9 @@ it("rejects overrides, identity mismatches, non-executable adapters and legacy U
   expect(()=>f.quote(r)).toThrow();
   expect(f.calls).toEqual([]);
 });
-it.each(["deny","sessionProof","historyGeneration","threadInstance","revision","credentialProof","tariffProof"])("rolls back changed admission %s",async key=>{
+it.each(["deny","sessionProof","historyGeneration","threadInstance","revision","credentialProof","tariffProof","termsProof","skill","system"])("rolls back changed admission %s",async key=>{
   const f=fixture(),r=request(),q=f.quote(r).confirmation;
-  f.onReserve=()=>{if(key==="deny") f.deny=true;else (key in f.scope?f.scope:f.policy)[key]=digest("changed");};
+  f.onReserve=()=>{if(key==="deny") f.deny=true;else (key in f.scope?f.scope:f.policy)[key]=key==="historyGeneration"?1:digest("changed");};
   await expect(f.send(r,q)).rejects.toThrow();
   expect([f.rows("holds"),f.rows("gateway_pins"),f.calls]).toEqual([[],[],[]]);
 });
@@ -302,16 +307,15 @@ it("closes reopened and peer databases before removing the fixture directory",()
 it.each(["reserve","claim","success"])("shares the gateway transaction with real wallet allocations at %s",async stage=>{
   const f=fixture(),r=request();
   const limits={enabled:true,monthlyMicros:10,dailyMicros:10,requestsPerMinute:1,concurrent:1};
-  f.db.exec("CREATE TABLE mobile_turns(owner TEXT,id TEXT,thread TEXT,state TEXT,PRIMARY KEY(owner,id))");
   const binding=pin=>({
-    owner:pin.review.choice.account,id:pin.id,fingerprint:digest(JSON.stringify(pin)),amount:pin.reserveMicros,
+    owner:pin.review.choice.account,id:pin.id,fingerprint:pin.legacyFingerprint,amount:pin.reserveMicros,
     model:pin.review.choice.model,token:"fixture-attempt",mobileThread:pin.threadId,
   });
   f.accounting.reserve=(db,pin)=>{
     if(pin.review.choice.payer!=="accountWallet") return false;
     f.ledger.claimMobileTrialInTransaction("alice",{version:"fixture",currency:"usd",managedLimits:limits,
       mobileTrial:{creditMicros:10,days:1,maxAccounts:1}});
-    db.prepare("INSERT INTO mobile_turns VALUES(?,?,?,'running')").run("alice",pin.id,pin.threadId);
+    db.prepare("INSERT INTO mobile_turns(owner,id,thread,state) VALUES(?,?,?,'running')").run("alice",pin.id,pin.threadId);
     f.ledger.reserveWalletInTransaction(binding(pin),limits);
     return stage!=="reserve";
   };
@@ -323,9 +327,10 @@ it.each(["reserve","claim","success"])("shares the gateway transaction with real
   else await expect(pending).rejects.toThrow();
   expect(f.calls).toEqual(stage==="success"?["a"]:[]);
   if(stage==="reserve"){
-    for(const table of ["gateway_pins","grants","allocations","managed_rate","mobile_turns"]) expect(f.rows(table)).toEqual([]);
+    for(const table of ["gateway_pins","gateway_wire_v1","grants","allocations","managed_rate","mobile_turns"]) expect(f.rows(table)).toEqual([]);
     return;
   }
+  expect(f.rows("requests")[0].fingerprint).toBe(f.rows("gateway_wire_v1")[0].legacyFingerprint);
   expect(f.rows("gateway_pins")[0].state).toBe(stage==="claim"?"unsent":"observed");
   expect(f.rows("inference_attempts")[0].preparing).toBe(stage==="claim"?1:0);
   expect(f.rows("grants")[0].spent).toBe(10);
@@ -333,4 +338,126 @@ it.each(["reserve","claim","success"])("shares the gateway transaction with real
   f.open();
   expect(f.ledger.recoverPreparing()).toBe(stage==="claim");
   expect(f.rows("grants")[0].spent).toBe(stage==="claim"?0:10);
+});
+
+function history(db,key,prompt,answer,state="complete",account="alice",thread="thread") {
+  db.prepare("INSERT INTO mobile_turns(owner,id,thread,state,prompt,answer,created) VALUES(?,?,?,?,?,?,1)")
+    .run(account,key,thread,state,prompt,answer);
+}
+it.each(["0",-1,0.5,Number.MAX_SAFE_INTEGER+1,null])("rejects invalid history generation %s",value=>{
+  const f=fixture();
+  f.scope.historyGeneration=value;
+  expect(()=>f.quote(request())).toThrow();
+});
+it("binds exact UTF-8 streaming bytes while preserving the legacy nonstream fingerprint and picker scope",async()=>{
+  const f=fixture(),r={...request(),prompt:"Viết 🌿\n\"xin chào\""};
+  for(let i=0;i<9;i++) history(f.db,String(i),"hỏi "+i,"đáp "+i,i===8?"limited":"complete");
+  history(f.db,"excluded","x","y","running");
+  history(f.db,"other","x","y","complete","bob");
+  history(f.db,"sibling","x","y","complete","alice","other");
+  const messages=[{role:"system",content:f.scope.system}];
+  for(let i=1;i<9;i++) messages.push({role:"user",content:"hỏi "+i},{role:"assistant",content:"đáp "+i});
+  messages.push({role:"user",content:r.prompt});
+  const legacy={model:"shared",messages,max_tokens:64,stream:false,user:digest("alice"),
+    provider:{require_parameters:true,max_price:{prompt:2,completion:5,request:0}}};
+  const expected=JSON.stringify({...legacy,stream:true});
+  let actual;
+  f.run=({wire,observe})=>{actual=wire;observe(usage);return true;};
+  await f.send(r,f.quote(r).confirmation);
+  expect(actual).toBe(expected);
+  expect(f.rows("gateway_wire_v1")).toEqual([{owner:"alice",id,wireHash:digest(Buffer.from(expected,"utf8")),
+    legacyFingerprint:digest(JSON.stringify(legacy))}]);
+  expect(JSON.stringify(f.rows("gateway_pins"))).not.toContain("xin chào");
+});
+it.each([0,1])("stops at the first turn exceeding the 16 KiB UTF-8 context budget by %i bytes",async extra=>{
+  const f=fixture(),r={...request(),prompt:"🌿".repeat(2048)};
+  history(f.db,"old","skip","old");
+  history(f.db,"new","🌿".repeat(2047),"🌿"+"x".repeat(extra));
+  let messages;
+  f.run=({wire,observe})=>{messages=JSON.parse(wire).messages;observe(usage);return true;};
+  await f.send(r,f.quote(r).confirmation);
+  expect(messages).toHaveLength(extra?2:4);
+  expect(()=>f.quote({...r,id:id.replace("a","b"),prompt:r.prompt+"x"})).toThrow();
+});
+it.each(["context","terms","encoding"])("rejects a changed %s before reserve and after claim",async kind=>{
+  const change=f=>{
+    if(kind==="context") history(f.db,"late","new","answer");
+    if(kind==="terms") f.scope.termsProof=digest("new terms");
+    if(kind==="encoding") f.drivers[0].encodeText=(review,messages)=>{
+      const original=boundedStreamingText(review,messages);
+      return {...original,wire:original.wire+" "};
+    };
+  };
+  const r=request(),f=fixture(),q=f.quote(r).confirmation;
+  change(f);
+  await expect(f.send(r,q)).rejects.toThrow();
+  expect(f.rows("holds")).toEqual([]);
+  expect(f.calls).toEqual([]);
+  const g=fixture(),confirmation=g.quote(r).confirmation;
+  let commits=0;
+  g.afterCommit=()=>{if(++commits===2) change(g);};
+  await expect(g.send(r,confirmation)).rejects.toThrow();
+  expect(g.rows("gateway_pins")[0].state).toBe("unsent");
+  expect(g.calls).toEqual([]);
+});
+it("replays only the original authorized receipt after later history and restart",async()=>{
+  const f=fixture(),r=request(),q=f.quote(r).confirmation;
+  const receipt=await f.send(r,q);
+  history(f.db,id,r.prompt,"original answer");
+  history(f.db,"later","another","later answer");
+  f.open();
+  expect(f.quote(r).confirmation).toBe(q);
+  expect(await f.send(r,q)).toEqual(receipt);
+  await expect(f.send({...r,prompt:"changed"},q)).rejects.toThrow();
+  f.scope.termsProof=digest("revoked");
+  await expect(f.send(r,q)).rejects.toThrow();
+  expect(f.calls).toEqual(["a"]);
+});
+it("rejects a peer history commit between reservation and claim",async()=>{
+  const f=fixture(),peer=f.connect(),r=request(),q=f.quote(r).confirmation;
+  f.afterCommit=()=>{
+    f.afterCommit=undefined;
+    history(peer.db,"other","peer","changed");
+  };
+  await expect(f.send(r,q)).rejects.toThrow();
+  expect(f.rows("gateway_pins")[0].state).toBe("unsent");
+  expect(f.calls).toEqual([]);
+});
+it("rolls back the context change, wire digest and hold when admission itself changes history",async()=>{
+  const f=fixture(),r=request();
+  f.onReserve=()=>history(f.db,"late","added","answer");
+  await expect(f.send(r,f.quote(r).confirmation)).rejects.toThrow();
+  for(const table of ["mobile_turns","gateway_wire_v1","gateway_pins","holds"]) expect(f.rows(table)).toEqual([]);
+});
+it.each(["history","terms","generation","thread","session"])("uses admitted wire evidence but revalidates authority after dispatch when %s changes",async change=>{
+  const f=fixture(),peer=f.connect(),r=request(),q=f.quote(r).confirmation;
+  let finish;
+  f.run=({observe})=>{
+    observe(usage);
+    return new Promise(resolve=>{finish=resolve;});
+  };
+  const pending=f.send(r,q);
+  expect(f.calls).toEqual(["a"]);
+  peer.tx(()=>{
+    history(peer.db,id,r.prompt,"completed by peer");
+    history(peer.db,"later","new prompt","new answer");
+  });
+  if(change==="terms") f.scope.termsProof=digest("different terms");
+  if(change==="generation") f.scope.historyGeneration++;
+  if(change==="thread") f.scope.threadInstance="replacement";
+  if(change==="session") f.scope.sessionProof=digest("replacement");
+  finish(true);
+  if(change==="history") {
+    const receipt=await pending;
+    expect(receipt.status).toBe("observed");
+    f.open();
+    expect(await f.send(r,q)).toEqual(receipt);
+  } else {
+    await expect(pending).rejects.toThrow("gateway_reconciliation_required");
+    expect(f.rows("gateway_pins")[0].state).toBe("uncertain");
+    await expect(f.send(r,q)).rejects.toThrow();
+  }
+  expect(f.rows("events")).toHaveLength(1);
+  expect(f.rows("holds")).toHaveLength(1);
+  expect(f.calls).toEqual(["a"]);
 });

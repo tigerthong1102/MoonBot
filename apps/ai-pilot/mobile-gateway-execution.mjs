@@ -1,4 +1,5 @@
 import { digest } from "./ledger.mjs";
+import { gatewayMessages } from "./mobile-gateway-text.mjs";
 import { gatewayCatalog } from "./mobile-gateway-catalog.mjs";
 
 function check(ok) {
@@ -17,18 +18,27 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
   db.exec(`CREATE TABLE IF NOT EXISTS gateway_pins(
     owner TEXT, id TEXT, fingerprint TEXT NOT NULL, state TEXT NOT NULL, evidence TEXT,
     PRIMARY KEY(owner,id)); CREATE INDEX IF NOT EXISTS gateway_blocked_owner ON gateway_pins(owner) WHERE state='blocked';
+    CREATE TABLE IF NOT EXISTS gateway_wire_v1(
+      owner TEXT NOT NULL,id TEXT NOT NULL,wireHash TEXT NOT NULL,legacyFingerprint TEXT NOT NULL,
+      PRIMARY KEY(owner,id),FOREIGN KEY(owner,id) REFERENCES gateway_pins(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS gateway_pending_evidence(
       ticket INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, id TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS gateway_pending_owner ON gateway_pending_evidence(owner)`);
   check(typeof accounting.blockOwner==="function");
   const read = (owner,id) => db.prepare("SELECT * FROM gateway_pins WHERE owner=? AND id=?").get(owner,id);
-  function current(request) {
+  function available(account) {
+    check(!db.prepare(`SELECT 1 FROM gateway_pins WHERE owner=? AND state='blocked'
+      UNION ALL SELECT 1 FROM gateway_pending_evidence WHERE owner=? LIMIT 1`).get(account,account));
+  }
+  function current(request,useAdmittedWire=false) {
+    check(db.isTransaction);
     const {id,choice,prompt} = request;
     check(Object.keys(request).sort().join() === "choice,id,prompt" && typeof id === "string" &&
       /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id) &&
       typeof prompt === "string" && prompt.trim() && prompt.isWellFormed() && Buffer.byteLength(prompt)<=8192);
-    const {account,instances,sessionProof,historyGeneration,threadId,threadInstance} = scope();
-    check(proof(sessionProof) && [historyGeneration,threadId,threadInstance].every(v=>typeof v==="string" && v.trim()));
+    const {account,instances,sessionProof,historyGeneration,threadId,threadInstance,termsProof,skill,system} = scope(db);
+    check(proof(sessionProof) && proof(termsProof) && count(historyGeneration) &&
+      [threadId,threadInstance,skill,system].every(v=>typeof v==="string" && v.trim() && v.isWellFormed()));
     const review = freeze(gatewayCatalog(account,instances,drivers).review(choice));
     const driver = drivers.find(d=>d.driverKind===choice.driverKind);
     check(typeof driver.prepareExecution==="function");
@@ -36,28 +46,47 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
       driver.prepareExecution(instances.find(i=>i.instanceId===choice.instanceId),review);
     check([revision,credentialProof,tariffProof].every(proof) && count(validFrom) && count(expiresAt) &&
       count(reserveMicros) && reserveMicros>0 && typeof start==="function");
-    const pin = freeze({id,review,sessionProof,historyGeneration,threadId,threadInstance,promptHash:digest(prompt),
+    check(typeof driver.encodeText==="function");
+    let wire,wireHash,legacyFingerprint;
+    if(useAdmittedWire) {
+      const stored=db.prepare("SELECT wireHash,legacyFingerprint FROM gateway_wire_v1 WHERE owner=? AND id=?").get(account,id);
+      check(stored);
+      ({wireHash,legacyFingerprint}=stored);
+    } else {
+      const messages=gatewayMessages(db,account,threadId,system,prompt);
+      ({wire,legacyFingerprint}=driver.encodeText(review,freeze(messages)));
+      check(typeof wire==="string" && wire.length && wire.isWellFormed());
+      wireHash=digest(Buffer.from(wire,"utf8"));
+    }
+    check(proof(wireHash) && proof(legacyFingerprint));
+    const pin = freeze({schema:"gateway-wire-v1",wireHash,legacyFingerprint,termsProof,skill,systemHash:digest(system),
+      id,review,sessionProof,historyGeneration,threadId,threadInstance,promptHash:digest(prompt),
       revision,credentialProof,tariffProof,validFrom,expiresAt,reserveMicros});
-    check(!db.prepare(`SELECT 1 FROM gateway_pins WHERE owner=? AND state='blocked'
-      UNION ALL SELECT 1 FROM gateway_pending_evidence WHERE owner=? LIMIT 1`).get(account,account));
+    available(account);
     fresh(pin);
-    return {pin,confirmation:hash(pin),start};
+    return {pin,confirmation:hash(pin),start,wire};
   }
   function fresh(pin) {
     const time = now();
     check(count(time) && time>=pin.validFrom && time<pin.expiresAt);
   }
   function quote(request) {
-    const {pin,confirmation} = ledger.tx(()=>current(structuredClone(request)));
+    const input=structuredClone(request);
+    const {pin,confirmation} = ledger.tx(()=>{
+      const old=read(input.choice.account,input.id);
+      const bound=current(input,old?.state==="observed");
+      if(old) check(old.fingerprint===bound.confirmation);
+      return bound;
+    });
     fresh(pin);
     return {confirmation,choice:pin.review.choice,reserveMicros:pin.reserveMicros,expiresAt:pin.expiresAt};
   }
   async function send(input,confirmation,signal) {
     const request = structuredClone(input);
-    const {id,choice:{account},prompt} = request;
+    const {id,choice:{account}} = request;
     const receipt = {id,status:"observed",settlement:"pending"};
-    function match() {
-      const bound = current(request);
+    function match(useAdmittedWire=false) {
+      const bound = current(request,useAdmittedWire);
       check(bound.confirmation===confirmation);
       return bound;
     }
@@ -66,13 +95,14 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
         .run(to,account,id,confirmation,from).changes===1);
     }
     const pin = ledger.tx(()=>{
-      const bound = match();
       const old = read(account,id);
+      const bound = match(old?.state==="observed");
       if (old) {
         check(old.fingerprint===confirmation && old.state==="observed");
         return null;
       }
       db.prepare("INSERT INTO gateway_pins VALUES(?,?,?,'held',NULL)").run(account,id,confirmation);
+      db.prepare("INSERT INTO gateway_wire_v1 VALUES(?,?,?,?)").run(account,id,bound.pin.wireHash,bound.pin.legacyFingerprint);
       check(accounting.reserve(db,bound.pin)===true);
       match();
       return bound.pin;
@@ -151,15 +181,25 @@ export function gatewayExecution({ledger,scope,drivers,accounting,now=Date.now})
         match();
         transition("held","attempted");
       });
-      const {start} = match();
+      let final;
+      db.exec("BEGIN");
+      try {
+        final=match();
+        db.exec("COMMIT");
+      } catch(error) {
+        if(db.isTransaction) db.exec("ROLLBACK");
+        throw error;
+      }
+      const {start,wire}=final;
+      available(account);
       fresh(pin);
       signal?.throwIfAborted();
       attempted = true;
-      const done = await start({prompt,signal,observe});
+      const done = await start({wire,signal,observe});
       closed = true;
       ledger.tx(()=>{
         check(done===true && !failed && read(account,id)?.evidence);
-        match();
+        match(true);
         transition("attempted","observed");
       });
       return receipt;

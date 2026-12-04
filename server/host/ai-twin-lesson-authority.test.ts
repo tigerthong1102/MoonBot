@@ -21,6 +21,7 @@ async function fixture(verified = false) {
   const twin = disk.create({ name: "Fixture", creationEpoch: "initial", creationId: randomUUID(), createConsent: true }).view.twin!;
   disk.setLearning({ id: twin.id, revision: twin.revision, thread, enabled: true });
   const policy = { source: true, visible: true, mayLearn: true, phone: false, verified };
+  const ownerThread = vi.fn(() => policy.source);
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
   const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
   const host = createAiTwinHost({
@@ -28,7 +29,7 @@ async function fixture(verified = false) {
     preview: { selection: () => ({ instanceId: "fixture", model: "fixture" }), jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: writer }) } },
     blocked: () => false, liveSession: () => false, sessionRecord: () => null,
     visible: () => ({ bot: () => policy.visible, thread: () => policy.visible, group: () => true }),
-    ownerThread: () => policy.source, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
+    ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
     verifiedAutomaticLearning: () => policy.verified,
     roomReady: () => true, roomSendRefused: () => null, sender: () => undefined,
   });
@@ -52,8 +53,18 @@ async function fixture(verified = false) {
   const version = () => ({ id: twin.id, revision: disk.get().twin!.revision });
   const candidate = (await call("/learning")).data.examples[0]!;
   const approved = { ...version(), saveAsLesson: true, allowProvider: true, question: "When do we inspect units?", answer: "On the third Tuesday.", example: { thread, message: a.id, digest: candidate.digest } };
-  return { store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host };
+  return { store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host, ownerThread };
 }
+
+it("checks source ownership once before reading a broad learning source", async () => {
+  const f = await fixture(true);
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  f.ownerThread.mockClear();
+  expect((await f.call("/learning")).data.examples.some(entry => entry.message === f.a.id)).toBe(true);
+  expect(f.ownerThread).toHaveBeenCalledTimes(1);
+  f.policy.source = false;
+  expect((await f.call("/learning")).data.examples).toEqual([]);
+});
 
 it("expands broad learning only to verified owner lines and withdraws it when proof is lost", async () => {
   const f = await fixture(true);

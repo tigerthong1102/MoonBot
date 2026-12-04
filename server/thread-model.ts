@@ -22,8 +22,7 @@ export function strictTurnSelection(store: Pick<Store, "bot" | "taskByThread">, 
   const task = store.taskByThread(botId, threadId);
   if (!bot || !task) return;
   const selection = task.modelSelection ?? bot.modelSelection;
-  if (sameModelSelection(selection, task.strictVariant) ||
-    (!task.modelSelection && sameModelSelection(selection, bot.strictVariant))) return selection;
+  if (sameModelSelection(selection, task.modelSelection ? task.strictVariant : bot.strictVariant)) return selection;
 }
 
 export function threadModelFallback(

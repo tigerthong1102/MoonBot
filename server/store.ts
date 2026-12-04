@@ -93,7 +93,7 @@ export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
 }
 
 export type TaskWirePrivateKeys = "hasStrictTurns" | "strictVariant" | "resumeCursors" | "lastInstanceId" | "handedMessages" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "surfaceSource" | "askedAt";
-export type TaskWireDerivedKeys = "surfaceAuto" | "followsBotModel";
+export type TaskWireDerivedKeys = "strictModelVariant" | "surfaceAuto" | "followsBotModel";
 export type TaskWireProjection = Pick<TaskRecord, Exclude<keyof TaskRecord, TaskWirePrivateKeys>> & Pick<WireTask, TaskWireDerivedKeys>;
 type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 type AssertSameKeys<A, B> = [keyof A] extends [keyof B] ? ([keyof B] extends [keyof A] ? true : never) : never;
@@ -128,7 +128,7 @@ export type StoreChange =
   | { type: "group"; groupId: string }
   | { type: "group.deleted"; groupId: string };
 
-export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks"> {
+export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks" | "strictModelVariant"> {
   strictVariant?: ModelSelection;
   tasks?: TaskRecord[];
   avatarUrl?: string;
@@ -151,7 +151,7 @@ export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks"> {
 
 export type BotWirePrivateKeys = "strictVariant" | "resumeCursors" | "home" | "mainThreadChoice" | "tasks" | "avatarUrl" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "packageBase" | "assignedSkills";
 export type BotWireProjection = Pick<BotRecord, Exclude<keyof BotRecord, BotWirePrivateKeys>>;
-export type BotWireProjectionIsExact = AssertExact<Omit<WireBot, "avatarUrl" | "tasks">, BotWireProjection> & AssertSameKeys<Omit<WireBot, "avatarUrl" | "tasks">, BotWireProjection>;
+export type BotWireProjectionIsExact = AssertExact<Omit<WireBot, "avatarUrl" | "tasks" | "strictModelVariant">, BotWireProjection> & AssertSameKeys<Omit<WireBot, "avatarUrl" | "tasks" | "strictModelVariant">, BotWireProjection>;
 export const botWireProjectionIsExact: BotWireProjectionIsExact = true;
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
@@ -1420,7 +1420,7 @@ export class Store {
   applyModelDefault(id: string, modelSelection: ModelSelection): BotRecord | null {
     const previous = this.own(id);
     if (!previous) return null;
-    const next: BotRecord = { ...previous, modelSelection: structuredClone(modelSelection), tasks: this.withDefaultModel(previous, modelSelection) };
+    const next: BotRecord = { ...previous, strictVariant: undefined, modelSelection: structuredClone(modelSelection), tasks: this.withDefaultModel(previous, modelSelection) };
     this.saveBots(this.bots.map((candidate) => candidate.id === id ? next : candidate));
     this.bots = this.bots.map((candidate) => candidate.id === id ? next : candidate);
     this.emit({ type: "bot", botId: id });
@@ -1490,6 +1490,7 @@ export class Store {
     if (Object.hasOwn(patch, "groupUsername")) throw new Error("Bot usernames require identity verification");
     const bot = this.own(id);
     if (!bot) return null; patch = reshowWhenMoved(bot, patch);
+    if (patch.modelSelection && !Object.hasOwn(patch, "strictVariant")) patch = { ...patch, strictVariant: undefined };
     if (patch.connectorTools !== undefined) {
       const parsed = parseConnectorTools(patch.connectorTools);
       if (!parsed.ok) throw new Error(parsed.error);
@@ -1546,7 +1547,7 @@ export class Store {
     const bot = this.own(id);
     if (!bot) return null;
     const next = { ...bot, ...reshowWhenMoved(bot, patch), ...(modelSelection ? {
-      modelSelection: structuredClone(modelSelection), tasks: this.withDefaultModel(bot, modelSelection),
+      strictVariant: undefined, modelSelection: structuredClone(modelSelection), tasks: this.withDefaultModel(bot, modelSelection),
     } : {}) };
     if (patch.soul !== undefined) {
       next.soulHash = soulHash(patch.soul);
@@ -2040,6 +2041,7 @@ export class Store {
     if (patch.projectId !== undefined && !this.project(botId, patch.projectId)) return null;
     const revocation = keptRevocation(threadApproval(task, bot), threadApproval({ ...task, ...patch }, bot), patch);
     this.commitBotChange(bot, "the thread change", () => {
+      if (Object.hasOwn(patch, "modelSelection")) delete task.strictVariant;
       for (const key of TASK_PATCH_FIELDS) {
         if (Object.prototype.hasOwnProperty.call(patch, key)) {
           Object.assign(task, { [key]: structuredClone(patch[key]) });
@@ -2087,7 +2089,7 @@ export class Store {
     const followsDefault = updateBotDefault || (!strict && sameModelSelection(selection, bot.modelSelection));
     const own = followsDefault ? undefined : structuredClone(selection);
     const strictVariant = strict ? structuredClone(selection) : undefined;
-    const nextTask = persistedPin({ ...task, ...taskPatch, strictVariant, modelSelection: own, ...approval,
+    const nextTask = persistedPin({ ...task, ...taskPatch, strictVariant: own ? strictVariant : undefined, modelSelection: own, ...approval,
       ...(typeof taskPatch.title === "string" ? { title: taskPatch.title.trim().slice(0, 80) || UNTITLED_THREAD } : {}) });
     const others = updateBotDefault ? this.withDefaultModel(bot, selection)! : bot.tasks!;
     const nextTasks = bot.tasks!.map((candidate, index) => candidate === task ? nextTask : others[index]!);

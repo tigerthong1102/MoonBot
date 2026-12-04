@@ -217,6 +217,8 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     await api("POST", `/api/instances/${engineId}/refresh-models`, {});
     const pinned = await api("PATCH", taskPath, { modelSelection: chosen.a, requireAvailableModel: "variant" });
     expect(pinned.bot.modelSelection).toEqual(chosen.a);
+    expect(pinned.bot.strictModelVariant).not.toBe(true);
+    expect(pinned.task.strictModelVariant).toBe(true);
     expect(pinned.task).toMatchObject({ modelSelection: chosen.a, followsBotModel: false });
     unlinkSync(join(dataDir, "thread-model-copies-cleared"));
     await restart();
@@ -226,14 +228,19 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     });
     expect(changed.bot.modelSelection).toEqual(other);
     expect(changed.task.followsBotModel).toBe(true);
+    expect(changed.bot.strictModelVariant).toBe(true);
+    expect(changed.task.strictModelVariant).toBe(true);
     await restart();
     const restored = (await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === a.id);
     expect(restored.modelSelection).toEqual(other);
     expect(restored.tasks.find((task: any) => task.threadId === threadA)).toMatchObject({
-      modelSelection: chosen.a, followsBotModel: false,
+      modelSelection: chosen.a, followsBotModel: false, strictModelVariant: true,
     });
     await turn(a.id, threadA, "ACP_PICKER_PINNED", chosen.a);
     expect(receipts(secondDir).some(entry => entry.marker === "ACP_PICKER_PINNED")).toBe(false);
+    const ordinary = await save(a.id, threadA, chosen.a, false);
+    expect(ordinary.task.modelSelection).toEqual(chosen.a);
+    expect(ordinary.task.strictModelVariant).not.toBe(true);
   } finally {
     const evidencePath = `${logPath}.custom-acp-models.json`;
     writeFileSync(evidencePath, JSON.stringify({ evidence, receipts: receipts() }, null, 2));

@@ -156,6 +156,8 @@ export interface WireTask extends InboxTask {
   /** true: the thread runs on its bot's model and moves with it; false: a
    * person picked this thread's model. Derived at projection, never stored. */
   followsBotModel?: boolean;
+  /** True only for an effective selection that requires exact direct-turn model and variant confirmation. */
+  strictModelVariant?: boolean;
   approvalMode?: ApprovalMode;
   autoApprove?: boolean;
   alwaysAllow?: string[];
@@ -300,6 +302,8 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   /** The bot's model: every thread without a model of its own runs on it
    * and moves with it. Navigating tasks never changes this value. */
   modelSelection: ModelSelection;
+  /** True when the bot default requires exact direct-turn model and variant confirmation. */
+  strictModelVariant?: boolean;
   /** where the bot works ("Works on"). Unset = auto. */
   computer?: Surface | "off";
   /** Which cloud computer backs computer: "cloud"; absent means Boat. */

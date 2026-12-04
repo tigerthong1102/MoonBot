@@ -4,11 +4,12 @@ import type { TaskOpenedBy, WireTask } from "../shared/wire.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import type { BotRecord, TaskRecord } from "./store.ts";
 
-export function toWireTask(task: TaskRecord, botModel: ModelSelection): WireTask {
+export function toWireTask(task: TaskRecord, botModel: ModelSelection, strictDefault?: ModelSelection): WireTask {
   const { resumeCursors: _resumeCursors, lastInstanceId: _lastInstanceId, handedMessages: _handedMessages,
     appliedCompactionId: _appliedCompactionId, contextFloor: _contextFloor, lastContextModel: _lastContextModel,
     surfaceSource, hasStrictTurns: _hasStrictTurns, strictVariant: _strictVariant, askedAt: _askedAt, ...stored } = task;
   const wire: WireTask = { ...stored, modelSelection: structuredClone(task.modelSelection ?? botModel), followsBotModel: task.modelSelection === undefined };
+  if (sameModelSelection(wire.modelSelection, task.modelSelection ? task.strictVariant : strictDefault)) wire.strictModelVariant = true;
   return surfaceSource === "auto" && wire.surface !== undefined ? { ...wire, surfaceAuto: true } : wire;
 }
 

@@ -180,7 +180,9 @@ this save. Availability may change after observation. Use the opaque ID from the
 Send `requireAvailableModel: "variant"` beside `modelSelection` on
 `PATCH /api/bots/:bot/tasks/:thread`. For `PATCH /api/bots/:bot/model`, send
 the same flag beside the top-level instanceId, model and variant. Check the
-returned selection for the intended target. A thread-only strict save must
+returned selection for the intended target and require `strictModelVariant: true`
+on the task (or bot for its default). Missing or false means legacy, even if the
+IDs match. Show that distinction and ask before upgrading. A thread-only strict save must
 return `followsBotModel: false`, even when its selection currently equals the
 bot default. Setting `updateBotDefault: true` makes that thread follow future
 default changes. On refusal, refresh and ask for

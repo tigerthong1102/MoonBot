@@ -89,8 +89,11 @@ export async function startZaloLocalServer(signal: AbortSignal, model: string): 
     const supervisor = fileURLToPath(new URL(`./zalo-owner-ollama-supervisor.${ext}`, import.meta.url));
     const child = spawn(process.execPath, ["--experimental-strip-types", supervisor], { env: {
       ELECTRON_RUN_AS_NODE: "1", PATH: "/usr/bin:/bin", HOME: homedir(), ZALO_LOCAL_RUNNER: runner,
-      ZALO_LOCAL_MODEL: blob, ZALO_LOCAL_SOCKET: socket, ZALO_LOCAL_DIR: dir }, stdio: ["pipe", "ignore", "ignore"] });
+      ZALO_LOCAL_MODEL: blob, ZALO_LOCAL_SOCKET: socket, ZALO_LOCAL_DIR: dir }, stdio: ["pipe", "ignore", "pipe"] });
     started = true; child.on("error", () => {});
+    const runnerEnded = new AbortController();
+    child.stderr.once("data", () => runnerEnded.abort());
+    child.stderr.on("error", () => runnerEnded.abort());
     let isClosed = false;
     const closed = new Promise<void>(resolve => child.once("close", () => { isClosed = true; claimed = false; resolve(); }));
     const wait = async (ms: number) => {
@@ -104,13 +107,14 @@ export async function startZaloLocalServer(signal: AbortSignal, model: string): 
       if (isClosed) await removeZaloLocalDirectoryAsync(dir!);
     };
     try {
-      let ready = false; const startup = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
+      let ready = false; const startup = AbortSignal.any([signal, runnerEnded.signal, AbortSignal.timeout(30_000)]);
       while (!ready && !startup.aborted && !isClosed) {
         try { ready = (await send(socket, "/health", undefined, startup)).status === 200; } catch { ready = false; }
         if (!ready) await new Promise(resolve => setTimeout(resolve, 100));
       }
-      if (!ready || signal.aborted || isClosed) throw new Error("local-only-unavailable");
+      if (!ready || signal.aborted || runnerEnded.signal.aborted || isClosed) throw new Error("local-only-unavailable");
       const request: typeof fetch = async (_url, init) => {
+        if (runnerEnded.signal.aborted || isClosed) throw new Error("local-only-unavailable");
         if (!init?.signal || typeof init.body !== "string") throw new Error("invalid-request");
         const input = JSON.parse(init.body) as { prompt?: unknown; system?: unknown; options?: { num_predict?: unknown } };
         if (typeof input.prompt !== "string" || (input.system !== undefined && typeof input.system !== "string") || typeof input.options?.num_predict !== "number") throw new Error("invalid-request");

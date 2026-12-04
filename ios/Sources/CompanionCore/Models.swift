@@ -670,6 +670,18 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
     public var models: ModelCatalog
     public var capabilities: InstanceCapabilities? = nil
 
+    private var providerName: String {
+        let name = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? instanceId : name
+    }
+
+    public func pickerName(in choices: [Instance]) -> String {
+        let duplicate = choices.contains {
+            $0.instanceId != instanceId && $0.providerName.caseInsensitiveCompare(providerName) == .orderedSame
+        }
+        return duplicate ? "\(instanceId) · \(providerName)" : providerName
+    }
+
     public var id: String { instanceId }
 }
 

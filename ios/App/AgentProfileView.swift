@@ -386,8 +386,7 @@ struct AgentProfileView: View {
     }
 
     private func instanceLabel(_ instance: Instance) -> String {
-        let base = instance.displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let name = base.flatMap { $0.isEmpty ? nil : $0 } ?? instance.instanceId
+        let name = instance.pickerName(in: instanceChoices)
         return instance.snapshot.isAvailable ? name : "\(name) (Unavailable)"
     }
 

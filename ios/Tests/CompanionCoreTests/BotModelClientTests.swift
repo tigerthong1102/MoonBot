@@ -4,6 +4,7 @@ import XCTest
 
 private final class BotModelRequestStub: URLProtocol {
     static var responseBody = Data()
+    static var status = 200
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
 
@@ -14,7 +15,7 @@ private final class BotModelRequestStub: URLProtocol {
         Self.capturedRequest = request
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
-            url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1",
+            url: request.url!, statusCode: Self.status, httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -47,6 +48,7 @@ final class BotModelClientTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        BotModelRequestStub.status = 200
         BotModelRequestStub.capturedRequest = nil
         BotModelRequestStub.capturedBody = nil
         BotModelRequestStub.responseBody = Self.botResponse(effort: "high")
@@ -65,6 +67,40 @@ final class BotModelClientTests: XCTestCase {
         session = nil
         client = nil
         super.tearDown()
+    }
+
+    func testPairedInstancesWithMatchingNamesAndModelsRemainDistinct() async throws {
+        let instances = [("codex-work", "codex", "Codex"), ("codex-home", "codex", " codex "),
+                         ("custom", "customAcp", "Custom")].map { id, driver, name in
+            """
+            {"instanceId":"\(id)","driverKind":"\(driver)","displayName":"\(name)",
+             "snapshot":{"state":"available"},"models":{"default":"gpt-5","options":[{"id":"gpt-5","label":"GPT-5"}]}}
+            """
+        }
+        BotModelRequestStub.responseBody = Data("{\"instances\":[\(instances.joined(separator: ","))]}".utf8)
+        let choices = try await client.instances()
+        XCTAssertEqual(BotModelRequestStub.capturedRequest?.url?.path, "/api/instances")
+        XCTAssertEqual(choices.map { $0.pickerName(in: choices) }, ["codex-work · Codex", "codex-home · codex", "Custom"])
+        XCTAssertEqual(choices[0].pickerName(in: [choices[0]]), "Codex")
+        for choice in choices {
+            let selection = ModelSelection(instanceId: choice.id, model: choice.models.default)
+            BotModelRequestStub.responseBody = Data(String(decoding: Self.botResponse(effort: nil), as: UTF8.self)
+                .replacingOccurrences(of: "\"codex\"", with: "\"\(choice.id)\"").utf8)
+            let bot = try await client.updateModel(botId: "bot-1", selection: selection, threadId: "thread-1")
+            let request = try XCTUnwrap(BotModelRequestStub.capturedRequest)
+            XCTAssertEqual(request.httpMethod, "PATCH")
+            XCTAssertEqual(request.url?.path, "/api/bots/bot-1/tasks/thread-1")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer paired-token")
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(BotModelRequestStub.capturedBody)) as? [String: Any])
+            XCTAssertEqual(body["modelSelection"] as? [String: String], ["instanceId": choice.id, "model": "gpt-5"])
+            XCTAssertEqual(body["requireAvailableModel"] as? Bool, true)
+            XCTAssertEqual(bot.modelSelection, selection)
+        }
+        BotModelRequestStub.status = 403
+        do {
+            _ = try await client.updateModel(botId: "bot-1", selection: .init(instanceId: "custom", model: "gpt-5"), threadId: "thread-1")
+            XCTFail("A denied change must not appear successful")
+        } catch APIError.status(let code, _) { XCTAssertEqual(code, 403) }
     }
 
     func testUpdatesModelAndReasoningThroughTheNarrowRoute() async throws {

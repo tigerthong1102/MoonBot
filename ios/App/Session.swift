@@ -6,6 +6,10 @@ import CompanionCore
 import UserNotifications
 import UIKit
 
+extension Connection {
+    var isStandaloneAccount: Bool { serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true }
+}
+
 private let log = Logger(subsystem: "ai.startupbot.companion", category: "stream")
 
 private final class CachedAttachmentDownload: NSObject {
@@ -42,7 +46,7 @@ final class Session: ObservableObject {
     @Published private(set) var state = CompanionState()
     @Published private(set) var connection: Connection?
     @Published private(set) var connections: [Connection] = []
-    var isMobileAccount: Bool { connection?.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true }
+    var isMobileAccount: Bool { connection?.isStandaloneAccount == true }
     var canAdminister: Bool { connection?.canAdminister ?? false }
     @Published private(set) var status: Status = .unpaired
     @Published var actionError: String?
@@ -78,6 +82,24 @@ final class Session: ObservableObject {
     private var endpointRefreshTask: Task<Void, Never>?
     private var streamGeneration = 0
     private var runtimeGeneration = 0
+
+    struct SettingsTarget {
+        let connection: Connection
+        fileprivate let generation: Int
+        fileprivate let sessionID: UUID
+    }
+
+    private let settingsSessionID = UUID()
+
+    func settingsTarget(for connection: Connection) -> SettingsTarget {
+        SettingsTarget(connection: connection, generation: runtimeGeneration, sessionID: settingsSessionID)
+    }
+
+    func matchesSettingsTarget(_ target: SettingsTarget, active: Bool) -> Bool {
+        guard target.sessionID == settingsSessionID, target.generation == runtimeGeneration else { return false }
+        if active { return connection == target.connection }
+        return connection?.id != target.connection.id && connections.contains(target.connection)
+    }
     private var reconnectDelay: UInt64 = 0
     private var screenWatchers = 0
     /// Authenticated avatar bytes shared by roster, header, group and task
@@ -121,9 +143,10 @@ final class Session: ObservableObject {
     private var registry = CompanionConnectionRegistry()
 
 #if DEBUG && targetEnvironment(simulator)
-    init(fixtureClient: CompanionClient, fleet: Fleet? = nil, fixtureToken: String? = nil) {
+    init(fixtureClient: CompanionClient, fleet: Fleet? = nil, fixtureToken: String? = nil, savedConnections: [Connection] = []) {
         token = fixtureToken
         if fixtureToken != nil { saveRegistry = { _ in } }
+        connections = savedConnections
         client = fixtureClient
         connection = fixtureClient.connection
         status = .live

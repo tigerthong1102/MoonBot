@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "This removes the saved connection from this device. StartupBot will try to end the server session." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thao tác này gỡ kết nối đã lưu trên thiết bị này. StartupBot sẽ thử kết thúc phiên trên máy chủ."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Isso remove a conexão salva deste dispositivo. O StartupBot tentará encerrar a sessão no servidor."}}}},
+    "The server is connected." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã kết nối máy chủ."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O servidor está conectado."}}}},
+    "Your cloud account is connected. You can chat without a computer." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã kết nối tài khoản đám mây. Bạn có thể trò chuyện mà không cần máy tính."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Sua conta na nuvem está conectada. Você pode conversar sem um computador."}}}},
+    "Sign in again" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập lại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entre novamente"}}}},
+    "Only the selected connection is active." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chỉ kết nối được chọn đang hoạt động."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Somente a conexão selecionada está ativa."}}}},
+    "Switches to this connection" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chuyển sang kết nối này"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Muda para esta conexão"}}}},
+    "Connections" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kết nối"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conexões"}}}},
+    "Other connections" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kết nối khác"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Outras conexões"}}}},
+    "Server" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Máy chủ"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Servidor"}}}},
+    "Cloud account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tài khoản đám mây"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conta na nuvem"}}}},
     "You can also connect a computer to use its chats and review approvals." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bạn cũng có thể kết nối máy tính để mở các cuộc trò chuyện trên đó và xem yêu cầu phê duyệt."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Você também pode conectar um computador para acessar as conversas dele e revisar solicitações de aprovação."}}}},
     "Sign in with your email to chat with AI on this phone." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng email để trò chuyện với AI ngay trên điện thoại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entre com seu e-mail para conversar com a IA neste celular."}}}},
     "AI for new chats" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "AI cho cuộc trò chuyện mới"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "IA para novas conversas"}}}},
@@ -6981,18 +6991,18 @@
         }
       }
     },
-    "This removes the connection from this device only. It does not revoke this device on your Mac. To remove Mac-side access, open StartupBot → Settings → Phone and remove it there.": {
+    "This removes the connection from this device only. To revoke access, open StartupBot → Settings → Phone on the paired computer and remove this device.": {
       "localizations": {
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Isto remove a conexão apenas deste dispositivo. Não revoga este dispositivo no seu Mac. Para remover o acesso do lado do Mac, abra StartupBot → Ajustes → Telefone e remova por lá."
+            "value": "Isso remove a conexão apenas deste dispositivo. Para revogar o acesso, abra StartupBot → Ajustes → Telefone no computador emparelhado e remova este dispositivo."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thao tác này chỉ gỡ kết nối trên thiết bị hiện tại. Để thu hồi quyền truy cập trên máy Mac, mở StartupBot → Cài đặt → Điện thoại trên máy Mac rồi gỡ thiết bị."
+            "value": "Thao tác này chỉ gỡ kết nối trên thiết bị này. Để thu hồi quyền truy cập, mở StartupBot → Cài đặt → Điện thoại trên máy tính đã ghép nối rồi gỡ thiết bị này."
           }
         }
       }

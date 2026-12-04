@@ -313,6 +313,28 @@ describe("ProviderRegistry", () => {
     expect(described.capabilities.effortLevels).toBeUndefined();
   });
 
+  it("does not let an older engine read overwrite a recovered variant probe", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let slow = true;
+    const fake = makeFakeDriver({
+      get holdSnapshot() { return slow ? gate : undefined; },
+      get answer() { return slow ? { state: "unavailable" as const, reason: "old" } : { state: "available" as const }; },
+    });
+    const registry = new ProviderRegistry([fake.driver]);
+    await registry.load({ a: { driver: "fake" } });
+    const old = registry.describe();
+    await vi.waitFor(() => expect(fake.probes).toContain("a"));
+    slow = false;
+    const ready = await registry.probeVariantTarget(registry.get("a")!);
+    slow = true;
+    release();
+    await old;
+    expect(ready()).toBe(true);
+    expect(registry.lastSnapshot("a")?.state).toBe("available");
+    expect((await registry.describe({ reuse: { ms: 60000, changed: vi.fn() } }))[0].snapshot.state).toBe("available");
+  });
+
   it("probes only the requested variant target and invalidates the result on replacement or refresh", async () => {
     let authenticated = true;
     const fake = makeFakeDriver({ get answer() { return { state: "available" as const, authenticated }; } });

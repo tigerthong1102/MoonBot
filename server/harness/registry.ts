@@ -74,7 +74,7 @@ export const SNAPSHOT_REUSE_MS = 3_000;
 export const ENGINE_LIST_REUSE_MS = 60_000;
 const SNAPSHOT_DEADLINE_REASON = "This engine did not report its status within a minute. Check that its CLI starts in a terminal.";
 
-function withinDeadline(read: () => Promise<ProviderSnapshot>): Promise<ProviderSnapshot> {
+function withinDeadline<T>(read: () => Promise<T>): Promise<T> {
   let deadline: NodeJS.Timeout | undefined;
   return Promise.race([
     read(),
@@ -117,6 +117,7 @@ export class ProviderRegistry {
   /** Engines the start-up read has not probed yet; null outside that read. */
   private unread: Set<InstanceId> | null = null;
   private snapshotGeneration = 0;
+  private readOrder = new WeakMap<ProviderInstance, symbol>();
   private freshReads = new WeakMap<ProviderInstance, () => Promise<ProviderSnapshot>>();
   private checking = new WeakSet<ProviderInstance>();
   private latestProbe = new WeakMap<ProviderInstance, { generation: number; snapshot: ProviderSnapshot }>();
@@ -323,9 +324,20 @@ export class ProviderRegistry {
     const fresh = this.freshReads.get(instance);
     if (!fresh || this.checking.has(instance)) return () => false;
     this.checking.add(instance);
+    const generation = this.snapshotGeneration;
     try {
+      if (instance.modelsUnconfirmed && instance.refreshModels) await withinDeadline(() => instance.refreshModels!());
+      if (generation !== this.snapshotGeneration || this.get(instance.instanceId) !== instance) return () => false;
+      const order = Symbol();
+      this.readOrder.set(instance, order);
+      this.readsOf.delete(instance);
       const snapshot = await fresh();
       const observed = this.latestProbe.get(instance);
+      if (this.readOrder.get(instance) === order && observed?.snapshot === snapshot &&
+        observed.generation === this.snapshotGeneration && this.get(instance.instanceId) === instance) {
+        this.lastSnapshots.set(instance.instanceId, snapshot);
+        this.readsOf.set(instance, { snapshot, at: Date.now(), generation: observed.generation });
+      }
       return () => !!observed && observed.snapshot === snapshot && observed.generation === this.snapshotGeneration &&
         this.latestProbe.get(instance) === observed && this.get(instance.instanceId) === instance &&
         snapshot.state === "available" && snapshot.authenticated !== false && !snapshot.notEngineCli;
@@ -494,14 +506,18 @@ export class ProviderRegistry {
   private async read(instance: ProviderInstance): Promise<ProviderSnapshot> {
     let snapshot: ProviderSnapshot;
     const generation = this.snapshotGeneration;
+    const order = Symbol();
+    this.readOrder.set(instance, order);
     try {
       snapshot = await instance.snapshot();
-      this.readsOf.set(instance, { snapshot, at: Date.now(), generation });
+      if (this.readOrder.get(instance) === order && generation === this.snapshotGeneration) {
+        this.readsOf.set(instance, { snapshot, at: Date.now(), generation });
+      }
     } catch (e) {
       snapshot = { state: "unavailable", reason: e instanceof Error ? e.message : String(e) };
     }
     // Only while this is still the live instance: a reload may have replaced it during the read.
-    if (this.byId.get(instance.instanceId)?.live === instance) {
+    if (this.readOrder.get(instance) === order && generation === this.snapshotGeneration && this.byId.get(instance.instanceId)?.live === instance) {
       const before = this.lastSnapshots.get(instance.instanceId) ?? this.seeds.get(instance.instanceId);
       this.lastSnapshots.set(instance.instanceId, snapshot);
       this.unread?.delete(instance.instanceId);

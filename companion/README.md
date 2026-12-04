@@ -184,7 +184,20 @@ returned selection for the intended target. On refusal, refresh and ask for
 a new choice. Do not retry with weaker validation. Older hosts do not advertise
 this flag. Boolean task checks retain their existing model-only semantics.
 
-The check covers the host catalog when saving. A live ACP session may report
-different choices and validates again when applying the turn. Clearing an
-explicit override leaves session behavior to the driver. This contract does
-not provide an agent runtime on an unpaired phone.
+For direct chat the host remembers the exact selection across restarts. It
+checks the selected instance again during turn setup and refuses substitution
+by startup recovery, quota switching or ACP session fallback. A save receipt
+does not guarantee that a later turn will run. Ask for a new selection if the
+engine disappears or its session cannot confirm the model and variant.
+
+Tell the person before selecting that some background features will be skipped.
+Once a direct thread starts a strict turn, the host keeps it out of automatic
+conversation recall into other threads, memory capture, skill review, generated
+titles and work-bot suggestions, including after a later model change. Harness
+compaction uses a local summary. Start a new ordinary thread for those features.
+
+This applies to direct turns on an upgraded paired host. Separate actions such
+as changing the selected model, sharing history, group work and explicit tools
+may send context elsewhere. Existing copies and already running jobs are
+unaffected. Older hosts do not enforce these settings on downgrade. This
+contract does not provide an agent runtime on an unpaired phone.

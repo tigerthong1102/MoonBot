@@ -164,7 +164,7 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
           error: "Changing providers with elevated permissions requires choosing Ask first",
         });
       }
-      const bot = store.patchBot(existing.id, { modelSelection: checked.selection });
+      const bot = store.patchBot(existing.id, { modelSelection: checked.selection, strictVariant: strictVariant ? checked.selection : undefined });
       if (!bot) return json(res, 404, { error: "no such bot" });
       store.patchTask(bot.id, selected.threadId, { modelSelection: undefined,
         ...hostedModels?.resetTask(selected.modelSelection, checked.selection) });

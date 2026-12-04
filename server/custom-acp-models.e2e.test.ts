@@ -16,8 +16,8 @@ it("discovers custom ACP models and preserves independent bot and thread choices
   const { dataDir, url, logPath } = fixture.info;
   const nativeDir = join(dataDir, "custom-acp-models");
   mkdirSync(nativeDir);
-  const receipts = (): Receipt[] => {
-    const path = join(nativeDir, "receipts.jsonl");
+  const receipts = (directory = nativeDir): Receipt[] => {
+    const path = join(directory, "receipts.jsonl");
     return existsSync(path) ? readFileSync(path, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
   };
   const evidence: unknown[] = [{ fixture: fixture.info, provider: "synthetic custom ACP, no network" }];
@@ -57,6 +57,13 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     config.instances[engineId] = { driver: "customAcp", displayName: "Custom model fixture",
       config: { cli: `${JSON.stringify(process.execPath)} --experimental-strip-types ${JSON.stringify(fakeCli)}` },
       environment: { FAKE_CUSTOM_ACP_DIRECTORY: nativeDir } };
+    const secondDir = join(nativeDir, "second");
+    mkdirSync(secondDir);
+    const secondCli = join(secondDir, "cli.mts");
+    writeFileSync(secondCli, readFileSync(fakeCli));
+    config.instances["other-engine"] = { driver: "customAcp", displayName: "Other fixture",
+      config: { cli: `${JSON.stringify(process.execPath)} --experimental-strip-types ${JSON.stringify(secondCli)}` },
+      environment: { FAKE_CUSTOM_ACP_DIRECTORY: secondDir } };
     writeFileSync(configPath, JSON.stringify(config));
     await restart();
     const refreshed = await api("POST", `/api/instances/${engineId}/refresh-models`, {});
@@ -101,17 +108,17 @@ it("discovers custom ACP models and preserves independent bot and thread choices
       expect(currentB.tasks.find((task: any) => task.threadId === threadB)).toMatchObject({ modelSelection: chosen.b, followsBotModel: true });
       evidence.push({ persisted: structuredClone(chosen) });
     };
-    const turn = async (botId: string, threadId: string, marker: string, value: Selection) => {
-      const before = receipts().length;
+    const turn = async (botId: string, threadId: string, marker: string, value: Selection, directory = nativeDir) => {
+      const before = receipts(directory).length;
       expect((await control("send", "--bot", botId, "--task", threadId, "--text", `${marker} Reply with the fixture selection without tools.`)).success).toBe(true);
       expect((await control("wait", "--bot", botId, "--task", threadId, "--timeout", "30")).status).toBe("settled");
-      const captured = receipts().slice(before).filter((entry) => entry.method === "session/prompt" && entry.marker === marker);
+      const captured = receipts(directory).slice(before).filter((entry) => entry.method === "session/prompt" && entry.marker === marker);
       expect(captured).toHaveLength(1);
       expect(captured[0]).toMatchObject({ model: value.model, variant: value.variant });
       const transcript = await control("messages", "--bot", botId, "--task", threadId, "--limit", "20");
       const reply = transcript.messages.filter((message: any) => message.role === "bot" && message.kind === "text").at(-1);
       expect(reply?.text).toBe(`fixture:${marker}:${value.model}:${value.variant}`);
-      const sessionCalls = receipts().filter((entry) => entry.sessionId === captured[0].sessionId);
+      const sessionCalls = receipts(directory).filter((entry) => entry.sessionId === captured[0].sessionId);
       if (value.variant) expect(sessionCalls).toEqual(expect.arrayContaining([
         expect.objectContaining({ method: "session/set_config_option", configId: "thinking", value: value.variant }),
       ]));
@@ -176,6 +183,37 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     await api("PATCH", taskPath, { modelSelection: chosen.sibling, requireAvailableModel: "variant", updateBotDefault: true }, 409);
     await api("PATCH", modelPath, { ...chosen.sibling, requireAvailableModel: "variant" }, 409);
     await assertSelections();
+    const working = readFileSync(new URL("./testing/fake-custom-acp-models.ts", import.meta.url));
+    await api("POST", "/api/instances/other-engine/refresh-models", {});
+    writeFileSync(secondCli, "process.exit(1);");
+    const offline = (await api("GET", "/api/instances?fresh=1")).instances;
+    for (const id of [engineId, "other-engine"]) {
+      expect(offline.find((entry: any) => entry.instanceId === id).snapshot.state).toBe("unavailable");
+    }
+    writeFileSync(fakeCli, working);
+    writeFileSync(secondCli, working);
+    const other = { ...chosen.b, instanceId: "other-engine" };
+    for (const [requested, directory, marker] of [[chosen.b, nativeDir, "ACP_PICKER_RECOVER"], [other, secondDir, "ACP_PICKER_CROSS"]] as const) {
+      const ack = await api("PATCH", taskPath, { modelSelection: requested, requireAvailableModel: "variant" });
+      expect(ack.task.modelSelection).toEqual(requested);
+      await turn(a.id, threadA, marker, requested, directory);
+      expect(receipts(directory === nativeDir ? secondDir : nativeDir).some(entry => entry.marker === marker)).toBe(false);
+    }
+    for (const marker of ["ACP_PICKER_OFFLINE", "ACP_PICKER_OFFLINE_RESTART"]) {
+      if (marker.endsWith("_RESTART")) await restart();
+      writeFileSync(secondCli, "process.exit(1);");
+      await control("send", "--bot", a.id, "--task", threadA, "--text", marker);
+      expect((await control("wait", "--bot", a.id, "--task", threadA, "--timeout", "30")).status).toBe("failed");
+      expect([...receipts(), ...receipts(secondDir)].some(entry => entry.marker === marker)).toBe(false);
+      const after = (await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === a.id);
+      expect(after.tasks.find((task: any) => task.threadId === threadA).modelSelection).toEqual(other);
+      writeFileSync(secondCli, working);
+    }
+    await turn(a.id, threadA, "ACP_PICKER_RETRY", other, secondDir);
+    await save(a.id, threadA, chosen.a);
+    expect((await api("POST", taskPath + "/title", {}, 409)).error).toContain("Rename this conversation manually");
+    const legacy = await api("POST", `/api/bots/${a.id}/tasks/${sibling}/title`, {}, 409);
+    expect(legacy.error).toContain("model can't generate a title");
   } finally {
     const evidencePath = `${logPath}.custom-acp-models.json`;
     writeFileSync(evidencePath, JSON.stringify({ evidence, receipts: receipts() }, null, 2));

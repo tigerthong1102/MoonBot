@@ -49,7 +49,7 @@ export function twinQuestionsCompatible(a: string, b: string): boolean {
   b = b.replace(/\s+/gu, " ");
   const comparisonText = (text: string) => text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
   if ((/\bwithout\b/iu.test(a) || /\bwithout\b/iu.test(b)) && comparisonText(a) !== comparisonText(b)) {
-    const condition = (text: string) => /^(?:(?!\b(?:with|without)\b).)*\bwithout\s+(?:(?:a|an|the)\s+)?([\p{L}]+)[?.!]*$/iu.exec(text.trim())?.[1]?.toLowerCase();
+    const condition = (text: string) => /^(?:(?!\b(?:with|without)\b).)*\bwithout\s+(?:(?:a|an|the)\s+)?([\p{L}]+(?:\s+[\p{L}]+)*)[?.!]*$/iu.exec(text.trim())?.[1]?.toLowerCase();
     const first = condition(a);
     if (!first || first !== condition(b)) return false;
   }

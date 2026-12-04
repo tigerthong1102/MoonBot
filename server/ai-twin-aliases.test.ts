@@ -24,6 +24,8 @@ it("recognizes an unqualified combined policy without allowing a changed policy"
 it("preserves a simple exclusion while withholding changed conditions", () => {
   expect(twinQuestionsCompatible("Are returns allowed without a receipt?", "Can I return without a receipt?")).toBe(true);
   expect(twinQuestionsCompatible("Can I return without proof of purchase?", "Can I return without proof of purchase")).toBe(true);
+  expect(twinQuestionsCompatible("Are returns allowed without proof of purchase?", "Can I return without proof of purchase?")).toBe(true);
+  expect(twinQuestionsCompatible("Are returns allowed without proof of purchase?", "Can I return without proof of payment?")).toBe(false);
   expect(twinQuestionsCompatible("Are returns allowed without a receipt?", "Can I return without tags?")).toBe(false);
   expect(twinQuestionsCompatible("Are returns allowed without a receipt?", "Can I return with tags without a receipt?")).toBe(false);
 });

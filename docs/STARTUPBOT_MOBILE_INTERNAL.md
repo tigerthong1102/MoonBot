@@ -16,6 +16,25 @@ The Enterprise tree, upstream binaries, store screenshots and restricted
 launcher artwork are not imported. Product labels, install identifiers and
 launcher/default avatar artwork are modified for StartupBot.
 
+## Select the mobile mode
+
+In **Internal package verification**, enable mobile and select the intended mode.
+The default `standalone` requires the repository variable `STARTUPBOT_MOBILE_PILOT_ORIGIN`.
+Set it to the approved public HTTPS origin for this build, using a lowercase DNS host
+and an optional port, without a trailing slash. Never put credentials in this variable.
+The origin is part of the app and can appear in build logs. The explicit `pairing-only`
+mode ignores the variable and requires an empty embedded origin.
+
+Before uploading packages, the workflow reads the main app plist inside each simulator
+and device archive, every APK resource table and the base resource table in the AAB.
+A missing tool, missing value, extra locale override or mismatch stops qualification.
+The download name includes the mode and checked-out revision. Each download includes
+`mobile-mode.json`. This checks configuration only. Verify the deployment separately
+and open the intended sign-in or pairing screen on a clean install before distribution.
+
+Run `AAPT2=/path/to/sdk/build-tools/version/aapt2 python3 scripts/test-mobile-package-origin.py`
+to exercise the gate with synthetic archives and compiled Android resources.
+
 ## Build gates and actual status
 
 Android target: `ai.startupbot.android`, Android 8.0 or later. The internal APK

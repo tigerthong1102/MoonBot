@@ -294,6 +294,46 @@ describe("rpc", () => {
 });
 
 describe("mounts and probes", () => {
+  it.each([
+    ["finished before startup", false, false],
+    ["still running at startup", true, false],
+    ["changed again while the startup check waits", true, true],
+  ] as const)("probes a team server %s", async (_case, overlap, changed) => {
+    vi.useFakeTimers();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const calls: string[] = [];
+    const { mcp, servers } = setup({
+      servers: {}, startupProbes: true,
+      probe: async (server, _timeout, _signal, options) => {
+        calls.push("headers" in server ? String(server.headers?.["X-Version"]) : "");
+        await gate;
+        options?.observe?.({ tools: [], uiExtension: "ok" });
+        return { ok: true, tools: [] };
+      },
+    });
+    try {
+      const team = { type: "http", url: "https://fixture.invalid/mcp", enabled: true, headers: { "X-Version": "first" } };
+      await vi.advanceTimersByTimeAsync(19_999);
+      servers.team = team;
+      mcp.serverChanged("team");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls).toEqual(["first"]);
+      if (!overlap) release();
+      await vi.advanceTimersByTimeAsync(1);
+      if (changed) {
+        servers.team = { ...team, headers: { "X-Version": "second" } };
+        mcp.serverChanged("team");
+      }
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls).toEqual(changed ? ["first", "second"] : ["first"]);
+    } finally {
+      release();
+      vi.useRealTimers();
+    }
+  });
+
   it("mounts a server through an observer only once its catalog says it has apps and its switch is on", async () => {
     const probe = vi.fn(async () => ({ ok: false as const, error: "offline" }));
     const { mcp, servers } = setup({ probe });

@@ -268,6 +268,9 @@ struct ChatView: View {
                     .frame(maxWidth: CompanionLayout.chatWidth, alignment: .leading)
                     .frame(maxWidth: .infinity)
                 }
+                .simultaneousGesture(TapGesture().onEnded {
+                    if composerFocused { composerFocused = false }
+                })
                 .safeAreaInset(edge: .top, spacing: 0) { headerBar }
                 .overlay(alignment: .top) { headerFace }
                 .overlay(alignment: .top) {
@@ -312,9 +315,6 @@ struct ChatView: View {
                     islandVisible = false
                 }
                 .defaultScrollAnchor(.bottom)
-                .simultaneousGesture(TapGesture().onEnded {
-                    if composerFocused { composerFocused = false }
-                })
                 .scrollDismissesKeyboard(.interactively)
                 .onChange(of: transcript.last?.id) { _, _ in
                     guard let last = transcript.last else { return }
@@ -549,7 +549,7 @@ struct ChatView: View {
                 .foregroundStyle(Color.primary)
                 .padding(.leading, 12)
                 .padding(.trailing, unreadElsewhere > 0 ? 8 : 12)
-                .frame(height: 44)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)

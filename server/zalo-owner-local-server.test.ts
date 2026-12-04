@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -34,8 +34,10 @@ it.skipIf(process.platform === "win32")("cleans up read-only copied directories 
   const outside = realpathSync(mkdtempSync(join(tmpdir(), "zalo-outside-")));
   const nested = join(dir, "nested"); mkdirSync(nested); writeFileSync(join(nested, "file"), "fixture");
   try {
-    writeFileSync(join(outside, "file"), "preserved"); symlinkSync(outside, join(nested, "link")); chmodSync(nested, 0o555);
+    writeFileSync(join(outside, "file"), "preserved"); chmodSync(outside, 0o755); symlinkSync(outside, join(nested, "link")); chmodSync(nested, 0o555);
     expect(() => removeZaloLocalDirectory(dir)).not.toThrow();
+    expect(existsSync(dir)).toBe(false);
+    expect(statSync(outside).mode & 0o777).toBe(0o755);
     expect(readFileSync(join(outside, "file"), "utf8")).toBe("preserved");
   } finally { rmSync(outside, { recursive: true, force: true }); }
 });
@@ -67,6 +69,30 @@ it.skipIf(process.platform === "win32")("stops its child after the controlling p
   } finally {
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
     if (pid && alive()) process.kill(pid, "SIGKILL");
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 10_000);
+
+it.skipIf(process.platform === "win32")("keeps the private directory until release after the runner exits", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "zalo-supervisor-exit-")));
+  const runner = join(dir, "runner"), socketDir = join(dir, "socket"), marker = join(dir, "exited");
+  mkdirSync(socketDir); writeFileSync(runner, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`); chmodSync(runner, 0o700);
+  const child = spawn(process.execPath, ["--experimental-strip-types", join(process.cwd(), "server/zalo-owner-ollama-supervisor.ts")], {
+    env: { ...process.env, ZALO_LOCAL_RUNNER: runner, ZALO_LOCAL_MODEL: "fixture", ZALO_LOCAL_SOCKET: join(socketDir, "model.sock"), ZALO_LOCAL_DIR: socketDir },
+    stdio: ["pipe", "ignore", "ignore"],
+  });
+  try {
+    const deadline = Date.now() + 5000;
+    while (!existsSync(marker) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
+    expect(existsSync(marker)).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(existsSync(socketDir)).toBe(true);
+    expect(child.exitCode).toBeNull();
+    child.stdin.end();
+    while (existsSync(socketDir) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
+    expect(existsSync(socketDir)).toBe(false);
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
     rmSync(dir, { recursive: true, force: true });
   }
 }, 10_000);

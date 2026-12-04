@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { removeZaloLocalDirectory } from "./zalo-owner-local-cleanup.ts";
+import { removeZaloLocalDirectoryAsync } from "./zalo-owner-local-cleanup.ts";
 
 let claimed = false;
 
@@ -101,7 +101,7 @@ export async function startZaloLocalServer(signal: AbortSignal, model: string): 
     const close = async () => {
       if (!isClosed) { child.stdin.end(); await wait(4000); }
       if (!isClosed) { child.kill("SIGKILL"); await wait(2000); }
-      if (isClosed) removeZaloLocalDirectory(dir!);
+      if (isClosed) await removeZaloLocalDirectoryAsync(dir!);
     };
     try {
       let ready = false; const startup = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
@@ -123,7 +123,7 @@ export async function startZaloLocalServer(signal: AbortSignal, model: string): 
       return { url: "http://zalo-local.invalid/api/generate", request, close };
     } catch (error) { await close(); throw error; }
   } catch (error) {
-    if (!started) { claimed = false; if (dir) removeZaloLocalDirectory(dir); }
+    if (!started) { claimed = false; if (dir) await removeZaloLocalDirectoryAsync(dir); }
     throw error;
   }
 }

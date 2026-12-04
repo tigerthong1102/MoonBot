@@ -34,6 +34,21 @@ it.each(["When paying by card, is there a fee?", "If paying by cash, is there an
   expect(view.examples).toHaveLength(1);
 });
 
+it.each([
+  "If paying by bank transfer, is there a fee?",
+  "When we pay via wire transfer, are there any fees?",
+  "If I pay with my credit card, is there any fee?",
+  "Nếu thanh toán bằng chuyển khoản, bạn có mất phí không?",
+  "Khi mình chuyển khoản ngân hàng, mình có tốn phí không ạ?",
+])("retains a reviewed answer after an independent payment-method question: %s", text => {
+  const parent = sample("q", "When is payment due?", 1);
+  const answer = { ...sample("a", "Friday afternoon.", 2), replyToId: "q" };
+  const followup = { ...sample("followup", text, 3), replyToId: "a" };
+  const view = twinLearningView([], [], [parent, answer, followup], { thread: "private", message: "a" });
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples).toContainEqual(expect.objectContaining({ message: "a" }));
+});
+
 it.each(["\n", "\n\n"])("pauses ambiguous answer-like labels inside a question with separator %j", separator => {
   const view = twinLearningView([], [], [sample("question", `Q: For plan A: what is the monthly fee?${separator}A: $20.`, 1)]);
   expect(view.incompleteSources).toContain("private");
@@ -215,6 +230,9 @@ it.each([
   "Tôi chuyển hạn sang thứ Hai được không?",
   "If paying by card payment moves to Monday, can you confirm?",
   "When paying by card payment is due Monday, thoughts?",
+  "If paying by bank transfer, is there a fee now that payment is due Monday?",
+  "If we pay via wire transfer the due date is Monday, is there a fee?",
+  "Nếu chuyển khoản thì hạn thanh toán là thứ Hai, bạn có mất phí không?",
   "When paying by card, payment is due Monday, thoughts?",
   "When paying by card, is there a fee now that payment is due Monday?",
   "When paying by card payment is due Monday: can you confirm? Can we proceed?",

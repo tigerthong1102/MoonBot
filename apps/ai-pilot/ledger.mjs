@@ -270,6 +270,13 @@ export class Ledger {
     if (this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? AND provider=? AND (keyHash<>? OR fingerprint<>?) LIMIT 1")
       .get(owner,id,provider,keyHash,fingerprint)) throw new Fault(409,"request_conflict");
   }
+  generationConflict(owner, id, provider, generation) {
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_usage'").get()) return false;
+    const scoped = this.db.prepare("SELECT 1 FROM pragma_table_info('mobile_byok_usage') WHERE name='provider'").get();
+    const personal = this.db.prepare(`SELECT 1 FROM mobile_byok_usage WHERE ${scoped ? "provider='openrouter' AND" : ""} generation=?
+      AND (?='managed' OR owner<>? OR id<>?) LIMIT 1`).get(generation,provider,owner,id);
+    return Boolean(personal || (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE generation=?").get(generation)));
+  }
   assertRequestPayer(owner, id, provider) {
     if (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=?").get(owner,id))
       throw new Fault(409,"request_conflict");
@@ -385,6 +392,7 @@ export class Ledger {
       if (row.cost !== cost) throw new Fault(409, "cost_conflict");
       return;
     }
+    if (this.generationConflict(owner,id,"managed",generation)) throw new Fault(409,"generation_conflict");
     const parts = this.db
       .prepare(
         `SELECT a.* FROM allocations a JOIN grants g ON g.id=a.grantId

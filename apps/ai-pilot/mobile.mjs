@@ -9,6 +9,7 @@ import { stripTypeScriptTypes } from "node:module";
 import { createControlPlaneClient, ControlPlaneError } from "../../electron/control-plane-client.mjs";
 import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
+import { personalReconciliation } from "./mobile-byok-reconcile.mjs";
 import { personalUsage } from "./mobile-byok-ledger.mjs";
 import { mobileOpenRouter } from "./mobile-openrouter.mjs";
 import { mobileTextSkills } from "./mobile-text-skills.mjs";
@@ -85,6 +86,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
   if (db.prepare("SELECT origin FROM mobile_identity_authority WHERE singleton=1").get().origin !== accounts.origin)
     throw new Error("Mobile account issuer differs from the existing database");
   const personalAI = mobileOpenRouter(ledger, settings, http);
+  const reconciliation = personalReconciliation(db,settings,http);
   const lists = db.prepare(`SELECT t.id,t.title,t.updated,coalesce(b.provider,'managed') AS provider
     FROM mobile_threads t LEFT JOIN mobile_byok_threads b ON b.owner=t.owner AND b.thread=t.id
     WHERE t.owner=? ORDER BY t.updated DESC,t.id LIMIT 50`);
@@ -208,6 +210,10 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     const hasBody = method === "PATCH" || (method === "POST" && (!companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     let owner, session, initialGeneration;
+    async function verifyIssuer() {
+      const current = await accounts.me(session.token,{requireVerifiedEmail:true});
+      if (current.id !== owner) throw new Fault(401,"signed_out");
+    }
     function requireCurrentSession() {
       if (sessions.read(req, companion).hash !== session.hash) throw new Fault(401,"signed_out");
     }
@@ -259,6 +265,12 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (method === "POST" && path === "/mobile/provider/reconcile") {
+        if (body.account !== owner) throw new Fault(409,"account_changed");
+        if (typeof body.id !== "string" || !uuid.test(body.id) ||
+            Object.keys(body).some(key => !["account","id","historyGeneration"].includes(key))) throw new Fault(400,"invalid_request");
+        return json(200,await reconciliation.reconcile(session,body.id,withSession,verifyIssuer));
+      }
       if (method === "POST" && ["/mobile/sessions", "/mobile/sessions/revoke", "/mobile/sessions/logout-all"].includes(path)) {
         if (body.account !== owner) throw new Fault(409, "account_changed");
         if (path === "/mobile/sessions") {
@@ -356,7 +368,8 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         .filter(b => b.end || extras || b.available < 0);
       const {carried,...usage} = personalUsage(db,owner,"openrouter",Date.now());
       return json(200, { unit:"microUSD", available:buckets.reduce((sum,b) => sum+b.available,0),
-        expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage,byokPendingBeforeTodayUTC:carried });
+        expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage,byokPendingBeforeTodayUTC:carried,
+        byokReview:withSession(() => reconciliation.list(session)) });
     }
     if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
       throw new Fault(409,"history_changed");
@@ -592,9 +605,9 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         onPreparingReleased() { preparingReleased = true; },
         delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }),
       };
-      const request = { model:policy.model, messages };
-      const result = ownKey ? await personalAI.run(session, body.id, request, policy, stream, expectedKeyHash)
-        : await gateway.run(owner, body.id, request, policy, stream);
+      const inference = { model:policy.model, messages };
+      const result = ownKey ? await personalAI.run(session, body.id, inference, policy, stream, expectedKeyHash)
+        : await gateway.run(owner, body.id, inference, policy, stream);
       // Accounting may complete even if the supplier answers after acknowledging Stop locally.
       if (companion) controller.signal.throwIfAborted();
       const choice = result.choices[0];
@@ -603,6 +616,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         if (finish.run(state,choice.message.content,owner,body.id).changes)
           models.save.run(owner,thread,policy.model);
       });
+      if (ownKey) request.afterCompletion = () => reconciliation.afterCompletion(session,body.id,withSession,verifyIssuer);
       native.changed(owner);
       if (companion) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
       frame({ state });
@@ -658,6 +672,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       json(error.status, {error:messages[error.message] ?? error.message});
     } finally {
       if (request.writer) releaseWriter.run(request.writer);
+      if (request.afterCompletion) void request.afterCompletion().catch(() => {});
     }
   };
 }

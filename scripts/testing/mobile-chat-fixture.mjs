@@ -81,10 +81,11 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       return Response.json({ code:"unauthorized" }, { status:401 });
     }
     if (url.origin !== "https://openrouter.ai") throw Error("Unexpected fixture origin");
+    if (url.pathname === "/api/v1/generation" && behavior.generationMetadata) return behavior.generationMetadata(url,init);
     if (url.pathname === "/api/v1/auth/keys") {
       behavior.exchange = body;
       if (behavior.beforeExchange) await behavior.beforeExchange();
-      behavior.personalKey = randomUUID();
+      behavior.personalKey = behavior.nextPersonalKey ?? randomUUID();
       return Response.json({ key:behavior.personalKey });
     }
     if (url.pathname === "/api/v1/key") return Response.json({ data:{ limit_remaining:behavior.oauthLimit } });
@@ -97,7 +98,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     if (behavior.chatRejection) return Response.json({ error:"rejected" }, { status:behavior.chatRejection });
     generations.push(body);
     behavior.chatKeys.push(new Headers(init.headers).get("authorization"));
-    const id = "gen-" + randomUUID(), encoder = new TextEncoder();
+    const id = behavior.generationId ?? "gen-" + randomUUID(), encoder = new TextEncoder();
     let timer, cancelled = false, finished = false;
     const stream = new ReadableStream({
       start(controller) {
@@ -107,8 +108,16 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
           if (cancelled || finished) return;
           finished = true;
           if (!behavior.disconnect) {
-            emit({ choices:[{ delta:{ content:"chào" }, finish_reason:behavior.finish }], usage:{ cost:0.0001, prompt_tokens:20, completion_tokens:3 } });
-            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            const choices = [{ delta:{ content:"chào" }, finish_reason:behavior.finish }];
+            const usage = { cost:0.0001, is_byok:false, prompt_tokens:20, completion_tokens:3, ...behavior.usage };
+            if (behavior.usageFrames) {
+              emit({choices});
+              for (const frame of behavior.usageFrames) emit({choices:[],...frame});
+            } else if (behavior.separateUsage) {
+              emit({choices});
+              emit({object:"chat.completion.chunk",choices:[],usage});
+            } else emit({choices,usage});
+            if (!behavior.omitDone) controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           }
           controller.close();
         };

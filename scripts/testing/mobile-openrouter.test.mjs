@@ -182,3 +182,13 @@ it("rejects a different payer installed by a second DB connection after the turn
     other.db.close();
   }
 });
+
+it.each([[false,0.000123,123],[false,0.0001230001,124],[false,1e-8,1],[true,0.000123,null],
+  [undefined,0.000123,null],[null,0.000123,null]])("checks upstream key evidence %s and exact stream cost %s", async (upstream,cost,expected) => {
+  f.settings.openRouterOAuth = true;
+  await complete(await begin());
+  f.behavior.usage = {is_byok:upstream,cost,cost_details:{upstream_inference_cost:upstream ? 0.0009 : null}};
+  expect(await (await send()).text()).toContain('"state":"complete"');
+  expect(f.ledger.db.prepare("SELECT cost,upstreamByok FROM mobile_byok_usage").get())
+    .toEqual({cost:expected,upstreamByok:upstream == null ? null : Number(upstream)});
+});

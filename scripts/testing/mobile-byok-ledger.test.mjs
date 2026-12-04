@@ -53,6 +53,7 @@ it("upgrades legacy rows twice without changing keys, paid amounts or unresolved
   let rows;
   try {
     db.exec("DROP INDEX mobile_byok_unsettled; ALTER TABLE mobile_byok_usage DROP COLUMN policy");
+    for (const column of ["streamEvidence","reviewToken","reviewUntil","streamUSD","upstreamByok","sessionProof","reconciledAt","evidenceSource","evidenceHash"]) db.exec(`ALTER TABLE mobile_byok_usage DROP COLUMN ${column}`);
     for (const table of tables) db.exec(`ALTER TABLE ${table} DROP COLUMN provider`);
     db.exec("UPDATE mobile_byok_usage SET created=0; UPDATE mobile_byok_usage SET reserved=250000 WHERE cost IS NULL");
     rows = tables.map(table => db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all());
@@ -61,7 +62,7 @@ it("upgrades legacy rows twice without changing keys, paid amounts or unresolved
   }
   for (let boot = 0; boot < 2; boot++) await secondGateway(file,async (url,db) => {
     for (const [index,table] of tables.entries()) {
-      const expected = rows[index].map(row => ({...row,provider:"openrouter",...(table === "mobile_byok_usage" ? {policy:null} : {})}));
+      const expected = rows[index].map(row => ({...row,provider:"openrouter",...(table === "mobile_byok_usage" ? {policy:null,streamEvidence:null,reviewToken:null,reviewUntil:null,streamUSD:null,upstreamByok:null,sessionProof:null,reconciledAt:null,evidenceSource:null,evidenceHash:null} : {})}));
       expect(db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all()).toEqual(expected);
     }
     expect(await (await post("account-usage",{},url)).json()).toMatchObject({

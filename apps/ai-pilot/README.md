@@ -152,7 +152,7 @@ Leave `STARTUPBOT_MOBILE_OPENAI_POLICY_FILE` unset outside an approved pilot.
 This backend slice has isolated HTTP coverage only. It adds no mobile UI,
 managed billing, production credential, automatic settlement or deployment.
 Never embed a service key in an app. A personal key passes through the trusted
-gateway in memory on each HTTPS request. Disable body/header capture in the
+gateway in memory on the confirmed HTTPS send. Disable body/header capture in the
 proxy, tracing, crash reporting and client. Never paste a real key into a
 ticket, shell command, repo, telemetry or chat.
 
@@ -170,11 +170,11 @@ Use native session authorization and obtain account, historyGeneration, threadId
 and threadInstance from the authenticated messages scope. Start in an empty
 thread. POST JSON to `/api/bots/{bot}/personal-quote` with those fields plus
 `provider` (openai-direct), `payer` (personal), exact `model`, lowercase UUID
-`id`, `prompt` (up to 8192 UTF-8 bytes) and transient `key`. Show the project,
+`id`, and `prompt` (up to 8192 UTF-8 bytes). Omit the key from quotes. Show the project,
 terms, reservedMicros, provider, payer, single-prompt context and pending billing
 to the user before consent. The gateway sends only this prompt to OpenAI Chat
 Completions with store disabled. No tools, prior history or provider fallback.
-After explicit consent POST the same fields plus the returned `confirmation`
+After explicit consent POST the same fields plus transient `key` and the returned `confirmation`
 to `/api/bots/{bot}/personal-messages`. Read the answer from thread history.
 Use a compatible client that understands the provider pin. Legacy send is refused.
 After a lost response refresh history and check the original ID. A duplicate

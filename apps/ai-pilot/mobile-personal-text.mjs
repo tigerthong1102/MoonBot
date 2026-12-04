@@ -8,13 +8,13 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
   const {provider,payer,model,id,key,prompt,confirmation}=body;
   const {policy,project,contextTokens}=profile ?? {};
   if (!policy?.enabled || provider!=="openai-direct") throw new Fault(404,"provider_disabled");
-  const allowed=["provider","payer","model","id","key","prompt","account","historyGeneration","threadId","threadInstance"];
-  if (send) allowed.push("confirmation");
+  const allowed=["provider","payer","model","id","prompt","account","historyGeneration","threadId","threadInstance"];
+  if (send) allowed.push("confirmation","key");
   if (Object.keys(body).some(k=>!allowed.includes(k)) || payer!=="personal" ||
       typeof id!=="string" || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(id) ||
-      typeof key!=="string" || !/^[A-Za-z0-9_-]{1,512}$/.test(key) ||
+      (send && (typeof key!=="string" || !/^[A-Za-z0-9_-]{1,512}$/.test(key))) ||
       typeof prompt!=="string" || !prompt.trim() || Buffer.byteLength(prompt)>8192) throw new Fault(400,"invalid_request");
-  const current={owner,thread,id,provider,payer,model,keyHash:digest(key),sessionProof:usageSession(session)};
+  const current={owner,thread,id,provider,payer,model,keyHash:send ? digest(key) : profile.keyHash,sessionProof:usageSession(session)};
   if (profile.owner!==owner || profile.keyHash!==current.keyHash ||
       typeof project!=="string" || !/^proj_[A-Za-z0-9_-]{1,100}$/.test(project) ||
       !Number.isSafeInteger(contextTokens) || contextTokens<1 || Number(policy.maxInput)<contextTokens)
@@ -63,6 +63,7 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
         answer+=text;
         active.append(text);
       }});
+    if (!answer.trim()) throw new Fault(503,"openai_direct_outcome_unknown");
     await verifyIssuer();
     const state=result.finish==="stop"?"complete":"limited";
     ledger.tx(()=>{

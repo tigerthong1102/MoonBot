@@ -1182,7 +1182,8 @@ async function personalFixture() {
   expect((await post("quote",input)).status).toBe(404);
   fixture.settings.openAITextPolicy={owner:account,keyHash:digest(input.key),project:"proj_fixture",contextTokens:100000,policy:{enabled:true,revision:"one",provider:input.provider,model:input.model,tier:"default",currency:"USD",
     maxInput:"100000",maxOutput:"32",usdPerMillion:{input:"1",cached:"0.5",output:"2"}}};
-  const quote=await (await post("quote",input)).json();
+  expect((await post("quote",input)).status).toBe(400);
+  const quote=await (await post("quote",{...input,key:undefined})).json();
   expect(quote).toMatchObject({reservedMicros:100064,context:"current-prompt-only"});
   expect(JSON.stringify(quote)).not.toContain(input.key);
   const send={...input,confirmation:quote.confirmation};
@@ -1242,4 +1243,23 @@ it.each(["stop","logout"])("retains personal exposure but discards late OpenAI o
   const db=fixture.ledger.db;
   expect(db.prepare("SELECT state,answer FROM mobile_turns").get()).toEqual({state:action==="stop"?"stopped":"interrupted",answer:""});
   expect(db.prepare("SELECT reserved,cost FROM mobile_byok_usage").get()).toEqual({reserved:100064,cost:null});
+});
+
+it("binds personal consent to the approved project and keeps ambiguous exposure across reopen",async()=>{
+  const {post,send}=await personalFixture();
+  const profile=fixture.settings.openAITextPolicy;
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  for (const changed of [{owner:"bob"},{project:"proj_other"},{contextTokens:100001}]) {
+    fixture.settings.openAITextPolicy={...profile,...changed};
+    expect((await post("messages",send)).status).toBe(409);
+  }
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  fixture.settings.openAITextPolicy=profile;
+  expect((await post("messages",send)).status).toBe(503);
+  await fixture.reopen();
+  expect((await post("messages",send)).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+  const row=fixture.ledger.db.prepare("SELECT cost,reserved,streamEvidence FROM mobile_byok_usage").get();
+  expect(row).toMatchObject({cost:null,reserved:100064});
+  expect(JSON.parse(row.streamEvidence)).toMatchObject({project:profile.project,usage:null});
 });

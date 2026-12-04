@@ -62,6 +62,7 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     const engine = refreshed.instances.find((entry: any) => entry.instanceId === engineId);
     expect(engine.snapshot.state).toBe("available");
     expect(engine.capabilities.modelVariants).toBe(true);
+    expect(engine.capabilities.strictModelVariants).toBe(true);
     expect(engine.models.options).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: "agent-default" }),
       expect.objectContaining({ id: "glm-5.3", label: "GLM-5.3", variants: expect.arrayContaining([{ id: "max", label: "Max" }]) }),
@@ -82,8 +83,11 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     const save = (botId: string, threadId: string, value: Selection, updateBotDefault = true) => api("PATCH", `/api/bots/${botId}/tasks/${threadId}`, {
       modelSelection: value, updateBotDefault, requireAvailableModel: true,
     });
-    await save(a.id, threadA, chosen.a);
-    await save(b.id, threadB, chosen.b);
+    const taskPath = `/api/bots/${a.id}/tasks/${threadA}`;
+    const modelPath = `/api/bots/${b.id}/model`;
+    await api("PATCH", taskPath, { modelSelection: chosen.a, requireAvailableModel: "variant", updateBotDefault: true });
+    await api("PATCH", modelPath, { ...chosen.b, requireAvailableModel: "variant" });
+    await save(a.id, sibling, selection("glm-5.3", "session-only"), false);
     await save(a.id, sibling, chosen.sibling, false);
     const assertSelections = async () => {
       const bots = (await api("GET", "/api/bots")).bots;
@@ -113,6 +117,13 @@ it("discovers custom ACP models and preserves independent bot and thread choices
       return captured[0];
     };
     await assertSelections();
+    for (const invalid of [selection("glm-5.3", "high"), selection("glm-5.3", "Max"), selection("glm-5.3"),
+      { ...chosen.a, effort: "high" }, selection("missing", "max")]) {
+      await api("PATCH", taskPath, { modelSelection: invalid, requireAvailableModel: "variant", updateBotDefault: true }, 400);
+      await api("PATCH", modelPath, { ...invalid, requireAvailableModel: "variant" }, 400);
+    }
+    await api("PATCH", taskPath, { requireAvailableModel: "variant", title: "not applied" }, 400);
+    await assertSelections();
     const firstA = await turn(a.id, threadA, "ACP_PICKER_A_1", chosen.a);
     const firstB = await turn(b.id, threadB, "ACP_PICKER_B_1", chosen.b);
     expect(firstA.sessionId).not.toBe(firstB.sessionId);
@@ -129,6 +140,7 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     const cached = (await api("GET", "/api/instances")).instances.find((entry: any) => entry.instanceId === engineId);
     expect(cached.models).toEqual(engine.models);
     expect(cached.capabilities.modelVariants).toBe(true);
+    expect(cached.capabilities.strictModelVariants).toBe(true);
     evidence.push({ cachedAfterRestart: cached.models });
     await assertSelections();
     await turn(a.id, threadA, "ACP_PICKER_A_RESTART", chosen.a);

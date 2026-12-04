@@ -2608,7 +2608,7 @@ function retryComputerEngineMove(): Promise<void> {
 function checkedModelSelection(
   raw: unknown,
   current?: { selection: ModelSelection; busy: boolean },
-  requireAvailableModel = false,
+  requireAvailableModel: boolean | "variant" = false,
 ): { ok: true; selection: ModelSelection } | ({ ok: false; status: number } & ServerErrorBody) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return { ok: false, status: 400, error: "modelSelection must be an object" };
@@ -2653,6 +2653,15 @@ function checkedModelSelection(
     if (!target) {
       return { ok: false, status: 400, error: `model instance "${selection.instanceId}" is unavailable` };
     }
+    if (requireAvailableModel === "variant") {
+      const options = target.models.options.filter(option => option.id === selection.model);
+      const option = options[0];
+      if (!target.enabled || target.modelsUnconfirmed || value.instanceId !== selection.instanceId || value.model !== selection.model ||
+          !selection.variant || options.length !== 1 || option.orgBlocked || option.needsCliUpdate ||
+          !option.variants?.some(variant => variant.id === selection.variant)) {
+        return { ok: false, status: 400, error: "Choose a variant advertised for this model by the selected engine" };
+      }
+    }
     const offered =
       selection.model === target.models.default ||
       target.models.options.some((option) => option.id === selection.model);
@@ -2679,7 +2688,7 @@ function engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: Mode
 }
 
 function checkedTaskModelSwitch(current: BotRecord, raw: unknown, updateBotDefault: boolean,
-  resetApprovalToAsk: boolean, requireAvailableModel = false, trusted = false) {
+  resetApprovalToAsk: boolean, requireAvailableModel: boolean | "variant" = false, trusted = false) {
   if (current.approvalGrant) return { ok: false as const, status: 409, error: "Wait for the approval change to finish before switching models" };
   const checked = checkedModelSelection(raw, {
     selection: current.modelSelection, busy: threadBusy(current.id, current.threadId),

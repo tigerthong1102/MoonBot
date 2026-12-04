@@ -44,7 +44,7 @@ export interface BotSettingsRouteDeps {
   requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord;
   threadBusy(botId: string, threadId: string): boolean;
   activeGroupTurnForBot(botId: string): { group: GroupRecord; threadId: string } | null;
-  checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
+  checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean | "variant"): ModelSelectionCheck;
   engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: ModelSelection): boolean;
   readCursor(threadId: string): { lastReadMessageId?: string };
   canManageCommandAllowlist(auth: RequestAuth): boolean;
@@ -126,9 +126,10 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
     m = path.match(/^\/api\/bots\/([\w-]+)\/model$/);
     if (m && method === "PATCH") {
       const body = await readBody(req);
+      const strictVariant = body?.requireAvailableModel === "variant";
       if (body && typeof body === "object" && !Array.isArray(body)) {
         const unsupported = Object.keys(body).find(
-          (key) => key !== "instanceId" && key !== "model" && key !== "effort" && key !== "variant",
+          (key) => key !== "instanceId" && key !== "model" && key !== "effort" && key !== "variant" && !(strictVariant && key === "requireAvailableModel"),
         );
         if (unsupported) return json(res, 400, { error: `unsupported model field: ${unsupported}` });
       }
@@ -142,7 +143,7 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
       const checked = checkedModelSelection(
         body,
         { selection: selected.modelSelection, busy: threadBusy(selected.id, selected.threadId) },
-        true,
+        strictVariant ? "variant" : true,
       );
       if (!checked.ok) return json(res, checked.status, refusalBody(checked));
       if (activeGroupTurnForBot(existing.id)) {

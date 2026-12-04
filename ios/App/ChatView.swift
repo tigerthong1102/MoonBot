@@ -1361,11 +1361,8 @@ struct ChatView: View {
                 CommandSkillHUDView(
                     text: $draft,
                     isVisible: $showCommandHUD,
-                    commands: current.isBot && !session.isMobileAccount
-                        ? CommandSkillHUDView.defaultCommands
-                        : CommandSkillHUDView.defaultCommands.filter {
-                            $0.id != "computer" && (current.supportsTasks || $0.id != "tasks")
-                        },
+                    commands: CommandSkillHUDView.commands(standalone: session.isMobileAccount, bot: current.isBot,
+                                                           supportsTasks: current.supportsTasks),
                     accentColor: MausPalette.color(current.color)
                 ) { command in
                     let query = Self.selectedCommandQuery(typedCommandQuery, draft: draft, title: command.title)

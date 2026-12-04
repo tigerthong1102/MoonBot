@@ -28,6 +28,17 @@ public struct CommandSkillHUDView: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
+    static func commands(standalone: Bool, bot: Bool, supportsTasks: Bool) -> [CommandSkillItem] {
+        defaultCommands.filter { item in
+            switch item.id {
+            case "computer": return bot && !standalone
+            case "diff": return !standalone
+            case "tasks": return (bot && !standalone) || supportsTasks
+            default: return true
+            }
+        }
+    }
+
     public static var defaultCommands: [CommandSkillItem] {
         [
             CommandSkillItem(

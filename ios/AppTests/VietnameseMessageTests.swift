@@ -5,6 +5,17 @@ import CompanionCore
 
 final class VietnameseMessageTests: XCTestCase {
     @MainActor
+    func testStandaloneCommandsHideDesktopActionsAndPreserveThreadSupport() {
+        func ids(_ standalone: Bool, _ bot: Bool, _ tasks: Bool) -> [String] {
+            CommandSkillHUDView.commands(standalone: standalone, bot: bot, supportsTasks: tasks).map(\.id)
+        }
+        XCTAssertEqual(ids(true, true, true), ["tasks", "retry", "steer"])
+        XCTAssertEqual(ids(true, true, false), ["retry", "steer"])
+        XCTAssertEqual(ids(false, true, false), CommandSkillHUDView.defaultCommands.map(\.id))
+        XCTAssertEqual(ids(false, false, false), ["diff", "retry", "steer"])
+    }
+
+    @MainActor
     func testVariantWarningExplainsPersistentEffectsAndSharingInEachLanguage() {
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: PrefKey.language)

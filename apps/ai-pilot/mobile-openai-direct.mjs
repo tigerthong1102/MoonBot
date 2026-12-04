@@ -47,7 +47,7 @@ export function openAITextFingerprint(config, turn, messages) {
   return prepare(config,turn,messages).fingerprint;
 }
 
-export function openAITextContract(config, current, messages, admittedFingerprint, observeUsage = () => {}) {
+export function openAITextContract(config, current, messages, admittedFingerprint, observeEvidence = () => {}) {
   const request = prepare(config,current,messages);
   if (request.fingerprint !== admittedFingerprint) invalid();
   const model = current.model, maxOutput = config.maxOutput;
@@ -65,23 +65,24 @@ export function openAITextContract(config, current, messages, admittedFingerprin
     try {
       event = parseEvent(data);
     } catch (error) {
-      observeUsage({generation,invalid:true,hash:digest(data)});
+      observeEvidence({generation,invalid:true,hash:digest(data)});
       throw error;
     }
-    if (event?.usage == null) return acceptEvent(event);
-    const observed = {
-      generation:identifier(event.id) ? event.id : null,hash:digest(data),
-      input:count(event.usage.prompt_tokens) ? event.usage.prompt_tokens : null,
-      output:count(event.usage.completion_tokens) ? event.usage.completion_tokens : null
-    };
+    const observation = () => ({
+      generation:identifier(event?.id) ? event.id : null,hash:digest(data),
+      model:identifier(event?.model) ? event.model : null,
+      tier:identifier(event?.service_tier) ? event.service_tier : null,
+      input:count(event?.usage?.prompt_tokens) ? event.usage.prompt_tokens : null,
+      output:count(event?.usage?.completion_tokens) ? event.usage.completion_tokens : null
+    });
     let result;
     try {
       result = acceptEvent(event);
     } catch (error) {
-      observeUsage({...observed,invalid:true});
+      observeEvidence({...observation(),invalid:true});
       throw error;
     }
-    observeUsage({...observed,usage});
+    if (result.kind === "usage") observeEvidence({...observation(),usage});
     return result;
   }
 

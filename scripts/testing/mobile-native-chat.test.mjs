@@ -1310,3 +1310,26 @@ it.each(["over","eof","contradiction","duplicate"])("persists OpenAI usage befor
   expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
   expect(db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(1);
 });
+
+it.each(["model","tier","generation"])("blocks after contradictory %s on an OpenAI delta without usage",async kind=>{
+  const {post,send,input}=await personalFixture();
+  const frame=fields=>"data: "+JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"first",usage:null,
+    choices:[{index:0,delta:{content:"private reply"},finish_reason:null}],...fields})+"\n\n";
+  const mismatch={model:{model:"unexpected"},tier:{service_tier:"priority"},generation:{id:"second"}}[kind];
+  fixture.behavior.openAI=vi.fn(async()=>new Response((kind==="generation" ? frame({}) : "")+frame(mismatch),
+    {headers:{"content-type":"text/event-stream"}}));
+  expect((await post("messages",send)).status).toBe(503);
+  await fixture.reopen();
+  const db=fixture.ledger.db;
+  const row=db.prepare("SELECT * FROM mobile_byok_usage").get();
+  expect(row).toMatchObject({generation:"first",reserved:100064,cost:null});
+  expect(row.streamEvidence).not.toContain("private reply");
+  expect(JSON.parse(row.streamEvidence)).toMatchObject({blocked:true,usage:null,observations:[{
+    invalid:true,generation:mismatch.id ?? "first",model:mismatch.model ?? input.model,tier:mismatch.service_tier ?? null
+  }]});
+  expect(db.prepare("SELECT answer,state FROM mobile_turns").get()).toEqual({answer:"",state:"interrupted"});
+  const next={...input,id:randomUUID()};
+  const quote=await (await post("quote",{...next,key:undefined})).json();
+  expect((await post("messages",{...next,confirmation:quote.confirmation})).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+});

@@ -68,7 +68,7 @@ export async function dispatchOpenAI({ledger,policy,current,messages,fingerprint
   }
   let recorded = false;
   return sendOpenAIText({config,current,messages,admittedFingerprint:fingerprint,key,project,http,signal,
-    observeUsage(observation) { persist(observation.generation,observation); },
+    observeEvidence(observation) { persist(observation.generation,observation); },
     onDelta(delta,abort) {
       if (!recorded) {
         persist(delta.generation);

@@ -54,11 +54,11 @@ async function fixture() {
   return { store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host };
 }
 
-it("returns an explicit migration error without changing an existing sidecar", async () => {
+it("returns an explicit migration error without changing a sidecar from another Twin", async () => {
   const f = await fixture();
   const version = f.version();
   const sidecar = join(f.dir, "ai-twin", "aliases.json");
-  const legacy = JSON.stringify({ schemaVersion: 1, workspace: "fixture", twinId: version.id, revision: version.revision, entries: [] });
+  const legacy = JSON.stringify({ schemaVersion: 1, workspace: "fixture", twinId: randomUUID(), revision: version.revision, entries: [] });
   writeFileSync(sidecar, legacy, { mode: 0o600 });
   const response = await f.call("", { ...version, name: "New name", style: "", paused: false }, "PATCH");
   expect(response.status).toBe(409);

@@ -4,7 +4,7 @@ import type { AiTwinLearnedStyle, AiTwinLesson, AiTwinProfile, AiTwinPreviewProv
 import { redactSecretsInText } from "../shared/redact.ts";
 import type { SideJobs } from "./side-jobs.ts";
 import { twinLessonKeys } from "./ai-twin-lessons.ts";
-import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
+import { twinRecallCandidateCompatible } from "./ai-twin-recall-guards.ts";
 
 export class TwinPreviewError extends Error {
   readonly code: "twin_preview_changed" | "twin_preview_busy" | "twin_preview_unavailable";
@@ -65,7 +65,7 @@ export function createAiTwinPreview(deps: {
     async recall(twin: AiTwinProfile, question: string, lessons: readonly AiTwinLesson[], key: string, disconnected: AbortSignal, beforeVerify?: () => void) {
       const keys = lessons.flatMap(twinLessonKeys);
       if (new Set(keys).size !== keys.length) return null;
-      const variants = lessons.filter((lesson) => lesson.allowProvider === true && twinQuestionsCompatible(lesson.question, question)
+      const variants = lessons.filter((lesson) => lesson.allowProvider === true && twinRecallCandidateCompatible(lesson.question, question)
         && redactSecretsInText(lesson.question) === lesson.question);
       if (!variants.length || redactSecretsInText(question) !== question) return null;
       const text = await run(twin, key, disconnected, [

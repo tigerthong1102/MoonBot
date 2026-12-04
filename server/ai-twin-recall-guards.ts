@@ -44,9 +44,37 @@ function asksForReason(text: string): boolean {
   return /(?:^|[^\p{L}\p{N}])(?:why|what(?:'s| is) (?:the )?reason|reason (?:for|why)|tại sao|vì sao|lý do|nguyên nhân|tai sao|vi sao|ly do|nguyen nhan|por que|por quê|porque|por qual (?:razão|razao|motivo))(?=$|[^\p{L}\p{N}])/u.test(normalized);
 }
 
+
+function quantityContext(text: string): string {
+  const normalized = text.normalize("NFKC").toLowerCase().replaceAll("−", "-");
+  const durations = [...normalized.matchAll(/(\d+(?:[.,]\d+)*)\s*(ngày|tuần|tháng|năm|giờ|phút|giây)(?![\p{L}\p{N}])/gu)]
+    .map(match => [match[1], match[2]]);
+  const operators = [...normalized.matchAll(/(?<=\d)\s*([+*/×÷^])\s*(?=[(+-]?\s*\d)/gu)]
+    .map(match => match[1]!.replace("×", "*").replace("÷", "/"));
+  const expression = /(?:^|[^\p{L}\p{N}])(?:total|calculate|compute|tính|tổng|kết quả|what is)\s*(?:is|là|của)?\s*([()\d+*/×÷^.,\s-]+)[?.!]*$/u.exec(normalized)?.[1];
+  const grouping = expression && /[()+*/×÷^-]/u.test(expression)
+    ? expression.trim().replace(/[?.!]+$/u, "").replace(/\s+/gu, "").replaceAll("×", "*").replaceAll("÷", "/")
+    : "";
+  return JSON.stringify([durations, operators, grouping]);
+}
+
+function normalizeIndependentMeasures(text: string): string {
+  return text.replace(/(?<![\p{L}\p{N}+.,-])(\d+(?:[.,]\d+)*\s*(?:kg|cm|mm|km|lb|oz))\s+and\s+(\d+(?:[.,]\d+)*\s*(?:kg|cm|mm|km|lb|oz))(?![\p{L}\p{N}])/giu,
+    (original, first: string, second: string) => {
+      const unit = (measure: string) => measure.match(/[a-z]+$/iu)![0].toLowerCase();
+      if (unit(first) === unit(second)) return original;
+      return [first.toLowerCase(), second.toLowerCase()].sort().join(" and ");
+    });
+}
+
+export function twinRecallCandidateCompatible(a: string, b: string): boolean {
+  return twinQuestionsCompatible(normalizeIndependentMeasures(a), normalizeIndependentMeasures(b));
+}
+
 export function twinQuestionsCompatible(a: string, b: string): boolean {
   a = a.replace(/\s+/gu, " ");
   b = b.replace(/\s+/gu, " ");
+  if (quantityContext(a) !== quantityContext(b)) return false;
   const cancellationPolarity = (text: string) => {
     const normalized = text.normalize("NFC").toLowerCase().trim().replace(/[?.!？。！]+$/u, "").trim();
     return { negative: /\bno\s+cancellations?\b/u.test(normalized), text: normalized.replace(/\bno\s+(cancellations?)\b/gu, "$1").replace(/\bcancellations\b/gu, "cancellation") };

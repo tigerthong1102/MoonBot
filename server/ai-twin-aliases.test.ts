@@ -5,7 +5,17 @@ import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { AI_TWIN_PRIVATE_DIR, createAiTwinStore, saveTwinLessonInput } from "./ai-twin.ts";
 import { persistedTwinLesson } from "./ai-twin-lessons.ts";
-import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
+import { twinQuestionsCompatible, twinRecallCandidateCompatible } from "./ai-twin-recall-guards.ts";
+
+it("recognizes reordered independent measures while retaining localized durations and arithmetic operators", () => {
+  expect(twinRecallCandidateCompatible("Is the parcel limit 10 kg and 20 cm?", "Is the parcel limit 20 cm and 10 kg?")).toBe(true);
+  expect(twinRecallCandidateCompatible("Is the parcel limit 10 kg and 20 cm?", "Is the parcel limit 20 kg and 10 cm?")).toBe(false);
+  expect(twinQuestionsCompatible("Shop bảo hành 10 ngày?", "Shop bảo hành 10 tháng?")).toBe(false);
+  expect(twinQuestionsCompatible("Is the total 10 + 5?", "Is the total 10 - 5?")).toBe(false);
+  expect(twinQuestionsCompatible("Is the total 10 × 5?", "Is the total 10 ÷ 5?")).toBe(false);
+  expect(twinQuestionsCompatible("Is the total (10 + 5) * 2?", "Is the total 10 + (5 * 2)?")).toBe(false);
+  expect(twinQuestionsCompatible("Is the total 10 × 5?", "What is 10 * 5?")).toBe(true);
+});
 
 it("rejects cancellation statements that differ only by negation", () => {
   expect(twinQuestionsCompatible("Cancellation allowed on Sundays?", "No cancellation allowed on Sundays?")).toBe(false);

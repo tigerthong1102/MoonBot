@@ -177,9 +177,10 @@ it("discovers custom ACP models and preserves independent bot and thread choices
         await change();
       } finally {
         writeFileSync(release, "release");
-        const [result] = await pending;
-        if (result.status === "rejected") throw result.reason;
+        await pending;
       }
+      const [result] = await pending;
+      if (result.status === "rejected") throw result.reason;
     };
     const currentA = async () => (await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === a.id);
     expect((await currentA()).strictModelVariant).toBe(true);

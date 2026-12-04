@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { hasInlineTwinAnswer, recentTwinStyle, twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
+import { hasAmbiguousTwinAnswerQuestion, hasInlineTwinAnswer, recentTwinStyle, twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
 import { addHeldSecretScrubber } from "../shared/redact.ts";
 import { twinSourceIndex } from "./ai-twin-lesson-sources.ts";
 
@@ -23,6 +23,13 @@ it("does not mistake an option followed by a comma for an answer label", () => {
 
 it("keeps correction words at the start of a question as prose", () => {
   const view = twinLearningView([], [], [sample("question", "Q: Actually, when is payment due?\nA: Friday.", 1)]);
+  expect(view.incompleteSources).toBeUndefined();
+  expect(view.examples).toHaveLength(1);
+});
+
+it.each(["When paying by card, is there a fee?", "If paying by cash, is there any fee?"])("learns a standalone payment question: %s", text => {
+  expect(hasAmbiguousTwinAnswerQuestion(text)).toBe(false);
+  const view = twinLearningView([], [], [sample("question", `Q: ${text}\nA: No.`, 1)]);
   expect(view.incompleteSources).toBeUndefined();
   expect(view.examples).toHaveLength(1);
 });
@@ -209,6 +216,7 @@ it.each([
   "If paying by card payment moves to Monday, can you confirm?",
   "When paying by card payment is due Monday, thoughts?",
   "When paying by card, payment is due Monday, thoughts?",
+  "When paying by card, is there a fee now that payment is due Monday?",
   "When paying by card payment is due Monday: can you confirm? Can we proceed?",
   "Hạn thanh toán là thứ Hai, có được không?",
   "Tôi chuyển hạn sang thứ Hai nhé?",

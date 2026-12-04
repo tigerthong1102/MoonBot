@@ -49,14 +49,15 @@ export function hasAmbiguousTwinAnswerQuestion(value: string): boolean {
   const clauses = text.split(/[?？]/u).map(clause => clause.trim()).filter(Boolean);
   if (clauses.length > 1 && clauses.every(clause => /^(?:can|could|would|will|should|must|is|are|was|were|do|does|did|have|has|had|may|which|why|what|when|where|who|how)\b/iu.test(clause) && !/[.!。！;；,:：，\n—–]/u.test(clause.replace(/(?<=\d)\.(?=\d)/gu, "")))) return false;
   const contextualQuestion = /^(?:for|about|regarding)\s+(?:this|the|your|our)\s+(?:invoice|order|payment|receipt|account|contract|delivery|refund)\s*[,，]\s*(?:can|could|would|will|should|is|are|do|does|why|what|when|where|who|how)\b[^,，]*[?？]$/iu.test(text);
+  const paymentMethodQuestion = /^(?:when|if)\s+paying\s+by\s+(?:card|cash)\s*[,，]\s*is\s+there\s+(?:a|any)\s+fee\s*[?？]$/iu.test(text);
   const wrappedQuestion = questionLead && /^[^\n]+\n\s*(?:by|with|in|on|at|for|from|to|using|via|the\s+(?:fee|invoice|amount|bill|payment))\b[^\n]*[?？]$/iu.test(text);
   const politeQuestion = questionLead && /^[^,，\n]+[,，]\s*please\s*[?？]$/iu.test(text);
   const afterLabel = text.replace(/^(?:Q|Question|Hỏi|Câu hỏi)[^\S\n]*[:：]/iu, "");
   const vietnameseQuestion = /(?:^|[^\p{L}\p{N}])(?:bao nhiêu|khi nào|làm sao|thế nào|ở đâu|tại sao|vì sao|ai|gì|được không|có thể)(?=$|[^\p{L}\p{N}])/iu.test(text) || /(?:^|[^\p{L}\p{N}])(?:không|chứ|chưa)(?:\s+ạ)?\s*[?？]$/iu.test(text);
   const vietnameseAssertion = /(?:^|[^\p{L}\p{N}])(?:là|đã|sẽ|phải|chuyển\s+(?:hạn|sang)|dời\s+sang|thứ\s+(?:hai|ba|tư|năm|sáu|bảy)|chủ nhật)(?=$|[^\p{L}\p{N}])[^?？\n]{0,120}(?:đúng không|được không|phải không|được chứ|ổn không|nhé)(?:\s+ạ)?\s*[?？]$/iu.test(text);
   const conditionalAssertion = /^(?:if|when|unless|while)\b[^?？]*[,，]\s*(?:thoughts|what do you think|any objections)\s*[?？]$/iu.test(text);
-  const unclearQuestion = !questionLead && !contextualQuestion && !labeledQuestion && !vietnameseQuestion;
-  return vietnameseAssertion || conditionalAssertion || unclearQuestion || /(?:[.!。！;；?？]\s+\S|[.!。！;；?？](?=\p{Lu})|(?<=\s)[-—–]\s+\S)/u.test(text.slice(0, -1)) || /[-—–:：]\s*(?:can|could|would|will|please|is|are|do|does|should|ok|okay|right|correct|agreed|what|why|how|when|where|who|confirm)\b/iu.test(afterLabel) || (!wrappedQuestion && /\n\s*\S/u.test(text)) || (!contextualQuestion && !politeQuestion && /[,，]\s*(?:(?:can|could|would|will|please|is|isn't|are|do|does|should|ok|okay|right|correct|agreed|yes|sounds? good|what|why|how|when|where|who|confirm)\b|(?:bạn|anh|chị|em|vui lòng|đúng không|được không)(?=$|[^\p{L}\p{N}]))/iu.test(text));
+  const unclearQuestion = !questionLead && !contextualQuestion && !paymentMethodQuestion && !labeledQuestion && !vietnameseQuestion;
+  return vietnameseAssertion || conditionalAssertion || unclearQuestion || /(?:[.!。！;；?？]\s+\S|[.!。！;；?？](?=\p{Lu})|(?<=\s)[-—–]\s+\S)/u.test(text.slice(0, -1)) || /[-—–:：]\s*(?:can|could|would|will|please|is|are|do|does|should|ok|okay|right|correct|agreed|what|why|how|when|where|who|confirm)\b/iu.test(afterLabel) || (!wrappedQuestion && /\n\s*\S/u.test(text)) || (!contextualQuestion && !paymentMethodQuestion && !politeQuestion && /[,，]\s*(?:(?:can|could|would|will|please|is|isn't|are|do|does|should|ok|okay|right|correct|agreed|yes|sounds? good|what|why|how|when|where|who|confirm)\b|(?:bạn|anh|chị|em|vui lòng|đúng không|được không)(?=$|[^\p{L}\p{N}]))/iu.test(text));
 }
 export function isIndependentTwinQuestion(value: string): boolean {
   const text = normalizeLearningText(value).trim();

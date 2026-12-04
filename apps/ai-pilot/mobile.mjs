@@ -207,12 +207,19 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       res.writeHead(200, { "content-type": type + "; charset=utf-8" });
       return res.end(source);
     }
+    const scopedSend = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/scoped-messages$/.exec(path);
+    if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
     const hasBody = method === "PATCH" || (method === "POST" && (!companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
+    const scope = scopedSend ? {account:body?.account,historyGeneration:body?.historyGeneration,
+      threadId:body?.threadId,threadInstance:body?.threadInstance,bot:scopedSend[1]} : null;
     let owner, session, initialGeneration;
     async function verifyIssuer() {
       const current = await accounts.me(session.token,{requireVerifiedEmail:true});
       if (current.id !== owner) throw new Fault(401,"signed_out");
+    }
+    function requireThreadScope() {
+      if (scope) native.requireThreadScope(owner,scope);
     }
     function requireCurrentSession() {
       if (sessions.read(req, companion).hash !== session.hash) throw new Fault(401,"signed_out");
@@ -226,6 +233,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     function writeHistory(work) {
       return ledger.tx(() => {
         if (initialGeneration !== historyGeneration(owner)) throw new Fault(409,"history_changed");
+        requireThreadScope();
         return work();
       });
     }
@@ -265,6 +273,12 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (scopedSend) {
+        if (typeof scope.account !== "string" || !Number.isSafeInteger(scope.historyGeneration) || scope.historyGeneration < 0 ||
+            typeof scope.threadId !== "string" || !uuid.test(scope.threadId) ||
+            typeof scope.threadInstance !== "string" || !uuid.test(scope.threadInstance)) throw new Fault(400,"invalid_request");
+        requireThreadScope();
+      }
       if (method === "POST" && path === "/mobile/provider/reconcile") {
         if (body.account !== owner) throw new Fault(409,"account_changed");
         if (typeof body.id !== "string" || !uuid.test(body.id) ||
@@ -349,6 +363,8 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       const route = () => native.route({ req, res, json, path, body, owner, session, authorizePreview });
       const input = path === "/api/events" ? route() : admitHistory(route);
       if (!input || input.events) return input?.events;
+      if (scope && (input.thread !== scope.threadId || input.account !== scope.account || input.source))
+        throw new Fault(409,"thread_changed");
       body = input;
       path = "/mobile/send";
     }
@@ -450,7 +466,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         res.writeHead(200, {"content-type":"application/x-ndjson"});
         return res.end(JSON.stringify({text:answer})+"\n"+JSON.stringify({state:"complete"})+"\n");
       }
-      if (!settings.mobileDesktopHandoff) throw new Fault(409, "desktop_required");
+      if (scopedSend || !settings.mobileDesktopHandoff) throw new Fault(409, "desktop_required");
       if (config.disabledMobileSkills?.some(value => value === "desktop" || value === skill)) throw new Fault(409,"skill_paused");
       const input = { id:body.id, prompt:body.prompt };
       if (body.target != null) {

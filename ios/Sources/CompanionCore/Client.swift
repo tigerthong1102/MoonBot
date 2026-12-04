@@ -1015,7 +1015,7 @@ public struct CompanionClient: Sendable {
         return (fleet, waitingThreads)
     }
 
-    public struct DraftScope: Codable, Equatable, Sendable {
+    public struct DraftScope: Codable, Hashable, Sendable {
         public let account: String
         public let historyGeneration: Int
         public let threadInstance: UUID

@@ -34,6 +34,31 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertFalse(fm.fileExists(atPath: owner.path))
     }
 
+    func testScopedRetryCapacityLateAcknowledgementAndRotation() throws {
+        func scope() throws -> CompanionClient.DraftScope {
+            let data = try JSONSerialization.data(withJSONObject: [
+                "account": "alice", "historyGeneration": 1, "threadInstance": UUID().uuidString
+            ])
+            return try JSONDecoder().decode(CompanionClient.DraftScope.self, from: data)
+        }
+        let a = try scope(), b = try scope(), revision = UUID()
+        var ids = ScopedSendIDs<Int>()
+        let first = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))
+        for i in 1..<20 { XCTAssertNotNil(ids.reserve(i, scope: a, revision: revision)) }
+        XCTAssertNil(ids.reserve(20, scope: a, revision: revision))
+        XCTAssertEqual(ids.reserve(0, scope: a, revision: revision), first)
+        ids.acknowledge(first, message: 0, scope: a, revision: revision)
+        let next = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))
+        XCTAssertNotEqual(first, next)
+        ids.acknowledge(first, message: 0, scope: a, revision: revision)
+        XCTAssertEqual(ids.reserve(0, scope: a, revision: revision), next)
+        ids = .init()
+        let old = try XCTUnwrap(ids.reserve(0, scope: a, revision: revision))
+        XCTAssertNotEqual(old, next)
+        XCTAssertNotEqual(try XCTUnwrap(ids.reserve(0, scope: b, revision: revision)), old)
+        XCTAssertNotEqual(try XCTUnwrap(ids.reserve(0, scope: a, revision: UUID())), old)
+    }
+
     func testTemporaryTextNeverOverwritesRecoveryOrMovesAcrossThreadsOrInstances() throws {
         func scope() throws -> CompanionClient.DraftScope {
             let data = try JSONSerialization.data(withJSONObject: [

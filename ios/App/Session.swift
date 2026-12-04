@@ -66,7 +66,10 @@ final class Session: ObservableObject {
 
     @Published private(set) var clientRevision = UUID()
     private var client: CompanionClient? {
-        didSet { clientRevision = UUID() }
+        didSet {
+            scopedSendIDs = .init()
+            clientRevision = UUID()
+        }
     }
     private func rejectCurrentSession(_ revision: UUID) {
         guard revision == clientRevision else { return }
@@ -148,6 +151,7 @@ final class Session: ObservableObject {
         return cache
     }()
     private var attachmentCacheGeneration = 0
+    private var scopedSendIDs = ScopedSendIDs<AttachmentDraftKey>()
     private var attachmentSendIDs: [AttachmentDraftKey: String] = [:]
     /// A saved connection exists, but its token could not be read yet. Keeps
     /// "the keychain is locked" from being mistaken for "not paired".
@@ -1017,12 +1021,21 @@ final class Session: ObservableObject {
                 text: text,
                 attachmentIDs: attachments.map(\.id)
             )
-            if attachmentSendIDs.count >= 20, attachmentSendIDs[draftKey] == nil {
-                attachmentSendIDs.removeAll(keepingCapacity: true)
+            let sendID: String
+            if let draftScope {
+                guard revision == clientRevision else { return false }
+                guard let reserved = scopedSendIDs.reserve(draftKey, scope: draftScope, revision: revision) else {
+                    actionError = AppLanguage.message(LocalizedStringResource("20 messages are unconfirmed. Check chat history before retrying an unchanged message. Starting a new session loses retry IDs and may cause duplicate charges.", table: "StartupBotMobile"))
+                    return false
+                }
+                sendID = reserved
+            } else {
+                if attachmentSendIDs.count >= 20, attachmentSendIDs[draftKey] == nil {
+                    attachmentSendIDs.removeAll(keepingCapacity: true)
+                }
+                sendID = attachmentSendIDs[draftKey] ?? UUID().uuidString
+                attachmentSendIDs[draftKey] = sendID
             }
-            let sendID = attachmentSendIDs[draftKey] ?? UUID().uuidString
-            attachmentSendIDs[draftKey] = sendID
-
             var uploaded: [SharedAttachmentReference] = []
             uploaded.reserveCapacity(attachments.count)
             for attachment in attachments {
@@ -1064,6 +1077,7 @@ final class Session: ObservableObject {
                 attachments: uploaded
             )
             let queueRevision = chat.isBot ? state.botQueueRevision : nil
+            if draftScope != nil, revision != clientRevision { return false }
             let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope)
             try requireCurrent(client, generation: generation)
             record(
@@ -1072,7 +1086,11 @@ final class Session: ObservableObject {
                 fallbackThreadId: chat.threadId,
                 botQueueRevision: queueRevision
             )
-            attachmentSendIDs.removeValue(forKey: draftKey)
+            if let draftScope {
+                scopedSendIDs.acknowledge(sendID, message: draftKey, scope: draftScope, revision: revision)
+            } else if attachmentSendIDs[draftKey] == sendID {
+                attachmentSendIDs.removeValue(forKey: draftKey)
+            }
             actionError = nil
             return true
         } catch is CancellationError {

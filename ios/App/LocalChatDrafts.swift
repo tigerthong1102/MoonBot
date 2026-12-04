@@ -183,3 +183,27 @@ struct TemporaryChatText {
         return entries.removeValue(forKey: key)?.text
     }
 }
+
+struct ScopedSendIDs<Message: Hashable> {
+    private struct Key: Hashable {
+        let revision: UUID
+        let scope: CompanionClient.DraftScope
+        let message: Message
+    }
+
+    private var pending: [Key: String] = [:]
+
+    mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope, revision: UUID) -> String? {
+        let key = Key(revision: revision, scope: scope, message: message)
+        if let existing = pending[key] { return existing }
+        guard pending.count < 20 else { return nil }
+        let id = UUID().uuidString
+        pending[key] = id
+        return id
+    }
+
+    mutating func acknowledge(_ id: String, message: Message, scope: CompanionClient.DraftScope, revision: UUID) {
+        let key = Key(revision: revision, scope: scope, message: message)
+        if pending[key] == id { pending[key] = nil }
+    }
+}

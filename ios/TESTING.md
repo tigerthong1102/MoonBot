@@ -366,3 +366,5 @@ The saved copy is removed before submission. Simulate losing the reply after acc
 Delay the history erase response, save in the next generation, then deliver the old response twice. The new draft and saving preference must survive. Repeat with deletion and recreation of the same thread ID. Thread cleanup targets filenames captured before deletion. A file first created during deletion can remain until a later sweep, but a new instance cannot restore it.
 
 Change the thread on a peer while sending, and edit locally before the refusal arrives. Scoped 404 and 409 responses conservatively suspend saving and sending. Verify that the edited text remains selectable on screen, retry checks the scope, and the new composer never inherits that copy automatically. A session replacement must hide the copy. Leaving the screen can lose this temporary text.
+
+Scoped retry IDs live only in the current client session. With 20 unconfirmed sends, a new message is blocked while unchanged retries retain their IDs. Check the conversation before resending after a restart, client replacement or edit. Those actions can use a new ID and incur a second charge.

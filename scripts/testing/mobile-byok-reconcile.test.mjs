@@ -59,6 +59,36 @@ it("settles a carried reservation once from server-bound metadata, even after er
   expect(f.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
 });
 
+it("enforces a carried hold after erase and reopen until settlement permits the same new send", async () => {
+  f.ledger.db.prepare("UPDATE mobile_byok_usage SET created=0,reserved=250000 WHERE owner=? AND id=?").run(account,id);
+  const erased = await post("history/erase",{historyGeneration:0,confirm:"erase-standalone-history"});
+  expect(await erased.json()).toEqual({historyGeneration:1});
+  const previous = f.ledger.db;
+  await f.reopen();
+  expect(previous.isOpen).toBe(false);
+  expect(f.ledger.db.isOpen).toBe(true);
+  f.behavior.disconnect = false;
+  const next = {thread:randomUUID(),id:randomUUID(),provider:"openrouter",prompt:"next",save:true,historyGeneration:1};
+  expect(await usage()).toMatchObject({byokPendingBeforeTodayUTC:250000});
+  const blocked = await post("send",next);
+  expect(blocked.status).toBe(429);
+  expect((await blocked.json()).error.code).toBe("provider_daily_limit");
+  expect(f.generations).toHaveLength(1);
+  const receipt = await (await check({historyGeneration:1})).json();
+  expect(receipt).toMatchObject({id,costMicros:101});
+  expect(await (await check({historyGeneration:1})).json()).toEqual(receipt);
+  expect(calls).toBe(1);
+  expect(await usage()).toMatchObject({byokPendingBeforeTodayUTC:0});
+  const admitted = await post("send",next);
+  expect(admitted.status).toBe(200);
+  expect(await admitted.text()).toContain("complete");
+  expect(f.generations).toHaveLength(2);
+  expect(row().cost).toBe(101);
+  expect(f.ledger.db.prepare("SELECT cost FROM mobile_byok_usage WHERE owner=? AND id=?").get(account,next.id))
+    .toEqual({cost:100});
+  expect(f.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+});
+
 it("does not take fees, generation IDs, account overrides or another session from the caller", async () => {
   const before = row();
   for (const body of [{cost:1},{generation:data.id},{account:"other"},{id:randomUUID()},{url:"https://example.invalid"}]) {

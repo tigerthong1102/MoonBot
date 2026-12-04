@@ -9,7 +9,7 @@ import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "startupbot-mobile-"));
   const file = join(dir, "pilot.sqlite");
-  const ledger = new Ledger(file);
+  let ledger = new Ledger(file);
   const config = catalog(new URL("../../apps/ai-pilot/catalog.example.json", import.meta.url));
   config.managedLimits = { enabled:true, dailyMicros:1000000, monthlyMicros:2000000, requestsPerMinute:10, concurrent:2 };
   const settings = { origin:"http://127.0.0.1", accountOrigin:"https://account.example.test", mobileOrigin,
@@ -135,10 +135,14 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     });
     return new Response(stream, { headers:{ "content-type":"text/event-stream" } });
   };
-  const server = pilotServer(ledger, settings, http);
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const url = "http://127.0.0.1:" + server.address().port;
+  let server, url;
+  async function listen() {
+    server = pilotServer(ledger, settings, http);
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    url = "http://127.0.0.1:" + server.address().port;
+  }
+  await listen();
   function call(path, cookie, body, options = {}) {
     return fetch(url + "/mobile" + path, { method:body ? "POST" : "GET",
       ...options, headers:{ origin:mobileOrigin, "content-type":"application/json", ...(cookie ? { cookie } : {}), ...options.headers },
@@ -150,10 +154,18 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     const response = await call("/login", null, { email, otp:"12345678" });
     return response.headers.get("set-cookie").split(";")[0];
   }
-  async function close() {
+  async function stop() {
     await new Promise(resolve => server.close(resolve));
     ledger.db.close();
+  }
+  async function reopen() {
+    await stop();
+    ledger = new Ledger(file);
+    await listen();
+  }
+  async function close() {
+    await stop();
     rmSync(dir, { recursive:true, force:true });
   }
-  return { dir, file, ledger, config, settings, http, save, tokens, generations, behavior, grant, server, url, call, login, close };
+  return { dir, file, get ledger() { return ledger; }, config, settings, http, save, tokens, generations, behavior, grant, get server() { return server; }, get url() { return url; }, call, login, reopen, close };
 }

@@ -1124,6 +1124,81 @@ class SessionTest {
     }
 
     @Test
+    fun deferredInviteReceivedBeforeLogoutIsClearedAfterPairingFailure() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val qr = "omb_pair_" + "b".repeat(43)
+        val session = session(
+            pairOutcomeFn = { connection, _, _, _ ->
+                entered.complete(Unit)
+                release.await()
+                throw PairingRouteError(listOf(connection.displayAddress))
+            },
+            events = { _, _ -> emptyFlow() },
+        )
+        session.awaitRestored()
+        session.receivePairingURL("openmausbot://pair?address=192.168.1.2:8810&token=$qr")
+        val first = requireNotNull(session.pairingInvite.value)
+        val pairing = backgroundScope.launch { runCatching { session.pair(first) } }
+        runCurrent()
+        entered.await()
+        session.receivePairingURL("openmausbot://pair?address=10.0.0.1:8810&code=654321")
+        session.signOut()
+        runCurrent()
+        release.complete(Unit)
+        pairing.join()
+        runCurrent()
+        assertNull(session.pairingInvite.value)
+        assertFalse(session.pairingRequested.value)
+    }
+
+    @Test
+    fun logoutClearsInviteReceivedBeforeColdStartRestorationFinishes() = runTest {
+        val restoreGate = CompletableDeferred<Unit>()
+        val connections = object : ConnectionStore {
+            override suspend fun load(): Connection? {
+                restoreGate.await()
+                return null
+            }
+            override suspend fun save(connection: Connection) = Unit
+            override suspend fun clear() = Unit
+        }
+        val session = session(connectionStore = connections, events = { _, _ -> emptyFlow() })
+        session.receivePairingURL("openmausbot://pair?address=10.0.0.1:8810&code=123456")
+        session.signOut()
+        runCurrent()
+        restoreGate.complete(Unit)
+        session.awaitRestored()
+        advanceUntilIdle()
+        assertNull(session.pairingInvite.value)
+        assertFalse(session.pairingRequested.value)
+    }
+
+    @Test
+    fun delayedColdStartInviteCannotReappearAfterLogoutFinishes() = runTest {
+        val restoreGate = CompletableDeferred<Unit>()
+        val connections = object : ConnectionStore {
+            override suspend fun load(): Connection? {
+                restoreGate.await()
+                return null
+            }
+            override suspend fun save(connection: Connection) = Unit
+            override suspend fun clear() = Unit
+        }
+        val session = session(connectionStore = connections, events = { _, _ -> emptyFlow() })
+        session.receivePairingURL("openmausbot://pair?address=10.0.0.1:8810&code=123456")
+        val logout = backgroundScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            session.signOutAndAwait()
+        }
+        runCurrent()
+        restoreGate.complete(Unit)
+        logout.join()
+        advanceUntilIdle()
+        assertNull(session.pairingInvite.value)
+        assertFalse(session.pairingRequested.value)
+    }
+
+    @Test
     fun coldStartDeepLinkWaitsForRestoreBeforeAccepting() = runTest {
         val connection = Connection(id = "c1", name = "Mac", host = "192.168.1.2", port = 8810)
         val restoreGate = CompletableDeferred<Unit>()

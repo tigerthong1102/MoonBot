@@ -38,7 +38,7 @@ interface TokenStore {
     sealed class ReadResult {
         data class Found(val token: String) : ReadResult()
         data object Missing : ReadResult()
-        data class Unavailable(val locked: Boolean, val message: String) : ReadResult()
+        data class Unavailable(val locked: Boolean, val message: String, val damaged: Boolean = false) : ReadResult()
     }
 
     suspend fun save(connectionId: String, token: String)

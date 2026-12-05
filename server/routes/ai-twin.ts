@@ -223,13 +223,19 @@ export function createAiTwinRoutes(deps: {
         function assertCurrent() {
           if (!authorized() || deps.blocked()) throw new TwinConflict();
           const latest = store.get();
-          if (latest.twin?.revision !== revision || latest.twin.id !== id || latest.twin.paused) throw new TwinConflict();
+          if (latest.twin?.revision !== revision || latest.twin.id !== id || latest.twin.paused || latest.twin.style !== twin!.style) throw new TwinConflict();
           if (observedExact) {
             const matches = (latest.lessons ?? []).filter(entry => twinLessonKeys(entry).includes(twinLessonKey(question)));
             if (matches.length !== 1 || matches[0]!.id !== observedExact) throw new TwinConflict();
           }
           const usable = new Set(uniqueLessons(latest.lessons ?? []).map(entry => entry.id));
           if (observed.some(lessonId => !usable.has(lessonId))) throw new TwinConflict();
+          const relevant = observedExact ? [observedExact] : observed;
+          for (const lessonId of relevant) {
+            const original = current.lessons?.find(entry => entry.id === lessonId);
+            const now = latest.lessons?.find(entry => entry.id === lessonId);
+            if (!original || !now || JSON.stringify(original) !== JSON.stringify(now)) throw new TwinConflict();
+          }
         }
         try {
           const exactMatch = useMemory ? store.lookupLesson({ id, revision, question }) : null;

@@ -37,7 +37,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
     visible: () => ({ bot: id => policy.visible && (!visibleBots || visibleBots.has(id)), thread: () => policy.visible, group: () => true }),
     ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
     ...(verified && { verifiedAutomaticLearning: () => policy.verified }),
-    ...(desktopProof && { desktopProof: desktopTwinProvenance, verifiedAutomaticLearning: () => true }),
+    ...(desktopProof && { desktopProof: { ...desktopTwinProvenance, personal: () => true } }),
     requiresCompleteOwnerHistory: () => policy.completeHistory,
     verifiedHistoryOwners: (_thread, actors) => policy.source && [...actors].every(actor => actor === "fixture-owner"),
     roomReady: () => true, roomSendRefused: () => null, sender: () => undefined,

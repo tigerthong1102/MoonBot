@@ -36,7 +36,7 @@ export function createAiTwinHost(deps: {
   visible: (auth: RequestAuth) => Visibility;
   assertUnattended?: (id: string) => void;
   mayLearn: () => boolean;
-  desktopProof?: { retainEpoch(epoch?: string): void; ownsThread(epoch: string, bot: string, thread: string): boolean; forgetThread(thread: string): void; proves(epoch: string, thread: string, rows: readonly Message[]): boolean };
+  desktopProof?: { personal(): boolean; retainEpoch(epoch?: string): void; ownsThread(epoch: string, bot: string, thread: string): boolean; forgetThread(thread: string): void; proves(epoch: string, thread: string, rows: readonly Message[]): boolean };
   verifiedAutomaticLearning?: () => boolean;
   requiresCompleteOwnerHistory?: () => boolean;
   verifiedHistoryOwners?: (thread: string, actors: ReadonlySet<string>) => boolean;
@@ -47,7 +47,7 @@ export function createAiTwinHost(deps: {
   sender: ChannelRouteDeps["messageSender"];
 }) {
   const { store, desktop } = deps;
-  const verifiedAutomaticLearning = deps.verifiedAutomaticLearning ?? (() => Boolean(deps.enabled && desktop && deps.desktopProof && deps.mayLearn()));
+  const verifiedAutomaticLearning = deps.verifiedAutomaticLearning ?? (() => Boolean(deps.enabled && desktop && deps.desktopProof?.personal() && deps.mayLearn()));
   let watched: Set<string> | undefined;
   const longHistory = createTwinOwnerHistoryCheckpoints();
   const checkpoints = createTwinEvidenceCheckpoints();

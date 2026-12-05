@@ -494,7 +494,21 @@ it("learns writing habits only from selected private chat rows and revokes by re
     expect(approvedAutomatic.status).toBe(200);
     const withAutomatic = await approvedAutomatic.json() as AiTwinView;
     expect(withAutomatic.lessons?.some(lesson => lesson.answer === future.answer)).toBe(true);
-    const disable = await request(allPath, "PATCH", { id: withAutomatic.twin!.id, revision: withAutomatic.twin!.revision, enabled: false });
+    for (const signIn of [
+      { admins: ["one@example.test", "two@example.test"], members: [] },
+      { admins: ["@example.test"], members: [] },
+      { admins: ["one@example.test"], members: ["member@example.test"] },
+    ]) {
+      expect((await request("/api/config", "PUT", { signIn })).status).toBe(200);
+      const shared = await (await call()).json() as AiTwinView;
+      expect(shared.canEnableAllPersonal).toBeFalsy();
+      expect(shared.desktopForwardOnly).toBeFalsy();
+      expect(shared.lessons?.some(lesson => lesson.answer === future.answer)).toBe(false);
+      expect((await learning()).examples).toEqual([]);
+      expect((await request(allPath, "PATCH", { id: shared.twin!.id, revision: shared.twin!.revision, enabled: true })).status).toBe(403);
+    }
+    const current = await (await call()).json() as AiTwinView;
+    const disable = await request(allPath, "PATCH", { id: current.twin!.id, revision: current.twin!.revision, enabled: false });
     expect(disable.status).toBe(200);
     const disabled = await disable.json() as AiTwinView;
     expect(disabled.lessons?.some(lesson => lesson.answer === future.answer)).toBe(false);

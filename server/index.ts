@@ -12058,7 +12058,7 @@ store.onChange(change => {
 });
 ROUTES.push(instructionStudio.routes);
 const aiTwin = createAiTwinHost({
-  desktopProof: desktopTwinProvenance,
+  desktopProof: { ...desktopTwinProvenance, personal: () => !sharedSignIn(signInAllowList()) },
   enabled: AI_TWIN_ENABLED, desktop: DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, dataDir: DATA_DIR, workspace: ENVIRONMENT_ID, store,
   zaloRecipe: id => bundledSkills.find(skill => skill.manifest.id === id)?.instructions,
   preview: { selection: () => bootSelection, jobs: sideJobs }, assertUnattended: id => { assertWithinBudget(cfg, DATA_DIR); usageCapGate.assertTurn(id, false); }, blocked: () => workspaceMaintenance.active || moveFreeze.frozen(),

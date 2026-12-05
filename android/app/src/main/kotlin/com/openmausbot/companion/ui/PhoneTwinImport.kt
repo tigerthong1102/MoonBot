@@ -15,7 +15,6 @@ import com.openmausbot.companion.storage.PhoneTwinSensitiveContent
 import com.openmausbot.companion.storage.PhoneTwinChat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.nio.ByteBuffer
 
 @Composable
 internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Unit, consumed: () -> Unit, changed: () -> Unit, paused: Boolean = false) {
@@ -77,7 +76,7 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
                     while (true) {
                         val n = input.read(buffer)
                         if (n < 0) break
-                        require(output.size() + n <= 65536)
+                        require(output.size() + n <= PhoneTwinDocument.maxFile)
                         output.write(buffer, 0, n)
                     }
                     output.toByteArray()
@@ -85,14 +84,15 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
                 val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                     if (it.moveToFirst()) it.getString(0) else null
                 }
-                require(name?.substringAfterLast('.')?.lowercase() in setOf("txt", "md", "markdown"))
-                Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString() to name.orEmpty().take(100)
+                val filename = requireNotNull(name)
+                PhoneTwinDocument.read(bytes, filename.substringAfterLast('.').lowercase()) to filename.take(100)
             }
             replace(raw, name)
         } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
         catch (_: Exception) { failed = true }
         consumed()
     }
+    if (file != null) { CircularProgressIndicator(); return }
     TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.twin_import_title)) }
     if (expanded) Column {
         Text(stringResource(R.string.twin_import_help))

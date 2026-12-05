@@ -215,11 +215,13 @@ final class Session: ObservableObject {
            ),
            let data = try? Data(contentsOf: url),
            let fleet = try? JSONDecoder().decode(Fleet.self, from: data) {
+            let standalone = arguments.contains("-standalone-threads-preview")
             let preview = Connection(
                 id: "preview-current",
-                name: "MacBook Pro",
-                host: "preview.tailnet.ts.net",
-                port: 8810
+                name: standalone ? "Fixture account" : "MacBook Pro",
+                host: standalone ? "mobile.example.invalid" : "preview.tailnet.ts.net",
+                port: standalone ? 443 : 8810,
+                serverEnvironmentId: standalone ? "startupbot-mobile:https://mobile.example.invalid" : nil
             )
             connection = preview
             if arguments.contains("-computer-switcher-preview") {

@@ -113,6 +113,22 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone() {
+        let app = launchPreview(standalone: true)
+        openGmail(in: app)
+        app.buttons["Slash commands"].tap()
+        let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
+        XCTAssertTrue(threads.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/steer")).firstMatch.exists)
+        app.buttons["Close slash commands"].tap()
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        input.tap()
+        input.typeText("/steer")
+        XCTAssertEqual(input.value as? String, "/steer")
+        XCTAssertFalse(app.buttons["Close slash commands"].exists)
+    }
+
+    @MainActor
     func testSwitchingThreadsKeepsSeparateUnsentDrafts() {
         let app = launchPreview()
         openGmail(in: app)
@@ -174,7 +190,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchPreview() -> XCUIApplication {
+    private func launchPreview(standalone: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.terminate()
@@ -185,6 +201,7 @@ final class ThreadNavigationUITests: XCTestCase {
             "-companion.onboarding.welcomeSeen", "YES",
             "-companion.onboarding.notificationsSeen", "YES"
         ]
+        if standalone { app.launchArguments.append("-standalone-threads-preview") }
         app.launch()
         if app.buttons["Connect computer"].exists {
             app.terminate()

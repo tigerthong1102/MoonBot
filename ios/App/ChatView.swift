@@ -834,6 +834,11 @@ struct ChatView: View {
         return (acceptsAttachmentsOnly || attachments.isEmpty) && (hasText || !attachments.isEmpty) && !preparingAttachments && !sendingMessage
     }
 
+    private var commandOptions: [CommandSkillItem] {
+        CommandSkillHUDView.commands(standalone: session.isMobileAccount, bot: current.isBot,
+                                     supportsTasks: current.supportsTasks)
+    }
+
     private var composerDraft: Binding<String> {
         let request = draftRequest
         let scope = draftScope
@@ -844,7 +849,7 @@ struct ChatView: View {
                                     },
                                     save: { value in
                                         persistDraft(value)
-                                        typedCommandQuery = value.hasPrefix("/") ? value : nil
+                                        typedCommandQuery = value.hasPrefix("/") && !CommandSkillHUDView.matching(commandOptions, text: value).isEmpty ? value : nil
                                         withAnimation(.easeInOut(duration: 0.15)) {
                                             showCommandHUD = typedCommandQuery != nil
                                         }
@@ -1367,12 +1372,15 @@ struct ChatView: View {
                     .padding(.horizontal, 4)
             }
 
-            if showCommandHUD {
+            if showCommandHUD && !commandOptions.isEmpty {
                 CommandSkillHUDView(
-                    text: $draft,
+                    text: Binding(get: { typedCommandQuery ?? "" }, set: { value in
+                        guard typedCommandQuery == "/", draft == "/" else { return }
+                        replaceComposerText(value)
+                        typedCommandQuery = nil
+                    }),
                     isVisible: $showCommandHUD,
-                    commands: CommandSkillHUDView.commands(standalone: session.isMobileAccount, bot: current.isBot,
-                                                           supportsTasks: current.supportsTasks),
+                    commands: commandOptions,
                     accentColor: MausPalette.color(current.color)
                 ) { command in
                     let query = Self.selectedCommandQuery(typedCommandQuery, draft: draft, title: command.title)
@@ -1444,24 +1452,26 @@ struct ChatView: View {
                     .accessibilityLabel(showingPlus ? "Close" : "More")
 
                     HStack(alignment: .bottom, spacing: 6) {
-                        Button {
-                            dictation.stop()
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                typedCommandQuery = nil
-                                showCommandHUD.toggle()
+                        if !commandOptions.isEmpty {
+                            Button {
+                                dictation.stop()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    typedCommandQuery = nil
+                                    showCommandHUD.toggle()
+                                }
+                                Haptics.selection()
+                            } label: {
+                                Image(systemName: "command")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(showCommandHUD ? Color.primary : Color.secondary)
+                                    .frame(width: 30, height: 32)
                             }
-                            Haptics.selection()
-                        } label: {
-                            Image(systemName: "command")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(showCommandHUD ? Color.primary : Color.secondary)
-                                .frame(width: 30, height: 32)
+                            .buttonStyle(.plain)
+                            .disabled(preparingAttachments || sendingMessage)
+                            .accessibilityLabel("Slash commands")
+                            .padding(.leading, 6)
+                            .padding(.bottom, 6)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(preparingAttachments || sendingMessage)
-                        .accessibilityLabel("Slash commands")
-                        .padding(.leading, 6)
-                        .padding(.bottom, 6)
 
                         TextField(
                             composerPrompt,

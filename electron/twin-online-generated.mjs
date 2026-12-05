@@ -174,7 +174,11 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (typeof answer !== "string" || !answer.trim() || answer.length > 750 ||
           !sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
-      if (!reviewReply || !await reviewReply({ room: job.room, question: input.question, answer, signal })) return;
+      const audience = await inbox("twin-generated?rooms=1");
+      const destination = audience.owner === key.owner && audience.rooms?.find(candidate => candidate.id === job.room && candidate.title);
+      if (!destination || (grant.provider.release && destination.recipient !== grant.provider.recipient)) throw unavailable();
+      live(deadline);
+      if (!reviewReply || !await reviewReply({ room: job.room, title: destination.title, question: input.question, answer, signal })) return;
       if (!sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
       if (grant.provider.release) {

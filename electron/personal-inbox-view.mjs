@@ -266,10 +266,10 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
           }
           return result;
         },
-        reviewGenerated: async ({ room, question, answer, signal }) => {
+        reviewGenerated: async ({ room, title, question, answer, signal }) => {
           if (!current() || signal.aborted) return false;
-          const review = await dialog.showMessageBox(win, { type: "question", message: translate("personalInbox.reviewGenerated"),
-            detail: [room, question, answer].join("\n\n"), signal,
+          const review = await dialog.showMessageBox(win, { type: "question", title: translate("personalInbox.reviewGenerated"), message: answer,
+            detail: [translate("personalInbox.reviewGenerated"), title + " (" + room + ")", question].join("\n\n"), signal,
             buttons: [translate("native.common.cancel"), translate("personalInbox.publishReviewed")], defaultId: 0, cancelId: 0 });
           return review.response === 1 && current() && !signal.aborted;
         },

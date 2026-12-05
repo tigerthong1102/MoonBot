@@ -28,6 +28,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,6 +118,11 @@ fun WelcomeScreen(onConnect: () -> Unit, onSkip: () -> Unit) {
 
 @Composable
 fun UnpairedHomeScreen(onConnect: () -> Unit, onOpenSettings: () -> Unit) {
+    var phoneTwin by rememberSaveable { mutableStateOf(false) }
+    if (phoneTwin) {
+        PhoneTwinChatScreen { phoneTwin = false }
+        return
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -142,6 +151,7 @@ fun UnpairedHomeScreen(onConnect: () -> Unit, onOpenSettings: () -> Unit) {
                 }
             },
         ) {
+            TextButton(onClick = { phoneTwin = true }) { Text(stringResource(R.string.phone_twin_title)) }
             OnboardingHero(Icons.Filled.Phone)
             Text(
                 text = stringResource(R.string.ui_onboardingcopy_unpaired_home_title),

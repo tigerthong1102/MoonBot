@@ -64,6 +64,34 @@ final class DeferredResponseProtocol: URLProtocol {
 
 final class SessionRequestTests: XCTestCase {
     @MainActor
+    func testFailedSearchIsDistinctFromSuccessfulEmptySearchOnRetry() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        let connection = Connection(id: "roster", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let session = Session(fixtureClient: CompanionClient(connection: connection, token: nil, session: transport))
+        for code in [503, 200] {
+            let arrival = expectation(description: "Requested search")
+            DeferredResponseProtocol.started = { arrival.fulfill() }
+            let pending = Task { try await session.search("query") }
+            await fulfillment(of: [arrival], timeout: 5)
+            try DeferredResponseProtocol.finish(status: code, body: code == 200 ? #"{"hits":[]}"# : "{}")
+            if code == 200 {
+                let hits = try await pending.value
+                XCTAssertEqual(hits, [])
+            } else {
+                do {
+                    _ = try await pending.value
+                    XCTFail("An unavailable search must not look like a successful empty result")
+                } catch APIError.status(let status, _) {
+                    XCTAssertEqual(status, code)
+                }
+            }
+        }
+    }
+
+    @MainActor
     func testRosterSearchCannotDisplayThePreviousClientsSnippetDuringAnOutage() throws {
         let hit = try JSONDecoder().decode(SearchHit.self, from: Data(#"""
         {"threadId":"shared","messageId":"m","at":1,"role":"bot","kind":"text","snippet":"Only account A",

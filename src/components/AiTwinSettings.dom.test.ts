@@ -645,3 +645,19 @@ it("pauses long-running checks and lets the owner continue", async () => {
     expect(apiMock.mock.calls).toHaveLength(calls + 1);
   } finally { now.mockRestore(); }
 });
+
+it("waits for an explicit retry when workspace changes interrupt verification", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, canEnableAllPersonal: true, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
+  const profile = await mount();
+  apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], personalDiscovery: "workspace_changed" });
+  await act(async () => button(profile, "Sources and access").click());
+  expect(profile.textContent).toContain("Verification paused because the workspace kept changing");
+  const calls = apiMock.mock.calls.length;
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+  expect(apiMock.mock.calls).toHaveLength(calls);
+  apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [] });
+  await act(async () => button(profile, "Continue checking conversations").click());
+  expect(apiMock.mock.calls).toHaveLength(calls + 1);
+  expect(profile.textContent).not.toContain("Verification paused");
+});

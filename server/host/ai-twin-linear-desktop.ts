@@ -9,7 +9,7 @@ type Checkpoint = {
   position: number; last: string | null; fresh?: string;
   rows: TwinReceiptFingerprint[]; selected: Set<string>; bytes: number; status: "scanning" | "ready" | "denied" | "too_large";
 };
-type Result = { status: "scanning" | "denied" | "too_large" } | { status: "ready"; path: Message[]; fingerprints: TwinReceiptFingerprint[] };
+type Result = { status: "scanning" | "denied" | "too_large" | "workspace_changed" } | { status: "ready"; path: Message[]; fingerprints: TwinReceiptFingerprint[] };
 
 const markerPayloads = new Map<string, string>([["activity", "tool"], ["digest", "digest"], ["options", "card"]]);
 const markerFields = new Set(["id", "at", "parentId", "kind", "role", "text", "turnId", "requestMessageId"]);
@@ -26,6 +26,8 @@ function supportedLine(line: Message) {
 export function createDesktopLinearHistory() {
   const entries = new Map<string, Checkpoint>();
   let bytes = 0;
+  let restarted = false;
+  let interruptedDuringRead = false;
   let expiry: NodeJS.Timeout | undefined;
   let generation: { epoch: string; witness: string; redaction: string } | undefined;
   function forget(thread: string) {
@@ -36,6 +38,8 @@ export function createDesktopLinearHistory() {
     clearTimeout(expiry);
     entries.clear();
     generation = undefined;
+    restarted = false;
+    interruptedDuringRead = false;
     bytes = 0;
   }
   function check(thread: string, epoch: string, witness: string, redaction: string,
@@ -44,8 +48,13 @@ export function createDesktopLinearHistory() {
     prove: (rows: readonly TwinReceiptFingerprint[]) => boolean,
     authorized: () => boolean, batch?: TwinEvidenceBatch): Result {
     if (!generation || generation.epoch !== epoch || generation.witness !== witness || generation.redaction !== redaction) {
+      const interrupted = generation?.epoch === epoch && generation.redaction === redaction && generation.witness !== witness &&
+        (interruptedDuringRead || [...entries.values()].some(entry => entry.status === "scanning" && entry.position > 0));
+      const pause = interrupted && restarted;
       clear();
       generation = { epoch, witness, redaction };
+      restarted = interrupted && !pause;
+      if (pause) return { status: "workspace_changed" };
     }
     let state = entries.get(thread);
     if (!state) {
@@ -56,7 +65,7 @@ export function createDesktopLinearHistory() {
     }
     clearTimeout(expiry);
     expiry = setTimeout(clear, 60_000).unref();
-    if (!authorized()) { forget(thread); return { status: "scanning" }; }
+    if (!authorized()) { interruptedDuringRead ||= Boolean(batch); forget(thread); return { status: "scanning" }; }
     const deadline = performance.now() + 8;
     for (let pages = 0; batch && state.status === "scanning" && pages < 4 && batch.remainingMessages > 0; pages++) {
       const limit = Math.min(128, batch.remainingMessages);
@@ -97,12 +106,12 @@ export function createDesktopLinearHistory() {
         state.bytes += added;
         state.rows.push(...fingerprints);
       }
-      if (!authorized()) { forget(thread); return { status: "scanning" }; }
+      if (!authorized()) { interruptedDuringRead ||= Boolean(batch); forget(thread); return { status: "scanning" }; }
       if (!page.next) state.status = state.rows.length ? "ready" : "denied";
       else state.position = page.next.position;
       if (performance.now() >= deadline) break;
     }
-    if (!authorized()) { forget(thread); return { status: "scanning" }; }
+    if (!authorized()) { interruptedDuringRead ||= Boolean(batch); forget(thread); return { status: "scanning" }; }
     if (state.status !== "ready") {
       if (state.status !== "scanning") {
         bytes -= state.bytes;
@@ -115,7 +124,7 @@ export function createDesktopLinearHistory() {
     if (!state.last || !prove(state.rows)) { forget(thread); return { status: "denied" }; }
     if (batch && state.selected.size > batch.remainingMessages) return { status: "scanning" };
     const path = hydrate(state.last, state.selected, state.fresh);
-    if (!authorized()) { forget(thread); return { status: "scanning" }; }
+    if (!authorized()) { interruptedDuringRead ||= Boolean(batch); forget(thread); return { status: "scanning" }; }
     if (!path || path.some(line => line.kind !== "text")) { state.status = "too_large"; return { status: "too_large" }; }
     if (batch) batch.remainingMessages -= path.length;
     return { status: "ready", path, fingerprints: state.rows };

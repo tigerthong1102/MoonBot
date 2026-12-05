@@ -121,3 +121,15 @@ it.each(["activity", "options", "digest"] as const)("ignores private bot %s payl
   f.messages.at(-1)!.replyToId = marker.id;
   expect(f.finish().status).toBe("too_large");
 });
+
+it("pauses after two workspace writes interrupt progress and resumes only with a fresh proof", () => {
+  const f = fixture();
+  expect(f.step().status).toBe("scanning");
+  f.policy.version += "-write1";
+  expect(f.step().status).toBe("scanning");
+  f.policy.version += "-write2";
+  expect(f.step()).toEqual({ status: "workspace_changed" });
+  expect(f.hydrate).not.toHaveBeenCalled();
+  expect(f.finish().status).toBe("ready");
+  expect(f.positions.filter(position => position === 0)).toHaveLength(3);
+});

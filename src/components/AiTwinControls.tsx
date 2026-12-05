@@ -7,6 +7,12 @@ import { api, ApiError } from "@/state/api";
 import { Select } from "./Select";
 import { SettingsField, SettingsFoldRow } from "./SettingsPrimitives";
 
+const discoveryMessages = {
+  scanning: "settings.aiTwin.personalScanning",
+  too_large: "settings.aiTwin.personalTooLarge",
+  workspace_changed: "settings.aiTwin.scanChanged",
+} as const;
+
 export function AiTwinControls({ view, changed, refresh, reviewExample, learningRefresh = 0, reviewDisabled = false }: {
   view: AiTwinView;
   changed: (view: AiTwinView) => void;
@@ -118,9 +124,9 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         })}</p>}
         {loading ? <><span role="status" className="sr-only">{t("settings.aiTwin.loadingSources")}</span><div aria-hidden="true" style={{ height: resultsHeight }} /></> : <div ref={results}>
         {scopes?.personalDiscovery && <p role="status" className="text-[13px]">
-          {t(scopes.personalDiscovery === "scanning" ? "settings.aiTwin.personalScanning" : "settings.aiTwin.personalTooLarge")}
+          {t(scanPaused ? "settings.aiTwin.scanPaused" : discoveryMessages[scopes.personalDiscovery])}
         </p>}
-        {scanPaused && <button type="button" className="ui-button" onClick={() => {
+        {(scanPaused || scopes?.personalDiscovery === "workspace_changed") && <button type="button" className="ui-button" onClick={() => {
           scanDeadline.current = Date.now() + 45_000;
           setScanPaused(false);
           setAttempt(value => value + 1);

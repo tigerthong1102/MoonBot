@@ -293,7 +293,7 @@ export function twinLearningView(
   conversations: AiTwinLearningView["conversations"], rooms: AiTwinLearningView["rooms"],
   rows: TwinLearningRow[],
   target?: { thread: string; message: string; question?: string },
-  reviewed?: { keys: ReadonlyMap<string, Set<string>>; conflicts: Set<string> },
+  reviewed?: { keys: ReadonlyMap<string, Set<string>>; conflicts: Set<string>; answers?: Map<string, string | null>; safeQuestions?: Set<string>; supplementalCount?: number },
 ): AiTwinLearningView {
   rows = rows.map(row => ({ ...row, sourceEligible: row.text.length >= 12, text: normalizeLearningText(row.text) }));
   const supplemental: TwinLearningRow[] = [];
@@ -453,6 +453,13 @@ export function twinLearningView(
       if (suggestedText.has(key)) continue;
       suggestedText.add(key);
       examples.push({ thread, message, text });
+    }
+  }
+  if (reviewed?.answers) {
+    reviewed.supplementalCount = evidenceCount;
+    for (const [question, candidate] of candidates) {
+      reviewed.answers.set(question, candidate.conflict ? null : candidate.answer);
+      if (candidate.safeQuestion) reviewed.safeQuestions?.add(question);
     }
   }
   if (reviewed) for (const [message, keys] of reviewed.keys) {

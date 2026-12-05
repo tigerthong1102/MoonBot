@@ -10,7 +10,7 @@ export type TwinEvidenceBatch = {
   started: number;
   remainingMessages: number;
   redaction: string | null;
-  status?: "scanning" | "too_large";
+  status?: "scanning" | "too_large" | "workspace_changed";
 };
 export function twinEvidenceBatch(): TwinEvidenceBatch {
   return { built: new Set(), started: performance.now(), remainingMessages: 4_000, redaction: heldSecretPolicyRevision() };

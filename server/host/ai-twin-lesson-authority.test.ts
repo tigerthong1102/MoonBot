@@ -10,7 +10,7 @@ import { startFresh } from "../fresh-start.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { twinSourceIndex } from "../ai-twin-lesson-sources.ts";
 import { json, readBody } from "../harness/http.ts";
-import { desktopTwinProvenance } from "../message-db.ts";
+import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
@@ -946,3 +946,60 @@ it("checks every owner receipt when an eligible conversation exceeds 128 owner m
   expect((await learning()).examples.some(row => row.thread === thread)).toBe(false);
   expect((await f.call()).data.lessons).toEqual([]);
 }, 30_000);
+
+it("resumes desktop evidence across batches and rechecks a cached source after receipt loss", async () => {
+  const f = await fixture(false, undefined, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  const sources: { thread: string; answer: string }[] = [];
+  for (let source = 0; source < 3; source++) {
+    const bot = f.store.createBot({ name: `Owner ${source}` }, { seedMessages: false });
+    const thread = bot.threadId;
+    desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+    const write = async (text: string, replyToId?: string) => {
+      const sendId = randomUUID();
+      const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+        ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", sendId, text, replyToId }),
+      }));
+      if (!("message" in result)) throw new Error("Missing desktop row");
+      return result.message;
+    };
+    for (let n = 0; n < 1_998; n++) await write(`Owner note ${source}-${n}.`);
+    const question = await write(`When does delivery ${source} arrive?`);
+    const answer = await write(`Delivery ${source} arrives on Friday.`, question.id);
+    sources.push({ thread, answer: answer.id });
+  }
+  const inspect = async () => (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  let view = await inspect();
+  expect(view.personalDiscovery).toBe("scanning");
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBeUndefined();
+  for (const source of sources) expect(view.examples.some(row => row.message === source.answer)).toBe(true);
+  f.policy.source = false;
+  expect((await inspect()).examples).toEqual([]);
+  f.policy.source = true;
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(sources[2]!.thread, sources[2]!.answer);
+  view = await inspect();
+  expect(view.examples.some(row => row.message === sources[2]!.answer)).toBe(false);
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(sources[1]!.thread, sources[1]!.answer);
+  view = await inspect();
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBeUndefined();
+  expect(view.examples.some(row => row.message === sources[0]!.answer)).toBe(true);
+  expect(view.examples.some(row => row.message === sources[1]!.answer || row.message === sources[2]!.answer)).toBe(false);
+  for (const source of sources.slice(1)) {
+    expect((await f.call("/learning", { ...f.version(), thread: source.thread, enabled: true }, "PATCH")).status).toBe(200);
+  }
+  view = await inspect();
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBeUndefined();
+  for (const source of sources) expect(view.examples.some(row => row.message === source.answer)).toBe(true);
+  f.policy.source = false;
+  expect((await inspect()).examples).toEqual([]);
+  f.policy.source = true;
+  f.store.appendMessage(sources[0]!.thread, { role: "bot", kind: "text", text: "One more message." });
+  view = await inspect();
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBe("too_large");
+}, 180_000);

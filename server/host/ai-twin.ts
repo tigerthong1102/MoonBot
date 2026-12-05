@@ -418,7 +418,7 @@ export function createAiTwinHost(deps: {
       const checked = snapshot.sources.get(thread);
       const anchor = checked?.path?.find(line => line.role === "user");
       const fingerprint = anchor && fingerprintDesktopTwinRows([anchor])?.[0];
-      if (fingerprint && !conflictFacts.put(thread, stamp, summary, fingerprint)) { batch.status = "too_large"; return; }
+      if (fingerprint) conflictFacts.put(thread, stamp, summary, fingerprint);
       facts.set(thread, summary);
     }
     const conflicts = savedTwinConflicts(facts, saved);

@@ -33,7 +33,7 @@ export function savedTwinConflicts(entries: ReadonlyMap<string, Facts>, saved: r
     return keys.some(key => answers.get(key) === null);
   }).map(source => source.digest));
 }
-type Entry = { stamp: string; facts: Facts; anchor: TwinReceiptFingerprint; expires: number };
+type Entry = { stamp: string; facts: Facts; anchor: TwinReceiptFingerprint; expires: number; size: number };
 export function createSavedConflictFacts() {
   const entries = new Map<string, Entry>();
   return {
@@ -44,10 +44,15 @@ export function createSavedConflictFacts() {
       return entry;
     },
     put(thread: string, stamp: string, facts: Facts, anchor: TwinReceiptFingerprint) {
-      if (facts.answers.size > 768 || [...facts.questions.values()].reduce((sum, keys) => sum + keys.length, 0) > 768 ||
-          (!entries.has(thread) && entries.size >= 32)) return false;
-      entries.set(thread, { stamp, facts, anchor, expires: Date.now() + 60_000 });
-      return true;
+      const now = Date.now();
+      const size = Math.max(facts.answers.size, [...facts.questions.values()].reduce((sum, keys) => sum + keys.length, 0));
+      let retained = 0;
+      for (const [id, entry] of entries) {
+        if (id === thread || entry.expires <= now) entries.delete(id);
+        else retained += entry.size;
+      }
+      if (entries.size >= 32 || retained + size > 24_576) return;
+      entries.set(thread, { stamp, facts, anchor, size, expires: now + 60_000 });
     },
   };
 }

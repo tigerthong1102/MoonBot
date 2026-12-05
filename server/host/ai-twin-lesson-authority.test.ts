@@ -12,6 +12,7 @@ import { twinSourceIndex } from "../ai-twin-lesson-sources.ts";
 import { json, readBody } from "../harness/http.ts";
 import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
+import * as savedConflicts from "./ai-twin-saved-conflicts.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
 async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false, closeConnections = false) {
@@ -1316,7 +1317,12 @@ it("allows individual review of an ordinary queued follow-up without treating th
   expect(review).not.toHaveProperty("style");
 });
 
-it("checks every authorized long source for conflicts and blocks grounded calls while verification is incomplete", async () => {
+it.each(["paged", "many questions", "uncached"])("checks all authorized sources before grounded calls (%s)", async mode => {
+  if (mode === "uncached") {
+    const cache = savedConflicts.createSavedConflictFacts();
+    const factory = vi.spyOn(savedConflicts, "createSavedConflictFacts").mockReturnValue({ ...cache, put: () => {} });
+    onTestFinished(() => { factory.mockRestore(); });
+  }
   const f = await fixture(false, undefined, true, true);
   await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
@@ -1332,7 +1338,7 @@ it("checks every authorized long source for conflicts and blocks grounded calls 
       }));
     };
     await write(initial);
-    for (let i = 0; i < 2_050; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Recorded." });
+    if (mode === "paged") for (let i = 0; i < 2_050; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Recorded." });
     return { thread, write };
   };
   const question = "When do we ship the parcels?", answer = "Every Friday at noon.";
@@ -1352,6 +1358,15 @@ it("checks every authorized long source for conflicts and blocks grounded calls 
   const lookup = () => f.call("/lookup", { ...version, question });
   const grounded = () => f.call("/preview", { ...version, question, key, useProvider: true, useMemory: true });
   expect((await lookup()).data.lesson?.answer).toBe(answer);
+  if (mode !== "paged") {
+    if (mode === "many questions") for (let i = 0; i < 769; i++) await b.write("Q: Where is parcel " + i + "?\nA: At the warehouse.");
+    expect((await lookup()).data.lesson?.answer).toBe(answer);
+    expect((await grounded()).status).toBe(200);
+    expect(f.writer.mock.calls.flat().join(" ")).toContain(answer);
+    await b.write("Q: " + question + "\nA: Every Monday instead.");
+    expect((await lookup()).data.lesson).toBeNull();
+    return;
+  }
   await b.write("Q: " + question + "\nA: Every Monday instead.");
   expect((await lookup()).data).toMatchObject({ lesson: null, verification: "scanning" });
   expect((await grounded()).status).toBe(409);
@@ -1363,7 +1378,7 @@ it("checks every authorized long source for conflicts and blocks grounded calls 
   expect((await lookup()).data).toMatchObject({ lesson: null, verification: "incomplete" });
   expect((await grounded()).status).toBe(409);
   expect(f.writer).not.toHaveBeenCalled();
-}, 45_000);
+}, 180_000);
 
 it("offers to forget only the lesson with a structurally unsupported source during an incomplete profile scan", async () => {
   const f = await fixture(false, undefined, true, true);

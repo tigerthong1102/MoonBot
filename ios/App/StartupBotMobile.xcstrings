@@ -185,6 +185,8 @@
         }
       }
     },
+    "Earlier OpenRouter reservations still pending (before today, UTC)": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Khoản OpenRouter tạm giữ từ trước hôm nay (UTC) vẫn đang chờ"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Reservas pendentes do OpenRouter anteriores a hoje (UTC)"}}}},
+    "Data unavailable": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa có số liệu"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Dados indisponíveis"}}}},
     "Pending reservation": {
       "localizations": {
         "vi": {

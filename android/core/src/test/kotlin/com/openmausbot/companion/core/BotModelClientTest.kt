@@ -40,6 +40,15 @@ class BotModelClientTest {
         assertEquals("GET", request.method)
         assertEquals("/api/account-usage", request.path)
         assertEquals("Bearer paired-token", request.getHeader("Authorization"))
+        fun withPrior(value: String) = body.dropLast(1) + ""","byokPendingBeforeTodayUTC":$value}"""
+        for (amount in listOf(0L, 1L, Long.MAX_VALUE)) {
+            server.enqueue(json(withPrior(amount.toString())))
+            assertEquals(amount, client.accountUsage("alice").pendingBeforeToday)
+        }
+        for (value in listOf("null", "-1", "1.5", "9223372036854775808", "\"1\"")) {
+            server.enqueue(json(withPrior(value)))
+            assertFailsWith<Exception> { client.accountUsage("alice") }
+        }
         for (bad in listOf(body.replace("alice", "bob"), body.replace("microUSD", "USD"),
             body.replace("1234567", "null"), body.replace("expires", "missing"), body.replace("-1", "0.5"))) {
             server.enqueue(json(bad))

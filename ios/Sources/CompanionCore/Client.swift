@@ -826,8 +826,9 @@ public struct CompanionClient: Sendable {
         public let available: Int64
         public let expires: Int64?
         public let byokTodayUTC: Usage
+        public let byokPendingBeforeTodayUTC: Int64?
 
-        private enum Keys: String, CodingKey { case account, unit, available, expires, byokTodayUTC }
+        private enum Keys: String, CodingKey { case account, unit, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC }
 
         public init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: Keys.self)
@@ -836,6 +837,9 @@ public struct CompanionClient: Sendable {
             available = try fields.decode(Int64.self, forKey: .available)
             expires = try fields.decode(Int64?.self, forKey: .expires)
             byokTodayUTC = try fields.decode(Usage.self, forKey: .byokTodayUTC)
+            byokPendingBeforeTodayUTC = fields.contains(.byokPendingBeforeTodayUTC)
+                ? try fields.decode(Int64.self, forKey: .byokPendingBeforeTodayUTC) : nil
+            guard (byokPendingBeforeTodayUTC ?? 0) >= 0 else { throw URLError(.cannotParseResponse) }
         }
     }
 

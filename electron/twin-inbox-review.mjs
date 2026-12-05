@@ -15,20 +15,23 @@ export function reviewPages(fields, labels = []) {
   return pages;
 }
 
-export async function confirmInboxPages({ fields, current, signal, show, translate, publishing = false }) {
+export async function confirmInboxPages({ fields, current, signal, show, translate, purpose = "generate" }) {
   const room = translate("server.teammates.room");
   const question = translate("studio.question");
+  const publishing = purpose === "publish", releasing = purpose === "release";
+  const heading = releasing ? "personalInbox.personalizedScope" : publishing ? "personalInbox.reviewGenerated" : "personalInbox.confirmGeneration";
+  const approve = releasing ? "personalInbox.shareLesson" : publishing ? "personalInbox.publishReviewed" : "personalInbox.allowGeneration";
   const labels = publishing ? [room, room + " ID", question, translate("automations.fix.answer")] :
-    [translate("commandAllowlist.provider"), translate("model.simple.model"), "URL", room, room + " ID", translate("activity.to") + " ID", question];
+    [translate("commandAllowlist.provider"), translate("model.simple.model"), "URL", room, room + " ID", translate("activity.to") + " ID", question, translate("automations.fix.answer")];
   const pages = reviewPages(fields, labels);
   if (!pages.length) return false;
   for (const [index, detail] of pages.entries()) {
     if (!current() || signal.aborted) return false;
     const last = index === pages.length - 1;
     const review = await show({ type: "question",
-      message: translate(publishing ? "personalInbox.reviewGenerated" : "personalInbox.confirmGeneration") + " (" + (index + 1) + "/" + pages.length + ")",
+      message: translate(heading) + " (" + (index + 1) + "/" + pages.length + ")",
       detail, signal, noLink: true, defaultId: 0, cancelId: 0,
-      buttons: [translate("native.common.cancel"), translate(!last ? "inbox.action.next" : publishing ? "personalInbox.publishReviewed" : "personalInbox.allowGeneration")] });
+      buttons: [translate("native.common.cancel"), translate(last ? approve : "inbox.action.next")] });
     if (review.response !== 1) return false;
   }
   return current() && !signal.aborted;

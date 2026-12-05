@@ -25,3 +25,20 @@ test("native approval requires every page including the end of a long unbroken q
   assert.equal(seen.at(-1).buttons[1], "personalInbox.allowGeneration");
   assert.equal(await confirmInboxPages({ ...options, show: async page => ({ response: page.buttons[1] === "personalInbox.allowGeneration" ? 0 : 1 }) }), false);
 });
+
+test("releasing a lesson requires the recipient, full answer and format through the final page", async () => {
+  const seen = [];
+  const options = {
+    purpose: "release", current: () => true, signal: new AbortController().signal, translate: key => key,
+    fields: ["provider", "model", "destination", "title", "room-id", "recipient-id", "question", "x".repeat(640) + "\u202eEND", "format"],
+    show: async page => { seen.push(page); return { response: 1 }; },
+  };
+  assert.equal(await confirmInboxPages(options), true);
+  const text = seen.map(page => page.detail).join("").replaceAll("\n", "");
+  for (const value of ["room-id", "recipient-id", "question", "\\u202eEND", "format"]) assert.ok(text.includes(value));
+  assert.equal(seen.at(-1).buttons[1], "personalInbox.shareLesson");
+  assert.ok(seen.slice(0, -1).every(page => page.buttons[1] === "inbox.action.next"));
+  assert.equal(await confirmInboxPages({ ...options, show: async page => ({
+    response: page.buttons[1] === "personalInbox.shareLesson" ? 0 : 1,
+  }) }), false);
+});

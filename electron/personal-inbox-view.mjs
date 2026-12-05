@@ -273,7 +273,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
           return result;
         },
         reviewGenerated: ({ room, title, question, answer, signal }) => confirmInboxPages({
-          fields: [title, room, question, answer], publishing: true,
+          fields: [title, room, question, answer], purpose: "publish",
           current, signal, translate, show: options => showInboxReview(win, options),
         }),
         approveGenerated: async ({ grant, chosen, kinds }) => {
@@ -297,7 +297,15 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
             });
             if (review.response === 0) return false;
             if (review.response === 1) return true;
-            if (review.response === 2) return { release: lesson.digest };
+            if (review.response === 2) {
+              const confirmed = await confirmInboxPages({
+                purpose: "release", current, translate, signal: AbortSignal.timeout(Math.max(1, grant.expires - Date.now())),
+                fields: [p.name, p.model, p.destination, chosen[0].title, chosen[0].id, chosen[0].recipient,
+                  lesson.question, lesson.answer, translate("personalInbox.format" + lesson.format)],
+                show: options => showInboxReview(win, options),
+              });
+              return confirmed ? { release: lesson.digest } : false;
+            }
           }
           return true;
         },

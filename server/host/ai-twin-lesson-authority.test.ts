@@ -1026,7 +1026,14 @@ it.each([false, true])("recovers a confirmed desktop lesson through long bot-onl
   expect(approved.lessons).toHaveLength(1);
   const other = secondSource ? f.store.createBot({ name: "Another private history" }) : undefined;
   if (other) f.disk.setLearning({ ...f.version(), thread: other.threadId, enabled: true });
-  for (let i = 0; i < 2_000; i++) f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  let parent = f.a.id;
+  const continuation = Array.from({ length: 2_000 }, (_, i) => {
+    const id = randomUUID();
+    const message = { id, parentId: parent, at: f.a.at + i + 1, role: "bot" as const, kind: "text" as const, text: "Acknowledged." };
+    parent = id;
+    return message;
+  });
+  f.store.importTranscript(f.thread, continuation, parent, []);
   expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson?.id).toBe(approved.lessons[0]!.id);
   if (other) {
     f.store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });

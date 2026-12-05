@@ -7,7 +7,7 @@ final class PhoneTwinChatTests: XCTestCase {
         defer { try? FileManager.default.removeItem(atPath: path) }
         let chat = try PhoneTwinChat(path: path)
         let samples = [#"{"password":"abc","other":"keep"}"#, "ＡＰＩ＿ＫＥＹ： abcdef", "Mật khẩu là private", "Bear" + "er fixture-12345678",
-            "OTP ４２１３６９", "4111 1111 1111 1111", "sk-" + "fixture123456", "１２３４５６", "to\u{200B}ken=test"]
+            "Basic ZGVtbzpwYXNz", "Authorization: Basic YTpi", "OTP ４２１３６９", "4111 1111 1111 1111", "sk-" + "fixture123456", "１２３４５６", "to\u{200B}ken=test"]
         for sample in samples {
             try chat.saveDraft("superseded-local-twin-draft", parent: nil)
             XCTAssertThrowsError(try chat.saveDraft(sample, parent: nil))
@@ -25,7 +25,7 @@ final class PhoneTwinChatTests: XCTestCase {
         _ = try chat.send("How do I change a password safely?")
         let reference = "Reference 41111111-1111-4111-8111-111111111111"
         XCTAssertThrowsError(try chat.send(reference + " card 4111 1111 1111 1111"))
-        for policy in [reference, "Your password is case-sensitive.", "The API key is generated in Settings."] {
+        for policy in [reference, "What are the basic rules?", "We teach basic mathematics.", "Your password is case-sensitive.", "The API key is generated in Settings."] {
             try chat.saveDraft(policy, parent: nil)
             _ = try chat.send(policy)
             XCTAssertThrowsError(try chat.send(policy + "\nToken=fixture"))

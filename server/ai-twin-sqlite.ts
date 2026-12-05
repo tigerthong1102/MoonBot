@@ -72,9 +72,10 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
   const reference = new DatabaseSync(":memory:");
   let expectedSchema: string;
   try { reference.exec(schema); expectedSchema = schemaRows(reference); } finally { reference.close(); }
-  let schemaVersion: unknown, tempSchemaVersion: unknown;
+  let schemaVersion: unknown, tempSchemaVersion: unknown, journalMode: unknown;
   try {
-    db.exec("PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA trusted_schema=OFF; BEGIN IMMEDIATE");
+    db.exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA trusted_schema=OFF; BEGIN IMMEDIATE");
+    if (db.prepare("PRAGMA synchronous").get()?.synchronous !== 2 || db.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 1 || db.prepare("PRAGMA secure_delete").get()?.secure_delete !== 1) throw new Error("Twin memory durability unavailable");
     const lockedIdentity = db.prepare("PRAGMA application_id").get()?.application_id;
     const lockedVersion = db.prepare("PRAGMA user_version").get()?.user_version;
     if (lockedIdentity !== identity || lockedVersion !== version) throw new Error("Twin memory schema changed");
@@ -85,13 +86,18 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     if (schemaRows(db) !== expectedSchema || db.prepare("SELECT 1 FROM sqlite_temp_master LIMIT 1").get() || db.prepare("PRAGMA quick_check(1)").get()?.quick_check !== "ok") throw new Error("Invalid Twin memory schema");
     schemaVersion = db.prepare("PRAGMA main.schema_version").get()?.schema_version;
     tempSchemaVersion = db.prepare("PRAGMA temp.schema_version").get()?.schema_version;
+    journalMode = db.prepare("PRAGMA journal_mode").get()?.journal_mode;
+    if (journalMode !== (db.location() === null ? "memory" : "delete")) throw new Error("Twin memory durability unavailable");
     db.exec("COMMIT");
   } catch (error) {
     try { db.exec("ROLLBACK"); } catch {}
     throw error;
   }
   function assertSchema() {
-    if (db.prepare("PRAGMA main.schema_version").get()?.schema_version !== schemaVersion || db.prepare("PRAGMA temp.schema_version").get()?.schema_version !== tempSchemaVersion) throw new Error("Twin memory schema changed");
+    if (db.prepare("PRAGMA main.schema_version").get()?.schema_version !== schemaVersion || db.prepare("PRAGMA temp.schema_version").get()?.schema_version !== tempSchemaVersion ||
+        db.prepare("PRAGMA journal_mode").get()?.journal_mode !== journalMode || db.prepare("PRAGMA synchronous").get()?.synchronous !== 2 ||
+        db.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 1 || db.prepare("PRAGMA secure_delete").get()?.secure_delete !== 1 ||
+        db.prepare("PRAGMA trusted_schema").get()?.trusted_schema !== 0) throw new Error("Twin memory schema changed");
   }
   const withdrawalsSchema = z.array(z.object({ twinId: z.uuid(), lessons: z.array(z.uuid()).min(1).max(10_000).optional() })).max(10_000);
   type Intent = { workspace: string; memoryId: string; previous: string | undefined; next: string; withdrawals: TwinMemoryWithdrawal[]; changeset: Uint8Array; digest: string };

@@ -40,6 +40,18 @@ it("does not open an unrelated or newer database as Twin memory", () => {
   newer.close();
 });
 
+it("enables durable writes and deletion for an existing connection", () => {
+  const { db } = open();
+  db.exec("PRAGMA synchronous=OFF; PRAGMA secure_delete=OFF; PRAGMA foreign_keys=OFF");
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  expect(db.prepare("PRAGMA synchronous").get()?.synchronous).toBe(2);
+  expect(db.prepare("PRAGMA secure_delete").get()?.secure_delete).toBe(1);
+  expect(db.prepare("PRAGMA foreign_keys").get()?.foreign_keys).toBe(1);
+  db.exec("PRAGMA synchronous=OFF");
+  expect(() => memory.profile("workspace")).toThrow("Twin memory schema changed");
+  db.close();
+});
+
 it("rejects changed schema instead of repairing a missing index or accepting triggers", () => {
   const { db, path } = open();
   const memory = createTwinSqliteMemory(db, fixtureGuard());

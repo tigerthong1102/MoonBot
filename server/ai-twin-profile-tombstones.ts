@@ -29,8 +29,8 @@ export function bindTwinProfileGuard(ledger: ReturnType<typeof createTwinProfile
 }
 
 export function createTwinProfileTombstones(db: DatabaseSync, options: { expectedStoreId: string; initialize?: boolean; current: () => boolean }) {
-  let schemaVersion: unknown, tempSchemaVersion: unknown;
-  const assertCurrent = () => { if (!options.current() || (schemaVersion !== undefined && (db.prepare("PRAGMA main.schema_version").get()?.schema_version !== schemaVersion || db.prepare("PRAGMA temp.schema_version").get()?.schema_version !== tempSchemaVersion))) throw new Error("Twin deletion ledger unavailable"); };
+  let schemaVersion: unknown, tempSchemaVersion: unknown, journalMode: unknown;
+  const assertCurrent = () => { if (!options.current() || (schemaVersion !== undefined && (db.prepare("PRAGMA main.schema_version").get()?.schema_version !== schemaVersion || db.prepare("PRAGMA temp.schema_version").get()?.schema_version !== tempSchemaVersion || db.prepare("PRAGMA journal_mode").get()?.journal_mode !== journalMode || db.prepare("PRAGMA synchronous").get()?.synchronous !== 2 || db.prepare("PRAGMA secure_delete").get()?.secure_delete !== 1 || db.prepare("PRAGMA trusted_schema").get()?.trusted_schema !== 0))) throw new Error("Twin deletion ledger unavailable"); };
   assertCurrent();
   const expectedStoreId = uuid.parse(options.expectedStoreId);
   const id = db.prepare("PRAGMA application_id").get()?.application_id;
@@ -47,6 +47,7 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
   let expectedSchema: string;
   try { reference.exec(schema); expectedSchema = schemaRows(reference); } finally { reference.close(); }
   db.exec("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA secure_delete=ON; PRAGMA trusted_schema=OFF");
+  if (db.prepare("PRAGMA synchronous").get()?.synchronous !== 2 || db.prepare("PRAGMA secure_delete").get()?.secure_delete !== 1 || db.prepare("PRAGMA trusted_schema").get()?.trusted_schema !== 0) throw new Error("Twin deletion ledger unavailable");
   if (fresh) {
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -61,6 +62,8 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
     if (schemaRows(db) !== expectedSchema || db.prepare("SELECT 1 FROM sqlite_temp_master LIMIT 1").get()) throw new Error("Twin deletion ledger unavailable");
     schemaVersion = db.prepare("PRAGMA main.schema_version").get()?.schema_version;
     tempSchemaVersion = db.prepare("PRAGMA temp.schema_version").get()?.schema_version;
+    journalMode = db.prepare("PRAGMA journal_mode").get()?.journal_mode;
+    if (journalMode !== (db.location() === null ? "memory" : "delete")) throw new Error("Twin deletion ledger unavailable");
     const found = db.prepare("SELECT store_id FROM twin_deletion_store WHERE singleton=1").get()?.store_id;
     if (typeof found !== "string" || !uuid.safeParse(found).success || expectedStoreId !== found ||
         db.prepare("PRAGMA quick_check(1)").get()?.quick_check !== "ok") throw new Error("Twin deletion ledger unavailable");

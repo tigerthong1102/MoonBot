@@ -14,8 +14,10 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.Lifecycle
@@ -44,6 +46,72 @@ class PhoneTwinChatScreenTest {
         var requestCode = -1
         override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
             this.requestCode = requestCode
+        }
+    }
+
+    @Test fun exportRequiresApprovalAndDeleteRequiresConfirmation() {
+        val ctx = compose.activity
+        val file = File(ctx.noBackupFilesDir, "profile-ui.sqlite")
+        val output = File(ctx.cacheDir, "approved-test-export.json")
+        PhoneTwinChat(file).use { store ->
+            val lesson = store.send("Q: When?\nA: Friday")
+            store.approve(lesson, true)
+            store.send("Q: Draft?\nA: Private")
+            val pending = androidx.compose.runtime.mutableStateOf<android.net.Uri?>(android.net.Uri.fromFile(output))
+            compose.setContent {
+                androidx.compose.foundation.layout.Column {
+                    PhoneTwinProfile(store, pending.value, {}, { pending.value = null }, {}, {})
+                }
+            }
+            compose.onNodeWithText("Twin name").performTextInput("Local")
+            compose.onNodeWithText("Create named Twin").performClick()
+            compose.onNodeWithText("Save approved lessons to selected file").performClick()
+            val result = org.json.JSONObject(output.readText())
+            assertEquals("Local", result.getString("name"))
+            assertEquals(1, result.getJSONArray("lessons").length())
+            compose.onNodeWithText("Pause learning and recall").performClick()
+            assertTrue(store.profile().paused)
+            compose.onNodeWithText("Delete local Twin").performClick()
+            compose.onNodeWithText("Cancel").performClick()
+            assertTrue(store.profile().paused)
+            output.delete()
+        }
+    }
+
+    @Test fun pasteSelectApproveAndWithdrawImportedExcerpts() {
+        val file = File(compose.activity.noBackupFilesDir, "excerpt-ui.sqlite")
+        PhoneTwinChat(file).use { store ->
+            val shown = androidx.compose.runtime.mutableStateOf(true)
+            compose.setContent {
+                if (shown.value) androidx.compose.foundation.layout.Column { PhoneTwinImport(store, null, {}, {}, {}) }
+            }
+            compose.onNodeWithText("Import excerpts").performClick()
+            compose.onNode(hasSetTextAction()).performTextInput("token=synthetic")
+            assertEquals("", store.importDraft().transcript)
+            assertTrue(store.importedSources().isEmpty())
+            compose.onNode(hasSetTextAction()).performTextReplacement("ordinary line\n".repeat(257))
+            compose.onNodeWithText("Question line").assertDoesNotExist()
+            assertEquals("", store.importDraft().transcript)
+            compose.onNode(hasSetTextAction()).performTextClearance()
+            compose.onNode(hasSetTextAction()).performTextInput("Q: When?\nA: Thursday")
+            compose.onNodeWithText("Question line").performClick()
+            compose.onNodeWithText("Q: When?").performClick()
+            compose.onNodeWithText("Answer line").performClick()
+            compose.onNodeWithText("A: Thursday").performClick()
+            compose.onNodeWithText("Add excerpt").performClick()
+            assertTrue(store.importedSources().isEmpty())
+            compose.runOnIdle { shown.value = false }
+            compose.waitForIdle()
+            compose.runOnIdle { shown.value = true }
+            compose.onNodeWithText("Approve selected excerpts").performClick()
+            store.send("When?")
+            assertEquals("Thursday", store.page().entries.last().recalled)
+            compose.onNodeWithText("Withdraw imported source").assertDoesNotExist()
+            compose.onNodeWithText("Pasted transcript").performClick()
+            compose.onNodeWithText("When?\nThursday").assertExists()
+            compose.onNodeWithText("Withdraw imported source").performClick()
+            assertTrue(store.importedSources().isEmpty())
+            assertEquals(null, store.page().entries.last().recalled)
         }
     }
 

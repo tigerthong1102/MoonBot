@@ -549,6 +549,13 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         return pending.length;
       }, count => count > 0);
     },
+    cleanupStatus(workspace: string) {
+      return readSnapshot(workspace, () => {
+        const row = db.prepare("SELECT count(*) AS n FROM twin_memory_pending_deletions").get();
+        if (typeof row?.n !== "number" || !Number.isSafeInteger(row.n) || row.n < 0 || row.n > SQLITE_TWIN_LESSON_CAPACITY) throw new Error("Invalid Twin cleanup state");
+        return { remaining: row.n };
+      });
+    },
     exact(workspace: string, twinId: string, question: string, verifySource?: TwinSourceVerifier) {
       return readSnapshot(workspace, () => {
       assertOwner(workspace, twinId);

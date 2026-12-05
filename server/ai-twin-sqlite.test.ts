@@ -365,12 +365,15 @@ it("resumes bounded physical cleanup after Twin deletion", () => {
   const epoch = memory.deleteTwin("workspace", id, 1);
   const replacementId = randomUUID(), replacement = { ...profile("workspace", replacementId, 1), creationEpoch: epoch };
   expect(() => memory.createTwin("workspace", epoch, replacement)).toThrow("Twin deletion cleanup pending");
+  expect(memory.cleanupStatus("workspace")).toEqual({ remaining: 120 });
   expect(memory.purgeWithdrawn("workspace")).toBe(50);
+  expect(memory.cleanupStatus("workspace")).toEqual({ remaining: 70 });
   db.close();
   const reopened = new DatabaseSync(path), restored = createTwinSqliteMemory(reopened, guard);
   expect(restored.purgeWithdrawn("workspace")).toBe(50);
   expect(restored.purgeWithdrawn("workspace")).toBe(20);
   expect(restored.purgeWithdrawn("workspace")).toBe(0);
+  expect(restored.cleanupStatus("workspace")).toEqual({ remaining: 0 });
   expect(reopened.prepare("SELECT count(*) AS n FROM twin_memory_lessons").get()?.n).toBe(0);
   expect(restored.createTwin("workspace", epoch, replacement).created).toBe(true);
   reopened.close();

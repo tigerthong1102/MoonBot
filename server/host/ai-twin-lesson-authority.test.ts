@@ -1140,7 +1140,8 @@ it.each([true, false])("withholds an approved answer after a direct same-source 
 });
 
 it.each([false, true])("recovers a confirmed desktop lesson through long bot-only continuations (second source=%s)", async secondSource => {
-  const f = await fixture(false, undefined, true);
+  // The synchronous history writes can outlast the local HTTP keep-alive timeout.
+  const f = await fixture(false, undefined, true, true);
   const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
   const approved = (await f.call("/lessons", confirmed)).data;
   expect(approved.lessons).toHaveLength(1);

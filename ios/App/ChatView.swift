@@ -1626,7 +1626,7 @@ struct MessageRow: View {
                 }
             }
             let visibleText = attachedContent.text
-            if !visibleText.isEmpty {
+            if message.kind != .digest, !visibleText.isEmpty {
                 Divider()
                 Button("Copy", systemImage: "doc.on.doc") {
                     PlatformBridge.copyToPasteboard(visibleText)
@@ -1678,6 +1678,23 @@ struct MessageRow: View {
                 CredentialRequestCardView(chat: chat, message: message, secret: secret)
             } else if let text = message.text, !text.isEmpty {
                 TextBubble(message: message, chat: chat, tailed: endsRun, openLink: openLink)
+            }
+        case .digest:
+            if let summary = message.digest {
+                HStack(spacing: 6) {
+                    Image(systemName: "list.clipboard").accessibilityHidden(true)
+                    if let ms = summary.durationMs {
+                        Text("Worked for \(Duration.milliseconds(ms).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated)))")
+                    }
+                    if let calls = summary.toolCalls {
+                        Text("Tool calls: \(calls)")
+                    } else if summary.hasActivity {
+                        Text("Turn activity")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityElement(children: .combine)
             }
         case .activity:
             ActivityChip(tool: message.tool, threadRef: message.threadRef, openThread: openThread)

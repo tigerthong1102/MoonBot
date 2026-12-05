@@ -96,6 +96,12 @@ struct SettingsView: View {
                     }
                 }
 
+                NavigationLink { PhoneTwinChatView() } label: {
+                    Label { Text("On-device AI Twin", tableName: "PhoneTwin") } icon: {
+                        SettingsIcon(symbol: "iphone", color: .teal)
+                    }
+                }
+
                 NavigationLink {
                     QuickRepliesEditor()
                 } label: {

@@ -141,6 +141,7 @@ struct UnpairedHomeView: View {
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
 
+                    NavigationLink { PhoneTwinChatView() } label: { Text("On-device AI Twin", tableName: "PhoneTwin") }
                     MobileChatButton()
                     Spacer(minLength: 30)
                 }

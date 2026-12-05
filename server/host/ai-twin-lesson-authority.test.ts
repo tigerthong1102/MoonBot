@@ -919,7 +919,7 @@ it("learns future desktop sends only while their local owner proof is valid", as
 
 it("requires individual confirmation for older desktop answers and withdraws them when the source becomes external", async () => {
   const f = await fixture(false, undefined, true);
-  f.store.appendMessage(f.thread, { role: "user", kind: "text", queueId: randomUUID(), text: "Queued delivery from elsewhere." });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", queueId: randomUUID(), relayed: true, text: "Queued delivery from elsewhere." });
   const review = await f.call("/learning");
   expect(review.data.examples).toHaveLength(1);
   expect(review.data.examples[0]).toMatchObject({ thread: f.thread, needsOwnerConfirmation: true });
@@ -935,10 +935,10 @@ it("requires individual confirmation for older desktop answers and withdraws the
   expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: true }, "PATCH")).status).toBe(400);
 });
 
-it("withholds a reviewed desktop answer when a queued correction arrives", async () => {
+it("withholds a reviewed desktop answer when a relayed queued correction arrives", async () => {
   const f = await fixture(false, undefined, true);
   const approval = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
-  f.store.appendMessage(f.thread, { role: "user", kind: "text", replyToId: f.a.id, queueId: randomUUID(), text: "Correction: Monday morning." });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", replyToId: f.a.id, queueId: randomUUID(), relayed: true, text: "Correction: Monday morning." });
   const review = (await f.call("/learning")).data as unknown as AiTwinLearningView;
   expect(review.incompleteSources).toContain(f.thread);
   expect(review.examples).toEqual([]);
@@ -1028,4 +1028,18 @@ it("recovers a confirmed desktop lesson through long bot-only continuations", as
   expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson?.id).toBe(approved.lessons[0]!.id);
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
   expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
+});
+
+it("allows individual review of an ordinary queued follow-up without treating the queue as owner proof", async () => {
+  const f = await fixture(false, undefined, true);
+  const row = f.store.appendMessage(f.thread, { role: "user", kind: "text", queueId: randomUUID(), sendId: randomUUID(),
+    text: "Q: When do the vans leave?\nA: Every weekday at eight." });
+  const review = (await f.call("/learning")).data;
+  const candidate = review.examples.find(example => example.message === row.id)!;
+  expect(candidate).toMatchObject({ question: "When do the vans leave?", needsOwnerConfirmation: true });
+  const save = { ...f.version(), question: candidate.question, answer: candidate.text, saveAsLesson: true,
+    example: { thread: f.thread, message: row.id, digest: candidate.digest } };
+  expect((await f.call("/lessons", save)).status).toBe(409);
+  expect((await f.call("/lessons", { ...save, example: { ...save.example, confirmMyAnswer: true } })).status).toBe(200);
+  expect(review).not.toHaveProperty("style");
 });

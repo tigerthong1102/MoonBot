@@ -183,7 +183,8 @@ export function twinEvidenceHash(text: string): string { const normalized = norm
 export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(row => !row.evidenceOnly && (row.sourceEligible ?? row.text.length >= 12));
 
 export function indirectTwinMessage(line: Message): boolean {
-  return Boolean(line.queueId || line.webhookPost || line.routineRun || line.peerPost || line.card);
+  return Boolean(line.webhookPost || line.routineRun || line.peerPost || line.card || (line.queueId &&
+    (line.automated || line.relay || line.relayed || line.via || line.fromApp || line.peerAsk || line.automation || line.dataContext)));
 }
 
 export function unresolvedIndirectTwinEvidence(line: Message, referenced: ReadonlySet<string>): boolean {

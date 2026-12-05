@@ -140,3 +140,13 @@ it("does not acknowledge withdrawal while the durable registry is unavailable", 
   expect(() => proof.retainEpoch(randomUUID())).toThrow();
   db.close();
 });
+
+it("cannot transfer a grant to a different pairing by editing the transcript identity", () => {
+  const { db, proof, scope, fleet } = fixture();
+  proof.phoneGrants.change("phone", scope, null, true);
+  fleet.set("phone", "replacement");
+  db.prepare("UPDATE desktop_twin_phone_grants SET identity=?").run("replacement");
+  expect(proof.phoneGrants.read("phone", scope)?.enabled).toBe(false);
+  expect(proof.phoneGrants.active(scope).size).toBe(0);
+  db.close();
+});

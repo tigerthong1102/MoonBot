@@ -179,13 +179,13 @@ export function createTwinSourceGenerations(folder: string, transactionToken: ()
   // A restored transcript must never re-enable a grant the owner withdrew.
   // Keep device keys outside the namespace of hashed conversation IDs.
   const phoneAuthority = {
-    current(device: string, scope: string, version: string) {
-      try { return tokenFor(registry(false), "phone:" + key(device)) === key(scope) + ":" + version; }
+    current(device: string, scope: string, identity: string, version: string) {
+      try { return tokenFor(registry(false), "phone:" + key(device)) === key(scope) + ":" + key(JSON.stringify([identity, version])); }
       catch { return false; }
     },
-    replace(device: string, scope: string, version: string) {
+    replace(device: string, scope: string, identity: string, version: string) {
       registry(true).prepare("INSERT OR REPLACE INTO generations(key,token) VALUES(?,?)")
-        .run("phone:" + key(device), key(scope) + ":" + version);
+        .run("phone:" + key(device), key(scope) + ":" + key(JSON.stringify([identity, version])));
     },
     forget(device: string) {
       registry(true).prepare("DELETE FROM generations WHERE key=?").run("phone:" + key(device));

@@ -7,24 +7,27 @@ import type { ReviewedTwinSource } from "../ai-twin-lesson-sources.ts";
 const questionHash = (key: string) => createHash("sha256").update(key).digest("hex");
 export function summarizeTwinConflicts(thread: string, rows: TwinLearningRow[]) {
   const keys = new Map(rows.map(row => [thread + ":" + row.message, new Set<string>()]));
-  const reviewed = { keys, conflicts: new Set<string>(), answers: new Map<string, string | null>(), supplementalCount: 0 };
+  const reviewed = { keys, conflicts: new Set<string>(), answers: new Map<string, string | null>(), safeQuestions: new Set<string>(), supplementalCount: 0 };
   const view = twinLearningView([], [], rows, undefined, reviewed);
   const questions = new Map<string, string[]>();
   for (const [id, values] of keys) if (values.size) questions.set(id.slice(thread.length + 1), [...values].map(questionHash));
   const answers = new Map([...reviewed.answers].map(([key, value]) => [questionHash(key), value]));
-  return { questions, answers, incomplete: Boolean(view.incompleteSources?.length), supplementalCount: reviewed.supplementalCount };
+  return { questions, answers, safeQuestions: new Set([...reviewed.safeQuestions].map(questionHash)), incomplete: Boolean(view.incompleteSources?.length), supplementalCount: reviewed.supplementalCount };
 }
 type Facts = ReturnType<typeof summarizeTwinConflicts>;
 export function savedTwinConflicts(entries: ReadonlyMap<string, Facts>, saved: readonly ReviewedTwinSource[]) {
   const answers = new Map<string, string | null>();
+  const safeQuestions = new Set<string>();
   let count = 0;
   for (const facts of entries.values()) {
     count += facts.supplementalCount;
     if (facts.incomplete || count > MAX_TWIN_EVIDENCE_ROWS) return;
+    for (const key of facts.safeQuestions) safeQuestions.add(key);
     for (const [key, answer] of facts.answers) {
       answers.set(key, answers.has(key) && answers.get(key) !== answer ? null : answer);
     }
   }
+  for (const [key, answer] of answers) if (answer === null && !safeQuestions.has(key)) return;
   return new Set(saved.filter(source => {
     const keys = [...(entries.get(source.thread)?.questions.get(source.message) ?? []), ...(source.questions ?? []).map(question => questionHash(twinLessonKey(question)))];
     return keys.some(key => answers.get(key) === null);

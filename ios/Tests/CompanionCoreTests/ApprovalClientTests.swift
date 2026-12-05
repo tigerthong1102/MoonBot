@@ -96,11 +96,20 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(object["behavior"], "deny")
     }
 
+    func testTransferSourceIsSeparateFromPreview() throws {
+        let data = Data(#"{"title":"Draft","subtitle":"","options":["Choose"],"sourceMessageId":"a","transferSource":"שלום • Việt"}"#.utf8)
+        let card = try JSONDecoder().decode(OptionCard.self, from: data)
+        XCTAssertEqual(card.transferSource, "שלום • Việt")
+        XCTAssertEqual(card.sourceMessageId, "a")
+        XCTAssertEqual(card.subtitle, "")
+    }
+
     func testMobileInterruptIncludesTheObservedTurn() async throws {
         let task = try JSONDecoder().decode(BotTask.self, from: Data(
             #"{"threadId":"task-a","title":"First","createdAt":0,"busy":true,"mobileTurnId":"turn-a"}"#.utf8
         ))
         try await client.interrupt(botId: "bot-1", threadId: task.threadId, turnId: task.mobileTurnId, language: "vi")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-Transfer-Source"), "1")
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "Accept-Language"), "vi")
         let data = try XCTUnwrap(ApprovalRequestStub.capturedBody)
         XCTAssertEqual(try JSONDecoder().decode([String:String].self, from: data), ["threadId":"task-a","turnId":"turn-a"])

@@ -32,13 +32,25 @@ class BotModelClientTest {
     }
 
     @Test
+    fun transferSourceIsSeparateFromPreview() {
+        val card = CompanionJson.decodeFromString<OptionCard>(
+            """{"title":"Draft","subtitle":"","options":["Choose"],"sourceMessageId":"a","transferSource":"שלום • Việt"}"""
+        )
+        assertEquals("שלום • Việt", card.transferSource)
+        assertEquals("a", card.sourceMessageId)
+        assertEquals("", card.subtitle)
+    }
+
+    @Test
     fun interruptSendsTheCurrentLanguage() = runBlocking {
         val previous = java.util.Locale.getDefault()
         try {
             java.util.Locale.setDefault(java.util.Locale.forLanguageTag("vi-VN"))
             server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
             client.interrupt("bot-1", "thread-1", "turn-1")
-            assertEquals("vi-VN", server.takeRequest().getHeader("Accept-Language"))
+            val request = server.takeRequest()
+            assertEquals("1", request.getHeader("X-StartupBot-Transfer-Source"))
+            assertEquals("vi-VN", request.getHeader("Accept-Language"))
         } finally {
             java.util.Locale.setDefault(previous)
         }

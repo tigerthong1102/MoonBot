@@ -862,7 +862,12 @@ class CompanionClient(
         return Request.Builder()
             .url(url)
             .method(method, requestBody)
-            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .apply {
+                token?.let {
+                    header("Authorization", "Bearer $it")
+                    if (path.startsWith("/api/")) header("X-StartupBot-Transfer-Source", "1")
+                }
+            }
             .build()
     }
 

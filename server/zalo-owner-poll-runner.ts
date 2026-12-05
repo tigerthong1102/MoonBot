@@ -30,12 +30,17 @@ async function runZaloOwnerPollInner(options: {
   const ledger = zaloSendLedger(options.db, options.accountId);
   options.db.exec(`CREATE TABLE IF NOT EXISTS zalo_owner_auto_queue (
     grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE, sourceId TEXT NOT NULL,
-    PRIMARY KEY(grantId,sourceId));
+    state TEXT NOT NULL DEFAULT 'pending', PRIMARY KEY(grantId,sourceId));
     CREATE TABLE IF NOT EXISTS zalo_owner_auto_lease (
       accountId TEXT PRIMARY KEY, grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE, nonce TEXT NOT NULL, until INTEGER NOT NULL);
     CREATE TRIGGER IF NOT EXISTS zalo_forget_auto_queue AFTER DELETE ON zalo_events BEGIN
       DELETE FROM zalo_owner_auto_queue WHERE grantId=OLD.grantId AND sourceId=OLD.messageId;
     END`);
+  const queueColumns = options.db.prepare("PRAGMA table_info(zalo_owner_auto_queue)").all();
+  if (!queueColumns.some(column => column.name === "state")) {
+    options.db.exec("ALTER TABLE zalo_owner_auto_queue ADD COLUMN state TEXT NOT NULL DEFAULT 'pending'");
+  }
+  options.db.exec("CREATE INDEX IF NOT EXISTS zalo_owner_auto_pending ON zalo_owner_auto_queue(grantId,state)");
   const now = options.now ?? Date.now;
   const scopeAllowed = () => {
     const grant = inbox.grant(options.grantId);
@@ -70,9 +75,8 @@ async function runZaloOwnerPollInner(options: {
         .run(time + 180_000, options.accountId, nonce, time).changes !== 1) return "disabled" as const;
       inbox.read(options.grantId, 1);
       if (ledger.held()) return "unknown" as const;
-      const pending = options.db.prepare(`SELECT q.sourceId FROM zalo_owner_auto_queue q
-        JOIN zalo_events e ON e.grantId=q.grantId AND e.messageId=q.sourceId
-        WHERE q.grantId=? ORDER BY e.timestamp,e.messageId LIMIT 1`).get(options.grantId);
+      const pending = options.db.prepare(`SELECT sourceId FROM zalo_owner_auto_queue
+        WHERE grantId=? AND state='pending' ORDER BY rowid LIMIT 1`).get(options.grantId);
       if (typeof pending?.sourceId === "string") {
         const status = await reader.probe(options.signal);
         if (!matches()) return "disabled" as const;
@@ -81,6 +85,12 @@ async function runZaloOwnerPollInner(options: {
           pollingGrantId: options.grantId, allowed: matches, model: options.model, now: options.now,
           localRequest: options.localRequest, zaloRequest: options.zaloRequest, startLocalServer: options.startLocalServer });
         const result = await reply.replyOnce({ grantId: options.grantId, sourceId: pending.sourceId }, options.token, options.signal);
+        if (options.db.isTransaction) return result.status;
+        if (result.status === "source-too-large") {
+          options.db.prepare("UPDATE zalo_owner_auto_queue SET state='oversized' WHERE grantId=? AND sourceId=? AND state='pending'")
+            .run(options.grantId, pending.sourceId);
+          continue;
+        }
         if (result.status !== "acknowledged" && result.status !== "already-replied") return result.status;
         options.db.prepare("DELETE FROM zalo_owner_auto_queue WHERE grantId=? AND sourceId=?").run(options.grantId, pending.sourceId);
         await delay(1000, undefined, { signal: options.signal });

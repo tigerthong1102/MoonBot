@@ -239,7 +239,8 @@ export function createZaloOfficialReader(accountId: string, token: string, reque
         const payload = await client.call("getUpdates", options.signal);
         if (options.canPoll && !options.canPoll()) throw new ZaloOfficialError("receipt-unknown");
         requireEnabled();
-        if (!isCurrent() || options.signal?.aborted) return "revoked";
+        try { if (!isCurrent() || options.signal?.aborted) return "revoked"; }
+        catch (error) { if (payload !== null) throw new ZaloOfficialError("receipt-unknown"); throw error; }
         if (payload === null) return "idle";
         const event = normalizedOfficialText(accountId, payload);
         if (!event || event.conversationId !== initial.conversationId || event.senderId !== initial.senderId) return "ignored";

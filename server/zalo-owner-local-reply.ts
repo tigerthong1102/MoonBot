@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { createZaloOwnerDraft } from "./zalo-owner-local-text.ts";
+import { createZaloOwnerDraft, ZALO_CONTEXT_EXCEEDED } from "./zalo-owner-local-text.ts";
 import { startZaloLocalServer } from "./zalo-owner-local-server.ts";
 import { createZaloReplyStore } from "./zalo-approved-send.ts";
 import { verifyZaloWebhookAbsent } from "./zalo-official.ts";
@@ -41,6 +41,7 @@ export function createZaloOwnerLocalReply(options: {
             current.sourceText === source.sourceText && current.sourceTime === source.sourceTime;
         };
         const text = await draft(source.sourceText, signal, sourceCurrent);
+        if (text === ZALO_CONTEXT_EXCEEDED) return { status: "source-too-large" } as const;
         if (!text || signal.aborted || !options.allowed()) return { status: "draft-unavailable" } as const;
         const preview = store.preview({ grantId: source.grantId, sourceId: source.sourceId }, text);
         if (!preview || preview.source.accountId !== source.accountId || preview.source.senderId !== source.senderId ||

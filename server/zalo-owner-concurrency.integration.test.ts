@@ -91,3 +91,56 @@ it("returns unavailable when the authorization callback fails", async () => {
     expect(f.sends).toBe(0);
   } finally { f.db.close(); }
 });
+
+it("reports an uncertain receipt if authorization fails after the provider returned an update", async () => {
+  const f = fixture();
+  let fail = false;
+  try {
+    const request = f.options.zaloRequest;
+    f.options.zaloRequest = async (input, init) => {
+      const response = await request(input, init);
+      if (new URL(String(input)).pathname.endsWith("/getUpdates")) fail = true;
+      return response;
+    };
+    f.options.allowed = () => { if (fail) throw new Error("authorization unavailable"); return true; };
+    expect(await runZaloOwnerPoll(f.options)).toBe("receipt-unknown");
+    expect(f.db.prepare("SELECT COUNT(*) AS n FROM zalo_events").get()?.n).toBe(0);
+    expect(f.sends).toBe(0);
+  } finally { f.db.close(); }
+});
+
+it("sets aside an oversized prompt and continues to a later message", async () => {
+  const f = fixture();
+  const controller = new AbortController();
+  let polls = 0, sends = 0, now = Date.now();
+  try {
+    f.options.signal = controller.signal;
+    f.options.zaloRequest = async input => {
+      const method = new URL(String(input)).pathname.split("/").pop();
+      if (method === "getMe") return Response.json({ ok: true, result: { id: "bot" } });
+      if (method === "getWebhookInfo") return Response.json({ ok: true, result: { url: "" } });
+      if (method === "getUpdates") {
+        polls++; now++;
+        return Response.json({ ok: true, result: { event_name: "message.text.received", message: {
+          message_id: `message-${polls}`, date: now, from: { id: "owner", is_bot: false },
+          chat: { id: "chat", chat_type: "PRIVATE" }, text: polls === 1 ? "a".repeat(7000) : "Xin chào",
+        } } });
+      }
+      if (method === "sendMessage") {
+        sends++; setTimeout(() => controller.abort(), 10);
+        return Response.json({ ok: true, result: { message_id: "receipt" } });
+      }
+      throw new Error("unexpected request");
+    };
+    f.options.now = () => now;
+    f.options.localRequest = async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as { prompt: string };
+      if (body.prompt.startsWith("synthetic ") || body.prompt.length > 6000) return Response.json({ error: "request exceeds context" }, { status: 400 });
+      return Response.json({ response: "Chào bạn", done: true, done_reason: "stop" });
+    };
+    expect(await runZaloOwnerPoll(f.options)).toBe("disabled");
+    expect(polls).toBe(2);
+    expect(sends).toBe(1);
+    expect(f.db.prepare("SELECT sourceId,state FROM zalo_owner_auto_queue").all()).toEqual([{ sourceId: "message-1", state: "oversized" }]);
+  } finally { controller.abort(); f.db.close(); }
+}, 10_000);

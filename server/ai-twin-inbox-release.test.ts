@@ -29,7 +29,7 @@ it("binds a released conversation answer to fresh private evidence and explicit 
   expect(inboxLessonChoices({ ...view, lessons: [{ ...lesson, allowProvider: undefined }] }, undefined, () => { throw new Error("must not read evidence"); })).toEqual([]);
 });
 
-it.each(["Basic dXNlcjpwYXNz", '{"password":"fixture123"}', "Card 4111 1111 1111 1111"])("withholds a previously saved sensitive query, answer or alias", secret => {
+it.each(["My PIN is 1234", '{"pin":"1234"}', "Basic dXNlcjpwYXNz", '{"password":"fixture123"}', "Card 4111 1111 1111 1111"])("withholds a previously saved sensitive query, answer or alias", secret => {
   const twin = { id: "twin", name: "Twin", revision: 1, style: "", paused: false, createdAt: 1, updatedAt: 1 };
   const base: AiTwinLesson = { id: "lesson", origin: "manual", question: "When do doors open?", answer: "At noon.", source: "owner", allowProvider: true, updatedAt: 1 };
   for (const lesson of [{ ...base, answer: secret }, { ...base, question: secret }, { ...base, aliases: [secret] }]) {

@@ -116,3 +116,27 @@ it("fails closed if the transcript write aborts after durable withdrawal", async
   expect(proof.proves(scope, thread, [message])).toBe(false);
   db.close();
 });
+
+it.each(["disable", "retain", "forget"])("withdraws missing transcript rows through %s", action => {
+  const { db, proof, scope } = fixture();
+  proof.phoneGrants.change("phone", scope, null, true);
+  db.exec("CREATE TEMP TABLE old AS SELECT * FROM desktop_twin_phone_grants; DELETE FROM desktop_twin_phone_grants");
+  if (action === "disable") expect(proof.phoneGrants.change("phone", scope, null, false)?.enabled).toBe(false);
+  if (action === "retain") proof.retainEpoch(randomUUID());
+  if (action === "forget") proof.phoneGrants.forget("phone");
+  db.exec("DELETE FROM desktop_twin_phone_grants; INSERT INTO desktop_twin_phone_grants SELECT * FROM old");
+  expect(proof.phoneGrants.read("phone", scope)?.enabled).toBe(false);
+  expect(proof.phoneGrants.active(scope).size).toBe(0);
+  db.close();
+});
+
+it("does not acknowledge withdrawal while the durable registry is unavailable", () => {
+  const { db, folder, registry, proof, scope } = fixture();
+  const grant = proof.phoneGrants.change("phone", scope, null, true)!;
+  registry.close();
+  rmSync(join(folder, "revocations.sqlite"));
+  expect(proof.phoneGrants.read("phone", scope)?.enabled).toBe(false);
+  expect(() => proof.phoneGrants.change("phone", scope, grant.version, false)).toThrow();
+  expect(() => proof.retainEpoch(randomUUID())).toThrow();
+  db.close();
+});

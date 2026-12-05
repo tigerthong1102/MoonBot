@@ -75,6 +75,8 @@ const isDesktopOwner = (auth: RequestAuth) => auth.kind === "loopback" && auth.d
 export function createDesktopTwinProvenance(database: () => DatabaseSync, register?: (thread: string) => boolean, fleet = pairedTwinIdentities, authority?: PhoneGrantAuthority) {
   const phoneGrants = createPhoneTwinGrants(database, fleet, authority ?? {
     current: () => false,
+    forget() { throw new Error("Phone grant registry unavailable"); },
+    retain() {},
     replace() { throw new Error("Phone grant registry unavailable"); },
   });
   function actorEpoch(auth: RequestAuth, scope: string, active: Map<string, string>) {

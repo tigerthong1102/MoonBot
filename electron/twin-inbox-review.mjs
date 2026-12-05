@@ -1,13 +1,13 @@
 // JSON quoting distinguishes literal escape sequences from controls. Display format
 // characters explicitly, including bidi overrides and zero-width joiners.
-export function reviewPages(fields) {
+export function reviewPages(fields, labels = []) {
   const lines = [];
-  for (const field of fields) {
+  for (const [index, field] of fields.entries()) {
     if (field === undefined) continue;
     if (typeof field !== "string") throw Error("generated_reply_unavailable");
     const text = JSON.stringify(field).replace(/[\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu,
       char => char.split("").map(unit => "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0")).join(""));
-    const points = Array.from(text);
+    const points = Array.from(labels[index] ? labels[index] + " · " + text : text);
     for (let i = 0; i < points.length; i += 36) lines.push(points.slice(i, i + 36).join(""));
   }
   const pages = [];
@@ -16,7 +16,11 @@ export function reviewPages(fields) {
 }
 
 export async function confirmInboxPages({ fields, current, signal, show, translate, publishing = false }) {
-  const pages = reviewPages(fields);
+  const room = translate("server.teammates.room");
+  const question = translate("studio.question");
+  const labels = publishing ? [room, room + " ID", question, translate("automations.fix.answer")] :
+    [translate("commandAllowlist.provider"), translate("model.simple.model"), "URL", room, room + " ID", translate("activity.to") + " ID", question];
+  const pages = reviewPages(fields, labels);
   if (!pages.length) return false;
   for (const [index, detail] of pages.entries()) {
     if (!current() || signal.aborted) return false;

@@ -1,4 +1,4 @@
-// Interactive desktop fixture: pnpm exec electron electron/fixtures/twin-review-window.cjs
+// Interactive desktop fixture: pnpm exec electron scripts/testing/twin-review-window.cjs
 // Opens synthetic windows only. No Inbox account or provider is involved.
 const { app, BrowserWindow } = require("electron");
 const assert = require("node:assert/strict");
@@ -8,7 +8,7 @@ const { join } = require("node:path");
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 app.setPath("userData", mkdtempSync(join(tmpdir(), "twin-review-")));
 app.whenReady().then(async () => {
-  const { showInboxReview } = await import("../twin-inbox-review-window.mjs");
+  const { showInboxReview } = await import("../../electron/twin-inbox-review-window.mjs");
   const parent = new BrowserWindow({ title: "Synthetic Twin test" });
   for (const mode of ["clip", "approve", "abort"]) {
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);

@@ -19,9 +19,9 @@ test("native approval requires every page including the end of a long unbroken q
   const options = { fields, current: () => true, signal: new AbortController().signal, translate: key => key,
     show: async page => { seen.push(page); return { response: 1 }; } };
   assert.equal(await confirmInboxPages(options), true);
-  assert.deepEqual(seen.map(page => page.detail), pages);
+  assert.deepEqual(seen.map(page => page.detail), reviewPages(fields, ["commandAllowlist.provider", "model.simple.model"]));
   assert.ok(seen.every(page => page.cancelId === 0 && page.defaultId === 0));
   assert.ok(seen.slice(0, -1).every(page => page.buttons[1] === "inbox.action.next"));
   assert.equal(seen.at(-1).buttons[1], "personalInbox.allowGeneration");
-  assert.equal(await confirmInboxPages({ ...options, show: async page => ({ response: page.detail.includes("FINAL") ? 0 : 1 }) }), false);
+  assert.equal(await confirmInboxPages({ ...options, show: async page => ({ response: page.buttons[1] === "personalInbox.allowGeneration" ? 0 : 1 }) }), false);
 });

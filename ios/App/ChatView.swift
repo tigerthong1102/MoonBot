@@ -1559,6 +1559,7 @@ struct MessageRow: View {
     var endsRun = true
     let openLink: (URL, Message) -> OpenURLAction.Result
     var openThread: ((ThreadRef) -> Void)? = nil
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
     @State private var editingText = ""
     @State private var showingEdit = false
@@ -1682,7 +1683,7 @@ struct MessageRow: View {
                 HStack(spacing: 6) {
                     Image(systemName: "list.clipboard").accessibilityHidden(true)
                     if let ms = summary.durationMs {
-                        Text("Worked for \(Duration.milliseconds(ms).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated)))")
+                        Text("Worked for \(Duration.milliseconds(ms).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated).locale(locale)))")
                     }
                     if let calls = summary.toolCalls {
                         Text("Tool calls: \(calls)")

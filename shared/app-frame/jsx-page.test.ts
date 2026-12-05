@@ -125,6 +125,7 @@ describe("a jsx page in the shell", () => {
     const source = `import { Chart, useTheme } from "mausbot";
 export default function Page() { const theme = useTheme(); return <div><p id="theme">{theme}</p><Chart label="Sales" option={{ series: [{ type: "bar", data: [1, 2] }] }} /></div>; }`;
     const { problems, loads, rendered } = await start(source);
+    await expect.poll(() => fakeEcharts.made[0]?.options.length, { timeout: 2_000 }).toBeGreaterThan(0);
     expect(problems).toEqual([]);
     expect(loads).toContain("echarts");
     expect(rendered.querySelector("#theme")?.textContent).toBe("dark");

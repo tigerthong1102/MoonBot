@@ -22,7 +22,7 @@ export function containsTwinCredential(text: string): boolean {
     const value = match[3]!.replace(/[.!?]+$/u, "");
     if (/[\d_@#$%+/*]/u.test(value) || ((match[1] === ":" || match[1] === "=") && (match[2] || match.index! + match[0].length === normalized.trimEnd().length))) return true;
   }
-  for (const match of normalized.matchAll(/(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/gu)) {
+  for (const match of normalized.matchAll(/(?<![\p{L}\p{N}_-])\d(?:[ -]?\d){12,18}(?![\p{L}\p{N}_-])/gu)) {
     if (luhn(match[0].replace(/\D/gu, ""))) return true;
   }
   return false;

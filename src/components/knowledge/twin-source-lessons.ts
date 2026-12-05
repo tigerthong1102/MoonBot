@@ -15,8 +15,10 @@ export async function referenceTwin(signal: AbortSignal, expected?: AiTwinProfil
   return view.twin;
 }
 
-export type ReferenceGrant = Pick<BrainPage, "id" | "version"> & { lesson?: { question: string; start: number; end: number } };
+type Selection = { question: string; start: number; end: number };
+export type ReferenceGrant = Pick<BrainPage, "id" | "version"> & { lesson?: Selection };
 const refKey = (twin: string, page: string) => ["twin-reference", twin, page];
+const excerptKey = (twin: string, page: string, question: string) => ["twin-source-excerpt", twin, page, question];
 const answerKey = (twin: string, question: string) => ["twin-source-answer", twin, question];
 
 function privateText(text: string) {
@@ -29,11 +31,26 @@ async function questionDigest(question: string) {
   return sha256Hex(new TextEncoder().encode(normalized));
 }
 
-export function unlinkAnswer(store: IDBObjectStore, twin: string, grant?: ReferenceGrant) {
-  if (!grant?.lesson) return;
-  const key = answerKey(twin, grant.lesson.question);
+function unlinkAnswer(store: IDBObjectStore, twin: string, page: string, question: string) {
+  const key = answerKey(twin, question);
   const pointer = store.get(key);
-  pointer.onsuccess = () => { if (pointer.result === grant.id) store.delete(key); };
+  pointer.onsuccess = () => { if (pointer.result === page) store.delete(key); };
+}
+
+export function unlinkPageLessons(store: IDBObjectStore, twin: string, grant?: ReferenceGrant) {
+  if (!grant) return;
+  if (grant.lesson) unlinkAnswer(store, twin, grant.id, grant.lesson.question);
+  const prefix = ["twin-source-excerpt", twin, grant.id];
+  const range = IDBKeyRange.bound(prefix, [...prefix, []]);
+  const request = store.openKeyCursor(range);
+  request.onsuccess = () => {
+    const cursor = request.result;
+    if (!cursor) return;
+    const key = cursor.primaryKey;
+    if (Array.isArray(key) && typeof key[3] === "string") unlinkAnswer(store, twin, grant.id, key[3]);
+    store.delete(key);
+    cursor.continue();
+  };
 }
 
 export async function teachSourceLesson(twin: AiTwinProfile, page: BrainPage, question: string, selection: string, ownerConfirmed: boolean, signal: AbortSignal) {
@@ -54,9 +71,13 @@ export async function teachSourceLesson(twin: AiTwinProfile, page: BrainPage, qu
     request.onsuccess = () => {
       const grant = request.result as ReferenceGrant | undefined;
       if (signal.aborted || grant?.id !== page.id || grant.version !== page.version) return;
-      if (grant.lesson?.question !== digest) unlinkAnswer(store, twin.id, grant);
-      store.put({ ...grant, lesson: { question: digest, start, end: start + selection.length } } satisfies ReferenceGrant, key);
-      store.put(page.id, answerKey(twin.id, digest));
+      const pointer = answerKey(twin.id, digest);
+      const old = store.get(pointer);
+      old.onsuccess = () => {
+        if (typeof old.result === "string" && old.result !== page.id) store.delete(excerptKey(twin.id, old.result, digest));
+      };
+      store.put({ question: digest, start, end: start + selection.length } satisfies Selection, excerptKey(twin.id, page.id, digest));
+      store.put(page.id, pointer);
       saved = true;
     };
     return request;
@@ -74,12 +95,15 @@ export async function lookupSourceLesson(twin: AiTwinProfile, question: string, 
   if (typeof pageId !== "string") return null;
   const key = refKey(twin.id, pageId);
   const grant: ReferenceGrant | undefined = await browserRecord("readonly", store => store.get(key));
-  if (grant?.id !== pageId || grant.lesson?.question !== digest) return null;
+  if (grant?.id !== pageId) return null;
+  const excerpt = excerptKey(twin.id, pageId, digest);
+  const selection: Selection | undefined = await browserRecord("readonly", store => store.get(excerpt)) ?? grant.lesson;
+  if (selection?.question !== digest) return null;
   const page: BrainPage | undefined = await browserRecord("readonly", store => store.get(["brain", "local", pageId, grant.version]));
   if (page?.source?.kind !== "document" || page.owner !== "local" || page.id !== pageId || page.version !== grant.version) return null;
   const evidence = await evidenceReader("local", signal, true)(page.source);
   if (!evidence) return null;
-  const { start, end } = grant.lesson;
+  const { start, end } = selection;
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > evidence.quote.length || end - start > AI_TWIN_LESSON_ANSWER_MAX) return null;
   const text = evidence.quote.slice(start, end);
   if (!privateText(text)) return null;
@@ -88,11 +112,13 @@ export async function lookupSourceLesson(twin: AiTwinProfile, question: string, 
   let unchanged = false;
   await browserRecord("readonly", store => {
     const latest = store.get(key);
+    const latestExcerpt = store.get(excerpt);
     const current = store.get(pointer);
     current.onsuccess = () => {
       const ref = latest.result as ReferenceGrant | undefined;
+      const approved = (latestExcerpt.result as Selection | undefined) ?? ref?.lesson;
       unchanged = current.result === page.id && ref?.id === page.id && ref.version === page.version &&
-        ref.lesson?.question === digest && ref.lesson.start === start && ref.lesson.end === end;
+        approved?.question === digest && approved.start === start && approved.end === end;
     };
     return current;
   });

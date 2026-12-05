@@ -81,7 +81,7 @@ where they belong instead of adding new places.
   one page revision to one Twin. A unique keyword match in that group shows the approved
   page and its source excerpt for the owner to check. The owner can disconnect one page or all references.
   For an imported document or transcript, the desktop owner can highlight their own words and approve
-  one exact question for that page. The private lesson lookup checks the cited source and its current
+  multiple exact questions for that page. The private lesson lookup checks the cited source and its current
   grant before showing the excerpt. Source-backed lessons stay on this device.
   Owners can forget older lessons whose source cannot be verified.
   Group participants and bots can read answers the Twin posts in their group. The internal

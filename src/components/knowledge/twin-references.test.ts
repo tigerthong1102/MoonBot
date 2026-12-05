@@ -28,12 +28,23 @@ beforeEach(() => {
   vi.mocked(evidenceReader).mockReturnValue(read);
   read.mockResolvedValue(evidence);
   vi.mocked(withCurrentBrainPage).mockResolvedValue(undefined);
-  vi.stubGlobal("IDBKeyRange", { bound: (lo: string[]) => ({ prefix: lo.slice(0,2), after: lo[2] }) });
+  vi.stubGlobal("IDBKeyRange", { bound: (lo: string[], hi: unknown[]) => ({ prefix: hi.slice(0,-1), after: lo[hi.length-1] }) });
   vi.mocked(browserRecord).mockImplementation(async (_mode, work) => {
     const matching = ({ prefix, after }: { prefix: string[]; after?: string }) =>
       [...records.keys()].filter(k => k.startsWith(JSON.stringify(prefix).slice(0,-1) + ",") && (!after || JSON.parse(k)[2] > after)).sort();
     const store = {
       get: (key: string[]) => ({ result: records.get(JSON.stringify(key)), set onsuccess(fn: () => void) { fn(); } }),
+      openKeyCursor: (range: { prefix: string[] }) => {
+        const keys = matching(range);
+        let index = 0;
+        let advance: () => void;
+        return {
+          get result() {
+            return index < keys.length ? { primaryKey: JSON.parse(keys[index]!), continue() { index++; advance(); } } : null;
+          },
+          set onsuccess(callback: () => void) { advance = callback; advance(); },
+        };
+      },
       getAllKeys: (range: { prefix: string[] }, count: number) => ({ result: matching(range).slice(0,count).map(k => JSON.parse(k)) }),
       getAll: (range: { prefix: string[] }, count: number) => ({ result: matching(range).slice(0,count).map(k => records.get(k)) }),
       put: (value: unknown, key: string[]) => records.set(JSON.stringify(key), value),
@@ -150,8 +161,9 @@ it("replaces an exact question and keeps the newer page's answer when the older 
   await forgetReferences(twin,signal,page.id);
   expect((await lookupSourceLesson(twin,"When?",signal))?.text).toBe("15 giờ");
   await teachSourceLesson(twin,second,"Lúc nào?","15 giờ",true,signal);
-  expect(await lookupSourceLesson(twin,"When?",signal)).toBeNull();
+  expect((await lookupSourceLesson(twin,"When?",signal))?.text).toBe("15 giờ");
   await forgetReferences(twin,signal);
+  expect(await lookupSourceLesson(twin,"When?",signal)).toBeNull();
   expect(await lookupSourceLesson(twin,"Lúc nào?",signal)).toBeNull();
 });
 
@@ -176,4 +188,19 @@ it("keeps a deleted, revised or ungranted page from being substituted by identic
   await expect(lookupSourceLesson(twin,"Giờ họp?",signal)).rejects.toThrow();
   vi.mocked(api).mockResolvedValueOnce({...view,twin:{...twin,id:"another-twin"}});
   await expect(lookupSourceLesson(twin,"Giờ họp?",signal)).rejects.toThrow();
+});
+
+
+it("keeps multiple Q&A per page, replaces only an exact duplicate and withdraws every answer of the removed page", async () => {
+  await grantReference(page,signal,twin);
+  await teachSourceLesson(twin,page,"Ai?","Mai",true,signal);
+  await teachSourceLesson(twin,page,"Khi nào?","15",true,signal);
+  await teachSourceLesson(twin,page,"Khi nào?","15 giờ",true,signal);
+  expect((await lookupSourceLesson(twin,"Ai?",signal))?.text).toBe("Mai");
+  expect((await lookupSourceLesson(twin,"Khi nào?",signal))?.text).toBe("15 giờ");
+  await forgetReferences(twin,signal,page.id);
+  expect([...records.keys()]).toEqual([JSON.stringify(["brain","local","page",1])]);
+  await grantReference(page,signal,twin);
+  expect(await lookupSourceLesson(twin,"Ai?",signal)).toBeNull();
+  expect(await lookupSourceLesson(twin,"Khi nào?",signal)).toBeNull();
 });

@@ -1,4 +1,4 @@
-import { referenceTwin, unlinkAnswer, type ReferenceGrant } from "./twin-source-lessons";
+import { referenceTwin, unlinkPageLessons, type ReferenceGrant } from "./twin-source-lessons";
 import { browserRecord } from "@/lib/browser-records";
 import type { AiTwinProfile } from "../../../shared/ai-twin";
 import { evidenceReader, matchingReference, type BrainPage, type VerifiedPage } from "./brain";
@@ -23,7 +23,7 @@ export async function grantReference(page: BrainPage, signal: AbortSignal, expec
     request.onsuccess = () => {
       const previous = request.result as ReferenceGrant | undefined;
       if (signal.aborted || previous?.version === page.version) return;
-      unlinkAnswer(store, expected.id, previous);
+      unlinkPageLessons(store, expected.id, previous);
       store.put({ id: page.id, version: page.version } satisfies Ref, key);
     };
     return request;
@@ -36,14 +36,16 @@ export async function forgetReferences(twin: AiTwinProfile, signal: AbortSignal,
   await browserRecord("readwrite", store => {
     signal.throwIfAborted();
     if (!pageId) {
-      const prefix = ["twin-source-answer", twin.id];
-      store.delete(IDBKeyRange.bound(prefix, [...prefix, []]));
+      for (const namespace of ["twin-source-answer", "twin-source-excerpt"]) {
+        const prefix = [namespace, twin.id];
+        store.delete(IDBKeyRange.bound(prefix, [...prefix, []]));
+      }
       return store.delete(scope(twin.id));
     }
     const key = ["twin-reference", twin.id, pageId];
     const request = store.get(key);
     request.onsuccess = () => {
-      unlinkAnswer(store, twin.id, request.result);
+      unlinkPageLessons(store, twin.id, request.result);
       store.delete(key);
     };
     return request;

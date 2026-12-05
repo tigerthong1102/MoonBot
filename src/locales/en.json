@@ -1,7 +1,7 @@
 {
   "twinRef.teach": "Teach a question from this page",
   "twinRef.highlight": "Highlight your exact answer in the source (up to 750 characters)",
-  "twinRef.author": "I confirm that I wrote the selected words and allow this Twin to answer private questions on this device with them. The latest source lesson replaces one with the same question. Each page holds one question.",
+  "twinRef.author": "I confirm that I wrote the selected words and allow this Twin to answer private questions on this device with them. The latest source lesson replaces one with the same question.",
   "twinRef.saveLesson": "Approve question and answer",
   "twinRef.lessonSaved": "Lesson saved. Ask the same question in Twin preview.",
   "twinRef.lessonFailed": "Could not save. Select a unique passage in the source and check the question and source access.",

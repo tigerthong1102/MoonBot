@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { createDesktopTwinProvenance, DESKTOP_TWIN_PROOF_SCHEMA, stageDesktopTwinRow, stripDesktopTwinProvenance } from "./desktop-twin-provenance.ts";
+import { createDesktopTwinProvenance, fingerprintDesktopTwinRows, DESKTOP_TWIN_PROOF_SCHEMA, stageDesktopTwinRow, stripDesktopTwinProvenance } from "./desktop-twin-provenance.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { Message } from "./store.ts";
 
@@ -41,7 +41,13 @@ it("binds the desktop grant to a live device and epoch, including across server 
     { kind: "session", scopes: ["admin"], via: "bearer", session: { id: "phone" } }] as RequestAuth[]) {
     expect(proof.proves(scope, thread, [await send(other)])).toBe(false);
   }
+  const fingerprints = fingerprintDesktopTwinRows([localLine, mobileLine])!;
+  expect(reopened.provesFingerprints(scope, thread, fingerprints)).toBe(true);
+  const witness = reopened.witness();
+  expect(witness).toBeDefined();
   fleet.delete("phone");
+  expect(reopened.witness()).toBe(witness);
+  expect(reopened.provesFingerprints(scope, thread, fingerprints)).toBe(false);
   expect(reopened.ownsThread(scope, bot, thread)).toBe(false);
   expect(reopened.proves(scope, thread, [mobileLine])).toBe(false);
   fleet.set("phone", "new pairing credential");

@@ -33,10 +33,23 @@ export function stripDesktopTwinProvenance(db: DatabaseSync) {
 
 type Capture = { thread: string; sendId: string; text: string; epoch: string; nonce: string; closed?: boolean; row?: Message };
 const activeSend = new AsyncLocalStorage<Capture>();
+const databaseIdentities = new WeakMap<DatabaseSync, number>();
+let nextDatabaseIdentity = 0;
 function rowDigest(row: Message): string | undefined {
   const { requestPending: _pending, turnId: _turnId, ...evidence } = row;
   const json = JSON.stringify(evidence);
   return Buffer.byteLength(json) <= 16_384 ? createHash("sha256").update(json).digest("hex") : undefined;
+}
+export type TwinReceiptFingerprint = { id: string; digest: string };
+export function fingerprintDesktopTwinRows(rows: readonly Message[]): TwinReceiptFingerprint[] | undefined {
+  if (!rows.length || rows.length > MAX_TWIN_HISTORY_MESSAGES) return;
+  const result: TwinReceiptFingerprint[] = [];
+  for (const row of rows) {
+    const digest = rowDigest(row);
+    if (!digest) return;
+    result.push({ id: row.id, digest });
+  }
+  return result;
 }
 
 export function stageDesktopTwinRow(db: DatabaseSync, thread: string, row: Message) {
@@ -63,9 +76,33 @@ export function createDesktopTwinProvenance(database: () => DatabaseSync, fleet 
     if (isDesktopOwner(auth)) return scope;
     if (auth.kind === "loopback" && auth.trust !== "service" && !auth.desktopOwner && auth.companionDevice) return active.get(auth.companionDevice);
   }
+  function provesFingerprints(epoch: string, thread: string, rows: readonly TwinReceiptFingerprint[]): boolean {
+    if (!rows.length || rows.length > MAX_TWIN_HISTORY_MESSAGES) return false;
+    const epochs = JSON.stringify([epoch, ...phoneGrants.active(epoch).values()]);
+    const query = database().prepare("SELECT message,digest FROM desktop_twin_sends WHERE thread=? AND epoch IN (SELECT value FROM json_each(?)) AND pending IS NULL AND message IN (SELECT value FROM json_each(?))");
+    for (let start = 0; start < rows.length; start += 128) {
+      const batch = rows.slice(start, start + 128);
+      const found = query.all(thread, epochs, JSON.stringify(batch.map(row => row.id)));
+      const receipts = new Map(found.map(row => [row.message, row.digest]));
+      if (!batch.every(row => receipts.has(row.id) && receipts.get(row.id) === row.digest)) return false;
+    }
+    return true;
+  }
   return {
     phoneGrants,
     grantFingerprint(scope: string) { return JSON.stringify([...phoneGrants.active(scope).values()].sort()); },
+    provesFingerprints,
+    witness(): string | undefined {
+      try {
+        const db = database();
+        let identity = databaseIdentities.get(db);
+        if (!identity) { identity = ++nextDatabaseIdentity; databaseIdentities.set(db, identity); }
+        const version = db.prepare("PRAGMA data_version").get()?.data_version;
+        const changes = db.prepare("SELECT total_changes() AS count").get()?.count;
+        if (typeof version !== "number" || typeof changes !== "number" || !Number.isSafeInteger(version) || !Number.isSafeInteger(changes)) return;
+        return `${identity}:${version}:${changes}`;
+      } catch { return; }
+    },
     opened(auth: RequestAuth, bot: string, thread: string, currentEpoch: () => string | undefined) {
       try {
         const scope = currentEpoch();
@@ -120,16 +157,8 @@ export function createDesktopTwinProvenance(database: () => DatabaseSync, fleet 
       }
     },
     proves(epoch: string, thread: string, rows: readonly Message[]): boolean {
-      if (!rows.length || rows.length > MAX_TWIN_HISTORY_MESSAGES) return false;
-      const epochs = JSON.stringify([epoch, ...phoneGrants.active(epoch).values()]);
-      const query = database().prepare("SELECT message,digest FROM desktop_twin_sends WHERE thread=? AND epoch IN (SELECT value FROM json_each(?)) AND pending IS NULL AND message IN (SELECT value FROM json_each(?))");
-      for (let start = 0; start < rows.length; start += 128) {
-        const batch = rows.slice(start, start + 128);
-        const found = query.all(thread, epochs, JSON.stringify(batch.map(row => row.id)));
-        const receipts = new Map(found.map(row => [row.message, row.digest]));
-        if (!batch.every(row => receipts.has(row.id) && receipts.get(row.id) === rowDigest(row))) return false;
-      }
-      return true;
+      const fingerprints = fingerprintDesktopTwinRows(rows);
+      return fingerprints ? provesFingerprints(epoch, thread, fingerprints) : false;
     },
   };
 }

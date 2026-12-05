@@ -1,4 +1,11 @@
 {
+  "twinRef.teach": "Ensinar uma pergunta desta página",
+  "twinRef.highlight": "Selecione sua resposta exata na fonte (até 750 caracteres)",
+  "twinRef.author": "Confirmo que escrevi as palavras selecionadas e autorizo o Twin a usá-las em respostas privadas neste dispositivo. A lição de fonte mais recente substitui outra com a mesma pergunta. Cada página guarda uma pergunta.",
+  "twinRef.saveLesson": "Aprovar pergunta e resposta",
+  "twinRef.lessonSaved": "Lição salva. Faça a mesma pergunta na prévia do Twin.",
+  "twinRef.lessonFailed": "Não foi possível salvar. Selecione um trecho único na fonte e verifique a pergunta e o acesso à fonte.",
+  "twinRef.taught": "Lição que você confirmou desta fonte",
   "twinRef.next": "Consultar próximo grupo de páginas",
   "twinRef.check": "Confira o trecho de origem antes de tirar conclusões.",
   "twinRef.forgetOne": "Desconectar esta página",

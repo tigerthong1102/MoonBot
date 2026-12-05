@@ -3,6 +3,7 @@ import { api } from "@/state/api";
 import { browserRecord } from "@/lib/browser-records";
 import { brainOwner, evidenceReader, matchingReference, type BrainPage, type BrainEvidence } from "./brain";
 import { withCurrentBrainPage } from "./brain-erasure";
+import { lookupSourceLesson, teachSourceLesson } from "./twin-source-lessons";
 import { findReferences, forgetReferences, grantReference } from "./twin-references";
 
 vi.mock("@/state/api", () => ({ api: vi.fn() }));
@@ -32,7 +33,7 @@ beforeEach(() => {
     const matching = ({ prefix, after }: { prefix: string[]; after?: string }) =>
       [...records.keys()].filter(k => k.startsWith(JSON.stringify(prefix).slice(0,-1) + ",") && (!after || JSON.parse(k)[2] > after)).sort();
     const store = {
-      get: (key: string[]) => ({ result: records.get(JSON.stringify(key)) }),
+      get: (key: string[]) => ({ result: records.get(JSON.stringify(key)), set onsuccess(fn: () => void) { fn(); } }),
       getAllKeys: (range: { prefix: string[] }, count: number) => ({ result: matching(range).slice(0,count).map(k => JSON.parse(k)) }),
       getAll: (range: { prefix: string[] }, count: number) => ({ result: matching(range).slice(0,count).map(k => records.get(k)) }),
       put: (value: unknown, key: string[]) => records.set(JSON.stringify(key), value),
@@ -114,4 +115,65 @@ it("requires a unique complete keyword match and abstains on unsupported negativ
   const english = { ...item, page: { ...page, title: "No meeting" } };
   expect(matchingReference([english], "no meeting", "en")).toBeNull();
   expect(matchingReference([item, { ...item, page: { ...page, id: "other" } }], "mai")).toBeNull();
+});
+
+
+it("binds an owner-confirmed exact Q&A to the live granted page and selected words", async () => {
+  await grantReference(page, signal, twin);
+  const question = "Khi nào họp?", words = "Họp lúc 15 giờ.";
+  await expect(teachSourceLesson(twin,page,question,words,false,signal)).rejects.toThrow();
+  await expect(teachSourceLesson(twin,page,question,"Not in the source",true,signal)).rejects.toThrow();
+  await teachSourceLesson(twin,page,question,words,true,signal);
+  const stored = [...records].filter(([key]) => !key.startsWith('["brain",'));
+  expect(JSON.stringify(stored)).not.toContain(words);
+  expect(JSON.stringify(stored)).not.toContain(question);
+  expect((await lookupSourceLesson(twin," KHI   NÀO HỌP? ",signal))?.text).toBe(words);
+  expect(await lookupSourceLesson(twin,"Khi nào nghỉ?",signal)).toBeNull();
+  read.mockResolvedValueOnce(null);
+  expect(await lookupSourceLesson(twin,question,signal)).toBeNull();
+  vi.mocked(withCurrentBrainPage).mockRejectedValueOnce(Error("page_changed"));
+  await expect(lookupSourceLesson(twin,question,signal)).rejects.toThrow("page_changed");
+  vi.mocked(brainOwner).mockResolvedValueOnce("other-owner");
+  await expect(lookupSourceLesson(twin,question,signal)).rejects.toThrow();
+  await forgetReferences(twin,signal,page.id);
+  await grantReference(page,signal,twin);
+  expect(await lookupSourceLesson(twin,question,signal)).toBeNull();
+});
+
+it("replaces an exact question and keeps the newer page's answer when the older page is revoked", async () => {
+  const second = {...page,id:"other-page"};
+  records.set(JSON.stringify(["brain","local",second.id,1]),second);
+  for (const selected of [page, second]) {
+    await grantReference(selected,signal,twin);
+    await teachSourceLesson(twin,selected,"When?",selected === page ? "15" : "15 giờ",true,signal);
+  }
+  await forgetReferences(twin,signal,page.id);
+  expect((await lookupSourceLesson(twin,"When?",signal))?.text).toBe("15 giờ");
+  await teachSourceLesson(twin,second,"Lúc nào?","15 giờ",true,signal);
+  expect(await lookupSourceLesson(twin,"When?",signal)).toBeNull();
+  await forgetReferences(twin,signal);
+  expect(await lookupSourceLesson(twin,"Lúc nào?",signal)).toBeNull();
+});
+
+it("keeps a deleted, revised or ungranted page from being substituted by identical content on another page", async () => {
+  await grantReference(page,signal,twin);
+  await teachSourceLesson(twin,page,"Giờ họp?", "15 giờ",true,signal);
+  const original = JSON.stringify(["brain","local",page.id,page.version]);
+  const copy = {...page,id:"identical-import"};
+  records.set(JSON.stringify(["brain","local",copy.id,copy.version]),copy);
+  await grantReference(copy,signal,twin);
+  records.delete(original);
+  expect(await lookupSourceLesson(twin,"Giờ họp?",signal)).toBeNull();
+  records.set(original,page);
+  vi.mocked(withCurrentBrainPage).mockRejectedValueOnce(Error("page_changed"));
+  await expect(lookupSourceLesson(twin,"Giờ họp?",signal)).rejects.toThrow("page_changed");
+  const updated = {...page,version:2};
+  records.set(JSON.stringify(["brain","local",updated.id,2]),updated);
+  await grantReference(updated,signal,twin);
+  expect(await lookupSourceLesson(twin,"Giờ họp?",signal)).toBeNull();
+  await teachSourceLesson(twin,updated,"Giờ họp?", "15 giờ",true,signal);
+  vi.mocked(brainOwner).mockResolvedValueOnce("local").mockResolvedValueOnce("switched-account");
+  await expect(lookupSourceLesson(twin,"Giờ họp?",signal)).rejects.toThrow();
+  vi.mocked(api).mockResolvedValueOnce({...view,twin:{...twin,id:"another-twin"}});
+  await expect(lookupSourceLesson(twin,"Giờ họp?",signal)).rejects.toThrow();
 });

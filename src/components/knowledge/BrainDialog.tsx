@@ -351,7 +351,7 @@ export default function BrainDialog({ threadId, selection, initialQuery = "", za
                   {t("brain.export")}
                 </button>
                 {item.page.owner === "local" && view.current && localSetupImport(state.config?.cloudHome === true) &&
-                  <TwinReferenceGrant key={item.page.id + ":" + item.page.version} page={item.page} signal={view.current.signal} />}
+                  <TwinReferenceGrant key={item.page.id + ":" + item.page.version} page={item.page} quote={item.evidence.quote} signal={view.current.signal} />}
                 {forgetAction(item.page)}
               </article>
             ))}

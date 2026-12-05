@@ -19,6 +19,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
   const panelId = useId();
   const [open, setOpen] = useState(Boolean(initialQuestion));
   const [question, setQuestion] = useState(initialQuestion);
+  const [trySourceLesson, setTrySourceLesson] = useState(false);
   const [match, setMatch] = useState<string | undefined>();
   const [draft, setDraft] = useState("");
   const [lesson, setLesson] = useState<AiTwinLesson | null | undefined>(undefined);
@@ -33,7 +34,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
     const generate = action === "generate" || action === "grounded";
     const request = new AbortController();
     abort.current = request;
-    setPending(action);
+    setPending(action); setTrySourceLesson(false);
     setDraft("");
     setLesson(undefined);
     setMatch(undefined);
@@ -57,6 +58,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
         });
         if (!request.signal.aborted) {
           setLesson(answer.lesson);
+          setTrySourceLesson(action === "lookup" && !answer.lesson && Boolean(localReferences));
           setMatch(answer.match);
         }
       }
@@ -104,12 +106,12 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
             {provider && <button type="button" className="ui-button" disabled={pending !== null || !question.trim() || error === "changed"}
               onClick={() => void run("grounded")}>{t("settings.aiTwin.groundedDraft")}</button>}
           </div>
-          {localReferences && <TwinReferenceAnswer key={JSON.stringify([twin.id, twin.revision, question, pending])} twin={twin} question={question} disabled={pending !== null} />}
+          {localReferences && <TwinReferenceAnswer lookupLesson={lesson === null && trySourceLesson} key={JSON.stringify([twin.id, twin.revision, question, pending])} twin={twin} question={question} disabled={pending !== null} />}
           {provider && zaloRecipe && zaloSource && <p className="text-[12px] text-ink-secondary">{t("zalo.sendSource", { source: zaloSource.source, line: zaloSource.line })}</p>}
           {provider && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.memoryDisclosure", { provider: provider.name, model: provider.model })}</p>}
           {provider && !allowSemantic && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.semanticNeedsLessons")}</p>}
           {pending && <p role="status" className="text-[12px] text-ink-secondary">{t(pending === "lookup" || pending === "semantic" ? "settings.aiTwin.lookupPending" : "settings.aiTwin.generating")}</p>}
-          {lesson === null && <p role="status" className="text-[13px] text-ink-secondary">{t("settings.aiTwin.lessonMissing")}</p>}
+          {lesson === null && !trySourceLesson && <p role="status" className="text-[13px] text-ink-secondary">{t("settings.aiTwin.lessonMissing")}</p>}
           {lesson && (
             <div role="status" className="flex flex-col gap-1 text-[13px]">
               <span className="font-medium text-ink">{t(match === "semantic" ? "settings.aiTwin.semanticSource" : "settings.aiTwin.lessonSource")}</span>

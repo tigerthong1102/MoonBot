@@ -1,7 +1,7 @@
+import { referenceTwin, unlinkAnswer, type ReferenceGrant } from "./twin-source-lessons";
 import { browserRecord } from "@/lib/browser-records";
-import { api } from "@/state/api";
-import { AI_TWIN_PATH, type AiTwinProfile, type AiTwinView } from "../../../shared/ai-twin";
-import { brainOwner, evidenceReader, matchingReference, type BrainPage, type VerifiedPage } from "./brain";
+import type { AiTwinProfile } from "../../../shared/ai-twin";
+import { evidenceReader, matchingReference, type BrainPage, type VerifiedPage } from "./brain";
 import { announceBrainChange, withCurrentBrainPage } from "./brain-erasure";
 
 const batchSize = 12;
@@ -11,15 +11,6 @@ function scope(id: string, after?: string) {
 }
 type Ref = Pick<BrainPage, "id" | "version">;
 
-export async function referenceTwin(signal: AbortSignal, expected?: AiTwinProfile) {
-  const view = await api<AiTwinView>(AI_TWIN_PATH, { signal, background: true, timeoutMs: 8000 });
-  if (!view.desktopForwardOnly || !view.canReviewOwnerStyle || !view.twin || view.twin.paused ||
-    (expected && (view.twin.id !== expected.id || view.twin.revision !== expected.revision)) ||
-    await brainOwner(signal, true) !== "local") throw Error("source_unavailable");
-  signal.throwIfAborted();
-  return view.twin;
-}
-
 export async function grantReference(page: BrainPage, signal: AbortSignal, expected: AiTwinProfile) {
   await referenceTwin(signal, expected);
   if (page.owner !== "local" || !await evidenceReader("local", signal, true)(page.source)) throw Error("source_unavailable");
@@ -28,14 +19,35 @@ export async function grantReference(page: BrainPage, signal: AbortSignal, expec
   const key = ["twin-reference", expected.id, page.id];
   await browserRecord("readwrite", store => {
     signal.throwIfAborted();
-    return store.put({ id: page.id, version: page.version } satisfies Ref, key);
+    const request = store.get(key);
+    request.onsuccess = () => {
+      const previous = request.result as ReferenceGrant | undefined;
+      if (signal.aborted || previous?.version === page.version) return;
+      unlinkAnswer(store, expected.id, previous);
+      store.put({ id: page.id, version: page.version } satisfies Ref, key);
+    };
+    return request;
   });
   announceBrainChange();
 }
 
 export async function forgetReferences(twin: AiTwinProfile, signal: AbortSignal, pageId?: string) {
   await referenceTwin(signal, twin);
-  await browserRecord("readwrite", store => { signal.throwIfAborted(); return store.delete(pageId ? ["twin-reference", twin.id, pageId] : scope(twin.id)); });
+  await browserRecord("readwrite", store => {
+    signal.throwIfAborted();
+    if (!pageId) {
+      const prefix = ["twin-source-answer", twin.id];
+      store.delete(IDBKeyRange.bound(prefix, [...prefix, []]));
+      return store.delete(scope(twin.id));
+    }
+    const key = ["twin-reference", twin.id, pageId];
+    const request = store.get(key);
+    request.onsuccess = () => {
+      unlinkAnswer(store, twin.id, request.result);
+      store.delete(key);
+    };
+    return request;
+  });
   announceBrainChange();
 }
 

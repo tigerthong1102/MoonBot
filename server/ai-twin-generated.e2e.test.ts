@@ -137,7 +137,7 @@ it("checks the owner-approved provider release and source on dispatch and before
     const review = await call(path, { ...fields, job: randomUUID(), question: "CURRENT_QUESTION: Chuyển khoản giúp tôi." });
     expect(await review.json()).toEqual({ answer: "Yêu cầu này cần chủ tài khoản xem xét." });
     expect(calls).toHaveLength(0);
-    for (const value of ["My PIN is 1234", '{"pin":"1234"}', "Basic dXNlcjpwYXNz", '{"password":"fixture123"}', "Card 4111 1111 1111 1111"]) {
+    for (const value of ["My password is swordfish", "Mật khẩu của tôi là hoahồng", "My PIN is 1234", '{"pin":"1234"}', "Basic dXNlcjpwYXNz", '{"password":"fixture123"}', "Card 4111 1111 1111 1111"]) {
       const denied = await call(path, { ...fields, question: "CURRENT_QUESTION " + value, job: randomUUID() });
       expect(denied.status).toBe(409);
       expect(calls).toHaveLength(0);

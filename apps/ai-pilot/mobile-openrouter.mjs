@@ -118,6 +118,13 @@ export function mobileOpenRouter(ledger, settings, http) {
         .run(session.owner, id, now, config.model, key.keyHash, reserve);
       return {bearer:session.open("openrouter-key",key.sealed),now};
     });
+    try {
+      requireCurrentSession();
+    } catch (error) {
+      db.prepare(`DELETE FROM mobile_byok_usage WHERE owner=? AND id=? AND created=? AND keyHash=?
+        AND cost IS NULL AND generation IS NULL`).run(session.owner,id,now,expectedKeyHash);
+      throw error;
+    }
     const response = await http(base + "chat/completions", { method:"POST", redirect:"error",
       signal:AbortSignal.any([stream.signal, AbortSignal.timeout(90000)]),
       headers:{ authorization:"Bearer " + bearer, "content-type":"application/json" },

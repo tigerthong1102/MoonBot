@@ -302,6 +302,7 @@ export class Ledger {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
     this.tx(() => {
       this.requireOpen(owner);
+      attempt?.requireCurrentSession?.();
       this.assertRequestPayer(owner,id,"managed");
       if (!attempt?.mobileThread && this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_turns'").get() &&
         this.db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get(owner,id)) throw new Fault(409,"request_conflict");

@@ -569,7 +569,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         });
         throw new Fault(409,"provider_disconnected");
       }
-      if (!(companion && body.switchWallet) && (Boolean(pinned) !== ownKey || (pinned && current && pinned.keyHash !== current))) throw new Fault(409, "provider_conflict");
+      if (!(companion && body.consumeWalletChoice) && (Boolean(pinned) !== ownKey || (pinned && current && pinned.keyHash !== current))) throw new Fault(409, "provider_conflict");
     }
     if (ownKey) {
       const connection = personalAI.info(session);
@@ -590,13 +590,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       const expectedKeyHash = ownKey ? personalAI.keyHash(session) : null;
       if (ownKey && !expectedKeyHash) throw new Fault(409,"provider_disconnected");
       const existingThread = lookup.get(owner,thread);
-      if (existingThread && !(companion && body.switchWallet)) {
+      if (existingThread && !(companion && body.consumeWalletChoice)) {
         const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(owner,thread);
         if (Boolean(pin) !== ownKey || (pin && pin.keyHash !== expectedKeyHash)) throw new Fault(409,"provider_conflict");
       }
-      if (companion && body.switchWallet) {
+      if (companion && body.consumeWalletChoice) {
+        body.consumeWalletChoice(config);
         useWallet(owner,thread);
-        native.clearChoice(session,thread,body.id);
       }
       if (!existingThread) {
         if (lists.all(owner).length >= 50) throw new Fault(409, "history_full");
@@ -656,6 +656,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     try {
       const stream = {
         mobileThread:thread, newMobileThread:isNew, signal:controller.signal,
+        requireCurrentSession,
         onPreparingReleased() { preparingReleased = true; },
         delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }),
       };

@@ -248,3 +248,7 @@ Trước phát hành cần ghép và kiểm lại trên nhánh có xóa lịch s
 Drain all older writers before switching. The gateway checks existing owner-scoped wallet requests, personal usage and rejected attempts under the admission and reservation locks. Alternate UUID spellings conflict, including legacy mixed-case records. Other request IDs retain exact matching. A retry still needs the original payer and the existing retry checks. Deleting chat history does not release accounting IDs.
 
 No billing rows are rewritten. Investigate any pre-existing collisions separately and retain the accounting evidence. A snapshot missing those rows cannot enforce this history. Keep personal access disabled pending reconciliation and restore checks. This guard does not authorize mixed-version writers or a rollout.
+
+Native wallet confirmations use a fresh request ID for each offer. Refresh outstanding cards after upgrading. Older wallet confirmations without a nonce expire and cannot authorize a switch. The gateway consumes the exact offer inside admission, including its pinned personal key and model price limits. The switch applies to the conversation once admitted, even if dispatch subsequently fails.
+
+Mobile sends recheck the local gateway session at reservation and immediately before provider dispatch. Managed key provisioning may already have started. Revocation after the final check can race the network call. An already submitted request can finish and incur cost. These checks do not establish synchronous revocation at an external identity provider.

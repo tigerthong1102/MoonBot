@@ -1,3 +1,4 @@
+import type { TwinLookupVerification } from "../../shared/ai-twin.ts";
 import { createDesktopLinearHistory } from "./ai-twin-linear-desktop.ts";
 import { collectTwinHistoryActors, createTwinOwnerHistoryCheckpoints } from "../ai-twin-owner-history.ts";
 import { createTwinEvidenceCheckpoints, twinEvidenceBatch, type TwinEvidenceBatch, type TwinEvidenceAuthority } from "./ai-twin-evidence-checkpoints.ts";
@@ -164,7 +165,10 @@ export function createAiTwinHost(deps: {
       if (!checked) {
         if (currentSnapshot?.exhausted) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
         const desktopKnown = desktopEpoch && desktopHistory.known(thread);
-        if (desktopEpoch && !desktopKnown && currentSnapshot?.savedScan && currentSnapshot.savedScan.remainingMessages < MAX_TWIN_EVIDENCE_MESSAGES) return [];
+        if (desktopEpoch && !desktopKnown && currentSnapshot?.savedScan && currentSnapshot.savedScan.remainingMessages < MAX_TWIN_EVIDENCE_MESSAGES) {
+          currentSnapshot.savedScan.status ??= "scanning";
+          return [];
+        }
         if (batch && desktopEpoch && !desktopKnown && batch.remainingMessages < MAX_TWIN_EVIDENCE_MESSAGES) {
           batch.status = batch.redaction !== null && deps.desktopProof?.witness?.() ? "scanning" : "too_large";
           return [];
@@ -203,7 +207,7 @@ export function createAiTwinHost(deps: {
           const redaction = batch ? batch.redaction : heldSecretPolicyRevision();
           if (redaction !== null) {
             const proof = deps.desktopProof;
-            const scan = batch ?? (!desktopHistory.ready(thread) ? currentSnapshot?.savedScan : undefined);
+            const scan = batch ?? currentSnapshot?.savedScan;
             if (!proof.personal() || task.botApi || task.outside || !deps.ownerThread(thread)) {
               desktopHistory.forget(thread);
               currentSnapshot?.sources.set(thread, { path: [], owner: false });
@@ -217,10 +221,11 @@ export function createAiTwinHost(deps: {
               () => verifiedAutomaticLearning() && proof.personal() && deps.mayLearn() && privateStore.desktopProofEpoch() === desktopEpoch &&
                 proof.witness?.() === desktopWitness && heldSecretPolicyRevision() === redaction &&
                 eligible(deps.visible(auth), bot, task) && !task.botApi && !task.outside && proof.ownsThread(desktopEpoch, bot.id, thread) &&
-                deps.ownerThread(thread), scan);
+                deps.ownerThread(thread), scan, Boolean(currentSnapshot?.savedScan));
             if (result.status === "ready") { path = result.path; pagedFingerprints = result.fingerprints; }
             else if (result.status === "denied") { currentSnapshot?.sources.set(thread, { path: [], owner: false }); return []; }
             else if (batch) { batch.status = result.status; return []; }
+            else if (scan && (result.status === "scanning" || result.status === "workspace_changed")) { scan.status ??= result.status; return []; }
           }
         }
         if (batch && desktopEpoch && !path) { batch.status = "too_large"; return []; }
@@ -309,10 +314,10 @@ export function createAiTwinHost(deps: {
     return recentTwinStyle(rows);
   }
 
-  function storeFor(auth: RequestAuth) {
+  function storeFor(auth: RequestAuth, verifying?: (status: TwinLookupVerification) => void) {
+    const savedScan = twinEvidenceBatch();
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
-      const savedScan = twinEvidenceBatch();
       for (const thread of new Set(sources.map(source => source.thread))) {
         const index = sourceIndex(auth, [thread], true, { sources: new Map(), bytes: 0, savedScan });
         let recovered: ReturnType<typeof twinSourceIndex> | undefined;
@@ -326,6 +331,7 @@ export function createAiTwinHost(deps: {
         }
         for (const source of sources) if (source.thread === thread && (index(thread, source.message) ?? recovered?.(thread, source.message))?.digest === source.digest) valid.add(source.digest);
       }
+      if (savedScan.status === "scanning" || savedScan.status === "workspace_changed") verifying?.(savedScan.status);
       return valid;
     }, refreshWatched);
   }

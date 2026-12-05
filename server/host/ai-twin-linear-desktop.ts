@@ -46,7 +46,7 @@ export function createDesktopLinearHistory() {
     read: (cursor: TwinOwnerHistoryCursor, limit: number) => TwinOwnerHistoryPage | null,
     hydrate: (last: string, ids: ReadonlySet<string>, fresh?: string) => Message[] | null,
     prove: (rows: readonly TwinReceiptFingerprint[]) => boolean,
-    authorized: () => boolean, batch?: TwinEvidenceBatch): Result {
+    authorized: () => boolean, batch?: TwinEvidenceBatch, resumeOnly = false): Result {
     if (!generation || generation.epoch !== epoch || generation.witness !== witness || generation.redaction !== redaction) {
       const interrupted = generation?.epoch === epoch && generation.redaction === redaction && generation.witness !== witness &&
         (interruptedDuringRead || [...entries.values()].some(entry => entry.status === "scanning" && entry.position > 0));
@@ -66,6 +66,7 @@ export function createDesktopLinearHistory() {
     clearTimeout(expiry);
     expiry = setTimeout(clear, 60_000).unref();
     if (!authorized()) { interruptedDuringRead ||= Boolean(batch); forget(thread); return { status: "scanning" }; }
+    const chargeHydration = batch && (!resumeOnly || state.status !== "ready");
     const deadline = performance.now() + 8;
     for (let pages = 0; batch && state.status === "scanning" && pages < 4 && batch.remainingMessages > 0; pages++) {
       const limit = Math.min(128, batch.remainingMessages);
@@ -122,15 +123,15 @@ export function createDesktopLinearHistory() {
       return { status: state.status };
     }
     if (!state.last || !prove(state.rows)) { forget(thread); return { status: "denied" }; }
-    if (batch && state.selected.size > batch.remainingMessages) return { status: "scanning" };
+    if (chargeHydration && state.selected.size > batch.remainingMessages) return { status: "scanning" };
     const path = hydrate(state.last, state.selected, state.fresh);
     if (!authorized()) { interruptedDuringRead ||= Boolean(batch); forget(thread); return { status: "scanning" }; }
     if (!path || path.some(line => line.kind !== "text")) { state.status = "too_large"; return { status: "too_large" }; }
-    if (batch) batch.remainingMessages -= path.length;
+    if (chargeHydration) batch.remainingMessages -= path.length;
     return { status: "ready", path, fingerprints: state.rows };
   }
   return {
-    check, clear, forget, known: (thread: string) => entries.has(thread), ready: (thread: string) => entries.get(thread)?.status === "ready",
+    check, clear, forget, known: (thread: string) => entries.has(thread),
     retain(active: ReadonlySet<string>) { for (const thread of entries.keys()) if (!active.has(thread)) forget(thread); },
   };
 }

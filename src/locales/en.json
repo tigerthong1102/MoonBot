@@ -2219,6 +2219,8 @@
   "settings.aiTwin.lessonFull": "This Twin has reached its lesson limit.",
   "settings.aiTwin.lookupPending": "Looking up…",
   "settings.aiTwin.lookupLesson": "Look up a lesson",
+  "settings.aiTwin.lookupVerification": "Checking the saved lesson’s source before showing an answer.",
+  "settings.aiTwin.retryLookup": "Continue checking the lesson",
   "settings.aiTwin.lessonMissing": "There’s no saved lesson for that question.",
   "settings.aiTwin.lessonSource": "Answer you approved",
   "settings.profile.aboutMe": "About me",

@@ -1357,6 +1357,8 @@
   "settings.aiTwin.lessonFull": "AI Twin đã đạt giới hạn bài học.",
   "settings.aiTwin.lookupPending": "Đang tra bài học…",
   "settings.aiTwin.lookupLesson": "Tra bài học",
+  "settings.aiTwin.lookupVerification": "Đang xác minh nguồn của bài học đã lưu trước khi hiển thị câu trả lời.",
+  "settings.aiTwin.retryLookup": "Tiếp tục kiểm tra bài học",
   "settings.aiTwin.lessonMissing": "Chưa có bài học cho câu hỏi này.",
   "settings.aiTwin.lessonSource": "Câu trả lời bạn đã xác nhận",
   "settings.profile.aboutMe": "Giới thiệu về tôi",

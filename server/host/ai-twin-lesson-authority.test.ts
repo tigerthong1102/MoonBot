@@ -1049,9 +1049,14 @@ it("checks old and new corrections on a paged desktop transcript and revokes an 
     saveAsLesson: true, example: { thread, message: a.id, digest: offered.digest } };
   expect((await f.call("/lessons", submitted)).status).toBe(200);
   expect((await f.call("/lookup", { ...f.version(), question: q.text })).data.lesson?.answer).toBe(a.text);
+  const providerKey = (await f.call()).data.preview!.key;
+  f.host.clearPersonalEvidence();
+  const grounded = await f.call("/preview", { ...f.version(), useProvider: true, useMemory: true, key: providerKey, question: q.text });
+  expect(grounded).toMatchObject({ status: 409, data: { error: "twin_source_verifying", verification: "scanning" } });
+  expect(f.writer).not.toHaveBeenCalled();
   f.host.clearPersonalEvidence();
   const coldLookup = () => f.call("/lookup", { ...f.version(), question: q.text });
-  expect((await coldLookup()).data.lesson).toBeNull();
+  expect((await coldLookup()).data).toMatchObject({ lesson: null, verification: "scanning" });
   let restored = false;
   for (let i = 0; i < 32 && !restored; i++) restored = (await coldLookup()).data.lesson?.answer === a.text;
   expect(restored).toBe(true);

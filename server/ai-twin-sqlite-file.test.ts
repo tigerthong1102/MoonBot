@@ -41,3 +41,22 @@ it.skipIf(process.platform === "win32")("rejects a symlink and preserves an exis
     reopened.close();
   } finally { ledger.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+it.skipIf(process.platform === "win32")("withholds a page if the memory file changes during its final authorization", () => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-memory-race-"));
+  const path = join(dir, "memory.db"), ledger = openTwinProfileGuard(join(dir, "private"), "fixture", true);
+  try {
+    const opened = openTwinSqliteMemoryFile(path, ledger.guard, true), twinId = randomUUID();
+    const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+    opened.memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [
+      { id: randomUUID(), question: "When?", answer: "Friday.", source: "owner", origin: "manual", updatedAt: 1 },
+    ]);
+    copyFileSync(path, path + ".copy");
+    let checks = 0;
+    expect(() => opened.memory.page("fixture", twinId, 10, () => {
+      if (++checks === 3) { renameSync(path, path + ".old"); renameSync(path + ".copy", path); }
+      return true;
+    })).toThrow("Twin memory file unavailable");
+    opened.close();
+  } finally { ledger.close(); rmSync(dir, { recursive: true, force: true }); }
+});

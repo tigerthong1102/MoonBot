@@ -87,6 +87,20 @@ it("rechecks held secrets when a queued request starts", async () => {
   } finally { remove(); }
 });
 
+it("withholds a response if a secret becomes protected while the provider is running", async () => {
+  const secret = "synthetic-newly-protected-fixture", instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  let remove = () => {};
+  const preview = createAiTwinPreview({ selection: () => ({ instanceId: "fixture", model: "fixture" }),
+    jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: async (_prompt, options) => {
+      options?.beforeRequest?.();
+      remove = addHeldSecretScrubber(text => text.replaceAll(secret, "[held]"));
+      return "Fixture response";
+    } }) } });
+  try {
+    await expect(preview.draft(twin, `Question ${secret}`, preview.provider(twin.id)!.key, new AbortController().signal)).rejects.toThrow("twin_preview_unavailable");
+  } finally { remove(); }
+});
+
 it.each([true, false])("refuses ambiguous duplicate questions even when provider permission is %s", async (allowed) => {
   const { preview, generateText, key } = fixture();
   const lessons = [lesson("one", "What is the refund policy?", true), lesson("two", "  WHAT IS THE REFUND POLICY！ ", allowed)];

@@ -62,7 +62,9 @@ where they belong instead of adding new places.
   including future ones. That broader choice never includes organization, group,
   customer or third-party data without separate authority, and can be stopped or
   revoked. Learning, provider use and sharing remain separate permissions. The
-  person approves each learned answer before it can appear in a group.
+  person approves each learned answer before it can appear in a group. On desktop,
+  selecting an older private conversation allows local review. The owner confirms each answer
+  before saving it. Writing-style analysis uses automatically verified desktop sends.
   Paired phone access from a desktop is off until enabled. Provider-backed
   actions show the destination. Each lesson needs permission before Twin shares it with its provider.
   Stopping a learning source stops new learning. A saved conversation lesson still depends on current
@@ -86,6 +88,16 @@ where they belong instead of adding new places.
   Owners can forget older lessons whose source cannot be verified.
   Group participants and bots can read answers the Twin posts in their group. The internal
   release gate can disable availability.
+  Desktop Twin keeps conversation hashes and random revision tokens in
+  private SQLite files. The app records a new token before a transcript
+  change or receipt revocation commits. A separate private record lets
+  conversations continue if the token store fails while withholding the
+  affected sources from Twin. Workspace backups omit these records. An
+  older or interrupted conversation whose token no longer matches stays
+  unavailable for suggestions and saved answers. A full-device rollback
+  of both transcript and private records cannot be detected offline. An
+  outside program can also rewind its own raw database change before the
+  app observes it. These protections begin when the source is enrolled.
 - **No new asks.** No new permission asks, approval cards, confirm dialogs,
   nags or waits that interrupt the person, and no default below Full access.
   A bot gets on with the work; a change that needs undoing gets **Undo**.

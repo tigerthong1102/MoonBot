@@ -6,6 +6,22 @@ import { expect, it } from "vitest";
 import { createAiTwinPreview } from "./ai-twin-preview.ts";
 import { createAiTwinStore } from "./ai-twin.ts";
 
+it("does not save recognized credentials in owner-taught lessons", () => {
+  const directory = mkdtempSync(join(tmpdir(), "omb-twin-sensitive-"));
+  try {
+    const store = createAiTwinStore(directory, "test-workspace");
+    const { view } = store.create({ name: "Twin fixture", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    const { id, revision } = view.twin!;
+    for (const answer of ["Mật khẩu của tôi: sample123", "Card 4111 1111 1111 1111", "OTP: 123456"]) {
+      expect(() => store.saveLesson({ id, revision, saveAsLesson: true, question: "What should I remember?", answer })).toThrow("twin_lesson_sensitive");
+      expect(store.get().lessons).toEqual([]);
+      expect(store.get().twin?.revision).toBe(revision);
+    }
+    expect(() => store.update({ id, revision, name: "Twin", style: "OTP: 123456", paused: false })).toThrow("twin_lesson_sensitive");
+    expect(store.get().twin?.style).toBe("");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 it("retains exact history and verifies semantic recall past the original 40-lesson limit", async () => {
   const directory = mkdtempSync(join(tmpdir(), "omb-twin-capacity-"));
   try {

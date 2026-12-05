@@ -1367,6 +1367,7 @@
   "settings.aiTwin.lessonAliasesInvalid": "Nhập tối đa 8 câu, mỗi câu không quá 250 ký tự.",
   "settings.aiTwin.lessonAliasesConflict": "Câu hỏi thay thế phải giữ nguyên số liệu, ý phủ định và việc có hỏi lý do hay không.",
   "settings.aiTwin.lessonEmpty": "Mỗi câu hỏi cần có ít nhất một chữ cái hoặc chữ số.",
+  "settings.aiTwin.lessonSensitive": "Hãy xóa mật khẩu, khóa, thông tin thẻ thanh toán và mã dùng một lần trước khi lưu.",
   "settings.aiTwin.addLesson": "Dạy một bài học",
   "settings.aiTwin.editLesson": "Sửa bài học",
   "settings.aiTwin.forgetLesson": "Quên bài học",

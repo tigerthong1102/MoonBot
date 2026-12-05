@@ -1,6 +1,6 @@
 import { twinLessonKeys } from "./ai-twin-lessons.ts";
 import { createHash } from "node:crypto";
-import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
+import { sensitiveTwinLesson } from "../shared/ai-twin-sensitive.ts";
 import type { AiTwinLearnedStyle, AiTwinLesson, AiTwinView } from "../shared/ai-twin.ts";
 import { generatedOwnerReview } from "./ai-twin-generated-review.ts";
 
@@ -13,8 +13,8 @@ export function inboxLessonChoices(view: AiTwinView, style?: AiTwinLearnedStyle,
   const format = style?.frequentlyUsesLists ? "list" : style && style.typicalWords <= 20 ? "short" : "plain";
   return (view.lessons ?? []).flatMap(lesson => {
     const { id, updatedAt, question, aliases, answer } = lesson;
-    if (!lesson.allowProvider || answer.length > 650 ||
-      [question, answer, ...(aliases ?? [])].some(text => generatedOwnerReview(text) || containsTwinCredential(text))) return [];
+    if (!lesson.allowProvider || answer.length > 650 || sensitiveTwinLesson(lesson) ||
+      [question, answer, ...(aliases ?? [])].some(text => generatedOwnerReview(text))) return [];
     const receipt = [twin.id, twin.revision, id, updatedAt, question, aliases, answer, format];
     if (lesson.origin === "conversation") {
       const proof = witness?.(lesson);

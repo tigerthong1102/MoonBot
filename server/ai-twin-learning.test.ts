@@ -1068,3 +1068,10 @@ it("filters automated messages, provider text, attachments and recognized secret
   expect(twinLearningText({ ...reply, text: "Q: Contact fixture@example.test" }, parent, true)).toBeUndefined();
   expect(twinLearningText({ ...message, text: "Q: -----BEGIN PRIVATE KEY-----\nA: synthetic fixture\n-----END PRIVATE KEY-----" }, undefined, true)).toBe("\u0000");
 });
+
+it("does not suggest a credential answer from inline or parent questions", () => {
+  for (const rows of [
+    [sample("pair", "Q: What is my password?\nA: swordfish", 1)],
+    [sample("question", "Mật khẩu của tôi là gì?", 1), { ...sample("reply", "swordfish", 2), replyToId: "question" }],
+  ]) expect(twinLearningView([], [], rows).examples).toEqual([]);
+});

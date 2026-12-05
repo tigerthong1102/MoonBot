@@ -4,7 +4,7 @@ import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openS
 import { join } from "node:path";
 import { z } from "zod";
 import { AI_TWIN_NAME_MAX, AI_TWIN_STYLE_MAX, type AiTwinControls, type AiTwinLesson, type AiTwinProfile, type AiTwinView } from "../shared/ai-twin.ts";
-import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
+import { containsTwinCredential, sensitiveTwinLesson } from "../shared/ai-twin-sensitive.ts";
 import { OWNER_STYLE_TRAITS, type ApprovedOwnerStyle } from "../shared/zalo-owner-style.ts";
 import { renameWithRetry, writeFileAtomic } from "./atomic.ts";
 import { MAX_TWIN_LESSONS, persistedTwinLesson, storedTwinLesson, twinLessonAliases, twinLessonFields, twinLessonKey, twinLessonKeys, twinLessonLookupFields } from "./ai-twin-lessons.ts";
@@ -195,7 +195,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
   }
 
   function safeLesson(lesson: z.infer<typeof storedTwinLesson>) {
-    return ![lesson.question, lesson.answer, ...(lesson.aliases ?? [])].some(containsTwinCredential);
+    return !sensitiveTwinLesson(lesson);
   }
 
   function view(state: StoredState): AiTwinView {
@@ -395,7 +395,6 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     saveLesson(input: z.infer<typeof saveTwinLessonInput>, source?: TwinExampleSource): AiTwinView {
       const state = read();
       const twin = matching(state, input);
-      if ([input.question, input.answer, ...(input.aliases ?? [])].some(containsTwinCredential)) throw new TwinLessonConflict("twin_lesson_sensitive");
       const lessons = twin.lessons ?? [];
       const existing = input.lessonId ? lessons.find((entry) => entry.id === input.lessonId) : undefined;
       if (Boolean(source) !== Boolean(input.example)) throw new TwinConflict("Source changed");
@@ -406,7 +405,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       if (input.lessonId && !existing) throw new TwinConflict("Lesson changed");
       if (!existing && lessons.length === MAX_TWIN_LESSONS) throw new TwinLessonConflict("twin_lessons_full");
       const aliases = input.aliases ?? existing?.aliases ?? [];
-      if (aliases.some(containsTwinCredential)) throw new TwinLessonConflict("twin_lesson_sensitive");
+      if (sensitiveTwinLesson({ ...input, aliases })) throw new TwinLessonConflict("twin_lesson_sensitive");
       if (aliases.some(alias => !twinQuestionsCompatible(input.question, alias))) throw new TwinLessonConflict("twin_lesson_alias_conflict");
       const rawKeys = [input.question, ...aliases].map(twinLessonKey);
       if (rawKeys.some(key => !/[\p{L}\p{N}]/u.test(key))) throw new TwinLessonConflict("twin_lesson_empty");

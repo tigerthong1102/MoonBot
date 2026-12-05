@@ -240,7 +240,7 @@ export function AiTwinSettings() {
             refresh={() => void reload()} learningRefresh={learningRefresh} reviewExample={(entry) => { setSourceUnavailable(null); reviewSerial.current++; setExample({ ...entry }); }} />}
           {view?.canReviewOwnerStyle && <AiTwinZaloOwnerStyle twin={twin} refresh={() => void reload()} />}
           {!twin.paused && <AiTwinPreview key={"preview:" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "") + ":" + visibleLessons}
-            twin={twin} provider={view?.preview} allowSemantic={view?.lessons?.some((lesson) => lesson.allowProvider) === true} refresh={() => void reload()} />}
+            twin={twin} localReferences={view?.desktopForwardOnly && view.canReviewOwnerStyle} provider={view?.preview} allowSemantic={view?.lessons?.some((lesson) => lesson.allowProvider) === true} refresh={() => void reload()} />}
           <ConfirmDialog open={confirming} title={t("settings.aiTwin.delete")} body={<>
             {t("settings.aiTwin.deleteBody")}
             {writeError && <span role="alert" className="mt-2 block text-danger">{writeError}</span>}

@@ -29,13 +29,18 @@ export function pairedTwinIdentities(): Map<string, string> {
   finally { if (fd !== undefined) closeSync(fd); }
 }
 
-export function createPhoneTwinGrants(database: () => DatabaseSync, fleet: () => ReadonlyMap<string, string>) {
+export type PhoneGrantAuthority = {
+  current(device: string, version: string): boolean;
+  replace(device: string, version: string): void;
+};
+
+export function createPhoneTwinGrants(database: () => DatabaseSync, fleet: () => ReadonlyMap<string, string>, authority: PhoneGrantAuthority) {
   function read(device: string, scope: string) {
     const identity = fleet().get(device);
     if (!identity) return;
     const row = database().prepare("SELECT version,enabled FROM desktop_twin_phone_grants WHERE device=? AND identity=? AND scope=?")
       .get(device, identity, scope);
-    return { identity, version: row ? String(row.version) : null, enabled: row?.enabled === 1 };
+    return { identity, version: row ? String(row.version) : null, enabled: row?.enabled === 1 && authority.current(device, String(row.version)) };
   }
   return {
     read(device: string, scope: string) {
@@ -47,6 +52,8 @@ export function createPhoneTwinGrants(database: () => DatabaseSync, fleet: () =>
       if (!current || current.version !== version) return;
       if (current.enabled === enabled) return { scope, version, enabled };
       const next = randomUUID();
+      // Advance durable authority first. A failed transcript write then leaves the device disabled.
+      authority.replace(device, next);
       database().prepare(`INSERT INTO desktop_twin_phone_grants(device,identity,scope,version,enabled) VALUES(?,?,?,?,?)
         ON CONFLICT(device) DO UPDATE SET identity=excluded.identity,scope=excluded.scope,version=excluded.version,enabled=excluded.enabled`)
         .run(device, current.identity, scope, next, Number(enabled));
@@ -56,8 +63,18 @@ export function createPhoneTwinGrants(database: () => DatabaseSync, fleet: () =>
       const rows = database().prepare("SELECT device,identity,version FROM desktop_twin_phone_grants WHERE enabled=1 AND scope=?").all(scope);
       if (!rows.length) return new Map();
       const identities = fleet();
-      return new Map(rows.flatMap(row => identities.get(String(row.device)) === row.identity ? [[String(row.device), String(row.version)]] : []));
+      return new Map(rows.flatMap(row => identities.get(String(row.device)) === row.identity && authority.current(String(row.device), String(row.version)) ? [[String(row.device), String(row.version)]] : []));
     },
-    forget(device: string) { database().prepare("DELETE FROM desktop_twin_phone_grants WHERE device=?").run(device); },
+    forget(device: string) {
+      authority.replace(device, randomUUID());
+      database().prepare("DELETE FROM desktop_twin_phone_grants WHERE device=?").run(device);
+    },
+    retain(scope?: string) {
+      const db = database();
+      for (const row of db.prepare("SELECT device FROM desktop_twin_phone_grants WHERE scope IS NOT ?").all(scope ?? null)) {
+        authority.replace(String(row.device), randomUUID());
+      }
+      db.prepare("DELETE FROM desktop_twin_phone_grants WHERE scope IS NOT ?").run(scope ?? null);
+    },
   };
 }

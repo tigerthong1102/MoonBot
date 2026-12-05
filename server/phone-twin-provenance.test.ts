@@ -1,6 +1,10 @@
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createTwinSourceGenerations } from "./desktop-twin-revocations.ts";
+import { expect, it, onTestFinished } from "vitest";
 import { createDesktopTwinProvenance, fingerprintDesktopTwinRows, DESKTOP_TWIN_PROOF_SCHEMA, stageDesktopTwinRow, stripDesktopTwinProvenance } from "./desktop-twin-provenance.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { Message } from "./store.ts";
@@ -10,7 +14,10 @@ function fixture() {
   db.exec("CREATE TABLE messages(thread_id TEXT,id TEXT,role TEXT,kind TEXT,text TEXT,at INTEGER,json TEXT)");
   db.exec(DESKTOP_TWIN_PROOF_SCHEMA);
   const fleet = new Map([["phone", "one"], ["second", "two"]]);
-  const proof = createDesktopTwinProvenance(() => db, undefined, () => fleet);
+  const folder = mkdtempSync(join(tmpdir(), "phone-authority-"));
+  const registry = createTwinSourceGenerations(folder, () => undefined);
+  onTestFinished(() => { registry.close(); rmSync(folder, { recursive: true, force: true }); });
+  const proof = createDesktopTwinProvenance(() => db, undefined, () => fleet, registry.phoneAuthority);
   const phone = { kind: "loopback", scopes: ["admin"], companionDevice: "phone" } as const;
   const owner = { kind: "loopback", scopes: ["admin"], desktopOwner: true } as const;
   const scope = randomUUID(), thread = randomUUID(), bot = randomUUID();
@@ -23,11 +30,11 @@ function fixture() {
     });
     return message;
   }
-  return { db, fleet, proof, phone, owner, scope, thread, bot, send };
+  return { db, folder, registry, fleet, proof, phone, owner, scope, thread, bot, send };
 }
 
 it("binds the desktop grant to a live device and epoch, including across server restart", async () => {
-  const { db, fleet, proof, phone, owner, scope, thread, bot, send } = fixture();
+  const { db, registry, fleet, proof, phone, owner, scope, thread, bot, send } = fixture();
   const before = randomUUID();
   proof.opened(phone, bot, before, () => scope);
   expect(proof.ownsThread(scope, bot, before)).toBe(false);
@@ -35,7 +42,7 @@ it("binds the desktop grant to a live device and epoch, including across server 
   proof.opened(phone, bot, thread, () => scope);
   expect(proof.ownsThread(scope, bot, thread)).toBe(true);
   const localLine = await send(owner), mobileLine = await send(phone);
-  const reopened = createDesktopTwinProvenance(() => db, undefined, () => fleet);
+  const reopened = createDesktopTwinProvenance(() => db, undefined, () => fleet, registry.phoneAuthority);
   expect(reopened.proves(scope, thread, [localLine, mobileLine])).toBe(true);
   for (const other of [{ ...phone, companionDevice: "second" }, { ...phone, desktopOwner: true }, { ...phone, trust: "service" },
     { kind: "session", scopes: ["admin"], via: "bearer", session: { id: "phone" } }] as RequestAuth[]) {
@@ -74,5 +81,38 @@ it("withdraws in-flight sends and never revives receipts after reauthorization",
   expect(proof.phoneGrants.read("phone", scope)?.enabled).toBe(false);
   stripDesktopTwinProvenance(db);
   expect(db.prepare("SELECT 1 FROM sqlite_master WHERE name LIKE 'desktop_twin_%'").get()).toBeUndefined();
+  db.close();
+});
+
+it("rejects a restored pre-withdrawal grant and its receipts after reopening the durable registry", async () => {
+  const { db, folder, registry, fleet, proof, phone, scope, thread, bot, send } = fixture();
+  const grant = proof.phoneGrants.change("phone", scope, null, true)!;
+  proof.opened(phone, bot, thread, () => scope);
+  const message = await send(phone);
+  expect(proof.proves(scope, thread, [message])).toBe(true);
+  const snapshot = join(folder, "snapshot.db");
+  db.prepare("VACUUM INTO ?").run(snapshot);
+  proof.phoneGrants.change("phone", scope, grant.version, false);
+  db.close();
+  const backup = new DatabaseSync(snapshot);
+  registry.close();
+  const restored = createDesktopTwinProvenance(() => backup, undefined, () => fleet, registry.phoneAuthority);
+  expect(restored.phoneGrants.read("phone", scope)?.enabled).toBe(false);
+  expect(restored.ownsThread(scope, bot, thread)).toBe(false);
+  expect(restored.proves(scope, thread, [message])).toBe(false);
+  expect(restored.phoneGrants.change("phone", scope, grant.version, true)?.enabled).toBe(true);
+  expect(restored.proves(scope, thread, [message])).toBe(false);
+  backup.close();
+});
+
+it("fails closed if the transcript write aborts after durable withdrawal", async () => {
+  const { db, proof, phone, scope, thread, bot, send } = fixture();
+  const grant = proof.phoneGrants.change("phone", scope, null, true)!;
+  proof.opened(phone, bot, thread, () => scope);
+  const message = await send(phone);
+  db.exec("CREATE TRIGGER abort_grant BEFORE UPDATE ON desktop_twin_phone_grants BEGIN SELECT RAISE(ABORT, 'interrupted'); END");
+  expect(() => proof.phoneGrants.change("phone", scope, grant.version, false)).toThrow("interrupted");
+  expect(proof.phoneGrants.read("phone", scope)?.enabled).toBe(false);
+  expect(proof.proves(scope, thread, [message])).toBe(false);
   db.close();
 });

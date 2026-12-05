@@ -1,4 +1,4 @@
-import { createPhoneTwinGrants, pairedTwinIdentities, PHONE_TWIN_GRANTS_SCHEMA } from "./phone-twin-grants.ts";
+import { createPhoneTwinGrants, type PhoneGrantAuthority, pairedTwinIdentities, PHONE_TWIN_GRANTS_SCHEMA } from "./phone-twin-grants.ts";
 import { stripTwinSourceGenerations } from "./desktop-twin-revocations.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
@@ -72,8 +72,11 @@ export function stageDesktopTwinRow(db: DatabaseSync, thread: string, row: Messa
 
 const isDesktopOwner = (auth: RequestAuth) => auth.kind === "loopback" && auth.desktopOwner === true && !auth.companionDevice && auth.trust !== "service";
 
-export function createDesktopTwinProvenance(database: () => DatabaseSync, register?: (thread: string) => boolean, fleet = pairedTwinIdentities) {
-  const phoneGrants = createPhoneTwinGrants(database, fleet);
+export function createDesktopTwinProvenance(database: () => DatabaseSync, register?: (thread: string) => boolean, fleet = pairedTwinIdentities, authority?: PhoneGrantAuthority) {
+  const phoneGrants = createPhoneTwinGrants(database, fleet, authority ?? {
+    current: () => false,
+    replace() { throw new Error("Phone grant registry unavailable"); },
+  });
   function actorEpoch(auth: RequestAuth, scope: string, active: Map<string, string>) {
     if (isDesktopOwner(auth)) return scope;
     if (auth.kind === "loopback" && auth.trust !== "service" && !auth.desktopOwner && auth.companionDevice) return active.get(auth.companionDevice);
@@ -121,7 +124,7 @@ export function createDesktopTwinProvenance(database: () => DatabaseSync, regist
       database().prepare("DELETE FROM desktop_twin_sends WHERE thread=?").run(thread);
     },
     retainEpoch(epoch?: string) {
-      database().prepare("DELETE FROM desktop_twin_phone_grants WHERE scope IS NOT ?").run(epoch ?? null);
+      phoneGrants.retain(epoch);
       const keep = "SELECT version FROM desktop_twin_phone_grants WHERE enabled=1";
       database().prepare(`DELETE FROM desktop_twin_sends WHERE epoch IS NOT ? AND epoch NOT IN (${keep})`).run(epoch ?? null);
       database().prepare(`DELETE FROM desktop_twin_threads WHERE epoch IS NOT ? AND epoch NOT IN (${keep})`).run(epoch ?? null);

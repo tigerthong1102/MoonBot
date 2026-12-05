@@ -7,6 +7,8 @@
 // each time the file changes, as the real app does each time its driver changes.
 import { readFileSync, unwatchFile, watchFile } from "node:fs";
 
+const inboxKey = process.env.OMB_TEST_INBOX_KEY;
+delete process.env.OMB_TEST_INBOX_KEY;
 const token = process.env.OMB_TEST_DESKTOP_OWNER_TOKEN;
 const companionToken = process.env.OMB_TEST_COMPANION_OWNER_TOKEN;
 delete process.env.OMB_TEST_COMPANION_OWNER_TOKEN;
@@ -40,6 +42,7 @@ if (token || cuaFile) {
       on(event, listener) {
         if (event !== "message") return;
         listeners.push(listener);
+        if (inboxKey) queueMicrotask(() => listener({ data: { type: "openmausbot:twin-inbox-key", key: inboxKey } }));
         if (token) queueMicrotask(() => listener({ data: { type: "openmausbot:desktop-mutation-token", token, companionToken } }));
         if (pages) queueMicrotask(() => listener({ data: { type: "openmausbot:included-pages", access: JSON.parse(pages) } }));
         if (cuaFile) queueMicrotask(() => listener({ data: cuaGrant() }));

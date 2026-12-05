@@ -33,7 +33,7 @@ export async function generatedStatus(inbox, me, localId) {
     remote: grant ? { id: grant.id, enabled: grant.enabled, expires: grant.expires, count: grant.count, ...(grant.dailyLimit !== undefined && { dailyLimit: grant.dailyLimit, usedToday: grant.usedToday, authorizedUntil: grant.authorizedUntil, leaseActive: Number.isSafeInteger(now) && grant.expires > now }) } : null };
 }
 
-export function createOnlineGenerated({ state, check, checkOnline, profile, generate, inbox, approve, reviewReply, journal, origin, monotonic = () => performance.now() }) {
+export function createOnlineGenerated({ state, check, checkOnline, profile, generate, inbox, approve, confirmGeneration, reviewReply, journal, origin, monotonic = () => performance.now() }) {
   let active, busy = false, epoch = 0;
   function reset() {
     epoch++;
@@ -167,6 +167,15 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (!sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
       const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(Math.max(1, Math.ceil(deadline - monotonic())))]);
+      const rooms = await inbox("twin-generated?rooms=1");
+      const room = rooms.owner === key.owner && rooms.rooms?.find(candidate => candidate.id === job.room && candidate.title);
+      if (!room || (job.kind && room.kind !== job.kind) || (grant.provider.release && room.recipient !== grant.provider.recipient) || !confirmGeneration ||
+          !await confirmGeneration({ room: job.room, title: room.title, question: input.question, provider: grant.provider, signal })) return;
+      const refreshed = await inbox("twin-generated?rooms=1");
+      if (refreshed.owner !== key.owner || !refreshed.rooms?.some(candidate => candidate.id === room.id &&
+          candidate.title === room.title && candidate.kind === room.kind && candidate.recipient === room.recipient)) throw unavailable();
+      if (signal.aborted || !sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
+      live(deadline);
       const response = await generate({ id: grant.twin, revision: grant.revision, key: grant.provider.key,
         question: input.question, job: job.nonce, useProvider: true,
         ...(grant.provider.release && { release: grant.provider.release }) }, signal);

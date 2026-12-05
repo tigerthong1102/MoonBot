@@ -1,3 +1,4 @@
+import { desktopInboxAuthority } from "../ai-twin-inbox-authority.ts";
 import { twinLessonKey } from "../ai-twin-lessons.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -64,6 +65,9 @@ export function generatedTwinRoute(deps: {
     ) {
       return json(res, 404, { error: "not_found" });
     }
+    const body = method === "POST" ? await readBody(req, 8192) : null;
+    if (!desktopInboxAuthority.consume(req.headers["x-twin-inbox-proof"], method, url.pathname + url.search, body))
+      return json(res, 404, { error: "not_found" });
     const twin = deps.getTwin();
     const target = current(twin);
     if (method === "GET") {
@@ -78,8 +82,8 @@ export function generatedTwinRoute(deps: {
     if (method !== "POST") return json(res, 405, { error: "method_not_allowed" });
     if (!req.headers["content-type"]?.match(/^application\/json(?:;|$)/i))
       return json(res, 415, { error: "json_required" });
-    const parsed = input.safeParse(await readBody(req, 8192));
-    if (!parsed.success || containsTwinCredential(parsed.data.question)) return json(res, 400, { error: "invalid_generated_request" });
+    const parsed = input.safeParse(body);
+    if (!parsed.success) return json(res, 400, { error: "invalid_generated_request" });
     const action = parsed.data;
     function valid() {
       const live = deps.getTwin();
@@ -95,6 +99,7 @@ export function generatedTwinRoute(deps: {
     if (!target || !valid() || busy || admitted.has(action.job) || admitted.size >= 256)
       return json(res, 409, { error: "generated_unavailable" });
     admitted.set(action.job, now + 600000);
+    if (containsTwinCredential(action.question)) return json(res, 409, { error: "generated_unavailable" });
     busy = true;
     const controller = new AbortController(),
       close = () => controller.abort();

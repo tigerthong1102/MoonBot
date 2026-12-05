@@ -8204,6 +8204,8 @@
   "personalInbox.generatedEnabled": "AI による自動返信は有効です。",
   "personalInbox.reviewedTerms": "現在のメッセージは表示されているプロバイダーに送信される場合があります。返信案は毎回、公開前に所有者が確認します。デスクトップはオンラインである必要があります。返信を公開しなくても、10分間に最大5回の試行に料金がかかる場合があります。利用金額の上限はありません。",
   "personalInbox.reviewedNotice": "メッセージは {name}（{model}、{destination}）に送信される場合があります。ここに公開する前に、アカウント所有者が Twin の返信案を確認します。",
+  "personalInbox.allowGeneration": "今回のみ許可",
+  "personalInbox.confirmGeneration": "この質問と承認済みの学習内容（ある場合）を、表示されたプロバイダーに Twin が送信することを許可しますか？返信は別途確認します。",
   "personalInbox.reviewGenerated": "公開前に Twin の返信を確認",
   "personalInbox.publishReviewed": "確認した返信を公開",
   "personalInbox.personalizedNotice": "同意すると、メッセージ、所有者が承認した1組の質問と回答、およびその形式が {name}（{model}、{destination}）に送信されます。Twin の返信はこのダイレクトチャットに表示されます。",

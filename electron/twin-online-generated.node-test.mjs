@@ -51,7 +51,7 @@ function fixture(t, overrides = {}) {
   };
   const service = createOnlineGenerated({state:()=>key,check:async()=>{ if(elapsed>=key.deadline) throw Error("expired original pairing"); },checkOnline:async()=>{},profile:async()=>({twin:{id:key.twin,revision:key.revision,paused:false},provider,choices:overrides.choices?.()}),
     generate:async (data, signal) => { generations++; assert.deepEqual(data,{id:key.twin,revision:key.revision,key:provider.key,question,job:job.nonce,useProvider:true,...(overrides.personalized && {release:"a".repeat(64)})});
-      return overrides.generate ? overrides.generate(signal) : {answer:"Fixture open."}; }, inbox, origin, reviewReply: overrides.reviewReply ?? (async () => true), approve:overrides.approve ?? (async()=>true),
+      return overrides.generate ? overrides.generate(signal) : {answer:"Fixture open."}; }, inbox, origin, confirmGeneration: overrides.confirmGeneration ?? (async () => true), reviewReply: overrides.reviewReply ?? (async () => true), approve:overrides.approve ?? (async()=>true),
     journal:{add:r=>records.set(r.id,r),remove:r=>records.delete(r.id),list:()=>[...records.values()]},monotonic:()=>elapsed});
   t.after(()=>service.reset());
   return {service,provider,room,job,calls,records,generations:()=>generations,elapsed:n=>{elapsed=n;},revoke:()=>{central=false;}, offer:(limit)=>service.offer({...provider},[room.ref],limit)};
@@ -122,6 +122,7 @@ test("a future-room signature requires explicit kind consent and rejects a diffe
     assert.deepEqual(shown.kinds, ["direct"]);
     f.job.room = randomUUID();
     f.job.kind = kind;
+    Object.assign(f.room, { id: f.job.room, kind, title: "Newly joined room" });
     await f.service.tick();
     assert.equal(f.generations(), kind === "direct" ? 1 : 0);
   }
@@ -272,4 +273,20 @@ test("personalized recipient consent resets after a send or a new grant", async 
   ui.emptyDraft(); assert(!ui.forDraft());
   consent.checked = true; consent.dispatchEvent(new Event("change"));
   id = "grant-two"; await ui.refresh(); assert(!ui.forDraft());
+});
+
+test("declining the native question review prevents provider access", async t => {
+  const f = fixture(t, { confirmGeneration: async () => false });
+  await f.offer();
+  await f.service.tick();
+  assert.equal(f.generations(), 0);
+  assert.equal(f.calls.filter(c => c.action === "finish").length, 0);
+});
+
+test("revocation during native question review prevents generation", async t => {
+  const f = fixture(t, { confirmGeneration: async () => { f.revoke(); return true; } });
+  await f.offer();
+  await f.service.tick();
+  assert.equal(f.generations(), 0);
+  assert.equal(f.calls.filter(c => c.action === "finish").length, 0);
 });

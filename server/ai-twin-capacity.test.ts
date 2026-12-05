@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { createAiTwinPreview } from "./ai-twin-preview.ts";
 import { createAiTwinStore } from "./ai-twin.ts";
+import { addHeldSecretScrubber } from "../shared/redact.ts";
 
 it("does not save recognized credentials in owner-taught lessons", () => {
   const directory = mkdtempSync(join(tmpdir(), "omb-twin-sensitive-"));
@@ -19,6 +20,33 @@ it("does not save recognized credentials in owner-taught lessons", () => {
     }
     expect(() => store.update({ id, revision, name: "Twin", style: "OTP: 123456", paused: false })).toThrow("twin_lesson_sensitive");
     expect(store.get().twin?.style).toBe("");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it("rejects stale changes before checking whether they contain a held secret", () => {
+  const directory = mkdtempSync(join(tmpdir(), "twin-stale-secret-"));
+  const remove = addHeldSecretScrubber(text => text.replaceAll("fixture-secret", "[held]"));
+  try {
+    const store = createAiTwinStore(directory, "test-workspace");
+    const view = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() }).view;
+    const stale = { id: view.twin!.id, revision: view.twin!.revision + 1 };
+    expect(() => store.update({ ...stale, name: "Twin", style: "fixture-secret", paused: false })).toThrow("Twin changed");
+    expect(() => store.saveLesson({ ...stale, saveAsLesson: true, question: "fixture-secret", answer: "Answer" })).toThrow("Twin changed");
+  } finally { remove(); rmSync(directory, { recursive: true, force: true }); }
+});
+
+it("allows pausing a legacy profile with sensitive text without retaining it in the response", () => {
+  const directory = mkdtempSync(join(tmpdir(), "twin-pause-legacy-"));
+  try {
+    const store = createAiTwinStore(directory, "test-workspace");
+    store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
+    const file = join(directory, "ai-twin", "profile.json"), legacy = JSON.parse(readFileSync(file, "utf8"));
+    legacy.twin.style = "My PIN is 1234";
+    writeFileSync(file, JSON.stringify(legacy), { mode: 0o600 });
+    const visible = store.get().twin!;
+    const paused = store.update({ id: visible.id, revision: visible.revision, name: visible.name, style: visible.style, paused: true });
+    expect(paused.twin).toMatchObject({ paused: true, style: "" });
+    expect(JSON.parse(readFileSync(file, "utf8")).twin.style).toBe("My PIN is 1234");
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 

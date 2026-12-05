@@ -1,3 +1,5 @@
+import { fixtureProof } from "../testing/twin-inbox-proof.ts";
+import { desktopInboxAuthority } from "../ai-twin-inbox-authority.ts";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -59,8 +61,10 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   if (!address || typeof address === "string") throw new Error("Missing fixture port");
   const origin = `http://127.0.0.1:${address.port}`;
   async function call(path = "", body?: object, method = body ? "POST" : "GET") {
+    const secret = "b".repeat(43);
+    if (inboxWriter) desktopInboxAuthority.receive({ type: "openmausbot:twin-inbox-key", key: secret });
     const response = await fetch(origin + AI_TWIN_PATH + path, {
-      method, headers: { "content-type": "application/json", ...(inboxWriter && { "x-openmausbot-desktop-owner": "fixture" }), ...(closeConnections ? { connection: "close" } : {}) }, ...(body && { body: JSON.stringify(body) }),
+      method, headers: { "content-type": "application/json", ...(inboxWriter && { "x-openmausbot-desktop-owner": "fixture", "x-twin-inbox-proof": fixtureProof(secret, method, AI_TWIN_PATH + path, body ?? null) }), ...(closeConnections ? { connection: "close" } : {}) }, ...(body && { body: JSON.stringify(body) }),
     });
     return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null; verification?: TwinLookupVerification } };
   }

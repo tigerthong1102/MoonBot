@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/state/api";
 import { browserRecord } from "@/lib/browser-records";
-import { brainOwner, evidenceReader, type BrainPage, type BrainEvidence } from "./brain";
+import { brainOwner, evidenceReader, matchingReference, type BrainPage, type BrainEvidence } from "./brain";
 import { withCurrentBrainPage } from "./brain-erasure";
 import { findReference, forgetReferences, grantReference } from "./twin-references";
 
@@ -80,4 +80,14 @@ it("bounds grants and keeps the underlying Second Brain page after disconnecting
   await expect(grantReference(page,signal,twin)).rejects.toThrow("reference_limit");
   await forgetReferences(twin,signal);
   expect([...records.values()]).toEqual([page]);
+});
+
+
+it("requires a unique complete keyword match and abstains on unsupported negative questions", () => {
+  const item = { page, evidence };
+  expect(matchingReference([item], "lich hop")).toBe(item);
+  for (const question of ["thanh toán", "lịch hóa đơn", "Họ", "Mai không họp?", "Mai never meets", "Mai didn’t meet", "não marca", ""]) {
+    expect(matchingReference([item], question)).toBeNull();
+  }
+  expect(matchingReference([item, { ...item, page: { ...page, id: "other" } }], "mai")).toBeNull();
 });

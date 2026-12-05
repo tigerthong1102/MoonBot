@@ -71,7 +71,8 @@ export function TwinReferenceAnswer({ twin, question, disabled }: { twin: AiTwin
     {answer && <div role="status" className="grid min-w-0 gap-1">
       <strong>{t("twinRef.answer")}</strong>
       <p dir="auto" className="whitespace-pre-wrap break-words">{answer.page.body}</p>
-      <details><summary className="break-words">{answer.page.title} · {answer.evidence.label}</summary>
+      <p>{t("twinRef.check")}</p>
+      <details open><summary className="break-words">{answer.page.title} · {answer.evidence.label}</summary>
         <blockquote dir="auto" className="whitespace-pre-wrap break-words">{answer.evidence.quote}</blockquote>
         {answer.evidence.citations.map((item, i) => <p key={i} className="whitespace-pre-wrap break-words">{item.label} · {item.quote}</p>)}
       </details>

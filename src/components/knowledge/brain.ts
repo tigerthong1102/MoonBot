@@ -202,6 +202,22 @@ export function searchPages<T extends SearchablePage>(pages: T[], question: stri
     .map((row) => row.item);
 }
 
+const negativeWords = new Set("khong chua chang not no never neither".split(" "));
+
+export function matchingReference(pages: VerifiedPage[], question: string) {
+  // Questions about absence cannot be answered by finding words that are present in a source.
+  const normalized = fold(question);
+  const words = normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (/(?:^|[^\p{L}])não(?:$|[^\p{L}])/iu.test(question) ||
+    words.some(word => negativeWords.has(word)) || /n['’]t\b/i.test(question)) return null;
+  if (!words.length) return null;
+  const matches = pages.filter(({ page, evidence }) => {
+    const content = new Set(fold(page.title + " " + page.body + " " + evidence.quote).match(/[\p{L}\p{N}]+/gu));
+    return words.every(word => content.has(word));
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
 export function sharesSource(a: BrainSource, b: BrainSource) {
   if (a.threadId !== b.threadId) return false;
   if (a.kind === "message") return b.kind === "message" && a.messageId === b.messageId && a.digest === b.digest;

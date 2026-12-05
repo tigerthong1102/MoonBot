@@ -1,7 +1,7 @@
 import { browserRecord } from "@/lib/browser-records";
 import { api } from "@/state/api";
 import { AI_TWIN_PATH, type AiTwinProfile, type AiTwinView } from "../../../shared/ai-twin";
-import { brainOwner, evidenceReader, searchPages, type BrainPage, type VerifiedPage } from "./brain";
+import { brainOwner, evidenceReader, matchingReference, type BrainPage, type VerifiedPage } from "./brain";
 import { announceBrainChange, withCurrentBrainPage } from "./brain-erasure";
 
 const limit = 12;
@@ -60,7 +60,7 @@ export async function findReference(twin: AiTwinProfile, question: string, signa
       if (evidence) items.push({ page, evidence });
     } catch { signal.throwIfAborted(); }
   }
-  const best = searchPages(items, question)[0];
+  const best = matchingReference(items, question);
   if (!best) return null;
   const evidence = await evidenceReader("local", signal, true)(best.page.source);
   if (!evidence) return null;

@@ -1,5 +1,4 @@
 import Foundation
-import PDFKit
 import ZIPFoundation
 
 public enum PhoneTwinDocument {
@@ -15,17 +14,6 @@ public enum PhoneTwinDocument {
             guard let decoded = String(data: bytes, encoding: .utf8) else { throw Failure.unsupported }
             text = decoded
         case "docx": text = try wordText(bytes)
-        case "pdf":
-            guard let pdf = PDFDocument(data: bytes), !pdf.isEncrypted, pdf.allowsCopying,
-                  (1...32).contains(pdf.pageCount) else { throw Failure.unsupported }
-            var pages = ""
-            for index in 0..<pdf.pageCount {
-                guard let page = pdf.page(at: index)?.string,
-                      !page.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                      pages.utf8.count + page.utf8.count + 1 <= maxText else { throw Failure.unsupported }
-                pages += page + "\n"
-            }
-            text = pages.trimmingCharacters(in: .whitespacesAndNewlines)
         default: throw Failure.unsupported
         }
         guard text.utf8.count <= maxText, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

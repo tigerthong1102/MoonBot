@@ -150,7 +150,7 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
                     if (paused) Text(stringResource(R.string.twin_profile_paused))
                 }
             } }
-            item { chat?.let { store -> PhoneTwinImport(store, pendingFile, { document.launch(arrayOf("text/*", "text/markdown", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream")) }, { pendingFile = null }, { load(cursors) }, paused) } }
+            item { chat?.let { store -> PhoneTwinImport(store, pendingFile, { document.launch(arrayOf("text/*", "text/markdown", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream")) }, { pendingFile = null }, { load(cursors) }, paused) } }
             item {
                 if (page.hasOlder) TextButton(onClick = { page.entries.firstOrNull()?.let { load(cursors + it.id) } }) {
                     Text(stringResource(R.string.phone_twin_older))

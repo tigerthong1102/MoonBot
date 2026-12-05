@@ -1,7 +1,5 @@
 import XCTest
 import ZIPFoundation
-import CoreGraphics
-import CoreText
 @testable import CompanionCore
 
 final class PhoneTwinDocumentTests: XCTestCase {
@@ -29,23 +27,7 @@ final class PhoneTwinDocumentTests: XCTestCase {
         XCTAssertThrowsError(try PhoneTwinDocument.read(docx(body + String(repeating: " ", count: 1_048_576)), extension: "docx"))
     }
 
-    private func pdf(withText: Bool) throws -> Data {
-        let data = NSMutableData()
-        var box = CGRect(x: 0, y: 0, width: 320, height: 240)
-        let consumer = try XCTUnwrap(CGDataConsumer(data: data))
-        let context = try XCTUnwrap(CGContext(consumer: consumer, mediaBox: &box, nil))
-        context.beginPDFPage(nil)
-        if withText {
-            context.textPosition = CGPoint(x: 20, y: 100)
-            CTLineDraw(CTLineCreateWithAttributedString(NSAttributedString(string: "Thursday")), context)
-        }
-        context.endPDFPage()
-        context.closePDF()
-        return data as Data
-    }
-
-    func testPDFRequiresText() throws {
-        XCTAssertEqual(try PhoneTwinDocument.read(pdf(withText: true), extension: "pdf"), "Thursday")
-        XCTAssertThrowsError(try PhoneTwinDocument.read(pdf(withText: false), extension: "pdf"))
+    func testRejectsPdfFiles() {
+        XCTAssertThrowsError(try PhoneTwinDocument.read(Data("%PDF-1.7".utf8), extension: "pdf"))
     }
 }

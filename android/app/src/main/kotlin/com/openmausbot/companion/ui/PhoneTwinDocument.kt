@@ -1,11 +1,6 @@
 package com.openmausbot.companion.ui
 
-import android.graphics.pdf.PdfRenderer
-import android.os.Build
-import android.os.ParcelFileDescriptor
-import android.system.Os
 import android.util.Xml
-import androidx.annotation.RequiresApi
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -21,10 +16,6 @@ internal object PhoneTwinDocument {
         val text = when (extension) {
             "txt", "md", "markdown" -> decode(bytes)
             "docx" -> wordText(bytes)
-            "pdf" -> {
-                require(Build.VERSION.SDK_INT >= 35)
-                pdfText(bytes)
-            }
             else -> error("Unsupported document")
         }
         require(text.isNotBlank() && text.toByteArray().size <= maxText)
@@ -97,34 +88,5 @@ internal object PhoneTwinDocument {
             require(output.length <= maxText)
         }
         return output.toString().trimEnd()
-    }
-
-    @RequiresApi(35)
-    private fun pdfText(bytes: ByteArray): String {
-        // A seekable anonymous descriptor keeps rejected documents out of disk caches.
-        val descriptor = Os.memfd_create("twin-document", 0)
-        try {
-            ParcelFileDescriptor.AutoCloseOutputStream(ParcelFileDescriptor.dup(descriptor)).use { it.write(bytes) }
-            Os.lseek(descriptor, 0, android.system.OsConstants.SEEK_SET)
-            ParcelFileDescriptor.dup(descriptor).use { input ->
-                PdfRenderer(input).use { pdf ->
-                    require(pdf.pageCount in 1..32)
-                    val result = StringBuilder()
-                    for (index in 0 until pdf.pageCount) {
-                        pdf.openPage(index).use { page ->
-                            val start = result.length
-                            for (part in page.textContents) {
-                                result.append(part.text).append('\n')
-                                require(result.length <= maxText)
-                            }
-                            require(result.substring(start).isNotBlank())
-                        }
-                    }
-                    return result.toString().trimEnd()
-                }
-            }
-        } finally {
-            Os.close(descriptor)
-        }
     }
 }

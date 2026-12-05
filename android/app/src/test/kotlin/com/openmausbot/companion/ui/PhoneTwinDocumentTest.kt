@@ -37,6 +37,6 @@ class PhoneTwinDocumentTest {
         assertFails { PhoneTwinDocument.read(docx(body, external), "docx") }
         assertFails { PhoneTwinDocument.read(docx("<!DOCTYPE document>" + body), "docx") }
         assertFails { PhoneTwinDocument.read(docx(body + " ".repeat(1_048_576)), "docx") }
-        assertFails { PhoneTwinDocument.read(byteArrayOf(), "pdf") }
+        assertFails { PhoneTwinDocument.read("%PDF-1.7".toByteArray(), "pdf") }
     }
 }

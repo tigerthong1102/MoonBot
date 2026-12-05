@@ -26,9 +26,9 @@ struct PhoneTwinImportView: View {
 
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
-            Text("Paste text or choose TXT, MD, DOCX body text or a searchable PDF (up to 32 pages). Files up to 4 MiB. Every PDF page needs selectable text. Scans without text and DOCX files with external links are unsupported. Limit 64 KiB and 256 lines of extracted text. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.", tableName: "PhoneTwin")
+            Text("Paste text or choose TXT, MD or DOCX body text (up to 4 MiB). DOCX files with external links are unsupported. For PDFs, paste text you have permission to copy. Scans need separate transcription. Limit 64 KiB and 256 lines of extracted text. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.", tableName: "PhoneTwin")
             Button { picking = true } label: { Text("Choose a document", tableName: "PhoneTwin") }
-                .fileImporter(isPresented: $picking, allowedContentTypes: [.plainText, .pdf, UTType(filenameExtension: "md") ?? .text, UTType(filenameExtension: "docx") ?? .data]) { result in
+                .fileImporter(isPresented: $picking, allowedContentTypes: [.plainText, UTType(filenameExtension: "md") ?? .text, UTType(filenameExtension: "docx") ?? .data]) { result in
                     switch result {
                     case .success(let url): document = url
                     case .failure: failed = true

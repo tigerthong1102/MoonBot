@@ -34,7 +34,7 @@ jobs:
       - name: Test native chat controls
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew :app:testDebugUnitTest --tests '*TranscriptPresentationTest' --tests '*ChatActionsTest' --tests '*AndroidThreadNavigationTest.standalone model sheet*' --tests '*AndroidThreadNavigationTest.native Today*'
+          ./gradlew :app:testDebugUnitTest --tests '*TranscriptPresentationTest' --tests '*ChatActionsTest' --tests '*AndroidThreadNavigationTest.standalone model sheet*' --tests '*AndroidThreadNavigationTest.native Today*' --tests '*AndroidThreadNavigationTest.accountUsage*'
       - name: Build the preview and test Vietnamese onboarding
         env:
           MOBILE_ORIGIN: ${{ vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || 'https://mobile.example.invalid' }}

@@ -162,6 +162,19 @@ it("refuses recognized secrets found in stored content on reads", () => {
   db.close();
 });
 
+it("does not return a lesson through a corrupted question or source index", () => {
+  const { db } = open();
+  const memory = createTwinSqliteMemory(db, fixtureGuard()), id = randomUUID();
+  const safe = lesson("When is delivery?");
+  memory.initialize("workspace", id, 1, profile("workspace", id, 1), [safe]);
+  db.prepare("INSERT INTO twin_memory_keys(key,lesson_id) VALUES(?,?)").run("another question", safe.id);
+  expect(() => memory.exact("workspace", id, "another question")).toThrow("Invalid Twin lesson index");
+  db.prepare("UPDATE twin_memory_lessons SET source_thread=? WHERE id=?").run("unproven-source", safe.id);
+  expect(() => memory.exact("workspace", id, safe.question)).toThrow("Invalid Twin lesson index");
+  expect(() => memory.page("workspace", id, 10)).toThrow("Invalid Twin lesson index");
+  db.close();
+});
+
 it("withdraws every indexed alias of a source in one revision", () => {
   const { db } = open();
   const memory = createTwinSqliteMemory(db, fixtureGuard());

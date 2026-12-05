@@ -140,6 +140,13 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     if ([lesson.question, lesson.answer, ...(lesson.aliases ?? [])].some(containsTwinCredential)) throw new TwinMemorySensitiveContent("Remove sensitive content before saving");
     return lesson;
   }
+  function decodeLessonRow(row: Record<string, unknown>) {
+    if (typeof row.payload !== "string") throw new Error("Invalid Twin lesson");
+    const lesson = validatedLesson(JSON.parse(row.payload));
+    const source = typeof lesson.origin === "object" ? lesson.origin.thread : null;
+    if (row.id !== lesson.id || row.updated_at !== lesson.updatedAt || row.source_thread !== source) throw new Error("Invalid Twin lesson index");
+    return lesson;
+  }
   function insertLesson(input: SqliteTwinLesson, legacy = false) {
     const lesson = validatedLesson(input);
     const keys = twinLessonKeys(lesson);
@@ -353,9 +360,10 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       assertOwner(workspace, twinId);
       const key = twinLessonKey(question);
       if (!key || !/[\p{L}\p{N}]/u.test(key)) return;
-      const rows = db.prepare("SELECT l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key=? LIMIT 2").all(key);
-      if (rows.length !== 1 || typeof rows[0]?.payload !== "string") return;
-      const lesson = validatedLesson(JSON.parse(rows[0].payload));
+      const rows = db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key=? LIMIT 2").all(key);
+      if (rows.length !== 1 || !rows[0]) return;
+      const lesson = decodeLessonRow(rows[0]);
+      if (!twinLessonKeys(lesson).includes(key)) throw new Error("Invalid Twin lesson index");
       if (!guard.allows(twinId, lesson.id)) return;
       return lesson;
       });
@@ -366,9 +374,9 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid Twin page");
       if (before && before.generation !== generation) throw new TwinMemoryRevisionConflict("Twin changed during pagination");
       const rows = before
-        ? db.prepare("SELECT payload FROM twin_memory_lessons WHERE updated_at < ? OR (updated_at = ? AND id > ?) ORDER BY updated_at DESC, id LIMIT ?").all(before.updatedAt, before.updatedAt, before.id, limit)
-        : db.prepare("SELECT payload FROM twin_memory_lessons ORDER BY updated_at DESC, id LIMIT ?").all(limit);
-      const raw = rows.map(row => validatedLesson(JSON.parse(String(row.payload))));
+        ? db.prepare("SELECT id,source_thread,updated_at,payload FROM twin_memory_lessons WHERE updated_at < ? OR (updated_at = ? AND id > ?) ORDER BY updated_at DESC, id LIMIT ?").all(before.updatedAt, before.updatedAt, before.id, limit)
+        : db.prepare("SELECT id,source_thread,updated_at,payload FROM twin_memory_lessons ORDER BY updated_at DESC, id LIMIT ?").all(limit);
+      const raw = rows.map(decodeLessonRow);
       const last = raw.at(-1);
       return { items: raw.filter(lesson => guard.allows(twinId, lesson.id)),
         ...(raw.length === limit && last ? { next: { updatedAt: last.updatedAt, id: last.id, generation } } : {}) };

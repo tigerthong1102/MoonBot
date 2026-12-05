@@ -516,9 +516,9 @@ it("reviews older private chat answers by revision and learns style only from pr
     writeFileSync(scopeFile, JSON.stringify({ twin: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: true }), { mode: 0o600 });
     expect((await learning()).examples).toEqual([]);
     expect((await request(`/api/bots/${selected.id}`, "DELETE")).status).toBe(200);
-    // Removing a conversation can invalidate its saved lesson and advance the profile revision.
     const afterSourceRemoval = await (await call()).json() as AiTwinView;
     expect(afterSourceRemoval.lessons).toEqual([]);
+    expect(afterSourceRemoval.twin!.revision).toBeGreaterThanOrEqual(disabled.twin!.revision);
     const allRevoke = await request(allPath, "PATCH", { id: afterSourceRemoval.twin!.id, revision: afterSourceRemoval.twin!.revision, enabled: false });
     expect(allRevoke.status, await allRevoke.clone().text()).toBe(200);
     const afterDelete = await (await call()).json() as AiTwinView;

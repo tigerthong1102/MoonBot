@@ -1,8 +1,14 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "Couldn’t search messages" : {"localizations":{"vi":{"stringUnit":{"state":"translated","value":"Không tìm được tin nhắn do lỗi kết nối"}},"pt-BR":{"stringUnit":{"state":"translated","value":"Não foi possível pesquisar as mensagens"}}}},
-    "The chat service is temporarily unavailable (%lld). Try again." : {"localizations":{"vi":{"stringUnit":{"state":"translated","value":"Dịch vụ chat tạm thời không khả dụng (%lld). Hãy thử lại."}},"pt-BR":{"stringUnit":{"state":"translated","value":"O serviço de chat está temporariamente indisponível (%lld). Tente novamente."}}}},
+    "%@ · connected" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "%@ · đã kết nối"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · conectado"}}}},
+    "%@ · connecting…" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "%@ · đang kết nối…"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · conectando…"}}}},
+    "%@ · offline" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "%@ · ngoại tuyến"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · offline"}}}},
+    "%@ · sign in again" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "%@ · đăng nhập lại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · entre novamente"}}}},
+    "Too many requests. Wait a moment and try again." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Có quá nhiều yêu cầu. Hãy đợi một lát rồi thử lại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Muitas solicitações. Aguarde um momento e tente novamente."}}}},
+    "The chat service returned an error (%lld)." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Dịch vụ chat trả về lỗi (%lld)."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O serviço de chat retornou um erro (%lld)."}}}},
+    "Couldn’t connect to the chat service. Check your connection and try again." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không thể kết nối với dịch vụ chat. Hãy kiểm tra kết nối rồi thử lại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível conectar ao serviço de chat. Verifique sua conexão e tente novamente."}}}},
+    "Couldn’t search messages" : {"localizations":{"vi":{"stringUnit":{"state":"translated","value":"Không thể tìm kiếm tin nhắn"}},"pt-BR":{"stringUnit":{"state":"translated","value":"Não foi possível pesquisar as mensagens"}}}},
     "Check your internet connection and try again." : {"localizations":{"vi":{"stringUnit":{"state":"translated","value":"Hãy kiểm tra kết nối internet rồi thử lại."}},"pt-BR":{"stringUnit":{"state":"translated","value":"Verifique sua conexão com a internet e tente novamente."}}}},
     "Loading conversations…" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đang tải hội thoại…"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Carregando conversas…"}}}},
     "Couldn’t load conversations" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không tải được hội thoại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível carregar as conversas"}}}},

@@ -100,7 +100,8 @@ final class SessionRequestTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]
         let transport = URLSession(configuration: config)
-        let connection = Connection(id: "roster", name: "Account", host: "127.0.0.1", port: 19991,
+        let endpoint = try XCTUnwrap(CompanionEndpoint(url: "https://roster.example.invalid", kind: .hosted, priority: 1))
+        let connection = Connection(id: "roster", name: "Account", host: endpoint.host, port: 443, activeEndpoint: endpoint,
                                     serverEnvironmentId: "startupbot-mobile:fixture")
         let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
         let session = Session(fixtureClient: client)

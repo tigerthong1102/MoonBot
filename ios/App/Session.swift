@@ -883,8 +883,12 @@ final class Session: ObservableObject {
                [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet, .networkConnectionLost, .timedOut].contains(network.code) {
                 return AppLanguage.message("Check your internet connection and try again.")
             }
-            if case let APIError.status(code, _) = error, ConnectionAdvice.shouldTryAnotherRoute(after: error) {
-                return AppLanguage.message("The chat service is temporarily unavailable (\(code)). Try again.")
+            if case let APIError.status(code, _) = error {
+                if code == 429 { return AppLanguage.message("Too many requests. Wait a moment and try again.") }
+                return AppLanguage.message("The chat service returned an error (\(code)).")
+            }
+            if case APIError.transport = error {
+                return AppLanguage.message("Couldn’t connect to the chat service. Check your connection and try again.")
             }
             return error.localizedDescription
         }

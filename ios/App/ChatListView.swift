@@ -239,6 +239,14 @@ struct ChatListView: View {
     }
 
     private var headerSubtitle: String {
+        if session.isMobileAccount, let name = session.connection?.name {
+            switch session.status {
+            case .live: return AppLanguage.message("\(name) · connected")
+            case .connecting: return AppLanguage.message("\(name) · connecting…")
+            case .offline: return AppLanguage.message("\(name) · offline")
+            case .unauthorized, .unpaired: return AppLanguage.message("\(name) · sign in again")
+            }
+        }
         let name = session.connection?.name ?? "Not paired"
         switch session.status {
         case .live: return "\(name) · connected"

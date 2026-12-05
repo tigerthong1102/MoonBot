@@ -1,3 +1,4 @@
+import { messageFileIdentity } from "./desktop-twin-database-identity.ts";
 import { createDesktopTwinProvenance, DESKTOP_TWIN_PROOF_SCHEMA, stageDesktopTwinRow } from "./desktop-twin-provenance.ts";
 import { clearTranscriptRows, deleteTranscriptRows, referencingThreads, TRANSCRIPT_RETENTION_SCHEMA } from "./transcript-rows.ts";
 import { randomUUID } from "node:crypto";
@@ -30,6 +31,7 @@ export type { SearchHit } from "./message-search-query.ts";
 
 const DB_FILE = () => join(DATA_DIR, "messages.db");
 let handle: DatabaseSync | null = null;
+let openedIdentity: string | undefined;
 let handlePath: string | null = null;
 let handleCheckedAt = 0;
 let statements = new Map<string, StatementSync>();
@@ -46,7 +48,9 @@ function open(): DatabaseSync {
   try {
     chmodSync(file, 0o600);
   } catch {}
+  const beforeOpen = messageFileIdentity(file);
   const db = new DatabaseSync(file);
+  openedIdentity = beforeOpen === messageFileIdentity(file) ? beforeOpen : undefined;
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA synchronous = NORMAL");
   db.exec(`
@@ -147,7 +151,13 @@ const UPSERT_MESSAGE =
 const messageRow = (threadId: string, message: Message) =>
   [threadId, message.id, message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message), cjkSearchText(message.text)] as const;
 
-export const desktopTwinProvenance = createDesktopTwinProvenance(db);
+export const desktopTwinProvenance = {
+  ...createDesktopTwinProvenance(db),
+  fileCurrent() {
+    try { db(); return openedIdentity === undefined ? undefined : openedIdentity === messageFileIdentity(DB_FILE()); }
+    catch { return false; }
+  },
+};
 export const learnedSkillUsage = createSkillUsage(prepared);
 export const workBotDataJournal = createWorkBotDataJournal(db, writeFollowups);
 

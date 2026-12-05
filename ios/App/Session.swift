@@ -276,7 +276,7 @@ final class Session: ObservableObject {
             restorePending = true
             status = .offline(
                 (error as? KeychainError)?.isLocked == true
-                    ? AppLanguage.message("Unlock this device to reach your computer.")
+                    ? (saved.isStandaloneAccount ? AppLanguage.message("Unlock this device to reconnect to your account.") : AppLanguage.message("Unlock this device to reach your computer."))
                     : error.localizedDescription
             )
             return
@@ -610,6 +610,7 @@ final class Session: ObservableObject {
         }
         endLinger()
         guard client != nil, streamTask == nil else { return }
+        status = .connecting
         reconnectDelay = 0
         streamGeneration += 1
         let generation = streamGeneration
@@ -697,6 +698,12 @@ final class Session: ObservableObject {
             if isCurrent(client, generation: generation) { actionError = error.localizedDescription }
             return nil
         }
+    }
+
+    func retryOfflineRoster() {
+        guard case .offline = status else { return }
+        restartStream()
+        connect()
     }
 
     func refresh() async {
@@ -795,6 +802,7 @@ final class Session: ObservableObject {
                             try await hydrate(using: client)
                             state.resetCursor(cursor, replayMobileText: isMobileAccount)
                         }
+                        guard !Task.isCancelled, clientRevision == revision else { return }
                         status = .live
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
@@ -810,9 +818,11 @@ final class Session: ObservableObject {
                     NotificationCoordinator.shared.setBadge(state.unreadCount)
                     state.advance(to: frame.seq)
                 }
+                guard !Task.isCancelled, clientRevision == revision else { return }
                 log.notice("stream ended without an error")
                 status = .offline(AppLanguage.message("Lost the connection."))
             } catch let error as APIError where error.isUnauthorized {
+                guard !Task.isCancelled, clientRevision == revision else { return }
                 log.error("stream refused: unauthorized")
                 rejectCurrentSession(revision)
                 return
@@ -867,6 +877,16 @@ final class Session: ObservableObject {
             client = CompanionClient(connection: connection.dialing(candidate), token: token)
             next = candidate.displayAddress
             log.info("advancing to companion route \(candidate.url, privacy: .public)")
+        }
+        if connection.isStandaloneAccount {
+            if let network = error as? URLError,
+               [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet, .networkConnectionLost, .timedOut].contains(network.code) {
+                return AppLanguage.message("Check your internet connection and try again.")
+            }
+            if case let APIError.status(code, _) = error, ConnectionAdvice.shouldTryAnotherRoute(after: error) {
+                return AppLanguage.message("The chat service is temporarily unavailable (\(code)). Try again.")
+            }
+            return error.localizedDescription
         }
         if let urlError = error as? URLError {
             return ConnectionAdvice.message(

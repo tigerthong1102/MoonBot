@@ -64,6 +64,56 @@ final class DeferredResponseProtocol: URLProtocol {
 
 final class SessionRequestTests: XCTestCase {
     @MainActor
+    func testRosterSeparatesOfflineLoadingAndVerifiedEmpty() {
+        func view(_ status: Session.Status, empty: Bool = true, account: Bool = true, query: Bool = false) -> RosterPlaceholder {
+            RosterPlaceholder(status: status, empty: empty, standalone: account, searchingForText: query)
+        }
+        XCTAssertEqual(view(.connecting), .loading)
+        XCTAssertEqual(view(.offline("unreachable")), .offline("unreachable"))
+        XCTAssertEqual(view(.offline("unreachable"), query: true), .offline("unreachable"))
+        XCTAssertEqual(view(.offline("unreachable"), empty: false), .none)
+        XCTAssertEqual(view(.connecting, empty: false), .none)
+        XCTAssertEqual(view(.live), .emptyAccount)
+        XCTAssertEqual(view(.live, account: false), .emptyComputer)
+        XCTAssertEqual(view(.live, query: true), .noMatches)
+        XCTAssertEqual(view(.unauthorized), .none)
+        XCTAssertEqual(view(.unpaired), .none)
+    }
+
+    @MainActor
+    func testOfflineRosterRetryStartsOneFreshIdentityCheck() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        let connection = Connection(id: "roster", name: "Account", host: "127.0.0.1", port: 19991,
+                                    serverEnvironmentId: "startupbot-mobile:fixture")
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client)
+        defer { session.disconnect(); DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        DeferredResponseProtocol.resetRequests()
+        let first = expectation(description: "Initial environment check")
+        DeferredResponseProtocol.started = { first.fulfill() }
+        session.connect()
+        await fulfillment(of: [first], timeout: 5)
+        let second = expectation(description: "Stream identity check")
+        DeferredResponseProtocol.started = { second.fulfill() }
+        try DeferredResponseProtocol.finish(status: 503, body: "{}")
+        await fulfillment(of: [second], timeout: 5)
+        let offline = expectation(description: "Connection failed")
+        let observation = session.$status.sink { if case .offline = $0 { offline.fulfill() } }
+        try DeferredResponseProtocol.finish(status: 503, body: "{}")
+        await fulfillment(of: [offline], timeout: 5)
+        observation.cancel()
+        let retry = expectation(description: "Retry environment check")
+        DeferredResponseProtocol.started = { retry.fulfill() }
+        session.retryOfflineRoster()
+        session.retryOfflineRoster()
+        XCTAssertEqual(session.status, .connecting)
+        await fulfillment(of: [retry], timeout: 5)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 3)
+    }
+
+    @MainActor
     func testAccountUsageDiscardsPendingResultAfterAddressChangeWithSameID() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]

@@ -7,6 +7,20 @@ private struct SearchRequest: Equatable {
     let clearRevisions: [String: Int]
 }
 
+enum RosterPlaceholder: Equatable {
+    case none, loading, offline(String), noMatches, emptyAccount, emptyComputer
+
+    init(status: Session.Status, empty: Bool, standalone: Bool, searchingForText: Bool) {
+        guard empty else { self = .none; return }
+        switch status {
+        case .connecting: self = .loading
+        case let .offline(reason): self = .offline(reason)
+        case .live: self = searchingForText ? .noMatches : (standalone ? .emptyAccount : .emptyComputer)
+        case .unauthorized, .unpaired: self = .none
+        }
+    }
+}
+
 struct ChatListView: View {
     @EnvironmentObject private var session: Session
     @State private var query = ""
@@ -31,7 +45,10 @@ struct ChatListView: View {
             GeometryReader { geo in
             VStack(spacing: 0) {
                 header
-                StatusBanner()
+                switch placeholder {
+                case .offline, .loading: EmptyView()
+                default: StatusBanner()
+                }
 
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -77,19 +94,7 @@ struct ChatListView: View {
                     .padding(.bottom, Self.barClearance)
                 }
                 .refreshable { await session.refresh() }
-                .overlay {
-                    if rosterIsEmpty {
-                        ContentUnavailableView(
-                            query.isEmpty ? "No bots yet" : "Nothing matches",
-                            systemImage: query.isEmpty ? "bubble.left.and.bubble.right" : "magnifyingglass",
-                            description: Text(
-                                query.isEmpty
-                                    ? "Bots you create on your computer show up here."
-                                    : "No thread matches \u{201C}\(query)\u{201D}."
-                            )
-                        )
-                    }
-                }
+                .overlay { placeholderView }
             }
             .frame(maxWidth: CompanionLayout.rosterWidth, maxHeight: .infinity, alignment: .top)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -510,6 +515,38 @@ struct ChatListView: View {
 
     private var waitingChats: Set<String> {
         Set(session.state.pendingApprovals.compactMap { session.state.chat(forThread: $0.threadId)?.id })
+    }
+
+    private var placeholder: RosterPlaceholder {
+        RosterPlaceholder(status: session.status, empty: rosterIsEmpty,
+                          standalone: session.isMobileAccount, searchingForText: !query.isEmpty)
+    }
+
+    @ViewBuilder
+    private var placeholderView: some View {
+        switch placeholder {
+        case .none:
+            EmptyView()
+        case .loading:
+            ProgressView("Loading conversations…")
+        case let .offline(reason):
+            ContentUnavailableView {
+                Label("Couldn’t load conversations", systemImage: "wifi.slash")
+            } description: {
+                Text(verbatim: reason)
+            } actions: {
+                Button("Retry") { session.retryOfflineRoster() }
+                    .accessibilityIdentifier("retry-offline-roster")
+            }
+        case .emptyAccount:
+            ContentUnavailableView("No conversations yet", systemImage: "bubble.left.and.bubble.right")
+        case .emptyComputer:
+            ContentUnavailableView("No bots yet", systemImage: "bubble.left.and.bubble.right",
+                                   description: Text("Bots you create on your computer show up here."))
+        case .noMatches:
+            ContentUnavailableView("Nothing matches", systemImage: "magnifyingglass",
+                                   description: Text("No thread matches \u{201C}\(query)\u{201D}."))
+        }
     }
 
     private var rosterIsEmpty: Bool {

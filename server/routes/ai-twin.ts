@@ -236,13 +236,19 @@ export function createAiTwinRoutes(deps: {
           if (!authorized() || deps.blocked()) throw new TwinConflict();
           const latest = store.get();
           if (useMemory && verification) throw new TwinConflict();
-          if (latest.twin?.revision !== revision || latest.twin.id !== id || latest.twin.paused) throw new TwinConflict();
+          if (latest.twin?.revision !== revision || latest.twin.id !== id || latest.twin.paused || latest.twin.style !== twin!.style) throw new TwinConflict();
           if (observedExact) {
             const matches = (latest.lessons ?? []).filter(entry => twinLessonKeys(entry).includes(twinLessonKey(question)));
             if (matches.length !== 1 || matches[0]!.id !== observedExact) throw new TwinConflict();
           }
           const usable = new Set(uniqueLessons(latest.lessons ?? []).map(entry => entry.id));
           if (observed.some(lessonId => !usable.has(lessonId))) throw new TwinConflict();
+          const relevant = observedExact ? [observedExact] : observed;
+          for (const lessonId of relevant) {
+            const original = current.lessons?.find(entry => entry.id === lessonId);
+            const now = latest.lessons?.find(entry => entry.id === lessonId);
+            if (!original || !now || JSON.stringify(original) !== JSON.stringify(now)) throw new TwinConflict();
+          }
         }
         try {
           const exactMatch = useMemory ? store.lookupLesson({ id, revision, question }) : null;
@@ -259,11 +265,12 @@ export function createAiTwinRoutes(deps: {
           if (isLookup) return json(res, 200, { lesson: visibleLesson(lesson), ...(lesson && !exactMatch ? { match: "semantic" } : {}) });
 
           const style = useMemory ? deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal) : undefined;
-          const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence });
-          assertCurrent();
-          if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal))) {
-            throw new TwinConflict();
-          }
+          const assertDraftCurrent = () => {
+            assertCurrent();
+            if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal))) throw new TwinConflict();
+          };
+          const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence }, assertDraftCurrent);
+          assertDraftCurrent();
           return json(res, 200, { draft, ...(lesson ? { lesson: visibleLesson(lesson), match: exactMatch ? "exact" : "semantic" } : {}) });
         } catch (error) {
           if (disconnected.signal.aborted) return;

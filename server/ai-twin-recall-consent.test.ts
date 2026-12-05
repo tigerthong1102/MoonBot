@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { AiTwinLesson, AiTwinProfile } from "../shared/ai-twin.ts";
+import { addHeldSecretScrubber } from "../shared/redact.ts";
 import { createAiTwinPreview } from "./ai-twin-preview.ts";
 
 const twin: AiTwinProfile = { id: "twin", name: "Fixture", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 };
@@ -40,6 +41,64 @@ it("does not send recognizable credentials to a provider or return them from its
   expect(generateText).not.toHaveBeenCalled();
   generateText.mockResolvedValueOnce("My PIN is 1234");
   await expect(preview.draft(twin, "What is the delivery policy?", key, new AbortController().signal)).rejects.toThrow("twin_preview_unavailable");
+});
+
+it("checks current authorization at the moment a queued provider request starts", async () => {
+  let allowed = true, sent = 0;
+  const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  const preview = createAiTwinPreview({ selection: () => ({ instanceId: "fixture", model: "fixture" }),
+    jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: async (_prompt, options) => {
+      allowed = false;
+      options?.beforeRequest?.();
+      sent++;
+      return "Fixture response";
+    } }) } });
+  const current = () => { if (!allowed) throw new Error("authorization revoked"); };
+  await expect(preview.draft(twin, "What is the delivery policy?", preview.provider(twin.id)!.key, new AbortController().signal, undefined, current)).rejects.toThrow("authorization revoked");
+  expect(sent).toBe(0);
+});
+
+it.each([1, 2])("rechecks authorization at semantic provider request %s", async blockedRequest => {
+  let request = 0, sent = 0;
+  const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  const preview = createAiTwinPreview({ selection: () => ({ instanceId: "fixture", model: "fixture" }),
+    jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: async (_prompt, options) => {
+      request++;
+      options?.beforeRequest?.();
+      sent++;
+      return request === 1 ? "0" : "SAME";
+    } }) } });
+  const current = () => { if (request === blockedRequest) throw new Error("authorization revoked"); };
+  await expect(preview.recall(twin, "What is the delivery policy?", [lesson("one", "What is the delivery policy?", true)], preview.provider(twin.id)!.key, new AbortController().signal, current)).rejects.toThrow("authorization revoked");
+  expect(sent).toBe(blockedRequest - 1);
+});
+
+it("rechecks held secrets when a queued request starts", async () => {
+  const secret = "synthetic-sensitive-fixture", instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  let sent = 0, remove = () => {};
+  const preview = createAiTwinPreview({ selection: () => ({ instanceId: "fixture", model: "fixture" }),
+    jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: async (_prompt, options) => {
+      remove = addHeldSecretScrubber(text => text.replaceAll(secret, "[held]"));
+      options?.beforeRequest?.(); sent++; return "Fixture response";
+    } }) } });
+  try {
+    await expect(preview.draft(twin, `Question ${secret}`, preview.provider(twin.id)!.key, new AbortController().signal)).rejects.toThrow("twin_preview_unavailable");
+    expect(sent).toBe(0);
+  } finally { remove(); }
+});
+
+it("withholds a response if a secret becomes protected while the provider is running", async () => {
+  const secret = "synthetic-newly-protected-fixture", instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  let remove = () => {};
+  const preview = createAiTwinPreview({ selection: () => ({ instanceId: "fixture", model: "fixture" }),
+    jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: async (_prompt, options) => {
+      options?.beforeRequest?.();
+      remove = addHeldSecretScrubber(text => text.replaceAll(secret, "[held]"));
+      return "Fixture response";
+    } }) } });
+  try {
+    await expect(preview.draft(twin, `Question ${secret}`, preview.provider(twin.id)!.key, new AbortController().signal)).rejects.toThrow("twin_preview_unavailable");
+  } finally { remove(); }
 });
 
 it.each([true, false])("refuses ambiguous duplicate questions even when provider permission is %s", async (allowed) => {

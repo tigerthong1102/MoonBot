@@ -1385,3 +1385,32 @@ it("offers to forget only the lesson with a structurally unsupported source duri
   expect(removed.status).toBe(200);
   expect(f.disk.conversationSources().map(source => source.thread)).toEqual([good!.thread]);
 }, 120_000);
+
+it("keeps a corrected single-source desktop lesson out of repeated lookup and grounded preview", async () => {
+  const f = await fixture(false, undefined, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  const bot = f.store.createBot({ name: "Shipping schedule" }, { seedMessages: false });
+  const thread = bot.threadId;
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+  const write = (text: string) => {
+    const sendId = randomUUID();
+    return desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+      ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId }),
+    }));
+  };
+  const question = "When do our orders ship?", answer = "Every Friday at noon.";
+  await write("Q: " + question + "\nA: " + answer);
+  const example = (await f.call("/learning")).data.examples.find(row => row.thread === thread)!;
+  const approved = await f.call("/lessons", { ...f.version(), question, answer, saveAsLesson: true, allowProvider: true,
+    example: { thread, message: example.message, digest: example.digest } });
+  expect(approved.status).toBe(200);
+  const lookup = () => f.call("/lookup", { ...f.version(), question });
+  expect((await lookup()).data.lesson?.answer).toBe(answer);
+  await write("Q: " + question + "\nA: Every Monday instead.");
+  for (let i = 0; i < 3; i++) expect((await lookup()).data.lesson).toBeNull();
+  const preview = () => f.call("/preview", { ...f.version(), question, key: approved.data.preview!.key, useProvider: true, useMemory: true });
+  for (let i = 0; i < 2; i++) expect((await preview()).data.lesson).toBeUndefined();
+  expect(f.writer.mock.calls.flat().join(" ")).not.toContain(answer);
+});

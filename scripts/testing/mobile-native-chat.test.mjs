@@ -2,10 +2,17 @@ import { draftKeys, unsealDraft } from "../../electron/mobile-desktop-envelope.m
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { join } from "node:path";
-import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
+import { digest, Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
+
+const specOverride=vi.hoisted(()=>({}));
+vi.mock("../../apps/ai-pilot/mobile-openai-specs.mjs",()=>({
+  reviewedOpenAISpec:()=>({project:"proj_fixture",tariff:"fixture-standard",model:"fixture",revision:"one",tier:"default",currency:"USD",
+    validFrom:0,expiresAt:4102444800000,contextTokens:100000,maxOutput:32,
+    usdPerMillion:{input:"1",cached:"0.5",output:"2"},...specOverride}),
+}));
 
 let fixture;
 beforeEach(async () => { fixture = await startMobileFixture(); });
@@ -1168,5 +1175,299 @@ it("rejects a deleted draft scope on both the replacement and a sibling under it
     expect(await response.json()).toEqual({error:"thread_changed"});
     expect(snapshot()).toEqual(before);
     expect(fixture.generations).toHaveLength(1);
+  }
+});
+
+async function personalFixture() {
+  const token=await signIn("alice");
+  const {bots:[bot]}=await (await request(token,"/api/bots")).json();
+  const threadId=bot.threadId;
+  const {account,historyGeneration,threadInstance}=await (await request(token,"/api/threads/"+threadId+"/messages")).json();
+  const input={account,historyGeneration,threadInstance,threadId,id:"a1234567-abcd-4123-8123-123456789abc",provider:"openai-direct",payer:"personal",
+    model:"fixture",key:"synthetic-test-only",prompt:"test message"};
+  const post=(action,fields)=>request(token,"/api/bots/"+bot.id+"/personal-"+action,fields);
+  expect((await post("quote",input)).status).toBe(404);
+  fixture.settings.openAITextPolicy={owner:account,keyHash:digest(input.key),project:"proj_fixture",contextTokens:100000,policy:{enabled:true,revision:"one",provider:input.provider,model:input.model,tier:"default",currency:"USD",
+    maxInput:"100000",maxOutput:"32",usdPerMillion:{input:"1",cached:"0.5",output:"2"}}};
+  expect((await post("quote",input)).status).toBe(400);
+  const quote=await (await post("quote",{...input,key:undefined})).json();
+  expect(quote).toMatchObject({reservedMicros:100064,context:"current-prompt-only",
+    tariff:{id:"fixture-standard",validFrom:0,expiresAt:4102444800000}});
+  expect(JSON.stringify(quote)).not.toContain(input.key);
+  const send={...input,confirmation:quote.confirmation};
+  return {post,send,input,token,bot};
+}
+
+it("quotes and dispatches personal OpenAI once without a wallet, key persistence or provider fallback",async()=>{
+  const {post,send,input,token,bot}=await personalFixture();
+  const {threadId}=input;
+  const chunk=fields=>"data: "+JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"fixture-id",...fields})+"\n\n";
+  fixture.behavior.openAI=vi.fn(async init=>{
+    expect(init.headers.authorization).toBe("Bearer "+input.key);
+    expect(init.headers["OpenAI-Project"]).toBe("proj_fixture");
+    expect(JSON.parse(init.body)).toMatchObject({store:false,service_tier:"default",messages:[{role:"user",content:input.prompt}]});
+    return new Response(chunk({choices:[{index:0,delta:{content:"answer"},finish_reason:"stop"}]})+
+      chunk({choices:[],usage:{prompt_tokens:2,completion_tokens:3,total_tokens:5}})+"data: [DONE]\n\n",
+      {headers:{"content-type":"text/event-stream"}});
+  });
+  for(const change of [{prompt:"changed"},{threadInstance:randomUUID()},{key:"other"}])
+    expect((await post("messages",{...send,...change})).status).toBe(409);
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  expect(await (await post("messages",send)).json()).toMatchObject({ok:true,billing:"unverified",threadId});
+  expect((await post("messages",send)).status).toBe(409);
+  expect((await request(token,"/api/bots/"+bot.id+"/messages",{threadId,sendId:input.id,text:input.prompt})).status).toBe(409);
+  fixture.grant("alice");
+  const base="/api/bots/"+bot.id;
+  const sibling=(await (await request(token,base+"/tasks",{title:"Other"})).json()).bot.threadId;
+  expect((await request(token,base+"/messages",{threadId:sibling,sendId:input.id.toUpperCase(),text:input.prompt})).status).toBe(409);
+  const roster=await (await request(token,"/api/bots")).json();
+  const task=roster.bots[0].tasks.find(t=>t.threadId===threadId);
+  expect(task).toMatchObject({provider:input.provider,payer:"personal",modelReadOnly:true,
+    modelSelection:{instanceId:"openai-direct",model:input.model}});
+  const page=await (await request(token,"/api/threads/"+threadId+"/messages")).json();
+  expect(page.messages).toHaveLength(2);
+  for (const message of page.messages)
+    expect(message).toMatchObject({provider:input.provider,payer:"personal",model:input.model});
+  const patch=await fetch(fixture.url+"/api/bots/"+bot.id+"/tasks/"+threadId,{method:"PATCH",
+    headers:{authorization:"Bearer "+token,"content-type":"application/json"},
+    body:JSON.stringify({modelSelection:bot.modelSelection,requireAvailableModel:true})});
+  expect(patch.status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+  const db=fixture.ledger.db;
+  expect(db.prepare("SELECT state,answer FROM mobile_turns").all()).toEqual([{state:"complete",answer:"answer"}]);
+  expect(db.prepare("SELECT * FROM requests").all()).toEqual([]);
+  expect(db.prepare("SELECT * FROM mobile_provider_keys").all()).toEqual([]);
+  expect(db.prepare("SELECT cost,reserved FROM mobile_byok_usage").all()).toEqual([{cost:null,reserved:100064}]);
+  expect(fixture.generations).toEqual([]);
+});
+
+it.each(["stop","logout"])("retains personal exposure but discards late OpenAI output after %s",async action=>{
+  const {post,send,input,token,bot}=await personalFixture();
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();
+  fixture.behavior.openAI=async()=>{
+    entered.resolve();
+    await release.promise;
+    const event=JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"late",
+      choices:[{index:0,delta:{content:"late answer"},finish_reason:"stop"}]});
+    const usage=JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"late",choices:[],
+      usage:{prompt_tokens:2,completion_tokens:3,total_tokens:5}});
+    return new Response("data: "+event+"\n\ndata: "+usage+"\n\ndata: [DONE]\n\n",{headers:{"content-type":"text/event-stream"}});
+  };
+  const running=post("messages",send);
+  try {
+    await entered.promise;
+    const response=action==="stop"
+      ? await request(token,"/api/bots/"+bot.id+"/interrupt",{threadId:input.threadId,turnId:input.id})
+      : await request(token,"/api/auth/logout",{});
+    expect(response.status).toBe(200);
+  } finally {
+    release.resolve();
+  }
+  expect((await running).ok).toBe(false);
+  const db=fixture.ledger.db;
+  expect(db.prepare("SELECT state,answer FROM mobile_turns").get()).toEqual({state:action==="stop"?"stopped":"interrupted",answer:""});
+  expect(db.prepare("SELECT reserved,cost FROM mobile_byok_usage").get()).toEqual({reserved:100064,cost:null});
+});
+
+it("binds personal consent to the approved project and keeps ambiguous exposure across reopen",async()=>{
+  const {post,send}=await personalFixture();
+  const profile=fixture.settings.openAITextPolicy;
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  for (const changed of [{owner:"bob"},{project:"proj_other"},{contextTokens:100001}]) {
+    fixture.settings.openAITextPolicy={...profile,...changed};
+    expect((await post("messages",send)).status).toBe(409);
+  }
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  fixture.settings.openAITextPolicy=profile;
+  expect((await post("messages",send)).status).toBe(503);
+  await fixture.reopen();
+  expect((await post("messages",send)).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+  const row=fixture.ledger.db.prepare("SELECT cost,reserved,streamEvidence FROM mobile_byok_usage").get();
+  expect(row).toMatchObject({cost:null,reserved:100064});
+  expect(JSON.parse(row.streamEvidence)).toMatchObject({project:profile.project,usage:null});
+});
+
+it.each(["over","eof","contradiction","duplicate"])("persists OpenAI usage before DONE and fences suspect exposure after reopen (%s)",async kind=>{
+  const {post,send,input}=await personalFixture();
+  const next={...input,id:randomUUID()};
+  const quote=await (await post("quote",{...next,key:undefined})).json();
+  expect(quote.confirmation).toBeTruthy();
+  const frame=fields=>"data: "+JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"observed",...fields})+"\n\n";
+  const usage=(n,total=n+1)=>frame({choices:[],usage:{prompt_tokens:n,completion_tokens:1,total_tokens:total}});
+  const first=kind==="over" ? 200000 : 2;
+  fixture.behavior.openAI=vi.fn(async()=>new Response(
+    frame({choices:[{index:0,delta:{content:"answer"},finish_reason:"stop"}]})+
+    usage(first,kind==="contradiction" ? 99 : first+1)+(kind==="duplicate" ? usage(200000) : "")+
+    (kind==="eof" ? "" : "data: [DONE]\n\n"),{headers:{"content-type":"text/event-stream"}}));
+  expect((await post("messages",send)).status).toBe(503);
+  await fixture.reopen();
+  const db=fixture.ledger.db;
+  const row=db.prepare("SELECT * FROM mobile_byok_usage").get();
+  expect(row).toMatchObject({cost:null,reserved:100064,generation:"observed"});
+  const evidence=JSON.parse(row.streamEvidence);
+  expect(evidence.observations[0].input).toBe(first);
+  if(kind==="duplicate") expect(evidence.observations[1]).toMatchObject({invalid:true,input:200000});
+  if(kind!=="contradiction") expect(evidence.usage.input).toBe(first);
+  if(kind==="eof") {
+    expect(evidence.blocked).toBeFalsy();
+    return;
+  }
+  expect(evidence.blocked).toBe(true);
+  db.prepare("UPDATE mobile_byok_usage SET created=0").run();
+  expect((await post("quote",{...next,key:undefined})).status).toBe(409);
+  expect((await post("messages",{...next,confirmation:quote.confirmation})).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+  expect(db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(1);
+});
+
+it.each(["model","tier","generation"])("blocks after contradictory %s on an OpenAI delta without usage",async kind=>{
+  const {post,send,input}=await personalFixture();
+  const next={...input,id:randomUUID()};
+  const quote=await (await post("quote",{...next,key:undefined})).json();
+  expect(quote.confirmation).toBeTruthy();
+  const frame=fields=>"data: "+JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"first",usage:null,
+    choices:[{index:0,delta:{content:"private reply"},finish_reason:null}],...fields})+"\n\n";
+  const mismatch={model:{model:"unexpected"},tier:{service_tier:"priority"},generation:{id:"second"}}[kind];
+  fixture.behavior.openAI=vi.fn(async()=>new Response((kind==="generation" ? frame({}) : "")+frame(mismatch),
+    {headers:{"content-type":"text/event-stream"}}));
+  expect((await post("messages",send)).status).toBe(503);
+  await fixture.reopen();
+  const db=fixture.ledger.db;
+  const row=db.prepare("SELECT * FROM mobile_byok_usage").get();
+  expect(row).toMatchObject({generation:"first",reserved:100064,cost:null});
+  expect(row.streamEvidence).not.toContain("private reply");
+  expect(JSON.parse(row.streamEvidence)).toMatchObject({blocked:true,usage:null,observations:[{
+    invalid:true,generation:mismatch.id ?? "first",model:mismatch.model ?? input.model,tier:mismatch.service_tier ?? null
+  }]});
+  expect(db.prepare("SELECT answer,state FROM mobile_turns").get()).toEqual({answer:"",state:"interrupted"});
+  expect((await post("quote",{...next,key:undefined})).status).toBe(409);
+  expect((await post("messages",{...next,confirmation:quote.confirmation})).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+});
+
+it("rejects a self-declared tiny context or reduced prices before quoting or dispatching",async()=>{
+  const {post,input,send}=await personalFixture();
+  const profile=fixture.settings.openAITextPolicy;
+  const policy=profile.policy;
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  for(const changed of [
+    {contextTokens:64,policy:{...policy,maxInput:"64"}},
+    {contextTokens:64},
+    {policy:{...policy,usdPerMillion:{...policy.usdPerMillion,input:"0.5"}}},
+    {policy:{...policy,usdPerMillion:{...policy.usdPerMillion,output:"1"}}},
+    {policy:{...policy,maxOutput:"33"}},
+  ]) {
+    fixture.settings.openAITextPolicy={...profile,...changed};
+    expect((await post("quote",{...input,key:undefined,prompt:"x".repeat(8192)})).status).toBe(409);
+    expect((await post("messages",send)).status).toBe(409);
+  }
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  expect(fixture.ledger.db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(0);
+});
+
+it("reserves the full reviewed window before concurrent dispatch and carries it across restart",async()=>{
+  const {post,input,token,bot}=await personalFixture();
+  const base="/api/bots/"+bot.id;
+  const make=async()=>{
+    const threadId=(await (await request(token,base+"/tasks",{title:"Other"})).json()).bot.threadId;
+    const {threadInstance}=await (await request(token,"/api/threads/"+threadId+"/messages")).json();
+    const next={...input,id:randomUUID(),threadId,threadInstance,prompt:"x".repeat(8192)};
+    const quote=await (await post("quote",{...next,key:undefined})).json();
+    expect(quote.reservedMicros).toBe(100064);
+    return {...next,confirmation:quote.confirmation};
+  };
+  const sends=[];
+  for(let i=0;i<13;i++) sends.push(await make());
+  const release=Promise.withResolvers();
+  fixture.behavior.openAI=vi.fn(async()=>{
+    await release.promise;
+    return new Response("",{status:429});
+  });
+  const statuses=[];
+  const pending=sends.slice(0,12).map(async body=>statuses.push((await post("messages",body)).status));
+  try {
+    await vi.waitFor(()=>expect(statuses).toHaveLength(10),{timeout:3000});
+    expect(statuses.every(status=>status===429)).toBe(true);
+    expect(fixture.behavior.openAI).toHaveBeenCalledTimes(2);
+    expect(fixture.ledger.db.prepare("SELECT sum(reserved) n FROM mobile_byok_usage WHERE cost IS NULL").get().n).toBe(200128);
+  } finally {
+    release.resolve();
+    await Promise.all(pending);
+  }
+  expect(statuses.filter(status=>status===503)).toHaveLength(2);
+  fixture.ledger.db.prepare("UPDATE mobile_byok_usage SET created=0").run();
+  await fixture.reopen();
+  expect((await post("quote",{...sends[12],key:undefined,confirmation:undefined})).status).toBe(429);
+  expect((await post("messages",sends[12])).status).toBe(429);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(2);
+});
+
+it("expires the reviewed project after COMMIT, never invokes HTTP and preserves the non-dispatch receipt across reopen",async()=>{
+  const {post,send}=await personalFixture();
+  const {ledger}=fixture;
+  const tx=ledger.tx.bind(ledger);
+  const spy=vi.spyOn(ledger,"tx").mockImplementation(work=>{
+    const result=tx(work);
+    if(ledger.db.prepare("SELECT 1 FROM mobile_byok_usage WHERE id=?").get(send.id)) specOverride.expiresAt=1;
+    return result;
+  });
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  try {
+    const result=await post("messages",send);
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({error:"openai_not_dispatched"});
+  } finally {
+    spy.mockRestore();
+    delete specOverride.expiresAt;
+  }
+  await fixture.reopen();
+  const db=fixture.ledger.db;
+  expect(db.prepare("SELECT state,answer FROM mobile_turns").get()).toEqual({state:"interrupted",answer:""});
+  expect(db.prepare("SELECT count(*) n FROM mobile_native_turn_instances").get().n).toBe(0);
+  expect(db.prepare("SELECT cost,evidenceSource FROM mobile_byok_usage").get()).toEqual({cost:0,evidenceSource:"local-not-dispatched"});
+  expect((await post("messages",send)).status).toBe(409);
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+});
+
+it("invalidates confirmation on tariff change and refuses a new quote over legacy exposure",async()=>{
+  const {post,input,send}=await personalFixture();
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  try {
+    specOverride.tariff="new-project-rate";
+    const quote=await (await post("quote",{...input,key:undefined})).json();
+    expect(quote.tariff.id).toBe("new-project-rate");
+    expect(quote.confirmation).not.toBe(send.confirmation);
+    expect((await post("messages",send)).status).toBe(409);
+    expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  } finally {
+    delete specOverride.tariff;
+  }
+  expect((await post("messages",send)).status).toBe(503);
+  fixture.ledger.db.prepare("UPDATE mobile_byok_usage SET streamEvidence=?,created=0").run(JSON.stringify({schema:"openai-unverified-v2"}));
+  expect((await post("quote",{...input,key:undefined,id:randomUUID()})).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+});
+
+it("withholds a quote that expires while checking exposure",async()=>{
+  const {personalText}=await import("../../apps/ai-pilot/mobile-personal-text.mjs");
+  const {input}=await personalFixture();
+  const {key,...body}=input;
+  expect(key).toBeTruthy();
+  const clock=vi.spyOn(Date,"now").mockReturnValue(4102444799999);
+  let checked=false;
+  try {
+    await expect(personalText({
+      ledger:fixture.ledger,profile:fixture.settings.openAITextPolicy,session:{owner:input.account,hash:"fixture"},
+      scope:{threadId:input.threadId},body,send:false,
+      check(){
+        checked=fixture.ledger.db.isTransaction;
+        clock.mockReturnValue(4102444800000);
+      },
+    })).rejects.toThrow("openai_snapshot_unverified");
+    expect(checked).toBe(true);
+    expect(fixture.ledger.db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(0);
+  } finally {
+    clock.mockRestore();
   }
 });

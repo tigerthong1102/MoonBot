@@ -207,11 +207,81 @@ Worker kiểm tra phiên email và chủ sở hữu installation. Mỗi ô soạ
 
 Bật `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1` ở gateway để iPhone và máy tính đọc cùng hội thoại sau khi đăng nhập. Khi cửa sổ đang hiển thị, danh sách hội thoại và nội dung mới được cập nhật tự động. Yêu cầu cần ứng dụng trên máy tính hiện một thông báo trong hội thoại và có thể đọc lại khi máy lên mạng. Trong pilot Electron, đặt `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` bằng origin HTTPS đã cấu hình trong `OMB_CONTROL_PLANE_URL` để mở chat tài khoản bằng phiên đăng nhập desktop hiện tại.
 
-### OpenAI direct text pricing contract (offline only)
+### Native personal OpenAI text pilot (disabled by default)
 
-`mobile-openai-policy.mjs` has no route, deployed catalog entry, credential
-loader, reservation writer or settlement path. The synthetic examples in
-`scripts/testing/mobile-openai-policy.test.mjs` are not provider prices.
+The independently reviewed model list is empty. Production refuses every
+quote and admission, even with a policy file. The isolated tests replace the
+list with a synthetic record. Leave `STARTUPBOT_MOBILE_OPENAI_POLICY_FILE` unset.
+Adding a real record requires a separately reviewed code change with evidence
+for the exact dated snapshot, project ID, tariff ID and pricing, tier, full context window,
+output bound and validity interval. Use a new revision for changed terms.
+Do not register models with variable charges outside the supported contract.
+This backend slice has isolated HTTP coverage only. It adds no mobile UI,
+managed billing, production credential, automatic settlement or deployment.
+Never embed a service key in an app. A personal key passes through the trusted
+gateway in memory on the confirmed HTTPS send. Disable body/header capture in the
+proxy, tracing, crash reporting and client. Never paste a real key into a
+ticket, shell command, repo, telemetry or chat.
+
+The optional private JSON file contains `owner`, `project` (OpenAI project ID),
+`keyHash` (lowercase SHA-256 of that owner's project-specific key),
+`contextTokens` (verified full model context window), and `policy` below.
+Verify ownership and project independently. Both contextTokens and maxInput
+must equal the reviewed full context window. Prices must match exactly and
+the requested output cap cannot exceed the reviewed bound. The gateway checks
+these constraints when quoting, inside admission and immediately before HTTP.
+The project and reviewed tariff (including validFrom and expiresAt in Unix
+milliseconds) are bound to confirmation and recorded with the specification
+digest. Show the tariff and expiry before consent. Clients must discard a quote
+outside its validity interval on receipt and again before send, fetch a fresh
+quote and obtain new consent. A quote checks exposure but
+does not reserve capacity. Admission repeats that check atomically.
+It reserves the full context at the uncached input rate plus the enforced
+output cap at the output rate, rounding the sum up to whole micro-USD.
+Unresolved rows from before independent bounds block new admissions until
+reviewed. A matching specification cannot verify an invoice. The project header selects the project.
+This single-owner pilot cannot share a founder key among other accounts.
+
+Use native session authorization and obtain account, historyGeneration, threadId
+and threadInstance from the authenticated messages scope. Start in an empty
+thread. POST JSON to `/api/bots/{bot}/personal-quote` with those fields plus
+`provider` (openai-direct), `payer` (personal), exact `model`, lowercase UUID
+`id`, and `prompt` (up to 8192 UTF-8 bytes). Omit the key from quotes. Show the project,
+terms, reservedMicros, provider, payer, single-prompt context and pending billing
+to the user before consent. The gateway sends only this prompt to OpenAI Chat
+Completions with store disabled. No tools, prior history or provider fallback.
+After explicit consent POST the same fields plus transient `key` and the returned `confirmation`
+to `/api/bots/{bot}/personal-messages`. Read the answer from thread history.
+Use a compatible client that understands the provider pin. Legacy send is refused.
+A pinned task reports its last admitted model, provider and personal payer.
+Its model selection is read-only. Each message reports the model of its turn.
+The bot default still applies to new ordinary tasks. UUID variants that differ
+only in case conflict within the same owner, including pre-upgrade mixed-case
+records. Preserve the original spelling for retries. Opaque IDs remain exact.
+After a lost response refresh history and check the original ID. A duplicate
+conflicts without dispatch. Never silently retry under a new ID.
+
+The account/provider limit is ten admissions per minute and 250000 micro-USD
+exposure including unresolved prior UTC days. This internal limit cannot cap
+external project spending. A committed request that fails before the HTTP function is invoked can record
+zero local cost with evidenceSource local-not-dispatched. The ID remains used.
+This is a local non-dispatch receipt, never a provider invoice. A crash before
+that receipt commits or any error after invoking HTTP leaves the hold unresolved.
+Even completed streams leave cost unknown. Timeout,
+stop, logout, erasure and HTTP errors do not prove absence of charges. Usage
+counts are evidence only. A parsed usage frame is recorded before DONE. An
+interruption before receipt can still leave no counts. Contradictory or
+over-limit evidence blocks new direct admissions for that owner across restarts
+and UTC boundaries. The original reserve can then understate exposure. Treat
+the total as unknown, investigate the provider project and review all in-flight
+work before resuming. Older lost observations cannot be reconstructed locally.
+The OpenRouter reconciler cannot settle these rows.
+Without approved independent reconciliation, holds can block future sends
+indefinitely. Keep rollout blocked pending that process, retention review,
+verified terms and project, client consent UI and an authorized real smoke.
+Drain writers before upgrade or rollback, preserve ledger rows and disable new
+admissions before restoring. Reconcile restored holds against external evidence.
+Use one process for live stop and preview.
 
 Supply a trusted, unambiguous operator record with explicit enablement,
 revision, provider `openai-direct`, exact model, tier `default`, currency
@@ -231,11 +301,7 @@ verified bound on the entire encoded request including message overhead.
 The read-only pin check compares the expected digest, current terms and
 unsettled row inside the caller's transaction, including the separate session
 proof column when present. Use the ledger's immediate write transaction for
-admission. A match alone must never authorize dispatch or a retry. A future
-adapter must independently verify the current session, key and project,
-cross-payer history, request fingerprint, offer consent, actual model and
-service tier, checked aggregate limits and the single dispatch transition.
-Keep uncertain charges pending until authoritative evidence is available.
+admission. A match alone must never authorize dispatch or a retry. Keep uncertain charges pending until authoritative evidence is available.
 
 #### Trực vận hành khi còn dự phòng BYOK sau sự cố
 

@@ -25,6 +25,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
   }
   const http = async (raw, init) => {
     const url = new URL(raw), body = init.body ? JSON.parse(init.body) : {};
+    if (url.href === "https://api.openai.com/v1/chat/completions" && behavior.openAI) return behavior.openAI(init);
     if (url.origin === settings.accountOrigin) {
       if (behavior.authOffline) throw new Error("fixture offline");
       const token = new Headers(init.headers).get("authorization")?.slice(7);

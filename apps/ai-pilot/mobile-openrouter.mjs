@@ -21,6 +21,8 @@ export function mobileOpenRouter(ledger, settings, http) {
       model TEXT NOT NULL,keyHash TEXT NOT NULL,reserved INTEGER NOT NULL,cost INTEGER,generation TEXT,input INTEGER,output INTEGER,PRIMARY KEY(owner,id));
     CREATE TABLE IF NOT EXISTS mobile_byok_rejections(owner TEXT NOT NULL,id TEXT NOT NULL,created INTEGER NOT NULL,
       keyHash TEXT NOT NULL,model TEXT NOT NULL,fingerprint TEXT NOT NULL,httpStatus INTEGER NOT NULL CHECK(httpStatus IN (402,429)));
+    CREATE INDEX IF NOT EXISTS mobile_byok_usage_uuid_alias ON mobile_byok_usage(owner,id COLLATE NOCASE);
+    CREATE INDEX IF NOT EXISTS mobile_byok_rejected_uuid_alias ON mobile_byok_rejections(owner,id COLLATE NOCASE);
     CREATE INDEX IF NOT EXISTS mobile_byok_rejected_time ON mobile_byok_rejections(owner,created);
     CREATE INDEX IF NOT EXISTS mobile_byok_rejected_request ON mobile_byok_rejections(owner,id);
     CREATE INDEX IF NOT EXISTS mobile_byok_time ON mobile_byok_usage(owner,created);

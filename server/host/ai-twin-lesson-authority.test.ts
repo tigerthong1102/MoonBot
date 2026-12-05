@@ -10,10 +10,11 @@ import { startFresh } from "../fresh-start.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { twinSourceIndex } from "../ai-twin-lesson-sources.ts";
 import { json, readBody } from "../harness/http.ts";
+import { desktopTwinProvenance } from "../message-db.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
-async function fixture(verified = false, visibleBots?: Set<string>) {
+async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false) {
   const dir = mkdtempSync(join(tmpdir(), "twin-sources-"));
   onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
   const store = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
@@ -36,6 +37,7 @@ async function fixture(verified = false, visibleBots?: Set<string>) {
     visible: () => ({ bot: id => policy.visible && (!visibleBots || visibleBots.has(id)), thread: () => policy.visible, group: () => true }),
     ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
     ...(verified && { verifiedAutomaticLearning: () => policy.verified }),
+    ...(desktopProof && { desktopProof: desktopTwinProvenance, verifiedAutomaticLearning: () => true }),
     requiresCompleteOwnerHistory: () => policy.completeHistory,
     verifiedHistoryOwners: (_thread, actors) => policy.source && [...actors].every(actor => actor === "fixture-owner"),
     roomReady: () => true, roomSendRefused: () => null, sender: () => undefined,
@@ -879,3 +881,38 @@ it.each(["consistent", "evicted", "conflict", "oversize", "fork", "guest", "unre
   expect((await f.call("/lessons", { ...f.approved, ...f.version() })).status).toBe(eligible ? 200 : 409);
   expect(f.store.boundedRecentTwinPath(f.thread, 256)).toBeNull();
 }, 30_000);
+
+it("learns future desktop sends only while their local owner proof is valid", async () => {
+  const f = await fixture(false, undefined, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
+  const futureBot = f.store.createBot({ name: "On this computer" });
+  const future = futureBot.threadId;
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  desktopTwinProvenance.opened(owner, futureBot.id, future, f.host.desktopProofEpoch);
+  const write = async (text: string, replyToId?: string) => {
+    const sendId = randomUUID();
+    const result = await desktopTwinProvenance.capture(owner, future, sendId, text, f.host.desktopProofEpoch, async () => ({
+      ok: true, threadId: future, message: f.store.appendMessage(future, { role: "user", kind: "text", sendId, text, replyToId }),
+    }));
+    if (!("message" in result)) throw new Error("Missing desktop row");
+    return result.message;
+  };
+  const question = await write("When do parcels arrive?");
+  const answer = await write("Every Friday at noon.", question.id);
+  expect(desktopTwinProvenance.proves(f.host.desktopProofEpoch()!, future, [answer])).toBe(true);
+  const inspect = async () => (await f.call("/learning")).data.examples;
+  const offered = (await inspect()).find(row => row.message === answer.id);
+  expect(offered?.digest).toBeTruthy();
+  expect((await inspect()).some(row => row.thread === f.thread)).toBe(false);
+  const approval = { ...f.approved, ...f.version(), question: "When do parcels arrive?", answer: "Every Friday at noon.",
+    example: { thread: future, message: answer.id, digest: offered!.digest } };
+  expect((await f.call("/lessons", approval)).status).toBe(200);
+  expect((await f.call()).data.lessons).toHaveLength(1);
+  f.store.patchMessage(future, answer.id, { requestPending: false, turnId: "test-turn" });
+  expect((await f.call()).data.lessons).toHaveLength(1);
+  f.store.patchMessage(future, answer.id, { text: "Every Saturday." });
+  f.store.patchMessage(future, answer.id, { text: "Every Friday at noon." });
+  expect(await inspect()).toEqual([]);
+  expect((await f.call()).data.lessons).toEqual([]);
+});

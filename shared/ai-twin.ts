@@ -51,6 +51,7 @@ export interface AiTwinView {
   canEnablePhone?: boolean;
   canReviewOwnerStyle?: true;
   canEnableAllPersonal?: true;
+  desktopForwardOnly?: true;
 }
 
 export interface AiTwinScope {

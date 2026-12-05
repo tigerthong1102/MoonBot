@@ -66,6 +66,7 @@ export function createAiTwinRoutes(deps: {
   phone: (auth: RequestAuth) => boolean;
   canEnablePhone: boolean;
   verifiedAutomaticLearning: () => boolean;
+  desktopForwardOnly?: boolean;
   desktop?: boolean;
   learning: (auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string; question?: string }, allPersonal?: boolean) => AiTwinLearningView;
   learnedStyle: (auth: RequestAuth, sources: readonly string[], allPersonal?: boolean) => AiTwinLearningView["style"];
@@ -103,7 +104,7 @@ export function createAiTwinRoutes(deps: {
       return json(res, status, {
         ...view, ...(provider ? { preview: provider } : {}),
         ...(deps.canEnablePhone ? { canEnablePhone: true } : {}),
-        ...(deps.verifiedAutomaticLearning() ? { canEnableAllPersonal: true as const } : {}),
+        ...(deps.verifiedAutomaticLearning() ? { canEnableAllPersonal: true as const, ...(deps.desktopForwardOnly ? { desktopForwardOnly: true as const } : {}) } : {}),
         ...(deps.desktop && ownerStyleAllowed(auth) ? { canReviewOwnerStyle: true } : {}),
       });
     }

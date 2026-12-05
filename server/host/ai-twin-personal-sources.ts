@@ -14,7 +14,7 @@ export function createTwinPersonalSourceDiscovery() {
       botIndex = taskIndex = 0;
       overflow = false;
     },
-    advance(bots: readonly BotRecord[]) {
+    advance(bots: readonly BotRecord[], owns?: (bot: string, thread: string) => boolean) {
       let remaining = DISCOVERY_BATCH;
       while (!overflow && botIndex < bots.length && remaining-- > 0) {
         const bot = bots[botIndex]!;
@@ -25,7 +25,7 @@ export function createTwinPersonalSourceDiscovery() {
           continue;
         }
         taskIndex++;
-        if (task.botApi || task.outside || task.archivedAt || task.routineRunId || task.openedBy) continue;
+        if (task.botApi || task.outside || task.archivedAt || task.routineRunId || task.openedBy || (owns && !owns(bot.id, task.threadId))) continue;
         if (entries.length === MAX_PERSONAL_SOURCES) overflow = true;
         else entries.push({ botId: bot.id, threadId: task.threadId });
       }

@@ -134,6 +134,24 @@ describe("encrypted full workspace backups", () => {
     expect(readFileSync(ledgerPath, "utf8")).toBe(original);
   }, 60_000);
 
+  it("omits desktop Twin conversation and message receipts from a backup", async () => {
+    const source = directory(), target = directory();
+    const db = fixture(source);
+    db.exec("CREATE TABLE desktop_twin_threads(thread TEXT PRIMARY KEY); INSERT INTO desktop_twin_threads VALUES('private-origin'); CREATE TABLE desktop_twin_sends(message TEXT PRIMARY KEY); INSERT INTO desktop_twin_sends VALUES('private-proof')");
+    db.close();
+    const backup = await createWorkspaceBackup(source, { password: PASSWORD });
+    const staged = await stageWorkspaceBackup(target, backup.path, { password: PASSWORD });
+    const path = join(stagedWorkspaceData(target, staged.id).data, "messages.db");
+    const restored = new DatabaseSync(path, { readOnly: true });
+    try {
+      expect(restored.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'desktop_twin_%'").all()).toEqual([]);
+      expect(readFileSync(path).includes(Buffer.from("private-proof"))).toBe(false);
+    } finally { restored.close(); }
+    const original = new DatabaseSync(join(source, "messages.db"), { readOnly: true });
+    try { expect(original.prepare("SELECT message FROM desktop_twin_sends").get()?.message).toBe("private-proof"); }
+    finally { original.close(); }
+  }, 60_000);
+
   it("refuses incompatible app event data before committing or applying a staged restore", async () => {
     const source = directory();
     fixture(source).close();

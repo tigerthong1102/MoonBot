@@ -1,3 +1,4 @@
+import { createDesktopTwinProvenance, DESKTOP_TWIN_PROOF_SCHEMA, stageDesktopTwinRow } from "./desktop-twin-provenance.ts";
 import { clearTranscriptRows, deleteTranscriptRows, referencingThreads, TRANSCRIPT_RETENTION_SCHEMA } from "./transcript-rows.ts";
 import { randomUUID } from "node:crypto";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync } from "node:fs";
@@ -78,6 +79,7 @@ function open(): DatabaseSync {
       active_leaf_id TEXT
     );
     ${TRANSCRIPT_RETENTION_SCHEMA}
+    ${DESKTOP_TWIN_PROOF_SCHEMA}
     CREATE TABLE IF NOT EXISTS chat_followups (
       id TEXT PRIMARY KEY,
       kind TEXT NOT NULL,
@@ -145,6 +147,7 @@ const UPSERT_MESSAGE =
 const messageRow = (threadId: string, message: Message) =>
   [threadId, message.id, message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message), cjkSearchText(message.text)] as const;
 
+export const desktopTwinProvenance = createDesktopTwinProvenance(db);
 export const learnedSkillUsage = createSkillUsage(prepared);
 export const workBotDataJournal = createWorkBotDataJournal(db, writeFollowups);
 
@@ -337,22 +340,6 @@ export function readTwinOwnerPage(threadId: string, after: number, limit: number
   return { messages, next: rows.length > limit ? { source: "sqlite" as const, position: page.at(-1)!.position } : undefined };
 }
 
-export function readTwinLinearEvidence(threadId: string, last: string | null, users: ReadonlySet<string>): Message[] | null {
-  const leaf = prepared(ACTIVE_LEAF).get(threadId) as { active_leaf_id: string | null } | undefined;
-  if (!last || leaf?.active_leaf_id !== last || users.size > 128) return null;
-  const messages: Message[] = [];
-  for (const id of users) {
-    const row = prepared("SELECT json FROM messages WHERE thread_id = ? AND id = ? AND octet_length(json) <= 16384").get(threadId, id) as { json: string } | undefined;
-    if (!row) return null;
-    try {
-      const message = rowToMessage(row);
-      if (message.id !== id || message.role !== "user" || message.kind !== "text") return null;
-      messages.push(message);
-    } catch { return null; }
-  }
-  return messages;
-}
-
 export function readMessage(threadId: string, messageId: string): Message | null {
   const row = db().prepare("SELECT json FROM messages WHERE thread_id = ? AND id = ?").get(threadId, messageId);
   return row ? rowToMessage(row as { json: string }) : null;
@@ -362,7 +349,7 @@ export interface ThreadTailRows extends ThreadRows {
   hasMore?: boolean;
 }
 
-export const { readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath } = createBoundedMessageReads(prepared);
+export const { readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath } = createBoundedMessageReads(prepared);
 
 export function readThreadTail(threadId: string, legacyFile: string, limit: number): ThreadTailRows {
   const rows = prepared("SELECT json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?").all(threadId, limit + 1) as Array<{ json: string }>;
@@ -424,6 +411,7 @@ export function importThread(threadId: string, messages: Message[], activeLeafId
         database.prepare("SELECT 1 FROM thread_state WHERE thread_id = ?").get(threadId))) {
       throw new Error("Cannot import over an existing conversation");
     }
+    desktopTwinProvenance.forgetThread(threadId);
     const insert = relinked && database.prepare("INSERT INTO messages (thread_id, id, at, role, kind, text, json, search_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
     for (const message of messages) {
       if (insert) insert.run(...messageRow(threadId, message));
@@ -444,6 +432,7 @@ export function appendMessage(threadId: string, message: Message): void {
       bindWorkBotMessageUploads(db(), threadId, message);
     }
     insertMessage(threadId, message);
+    stageDesktopTwinRow(db(), threadId, message);
     setActiveLeaf(threadId, message.id);
   });
 }
@@ -645,6 +634,7 @@ export const deleteThread = (threadId: string): void => deleteThreads([threadId]
 export function deleteThreads(threadIds: readonly string[], beforeCommit?: () => void): void {
   if (threadIds.length === 0 && !beforeCommit) return;
   writeFollowups((connection) => {
+    for (const thread of threadIds) desktopTwinProvenance.forgetThread(thread);
     deleteTranscriptRows(connection, threadIds);
     for (const threadId of threadIds) revokeTranscriptUploadEvidence(connection, threadId);
     beforeCommit?.();
@@ -662,6 +652,7 @@ export function optionCardsForTools(tools: readonly string[]): Array<{ threadId:
 
 export function clearThreadMessages(threadId: string, beforeCommit: () => void): void {
   writeFollowups((connection) => {
+    desktopTwinProvenance.forgetThread(threadId);
     clearTranscriptRows(connection, threadId);
     revokeTranscriptUploadEvidence(connection, threadId);
     setActiveLeaf(threadId, null);

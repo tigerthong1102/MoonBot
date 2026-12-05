@@ -946,3 +946,137 @@ it("checks every owner receipt when an eligible conversation exceeds 128 owner m
   expect((await learning()).examples.some(row => row.thread === thread)).toBe(false);
   expect((await f.call()).data.lessons).toEqual([]);
 }, 30_000);
+it("requires individual confirmation for older desktop answers and withdraws them when the source becomes external", async () => {
+  const f = await fixture(false, undefined, true);
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", queueId: randomUUID(), relayed: true, text: "Queued delivery from elsewhere." });
+  const review = await f.call("/learning");
+  expect(review.data.examples).toHaveLength(1);
+  expect(review.data.examples[0]).toMatchObject({ thread: f.thread, needsOwnerConfirmation: true });
+  expect(review.data).not.toHaveProperty("style");
+  expect((await f.call("/lessons", f.approved)).status).toBe(409);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  expect((await f.call("/lessons", confirmed)).status).toBe(200);
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  expect((await f.call("/learning")).data.examples[0]).toMatchObject({ needsOwnerConfirmation: true });
+  f.store.patchTask(f.bot.id, f.thread, { outside: true });
+  expect((await f.call("/learning")).data.examples).toEqual([]);
+  expect((await f.call()).data.lessons).toEqual([]);
+  expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: true }, "PATCH")).status).toBe(400);
+});
+
+it("withholds a reviewed desktop answer when a relayed queued correction arrives", async () => {
+  const f = await fixture(false, undefined, true);
+  const approval = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", replyToId: f.a.id, queueId: randomUUID(), relayed: true, text: "Correction: Monday morning." });
+  const review = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(review.incompleteSources).toContain(f.thread);
+  expect(review.examples).toEqual([]);
+  expect(JSON.stringify(review)).not.toContain("Monday morning");
+  expect((await f.call("/lessons", approval)).data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
+it.each(["active", "recovered"] as const)("suspends an approved desktop answer in lookup and preview after a queued correction (%s path)", async mode => {
+  const f = await fixture(false, undefined, true);
+  const approved = await f.call("/lessons", { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } });
+  expect(approved.status).toBe(200);
+  const lesson = approved.data.lessons[0]!;
+  if (mode === "recovered") vi.spyOn(f.store, "boundedActivePath").mockReturnValue(null);
+  expect((await f.call("/lookup", { ...f.version(), question: lesson.question })).data.lesson?.id).toBe(lesson.id);
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", replyToId: f.a.id, queueId: randomUUID(), text: "Correction: Monday morning." });
+  const profile = (await f.call()).data;
+  const lookup = (await f.call("/lookup", { ...f.version(), question: lesson.question })).data;
+  const preview = await f.call("/preview", { ...f.version(), key: profile.preview!.key, question: lesson.question, useMemory: true, useProvider: true });
+  expect(preview.status).toBe(200);
+  expect(preview.data.lesson).toBeUndefined();
+  expect(f.writer.mock.calls.flat()).not.toEqual(expect.arrayContaining([expect.stringContaining(lesson.answer)]));
+  expect(lookup.lesson).toBeNull();
+  expect(profile.unavailableLessonIds).toContain(lesson.id);
+});
+
+it("withdraws an approved desktop answer when a second selected source contradicts it", async () => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  const approved = await f.call("/lessons", confirmed);
+  expect(approved.status).toBe(200);
+  const lesson = approved.data.lessons[0]!;
+  const independent = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: Where are parcels stored?\nA: In the main warehouse." });
+  const suggestion = (await f.call("/learning")).data.examples.find(example => example.message === independent.id)!;
+  expect((await f.call("/lessons", { ...f.version(), question: suggestion.question, answer: suggestion.text, saveAsLesson: true,
+    example: { thread: f.thread, message: independent.id, digest: suggestion.digest, confirmMyAnswer: true } })).status).toBe(200);
+  const other = f.store.createBot({ name: "Second source" });
+  await f.call("/learning", { ...f.version(), thread: other.threadId, enabled: true }, "PATCH");
+  expect((await f.call("/lookup", { ...f.version(), question: lesson.question })).data.lesson?.id).toBe(lesson.id);
+  f.store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+  const view = (await f.call()).data;
+  const lookup = await f.call("/lookup", { ...f.version(), question: lesson.question });
+  const preview = await f.call("/preview", { ...f.version(), key: view.preview!.key, question: lesson.question, useMemory: true, useProvider: true });
+  expect(lookup.data.lesson).toBeNull();
+  expect(preview.data.lesson).toBeUndefined();
+  expect(view.unavailableLessonIds).toEqual([lesson.id]);
+  expect(view.lessons.some(entry => entry.question === suggestion.question)).toBe(true);
+  expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH")).status).toBe(200);
+  expect((await f.call("/lookup", { ...f.version(), question: lesson.question })).data.lesson).toBeNull();
+  expect(f.writer.mock.calls.flat()).not.toEqual(expect.arrayContaining([expect.stringContaining(lesson.answer)]));
+});
+
+it("validates selected older histories once per thread when the automatic grant adds no sources", async () => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  expect((await f.call("/lessons", confirmed)).status).toBe(200);
+  for (let index = 0; index < 3; index++) {
+    const bot = f.store.createBot({ name: "Earlier history " + index });
+    const rows = Array.from({ length: 1_400 }, (_, n) => ({ id: "m" + n, at: n, role: "bot" as const, kind: "text" as const,
+      text: "Acknowledged.", parentId: n ? "m" + (n - 1) : null }));
+    f.store.importTranscript(bot.threadId, rows, rows.at(-1)!.id, []);
+    f.disk.setLearning({ ...f.version(), thread: bot.threadId, enabled: true });
+  }
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  const reads = vi.spyOn(f.store, "boundedActivePath");
+  expect((await f.call()).data.lessons).toHaveLength(1);
+  expect(reads).toHaveBeenCalledTimes(4);
+  expect((await f.call("/learning")).data.examples.some(example => example.message === f.a.id)).toBe(true);
+});
+
+it.each([true, false])("withholds an approved answer after a direct same-source correction (selected=%s)", async selected => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  const approved = (await f.call("/lessons", confirmed)).data;
+  expect(approved.lessons).toHaveLength(1);
+  if (!selected) f.disk.setLearning({ ...f.version(), thread: f.thread, enabled: false });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+  expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
+  expect((await f.call()).data.unavailableLessonIds).toEqual([approved.lessons[0]!.id]);
+});
+
+it.each([false, true])("recovers a confirmed desktop lesson through long bot-only continuations (second source=%s)", async secondSource => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  const approved = (await f.call("/lessons", confirmed)).data;
+  expect(approved.lessons).toHaveLength(1);
+  const other = secondSource ? f.store.createBot({ name: "Another private history" }) : undefined;
+  if (other) f.disk.setLearning({ ...f.version(), thread: other.threadId, enabled: true });
+  for (let i = 0; i < 2_000; i++) f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson?.id).toBe(approved.lessons[0]!.id);
+  if (other) {
+    f.store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+    expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
+    f.store.clearTaskMessages(other.id, other.threadId);
+    expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson?.id).toBe(approved.lessons[0]!.id);
+  }
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+  expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
+});
+
+it("allows individual review of an ordinary queued follow-up without treating the queue as owner proof", async () => {
+  const f = await fixture(false, undefined, true);
+  const row = f.store.appendMessage(f.thread, { role: "user", kind: "text", queueId: randomUUID(), sendId: randomUUID(),
+    text: "Q: When do the vans leave?\nA: Every weekday at eight." });
+  const review = (await f.call("/learning")).data;
+  const candidate = review.examples.find(example => example.message === row.id)!;
+  expect(candidate).toMatchObject({ question: "When do the vans leave?", needsOwnerConfirmation: true });
+  const save = { ...f.version(), question: candidate.question, answer: candidate.text, saveAsLesson: true,
+    example: { thread: f.thread, message: row.id, digest: candidate.digest } };
+  expect((await f.call("/lessons", save)).status).toBe(409);
+  expect((await f.call("/lessons", { ...save, example: { ...save.example, confirmMyAnswer: true } })).status).toBe(200);
+  expect(review).not.toHaveProperty("style");
+});

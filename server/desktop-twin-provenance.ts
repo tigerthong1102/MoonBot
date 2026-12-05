@@ -1,3 +1,4 @@
+import { stripTwinSourceGenerations } from "./desktop-twin-revocations.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
@@ -25,6 +26,7 @@ export const DESKTOP_TWIN_PROOF_SCHEMA = `
   END;`;
 
 export function stripDesktopTwinProvenance(db: DatabaseSync) {
+  stripTwinSourceGenerations(db);
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name IN ('desktop_twin_threads','desktop_twin_sends') LIMIT 1").get()) return;
   db.exec("PRAGMA secure_delete=ON; DROP TRIGGER IF EXISTS desktop_twin_changed; DROP TRIGGER IF EXISTS desktop_twin_removed; DROP TRIGGER IF EXISTS desktop_twin_inserted; DROP TABLE IF EXISTS desktop_twin_sends; DROP TABLE IF EXISTS desktop_twin_threads; VACUUM");
 }
@@ -55,13 +57,13 @@ export function stageDesktopTwinRow(db: DatabaseSync, thread: string, row: Messa
 
 const isDesktopOwner = (auth: RequestAuth) => auth.kind === "loopback" && auth.desktopOwner === true && !auth.companionDevice && auth.trust !== "service";
 
-export function createDesktopTwinProvenance(database: () => DatabaseSync) {
+export function createDesktopTwinProvenance(database: () => DatabaseSync, register?: (thread: string) => boolean) {
   return {
     opened(auth: RequestAuth, bot: string, thread: string, currentEpoch: () => string | undefined) {
       if (!isDesktopOwner(auth)) return;
       try {
         const epoch = currentEpoch();
-        if (epoch) database().prepare("INSERT INTO desktop_twin_threads(thread,bot,epoch) VALUES(?,?,?) ON CONFLICT DO NOTHING").run(thread, bot, epoch);
+        if (epoch && register?.(thread) !== false) database().prepare("INSERT INTO desktop_twin_threads(thread,bot,epoch) VALUES(?,?,?) ON CONFLICT DO NOTHING").run(thread, bot, epoch);
       } catch { /* Without a receipt the conversation remains ineligible. */ }
     },
     ownsThread(epoch: string, bot: string, thread: string) {

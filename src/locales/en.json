@@ -1,4 +1,5 @@
 {
+  "twinRef.next": "Check next group of pages",
   "twinRef.check": "Check the source excerpt before drawing a conclusion.",
   "twinRef.forgetOne": "Disconnect this page",
   "twinRef.choose": "Use as a Twin reference",
@@ -8,9 +9,9 @@
   "twinRef.ask": "Look up keywords in approved pages",
   "twinRef.forget": "Disconnect all reference pages",
   "twinRef.forgot": "Reference pages disconnected.",
-  "twinRef.empty": "No single approved page matches these keywords. Try a specific phrase from the document or transcript.",
-  "twinRef.answer": "Reference page matching your keywords",
-  "twinRef.failed": "Source unavailable, Twin changed, or the 12-page limit was reached.",
+  "twinRef.empty": "No single page in this group of up to 12 matches. Try a more specific phrase.",
+  "twinRef.answer": "Reference page matching your keywords in this group",
+  "twinRef.failed": "The source could not be verified or the Twin has changed.",
   "zaloStyle.title": "Zalo writing style from a new sample",
   "zaloStyle.input": "Write a new, fictional private reply here",
   "zaloStyle.scope": "This editor accepts your own example (12–750 characters). Use fictional details. The local proposal contains only writing traits; the sample is discarded.",

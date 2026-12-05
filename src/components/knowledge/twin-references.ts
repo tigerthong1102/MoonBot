@@ -4,8 +4,11 @@ import { AI_TWIN_PATH, type AiTwinProfile, type AiTwinView } from "../../../shar
 import { brainOwner, evidenceReader, matchingReference, type BrainPage, type VerifiedPage } from "./brain";
 import { announceBrainChange, withCurrentBrainPage } from "./brain-erasure";
 
-const limit = 12;
-const scope = (id: string) => IDBKeyRange.bound(["twin-reference", id], ["twin-reference", id, []]);
+const batchSize = 12;
+function scope(id: string, after?: string) {
+  const prefix = ["twin-reference", id];
+  return IDBKeyRange.bound(after ? [...prefix, after] : prefix, [...prefix, []], Boolean(after));
+}
 type Ref = Pick<BrainPage, "id" | "version">;
 
 export async function referenceTwin(signal: AbortSignal, expected?: AiTwinProfile) {
@@ -23,18 +26,10 @@ export async function grantReference(page: BrainPage, signal: AbortSignal, expec
   await referenceTwin(signal, expected);
   await withCurrentBrainPage(page, signal, () => {});
   const key = ["twin-reference", expected.id, page.id];
-  let full = false;
   await browserRecord("readwrite", store => {
     signal.throwIfAborted();
-    const request = store.getAllKeys(scope(expected.id), limit + 1);
-    request.onsuccess = () => {
-      if (signal.aborted) { store.transaction.abort(); return; }
-      full = request.result.length >= limit && !request.result.some(k => Array.isArray(k) && k[2] === page.id);
-      if (!full) store.put({ id: page.id, version: page.version } satisfies Ref, key);
-    };
-    return request;
+    return store.put({ id: page.id, version: page.version } satisfies Ref, key);
   });
-  if (full) throw Error("reference_limit");
   announceBrainChange();
 }
 
@@ -44,13 +39,13 @@ export async function forgetReferences(twin: AiTwinProfile, signal: AbortSignal,
   announceBrainChange();
 }
 
-export async function findReference(twin: AiTwinProfile, question: string, signal: AbortSignal) {
+export async function findReferences(twin: AiTwinProfile, question: string, signal: AbortSignal, after?: string) {
   await referenceTwin(signal, twin);
-  const refs: Ref[] = await browserRecord("readonly", store => store.getAll(scope(twin.id), limit + 1));
-  if (refs.length > limit) throw Error("reference_limit");
+  const refs: Ref[] = await browserRecord("readonly", store => store.getAll(scope(twin.id, after), batchSize + 1));
+  const next = refs.length > batchSize ? refs[batchSize - 1]!.id : undefined;
   const read = evidenceReader("local", signal, true);
   const items: VerifiedPage[] = [];
-  for (const ref of refs) {
+  for (const ref of refs.slice(0, batchSize)) {
     signal.throwIfAborted();
     const page: BrainPage | undefined = await browserRecord("readonly", store => store.get(["brain", "local", ref.id, ref.version]));
     if (!page?.source || page.owner !== "local" || page.id !== ref.id || page.version !== ref.version) continue;
@@ -61,12 +56,16 @@ export async function findReference(twin: AiTwinProfile, question: string, signa
     } catch { signal.throwIfAborted(); }
   }
   const best = matchingReference(items, question);
-  if (!best) return null;
+  if (!best) {
+    await referenceTwin(signal, twin);
+    return { match: null, next };
+  }
   const evidence = await evidenceReader("local", signal, true)(best.page.source);
-  if (!evidence) return null;
+  if (!evidence) return { match: null, next };
   await referenceTwin(signal, twin);
   await withCurrentBrainPage(best.page, signal, () => {});
   const grant: Ref | undefined = await browserRecord("readonly", store => store.get(["twin-reference", twin.id, best.page.id]));
   signal.throwIfAborted();
-  return grant?.id === best.page.id && grant.version === best.page.version ? { page: best.page, evidence } : null;
+  const match = grant?.id === best.page.id && grant.version === best.page.version ? { page: best.page, evidence } : null;
+  return { match, next };
 }

@@ -1,4 +1,5 @@
 {
+  "twinRef.next": "Xem nhóm trang tiếp theo",
   "twinRef.check": "Hãy đối chiếu đoạn trích trước khi kết luận.",
   "twinRef.forgetOne": "Ngắt nguồn trang này",
   "twinRef.choose": "Dùng làm nguồn cho Twin",
@@ -8,9 +9,9 @@
   "twinRef.ask": "Tra từ khóa trong nguồn đã duyệt",
   "twinRef.forget": "Ngắt tất cả nguồn tham khảo",
   "twinRef.forgot": "Đã ngắt các trang tham khảo.",
-  "twinRef.empty": "Chưa tìm được một trang duy nhất khớp các từ khóa. Hãy nhập cụm từ cụ thể từ tài liệu hoặc hội thoại đã duyệt.",
-  "twinRef.answer": "Trang tham khảo khớp từ khóa",
-  "twinRef.failed": "Nguồn hiện không truy cập được, Twin đã thay đổi hoặc đã đạt giới hạn 12 trang.",
+  "twinRef.empty": "Trong nhóm tối đa 12 trang này, chưa có một trang khớp duy nhất. Bạn có thể tra lại bằng cụm từ cụ thể.",
+  "twinRef.answer": "Trang tham khảo khớp từ khóa trong nhóm này",
+  "twinRef.failed": "Không thể xác minh nguồn hoặc Twin đã thay đổi.",
   "zaloStyle.title": "Phong cách Zalo từ mẫu tự viết",
   "zaloStyle.input": "Tự viết một phản hồi giả định mới tại đây",
   "zaloStyle.scope": "Viết ví dụ của chính bạn (12–750 ký tự), dùng tình huống giả định. Đề xuất cục bộ chỉ giữ các đặc điểm cách viết và bỏ văn bản mẫu.",

@@ -1,4 +1,5 @@
 {
+  "twinRef.next": "Consultar próximo grupo de páginas",
   "twinRef.check": "Confira o trecho de origem antes de tirar conclusões.",
   "twinRef.forgetOne": "Desconectar esta página",
   "twinRef.choose": "Usar como fonte do Twin",
@@ -8,9 +9,9 @@
   "twinRef.ask": "Buscar palavras nas páginas aprovadas",
   "twinRef.forget": "Desconectar todas as páginas de referência",
   "twinRef.forgot": "Páginas de referência desconectadas.",
-  "twinRef.empty": "Nenhuma página aprovada corresponde de forma única a essas palavras. Tente uma expressão específica do documento ou da conversa.",
-  "twinRef.answer": "Página de referência com as palavras pesquisadas",
-  "twinRef.failed": "Fonte indisponível, Twin alterado ou limite de 12 páginas atingido.",
+  "twinRef.empty": "Nenhuma página deste grupo de até 12 corresponde de forma única à busca. Tente uma expressão mais específica.",
+  "twinRef.answer": "Página deste grupo com as palavras pesquisadas",
+  "twinRef.failed": "Não foi possível verificar a fonte ou o Twin foi alterado.",
   "zaloStyle.title": "Estilo de escrita no Zalo a partir de uma nova amostra",
   "zaloStyle.input": "Escreva aqui uma resposta privada fictícia e nova",
   "zaloStyle.scope": "Use um exemplo próprio (12–750 caracteres), com detalhes fictícios. A proposta local contém apenas características da escrita. O texto é descartado.",

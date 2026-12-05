@@ -3,7 +3,7 @@ import { api } from "@/state/api";
 import { browserRecord } from "@/lib/browser-records";
 import { brainOwner, evidenceReader, matchingReference, type BrainPage, type BrainEvidence } from "./brain";
 import { withCurrentBrainPage } from "./brain-erasure";
-import { findReference, forgetReferences, grantReference } from "./twin-references";
+import { findReferences, forgetReferences, grantReference } from "./twin-references";
 
 vi.mock("@/state/api", () => ({ api: vi.fn() }));
 vi.mock("@/lib/browser-records", () => ({ browserRecord: vi.fn() }));
@@ -27,10 +27,10 @@ beforeEach(() => {
   vi.mocked(evidenceReader).mockReturnValue(read);
   read.mockResolvedValue(evidence);
   vi.mocked(withCurrentBrainPage).mockResolvedValue(undefined);
-  vi.stubGlobal("IDBKeyRange", { bound: (prefix: unknown[]) => ({ prefix }) });
+  vi.stubGlobal("IDBKeyRange", { bound: (lo: string[]) => ({ prefix: lo.slice(0,2), after: lo[2] }) });
   vi.mocked(browserRecord).mockImplementation(async (_mode, work) => {
-    const matching = ({ prefix }: { prefix: string[] }) =>
-      [...records.keys()].filter(k => k.startsWith(JSON.stringify(prefix).slice(0,-1) + ","));
+    const matching = ({ prefix, after }: { prefix: string[]; after?: string }) =>
+      [...records.keys()].filter(k => k.startsWith(JSON.stringify(prefix).slice(0,-1) + ",") && (!after || JSON.parse(k)[2] > after)).sort();
     const store = {
       get: (key: string[]) => ({ result: records.get(JSON.stringify(key)) }),
       getAllKeys: (range: { prefix: string[] }, count: number) => ({ result: matching(range).slice(0,count).map(k => JSON.parse(k)) }),
@@ -51,37 +51,56 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 it("uses only an explicitly granted version and returns a cited answer without sending question or text to a provider", async () => {
-  expect(await findReference(twin,"lich hop",signal)).toBeNull();
+  expect((await findReferences(twin,"lich hop",signal)).match).toBeNull();
   await grantReference(page, signal, twin);
   expect(records.get(JSON.stringify(["twin-reference","twin","page"]))).toEqual({ id:"page", version:1 });
-  expect(await findReference(twin,"lich hop",signal)).toEqual({page,evidence});
+  expect((await findReferences(twin,"lich hop",signal)).match).toEqual({page,evidence});
   expect(vi.mocked(api).mock.calls.every(([path,options]) => path === "/api/ai-twin" && !options?.body)).toBe(true);
   read.mockResolvedValue(null);
-  expect(await findReference(twin,"lich hop",signal)).toBeNull();
+  expect((await findReferences(twin,"lich hop",signal)).match).toBeNull();
   read.mockResolvedValue(evidence);
   await forgetReferences(twin, signal, page.id);
-  expect(await findReference(twin,"lich hop",signal)).toBeNull();
+  expect((await findReferences(twin,"lich hop",signal)).match).toBeNull();
 });
 
 it("rejects edited pages, owner changes, paused profiles and replacement Twin revisions", async () => {
   await grantReference(page, signal, twin);
   vi.mocked(withCurrentBrainPage).mockRejectedValueOnce(Error("changed"));
-  expect(await findReference(twin,"lich hop",signal)).toBeNull();
+  expect((await findReferences(twin,"lich hop",signal)).match).toBeNull();
   vi.mocked(brainOwner).mockResolvedValueOnce("another-account");
-  await expect(findReference(twin,"lich hop",signal)).rejects.toThrow();
+  await expect(findReferences(twin,"lich hop",signal)).rejects.toThrow();
   for (const next of [{ ...view, twin:{ ...twin, paused:true } }, { ...view, desktopForwardOnly:false }, { ...view, twin:{...twin,revision:2} }]) {
     vi.mocked(api).mockResolvedValueOnce(next);
-    await expect(findReference(twin,"lich hop",signal)).rejects.toThrow();
+    await expect(findReferences(twin,"lich hop",signal)).rejects.toThrow();
   }
 });
 
-it("bounds grants and keeps the underlying Second Brain page after disconnecting every reference", async () => {
-  for (let n=0; n<12; n++) await grantReference({...page,id:String(n)},signal,twin);
-  await expect(grantReference(page,signal,twin)).rejects.toThrow("reference_limit");
+it("pages over live grants by key and rechecks consent, revision and session on each continuation", async () => {
+  async function add(id: string) {
+    const stored = { ...page, id, title: "ref" + id };
+    records.set(JSON.stringify(["brain","local",id,1]), stored);
+    await grantReference(stored, signal, twin);
+  }
+  for (let n=0; n<27; n++) await add(String(n).padStart(2, "0"));
+  read.mockClear();
+  const first = await findReferences(twin,"ref25",signal);
+  expect(first).toEqual({match:null, next:"11"});
+  expect(read).toHaveBeenCalledTimes(12);
+  await forgetReferences(twin,signal,"11");
+  await forgetReferences(twin,signal,"12");
+  await add("00b");
+  await add("17b");
+  vi.mocked(brainOwner).mockResolvedValueOnce("other");
+  await expect(findReferences(twin,"ref25",signal,first.next)).rejects.toThrow();
+  const second = await findReferences(twin,"ref25",signal,first.next);
+  expect(second).toEqual({match:null, next:"23"});
+  expect((await findReferences(twin,"ref25",signal,second.next)).match?.page.id).toBe("25");
+  await forgetReferences(twin,signal,"25");
+  expect((await findReferences(twin,"ref25",signal,second.next)).match).toBeNull();
   await forgetReferences(twin,signal);
-  expect([...records.values()]).toEqual([page]);
+  expect(await findReferences(twin,"ref01",signal)).toEqual({match:null, next:undefined});
+  expect(records.get(JSON.stringify(["brain","local","25",1]))).toBeDefined();
 });
-
 
 it("requires a unique complete keyword match and abstains on unsupported negative questions", () => {
   const item = { page, evidence };

@@ -1,6 +1,8 @@
 export const generatedRoomLimit = 8;
 
 export function generatedGrantMessage({ origin, owner, pairing, id, twin, revision, rooms, expires, provider, dailyLimit }) {
+  if (provider.release) return JSON.stringify(["startupbot.inbox.generated-release", 4, origin, owner, pairing, id, twin, revision, rooms, expires,
+    provider.key, provider.name, provider.model, provider.destination, provider.release, provider.recipient, "one-approved-lesson"]);
   if (dailyLimit !== undefined) {
     return JSON.stringify(["startupbot.inbox.generated-release", 3, origin, owner, pairing, id, twin, revision, rooms, expires,
       provider.key, provider.name, provider.model, provider.destination, "while-online", 5, 600000, dailyLimit, 86400000, "current-message-only"]);
@@ -11,7 +13,9 @@ export function generatedGrantMessage({ origin, owner, pairing, id, twin, revisi
   ]);
 }
 
-export function generatedPostMessage({ origin, owner, pairing, id, source, room, nonce, expires, inputHash, answer, rooms, kind, dailyLimit }) {
+export function generatedPostMessage({ origin, owner, pairing, id, source, room, nonce, expires, inputHash, answer, rooms, kind, dailyLimit, release, recipient, reviewed }) {
+  if (reviewed === true) return JSON.stringify(["startupbot.inbox.reviewed-post", 1, origin, owner, pairing, id, source, room, kind ?? null, recipient ?? null, release ?? null, nonce, expires, inputHash, answer]);
+  if (release) return JSON.stringify(["startupbot.inbox.generated-post", 4, origin, owner, pairing, id, source, room, recipient, release, nonce, expires, inputHash, answer]);
   if (dailyLimit !== undefined) {
     return JSON.stringify(["startupbot.inbox.generated-post", 3, origin, owner, pairing, id, source, room, kind, nonce, expires, inputHash, answer]);
   }

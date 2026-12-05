@@ -1,6 +1,6 @@
 type PairingTicket = { id: string; fingerprint: string; origin: string; expires: number; exactAvailable: boolean; generatedAvailable?: boolean };
 type Ref = { owner: string; id: string; origin: string };
-type Room = { ref: string; id: string; kind: string; title: string };
+type Room = { ref: string; id: string; kind: string; title: string; recipient?: string };
 type Grant = Ref & {
   pairing: string;
   lesson: string;
@@ -15,10 +15,11 @@ type Journal = { add(ref: Ref): void; remove(ref: Ref): void; list(owner: string
 export function createTwinInboxPairing(deps: {
   current(): boolean;
   exactProfile?(): Promise<unknown>;
-  generatedProfile?(): Promise<unknown>;
-  generate?(body: { id: string; revision: number; key: string; question: string; job: string; useProvider: true }, signal: AbortSignal): Promise<{ answer: string }>;
+  generatedProfile?(choices?: boolean): Promise<unknown>;
+  generate?(body: { id: string; revision: number; key: string; question: string; job: string; useProvider: true; release?: string }, signal: AbortSignal): Promise<{ answer: string }>;
   generatedJournal?: Journal;
-  approveGenerated?(terms: { grant: Ref & { provider: Provider; expires: number; dailyLimit?: number }; chosen: Room[]; kinds: string[] }): Promise<boolean>;
+  reviewGenerated?(input: {room:string;title:string;question:string;answer:string;signal:AbortSignal}): Promise<boolean>;
+  approveGenerated?(terms: { grant: Ref & { provider: Provider; expires: number; dailyLimit?: number }; chosen: Room[]; kinds: string[] }): Promise<boolean | {release:string}>;
   profile(): Promise<unknown>;
   inbox(path: string, data?: object): Promise<unknown>;
   exactJournal?: Journal;

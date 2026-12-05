@@ -33,7 +33,7 @@ export async function generatedStatus(inbox, me, localId) {
     remote: grant ? { id: grant.id, enabled: grant.enabled, expires: grant.expires, count: grant.count, ...(grant.dailyLimit !== undefined && { dailyLimit: grant.dailyLimit, usedToday: grant.usedToday, authorizedUntil: grant.authorizedUntil, leaseActive: Number.isSafeInteger(now) && grant.expires > now }) } : null };
 }
 
-export function createOnlineGenerated({ state, check, checkOnline, profile, generate, inbox, approve, journal, origin, monotonic = () => performance.now() }) {
+export function createOnlineGenerated({ state, check, checkOnline, profile, generate, inbox, approve, reviewReply, journal, origin, monotonic = () => performance.now() }) {
   let active, busy = false, epoch = 0;
   function reset() {
     epoch++;
@@ -71,7 +71,14 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (chosen.some(room => !room)) throw unavailable();
       const grant = { id: randomUUID(), owner: key.owner, pairing: key.id, origin, twin: key.twin, revision: key.revision,
         provider: { ...selected.provider }, rooms, expires: key.expires, ...(dailyLimit !== undefined && { dailyLimit }) };
-      if (!await approve({ grant, chosen, kinds })) return false;
+      const approved = await approve({ grant, chosen, kinds });
+      if (!approved) return false;
+      if (approved !== true) {
+        if (dailyLimit !== undefined || kinds.length || chosen.length !== 1 || chosen[0].kind !== "direct" ||
+            !uuid.test(chosen[0].recipient) || !/^[0-9a-f]{64}$/.test(approved.release)) throw unavailable();
+        grant.provider.release = approved.release;
+        grant.provider.recipient = chosen[0].recipient;
+      }
       if (!sameProvider(grant.provider, await provider(key)) || epoch !== version) throw unavailable();
       const signature = sign(null, Buffer.from(generatedGrantMessage(grant)), key.key).toString("hex");
       journal.add(grant);
@@ -160,13 +167,27 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (!sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
       const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(Math.max(1, Math.ceil(deadline - monotonic())))]);
-      const { answer } = await generate({ id: grant.twin, revision: grant.revision, key: grant.provider.key,
-        question: input.question, job: job.nonce, useProvider: true }, signal);
+      const response = await generate({ id: grant.twin, revision: grant.revision, key: grant.provider.key,
+        question: input.question, job: job.nonce, useProvider: true,
+        ...(grant.provider.release && { release: grant.provider.release }) }, signal);
+      const answer = response.answer;
       if (typeof answer !== "string" || !answer.trim() || answer.length > 750 ||
           !sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
-      const signature = sign(null, Buffer.from(generatedPostMessage({ ...grant, ...job, inputHash: input.inputHash, answer })), key.key).toString("hex");
-      const receipt = await post("finish", { ...ref, answer, signature });
+      const audience = await inbox("twin-generated?rooms=1");
+      const destination = audience.owner === key.owner && audience.rooms?.find(candidate => candidate.id === job.room && candidate.title);
+      if (!destination || (grant.provider.release && destination.recipient !== grant.provider.recipient)) throw unavailable();
+      live(deadline);
+      if (!reviewReply || !await reviewReply({ room: job.room, title: destination.title, question: input.question, answer, signal })) return;
+      if (!sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
+      live(deadline);
+      if (grant.provider.release) {
+        const current = await profile(true);
+        if (!current.choices?.some(choice => choice.digest === grant.provider.release) || !sameProvider(grant.provider, current.provider)) throw unavailable();
+        live(deadline);
+      }
+      const signature = sign(null, Buffer.from(generatedPostMessage({ ...grant, ...job, reviewed: true, release: grant.provider.release, recipient: grant.provider.recipient, inputHash: input.inputHash, answer })), key.key).toString("hex");
+      const receipt = await post("finish", { ...ref, answer, reviewed: true, signature });
       if (receipt.published !== true || receipt.source !== job.source) throw unavailable();
     } catch (error) {
       if (renew && active === session && error?.code === "INBOX_NETWORK_UNAVAILABLE") return;

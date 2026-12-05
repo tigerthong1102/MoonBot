@@ -252,23 +252,51 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       };
       const instance = createTwinInboxPairing({
         exactJournal, generatedJournal,
-        generatedProfile: () => localView("/api/ai-twin/inbox-generated"),
+        generatedProfile: choices => localView("/api/ai-twin/inbox-generated" + (choices ? "?release=choices" : "")),
         generate: async (body, signal) => {
           if (!current()) throw Error("generated_reply_unavailable");
           const res = await localRequest("/api/ai-twin/inbox-generated", { method: "POST", cache: "no-store", signal,
             headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
           if (!res.ok || !current()) throw Error("generated_reply_unavailable");
-          return res.json();
+          const result = await res.json();
+          if (body.release && typeof result.reviewedLesson === "boolean") {
+            if (!result.reviewedLesson) return { answer: translate("personalInbox.ownerReview") };
+            const answer = result.format === "list" ? "\n• " + result.answer : result.format === "short" ? result.answer : "\n" + result.answer;
+            return { answer: translate("personalInbox.releasedAnswer", { answer }) };
+          }
+          return result;
+        },
+        reviewGenerated: async ({ room, title, question, answer, signal }) => {
+          if (!current() || signal.aborted) return false;
+          const review = await dialog.showMessageBox(win, { type: "question", title: translate("personalInbox.reviewGenerated"), message: answer,
+            detail: [translate("personalInbox.reviewGenerated"), title + " (" + room + ")", question].join("\n\n"), signal,
+            buttons: [translate("native.common.cancel"), translate("personalInbox.publishReviewed")], defaultId: 0, cancelId: 0 });
+          return review.response === 1 && current() && !signal.aborted;
         },
         approveGenerated: async ({ grant, chosen, kinds }) => {
           const p = grant.provider;
           const consent = await dialog.showMessageBox(win, {
             type: "question", message: translate("personalInbox.generatedTitle"),
-            detail: [translate("personalInbox.generatedTerms"), p.name, p.model, p.destination,
+            detail: [translate("personalInbox.reviewedTerms"), p.name, p.model, p.destination,
               grant.origin, grant.owner, ...kinds.map(kind => translate(kind === "direct" ? "personalInbox.generatedAllDirect" : "personalInbox.generatedAllGroups")), ...chosen.map(r => r.title + " (" + r.id + ")"), ...(grant.dailyLimit !== undefined ? [translate("personalInbox.generatedOngoingTerms", {count: grant.dailyLimit})] : []), new Date(grant.expires).toLocaleString()].join("\n\n"),
             buttons: [translate("native.common.cancel"), translate("personalInbox.generatedOffer")], defaultId: 0, cancelId: 0,
           });
-          return consent.response === 1;
+          if (consent.response !== 1) return false;
+          if (grant.dailyLimit !== undefined || kinds.length || chosen.length !== 1 || chosen[0].kind !== "direct" || !chosen[0].recipient) return true;
+          const view = await localView("/api/ai-twin/inbox-generated?release=choices");
+          for (const lesson of view.choices ?? []) {
+            const review = await dialog.showMessageBox(win, {
+              type: "question", message: translate("personalInbox.personalizedScope"),
+              detail: [chosen[0].title, p.name, p.model, p.destination, lesson.question, lesson.answer,
+                translate("personalInbox.format" + lesson.format)].join("\n\n"),
+              buttons: [translate("native.common.cancel"), translate("personalInbox.currentOnly"), translate("personalInbox.shareLesson"), translate("personalInbox.nextLesson")],
+              cancelId: 0, defaultId: 1,
+            });
+            if (review.response === 0) return false;
+            if (review.response === 1) return true;
+            if (review.response === 2) return { release: lesson.digest };
+          }
+          return true;
         },
         approveExact: async ({ grant, all, chosen }) => {
           const roomNames = all

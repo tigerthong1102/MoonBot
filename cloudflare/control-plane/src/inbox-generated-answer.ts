@@ -30,6 +30,8 @@ const safe = (value: string) =>
 const label = z.string().trim().min(1).max(128).refine(safe);
 const providerShape = z.strictObject({
   key: uuid,
+  release: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  recipient: uuid.optional(),
   model: label,
   name: label,
   destination: z
@@ -77,6 +79,7 @@ const body = z.discriminatedUnion("action", [
     review: uuid,
     purpose: z.enum([
       "generated-inbox-answer-v1",
+      "generated-approved-lesson-v4",
       "generated-current-and-future-inbox-v2",
       "generated-while-online-v3",
     ]),
@@ -87,7 +90,7 @@ const body = z.discriminatedUnion("action", [
   ref.extend({ action: z.literal("renew"), nonce: uuid, expires: z.int(), signature }),
   ref.extend({ action: z.literal("dispatch"), ...job }),
   ref.extend({ action: z.literal("check"), ...job }),
-  ref.extend({ action: z.literal("finish"), ...job, answer: postedText, signature }),
+  ref.extend({ action: z.literal("finish"), ...job, answer: postedText, reviewed: z.literal(true).optional(), signature }),
 ]);
 
 const missingRoom = (
@@ -103,6 +106,7 @@ const eligible = `FROM inbox_generated_grants g ${pairing}
  JOIN inbox_members sender ON sender.room=r.id AND sender.person=p.author AND sender.state='active' AND sender.muted=0
  JOIN "user" author ON author.id=p.author AND author.emailVerified=1
  WHERE ${session} AND ${manages} AND p.author!=g.owner AND p.seq>g.after_seq AND p.seq>COALESCE(a.after_gap_seq,0) AND p.seq>m.after_seq AND p.seq>sender.after_seq
+ AND (json_extract(g.provider,'$.release') IS NULL OR (r.kind='direct' AND sender.person=json_extract(g.provider,'$.recipient')))
  AND NOT EXISTS(SELECT 1 FROM inbox_members audience WHERE audience.room=p.room AND audience.state='active' AND audience.after_seq>=p.seq)
  AND p.kind='text' AND p.bot_name IS NULL AND length(p.body) BETWEEN 1 AND 1000
  AND ${matchesRoom}
@@ -152,7 +156,7 @@ export async function inboxGeneratedAnswer(
   if (req.method === "GET" && url.searchParams.get("rooms") === "1") {
     const visible = await db
       .prepare(
-        `SELECT r.id,r.kind,r.id||'.'||seat.stamp AS ref,
+        `SELECT r.id,r.kind,CASE WHEN r.kind='direct' THEN (SELECT peer.person FROM inbox_members peer WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1) END AS recipient,r.id||'.'||seat.stamp AS ref,
       CASE WHEN r.kind='direct' THEN (SELECT u.email FROM inbox_members peer JOIN "user" u ON u.id=peer.person
       WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1) ELSE r.title END AS title
       ${scope} WHERE m.person=? AND ${manages} ORDER BY r.created,r.id`,
@@ -167,8 +171,9 @@ export async function inboxGeneratedAnswer(
     if (!uuid.safeParse(room).success || !room) return json({ notice: null });
     const row = await noticeForViewer(db, room, owner, origin);
     if (!row?.id) return json({ notice: null });
-    const { name, model, destination } = providerShape.parse(JSON.parse(row.provider));
-    return json({ notice: { id: row.id, provider: { name, model, destination } } });
+    const { name, model, destination, release } = providerShape.parse(JSON.parse(row.provider));
+    if (release && url.searchParams.get("personalized") !== "1") return json({ notice: null });
+    return json({ notice: { id: row.id, ...(release && { personalized: true }), provider: { name, model, destination } } });
   }
   if (req.method === "GET") {
     const row = await db
@@ -223,6 +228,8 @@ export async function inboxGeneratedAnswer(
   }
   if (a.action === "offer") {
     await limitInboxAction(db, owner, "generated_offer", 6, 600000);
+    if (Boolean(a.provider.release) !== Boolean(a.provider.recipient) ||
+        (a.provider.release && (a.rooms.length !== 1 || generatedRoomKinds(a.rooms).length || a.dailyLimit !== undefined))) throw unavailable();
     if ([...new Set(a.rooms)].sort().join() !== a.rooms.join()) throw unavailable();
     const k = await db
       .prepare(
@@ -240,6 +247,9 @@ export async function inboxGeneratedAnswer(
        SELECT ?2,?1,k.id,?6,?7,?8,?9,?10 FROM inbox_twin_pairings k WHERE k.owner=?1 AND k.origin=?3 AND k.desktop_session=?4 AND k.id=?5
        AND k.inbox_session IS NOT NULL AND ?8>${now} AND ?8<=MIN(k.expires,${now}+600000)
        AND NOT EXISTS(SELECT 1 FROM inbox_generated_revoked WHERE owner=?1 AND id=?2)
+       AND (json_extract(?6,'$.release') IS NULL OR EXISTS(SELECT 1 ${scope}
+         JOIN inbox_members target ON target.room=r.id AND target.state='active' AND target.person!=m.person
+         WHERE m.person=?1 AND r.kind='direct' AND r.id||'.'||seat.stamp=json_extract(?7,'$[0]') AND target.person=json_extract(?6,'$.recipient') AND ${manages}))
        AND NOT ${missingRoom("?7", "?1")} ON CONFLICT DO NOTHING`,
         )
         .bind(
@@ -281,7 +291,7 @@ export async function inboxGeneratedAnswer(
           `UPDATE inbox_generated_grants SET review=NULL,after_seq=(SELECT COALESCE(max(seq),0) FROM inbox_posts),
          expires=CASE WHEN daily_limit IS NOT NULL THEN 0 ELSE expires END,
          authority_until=CASE WHEN daily_limit IS NOT NULL THEN MIN(authority_until,?7) END
-        WHERE ${reviewable} AND review=?5 AND ?6=CASE WHEN daily_limit IS NOT NULL THEN 'generated-while-online-v3' WHEN EXISTS(SELECT 1 FROM json_each(rooms) WHERE value IN ('all-direct','all-managed-groups'))
+        WHERE ${reviewable} AND review=?5 AND ?6=CASE WHEN json_extract(provider,'$.release') IS NOT NULL THEN 'generated-approved-lesson-v4' WHEN daily_limit IS NOT NULL THEN 'generated-while-online-v3' WHEN EXISTS(SELECT 1 FROM json_each(rooms) WHERE value IN ('all-direct','all-managed-groups'))
           THEN 'generated-current-and-future-inbox-v2' ELSE 'generated-inbox-answer-v1' END AND NOT ${missingRoom("rooms", "?1")}
         AND NOT EXISTS(SELECT 1 FROM inbox_generated_rooms old JOIN json_each(inbox_generated_grants.rooms) pick ON old.room=substr(pick.value,1,36))`,
         )
@@ -341,10 +351,11 @@ export async function inboxGeneratedAnswer(
       .bind(owner, a.source, a.id, a.nonce, a.signature, outputHash)
       .first();
     if (prior) return json({ published: true, source: a.source });
+    if (!a.reviewed) throw unavailable();
   }
   const row = await db
     .prepare(
-      `SELECT p.body,p.room,p.room_kind,g.rooms,g.daily_limit,g.pairing,k.public_key,j.expires,j.input_hash FROM
+      `SELECT p.body,p.room,p.room_kind,g.rooms,g.provider,g.daily_limit,g.pairing,k.public_key,j.expires,j.input_hash FROM
     (SELECT p.body,p.room,r.kind AS room_kind,g.pairing,k.public_key,p.seq,g.id ${eligible}${activeJob}) AS p
     JOIN inbox_generated_jobs j ON j.source=p.seq AND j.grant_id=p.id
     JOIN inbox_generated_grants g ON g.id=p.id JOIN inbox_twin_pairings k ON k.id=g.pairing`,
@@ -354,6 +365,7 @@ export async function inboxGeneratedAnswer(
       body: string;
       room: string;
       room_kind: string;
+      provider: string;
       daily_limit: number | null;
       rooms: string;
       pairing: string;
@@ -383,6 +395,8 @@ export async function inboxGeneratedAnswer(
       generatedPostMessage({
         ...a,
         ...row,
+        release: JSON.parse(row.provider).release,
+        recipient: JSON.parse(row.provider).recipient,
         rooms: JSON.parse(row.rooms),
         kind: row.room_kind,
         dailyLimit: row.daily_limit ?? undefined,

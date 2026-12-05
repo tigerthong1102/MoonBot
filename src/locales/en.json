@@ -11632,6 +11632,8 @@
   "personalInbox.generatedEnabled": "AI-generated replies are enabled.",
   "personalInbox.reviewedTerms": "The current message may go to the provider shown here. You review each proposed reply before it can be posted. Your desktop must be online. Up to five attempts in ten minutes may incur charges, including unpublished replies. There is no monetary spending cap.",
   "personalInbox.reviewedNotice": "Your message may be sent to {name} ({model}, {destination}). The owner must review the Twin’s proposed answer before posting it here.",
+  "personalInbox.allowGeneration": "Allow once",
+  "personalInbox.confirmGeneration": "Allow Twin to send this question and any approved lesson to the listed provider? You will review the reply separately.",
   "personalInbox.reviewGenerated": "Review the Twin reply before publishing",
   "personalInbox.publishReviewed": "Publish reviewed reply",
   "personalInbox.personalizedNotice": "If you consent, your message and one owner-approved Q&A and its format will be sent to {name} ({model}, {destination}). This direct conversation will show the Twin’s reply.",

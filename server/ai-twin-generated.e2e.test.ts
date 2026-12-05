@@ -1,3 +1,4 @@
+import { fixtureProof } from "./testing/twin-inbox-proof.ts";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { expect, it } from "vitest";
@@ -53,9 +54,9 @@ it("checks the owner-approved provider release and source on dispatch and before
   const address = provider.address();
   if (!address || typeof address === "string") throw Error("Expected fixture port");
   const origin = `http://127.0.0.1:${address.port}`,
-    token = randomBytes(32).toString("base64url");
+    inboxKey = randomBytes(32).toString("base64url"), token = randomBytes(32).toString("base64url");
   const fixture = await launchVerificationServer(
-    { OMB_TEST_DESKTOP_OWNER_TOKEN: token, OMB_DEV_TRUST_LOCAL_BROWSER: "0", OMB_AI_TWIN: "1" },
+    { OMB_TEST_INBOX_KEY: inboxKey, OMB_TEST_DESKTOP_OWNER_TOKEN: token, OMB_DEV_TRUST_LOCAL_BROWSER: "0", OMB_AI_TWIN: "1" },
     undefined,
     undefined,
     undefined,
@@ -70,10 +71,14 @@ it("checks the owner-approved provider release and source on dispatch and before
   const call = (suffix: string, body?: object, method = body ? "POST" : "GET", extra: Record<string, string> = {}) =>
     fetch(fixture.info.url + "/api/ai-twin" + suffix, {
       method,
-      headers: { "x-openmausbot-desktop-owner": token, "content-type": "application/json", ...extra },
+      headers: { "x-openmausbot-desktop-owner": token, "content-type": "application/json", ...(suffix.startsWith(path) && { "x-twin-inbox-proof": fixtureProof(inboxKey, method, "/api/ai-twin" + suffix, body ?? null) }), ...extra },
       ...(body && { body: JSON.stringify(body) }),
     });
   try {
+    expect((await call(path, undefined, "GET", { "x-twin-inbox-proof": "" })).status).toBe(404);
+    const once = { "x-twin-inbox-proof": fixtureProof(inboxKey, "GET", "/api/ai-twin" + path, null) };
+    expect((await call(path, undefined, "GET", once)).status).toBe(200);
+    expect((await call(path, undefined, "GET", once)).status).toBe(404);
     const profile = (await (await call("")).json()) as { creationEpoch: string };
     const create = (await (
       await call("", {

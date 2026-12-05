@@ -152,7 +152,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   }
 }
 
-export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, localRuntime, translate }) {
+export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, inboxProof, localRuntime, translate }) {
   const metadata = createRequire(import.meta.url)("../package.json");
   function origin() {
     return configuredInboxOrigin(process.env.STARTUPBOT_INBOX_ORIGIN, metadata.startupbotInboxOrigin,
@@ -246,17 +246,26 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         throw Error("pairing_unavailable");
       const current = () => !win.isDestroyed() && isLocal(win) && origin() === base && localRuntime() === runtime;
       const localView = async (route) => {
-        const response = await localRequest(route, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+        const response = await localRequest(route, { headers: route.startsWith("/api/ai-twin/inbox-generated") ? inboxProof(route) : {}, cache: "no-store", signal: AbortSignal.timeout(10000) });
         if (!response.ok) throw Error("pairing_unavailable");
         return response.json();
       };
       const instance = createTwinInboxPairing({
         exactJournal, generatedJournal,
         generatedProfile: choices => localView("/api/ai-twin/inbox-generated" + (choices ? "?release=choices" : "")),
+        confirmGeneration: async ({ room, title, question, provider, signal }) => {
+          if (!current() || signal.aborted) return false;
+          const detail = [provider.name, provider.model, provider.destination, title, room, provider.recipient, question]
+            .filter(Boolean).map(value => JSON.stringify(value).replace(/[\u202a-\u202e\u2066-\u2069]/gu, "")).join("\n\n");
+          const review = await dialog.showMessageBox(win, { type: "question", message: translate("personalInbox.confirmGeneration"),
+            detail, signal, noLink: true, buttons: [translate("native.common.cancel"), translate("personalInbox.allowGeneration")],
+            defaultId: 0, cancelId: 0 });
+          return review.response === 1 && current() && !signal.aborted;
+        },
         generate: async (body, signal) => {
           if (!current()) throw Error("generated_reply_unavailable");
           const res = await localRequest("/api/ai-twin/inbox-generated", { method: "POST", cache: "no-store", signal,
-            headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+            headers: { "content-type": "application/json", ...inboxProof("/api/ai-twin/inbox-generated", body) }, body: JSON.stringify(body) });
           if (!res.ok || !current()) throw Error("generated_reply_unavailable");
           const result = await res.json();
           if (body.release && typeof result.reviewedLesson === "boolean") {

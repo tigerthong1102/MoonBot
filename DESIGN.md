@@ -80,7 +80,11 @@ where they belong instead of adding new places.
   In a single named direct conversation, the owner may also release one manually taught,
   provider-enabled answer and its presentation format. The owner sees the recipient, provider,
   question, answer and format. The recipient opts in separately for each message. The desktop
-  validates the lesson before provider use and before signing. The owner reviews the proposed
+  asks for native confirmation before sending each question to the provider and
+  validates the lesson before provider use and before signing. The local generated Inbox endpoint
+  accepts only single-use requests authenticated by Electron main for the current server process.
+  Each proof binds the method, path and payload and expires after 15 seconds. This restriction
+  applies to generated Inbox requests only. Private preview and lesson editing have separate controls. The owner reviews the proposed
   answer and destination before each generated reply can be published. Published replies identify
   the Twin, and replies using the released lesson identify the owner-approved answer.
   In desktop Twin preview, the owner can ask a private question using individually approved Second brain pages.

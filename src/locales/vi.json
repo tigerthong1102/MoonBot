@@ -11632,6 +11632,8 @@
   "personalInbox.generatedEnabled": "Đã bật trả lời bằng AI.",
   "personalInbox.reviewedTerms": "Tin nhắn đến có thể được gửi tới nhà cung cấp hiển thị tại đây. Bạn phải duyệt riêng từng câu trả lời trước khi đăng. Máy tính phải trực tuyến. Trong mười phút, tối đa năm lượt tạo có thể phát sinh phí, kể cả khi không đăng. Không có mức trần chi phí bằng tiền.",
   "personalInbox.reviewedNotice": "Tin nhắn của bạn có thể được gửi tới {name} ({model}, {destination}). Chủ tài khoản phải duyệt câu trả lời của Twin trước khi đăng tại đây.",
+  "personalInbox.allowGeneration": "Cho phép một lần",
+  "personalInbox.confirmGeneration": "Cho phép Twin gửi câu hỏi này và bài học đã cấp quyền (nếu có) đến nhà cung cấp bên dưới? Bạn sẽ duyệt riêng câu trả lời.",
   "personalInbox.reviewGenerated": "Duyệt câu trả lời của Twin trước khi đăng",
   "personalInbox.publishReviewed": "Đăng câu trả lời đã duyệt",
   "personalInbox.personalizedNotice": "Nếu bạn đồng ý, tin nhắn của bạn cùng một cặp hỏi đáp và cách trình bày chủ tài khoản đã duyệt sẽ được gửi tới {name} ({model}, {destination}). Twin sẽ trả lời trong cuộc trò chuyện riêng này.",

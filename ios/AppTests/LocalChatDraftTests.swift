@@ -69,25 +69,39 @@ final class LocalChatDraftTests: XCTestCase {
     }
 
     @MainActor
-    func testManualCommandsPreserveUnsentComposerAndSelectedFiles() {
+    func testManualCommandsPreserveUnsentComposerAndSelectedFiles() throws {
+        let commands = CommandSkillHUDView.defaultCommands
+        let threads = try XCTUnwrap(commands.first { $0.id == "tasks" })
+        let retryCommand = try XCTUnwrap(commands.first { $0.id == "retry" })
         let file = PendingMessageAttachment(data: Data([1]), name: "private.txt", mime: "text/plain", kind: .file)
         let privateText = "Unsent personal draft"
-        XCTAssertNil(ChatView.selectedCommandQuery(nil, draft: privateText, title: "/threads"))
-        XCTAssertNil(ChatView.selectedCommandQuery(nil, draft: "/threads", title: "/threads"))
-        XCTAssertNil(ChatView.selectedCommandQuery("/th", draft: "edited", title: "/threads"))
-        XCTAssertEqual(ChatView.selectedCommandQuery("/th", draft: "/th", title: "/threads"), "/th")
+        XCTAssertNil(ChatView.selectedCommandQuery(nil, draft: privateText, command: threads))
+        XCTAssertNil(ChatView.selectedCommandQuery(nil, draft: "/threads", command: threads))
+        XCTAssertNil(ChatView.selectedCommandQuery("/th", draft: "edited", command: threads))
+        XCTAssertEqual(ChatView.selectedCommandQuery("/th", draft: "/th", command: threads), "/th")
         let retry = ChatView.ComposerSubmission(draft: privateText, attachments: [file],
                                                 explicitText: "Please retry the last turn", commandQuery: nil)
         XCTAssertEqual(retry.text, "Please retry the last turn")
         XCTAssertNil(retry.submittedDraft)
         XCTAssertTrue(retry.attachments.isEmpty)
-        let query = ChatView.selectedCommandQuery("/re", draft: "/re", title: "/retry")
+        let query = ChatView.selectedCommandQuery("/re", draft: "/re", command: retryCommand)
         let typed = ChatView.ComposerSubmission(draft: "/re", attachments: [file], explicitText: retry.text, commandQuery: query)
         XCTAssertEqual(typed.submittedDraft, "/re")
         XCTAssertTrue(typed.attachments.isEmpty)
         let ordinary = ChatView.ComposerSubmission(draft: privateText, attachments: [file], explicitText: nil, commandQuery: nil)
         XCTAssertEqual(ordinary.submittedDraft, privateText)
         XCTAssertEqual(ordinary.attachments, [file])
+    }
+
+    @MainActor
+    func testSelectedCommandConsumesSubstringAndDescriptionQueriesOnlyForTheExactDraft() {
+        let command = CommandSkillItem(id: "tasks", title: "/threads", description: "Review café",
+                                      iconName: "folder", brandColor: .blue, command: "/threads")
+        for query in ["/read", "/CAFÉ", "/"] {
+            XCTAssertEqual(ChatView.selectedCommandQuery(query, draft: query, command: command), query)
+        }
+        XCTAssertNil(ChatView.selectedCommandQuery("/café", draft: "/cafe\u{301}", command: command))
+        XCTAssertNil(ChatView.selectedCommandQuery("/other", draft: "/other", command: command))
     }
 
     func testOnlyTheOriginalExcludedFileAcceptsAnUnadmittedDraft() throws {

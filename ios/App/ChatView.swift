@@ -915,9 +915,9 @@ struct ChatView: View {
         council = .off
     }
 
-    static func selectedCommandQuery(_ query: String?, draft: String, title: String) -> String? {
-        guard let query, query.hasPrefix("/"), title.lowercased().hasPrefix(query.lowercased()),
-              draft.utf8.elementsEqual(query.utf8) else { return nil }
+    static func selectedCommandQuery(_ query: String?, draft: String, command: CommandSkillItem) -> String? {
+        guard let query, query.hasPrefix("/"), draft.utf8.elementsEqual(query.utf8),
+              !CommandSkillHUDView.matching([command], text: query).isEmpty else { return nil }
         return query
     }
 
@@ -1381,7 +1381,7 @@ struct ChatView: View {
                     commands: commandOptions,
                     accentColor: MausPalette.color(current.color)
                 ) { command in
-                    let query = Self.selectedCommandQuery(typedCommandQuery, draft: draft, title: command.title)
+                    let query = Self.selectedCommandQuery(typedCommandQuery, draft: draft, command: command)
                     typedCommandQuery = nil
                     switch command.id {
                     case "computer", "tasks":

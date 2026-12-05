@@ -4,17 +4,17 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { AI_TWIN_PATH, type AiTwinLesson, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView } from "../../shared/ai-twin.ts";
+import { AI_TWIN_PATH, type AiTwinLesson, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView, type TwinLookupVerification } from "../../shared/ai-twin.ts";
 import { addHeldSecretScrubber } from "../../shared/redact.ts";
 import { startFresh } from "../fresh-start.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { twinSourceIndex } from "../ai-twin-lesson-sources.ts";
 import { json, readBody } from "../harness/http.ts";
-import { desktopTwinProvenance } from "../message-db.ts";
+import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
-async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false) {
+async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false, closeConnections = false) {
   const dir = mkdtempSync(join(tmpdir(), "twin-sources-"));
   onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
   const store = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
@@ -26,7 +26,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const disk = createAiTwinStore(dir, "fixture");
   const twin = disk.create({ name: "Fixture", creationEpoch: "initial", creationId: randomUUID(), createConsent: true }).view.twin!;
   disk.setLearning({ id: twin.id, revision: twin.revision, thread, enabled: true });
-  const policy = { source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false };
+  const policy = { source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false, databaseCurrent: true, deviceGrant: "initial", deviceAllowed: true };
   const ownerThread = vi.fn(() => policy.source);
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
   const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
@@ -37,7 +37,10 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
     visible: () => ({ bot: id => policy.visible && (!visibleBots || visibleBots.has(id)), thread: () => policy.visible, group: () => true }),
     ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
     ...(verified && { verifiedAutomaticLearning: () => policy.verified }),
-    ...(desktopProof && { desktopProof: { ...desktopTwinProvenance, personal: () => true } }),
+    ...(desktopProof && { desktopProof: { ...desktopTwinProvenance, personal: () => true, grantFingerprint: () => policy.deviceGrant,
+      proves: (...args) => policy.deviceAllowed && desktopTwinProvenance.proves(...args),
+      provesFingerprints: (...args) => policy.deviceAllowed && desktopTwinProvenance.provesFingerprints(...args),
+      fileCurrent: () => policy.databaseCurrent && desktopTwinProvenance.fileCurrent() } }),
     requiresCompleteOwnerHistory: () => policy.completeHistory,
     verifiedHistoryOwners: (_thread, actors) => policy.source && [...actors].every(actor => actor === "fixture-owner"),
     roomReady: () => true, roomSendRefused: () => null, sender: () => undefined,
@@ -46,7 +49,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
     const url = new URL(req.url!, "http://localhost");
     void host.routes({ req, res, url, path: url.pathname, method: req.method!, json, readBody,
       auth: policy.phone ? { kind: "loopback", scopes: ["admin"], companionDevice: "fixture" } : { kind: "loopback", desktopOwner: true, scopes: ["admin"] },
-    }).catch(() => res.destroy());
+    }).catch(error => { console.error(error); res.destroy(); });
   });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   onTestFinished(() => new Promise<void>(resolve => server.close(() => resolve())));
@@ -55,9 +58,9 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const origin = `http://127.0.0.1:${address.port}`;
   async function call(path = "", body?: object, method = body ? "POST" : "GET") {
     const response = await fetch(origin + AI_TWIN_PATH + path, {
-      method, headers: { "content-type": "application/json" }, ...(body && { body: JSON.stringify(body) }),
+      method, headers: { "content-type": "application/json", ...(closeConnections ? { connection: "close" } : {}) }, ...(body && { body: JSON.stringify(body) }),
     });
-    return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null } };
+    return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null; verification?: TwinLookupVerification } };
   }
   const version = () => ({ id: twin.id, revision: disk.get().twin!.revision });
   const candidate = (await call("/learning")).data.examples[0]!;
@@ -908,11 +911,500 @@ it("learns future desktop sends only while their local owner proof is valid", as
   const approval = { ...f.approved, ...f.version(), question: "When do parcels arrive?", answer: "Every Friday at noon.",
     example: { thread: future, message: answer.id, digest: offered!.digest } };
   expect((await f.call("/lessons", approval)).status).toBe(200);
-  expect((await f.call()).data.lessons).toHaveLength(1);
+  const lessonId = (await f.call()).data.lessons[0]!.id;
+  const release = () => f.host.conversationReleaseWitness(owner, { ...f.version(), lessonId });
+  const witness = release();
+  expect(witness).toMatch(/^[a-f0-9]{64}$/u);
+  expect(release()).toBe(witness);
+  expect(f.host.conversationReleaseWitness({ ...owner, trust: "service" }, { ...f.version(), lessonId })).toBeUndefined();
+  expect(f.host.conversationReleaseWitness({ ...owner, companionDevice: "fixture" }, { ...f.version(), lessonId })).toBeUndefined();
+  expect(f.host.conversationReleaseWitness(owner, { id: f.version().id, revision: 0, lessonId })).toBeUndefined();
+  f.policy.deviceGrant = "new-scope";
+  expect(release()).toMatch(/^[a-f0-9]{64}$/u);
+  expect(release()).not.toBe(witness);
+  f.policy.deviceAllowed = false;
+  expect(release()).toBeUndefined();
+  f.policy.deviceAllowed = true;
+  const edit = (question: string, answer: string, allowProvider: boolean) => f.call("/lessons", {
+    ...f.version(), lessonId, saveAsLesson: true, question, answer, allowProvider,
+  });
+  expect((await edit(approval.question, approval.answer, false)).status).toBe(200);
+  expect(release()).toBeUndefined();
+  expect((await edit(approval.question, "A separately approved paraphrase.", true)).status).toBe(200);
+  expect(release()).toBeUndefined();
+  expect((await edit(approval.question, approval.answer, true)).status).toBe(200);
+  expect(release()).toMatch(/^[a-f0-9]{64}$/u);
+  f.policy.databaseCurrent = false;
+  expect(release()).toBeUndefined();
+  expect((await f.call("/learning")).data).toMatchObject({ examples: [], personalDiscovery: "source_changed" });
+  expect((await f.call("/lookup", { ...f.version(), question: approval.question })).data.lesson).toBeNull();
+  f.policy.databaseCurrent = true;
+  expect((await inspect()).some(row => row.digest === offered!.digest)).toBe(true);
   f.store.patchMessage(future, answer.id, { requestPending: false, turnId: "test-turn" });
   expect((await f.call()).data.lessons).toHaveLength(1);
+  const branchSend = randomUUID(), alternate = "Every Monday instead.";
+  await desktopTwinProvenance.capture(owner, future, branchSend, alternate, f.host.desktopProofEpoch, async () => ({
+    ok: true, threadId: future, message: f.store.branchMessage(future, answer.id, alternate, branchSend)!,
+  }));
+  f.store.setActiveLeaf(future, answer.id);
+  expect(release()).toBeUndefined();
   f.store.patchMessage(future, answer.id, { text: "Every Saturday." });
   f.store.patchMessage(future, answer.id, { text: "Every Friday at noon." });
+  expect(release()).toBeUndefined();
   expect(await inspect()).toEqual([]);
   expect((await f.call()).data.lessons).toEqual([]);
 });
+
+it("checks every owner receipt when an eligible conversation exceeds 128 owner messages", async () => {
+  const f = await fixture(false, undefined, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
+  const bot = f.store.createBot({ name: "Long owner conversation" });
+  const thread = bot.threadId;
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+  const write = async (text: string, replyToId?: string) => {
+    const sendId = randomUUID();
+    const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+      ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", sendId, text, replyToId }),
+    }));
+    if (!("message" in result)) throw new Error("Missing desktop row");
+    return result.message;
+  };
+  for (let n = 0; n < 130; n++) await write(`Owner note ${n}.`);
+  const question = await write("When are deliveries dispatched?");
+  const answer = await write("Every Friday at noon.", question.id);
+  const learning = async () => (await f.call("/learning")).data;
+  const offered = (await learning()).examples.find(row => row.message === answer.id);
+  expect(offered?.digest).toBeTruthy();
+  const approval = { ...f.version(), question: "When are deliveries dispatched?", answer: "Every Friday at noon.", saveAsLesson: true,
+    example: { thread, message: answer.id, digest: offered!.digest } };
+  expect((await f.call("/lessons", approval)).status).toBe(200);
+  f.store.patchMessage(thread, answer.id, { text: "Every Monday." });
+  expect((await learning()).examples.some(row => row.thread === thread)).toBe(false);
+  expect((await f.call()).data.lessons).toEqual([]);
+}, 30_000);
+
+it("resumes desktop evidence across batches and rechecks a cached source after receipt loss", async () => {
+  const f = await fixture(false, undefined, true, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  const sources: { thread: string; answer: string }[] = [];
+  for (let source = 0; source < 3; source++) {
+    const bot = f.store.createBot({ name: `Owner ${source}` }, { seedMessages: false });
+    const thread = bot.threadId;
+    desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+    const write = async (text: string, replyToId?: string) => {
+      const sendId = randomUUID();
+      const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+        ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", sendId, text, replyToId }),
+      }));
+      if (!("message" in result)) throw new Error("Missing desktop row");
+      return result.message;
+    };
+    for (let n = 0; n < 1_998; n++) await write(`Owner note ${source}-${n}.`);
+    const question = await write(`When does delivery ${source} arrive?`);
+    const answer = await write(`Delivery ${source} arrives on Friday.`, question.id);
+    sources.push({ thread, answer: answer.id });
+  }
+  const inspect = async () => (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  let view = await inspect();
+  expect(view.personalDiscovery).toBe("scanning");
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBeUndefined();
+  for (const source of sources) expect(view.examples.some(row => row.message === source.answer)).toBe(true);
+  f.policy.source = false;
+  expect((await inspect()).examples).toEqual([]);
+  f.policy.source = true;
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(sources[2]!.thread, sources[2]!.answer);
+  view = await inspect();
+  expect(view.examples.some(row => row.message === sources[2]!.answer)).toBe(false);
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(sources[1]!.thread, sources[1]!.answer);
+  view = await inspect();
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBeUndefined();
+  expect(view.examples.some(row => row.message === sources[0]!.answer)).toBe(true);
+  expect(view.examples.some(row => row.message === sources[1]!.answer || row.message === sources[2]!.answer)).toBe(false);
+  for (const source of sources.slice(1)) {
+    expect((await f.call("/learning", { ...f.version(), thread: source.thread, enabled: true }, "PATCH")).status).toBe(200);
+  }
+  view = await inspect();
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBeUndefined();
+  for (const source of sources) expect(view.examples.some(row => row.message === source.answer)).toBe(true);
+  f.policy.source = false;
+  expect((await inspect()).examples).toEqual([]);
+  f.policy.source = true;
+  f.store.appendMessage(sources[0]!.thread, { role: "bot", kind: "text", text: "One more message." });
+  view = await inspect();
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBeUndefined();
+  expect(view.examples.some(row => row.message === sources[0]!.answer)).toBe(true);
+}, 180_000);
+
+it("checks old and new corrections on a paged desktop transcript and revokes an orphaned receipt", async () => {
+  const f = await fixture(false, undefined, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  const bot = f.store.createBot({ name: "Linear history fixture" }, { seedMessages: false });
+  const thread = bot.threadId;
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+  const write = async (text: string, replyToId?: string) => {
+    const sendId = randomUUID();
+    const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+      ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId, replyToId }),
+    }));
+    if (!("message" in result)) throw new Error("Missing accepted owner message");
+    return result.message;
+  };
+  const inspect = async () => (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  const finish = async () => {
+    let result = await inspect();
+    for (let i = 0; i < 32 && result.personalDiscovery === "scanning"; i++) {
+      expect(result.examples).toEqual([]);
+      expect(result.style).toBeUndefined();
+      result = await inspect();
+    }
+    expect(result.personalDiscovery).toBeUndefined();
+    return result;
+  };
+  const q = await write("When do we dispatch boxes?");
+  for (let i = 0; i < 2_100; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  for (const kind of ["activity", "digest", "options"] as const) {
+    f.store.appendMessage(thread, { role: "bot", kind, text: "PRIVATE_BOT_PAYLOAD" });
+  }
+  const a = await write("Every Friday at noon.", q.id);
+  expect(f.store.desktopLinearEvidence(thread, a.id, new Set([q.id, a.id]), undefined, 32)).toBe("budget");
+  const first = await inspect();
+  expect(first).toMatchObject({ personalDiscovery: "scanning", examples: [] });
+  const witness = desktopTwinProvenance.witness();
+  f.policy.deviceGrant = "different-device";
+  expect(await inspect()).toMatchObject({ personalDiscovery: "scanning", examples: [] });
+  expect(desktopTwinProvenance.witness()).toBe(witness);
+  f.host.clearPersonalEvidence();
+  const complete = await finish();
+  expect(JSON.stringify(complete)).not.toContain("PRIVATE_BOT_PAYLOAD");
+  const offered = complete.examples.find(row => row.message === a.id)!;
+  expect(offered).toMatchObject({ question: q.text, text: a.text });
+  f.policy.deviceGrant = "revoked";
+  f.policy.deviceAllowed = false;
+  expect((await finish()).examples).toEqual([]);
+  expect(desktopTwinProvenance.witness()).toBe(witness);
+  f.policy.deviceAllowed = true;
+  f.policy.deviceGrant = "re-paired-device";
+  expect(await inspect()).toMatchObject({ personalDiscovery: "scanning", examples: [] });
+  expect((await finish()).examples.some(row => row.digest === offered.digest)).toBe(true);
+  const submitted = { ...f.version(), question: offered.question, answer: offered.text, allowProvider: true,
+    saveAsLesson: true, example: { thread, message: a.id, digest: offered.digest } };
+  expect((await f.call("/lessons", submitted)).status).toBe(200);
+  expect((await f.call("/lookup", { ...f.version(), question: q.text })).data.lesson?.answer).toBe(a.text);
+  const providerKey = (await f.call()).data.preview!.key;
+  f.host.clearPersonalEvidence();
+  const grounded = await f.call("/preview", { ...f.version(), useProvider: true, useMemory: true, key: providerKey, question: q.text });
+  expect(grounded).toMatchObject({ status: 409, data: { error: "twin_source_verifying", verification: "scanning" } });
+  expect(f.writer).not.toHaveBeenCalled();
+  f.host.clearPersonalEvidence();
+  const coldLookup = () => f.call("/lookup", { ...f.version(), question: q.text });
+  expect((await coldLookup()).data).toMatchObject({ lesson: null, verification: "scanning" });
+  let restored = false;
+  for (let i = 0; i < 32 && !restored; i++) restored = (await coldLookup()).data.lesson?.answer === a.text;
+  expect(restored).toBe(true);
+  await write("Correction: Every Monday instead.", a.id);
+  expect((await f.call("/lookup", { ...f.version(), question: q.text })).data.lesson).toBeNull();
+  const corrected = await finish();
+  expect(corrected.conflictingQuestions).toContain(q.text);
+  expect(corrected.examples.some(row => row.message === a.id)).toBe(false);
+  expect((await f.call("/lookup", { ...f.version(), question: q.text })).data.lesson).toBeNull();
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(thread, q.id);
+  expect((await finish()).examples).toEqual([]);
+  expect((await f.call()).data.lessons).toEqual([]);
+}, 30_000);
+
+it("resumes a bounded saved profile and rechecks its proof during a grounded request", async () => {
+  const f = await fixture(false, undefined, true, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  const answers: string[] = [];
+  const sources: { thread: string; question: string; answer: string; anchor: string }[] = [];
+  for (const name of ["Parcels", "Invoices", "Orders"]) {
+    const bot = f.store.createBot({ name }, { seedMessages: false }), thread = bot.threadId;
+    desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+    const question = `When do we process ${name}?`, answer = `Every Friday for ${name}.`;
+    let anchor = "";
+    for (let i = 0; i < 751; i++) {
+      const sendId = randomUUID(), text = i === 750 ? `Q: ${question}\nA: ${answer}` : "Confirmed.";
+      const accepted = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch,
+        async () => ({ ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId }) }));
+      if (!i && "message" in accepted) anchor = accepted.message.id;
+      f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Recorded." });
+    }
+    let offered: AiTwinLearningExample | undefined;
+    for (let i = 0; i < 40 && !offered; i++) offered = (await f.call("/learning")).data.examples.find(example => example.question === question);
+    expect(offered).toBeDefined();
+    const saved = await f.call("/lessons", { ...f.version(), question, answer, allowProvider: true, saveAsLesson: true,
+      example: { thread, message: offered!.message, digest: offered!.digest } });
+    expect(saved.status, name + " " + JSON.stringify(saved.data)).toBe(200);
+    sources.push({ thread, question, answer, anchor }); answers.push(answer);
+  }
+  f.host.clearPersonalEvidence();
+  let view = (await f.call()).data;
+  expect(view.savedVerification).toBe("scanning");
+  for (let i = 0; i < 12 && view.savedVerification; i++) view = (await f.call()).data;
+  expect(view.savedVerification).toBeUndefined();
+  expect(view.lessons.map(lesson => lesson.answer).sort()).toEqual([...answers].sort());
+  const source = sources[0]!;
+  const preview = () => f.call("/preview", { ...f.version(), key: view.preview!.key, question: source.question, useMemory: true, useProvider: true });
+  expect((await preview()).status).toBe(200);
+  expect(f.writer.mock.calls.flat().join(" ")).toContain(source.answer);
+  f.writer.mockClear();
+  const other = sources[1]!, target = sources[2]!, sendId = randomUUID();
+  const correction = `Q: ${target.question}\nA: Every Monday instead.`;
+  await desktopTwinProvenance.capture(owner, other.thread, sendId, correction, f.host.desktopProofEpoch,
+    async () => ({ ok: true, threadId: other.thread, message: f.store.appendMessage(other.thread, { role: "user", kind: "text", text: correction, sendId }) }));
+  let conflict = await f.call("/lookup", { ...f.version(), question: target.question });
+  expect(conflict.data.lesson).toBeNull();
+  for (let i = 0; i < 15 && conflict.data.verification === "scanning"; i++) {
+    conflict = await f.call("/lookup", { ...f.version(), question: target.question });
+    expect(conflict.data.lesson).toBeNull();
+  }
+  expect(conflict.data.verification).toBeUndefined();
+  await f.call("/preview", { ...f.version(), key: view.preview!.key, question: target.question, useMemory: true, useProvider: true });
+  expect(f.writer.mock.calls.flat().join(" ")).not.toContain(target.answer);
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(source.thread, source.anchor);
+  const lookup = await f.call("/lookup", { ...f.version(), question: source.question });
+  expect(lookup.data.lesson).toBeNull();
+  await preview();
+  expect(f.writer.mock.calls.flat().join(" ")).not.toContain(source.answer);
+}, 120_000);
+
+it("requires individual confirmation for older desktop answers and withdraws them when the source becomes external", async () => {
+  const f = await fixture(false, undefined, true);
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", queueId: randomUUID(), relayed: true, text: "Queued delivery from elsewhere." });
+  const review = await f.call("/learning");
+  expect(review.data.examples).toHaveLength(1);
+  expect(review.data.examples[0]).toMatchObject({ thread: f.thread, needsOwnerConfirmation: true });
+  expect(review.data).not.toHaveProperty("style");
+  expect((await f.call("/lessons", f.approved)).status).toBe(409);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  expect((await f.call("/lessons", confirmed)).status).toBe(200);
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  expect((await f.call("/learning")).data.examples[0]).toMatchObject({ needsOwnerConfirmation: true });
+  f.store.patchTask(f.bot.id, f.thread, { outside: true });
+  expect((await f.call("/learning")).data.examples).toEqual([]);
+  expect((await f.call()).data.lessons).toEqual([]);
+  expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: true }, "PATCH")).status).toBe(400);
+});
+
+it("withholds a reviewed desktop answer when a relayed queued correction arrives", async () => {
+  const f = await fixture(false, undefined, true);
+  const approval = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", replyToId: f.a.id, queueId: randomUUID(), relayed: true, text: "Correction: Monday morning." });
+  const review = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(review.incompleteSources).toContain(f.thread);
+  expect(review.examples).toEqual([]);
+  expect(JSON.stringify(review)).not.toContain("Monday morning");
+  expect((await f.call("/lessons", approval)).data).toMatchObject({ error: "twin_source_incomplete" });
+});
+
+it.each(["active", "recovered"] as const)("suspends an approved desktop answer in lookup and preview after a queued correction (%s path)", async mode => {
+  const f = await fixture(false, undefined, true);
+  const approved = await f.call("/lessons", { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } });
+  expect(approved.status).toBe(200);
+  const lesson = approved.data.lessons[0]!;
+  if (mode === "recovered") vi.spyOn(f.store, "boundedActivePath").mockReturnValue(null);
+  expect((await f.call("/lookup", { ...f.version(), question: lesson.question })).data.lesson?.id).toBe(lesson.id);
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", replyToId: f.a.id, queueId: randomUUID(), text: "Correction: Monday morning." });
+  const profile = (await f.call()).data;
+  const lookup = (await f.call("/lookup", { ...f.version(), question: lesson.question })).data;
+  const preview = await f.call("/preview", { ...f.version(), key: profile.preview!.key, question: lesson.question, useMemory: true, useProvider: true });
+  expect(preview.status).toBe(200);
+  expect(preview.data.lesson).toBeUndefined();
+  expect(f.writer.mock.calls.flat()).not.toEqual(expect.arrayContaining([expect.stringContaining(lesson.answer)]));
+  expect(lookup.lesson).toBeNull();
+  expect(profile.unavailableLessonIds).toContain(lesson.id);
+});
+
+it("withdraws an approved desktop answer when a second selected source contradicts it", async () => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  const approved = await f.call("/lessons", confirmed);
+  expect(approved.status).toBe(200);
+  const lesson = approved.data.lessons[0]!;
+  const independent = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: Where are parcels stored?\nA: In the main warehouse." });
+  const suggestion = (await f.call("/learning")).data.examples.find(example => example.message === independent.id)!;
+  expect((await f.call("/lessons", { ...f.version(), question: suggestion.question, answer: suggestion.text, saveAsLesson: true,
+    example: { thread: f.thread, message: independent.id, digest: suggestion.digest, confirmMyAnswer: true } })).status).toBe(200);
+  const other = f.store.createBot({ name: "Second source" });
+  await f.call("/learning", { ...f.version(), thread: other.threadId, enabled: true }, "PATCH");
+  expect((await f.call("/lookup", { ...f.version(), question: lesson.question })).data.lesson?.id).toBe(lesson.id);
+  f.store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+  const view = (await f.call()).data;
+  const lookup = await f.call("/lookup", { ...f.version(), question: lesson.question });
+  const preview = await f.call("/preview", { ...f.version(), key: view.preview!.key, question: lesson.question, useMemory: true, useProvider: true });
+  expect(lookup.data.lesson).toBeNull();
+  expect(preview.data.lesson).toBeUndefined();
+  expect(view.unavailableLessonIds).toEqual([lesson.id]);
+  expect(view.lessons.some(entry => entry.question === suggestion.question)).toBe(true);
+  expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH")).status).toBe(200);
+  expect((await f.call("/lookup", { ...f.version(), question: lesson.question })).data.lesson).toBeNull();
+  expect(f.writer.mock.calls.flat()).not.toEqual(expect.arrayContaining([expect.stringContaining(lesson.answer)]));
+});
+
+it("validates selected older histories once per thread when the automatic grant adds no sources", async () => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  expect((await f.call("/lessons", confirmed)).status).toBe(200);
+  for (let index = 0; index < 3; index++) {
+    const bot = f.store.createBot({ name: "Earlier history " + index });
+    const rows = Array.from({ length: 1_400 }, (_, n) => ({ id: "m" + n, at: n, role: "bot" as const, kind: "text" as const,
+      text: "Acknowledged.", parentId: n ? "m" + (n - 1) : null }));
+    f.store.importTranscript(bot.threadId, rows, rows.at(-1)!.id, []);
+    f.disk.setLearning({ ...f.version(), thread: bot.threadId, enabled: true });
+  }
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  const reads = vi.spyOn(f.store, "boundedActivePath");
+  expect((await f.call()).data.lessons).toHaveLength(1);
+  expect(reads).toHaveBeenCalledTimes(4);
+  expect((await f.call("/learning")).data.examples.some(example => example.message === f.a.id)).toBe(true);
+});
+
+it.each([true, false])("withholds an approved answer after a direct same-source correction (selected=%s)", async selected => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  const approved = (await f.call("/lessons", confirmed)).data;
+  expect(approved.lessons).toHaveLength(1);
+  if (!selected) f.disk.setLearning({ ...f.version(), thread: f.thread, enabled: false });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+  expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
+  expect((await f.call()).data.unavailableLessonIds).toEqual([approved.lessons[0]!.id]);
+});
+
+it.each([false, true])("recovers a confirmed desktop lesson through long bot-only continuations (second source=%s)", async secondSource => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  const approved = (await f.call("/lessons", confirmed)).data;
+  expect(approved.lessons).toHaveLength(1);
+  const other = secondSource ? f.store.createBot({ name: "Another private history" }) : undefined;
+  if (other) f.disk.setLearning({ ...f.version(), thread: other.threadId, enabled: true });
+  for (let i = 0; i < 2_000; i++) f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson?.id).toBe(approved.lessons[0]!.id);
+  const recovery = vi.spyOn(f.store, "savedSourcePath");
+  expect(f.host.conversationReleaseWitness({ kind: "loopback", desktopOwner: true, scopes: ["admin"] },
+    { ...f.version(), lessonId: approved.lessons[0]!.id })).toBeUndefined();
+  expect(recovery).not.toHaveBeenCalled();
+  if (other) {
+    f.store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+    expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
+    f.store.clearTaskMessages(other.id, other.threadId);
+    expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson?.id).toBe(approved.lessons[0]!.id);
+  }
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+  expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
+});
+
+it("allows individual review of an ordinary queued follow-up without treating the queue as owner proof", async () => {
+  const f = await fixture(false, undefined, true);
+  const row = f.store.appendMessage(f.thread, { role: "user", kind: "text", queueId: randomUUID(), sendId: randomUUID(),
+    text: "Q: When do the vans leave?\nA: Every weekday at eight." });
+  const review = (await f.call("/learning")).data;
+  const candidate = review.examples.find(example => example.message === row.id)!;
+  expect(candidate).toMatchObject({ question: "When do the vans leave?", needsOwnerConfirmation: true });
+  const save = { ...f.version(), question: candidate.question, answer: candidate.text, saveAsLesson: true,
+    example: { thread: f.thread, message: row.id, digest: candidate.digest } };
+  expect((await f.call("/lessons", save)).status).toBe(409);
+  expect((await f.call("/lessons", { ...save, example: { ...save.example, confirmMyAnswer: true } })).status).toBe(200);
+  expect(review).not.toHaveProperty("style");
+});
+
+it("checks every authorized long source for conflicts and blocks grounded calls while verification is incomplete", async () => {
+  const f = await fixture(false, undefined, true, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  const source = async (name: string, initial: string) => {
+    const bot = f.store.createBot({ name }, { seedMessages: false });
+    const thread = bot.threadId;
+    desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+    const write = async (text: string) => {
+      const sendId = randomUUID();
+      return desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+        ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId }),
+      }));
+    };
+    await write(initial);
+    for (let i = 0; i < 2_050; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Recorded." });
+    return { thread, write };
+  };
+  const question = "When do we ship the parcels?", answer = "Every Friday at noon.";
+  const a = await source("Shipping", "Q: " + question + "\nA: " + answer);
+  const b = await source("Operations", "We prepare the packing slips at the warehouse.");
+  const ready = async () => {
+    let view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    for (let i = 0; i < 40 && view.personalDiscovery === "scanning"; i++) view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    return view;
+  };
+  const candidate = (await ready()).examples.find(row => row.thread === a.thread)!;
+  expect(candidate?.text).toBe(answer);
+  const submitted = await f.call("/lessons", { ...f.version(), question, answer, saveAsLesson: true, allowProvider: true,
+    example: { thread: a.thread, message: candidate.message, digest: candidate.digest } });
+  expect(submitted.status).toBe(200);
+  const version = f.version(), key = (await f.call()).data.preview!.key;
+  const lookup = () => f.call("/lookup", { ...version, question });
+  const grounded = () => f.call("/preview", { ...version, question, key, useProvider: true, useMemory: true });
+  expect((await lookup()).data.lesson?.answer).toBe(answer);
+  const witness = () => f.host.conversationReleaseWitness(owner, { ...version, lessonId: submitted.data.lessons[0]!.id });
+  expect(witness()).toMatch(/^[a-f0-9]{64}$/u);
+  await b.write("Q: " + question + "\nA: Every Monday instead.");
+  expect((await lookup()).data).toMatchObject({ lesson: null, verification: "scanning" });
+  expect(witness()).toBeUndefined();
+  expect((await grounded()).status).toBe(409);
+  expect(f.writer).not.toHaveBeenCalled();
+  expect((await ready()).conflictingQuestions).toContain(question);
+  expect((await lookup()).data.lesson).toBeNull();
+  f.store.appendMessage(b.thread, { role: "bot", kind: "widget", text: "PRIVATE_PENDING_CORRECTION" });
+  expect((await ready()).personalDiscovery).toBe("too_large");
+  expect((await lookup()).data).toMatchObject({ lesson: null, verification: "incomplete" });
+  expect(witness()).toBeUndefined();
+  expect((await grounded()).status).toBe(409);
+  expect(f.writer).not.toHaveBeenCalled();
+}, 45_000);
+
+it("offers to forget only the lesson with a structurally unsupported source during an incomplete profile scan", async () => {
+  const f = await fixture(false, undefined, true, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  const approved: { thread: string; id: string }[] = [];
+  for (const name of ["Warehouses", "Parcels"]) {
+    const bot = f.store.createBot({ name }, { seedMessages: false }), thread = bot.threadId;
+    desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+    const question = `When do we check ${name}?`, answer = `Every Friday for ${name}.`;
+    const text = `Q: ${question}\nA: ${answer}`, sendId = randomUUID();
+    await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch,
+      async () => ({ ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId }) }));
+    const offered = (await f.call("/learning")).data.examples.find(example => example.question === question)!;
+    const saved = await f.call("/lessons", { ...f.version(), question, answer, saveAsLesson: true,
+      example: { thread, message: offered.message, digest: offered.digest } });
+    expect(saved.status).toBe(200);
+    approved.push({ thread, id: saved.data.lessons.find(lesson => lesson.question === question)!.id });
+  }
+  for (const { thread } of approved) for (let i = 0; i < 2_020; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  const [good, bad] = approved;
+  f.store.appendMessage(bad!.thread, { role: "bot", kind: "widget", text: "PRIVATE_UNSUPPORTED_PAYLOAD" });
+  f.host.clearPersonalEvidence();
+  let profile = (await f.call()).data;
+  expect(profile.savedVerification).toBe("scanning");
+  for (let retry = 0; retry < 40 && profile.savedVerification === "scanning"; retry++) {
+    expect(profile.unavailableLessonIds).toBeUndefined();
+    profile = (await f.call()).data;
+  }
+  expect(profile.savedVerification).toBe("incomplete");
+  expect(profile.unavailableLessonIds).toEqual([bad!.id]);
+  expect(JSON.stringify(profile)).not.toContain("PRIVATE_UNSUPPORTED_PAYLOAD");
+  const removed = await f.call("/lessons/forget-many", { ...f.version(), lessonIds: profile.unavailableLessonIds, confirmForget: true }, "DELETE");
+  expect(removed.status).toBe(200);
+  expect(f.disk.conversationSources().map(source => source.thread)).toEqual([good!.thread]);
+}, 120_000);

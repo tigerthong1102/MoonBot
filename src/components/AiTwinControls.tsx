@@ -7,6 +7,13 @@ import { api, ApiError } from "@/state/api";
 import { Select } from "./Select";
 import { SettingsField, SettingsFoldRow } from "./SettingsPrimitives";
 
+const discoveryMessages = {
+  scanning: "settings.aiTwin.personalScanning",
+  too_large: "settings.aiTwin.personalTooLarge",
+  workspace_changed: "settings.aiTwin.scanChanged",
+  source_changed: "settings.aiTwin.sourceChanged",
+} as const;
+
 export function AiTwinControls({ view, changed, refresh, reviewExample, learningRefresh = 0, reviewDisabled = false }: {
   view: AiTwinView;
   changed: (view: AiTwinView) => void;
@@ -90,7 +97,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
     {open && <div className="mt-3 flex flex-col gap-4">
       <section className="flex flex-col gap-2">
         <h3 className="text-[13px] font-medium">{t("settings.aiTwin.learning")}</h3>
-        <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.learningDisclosure")}</p>
+        <p className="text-[12px] text-ink-secondary">{t(view.desktopForwardOnly ? "settings.aiTwin.selectedHistoryDisclosure" : "settings.aiTwin.learningDisclosure")}</p>
         <p className="text-[12px] text-ink-secondary">{t(view.desktopForwardOnly ? "settings.aiTwin.desktopAutomaticDisclosure" : view.canEnableAllPersonal ? "settings.aiTwin.allPersonalDisclosure" : "settings.aiTwin.allPersonalUnavailable")}</p>
         <div><button type="button" className="ui-button" disabled={pending || (!controls.allPersonal && !view.canEnableAllPersonal)}
           onClick={() => void patch(AI_TWIN_ALL_PERSONAL_PATH, { enabled: !controls.allPersonal })}>
@@ -118,9 +125,9 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         })}</p>}
         {loading ? <><span role="status" className="sr-only">{t("settings.aiTwin.loadingSources")}</span><div aria-hidden="true" style={{ height: resultsHeight }} /></> : <div ref={results}>
         {scopes?.personalDiscovery && <p role="status" className="text-[13px]">
-          {t(scopes.personalDiscovery === "scanning" ? "settings.aiTwin.personalScanning" : "settings.aiTwin.personalTooLarge")}
+          {t(scanPaused ? "settings.aiTwin.scanPaused" : discoveryMessages[scopes.personalDiscovery])}
         </p>}
-        {scanPaused && <button type="button" className="ui-button" onClick={() => {
+        {(scanPaused || scopes?.personalDiscovery === "workspace_changed" || scopes?.personalDiscovery === "source_changed") && <button type="button" className="ui-button" onClick={() => {
           scanDeadline.current = Date.now() + 45_000;
           setScanPaused(false);
           setAttempt(value => value + 1);

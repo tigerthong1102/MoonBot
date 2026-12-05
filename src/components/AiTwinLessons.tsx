@@ -14,8 +14,9 @@ type LessonForm = {
   answer: string;
   aliasesText?: string;
   allowProvider: boolean;
-  example?: Pick<AiTwinLearningExample, "thread" | "message" | "digest">;
+  example?: Pick<AiTwinLearningExample, "thread" | "message" | "digest"> & { confirmMyAnswer?: true };
   requiresReview?: boolean;
+  needsOwnerConfirmation?: boolean;
   sourceThread?: string;
   sourceMessage?: string;
   sourceDigest?: string;
@@ -38,7 +39,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
   const [open, setOpen] = useState(false);
   const [aliasesOpen, setAliasesOpen] = useState(false);
   const [form, setForm] = useState<LessonForm | null>(null);
-  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "aliases" | "aliasConflict" | "lessonEmpty" | "migration" | "sourceReview" | null>(null);
+  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "aliases" | "aliasConflict" | "lessonEmpty" | "sensitive" | "migration" | "sourceReview" | null>(null);
   const [pending, setPending] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -65,8 +66,8 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
     setSelected([]);
     setConfirmation(null);
     setForm(current => current?.requiresReview && current.sourceThread === example.thread && current.sourceMessage === example.message
-      ? { ...current, requiresReview: false, example: { thread: example.thread, message: example.message, digest: example.digest } }
-      : { question: example.question ?? "", answer: example.text, allowProvider: false,
+      ? { ...current, requiresReview: false, needsOwnerConfirmation: example.needsOwnerConfirmation, example: { thread: example.thread, message: example.message, digest: example.digest } }
+      : { question: example.question ?? "", answer: example.text, allowProvider: false, needsOwnerConfirmation: example.needsOwnerConfirmation,
         example: { thread: example.thread, message: example.message, digest: example.digest }, sourceThread: example.thread, sourceMessage: example.message, sourceDigest: example.digest });
   }, [example, pending]);
 
@@ -110,6 +111,8 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
         setError("aliasConflict");
       } else if (code === "twin_lesson_empty") {
         setError("lessonEmpty");
+      } else if (code === "twin_lesson_sensitive") {
+        setError("sensitive");
       } else if (code === "twin_alias_migration_required") {
         setError("migration");
       } else {
@@ -124,11 +127,12 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
 
   function saveLesson(recheck: boolean) {
     if (!form?.question.trim() || !form.answer.trim() || Boolean(form.requiresReview) !== recheck) return;
-    const { aliasesText, sourceThread, sourceMessage, sourceDigest, requiresReview: _requiresReview, ...payload } = form;
+    const { aliasesText, sourceThread, sourceMessage, sourceDigest, needsOwnerConfirmation, requiresReview: _requiresReview, ...payload } = form;
     if (recheck) {
       if (!sourceThread || !sourceMessage || !sourceDigest) return;
       payload.example = { thread: sourceThread, message: sourceMessage, digest: sourceDigest };
     }
+    if (payload.example && needsOwnerConfirmation) payload.example = { ...payload.example, confirmMyAnswer: true };
     const aliases = (aliasesText ?? "").split(/\r?\n/u).map(value => value.trim()).filter(Boolean);
     if (aliases.length > AI_TWIN_LESSON_ALIAS_MAX || aliases.some(value => value.length > AI_TWIN_LESSON_QUESTION_MAX)) { setError("aliases"); return; }
     void write("POST", { ...payload, ...(aliasesText !== undefined && { aliases }), saveAsLesson: true });
@@ -211,9 +215,9 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
             </label>
             <div className="flex flex-wrap gap-2">
               <button type="submit" className="ui-button ui-button-primary" disabled={pending || form.requiresReview || !form.question.trim() || !form.answer.trim()}>
-                {t("settings.aiTwin.saveLesson")}
+                {t(form.needsOwnerConfirmation && !form.requiresReview ? "settings.aiTwin.confirmMyAnswer" : "settings.aiTwin.saveLesson")}
               </button>
-              {form.requiresReview && <button type="button" className="ui-button" disabled={pending || !form.sourceDigest || !form.question.trim() || !form.answer.trim()} onClick={() => saveLesson(true)}>{t("settings.aiTwin.recheckAndSave")}</button>}
+              {form.requiresReview && <button type="button" className="ui-button" disabled={pending || !form.sourceDigest || !form.question.trim() || !form.answer.trim()} onClick={() => saveLesson(true)}>{t(form.needsOwnerConfirmation ? "settings.aiTwin.confirmMyAnswer" : "settings.aiTwin.recheckAndSave")}</button>}
               <button type="button" className="ui-button" disabled={pending} onClick={() => { setForm(null); setError(null); }}>
                 {t("common.cancel")}
               </button>
@@ -234,6 +238,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
             error === "aliases" ? "settings.aiTwin.lessonAliasesInvalid" :
               error === "aliasConflict" ? "settings.aiTwin.lessonAliasesConflict" :
               error === "lessonEmpty" ? "settings.aiTwin.lessonEmpty" :
+              error === "sensitive" ? "settings.aiTwin.lessonSensitive" :
             error === "full" ? "settings.aiTwin.lessonFull" :
               error === "changed" ? "settings.aiTwin.conflict" : error === "migration" ? "settings.aiTwin.migrationRequired" : "settings.aiTwin.saveError",
         )}</p>}

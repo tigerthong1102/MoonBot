@@ -182,9 +182,20 @@ export function twinEvidenceHash(text: string): string { const normalized = norm
 
 export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(row => !row.evidenceOnly && (row.sourceEligible ?? row.text.length >= 12));
 
+export function indirectTwinMessage(line: Message): boolean {
+  return Boolean(line.webhookPost || line.routineRun || line.peerPost || line.card || (line.queueId &&
+    (line.automated || line.relay || line.relayed || line.via || line.fromApp || line.peerAsk || line.automation || line.dataContext)));
+}
+
+export function unresolvedIndirectTwinEvidence(line: Message, referenced: ReadonlySet<string>): boolean {
+  if (line.role !== "user" || !indirectTwinMessage(line)) return false;
+  return Boolean(line.replyToId || referenced.has(line.id) || (line.text &&
+    (twinHasQuestionMarker(line.text) || hasTwinAnswerMarker(line.text) || hasUnlabeledTwinPair(line.text) || hasInlineTwinAnswer(line.text))));
+}
+
 export function twinLearningText(line: Message, parent?: Message, allowShort = false): string | undefined {
   if (line.replyToId && (!parent || routedWorkMarker(parent))) return;
-  if (line.role !== "user" || line.kind !== "text" || line.automated || line.relayed || line.via
+  if (line.role !== "user" || line.kind !== "text" || line.automated || line.relayed || line.via || indirectTwinMessage(line)
       || routedWorkMarker(line) || line.fromApp || line.aside || line.peerAsk || line.automation || line.dataContext || line.attachments?.length || line.pointed?.length) return;
   const sample = twinLearningSample(line.text, allowShort);
   if (sample !== undefined || !allowShort || !line.text?.trim()) return sample;
@@ -282,6 +293,7 @@ export function twinLearningView(
   conversations: AiTwinLearningView["conversations"], rooms: AiTwinLearningView["rooms"],
   rows: TwinLearningRow[],
   target?: { thread: string; message: string; question?: string },
+  reviewed?: { keys: ReadonlyMap<string, Set<string>>; conflicts: Set<string>; answers?: Map<string, string | null>; safeQuestions?: Set<string>; supplementalCount?: number },
 ): AiTwinLearningView {
   rows = rows.map(row => ({ ...row, sourceEligible: row.text.length >= 12, text: normalizeLearningText(row.text) }));
   const supplemental: TwinLearningRow[] = [];
@@ -402,6 +414,7 @@ export function twinLearningView(
     if (!key) continue;
     const normalizedAnswer = evidenceOnly ? evidenceHash : answerHash(answer);
     if (!normalizedAnswer) continue;
+    reviewed?.keys.get(thread + ":" + message)?.add(key);
     const previous = candidates.get(key);
     const sourceBound = Boolean(pair) || !replyToId || Boolean(parent && !parent.evidenceOnly && parent.sourceEligible && directQuestion);
     const fallback = sourceBound && !pair && (Boolean(parent && !parent.sourceEligible) || question.length > AI_TWIN_LESSON_QUESTION_MAX);
@@ -441,6 +454,16 @@ export function twinLearningView(
       suggestedText.add(key);
       examples.push({ thread, message, text });
     }
+  }
+  if (reviewed?.answers) {
+    reviewed.supplementalCount = evidenceCount;
+    for (const [question, candidate] of candidates) {
+      reviewed.answers.set(question, candidate.conflict ? null : candidate.answer);
+      if (candidate.safeQuestion) reviewed.safeQuestions?.add(question);
+    }
+  }
+  if (reviewed) for (const [message, keys] of reviewed.keys) {
+    if ([...keys].some(key => candidates.get(key)?.conflict)) reviewed.conflicts.add(message);
   }
   const conflictingQuestions = [...candidates.values()].filter(entry => entry.conflict).flatMap(entry => entry.safeQuestion ? [entry.safeQuestion] : []).slice(0, 12);
   for (const entry of candidates.values()) if (entry.conflict && !entry.safeQuestion) for (const source of entry.sources) if (!incompleteSources.includes(source)) incompleteSources.push(source);

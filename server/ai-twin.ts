@@ -4,6 +4,7 @@ import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openS
 import { join } from "node:path";
 import { z } from "zod";
 import { AI_TWIN_NAME_MAX, AI_TWIN_STYLE_MAX, type AiTwinControls, type AiTwinLesson, type AiTwinProfile, type AiTwinView } from "../shared/ai-twin.ts";
+import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
 import { OWNER_STYLE_TRAITS, type ApprovedOwnerStyle } from "../shared/zalo-owner-style.ts";
 import { renameWithRetry, writeFileAtomic } from "./atomic.ts";
 import { MAX_TWIN_LESSONS, persistedTwinLesson, storedTwinLesson, twinLessonAliases, twinLessonFields, twinLessonKey, twinLessonKeys, twinLessonLookupFields } from "./ai-twin-lessons.ts";
@@ -27,7 +28,7 @@ export const saveTwinLessonInput = twinVersionInput.extend({
   lessonId: id.optional(),
   saveAsLesson: z.literal(true),
   allowProvider: z.boolean().optional(),
-  example: z.strictObject({ thread: scopeId, message: scopeId, digest: z.string().regex(/^[a-f0-9]{64}$/).optional() }).optional(),
+  example: z.strictObject({ thread: scopeId, message: scopeId, confirmMyAnswer: z.literal(true).optional(), digest: z.string().regex(/^[a-f0-9]{64}$/).optional() }).optional(),
 });
 export const deleteTwinLessonInput = twinVersionInput.extend({ lessonId: id });
 export const forgetTwinLessonsInput = twinVersionInput.extend({
@@ -77,7 +78,7 @@ export function aliasFingerprint(lesson: z.infer<typeof persistedTwinLesson>): s
 export class TwinConflict extends Error {}
 export class TwinAliasMigrationRequired extends Error {}
 export class TwinLessonConflict extends Error {
-  readonly code: "twin_lesson_duplicate" | "twin_lessons_full" | "twin_lesson_empty" | "twin_lesson_alias_conflict";
+  readonly code: "twin_lesson_duplicate" | "twin_lessons_full" | "twin_lesson_empty" | "twin_lesson_alias_conflict" | "twin_lesson_sensitive";
 
   constructor(code: TwinLessonConflict["code"]) {
     super(code);
@@ -197,7 +198,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     const { twin, creationEpoch } = state;
     if (!twin) return { twin: null, creationEpoch };
     const saved = twin.lessons ?? [];
-    const sources = saved.flatMap(({ origin }) => typeof origin === "object" ? [origin] : []);
+    const sources = saved.flatMap(({ id, origin, question, aliases }) => typeof origin === "object" ? [{ ...origin, lessonId: id, questions: [question, ...(aliases ?? [])] }] : []);
     const live = sources.length ? checkSources?.(sources) : undefined;
     const lessons = saved.flatMap<AiTwinLesson>(({ origin, ...lesson }) => {
       if (origin === "manual") return [{ ...lesson, origin: "manual" }];
@@ -286,6 +287,13 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
   }
 
   return {
+    providerConversationLesson(input: { id: string; revision: number; lessonId: string }) {
+      const twin = read().twin;
+      if (!twin || twin.paused || twin.id !== input.id || twin.revision !== input.revision) return;
+      const lesson = twin.lessons?.find(entry => entry.id === input.lessonId);
+      if (!lesson?.allowProvider || typeof lesson.origin !== "object") return;
+      return { question: lesson.question, answer: lesson.answer, aliases: lesson.aliases ?? [], origin: lesson.origin };
+    },
     conversationSources(): TwinExampleSource[] {
       return read().twin?.lessons?.flatMap(lesson => typeof lesson.origin === "object" ? [lesson.origin] : []) ?? [];
     },
@@ -342,9 +350,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     },
     reviewContext() {
       const { twin, allPersonal, scopeEpoch } = read();
-      return { allPersonal, scopeEpoch, twin: twin && publicProfile(twin), sourceIds: twin?.controls?.sourceIds ?? [] };
+      return { allPersonal, scopeEpoch, phoneEnabled: twin?.controls?.phone === true, twin: twin && publicProfile(twin), sourceIds: twin?.controls?.sourceIds ?? [] };
     },
     create(input: z.infer<typeof createTwinInput>): { view: AiTwinView; created: boolean } {
+      if (containsTwinCredential(input.name)) throw new TwinLessonConflict("twin_lesson_sensitive");
       const state = read();
       if (state.creationEpoch !== input.creationEpoch) throw new TwinConflict("Twin changed");
       if (state.twin) {
@@ -359,6 +368,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       return { view: save({ ...state, twin }), created: true };
     },
     update(input: z.infer<typeof updateTwinInput>): AiTwinView {
+      if ([input.name, input.style].some(containsTwinCredential)) throw new TwinLessonConflict("twin_lesson_sensitive");
       const state = read();
       const twin = matching(state, input);
       return save({
@@ -376,6 +386,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       return save({ ...state, twin: { ...twin, ownerEditorStyle: approved, revision: twin.revision + 1, updatedAt: Date.now() } });
     },
     saveLesson(input: z.infer<typeof saveTwinLessonInput>, source?: TwinExampleSource): AiTwinView {
+      if ([input.question, input.answer, ...(input.aliases ?? [])].some(containsTwinCredential)) throw new TwinLessonConflict("twin_lesson_sensitive");
       const state = read();
       const twin = matching(state, input);
       const lessons = twin.lessons ?? [];
@@ -383,11 +394,12 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       if (Boolean(source) !== Boolean(input.example)) throw new TwinConflict("Source changed");
       const example = input.example;
       if (example && (!source || example.digest !== source.digest || example.thread !== source.thread
-          || example.message !== source.message || !checkSources?.([source]).has(source.digest))) throw new TwinConflict("Source changed");
+          || example.message !== source.message || !checkSources?.([{ ...source, questions: [input.question, ...(input.aliases ?? [])] }]).has(source.digest))) throw new TwinConflict("Source changed");
       if (existing && (input.example || !view(state).lessons?.some(lesson => lesson.id === existing.id))) throw new TwinConflict("Lesson unavailable");
       if (input.lessonId && !existing) throw new TwinConflict("Lesson changed");
       if (!existing && lessons.length === MAX_TWIN_LESSONS) throw new TwinLessonConflict("twin_lessons_full");
       const aliases = input.aliases ?? existing?.aliases ?? [];
+      if (aliases.some(containsTwinCredential)) throw new TwinLessonConflict("twin_lesson_sensitive");
       if (aliases.some(alias => !twinQuestionsCompatible(input.question, alias))) throw new TwinLessonConflict("twin_lesson_alias_conflict");
       const rawKeys = [input.question, ...aliases].map(twinLessonKey);
       if (rawKeys.some(key => !/[\p{L}\p{N}]/u.test(key))) throw new TwinLessonConflict("twin_lesson_empty");
@@ -426,7 +438,9 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       if (twin.paused) throw new TwinConflict("Twin paused");
       const key = twinLessonKey(input.question);
       if (!key) return null;
-      const matches = view(state).lessons?.filter(entry => twinLessonKeys(entry).includes(key));
+      const candidates = twin.lessons?.filter(entry => twinLessonKeys(entry).includes(key));
+      if (!candidates?.length) return null;
+      const matches = view({ ...state, twin: { ...twin, lessons: candidates } }).lessons;
       return matches?.length === 1 ? matches[0]! : null;
     },
     delete(input: z.infer<typeof twinVersionInput>): AiTwinView {

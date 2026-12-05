@@ -7,7 +7,8 @@ export const twinExampleSource = z.strictObject({
   thread: scope, message: scope, parent: scope.optional(), digest: z.string().regex(/^[a-f0-9]{64}$/),
 });
 export type TwinExampleSource = z.infer<typeof twinExampleSource>;
-export type CheckTwinSources = (sources: readonly TwinExampleSource[]) => ReadonlySet<string>;
+export type ReviewedTwinSource = TwinExampleSource & { questions?: readonly string[]; lessonId?: string };
+export type CheckTwinSources = (sources: readonly ReviewedTwinSource[]) => ReadonlySet<string>;
 
 export function twinSourceIndex(rows: readonly TwinLearningRow[]) {
   const index = new Map(rows.map(row => [row.thread + ":" + row.message, row]));

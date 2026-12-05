@@ -34,6 +34,7 @@ jobs:
       - run: pnpm exec vitest run server/zalo-webhook-host.test.ts server/zalo-webhook.test.ts
       - run: pnpm exec vitest run server/zalo-approved-send.test.ts server/routes/zalo-approved-send.test.ts src/components/ZaloApprovedReply.dom.test.ts
       - run: pnpm exec vitest run server/zalo-owner-poll-reply.integration.test.ts server/zalo-owner-concurrency.integration.test.ts server/zalo-owner-local-reply.test.ts server/zalo-official.test.ts server/zalo-inbox.test.ts server/routes/zalo-erasure.test.ts
+      - run: pnpm exec vitest run server/zalo-owner-discovery.test.ts server/zalo-owner-pairing.test.ts server/routes/zalo-owner-discovery.test.ts server/routes/zalo-owner-pairing.test.ts
       - working-directory: scripts/qualification/zalo-personal
         run: npm ci --ignore-scripts
       - working-directory: scripts/qualification/zalo-personal

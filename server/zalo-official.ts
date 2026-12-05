@@ -121,7 +121,10 @@ function officialClient(token: string, request: typeof fetch, strictSuccess = fa
     }
     const payload = await readZaloOfficialEnvelope(response, requestSignal);
     if (!payload.ok) {
-      if (method === "getUpdates" && payload.error_code === 408 && (response.ok || response.status === 408)) return null;
+      if (method === "getUpdates" && payload.error_code === 408 && (response.ok || response.status === 408)) {
+        if (strictSuccess && (response.status !== 200 || payload.result != null)) throw new ZaloOfficialError("protocol");
+        return null;
+      }
       if (strictSuccess && method === "getWebhookInfo" && response.status === 200 &&
           payload.error_code === 404 && payload.result == null &&
           typeof payload.description === "string" && payload.description.trim().toLowerCase() === "not found") return null;
@@ -265,6 +268,43 @@ export async function verifyZaloWebhookAbsent(token: string, signal: AbortSignal
   const value = await officialClient(token, request, false, true).call("getWebhookInfo", signal);
   const webhook = z.object({ url: z.string() }).safeParse(value);
   return webhook.success && webhook.data.url === "";
+}
+
+export async function identifyZaloOfficialToken(token: string, signal: AbortSignal, request: typeof fetch = fetch) {
+  return officialClient(token, request, false, true).verifyIdentity(undefined, signal);
+}
+
+export async function verifySupervisedZaloPairing(accountId: string, token: string, signal: AbortSignal, request: typeof fetch = fetch) {
+  const client = officialClient(token, request, true);
+  await client.verifyIdentity(accountId, signal);
+  const webhook = await client.call("getWebhookInfo", signal);
+  return webhook === null || z.object({ url: z.literal("") }).safeParse(webhook).success;
+}
+
+export function createZaloSupervisedPairingReader(accountId: string, token: string, request: typeof fetch = fetch) {
+  const client = officialClient(token, request, true);
+  return async (signal: AbortSignal, current: () => boolean, beforePoll: () => void) => {
+    if (!current() || signal.aborted) throw new ZaloOfficialError("cancelled");
+    if (polling.has(accountId)) throw new ZaloOfficialError("poll-in-progress");
+    polling.add(accountId);
+    try {
+      await client.verifyIdentity(accountId, signal);
+      const webhook = await client.call("getWebhookInfo", signal);
+      if (webhook !== null && !z.object({ url: z.literal("") }).safeParse(webhook).success) throw new ZaloOfficialError("webhook-configured");
+      if (!current() || signal.aborted) throw new ZaloOfficialError("cancelled");
+      let payload: unknown;
+      beforePoll();
+      try { payload = await client.call("getUpdates", signal); }
+      catch { throw new ZaloOfficialError("receipt-unknown"); }
+      try { if (!current() || signal.aborted) throw new ZaloOfficialError("receipt-unknown"); }
+      catch { throw new ZaloOfficialError("receipt-unknown"); }
+      if (payload === null) return { state: "idle" } as const;
+      let event;
+      try { event = normalizedOfficialText(accountId, payload); }
+      catch { return { state: "unexpected" } as const; }
+      return event ? { state: "event", event } as const : { state: "unexpected" } as const;
+    } finally { polling.delete(accountId); }
+  };
 }
 
 export async function receiveOfficialIntoInbox(reader: ReturnType<typeof createZaloOfficialReader>,

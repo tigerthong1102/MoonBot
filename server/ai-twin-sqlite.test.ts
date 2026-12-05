@@ -91,6 +91,23 @@ it("requires owner authorization for automatic learning and rotates consent on r
   db.close();
 });
 
+it("requires current owner and consent to enable phone access and rolls back a revoked grant", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), []);
+  expect(() => memory.setPhone("workspace", twinId, 1, true, () => false, () => true)).toThrow("Owner access required");
+  expect(() => memory.setPhone("workspace", twinId, 1, true, () => true, () => false)).toThrow("Phone access not authorized");
+  let checks = 0;
+  expect(() => memory.setPhone("workspace", twinId, 1, true, () => true, () => ++checks === 1)).toThrow("Phone access not authorized");
+  expect(memory.profile("workspace")?.revision).toBe(1);
+  expect(memory.profile("workspace")?.profile.twin?.controls?.phone).not.toBe(true);
+  expect(memory.setPhone("workspace", twinId, 1, true, () => true, () => true)).toEqual({ revision: 2, enabled: true });
+  expect(memory.profile("workspace")?.profile.twin?.controls?.phone).toBe(true);
+  expect(memory.setPhone("workspace", twinId, 2, true, () => true, () => false)).toEqual({ revision: 2, enabled: true });
+  expect(memory.setPhone("workspace", twinId, 2, false, () => true, () => false)).toEqual({ revision: 3, enabled: false });
+  expect(memory.profile("workspace")?.profile.twin?.controls?.phone).toBe(false);
+  db.close();
+});
+
 it("requires current source proof and a valid scope epoch before automatic scanning", () => {
   const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
   const controls = { sourceIds: ["selected"], phone: false, delegations: [] };

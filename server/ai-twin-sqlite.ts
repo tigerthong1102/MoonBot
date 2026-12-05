@@ -165,7 +165,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
   }
 
   let withdrawals: TwinMemoryWithdrawal[] | undefined;
-  function transaction<T>(fn: () => T, changed: (value: T) => boolean = () => true): T {
+  function transaction<T>(fn: () => T, changed: (value: T) => boolean = () => true, beforeCommit?: () => void): T {
     db.exec("BEGIN IMMEDIATE");
     let session: ReturnType<DatabaseSync["createSession"]> | undefined;
     try {
@@ -185,6 +185,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       if (!changed(value)) {
         if (changeset.byteLength || withdrawals.length) throw new Error("Unexpected Twin mutation");
         db.exec("ROLLBACK TO twin_mutation_stage; RELEASE twin_mutation_stage");
+        beforeCommit?.();
         guard.assertGeneration(generation, previous?.memory_id as string | undefined);
         db.exec("COMMIT");
         return value;
@@ -197,6 +198,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       const staged = { workspace: current.workspace, memoryId: current.memory_id, previous: generation, next, withdrawals, changeset };
       const intent = { ...staged, digest: intentDigest(staged) };
       db.exec("ROLLBACK TO twin_mutation_stage; RELEASE twin_mutation_stage");
+      beforeCommit?.();
       db.prepare("INSERT INTO twin_memory_intent(singleton,workspace,memory_id,previous,next,withdrawals,changeset,digest) VALUES(1,?,?,?,?,?,?,?)")
         .run(intent.workspace, intent.memoryId, intent.previous ?? null, intent.next, JSON.stringify(intent.withdrawals), intent.changeset, intent.digest);
       guard.reserveGeneration(generation, next, current.memory_id, intent.digest, intent.withdrawals, intent.changeset);
@@ -469,6 +471,29 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         if (db.prepare("UPDATE twin_memory_scope SET all_personal=?,epoch=? WHERE singleton=1").run(enabled ? 1 : 0, epoch).changes !== 1) throw new Error("Invalid Twin learning scope");
         return { revision: expected + 1, enabled, ...(epoch ? { epoch } : {}) };
       }, result => result.revision !== expected);
+    },
+    setPhone(workspace: string, twinId: string, expected: number, enabled: boolean, ownerCurrent: () => boolean, grantCurrent: () => boolean) {
+      let granting = false;
+      const check = () => {
+        if (ownerCurrent() !== true) throw new TwinMemoryRevoked("Owner access required");
+        if (granting && grantCurrent() !== true) throw new TwinMemoryRevoked("Phone access not authorized");
+      };
+      return transaction(() => {
+        check();
+        assertOwner(workspace, twinId);
+        if (typeof enabled !== "boolean") throw new Error("Invalid Twin permission");
+        const row = db.prepare("SELECT profile FROM twin_memory_profile WHERE singleton=1 AND workspace=? AND twin_id=? AND revision=?").get(workspace, twinId, expected);
+        if (!row || typeof row.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
+        const profile = decodeProfile(JSON.parse(row.profile), workspace, twinId, expected);
+        const controls = profile.twin.controls ?? { sourceIds: [], delegations: [], phone: false };
+        if (controls.phone === enabled) return { revision: expected, enabled };
+        granting = enabled;
+        check();
+        assertRevision(workspace, twinId, expected);
+        const next = { ...profile, twin: { ...profile.twin, revision: expected + 1, updatedAt: Math.max(Date.now(), profile.twin.updatedAt), controls: { ...controls, phone: enabled } } };
+        db.prepare("UPDATE twin_memory_profile SET profile=? WHERE singleton=1").run(encodeProfile(next, workspace, twinId, expected + 1));
+        return { revision: expected + 1, enabled };
+      }, result => result.revision !== expected, check);
     },
     createTwin(workspace: string, expectedEpoch: string, profile: unknown) {
       guard.assertWorkspace(workspace);

@@ -54,6 +54,8 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
     var retry by remember { mutableStateOf(0) }
     var unlocked by remember { mutableStateOf(false) }
     var unlockFailed by remember { mutableStateOf(false) }
+    var pendingFile by remember { mutableStateOf<android.net.Uri?>(null) }
+    val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pendingFile = it }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         unlocked = it.resultCode == Activity.RESULT_OK
         unlockFailed = !unlocked
@@ -128,6 +130,7 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
             TextButton(onClick = { retry++ }) { Text(stringResource(R.string.phone_twin_retry)) }
         }
         if (unlocked && chat != null) {
+            item { chat?.let { store -> PhoneTwinImport(store, pendingFile, { document.launch(arrayOf("text/*", "text/markdown", "application/octet-stream")) }, { pendingFile = null }, { load(cursors) }) } }
             item {
                 if (page.hasOlder) TextButton(onClick = { page.entries.firstOrNull()?.let { load(cursors + it.id) } }) {
                     Text(stringResource(R.string.phone_twin_older))

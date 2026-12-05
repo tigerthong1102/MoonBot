@@ -26,6 +26,8 @@ public final class PhoneTwinChat {
         do {
             for command in [
                 "PRAGMA secure_delete=ON",
+                "CREATE TABLE IF NOT EXISTS import_lessons(source TEXT NOT NULL,name TEXT NOT NULL,question TEXT NOT NULL,answer TEXT NOT NULL,after_id INTEGER NOT NULL,PRIMARY KEY(source,question))",
+                "CREATE INDEX IF NOT EXISTS import_questions ON import_lessons(question)",
                 "CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, parent INTEGER, question TEXT, answer TEXT, approved INTEGER NOT NULL DEFAULT 0)",
                 "CREATE TABLE IF NOT EXISTS draft(slot INTEGER PRIMARY KEY CHECK(slot=1),body TEXT NOT NULL,parent INTEGER)",
                 "CREATE TRIGGER IF NOT EXISTS clear_sent_draft AFTER INSERT ON chat BEGIN DELETE FROM draft WHERE slot=1; END",
@@ -134,8 +136,39 @@ public final class PhoneTwinChat {
         }
     }
 
+    public func importLessons(name: String, pairs: [(String,String)]) throws {
+        guard !name.isEmpty, name.utf16.count <= 200, !name.utf8.contains(0), !pairs.isEmpty, pairs.count <= 128 else { throw ChatError.invalidMessage }
+        let source = UUID().uuidString
+        guard sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK else { throw ChatError.storage }
+        do {
+            for (question, answer) in pairs {
+                guard [question,answer].allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.utf16.count <= 2000 && !$0.utf8.contains(0) }) else { throw ChatError.invalidMessage }
+                try statement("INSERT INTO import_lessons SELECT ?,?,?,?,COALESCE(MAX(id),0) FROM chat") { query in
+                    for (i, value) in [source,name,question,answer].enumerated() { try bind(value, to: query, at: Int32(i+1)) }
+                    _ = try step(query)
+                }
+            }
+            guard sqlite3_exec(db, "COMMIT", nil, nil, nil) == SQLITE_OK else { throw ChatError.storage }
+        } catch { sqlite3_exec(db, "ROLLBACK", nil, nil, nil); throw error }
+    }
+
+    public func importedSources() throws -> [(id: String, name: String)] {
+        try statement("SELECT source,name FROM import_lessons GROUP BY source ORDER BY MAX(rowid) DESC") { query in
+            var result = [(String,String)]()
+            while try step(query) { result.append((text(query,0) ?? "",text(query,1) ?? "")) }
+            return result
+        }
+    }
+
+    public func withdrawImport(_ source: String) throws {
+        try statement("DELETE FROM import_lessons WHERE source=?") { query in
+            try bind(source, to: query, at: 1)
+            _ = try step(query)
+        }
+    }
+
     private func recall(_ question: String, before id: Int64) throws -> String? {
-        try statement("SELECT id,answer,approved FROM chat WHERE question=? LIMIT 2") { query in
+        try statement("SELECT id,answer,approved FROM chat WHERE question=?1 UNION ALL SELECT after_id,answer,1 FROM import_lessons WHERE question=?1 LIMIT 2") { query in
             try bind(question, to: query, at: 1)
             guard try step(query), sqlite3_column_int64(query, 0) < id, sqlite3_column_int(query, 2) == 1 else { return nil }
             let answer = text(query, 1)

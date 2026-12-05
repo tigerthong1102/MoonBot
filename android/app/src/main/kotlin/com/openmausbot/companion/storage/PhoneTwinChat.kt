@@ -16,6 +16,8 @@ internal class PhoneTwinChat(file: File) : Closeable {
     init {
         try {
             db.rawQuery("PRAGMA secure_delete=ON", null).use { check(it.moveToFirst() && it.getInt(0) == 1) }
+            db.execSQL("CREATE TABLE IF NOT EXISTS import_lessons(source TEXT NOT NULL,name TEXT NOT NULL,question TEXT NOT NULL,answer TEXT NOT NULL,after_id INTEGER NOT NULL,PRIMARY KEY(source,question))")
+            db.execSQL("CREATE INDEX IF NOT EXISTS import_questions ON import_lessons(question)")
             db.execSQL("CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, parent INTEGER, question TEXT, answer TEXT, approved INTEGER NOT NULL DEFAULT 0)")
             db.execSQL("CREATE TABLE IF NOT EXISTS draft(slot INTEGER PRIMARY KEY CHECK(slot=1),body TEXT NOT NULL,parent INTEGER)")
             db.execSQL("CREATE TRIGGER IF NOT EXISTS clear_sent_draft AFTER INSERT ON chat BEGIN DELETE FROM draft WHERE slot=1; END")
@@ -70,8 +72,28 @@ internal class PhoneTwinChat(file: File) : Closeable {
     )
     fun remove(id: Long) = db.execSQL("DELETE FROM chat WHERE id=?", arrayOf(id))
 
+    fun importLessons(name: String, pairs: List<Pair<String, String>>) {
+        require(name.isNotBlank() && name.length <= 200 && '\u0000' !in name && pairs.size in 1..128)
+        val source = java.util.UUID.randomUUID().toString()
+        db.beginTransaction()
+        try {
+            for ((question, answer) in pairs) {
+                require(listOf(question, answer).all { it.isNotBlank() && it.length <= 2000 && '\u0000' !in it })
+                db.execSQL("INSERT INTO import_lessons SELECT ?,?,?,?,COALESCE(MAX(id),0) FROM chat", arrayOf(source, name, question, answer))
+            }
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun importedSources(): List<Pair<String, String>> =
+        db.rawQuery("SELECT source,name FROM import_lessons GROUP BY source ORDER BY MAX(rowid) DESC", null).use { rows ->
+            buildList { while (rows.moveToNext()) add(rows.getString(0) to rows.getString(1)) }
+        }
+
+    fun withdrawImport(source: String) = db.execSQL("DELETE FROM import_lessons WHERE source=?", arrayOf(source))
+
     private fun recall(question: String, before: Long): String? =
-        db.rawQuery("SELECT id,answer,approved FROM chat WHERE question=? LIMIT 2", arrayOf(question)).use {
+        db.rawQuery("SELECT id,answer,approved FROM chat WHERE question=?1 UNION ALL SELECT after_id,answer,1 FROM import_lessons WHERE question=?1 LIMIT 2", arrayOf(question)).use {
             if (!it.moveToFirst() || it.getLong(0) >= before || it.getInt(2) != 1) return null
             val answer = it.getString(1)
             if (it.moveToNext()) null else answer

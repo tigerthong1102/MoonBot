@@ -272,6 +272,182 @@
           }
         }
       }
+    },
+    "Import excerpts": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập đoạn trích"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar trechos"
+          }
+        }
+      }
+    },
+    "Choose TXT/MD or paste text. Limit 64 KiB and 256 lines. Select question and answer lines up to 2,000 characters. Only approved excerpts are saved. To update a source, withdraw it and import again.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn tệp TXT/MD hoặc dán văn bản, tối đa 64 KiB và 256 dòng. Chọn một dòng câu hỏi và một dòng trả lời, mỗi dòng tối đa 2.000 ký tự. Chỉ đoạn bạn duyệt được lưu. Muốn cập nhật nguồn, hãy thu hồi rồi nhập lại."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha TXT/MD ou cole texto de até 64 KiB e 256 linhas. Selecione linhas de pergunta e resposta de até 2.000 caracteres. Apenas os trechos aprovados são salvos. Para atualizar uma fonte, retire-a e importe novamente."
+          }
+        }
+      }
+    },
+    "Choose TXT or MD": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn tệp TXT hoặc MD"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher TXT ou MD"
+          }
+        }
+      }
+    },
+    "Transcript": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nội dung hội thoại"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrição"
+          }
+        }
+      }
+    },
+    "Question line": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dòng câu hỏi"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linha da pergunta"
+          }
+        }
+      }
+    },
+    "Answer line": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dòng trả lời"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linha da resposta"
+          }
+        }
+      }
+    },
+    "Add excerpt": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn đoạn trích"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar trecho"
+          }
+        }
+      }
+    },
+    "Approve selected excerpts": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duyệt các đoạn đã chọn"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprovar trechos selecionados"
+          }
+        }
+      }
+    },
+    "Pasted transcript": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hội thoại đã dán"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrição colada"
+          }
+        }
+      }
+    },
+    "Withdraw imported source": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thu hồi nguồn đã nhập"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirar fonte importada"
+          }
+        }
+      }
+    },
+    "Could not import this text. Check the format and limits.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể nhập văn bản này. Hãy kiểm tra định dạng và giới hạn."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível importar este texto. Confira o formato e os limites."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

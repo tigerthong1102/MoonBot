@@ -47,6 +47,27 @@ class PhoneTwinChatScreenTest {
         }
     }
 
+    @Test fun pasteSelectApproveAndWithdrawImportedExcerpts() {
+        val file = File(compose.activity.noBackupFilesDir, "excerpt-ui.sqlite")
+        PhoneTwinChat(file).use { store ->
+            compose.setContent { androidx.compose.foundation.layout.Column { PhoneTwinImport(store, null, {}, {}, {}) } }
+            compose.onNodeWithText("Import excerpts").performClick()
+            compose.onNode(hasSetTextAction()).performTextInput("Q: When?\nA: Thursday")
+            compose.onNodeWithText("Question line").performClick()
+            compose.onNodeWithText("Q: When?").performClick()
+            compose.onNodeWithText("Answer line").performClick()
+            compose.onNodeWithText("A: Thursday").performClick()
+            compose.onNodeWithText("Add excerpt").performClick()
+            assertTrue(store.importedSources().isEmpty())
+            compose.onNodeWithText("Approve selected excerpts").performClick()
+            store.send("When?")
+            assertEquals("Thursday", store.page().entries.last().recalled)
+            compose.onNodeWithText("Withdraw imported source").performClick()
+            assertTrue(store.importedSources().isEmpty())
+            assertEquals(null, store.page().entries.last().recalled)
+        }
+    }
+
     @Test fun requiresUnlockReviewsSourceAndRestoresDraftAfterRelocking() {
         val credential = Credentials()
         val file = File(compose.activity.noBackupFilesDir, "phone-twin-chat.sqlite")

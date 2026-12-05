@@ -15,4 +15,15 @@
     <string name="phone_twin_older">Older messages</string>
     <string name="phone_twin_newer">Newer messages</string>
     <string name="phone_twin_deleted_source">Source question was deleted.</string>
+    <string name="twin_import_title">Import excerpts</string>
+    <string name="twin_import_help">Choose TXT/MD or paste text. Limit 64 KiB and 256 lines. Select question and answer lines up to 2,000 characters. Only approved excerpts are saved. To update a source, withdraw it and import again.</string>
+    <string name="twin_import_choose">Choose TXT or MD</string>
+    <string name="twin_import_transcript">Transcript</string>
+    <string name="twin_import_question">Question line</string>
+    <string name="twin_import_answer">Answer line</string>
+    <string name="twin_import_add">Add excerpt</string>
+    <string name="twin_import_approve">Approve selected excerpts</string>
+    <string name="twin_import_pasted">Pasted transcript</string>
+    <string name="twin_import_withdraw">Withdraw imported source</string>
+    <string name="twin_import_error">Could not import this text. Check the format and limits.</string>
 </resources>

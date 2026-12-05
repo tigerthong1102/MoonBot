@@ -23,7 +23,8 @@ struct PhoneTwinChatView: View {
                 Button { Task { await unlock() } } label: { Text("Unlock chat", tableName: "PhoneTwin") }
                     .disabled(authContext != nil)
                 if unlockFailed { Text("Unlock with your phone credentials to continue.", tableName: "PhoneTwin") }
-            } else if phase == .active {
+            } else if let store {
+                PhoneTwinImportView(store: store) { load(cursors) }
                 if hasOlder, let first = entries.first {
                     Button { load(cursors + [first.id]) } label: { Text("Older messages", tableName: "PhoneTwin") }
                 }
@@ -62,6 +63,7 @@ struct PhoneTwinChatView: View {
                 .disabled((replyTo != nil && prompt == nil) || draft.utf16.count > 2000 || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
+        .opacity(phase == .active ? 1 : 0)
         .privacySensitive()
         .navigationTitle(Text("On-device AI Twin", tableName: "PhoneTwin"))
         .onChange(of: phase) { _, next in if next == .background { lock() } }

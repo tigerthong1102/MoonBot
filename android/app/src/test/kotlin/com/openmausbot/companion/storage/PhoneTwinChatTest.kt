@@ -18,6 +18,28 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PhoneTwinChatTest {
+    @Test fun importedSourcesRemainSeparateFromChatAndWithdrawAtomically() {
+        val file = File(temp.root, "import.sqlite")
+        PhoneTwinChat(file).use { chat ->
+            chat.send("Where?")
+            chat.saveDraft("unfinished", null)
+            assertFails { chat.importLessons("notes.md", listOf("Where?" to "wrong", "Where?" to "partial")) }
+            assertTrue(chat.importedSources().isEmpty())
+            chat.importLessons("notes.md", listOf("Where?" to "Hà Nội", "When?" to "Tomorrow"))
+            assertEquals("unfinished", chat.draft().body)
+        }
+        PhoneTwinChat(file).use { chat ->
+            assertNull(chat.page().entries.last().recalled)
+            chat.send("Where?")
+            assertEquals("Hà Nội", chat.page().entries.last().recalled)
+            val (source, name) = chat.importedSources().single()
+            assertEquals("notes.md", name)
+            chat.withdrawImport(source)
+            assertNull(chat.page().entries.last().recalled)
+            assertTrue(chat.importedSources().isEmpty())
+        }
+    }
+
     @get:Rule val temp = TemporaryFolder()
 
     @Test fun approvalAmbiguityAndWithdrawalSurviveRestart() {

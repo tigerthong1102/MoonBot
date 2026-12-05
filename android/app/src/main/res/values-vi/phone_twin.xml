@@ -15,4 +15,15 @@
     <string name="phone_twin_older">Tin nhắn cũ hơn</string>
     <string name="phone_twin_newer">Tin nhắn mới hơn</string>
     <string name="phone_twin_deleted_source">Câu hỏi nguồn đã bị xóa.</string>
+    <string name="twin_import_title">Nhập đoạn trích</string>
+    <string name="twin_import_help">Chọn tệp TXT/MD hoặc dán văn bản, tối đa 64 KiB và 256 dòng. Chọn một dòng câu hỏi và một dòng trả lời, mỗi dòng tối đa 2.000 ký tự. Chỉ đoạn bạn duyệt được lưu. Muốn cập nhật nguồn, hãy thu hồi rồi nhập lại.</string>
+    <string name="twin_import_choose">Chọn tệp TXT hoặc MD</string>
+    <string name="twin_import_transcript">Nội dung hội thoại</string>
+    <string name="twin_import_question">Dòng câu hỏi</string>
+    <string name="twin_import_answer">Dòng trả lời</string>
+    <string name="twin_import_add">Chọn đoạn trích</string>
+    <string name="twin_import_approve">Duyệt các đoạn đã chọn</string>
+    <string name="twin_import_pasted">Hội thoại đã dán</string>
+    <string name="twin_import_withdraw">Thu hồi nguồn đã nhập</string>
+    <string name="twin_import_error">Không thể nhập văn bản này. Hãy kiểm tra định dạng và giới hạn.</string>
 </resources>

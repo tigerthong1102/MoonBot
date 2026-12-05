@@ -2,6 +2,27 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testImportedSourcesRemainSeparateFromChatAndWithdrawAtomically() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var chat = try PhoneTwinChat(path: path)
+        _ = try chat.send("Where?")
+        try chat.saveDraft("unfinished", parent: nil)
+        XCTAssertThrowsError(try chat.importLessons(name: "notes.md", pairs: [("Where?","wrong"), ("Where?","partial")]))
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        try chat.importLessons(name: "notes.md", pairs: [("Where?","Hà Nội"), ("When?","Tomorrow")])
+        XCTAssertEqual(try chat.draft().body, "unfinished")
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        _ = try chat.send("Where?")
+        XCTAssertEqual(try chat.page().entries.last?.recalled, "Hà Nội")
+        let source = try XCTUnwrap(chat.importedSources().first)
+        XCTAssertEqual(source.name, "notes.md")
+        try chat.withdrawImport(source.id)
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+    }
+
     func testReplyTracksApprovalAmbiguityAndSourceAcrossRestart() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

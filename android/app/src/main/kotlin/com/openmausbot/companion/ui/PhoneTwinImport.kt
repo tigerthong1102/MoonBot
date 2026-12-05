@@ -1,0 +1,102 @@
+package com.openmausbot.companion.ui
+
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.openmausbot.companion.R
+import com.openmausbot.companion.storage.PhoneTwinChat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
+
+@Composable
+internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Unit, consumed: () -> Unit, changed: () -> Unit) {
+    val resolver = LocalContext.current.contentResolver
+    var expanded by remember { mutableStateOf(false) }
+    var transcript by remember { mutableStateOf("") }
+    var filename by remember { mutableStateOf("") }
+    var question by remember { mutableStateOf("") }
+    var answer by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf(emptyList<Pair<String,String>>()) }
+    var sources by remember { mutableStateOf(emptyList<Pair<String,String>>()) }
+    var failed by remember { mutableStateOf(false) }
+    val pasted = stringResource(R.string.twin_import_pasted)
+    fun replace(raw: String, name: String) {
+        val value = raw.replace("\r\n","\n").replace('\r','\n')
+        question = ""; answer = ""; selected = emptyList(); filename = name
+        failed = raw.length > 65536 || raw.toByteArray().size > 65536 || '\u0000' in value || value.count { it == '\n' } >= 256
+        transcript = if (failed) "" else value
+    }
+    fun reload() { try { sources = store.importedSources() } catch (_: Exception) { failed = true } }
+    LaunchedEffect(store) { reload() }
+    LaunchedEffect(file) {
+        val uri = file ?: return@LaunchedEffect
+        expanded = true
+        try {
+            val (raw, name) = withContext(Dispatchers.IO) {
+                val bytes = resolver.openInputStream(uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        require(output.size() + n <= 65536)
+                        output.write(buffer, 0, n)
+                    }
+                    output.toByteArray()
+                } ?: error("Unavailable file")
+                val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) it.getString(0) else null
+                }
+                require(name?.substringAfterLast('.')?.lowercase() in setOf("txt", "md", "markdown"))
+                Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString() to name.orEmpty().take(100)
+            }
+            replace(raw, name)
+        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+        catch (_: Exception) { replace("", ""); failed = true }
+        consumed()
+    }
+    TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.twin_import_title)) }
+    if (expanded) Column {
+        Text(stringResource(R.string.twin_import_help))
+        Button(onClick = choose) { Text(stringResource(R.string.twin_import_choose)) }
+        OutlinedTextField(transcript, { replace(it, "") }, maxLines = 5, label = { Text(stringResource(R.string.twin_import_transcript)) })
+        val lines = remember(transcript) { transcript.lines().map { it.trim() }.filter { it.isNotEmpty() } }
+        if (lines.isNotEmpty()) {
+            LineSelector(R.string.twin_import_question, lines, listOf("Q:", "Hỏi:"), question) { question = it }
+            LineSelector(R.string.twin_import_answer, lines, listOf("A:", "Đáp:"), answer) { answer = it }
+            Button(enabled = question.isNotEmpty() && answer.isNotEmpty() && selected.none { it.first == question } && selected.size < 128,
+                onClick = { selected = selected + (question to answer); question = ""; answer = "" }) { Text(stringResource(R.string.twin_import_add)) }
+        }
+        selected.forEach { Text(it.first + "\n" + it.second) }
+        if (selected.isNotEmpty()) Button(onClick = {
+            try { store.importLessons(filename.ifBlank { pasted }, selected); replace("", ""); reload(); changed() }
+            catch (_: Exception) { failed = true }
+        }) { Text(stringResource(R.string.twin_import_approve)) }
+        sources.forEach { (id, name) ->
+            Text(name)
+            TextButton(onClick = { try { store.withdrawImport(id); reload(); changed() } catch (_: Exception) { failed = true } }) {
+                Text(stringResource(R.string.twin_import_withdraw))
+            }
+        }
+        if (failed) Text(stringResource(R.string.twin_import_error))
+    }
+}
+
+@Composable
+private fun LineSelector(label: Int, lines: List<String>, prefixes: List<String>, current: String, select: (String) -> Unit) {
+    var opened by remember { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        TextButton(onClick = { opened = true }) { Text(stringResource(label) + if (current.isEmpty()) "" else "\n$current") }
+        DropdownMenu(expanded = opened, onDismissRequest = { opened = false }) {
+            lines.forEach { line ->
+                val value = line.removePrefix(prefixes.firstOrNull { line.startsWith(it) } ?: "").trim()
+                if (value.isNotEmpty() && value.length <= 2000) DropdownMenuItem(text = { Text(line) }, onClick = { select(value); opened = false })
+            }
+        }
+    }
+}

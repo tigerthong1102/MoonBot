@@ -65,3 +65,11 @@ it.each([
   expect(sensitiveTwinLesson({ question: "Reminder?", aliases: [question], answer: "orchid" })).toBe(true);
   expect(containsTwinCredential(label + ": 482913")).toBe(true);
 });
+
+it("keeps the Vietnamese relative clause exception narrow when an accent is mistyped", () => {
+  expect(containsTwinCredential("Ai là người mà xác nhận đơn hàng?".normalize("NFD"))).toBe(false);
+  for (const question of ["Mà xác nhận: 482913", "Mà xác nhận của tôi?", "Người mã xác nhận?", "ma xac nhan?"]) {
+    expect(containsTwinCredential(question)).toBe(true);
+    expect(sensitiveTwinLesson({ question, answer: "orchid" })).toBe(true);
+  }
+});

@@ -603,6 +603,18 @@ it.each([false, true])("honors the host capability when reviewing a broad grant 
   expect([...profile.querySelectorAll("input")].some(input => input.value === "Hạn thanh toán?")).toBe(available);
 });
 
+it("shows the limits of future desktop conversations when the host can verify them", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial", lessons: [], canEnableAllPersonal: true, desktopForwardOnly: true,
+    controls: { sourceIds: [], delegations: [], phone: false } });
+  const profile = await mount();
+  apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [] });
+  await act(async () => button(profile, "Sources and access").click());
+  expect(button(profile, "Allow learning from new desktop conversations").disabled).toBe(false);
+  expect(profile.textContent).toContain("Earlier, imported, phone and queued messages are excluded.");
+  expect(profile.textContent).toContain("128 from you");
+});
+
 it("refreshes a scanning personal scope until the finished result arrives", async () => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   apiMock.mockResolvedValueOnce({ twin, canEnableAllPersonal: true, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });

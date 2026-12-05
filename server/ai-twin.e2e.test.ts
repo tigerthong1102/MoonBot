@@ -476,12 +476,32 @@ it("learns writing habits only from selected private chat rows and revokes by re
       body: JSON.stringify({ id: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: true }) });
     expect(phoneGrant.status).toBe(403);
     const allGrant = await request(allPath, "PATCH", { id: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: true });
-    expect(allGrant.status).toBe(403);
-    expect(await allGrant.json()).toEqual({ error: "twin_personal_provenance_unavailable" });
+    expect(allGrant.status).toBe(200);
+    const automatic = await allGrant.json() as AiTwinView;
+    expect(automatic.desktopForwardOnly).toBe(true);
+    expect((await learning()).examples).toEqual([]);
+    const newTask = await request(`/api/bots/${selected.id}/tasks`, "POST", { title: "Future desktop chat" });
+    expect(newTask.status).toBe(201);
+    const { task } = await newTask.json() as { task: { threadId: string } };
+    const future = { question: "When do parcels arrive?", answer: "Every Friday at noon." };
+    await send({ ...selected, threadId: task.threadId }, `Q: ${future.question}\nA: ${future.answer}`);
+    const futureExample = (await learning()).examples.find(row => row.thread === task.threadId);
+    expect(futureExample?.digest).toBeTruthy();
+    const approvedAutomatic = await request(AI_TWIN_LESSONS_PATH, "POST", {
+      id: automatic.twin!.id, revision: automatic.twin!.revision, ...future, saveAsLesson: true,
+      example: { thread: task.threadId, message: futureExample!.message, digest: futureExample!.digest },
+    });
+    expect(approvedAutomatic.status).toBe(200);
+    const withAutomatic = await approvedAutomatic.json() as AiTwinView;
+    expect(withAutomatic.lessons?.some(lesson => lesson.answer === future.answer)).toBe(true);
+    const disable = await request(allPath, "PATCH", { id: withAutomatic.twin!.id, revision: withAutomatic.twin!.revision, enabled: false });
+    expect(disable.status).toBe(200);
+    const disabled = await disable.json() as AiTwinView;
+    expect(disabled.lessons?.some(lesson => lesson.answer === future.answer)).toBe(false);
     const scopeFile = join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "personal-scope.json");
     writeFileSync(scopeFile, JSON.stringify({ twin: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: true }), { mode: 0o600 });
     expect((await learning()).examples).toEqual([]);
-    const allRevoke = await request(allPath, "PATCH", { id: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: false });
+    const allRevoke = await request(allPath, "PATCH", { id: disabled.twin!.id, revision: disabled.twin!.revision, enabled: false });
     expect(allRevoke.status).toBe(200);
     expect((await request(`/api/bots/${selected.id}`, "DELETE")).status).toBe(200);
     const afterDelete = await (await call()).json() as AiTwinView;

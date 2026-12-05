@@ -47,6 +47,7 @@ export function createAiTwinHost(deps: {
   sender: ChannelRouteDeps["messageSender"];
 }) {
   const { store, desktop } = deps;
+  const verifiedAutomaticLearning = deps.verifiedAutomaticLearning ?? (() => Boolean(deps.enabled && desktop && deps.desktopProof && deps.mayLearn()));
   let watched: Set<string> | undefined;
   const longHistory = createTwinOwnerHistoryCheckpoints();
   const checkpoints = createTwinEvidenceCheckpoints();
@@ -57,7 +58,7 @@ export function createAiTwinHost(deps: {
     checkpoints.clear();
     const consent = privateStore.reviewContext();
     if (!consent.allPersonal || consent.twin?.paused) longHistory.clear();
-    if (desktop && deps.verifiedAutomaticLearning?.()) deps.desktopProof?.retainEpoch(consent.scopeEpoch);
+    if (desktop && verifiedAutomaticLearning()) deps.desktopProof?.retainEpoch(consent.scopeEpoch);
   };
   const privateStore = createAiTwinStore(deps.dataDir, deps.workspace, undefined, refreshWatched);
   const boot = randomUUID();
@@ -130,7 +131,7 @@ export function createAiTwinHost(deps: {
     if (!sources.length || !deps.mayLearn()) return [];
     const visible = deps.visible(auth);
     const currentSnapshot: LearningSnapshot | undefined = snapshot ?? (evidence ? { sources: new Map(), bytes: 0 } : undefined);
-    const desktopConsent = desktop && deps.desktopProof && deps.verifiedAutomaticLearning?.() ? privateStore.reviewContext() : undefined;
+    const desktopConsent = desktop && deps.desktopProof && verifiedAutomaticLearning() ? privateStore.reviewContext() : undefined;
     return sources.flatMap((thread) => {
       const bot = store.botByThread(thread);
       const task = bot && store.taskByThread(bot.id, thread);
@@ -153,7 +154,7 @@ export function createAiTwinHost(deps: {
         const messageLimit = Math.min(MAX_TWIN_EVIDENCE_MESSAGES, batch?.remainingMessages ?? MAX_TWIN_EVIDENCE_MESSAGES);
         const requireComplete = Boolean(desktopEpoch) || deps.requiresCompleteOwnerHistory?.() === true || Boolean(batch && deps.verifiedHistoryOwners);
         let history: Message[] | undefined;
-        const longOwner = !desktopEpoch && requireComplete && !task.botApi && !task.outside && deps.verifiedAutomaticLearning?.() === true
+        const longOwner = !desktopEpoch && requireComplete && !task.botApi && !task.outside && verifiedAutomaticLearning()
           && (batch || (longHistory.complete(thread) && privateStore.reviewContext().allPersonal)) ? deps.verifiedHistoryOwners : undefined;
         let path = longOwner && longHistory.known(thread) ? null : omitBotText && !requireComplete
           ? store.boundedActivePath(thread, messageLimit, 16_384, false, undefined, true)
@@ -218,7 +219,7 @@ export function createAiTwinHost(deps: {
     });
   }
 
-  function automaticDesktopEpoch(thread: string, consent = desktop && deps.desktopProof && deps.verifiedAutomaticLearning?.() ? privateStore.reviewContext() : undefined): string | undefined {
+  function automaticDesktopEpoch(thread: string, consent = desktop && deps.desktopProof && verifiedAutomaticLearning() ? privateStore.reviewContext() : undefined): string | undefined {
     if (!consent?.allPersonal || consent.twin?.paused || consent.sourceIds.includes(thread)) return;
     return consent.scopeEpoch ?? "unverified";
   }
@@ -280,7 +281,7 @@ export function createAiTwinHost(deps: {
   });
 
   function learningSources(auth: RequestAuth, sources: readonly string[], allPersonal = false) {
-    if (!deps.verifiedAutomaticLearning?.() || !deps.mayLearn()) {
+    if (!verifiedAutomaticLearning() || !deps.mayLearn()) {
       checkpoints.clear(); longHistory.clear();
       return { sources };
     }
@@ -387,7 +388,7 @@ export function createAiTwinHost(deps: {
       }, match.answer);
     },
     desktopProofEpoch(thread?: string) {
-      if (!desktop || !deps.verifiedAutomaticLearning?.() || !deps.mayLearn()) return;
+      if (!deps.enabled || !desktop || !verifiedAutomaticLearning() || !deps.mayLearn()) return;
       if (thread) {
         const bot = store.botByThread(thread), task = bot && store.taskByThread(bot.id, thread);
         if (!task || task.archivedAt || task.botApi || task.outside || task.openedBy || task.routineRunId || store.groupByThread(thread)) return;
@@ -399,7 +400,7 @@ export function createAiTwinHost(deps: {
     routes: createAiTwinRoutes({
       store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
       desktopForwardOnly: Boolean(desktop && deps.desktopProof),
-      verifiedAutomaticLearning: () => deps.verifiedAutomaticLearning?.() === true,
+      verifiedAutomaticLearning,
       source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread], true)(thread, message),
       preview: deps.preview, zaloRecipe: deps.zaloRecipe, owner, phone, canEnablePhone: desktop, desktop, learning,
       learnedStyle: (auth, sources, allPersonal) => {

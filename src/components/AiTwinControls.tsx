@@ -94,7 +94,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         <p className="text-[12px] text-ink-secondary">{t(view.desktopForwardOnly ? "settings.aiTwin.desktopAutomaticDisclosure" : view.canEnableAllPersonal ? "settings.aiTwin.allPersonalDisclosure" : "settings.aiTwin.allPersonalUnavailable")}</p>
         <div><button type="button" className="ui-button" disabled={pending || (!controls.allPersonal && !view.canEnableAllPersonal)}
           onClick={() => void patch(AI_TWIN_ALL_PERSONAL_PATH, { enabled: !controls.allPersonal })}>
-          {t(controls.allPersonal ? "settings.aiTwin.disableAllPersonal" : "settings.aiTwin.enableAllPersonal")}
+          {t(controls.allPersonal ? "settings.aiTwin.disableAllPersonal" : view.desktopForwardOnly ? "settings.aiTwin.enableDesktopAutomatic" : "settings.aiTwin.enableAllPersonal")}
         </button></div>
         {controls.allPersonal && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.allPersonalOverlap")}</p>}
         <SettingsField label={t("settings.aiTwin.conversation")}>

@@ -530,3 +530,34 @@ it("resumes bounded physical cleanup after Twin deletion", () => {
   expect(restored.createTwin("workspace", epoch, replacement).created).toBe(true);
   reopened.close();
 });
+
+it("withholds provider candidates when audience permission is revoked during retrieval", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  const saved = { ...lesson("Chính sách giao hàng trong 3 ngày?"), allowProvider: true as const };
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [saved]);
+  const question = "chinh sach giao hang 3 ngay?", proof = () => ({ status: "verified" as const, witness: "b".repeat(64) });
+  let allowed = true;
+  const audience = () => allowed ? { binding: "a".repeat(64), allowedLessonIds: [saved.id] } : undefined;
+  const revoke = () => { allowed = false; return true; };
+  expect(() => memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", audience, revoke, proof)).toThrow("Audience access not authorized");
+  allowed = true;
+  const ready = memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", audience, () => true, proof);
+  expect(ready.status).toBe("ready");
+  expect(() => memory.resolveCandidateForProvider("workspace", twinId, question, "recipient", "recipient-a", ready.candidates[0]!.handle, audience, revoke, proof)).toThrow("Audience access not authorized");
+  const mutable = { binding: "a".repeat(64), allowedLessonIds: [saved.id] };
+  expect(() => memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", () => mutable, () => { mutable.allowedLessonIds.length = 0; return true; }, proof)).toThrow("Audience access not authorized");
+  mutable.allowedLessonIds.push(saved.id);
+  expect(() => memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", () => mutable, () => { mutable.binding = "c".repeat(64); return true; }, proof)).toThrow("Audience access not authorized");
+  db.close();
+});
+
+it("withholds a sourced provider lesson if audience access is revoked during recipient checks", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  const saved = { ...lesson("Chính sách giao hàng trong 3 ngày?"), allowProvider: true as const,
+    origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [saved]);
+  let allowed = true;
+  expect(() => memory.providerConversationLesson("workspace", twinId, 1, saved.id, () => allowed,
+    () => { allowed = false; return true; }, () => ({ status: "verified", witness: "b".repeat(64) }))).toThrow("Recipient access not authorized");
+  db.close();
+});

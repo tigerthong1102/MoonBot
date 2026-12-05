@@ -42,6 +42,22 @@ it("is absent when the desktop does not enable the feature", async () => {
   expect((await mount()).textContent).toBe("");
 });
 
+it("explains why a lesson containing a recognized credential was not saved", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, lessons: [], creationEpoch: "initial", controls: { sourceIds: [], delegations: [], phone: false } });
+  const profile = await mount();
+  await act(async () => button(profile, "Private lessons").click());
+  await act(async () => button(profile, "Teach a lesson").click());
+  await act(async () => {
+    fill(profile.querySelector("input")!, "What should I remember?");
+    fill(profile.querySelector("textarea")!, "A private value.");
+  });
+  apiMock.mockRejectedValueOnce(new ApiError("twin_lesson_sensitive", 409, { error: "twin_lesson_sensitive" }));
+  await act(async () => button(profile, "Save lesson").click());
+  expect(profile.querySelector('[role="alert"]')?.textContent).toContain("Remove passwords");
+  expect(profile.querySelector("textarea")?.value).toBe("A private value.");
+});
+
 it("retries a transient profile load in place and disables retry while loading", async () => {
   apiMock.mockRejectedValueOnce(new ApiError("temporary", 503));
   const profile = await mount();

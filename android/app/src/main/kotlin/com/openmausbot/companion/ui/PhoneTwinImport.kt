@@ -23,6 +23,8 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
     var answer by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(emptyList<Pair<String,String>>()) }
     var sources by remember { mutableStateOf(emptyList<Pair<String,String>>()) }
+    var inspected by remember { mutableStateOf<String?>(null) }
+    var excerpts by remember { mutableStateOf(emptyList<Pair<String,String>>()) }
     var failed by remember { mutableStateOf(false) }
     val pasted = stringResource(R.string.twin_import_pasted)
     fun persist() {
@@ -96,9 +98,16 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
             catch (_: Exception) { failed = true }
         }) { Text(stringResource(R.string.twin_import_approve)) }
         sources.forEach { (id, name) ->
-            Text(name)
-            TextButton(onClick = { try { store.withdrawImport(id); reload(); changed() } catch (_: Exception) { failed = true } }) {
-                Text(stringResource(R.string.twin_import_withdraw))
+            TextButton(onClick = {
+                if (inspected == id) { inspected = null; excerpts = emptyList() }
+                else try { excerpts = store.importedExcerpts(id); inspected = id } catch (_: Exception) { failed = true }
+            }) { Text(name) }
+            if (inspected == id) {
+                excerpts.forEach { Text(it.first + "\n" + it.second) }
+                TextButton(onClick = {
+                    try { store.withdrawImport(id); inspected = null; excerpts = emptyList(); reload(); changed() }
+                    catch (_: Exception) { failed = true }
+                }) { Text(stringResource(R.string.twin_import_withdraw)) }
             }
         }
         if (failed) Text(stringResource(R.string.twin_import_error))

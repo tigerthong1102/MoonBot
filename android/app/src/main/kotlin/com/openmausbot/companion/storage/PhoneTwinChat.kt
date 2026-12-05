@@ -119,6 +119,11 @@ internal class PhoneTwinChat(file: File) : Closeable {
             buildList { while (rows.moveToNext()) add(rows.getString(0) to rows.getString(1)) }
         }
 
+    fun importedExcerpts(source: String): List<Pair<String, String>> =
+        db.rawQuery("SELECT question,answer FROM import_lessons WHERE source=? ORDER BY rowid", arrayOf(source)).use { rows ->
+            buildList { while (rows.moveToNext()) add(rows.getString(0) to rows.getString(1)) }
+        }
+
     fun withdrawImport(source: String) = db.execSQL("DELETE FROM import_lessons WHERE source=?", arrayOf(source))
 
     private fun recall(question: String, before: Long): String? =

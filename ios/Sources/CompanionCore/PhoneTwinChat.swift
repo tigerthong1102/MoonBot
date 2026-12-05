@@ -191,6 +191,15 @@ public final class PhoneTwinChat {
         }
     }
 
+    public func importedExcerpts(_ source: String) throws -> [(String,String)] {
+        try statement("SELECT question,answer FROM import_lessons WHERE source=? ORDER BY rowid") { query in
+            try bind(source, to: query, at: 1)
+            var pairs = [(String,String)]()
+            while try step(query) { pairs.append((text(query, 0) ?? "", text(query, 1) ?? "")) }
+            return pairs
+        }
+    }
+
     public func withdrawImport(_ source: String) throws {
         try statement("DELETE FROM import_lessons WHERE source=?") { query in
             try bind(source, to: query, at: 1)

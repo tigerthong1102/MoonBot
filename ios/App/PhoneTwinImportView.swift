@@ -13,6 +13,8 @@ struct PhoneTwinImportView: View {
     @State private var answer = ""
     @State private var selected = [(String,String)]()
     @State private var sources = [(id: String, name: String)]()
+    @State private var inspected: String?
+    @State private var excerpts = [(String,String)]()
     @State private var failed = false
 
     private var lines: [String] {
@@ -56,9 +58,16 @@ struct PhoneTwinImportView: View {
                 } catch { failed = true } } label: { Text("Approve selected excerpts", tableName: "PhoneTwin") }
             }
             ForEach(sources, id: \.id) { source in
-                Text(verbatim: source.name)
-                Button(role: .destructive) { do { try store.withdrawImport(source.id); reload(); changed() } catch { failed = true } }
-                    label: { Text("Withdraw imported source", tableName: "PhoneTwin") }
+                Button {
+                    if inspected == source.id { inspected = nil; excerpts = [] }
+                    else { do { excerpts = try store.importedExcerpts(source.id); inspected = source.id } catch { failed = true } }
+                } label: { Label { Text(verbatim: source.name) } icon: { Image(systemName: "doc.text.magnifyingglass") } }
+                if inspected == source.id {
+                    ForEach(excerpts.indices, id: \.self) { index in Text(verbatim: excerpts[index].0 + "\n" + excerpts[index].1) }
+                    Button(role: .destructive) {
+                        do { try store.withdrawImport(source.id); inspected = nil; excerpts = []; reload(); changed() } catch { failed = true }
+                    } label: { Text("Withdraw imported source", tableName: "PhoneTwin") }
+                }
             }
             if failed { Text("Could not import this text. Check the format and limits.", tableName: "PhoneTwin") }
         } label: { Text("Import excerpts", tableName: "PhoneTwin") }

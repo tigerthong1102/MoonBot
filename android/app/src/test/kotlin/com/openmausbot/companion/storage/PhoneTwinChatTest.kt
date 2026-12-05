@@ -59,6 +59,7 @@ class PhoneTwinChatTest {
             assertEquals("Hà Nội", chat.page().entries.last().recalled)
             val (source, name) = chat.importedSources().single()
             assertEquals("notes.md", name)
+            assertEquals(listOf("Hà Nội", "Tomorrow"), chat.importedExcerpts(source).map { it.second })
             chat.withdrawImport(source)
             assertNull(chat.page().entries.last().recalled)
             assertTrue(chat.importedSources().isEmpty())

@@ -46,6 +46,7 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertEqual(try chat.page().entries.last?.recalled, "Hà Nội")
         let source = try XCTUnwrap(chat.importedSources().first)
         XCTAssertEqual(source.name, "notes.md")
+        XCTAssertEqual(try chat.importedExcerpts(source.id).map { $0.1 }, ["Hà Nội", "Tomorrow"])
         try chat.withdrawImport(source.id)
         XCTAssertNil(try chat.page().entries.last?.recalled)
         XCTAssertTrue(try chat.importedSources().isEmpty)

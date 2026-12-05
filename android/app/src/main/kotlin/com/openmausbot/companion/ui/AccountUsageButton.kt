@@ -96,6 +96,8 @@ private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lif
             val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG, locale)
             UsageValue(R.string.usage_expiry, format.format(Date(it)))
         }
+        UsageValue(R.string.usage_prior, current.pendingBeforeToday?.let { usageAmount(it, locale) }
+            ?: stringResource(R.string.usage_missing))
         Text(stringResource(R.string.usage_byok), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         UsageValue(R.string.usage_settled, usageAmount(current.settled, locale))
         UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))

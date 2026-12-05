@@ -9,4 +9,6 @@
     <string name="usage_refresh">Làm mới số dư và mức sử dụng</string>
     <string name="usage_loading">Đang tải số dư và mức sử dụng</string>
     <string name="usage_close">Đóng</string>
+    <string name="usage_prior">Khoản OpenRouter tạm giữ từ trước hôm nay (UTC) vẫn đang chờ</string>
+    <string name="usage_missing">Chưa có số liệu</string>
 </resources>

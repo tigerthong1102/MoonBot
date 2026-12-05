@@ -911,16 +911,46 @@ it("learns future desktop sends only while their local owner proof is valid", as
   const approval = { ...f.approved, ...f.version(), question: "When do parcels arrive?", answer: "Every Friday at noon.",
     example: { thread: future, message: answer.id, digest: offered!.digest } };
   expect((await f.call("/lessons", approval)).status).toBe(200);
-  expect((await f.call()).data.lessons).toHaveLength(1);
+  const lessonId = (await f.call()).data.lessons[0]!.id;
+  const release = () => f.host.conversationReleaseWitness(owner, { ...f.version(), lessonId });
+  const witness = release();
+  expect(witness).toMatch(/^[a-f0-9]{64}$/u);
+  expect(release()).toBe(witness);
+  expect(f.host.conversationReleaseWitness({ ...owner, trust: "service" }, { ...f.version(), lessonId })).toBeUndefined();
+  expect(f.host.conversationReleaseWitness({ ...owner, companionDevice: "fixture" }, { ...f.version(), lessonId })).toBeUndefined();
+  expect(f.host.conversationReleaseWitness(owner, { id: f.version().id, revision: 0, lessonId })).toBeUndefined();
+  f.policy.deviceGrant = "new-scope";
+  expect(release()).toMatch(/^[a-f0-9]{64}$/u);
+  expect(release()).not.toBe(witness);
+  f.policy.deviceAllowed = false;
+  expect(release()).toBeUndefined();
+  f.policy.deviceAllowed = true;
+  const edit = (question: string, answer: string, allowProvider: boolean) => f.call("/lessons", {
+    ...f.version(), lessonId, saveAsLesson: true, question, answer, allowProvider,
+  });
+  expect((await edit(approval.question, approval.answer, false)).status).toBe(200);
+  expect(release()).toBeUndefined();
+  expect((await edit(approval.question, "A separately approved paraphrase.", true)).status).toBe(200);
+  expect(release()).toBeUndefined();
+  expect((await edit(approval.question, approval.answer, true)).status).toBe(200);
+  expect(release()).toMatch(/^[a-f0-9]{64}$/u);
   f.policy.databaseCurrent = false;
+  expect(release()).toBeUndefined();
   expect((await f.call("/learning")).data).toMatchObject({ examples: [], personalDiscovery: "source_changed" });
   expect((await f.call("/lookup", { ...f.version(), question: approval.question })).data.lesson).toBeNull();
   f.policy.databaseCurrent = true;
   expect((await inspect()).some(row => row.digest === offered!.digest)).toBe(true);
   f.store.patchMessage(future, answer.id, { requestPending: false, turnId: "test-turn" });
   expect((await f.call()).data.lessons).toHaveLength(1);
+  const branchSend = randomUUID(), alternate = "Every Monday instead.";
+  await desktopTwinProvenance.capture(owner, future, branchSend, alternate, f.host.desktopProofEpoch, async () => ({
+    ok: true, threadId: future, message: f.store.branchMessage(future, answer.id, alternate, branchSend)!,
+  }));
+  f.store.setActiveLeaf(future, answer.id);
+  expect(release()).toBeUndefined();
   f.store.patchMessage(future, answer.id, { text: "Every Saturday." });
   f.store.patchMessage(future, answer.id, { text: "Every Friday at noon." });
+  expect(release()).toBeUndefined();
   expect(await inspect()).toEqual([]);
   expect((await f.call()).data.lessons).toEqual([]);
 });
@@ -1261,6 +1291,10 @@ it.each([false, true])("recovers a confirmed desktop lesson through long bot-onl
   if (other) f.disk.setLearning({ ...f.version(), thread: other.threadId, enabled: true });
   for (let i = 0; i < 2_000; i++) f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Acknowledged." });
   expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson?.id).toBe(approved.lessons[0]!.id);
+  const recovery = vi.spyOn(f.store, "savedSourcePath");
+  expect(f.host.conversationReleaseWitness({ kind: "loopback", desktopOwner: true, scopes: ["admin"] },
+    { ...f.version(), lessonId: approved.lessons[0]!.id })).toBeUndefined();
+  expect(recovery).not.toHaveBeenCalled();
   if (other) {
     f.store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
     expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
@@ -1321,8 +1355,11 @@ it("checks every authorized long source for conflicts and blocks grounded calls 
   const lookup = () => f.call("/lookup", { ...version, question });
   const grounded = () => f.call("/preview", { ...version, question, key, useProvider: true, useMemory: true });
   expect((await lookup()).data.lesson?.answer).toBe(answer);
+  const witness = () => f.host.conversationReleaseWitness(owner, { ...version, lessonId: submitted.data.lessons[0]!.id });
+  expect(witness()).toMatch(/^[a-f0-9]{64}$/u);
   await b.write("Q: " + question + "\nA: Every Monday instead.");
   expect((await lookup()).data).toMatchObject({ lesson: null, verification: "scanning" });
+  expect(witness()).toBeUndefined();
   expect((await grounded()).status).toBe(409);
   expect(f.writer).not.toHaveBeenCalled();
   expect((await ready()).conflictingQuestions).toContain(question);
@@ -1330,6 +1367,7 @@ it("checks every authorized long source for conflicts and blocks grounded calls 
   f.store.appendMessage(b.thread, { role: "bot", kind: "widget", text: "PRIVATE_PENDING_CORRECTION" });
   expect((await ready()).personalDiscovery).toBe("too_large");
   expect((await lookup()).data).toMatchObject({ lesson: null, verification: "incomplete" });
+  expect(witness()).toBeUndefined();
   expect((await grounded()).status).toBe(409);
   expect(f.writer).not.toHaveBeenCalled();
 }, 45_000);

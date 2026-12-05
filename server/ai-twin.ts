@@ -287,6 +287,13 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
   }
 
   return {
+    providerConversationLesson(input: { id: string; revision: number; lessonId: string }) {
+      const twin = read().twin;
+      if (!twin || twin.paused || twin.id !== input.id || twin.revision !== input.revision) return;
+      const lesson = twin.lessons?.find(entry => entry.id === input.lessonId);
+      if (!lesson?.allowProvider || typeof lesson.origin !== "object") return;
+      return { question: lesson.question, answer: lesson.answer, aliases: lesson.aliases ?? [], origin: lesson.origin };
+    },
     conversationSources(): TwinExampleSource[] {
       return read().twin?.lessons?.flatMap(lesson => typeof lesson.origin === "object" ? [lesson.origin] : []) ?? [];
     },

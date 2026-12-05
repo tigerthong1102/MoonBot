@@ -58,6 +58,7 @@ function uniqueLessons(lessons: NonNullable<AiTwinView["lessons"]>) {
 
 export function createAiTwinRoutes(deps: {
   store: ReturnType<typeof createAiTwinStore>;
+  conversationReleaseWitness?: (auth: RequestAuth, input: { id: string; revision: number; lessonId: string }) => string | undefined;
   assertUnattended?: (id: string) => void;
   storeFor: (auth: RequestAuth, verifying?: (status: TwinLookupVerification, unavailable?: string[]) => void) => ReturnType<typeof createAiTwinStore>;
   source: (auth: RequestAuth, thread: string, message: string) => TwinExampleSource | undefined;

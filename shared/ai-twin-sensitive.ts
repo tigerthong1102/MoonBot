@@ -12,7 +12,7 @@ function luhn(value: string): boolean {
 }
 
 function securityWords(text: string): string {
-  return text.normalize("NFC").replace(/(?<!\p{L})mà(?=\s+xác\s+nhận\b)/giu, "mavia").normalize("NFKD").replace(/[\p{M}\p{Default_Ignorable_Code_Point}]/gu, "")
+  return text.normalize("NFC").replace(/(?<!\p{L})(người\s+)mà(?=\s+xác\s+nhận(?!\p{L}))/giu, "$1").normalize("NFKD").replace(/[\p{M}\p{Default_Ignorable_Code_Point}]/gu, "")
     .toLowerCase().replace(/đ/gu, "d").replace(/ı/gu, "i").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 

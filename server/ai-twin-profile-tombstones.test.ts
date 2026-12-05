@@ -20,6 +20,10 @@ it("keeps lesson and Twin deletions blocked when an older memory database is res
       controls: { sourceIds: [], phone: false, delegations: [{ room: "room-a", lesson: lessonId }] } };
     const lesson = { id: lessonId, question: "When is delivery?", answer: "Friday.", source: "owner" as const, origin: "manual" as const, updatedAt: 1 };
     memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [lesson]);
+    const memoryId = ledger.memoryId("fixture")!;
+    db.prepare("UPDATE twin_memory_profile SET memory_id=?").run(randomUUID());
+    expect(() => memory.profile("fixture")).toThrow("Twin profile generation mismatch");
+    db.prepare("UPDATE twin_memory_profile SET memory_id=?").run(memoryId);
     const wrongGuard = createTwinSqliteMemory(db, bindTwinProfileGuard(ledger, "other-workspace"));
     expect(() => wrongGuard.profile("fixture")).toThrow("Twin deletion ledger workspace mismatch");
     expect(() => wrongGuard.exact("fixture", twinId, lesson.question)).toThrow("Twin deletion ledger workspace mismatch");
@@ -37,7 +41,7 @@ it("keeps lesson and Twin deletions blocked when an older memory database is res
     expect(() => memory.profile("fixture")).toThrow("Twin profile generation mismatch");
     expect(ledger.blocked("fixture", twinId, lessonId)).toBe(true);
     expect(ledger.blocked("fixture", twinId, randomUUID())).toBe(false);
-    ledger.advanceVersion("fixture", ledger.version("fixture"), randomUUID(), [{ twinId }]);
+    ledger.advanceVersion("fixture", ledger.version("fixture"), randomUUID(), [{ twinId }], ledger.memoryId("fixture"));
     expect(ledger.blocked("fixture", twinId, randomUUID())).toBe(true);
     expect(ledger.blocked("fixture", randomUUID(), lessonId)).toBe(false);
     db.close(); ledgerDb.close();
@@ -78,6 +82,17 @@ it("records profile generations independently and rejects stale or duplicate adv
   db.close();
 });
 
+it("rejects a ledger with an injected trigger or modified schema", () => {
+  const db = new DatabaseSync(":memory:"), id = randomUUID();
+  const ledger = createTwinProfileTombstones(db, { expectedStoreId: id, initialize: true, current: () => true });
+  db.exec("CREATE TRIGGER rogue AFTER INSERT ON twin_deletion_entries BEGIN DELETE FROM twin_deletion_entries; END");
+  expect(() => ledger.version("fixture")).toThrow("Twin deletion ledger unavailable");
+  expect(() => createTwinProfileTombstones(db, { expectedStoreId: id, current: () => true })).toThrow("Twin deletion ledger unavailable");
+  db.exec("DROP TRIGGER rogue; DROP TABLE twin_deletion_entries");
+  expect(() => createTwinProfileTombstones(db, { expectedStoreId: id, current: () => true })).toThrow("Twin deletion ledger unavailable");
+  db.close();
+});
+
 it("rejects an old snapshot after an answer is corrected and its grant is removed", () => {
   const dir = mkdtempSync(join(tmpdir(), "twin-revision-ledger-"));
   const ledgerDb = new DatabaseSync(join(dir, "ledger.db"));
@@ -111,8 +126,8 @@ it("fails closed if the process fails after recording a revision but before the 
   const ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
   const guard = bindTwinProfileGuard(ledger, "fixture");
   let injectFailure = false;
-  const memory = createTwinSqliteMemory(memoryDb, { ...guard, advanceGeneration: (expected, next, withdrawals) => {
-    guard.advanceGeneration(expected, next, withdrawals);
+  const memory = createTwinSqliteMemory(memoryDb, { ...guard, advanceGeneration: (expected, next, withdrawals, memoryId) => {
+    guard.advanceGeneration(expected, next, withdrawals, memoryId);
     if (injectFailure) throw new Error("simulated process failure");
   } });
   const twinId = randomUUID(), lessonId = randomUUID();
@@ -136,7 +151,7 @@ it("does not return an answer if another writer changes the ledger during lookup
     const allowed = guard.allows(twin, lesson);
     if (interrupt && lesson) {
       interrupt = false;
-      ledger.advanceVersion("fixture", ledger.version("fixture"), randomUUID(), [{ twinId: twin, lessons: [lesson] }]);
+      ledger.advanceVersion("fixture", ledger.version("fixture"), randomUUID(), [{ twinId: twin, lessons: [lesson] }], ledger.memoryId("fixture"));
     }
     return allowed;
   } });

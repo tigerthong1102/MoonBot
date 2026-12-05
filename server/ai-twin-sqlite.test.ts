@@ -40,6 +40,22 @@ it("does not open an unrelated or newer database as Twin memory", () => {
   newer.close();
 });
 
+it("rejects changed schema instead of repairing a missing index or accepting triggers", () => {
+  const { db, path } = open();
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  const id = randomUUID();
+  memory.initialize("workspace", id, 1, profile("workspace", id, 1), []);
+  db.exec("CREATE TRIGGER sqliteXrogue AFTER INSERT ON twin_memory_lessons BEGIN DELETE FROM twin_memory_lessons; END");
+  expect(() => memory.profile("workspace")).toThrow("Twin memory schema changed");
+  db.close();
+  const reopened = new DatabaseSync(path);
+  expect(() => createTwinSqliteMemory(reopened, fixtureGuard())).toThrow("Invalid Twin memory schema");
+  reopened.exec("DROP TRIGGER sqliteXrogue; DROP INDEX twin_memory_order");
+  expect(() => createTwinSqliteMemory(reopened, fixtureGuard())).toThrow("Invalid Twin memory schema");
+  expect(reopened.prepare("SELECT name FROM sqlite_master WHERE name='twin_memory_order'").get()).toBeUndefined();
+  reopened.close();
+});
+
 it("screens owner text without treating technical identifiers and numbers as payment data", () => {
   const { db } = open();
   const memory = createTwinSqliteMemory(db, fixtureGuard());

@@ -145,12 +145,26 @@ export function createAiTwinHost(deps: {
     return [undefined, ...actors].map(actor => deps.ownerLine(actor) ? "1" : "0").join("");
   }
 
+  const transcriptCurrent = () => !desktop || !deps.desktopProof?.fileCurrent || deps.desktopProof.fileCurrent() === true;
+  function evidenceWitness(epoch?: string) {
+    const proof = deps.desktopProof, witness = proof?.witness?.();
+    return witness && epoch && proof?.grantFingerprint ? JSON.stringify([witness, proof.grantFingerprint(epoch)]) : witness;
+  }
+
   function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false, proof = false, snapshot?: LearningSnapshot, omitBotText = false) {
     if (!sources.length || !mayLearn()) return [];
     const visible = deps.visible(auth);
     const currentSnapshot: LearningSnapshot | undefined = snapshot ?? (evidence ? { sources: new Map(), bytes: 0 } : undefined);
     const desktopConsent = desktop && deps.desktopProof && verifiedAutomaticLearning() ? privateStore.reviewContext() : undefined;
-    return sources.flatMap((thread) => {
+    const scope = desktopConsent?.allPersonal ? desktopConsent.scopeEpoch : undefined;
+    const grant = scope && deps.desktopProof?.grantFingerprint?.(scope);
+    const unavailable = () => {
+      if (currentSnapshot?.personal) currentSnapshot.personal.status = "too_large";
+      if (currentSnapshot?.savedScan) currentSnapshot.savedScan.status = "too_large";
+      return sources.map(thread => ({ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }));
+    };
+    if (!transcriptCurrent()) return unavailable();
+    const rows = sources.flatMap((thread) => {
       const bot = store.botByThread(thread);
       const task = bot && store.taskByThread(bot.id, thread);
       if (!bot || !task || !eligible(visible, bot, task)) return [];
@@ -163,13 +177,13 @@ export function createAiTwinHost(deps: {
       if (batch && !currentSnapshot?.sources.has(thread)) {
         const cached = checkpoints.authorizedRows(thread, mode, batch, authority => {
           if (authority.kind === "manual") return Boolean(desktop && !desktopEpoch && deps.ownerThread(thread) &&
-            deps.desktopProof?.witness?.() === authority.witness && linePolicy(authority.actors) === authority.linePolicy);
+            evidenceWitness(desktopEpoch) === authority.witness && linePolicy(authority.actors) === authority.linePolicy);
           if (authority.kind === "desktop-denied") return Boolean(desktopEpoch && desktopEpoch === authority.epoch &&
-            deps.desktopProof?.witness?.() === authority.witness && linePolicy(new Set()) === authority.linePolicy);
+            evidenceWitness(desktopEpoch) === authority.witness && linePolicy(new Set()) === authority.linePolicy);
           if (authority.kind === "desktop") return Boolean(desktopEpoch && desktopEpoch === authority.epoch &&
-            deps.desktopProof?.witness?.() === authority.witness && linePolicy(new Set()) === authority.linePolicy &&
-            deps.ownerThread(thread) && deps.desktopProof.provesFingerprints?.(desktopEpoch, thread, authority.rows) &&
-            deps.desktopProof.witness?.() === authority.witness);
+            evidenceWitness(desktopEpoch) === authority.witness && linePolicy(new Set()) === authority.linePolicy &&
+            deps.ownerThread(thread) && deps.desktopProof?.provesFingerprints?.(desktopEpoch, thread, authority.rows) &&
+            evidenceWitness(desktopEpoch) === authority.witness);
           return Boolean(!desktopEpoch && deps.verifiedHistoryOwners?.(thread, authority.actors) && linePolicy(authority.actors) === authority.linePolicy);
         });
         if (cached) return cached;
@@ -183,16 +197,16 @@ export function createAiTwinHost(deps: {
           return [];
         }
         if (batch && desktopEpoch && !desktopKnown && batch.remainingMessages < MAX_TWIN_EVIDENCE_MESSAGES) {
-          batch.status = batch.redaction !== null && deps.desktopProof?.witness?.() ? "scanning" : "too_large";
+          batch.status = batch.redaction !== null && evidenceWitness(desktopEpoch) ? "scanning" : "too_large";
           return [];
         }
         if (batch && !batch.remainingMessages) {
-          batch.status = desktop && batch.redaction !== null && deps.desktopProof?.witness?.() ? "scanning" : "too_large";
+          batch.status = desktop && batch.redaction !== null && evidenceWitness(desktopEpoch) ? "scanning" : "too_large";
           return [];
         }
         const messageLimit = Math.min(MAX_TWIN_EVIDENCE_MESSAGES, batch?.remainingMessages ?? MAX_TWIN_EVIDENCE_MESSAGES);
         const requireComplete = Boolean(desktopEpoch) || deps.requiresCompleteOwnerHistory?.() === true || Boolean(batch && deps.verifiedHistoryOwners);
-        const desktopWitness = desktop && (batch || desktopEpoch) ? deps.desktopProof?.witness?.() : undefined;
+        const desktopWitness = desktop && (batch || desktopEpoch) ? evidenceWitness(desktopEpoch) : undefined;
         let pagedFingerprints: TwinReceiptFingerprint[] | undefined;
         let history: Message[] | undefined;
         const longOwner = !desktopEpoch && requireComplete && !task.botApi && !task.outside && verifiedAutomaticLearning()
@@ -232,7 +246,7 @@ export function createAiTwinHost(deps: {
               (last, ids, fresh) => store.desktopLinearEvidence(thread, last, ids, fresh, MAX_TWIN_SNAPSHOT_BYTES - (currentSnapshot?.bytes ?? 0)),
               rows => proof.provesFingerprints!(desktopEpoch, thread, rows),
               () => verifiedAutomaticLearning() && proof.personal() && deps.mayLearn() && privateStore.desktopProofEpoch() === desktopEpoch &&
-                proof.witness?.() === desktopWitness && heldSecretPolicyRevision() === redaction &&
+                transcriptCurrent() && evidenceWitness(desktopEpoch) === desktopWitness && heldSecretPolicyRevision() === redaction &&
                 eligible(deps.visible(auth), bot, task) && !task.botApi && !task.outside && proof.ownsThread(desktopEpoch, bot.id, thread) &&
                 deps.ownerThread(thread), scan, Boolean(currentSnapshot?.savedScan));
             if (result.status === "ready") { path = result.path; pagedFingerprints = result.fingerprints; }
@@ -262,7 +276,7 @@ export function createAiTwinHost(deps: {
           !row.card && !row.peerAsk && !row.automation && !row.webhookPost && !row.routineRun) && deps.desktopProof!.proves(desktopEpoch, thread, desktopUsers));
         if (path && (!verified || (!archiveOwner && !deps.ownerThread(thread, history)))) {
           currentSnapshot?.sources.set(thread, { path: [], owner: false });
-          if (batch && desktopEpoch && desktopWitness && desktopWitness === deps.desktopProof?.witness?.()) {
+          if (batch && desktopEpoch && desktopWitness && desktopWitness === evidenceWitness(desktopEpoch)) {
             return checkpoints.rows(thread, desktopWitness, mode, batch,
               { kind: "desktop-denied", epoch: desktopEpoch, witness: desktopWitness, linePolicy: linePolicy(new Set()) }, () => []);
           }
@@ -287,10 +301,10 @@ export function createAiTwinHost(deps: {
           }
         }
         const fingerprints = pagedFingerprints ?? (desktopUsers && deps.desktopProof?.provesFingerprints && fingerprintDesktopTwinRows(desktopUsers));
-        if (batch && path && desktopEpoch && fingerprints && desktopWitness && desktopWitness === deps.desktopProof?.witness?.()) {
+        if (batch && path && desktopEpoch && fingerprints && desktopWitness && desktopWitness === evidenceWitness(desktopEpoch)) {
           authority = { kind: "desktop", epoch: desktopEpoch, witness: desktopWitness, rows: fingerprints, linePolicy: linePolicy(new Set()) };
         }
-        if (batch && path && desktop && !desktopEpoch && desktopWitness && desktopWitness === deps.desktopProof?.witness?.()) {
+        if (batch && path && desktop && !desktopEpoch && desktopWitness && desktopWitness === evidenceWitness(desktopEpoch)) {
           const actors = new Set(path.flatMap(row => row.sender?.id ? [row.sender.id] : []));
           authority = { kind: "manual", witness: desktopWitness, actors, linePolicy: linePolicy(actors) };
         }
@@ -304,7 +318,7 @@ export function createAiTwinHost(deps: {
         const authority = checked.authority;
         const rows = checkpoints.rows(thread, checked.digest, mode, batch, authority, () => threadRows(thread, recent, true, path, proof));
         if (!recent && evidence && !proof && !omitBotText && authority?.kind === "desktop" && authority.rows[0] && !batch.status &&
-            authority.witness === deps.desktopProof?.witness?.()) {
+            authority.witness === evidenceWitness(authority.epoch)) {
           const stamp = savedProofStamp(auth, thread, authority.epoch);
           if (stamp && !conflictFacts.get(thread, stamp)) conflictFacts.put(thread, stamp, summarizeTwinConflicts(thread, rows), authority.rows[0]);
         }
@@ -312,6 +326,7 @@ export function createAiTwinHost(deps: {
       }
       return threadRows(thread, recent, true, path, proof);
     });
+    return transcriptCurrent() && (!scope || grant === deps.desktopProof?.grantFingerprint?.(scope)) ? rows : unavailable();
   }
 
   function automaticDesktopEpoch(thread: string, consent = desktop && deps.desktopProof && verifiedAutomaticLearning() ? privateStore.reviewContext() : undefined): string | undefined {
@@ -450,6 +465,7 @@ export function createAiTwinHost(deps: {
     let savedBytes = 0;
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
+      if (!transcriptCurrent()) { verifying?.("incomplete"); return valid; }
       const checkedStamps = new Map<string, { epoch: string; stamp: string }>();
       const snapshot: LearningSnapshot = { sources: new Map(), bytes: savedBytes, savedScan };
       const scope = savedScope(auth, sources, snapshot);
@@ -530,6 +546,7 @@ export function createAiTwinHost(deps: {
           break;
         }
       }
+      if (!transcriptCurrent()) { verifying?.("incomplete"); return new Set<string>(); }
       if (savedScan.status) verifying?.(savedScan.status === "too_large" ? "incomplete" : savedScan.status);
       if (scope?.automatic && !scope.automatic.current()) { verifying?.("scanning"); return new Set<string>(); }
       if (scope?.rows.some(row => row.incompleteEvidence)) verifying?.("incomplete");
@@ -586,6 +603,7 @@ export function createAiTwinHost(deps: {
     const visible = deps.visible(auth);
     const rooms = store.groups.filter((group) => visible.group(group.id) && deps.roomReady(group))
       .map((group) => ({ id: group.id, label: group.name }));
+    if (!transcriptCurrent()) return { conversations: [], rooms, examples: [], personalDiscovery: "too_large" as const };
     const selection = learningSources(auth, sources, allPersonal);
     if (selection.status) return { conversations: [], rooms, examples: [], personalDiscovery: selection.status };
     const conversations = selection.automatic && !(desktop && deps.desktopProof) ? selection.automatic.map(({ bot, task }) => ({
@@ -601,6 +619,7 @@ export function createAiTwinHost(deps: {
     const proofSources = target ? [] : [...new Set(view.examples.map(example => example.thread))];
     const index = twinSourceIndex(twinSourceRows(learnedRows(auth, proofSources, false, true, true, snapshot)));
     const style = target || (allPersonal && view.incompleteSources?.length) ? undefined : learnedStyle(auth, sources, snapshot, allPersonal);
+    if (!transcriptCurrent()) return { conversations: [], rooms, examples: [], personalDiscovery: "too_large" as const };
     if (snapshot.personal && snapshot.personal.redaction !== heldSecretPolicyRevision()) snapshot.personal.status = "scanning";
     if (snapshot.personal?.status) return { conversations, rooms, examples: [], personalDiscovery: snapshot.personal.status };
     return { ...view, style, examples: view.examples.map(example => ({ ...example, ...(selectedDesktopSources?.has(example.thread) ? { needsOwnerConfirmation: true as const } : {}), digest: bindDesktopSource(index(example.thread, example.message))?.digest })) };
@@ -686,6 +705,7 @@ export function createAiTwinHost(deps: {
       source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread], true)(thread, message),
       preview: deps.preview, zaloRecipe: deps.zaloRecipe, owner, phone, canEnablePhone: desktop, desktop, learning,
       learnedStyle: (auth, sources, allPersonal) => {
+        if (!transcriptCurrent()) return undefined;
         const selection = learningSources(auth, sources, allPersonal);
         if (selection.status) return undefined;
         const snapshot = learningSnapshot(selection.automatic, sources);

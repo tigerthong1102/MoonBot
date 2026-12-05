@@ -26,7 +26,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const disk = createAiTwinStore(dir, "fixture");
   const twin = disk.create({ name: "Fixture", creationEpoch: "initial", creationId: randomUUID(), createConsent: true }).view.twin!;
   disk.setLearning({ id: twin.id, revision: twin.revision, thread, enabled: true });
-  const policy = { source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false };
+  const policy = { source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false, databaseCurrent: true, deviceGrant: "initial", deviceAllowed: true };
   const ownerThread = vi.fn(() => policy.source);
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
   const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
@@ -37,7 +37,10 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
     visible: () => ({ bot: id => policy.visible && (!visibleBots || visibleBots.has(id)), thread: () => policy.visible, group: () => true }),
     ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
     ...(verified && { verifiedAutomaticLearning: () => policy.verified }),
-    ...(desktopProof && { desktopProof: { ...desktopTwinProvenance, personal: () => true } }),
+    ...(desktopProof && { desktopProof: { ...desktopTwinProvenance, personal: () => true, grantFingerprint: () => policy.deviceGrant,
+      proves: (...args) => policy.deviceAllowed && desktopTwinProvenance.proves(...args),
+      provesFingerprints: (...args) => policy.deviceAllowed && desktopTwinProvenance.provesFingerprints(...args),
+      fileCurrent: () => policy.databaseCurrent && desktopTwinProvenance.fileCurrent() } }),
     requiresCompleteOwnerHistory: () => policy.completeHistory,
     verifiedHistoryOwners: (_thread, actors) => policy.source && [...actors].every(actor => actor === "fixture-owner"),
     roomReady: () => true, roomSendRefused: () => null, sender: () => undefined,
@@ -909,6 +912,11 @@ it("learns future desktop sends only while their local owner proof is valid", as
     example: { thread: future, message: answer.id, digest: offered!.digest } };
   expect((await f.call("/lessons", approval)).status).toBe(200);
   expect((await f.call()).data.lessons).toHaveLength(1);
+  f.policy.databaseCurrent = false;
+  expect(await inspect()).toEqual([]);
+  expect((await f.call("/lookup", { ...f.version(), question: approval.question })).data.lesson).toBeNull();
+  f.policy.databaseCurrent = true;
+  expect((await inspect()).some(row => row.digest === offered!.digest)).toBe(true);
   f.store.patchMessage(future, answer.id, { requestPending: false, turnId: "test-turn" });
   expect((await f.call()).data.lessons).toHaveLength(1);
   f.store.patchMessage(future, answer.id, { text: "Every Saturday." });
@@ -1041,11 +1049,23 @@ it("checks old and new corrections on a paged desktop transcript and revokes an 
   expect(f.store.desktopLinearEvidence(thread, a.id, new Set([q.id, a.id]), undefined, 32)).toBe("budget");
   const first = await inspect();
   expect(first).toMatchObject({ personalDiscovery: "scanning", examples: [] });
+  const witness = desktopTwinProvenance.witness();
+  f.policy.deviceGrant = "different-device";
+  expect(await inspect()).toMatchObject({ personalDiscovery: "scanning", examples: [] });
+  expect(desktopTwinProvenance.witness()).toBe(witness);
   f.host.clearPersonalEvidence();
   const complete = await finish();
   expect(JSON.stringify(complete)).not.toContain("PRIVATE_BOT_PAYLOAD");
   const offered = complete.examples.find(row => row.message === a.id)!;
   expect(offered).toMatchObject({ question: q.text, text: a.text });
+  f.policy.deviceGrant = "revoked";
+  f.policy.deviceAllowed = false;
+  expect((await finish()).examples).toEqual([]);
+  expect(desktopTwinProvenance.witness()).toBe(witness);
+  f.policy.deviceAllowed = true;
+  f.policy.deviceGrant = "re-paired-device";
+  expect(await inspect()).toMatchObject({ personalDiscovery: "scanning", examples: [] });
+  expect((await finish()).examples.some(row => row.digest === offered.digest)).toBe(true);
   const submitted = { ...f.version(), question: offered.question, answer: offered.text, allowProvider: true,
     saveAsLesson: true, example: { thread, message: a.id, digest: offered.digest } };
   expect((await f.call("/lessons", submitted)).status).toBe(200);

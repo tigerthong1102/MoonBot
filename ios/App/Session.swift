@@ -790,6 +790,7 @@ final class Session: ObservableObject {
                 do { try await Task.sleep(for: .seconds(10)) } catch { return }
                 guard let self, self.streamGeneration == recoveryGeneration, self.clientRevision == revision else { return }
                 self.streamTask = nil
+                guard case .offline = self.status else { return }
                 self.connect()
             }
         }

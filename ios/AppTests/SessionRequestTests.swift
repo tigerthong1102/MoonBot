@@ -213,6 +213,41 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    func testSilentRosterRecoveryPreservesConcurrentUnauthorized() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        let endpoint = try XCTUnwrap(CompanionEndpoint(url: "https://roster.example.invalid", kind: .hosted, priority: 1))
+        let connection = Connection(id: "roster", name: "Account", host: endpoint.host, port: 443, activeEndpoint: endpoint,
+                                    serverEnvironmentId: "startupbot-mobile:" + endpoint.url)
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client)
+        defer { session.disconnect(); DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        DeferredResponseProtocol.resetRequests()
+        let first = expectation(description: "Initial environment check")
+        DeferredResponseProtocol.started = { first.fulfill() }
+        session.connect()
+        await fulfillment(of: [first], timeout: 5)
+        let offline = expectation(description: "Silent connection reaches an actionable deadline")
+        let observation = session.$status.sink { if case .offline = $0 { offline.fulfill() } }
+        await fulfillment(of: [offline], timeout: 13)
+        observation.cancel()
+        let scopeRequest = expectation(description: "Current account requests draft scope")
+        DeferredResponseProtocol.started = { scopeRequest.fulfill() }
+        let check = Task { try await session.verifiedDraftScope(thread: UUID().uuidString, revision: session.clientRevision) }
+        await fulfillment(of: [scopeRequest], timeout: 5)
+        try DeferredResponseProtocol.finish(status: 401, body: "{}")
+        _ = await check.result
+        XCTAssertEqual(session.status, .unauthorized)
+        let unexpected = expectation(description: "Revoked account stays disconnected")
+        unexpected.isInverted = true
+        DeferredResponseProtocol.started = { unexpected.fulfill() }
+        await fulfillment(of: [unexpected], timeout: 11)
+        XCTAssertEqual(session.status, .unauthorized)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 2)
+    }
+
+    @MainActor
     func testAccountUsageDiscardsPendingResultAfterAddressChangeWithSameID() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]

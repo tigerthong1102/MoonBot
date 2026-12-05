@@ -5,6 +5,13 @@ import { twinSourceIndex } from "./ai-twin-lesson-sources.ts";
 
 const sample = (message: string, text: string, ts: number, thread = "private"): TwinLearningRow => ({ thread, message, text, ts });
 
+it("does not suggest a credential answer from inline or parent questions", () => {
+  for (const rows of [
+    [sample("pair", "Q: What is my password?\nA: swordfish", 1)],
+    [sample("question", "Mật khẩu của tôi là gì?", 1), { ...sample("reply", "swordfish", 2), replyToId: "question" }],
+  ]) expect(twinLearningView([], [], rows).examples).toEqual([]);
+});
+
 it("excludes recognizable PIN and Basic credentials from learning samples", () => {
   for (const text of ["My PIN is 1234", '{"pin":"1234"}', "Basic dXNlcjpwYXNz"]) expect(twinLearningSample(text, true)).toBeUndefined();
   expect(twinLearningSample("Pin this document for later.", true)).toBe("Pin this document for later.");

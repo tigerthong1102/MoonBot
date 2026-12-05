@@ -1,7 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
+import { containsTwinCredential, sensitiveTwinLesson } from "../shared/ai-twin-sensitive.ts";
 import { AI_TWIN_QUESTION_MAX } from "../shared/ai-twin.ts";
 import { storedTwinLesson, twinLessonKey, twinLessonKeys } from "./ai-twin-lessons.ts";
 import { storedTwin, twinDiskState } from "./ai-twin-schema.ts";
@@ -238,7 +238,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
 
   function validatedLesson(input: unknown) {
     const lesson = storedTwinLesson.parse(input);
-    if ([lesson.question, lesson.answer, ...(lesson.aliases ?? [])].some(containsTwinCredential)) throw new TwinMemorySensitiveContent("Remove sensitive content before saving");
+    if (sensitiveTwinLesson(lesson)) throw new TwinMemorySensitiveContent("Remove sensitive content before saving");
     return lesson;
   }
   function decodeLessonRow(row: Record<string, unknown>) {

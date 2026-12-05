@@ -5,7 +5,6 @@ import android.app.KeyguardManager
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.DisposableEffect
-import android.util.AtomicFile
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -31,10 +30,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
-import com.openmausbot.companion.core.PhoneTwinChat
+import com.openmausbot.companion.storage.PhoneTwinChat
 import java.io.File
-import java.io.FileNotFoundException
-import kotlinx.serialization.json.Json
 
 @Composable
 internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
@@ -47,10 +44,12 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
         onDispose { if (added) window?.clearFlags(flag) }
     }
     val context = LocalContext.current
-    val storage = remember(context) { AtomicFile(File(context.noBackupFilesDir, "phone-twin-chat.json")) }
+    var page by remember { mutableStateOf(PhoneTwinChat.Page(emptyList(), false)) }
+    var cursors by remember { mutableStateOf(emptyList<Long>()) }
     var chat by remember { mutableStateOf<PhoneTwinChat?>(null) }
     var draft by remember { mutableStateOf("") }
-    var replyTo by remember { mutableStateOf<String?>(null) }
+    var replyTo by remember { mutableStateOf<Long?>(null) }
+    var prompt by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
     var unlocked by remember { mutableStateOf(false) }
@@ -62,27 +61,43 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
     LifecycleResumeEffect(Unit) {
         onPauseOrDispose {
             unlocked = false
+            try { chat?.saveDraft(draft, replyTo) } catch (_: Exception) { failed = true }
+            chat?.close()
             chat = null
+            page = PhoneTwinChat.Page(emptyList(), false)
+            cursors = emptyList()
             draft = ""
             replyTo = null
+            prompt = null
         }
+    }
+    fun load(pages: List<Long>) {
+        val store = chat ?: return
+        try {
+            page = store.page(pages.lastOrNull())
+            cursors = pages
+            failed = false
+        } catch (_: Exception) { page = PhoneTwinChat.Page(emptyList(), false); failed = true }
     }
     LaunchedEffect(unlocked, retry) {
         if (!unlocked) return@LaunchedEffect
         try {
-            chat = try { Json.decodeFromString<PhoneTwinChat>(storage.readFully().decodeToString()) }
-                catch (error: FileNotFoundException) { if (storage.baseFile.exists()) throw error else PhoneTwinChat() }
-            failed = false
-        } catch (_: Exception) { failed = true; chat = null }
+            if (chat == null) {
+                val store = PhoneTwinChat(File(context.noBackupFilesDir, "phone-twin-chat.sqlite"))
+                chat = store
+                val saved = store.draft()
+                draft = saved.body
+                replyTo = saved.parent
+                prompt = saved.prompt
+            }
+            load(cursors)
+        } catch (_: Exception) { failed = true }
     }
-    fun update(next: PhoneTwinChat): Boolean {
+    fun update(latest: Boolean = false, change: (PhoneTwinChat) -> Unit): Boolean {
+        val store = chat ?: return false
         return try {
-            val bytes = Json.encodeToString(next).encodeToByteArray()
-            val stream = storage.startWrite()
-            try { stream.write(bytes); storage.finishWrite(stream) }
-            catch (error: Exception) { storage.failWrite(stream); throw error }
-            chat = next
-            failed = false
+            change(store)
+            load(if (latest) emptyList() else cursors)
             true
         } catch (_: Exception) { failed = true; false }
     }
@@ -106,35 +121,42 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
             Text(stringResource(R.string.phone_twin_failed))
             TextButton(onClick = { retry++ }) { Text(stringResource(R.string.phone_twin_retry)) }
         }
-        if (unlocked) chat?.let { current ->
-            items(current.entries, key = { it.id }) { entry ->
+        if (unlocked && chat != null) {
+            item {
+                if (page.hasOlder) TextButton(onClick = { page.entries.firstOrNull()?.let { load(cursors + it.id) } }) {
+                    Text(stringResource(R.string.phone_twin_older))
+                }
+                if (cursors.isNotEmpty()) TextButton(onClick = { load(cursors.dropLast(1)) }) {
+                    Text(stringResource(R.string.phone_twin_newer))
+                }
+            }
+            items(page.entries, key = { it.id }) { entry ->
                 Column {
-                    entry.replyTo?.let { id -> current.entries.firstOrNull { it.id == id }?.let { Text(it.text) } }
+                    entry.prompt?.let { Text(it) }
                     Text(entry.text)
-                    if (entry.isQuestion) {
-                        TextButton(onClick = { replyTo = entry.id }) { Text(stringResource(R.string.phone_twin_answer)) }
+                    if (entry.canAnswer) {
+                        TextButton(onClick = { replyTo = entry.id; prompt = entry.text }) { Text(stringResource(R.string.phone_twin_answer)) }
                     }
-                    if (current.lesson(entry) != null) {
-                        TextButton(onClick = { update(current.approve(entry.id, !entry.approved)) }) {
+                    if (entry.candidate) {
+                        TextButton(onClick = { update { it.approve(entry.id, !entry.approved) } }) {
                             Text(stringResource(if (entry.approved) R.string.phone_twin_withdraw else R.string.phone_twin_approve))
                         }
-                    } else current.reply(entry)?.let { answer ->
+                    } else entry.recalled?.let { answer ->
                         Text(stringResource(R.string.ai_twin_title))
                         Text(answer)
                     }
-                    TextButton(onClick = { update(current.remove(entry.id)) }) { Text(stringResource(R.string.phone_twin_delete)) }
+                    TextButton(onClick = { if (update { it.remove(entry.id) } && replyTo == entry.id) { replyTo = null; prompt = null } }) { Text(stringResource(R.string.phone_twin_delete)) }
                 }
             }
             item {
-                if (current.entries.size >= 100) Text(stringResource(R.string.phone_twin_full))
-                val target = current.entries.firstOrNull { it.id == replyTo }
+                val target = replyTo
                 if (target != null) {
-                    Text(target.text)
-                    TextButton(onClick = { replyTo = null }) { Text(stringResource(R.string.phone_twin_cancel_reply)) }
+                    Text(prompt ?: stringResource(R.string.phone_twin_deleted_source))
+                    TextButton(onClick = { replyTo = null; prompt = null }) { Text(stringResource(R.string.phone_twin_cancel_reply)) }
                 }
                 OutlinedTextField(draft, { if (it.length <= 2000) draft = it }, label = { Text(stringResource(R.string.phone_twin_message)) })
-                Button(enabled = draft.isNotBlank() && current.entries.size < 100, onClick = {
-                    current.send(draft, target?.id)?.let { if (update(it)) { draft = ""; replyTo = null } }
+                Button(enabled = draft.isNotBlank() && (target == null || prompt != null), onClick = {
+                    if (update(latest = true) { it.send(draft, target) }) { draft = ""; replyTo = null; prompt = null }
                 }) { Text(stringResource(R.string.phone_twin_send)) }
             }
         }

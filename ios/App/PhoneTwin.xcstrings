@@ -97,22 +97,6 @@
         }
       }
     },
-    "Delete a message to continue.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Xóa một tin nhắn để tiếp tục."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exclua uma mensagem para continuar."
-          }
-        }
-      }
-    },
     "Message": {
       "localizations": {
         "vi": {
@@ -237,6 +221,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desbloqueie com as credenciais do aparelho para continuar."
+          }
+        }
+      }
+    },
+    "Older messages": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn cũ hơn"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensagens anteriores"
+          }
+        }
+      }
+    },
+    "Newer messages": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn mới hơn"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensagens mais recentes"
+          }
+        }
+      }
+    },
+    "Source question was deleted.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Câu hỏi nguồn đã bị xóa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pergunta original foi excluída."
           }
         }
       }

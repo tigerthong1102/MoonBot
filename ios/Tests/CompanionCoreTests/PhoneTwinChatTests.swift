@@ -2,50 +2,77 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
-    func testReplyTracksApprovalAndSourceAcrossRestart() throws {
-        var chat = PhoneTwinChat()
-        XCTAssertTrue(chat.send("Q: Where?\nA: Here"))
-        XCTAssertTrue(chat.send("Where?"))
-        let source = chat.entries[0], query = chat.entries[1]
-        XCTAssertNil(chat.reply(to: query))
-        chat.approve(source.id, enabled: true)
-        chat = try JSONDecoder().decode(PhoneTwinChat.self, from: JSONEncoder().encode(chat))
-        XCTAssertEqual(chat.reply(to: query), "Here")
-        XCTAssertTrue(chat.send("Q: Where?\nA: Elsewhere"))
-        XCTAssertNil(chat.reply(to: query))
-        chat.remove(chat.entries[2].id)
-        chat.approve(source.id, enabled: false)
-        XCTAssertNil(chat.reply(to: query))
-        chat.approve(source.id, enabled: true)
-        chat.remove(source.id)
-        XCTAssertNil(chat.reply(to: query))
+    func testReplyTracksApprovalAmbiguityAndSourceAcrossRestart() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("chat.sqlite").path
+        var chat = try PhoneTwinChat(path: path)
+        let source = try chat.send("Hỏi: Ở đâu?\nĐáp: Hà Nội")
+        let query = try chat.send("Ở đâu?")
+        func reply() throws -> String? { try chat.page().entries.first { $0.id == query }?.recalled }
+        XCTAssertNil(try reply())
+        try chat.approve(source, enabled: true)
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertEqual(try reply(), "Hà Nội")
+        let conflict = try chat.send("Q: Ở đâu?\nA: Khác")
+        XCTAssertNil(try reply())
+        try chat.remove(conflict)
+        try chat.approve(source, enabled: false)
+        XCTAssertNil(try reply())
+        try chat.approve(source, enabled: true)
+        try chat.remove(source)
+        XCTAssertNil(try reply())
     }
 
-    func testReplyUsesOnlyTheSelectedQuestionAndDisappearsWithItsSource() {
-        var chat = PhoneTwinChat()
-        XCTAssertFalse(chat.send("Here", replyingTo: UUID()))
-        XCTAssertTrue(chat.send("Where?"))
-        let question = chat.entries[0]
-        XCTAssertTrue(chat.send("Here", replyingTo: question.id))
-        let answer = chat.entries[1]
-        XCTAssertFalse(chat.send("Not another question", replyingTo: answer.id))
-        XCTAssertTrue(chat.send("Where?"))
-        let query = chat.entries[2]
-        XCTAssertNil(chat.reply(to: query))
-        chat.approve(answer.id, enabled: true)
-        XCTAssertEqual(chat.reply(to: query), "Here")
-        chat.remove(question.id)
-        XCTAssertEqual(chat.entries.map(\.id), [answer.id, query.id])
-        XCTAssertNil(chat.lesson(for: answer))
-        XCTAssertNil(chat.reply(to: query))
+    func testReplyUsesOnlySelectedQuestionAndWithdrawsWithSource() throws {
+        let chat = try PhoneTwinChat(path: ":memory:")
+        XCTAssertThrowsError(try chat.send("Here", replyingTo: 999))
+        let text = "Dòng một\nDòng hai？"
+        let question = try chat.send(text)
+        let answer = try chat.send("Ở đây", replyingTo: question)
+        XCTAssertThrowsError(try chat.send("Not another question", replyingTo: answer))
+        _ = try chat.send(text)
+        try chat.approve(answer, enabled: true)
+        XCTAssertEqual(try chat.page().entries.last?.recalled, "Ở đây")
+        try chat.remove(question)
+        let page = try chat.page()
+        XCTAssertEqual(page.entries.count, 2)
+        XCTAssertFalse(page.entries[0].candidate)
+        XCTAssertNil(page.entries.last?.recalled)
     }
 
-    func testMalformedEntryAndCapacity() {
-        var chat = PhoneTwinChat()
-        XCTAssertFalse(chat.send(String(repeating: "a", count: 2001)))
-        XCTAssertTrue(chat.send("Q: One?\nA: Two\nA: Three"))
-        XCTAssertNil(chat.lesson(for: chat.entries[0]))
-        for _ in 1..<100 { XCTAssertTrue(chat.send("Hello")) }
-        XCTAssertFalse(chat.send("Another"))
+    func testDraftSurvivesUnlockAndCannotAttachToDeletedQuestion() throws {
+        let chat = try PhoneTwinChat(path: ":memory:")
+        let id = try chat.send("Where?")
+        try chat.saveDraft("Still typing", parent: id)
+        XCTAssertEqual(try chat.draft().prompt, "Where?")
+        try chat.remove(id)
+        let saved = try chat.draft()
+        XCTAssertEqual(saved.body, "Still typing")
+        XCTAssertNil(saved.prompt)
+        XCTAssertThrowsError(try chat.send(saved.body, replyingTo: saved.parent))
+        XCTAssertEqual(try chat.draft().body, saved.body)
+        try chat.send(saved.body)
+        XCTAssertEqual(try chat.draft().body, "")
+    }
+
+    func testPagesKeepOldEvidenceAndBoundReads() throws {
+        let chat = try PhoneTwinChat(path: ":memory:")
+        XCTAssertThrowsError(try chat.send(String(repeating: "a", count: 2001)))
+        let source = try chat.send("Q: Project?\nA: One")
+        try chat.approve(source, enabled: true)
+        for index in 0..<1200 { try chat.send("Message \(index)") }
+        try chat.send("Project?")
+        var page = try chat.page()
+        XCTAssertEqual(page.entries.last?.recalled, "One")
+        var ids = Set<Int64>()
+        while true {
+            XCTAssertLessThanOrEqual(page.entries.count, PhoneTwinChat.pageSize)
+            for entry in page.entries { XCTAssertTrue(ids.insert(entry.id).inserted) }
+            guard page.hasOlder else { break }
+            page = try chat.page(before: page.entries.first!.id)
+        }
+        XCTAssertEqual(ids.count, 1202)
     }
 }

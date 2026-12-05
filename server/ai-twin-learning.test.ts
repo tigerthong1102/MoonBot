@@ -468,7 +468,8 @@ it("does not follow an acknowledgment as an answer ancestor", () => {
   const followup = { ...sample("followup", "Actually, I meant thanks to the other team.", 4), replyToId: "thanks" };
   const result = twinLearningView([], [], [question, answer, thanks, followup]);
   expect(result.conflictingQuestions).toBeUndefined();
-  expect(result.examples.some(entry => entry.message === "answer")).toBe(true);
+  expect(result.incompleteSources).toContain("private");
+  expect(result.examples).toEqual([]);
 });
 
 it("recognizes a correction to a multiline answer without pausing unrelated sources", () => {

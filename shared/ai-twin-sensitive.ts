@@ -11,7 +11,30 @@ function luhn(value: string): boolean {
   return sum % 10 === 0;
 }
 
+function securityWords(text: string): string {
+  return text.normalize("NFKD").replace(/[\p{M}\p{Default_Ignorable_Code_Point}]/gu, "")
+    .toLowerCase().replace(/đ/gu, "d").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+const localizedCodeLabels = [
+  "Bestätigungscode", "Verifizierungscode", "Sicherheitscode", "kod weryfikacyjny", "doğrulama kodu",
+  "код подтверждения", "код підтвердження", "認証コード", "確認コード", "验证码", "驗證碼",
+  "인증 코드", "인증코드", "सत्यापन कोड",
+].map(securityWords);
+
+// Withhold authentication labels even without an adjacent value. A question, alias,
+// or earlier turn may supply the label while the answer contains only the secret.
+function authenticationMaterial(words: string): boolean {
+  if (/\b(?:[th]?otp|2fa|mfa|two factor|multi factor|one time (?:password|passcode|code|pin|token)|authenticator)\b/u.test(words)) return true;
+  if (/\b(?:verif(?:y|ication)|auth(?:entication|orization)?|security|confirmation|access|backup|recovery|reset|unlock|login|log in|sign in|sms|email|activation|validation|challenge|device pairing) ?(?:codes?|tokens?|keys?|pins?|secrets?|numbers?)\b/u.test(words)) return true;
+  if (/\b(?:client secret|secret key|api secret|session (?:cookie|token)|bearer token|personal access token|recovery words|mnemonic phrase|security answer|card verification value)\b/u.test(words)) return true;
+  if (/\bma (?:xac (?:thuc|nhan|minh)|bao mat|dang nhap|khoi phuc|du phong|dung mot lan|mo khoa|kich hoat|kiem tra bao mat)\b/u.test(words)) return true;
+  if (/\b(?:codigo de (?:verificacao|verificacion|seguranca|seguridad)|code de (?:verification|securite)|codice di (?:verifica|sicurezza))\b/u.test(words)) return true;
+  return localizedCodeLabels.some(label => words.includes(label));
+}
+
 export function containsTwinCredential(text: string): boolean {
+  if (authenticationMaterial(securityWords(text))) return true;
   for (const candidate of [text, text.normalize("NFKC"), text.normalize("NFD")]) {
     if (holdsCredential(candidate) || redactSecretsInText(candidate) !== candidate) return true;
   }

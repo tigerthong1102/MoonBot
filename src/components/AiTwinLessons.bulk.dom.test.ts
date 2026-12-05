@@ -113,11 +113,18 @@ it("rechecks the original source when a reviewed draft is no longer in the sugge
   await act(async () => root.render(createElement(AiTwinLessons, { ...props, example })));
   const answer = host.querySelector("textarea")!;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(answer, "My edited answer."); answer.dispatchEvent(new Event("input", { bubbles: true })); });
+  const aliases = host.querySelectorAll("textarea")[1]!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(aliases, "Alternative question?");
+    aliases.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   vi.mocked(api).mockRejectedValueOnce(new ApiError("twin_source_review_needed", 409, { error: "twin_source_review_needed" }));
   await act(async () => host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   vi.mocked(api).mockRejectedValueOnce(new ApiError("twin_source_review_needed", 409, { error: "twin_source_review_needed" }));
   await act(async () => button(host, "Check source and save").click());
   expect(host.querySelector("textarea")?.value).toBe("My edited answer.");
   const body = JSON.parse(String(vi.mocked(api).mock.calls[1]![1]?.body));
-  expect(body).toMatchObject({ answer: "My edited answer.", example: { thread: "one", message: "first", digest: "a".repeat(64) } });
+  expect(body).not.toHaveProperty("sourceThread");
+  expect(body).not.toHaveProperty("aliasesText");
+  expect(body).toMatchObject({ aliases: ["Alternative question?"], answer: "My edited answer.", example: { thread: "one", message: "first", digest: "a".repeat(64) } });
 });

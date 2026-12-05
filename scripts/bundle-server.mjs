@@ -53,8 +53,10 @@ const ENTRY_POINTS = [
   // the `openmausbot` command
   "openmausbot.ts",
   "pair-cli.ts",
+  "twin-rollback.ts",
   "workspace-backup.worker.ts",
   "reconciliation-document.worker.ts",
+  "zalo-owner-ollama-supervisor.ts",
   // the OMB Cloud Pro home image's entry point
   "cloud-home-start.ts",
   // the container image's entry point

@@ -106,6 +106,18 @@ it("refuses a broad-scope suggestion if its conversation becomes external before
   expect(f.disk.get().lessons).toEqual([]);
 });
 
+it("returns an explicit migration error without changing a sidecar from another Twin", async () => {
+  const f = await fixture();
+  const version = f.version();
+  const sidecar = join(f.dir, "ai-twin", "aliases.json");
+  const legacy = JSON.stringify({ schemaVersion: 1, workspace: "fixture", twinId: randomUUID(), revision: version.revision, entries: [] });
+  writeFileSync(sidecar, legacy, { mode: 0o600 });
+  const response = await f.call("", { ...version, name: "New name", style: "", paused: false }, "PATCH");
+  expect(response.status).toBe(409);
+  expect(response.data).toMatchObject({ error: "twin_alias_migration_required" });
+  expect(readFileSync(sidecar, "utf8")).toBe(legacy);
+});
+
 it("pauses inline FAQ bundles even when an answer is withheld from the learning view", async () => {
   const f = await fixture();
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: Who approves? A: See https://example.test. Q: When are units inspected? A: Monday." });

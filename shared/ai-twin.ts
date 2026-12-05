@@ -11,11 +11,13 @@ export const AI_TWIN_NAME_MAX = 80;
 export const AI_TWIN_STYLE_MAX = 1_200;
 export const AI_TWIN_QUESTION_MAX = 1_000;
 export const AI_TWIN_LESSON_QUESTION_MAX = 250;
+export const AI_TWIN_LESSON_ALIAS_MAX = 8;
 export const AI_TWIN_LESSON_ANSWER_MAX = 750;
 
 export interface AiTwinLesson {
   id: string;
   question: string;
+  aliases?: string[];
   answer: string;
   source: "owner";
   origin?: "manual" | "conversation";

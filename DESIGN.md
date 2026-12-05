@@ -52,6 +52,9 @@ where they belong instead of adding new places.
   usage caps and choose whether they stop all new work or unattended work,
   because spending limits depend on the owner's budget and cannot be chosen
   safely for everyone. Keep these controls together in Settings.
+  A desktop-only Zalo Bot authentication pilot may use an internal release
+  gate while its owner identity, secure local execution and real-provider
+  acceptance remain unverified. The gate does not represent a user setting.
   AI Twin is available in the local desktop workspace and in the owner's
   personal Cloud. Your account holds its profile, approved lessons, learning
   sources and access controls. The person creates the Twin and chooses individual
@@ -134,7 +137,8 @@ Rules:
 
 - **No raw colours.** No hex, `rgb()`, or Tailwind palette classes
   (`text-gray-500`, `bg-white`, `text-black`). A skin can't restyle them.
-  The only exception is a third-party logo that needs its own plate.
+  Exceptions are a third-party logo that needs its own plate and the white
+  plate behind a black QR code, which preserves scanner contrast across skins.
 - **Hover and pressed fills are ink at low opacity:** `hover:bg-ink/[0.06]`,
   `active:bg-ink/[0.08]`. They work on every skin.
 - **Hierarchy comes from ink, not colour.** Use the three ink levels and

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { probeZaloOfficialToken, zaloPairingEnabled, ZaloOfficialError } from "../zalo-official.ts";
+import { isZaloLocalModel } from "../zalo-owner-local-model.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -10,6 +11,12 @@ export const isZaloDesktopOwner = (localDesktop: boolean, auth: RequestAuth) => 
 export { zaloPairingEnabled } from "../zalo-official.ts";
 
 export const zaloApprovedSendEnabled = () => zaloPairingEnabled() && process.env.STARTUPBOT_ZALO_OFFICIAL_APPROVED_SEND_PILOT === "1";
+export const zaloOwnerLocalReplyEnabled = () => process.platform === "darwin" && zaloApprovedSendEnabled() && process.env.STARTUPBOT_ZALO_OWNER_LOCAL_REPLY === "1" &&
+  process.env.STARTUPBOT_ZALO_OWNER_ZERO_COST_CONFIRMED === "1" &&
+  [process.env.STARTUPBOT_ZALO_OFFICIAL_ACCOUNT_ID, process.env.STARTUPBOT_ZALO_OWNER_SENDER_ID,
+    process.env.STARTUPBOT_ZALO_OWNER_CHAT_ID].every(value => !!value && /^[A-Za-z0-9_.:-]{1,128}$/.test(value)) &&
+  isZaloLocalModel(process.env.STARTUPBOT_ZALO_OWNER_LOCAL_MODEL);
+export const zaloOwnerQrEnabled = () => zaloOwnerLocalReplyEnabled() && process.env.STARTUPBOT_ZALO_OWNER_QR_PILOT === "1";
 
 export function createZaloOfficialRoutes(localDesktop: boolean, probe = probeZaloOfficialToken): RouteHandler {
   let busy = false;
@@ -20,7 +27,7 @@ export function createZaloOfficialRoutes(localDesktop: boolean, probe = probeZal
       return json(res, 403, { error: "desktop-owner-required" });
     }
     const enabled = process.env.STARTUPBOT_ZALO_OFFICIAL_PILOT === "1";
-    if (method === "GET") return json(res, 200, { enabled, ...(zaloPairingEnabled() ? { pairingPilot: true } : {}), ...(zaloApprovedSendEnabled() ? { approvedSendPilot: true } : {}) });
+    if (method === "GET") return json(res, 200, { enabled, ...(zaloPairingEnabled() ? { pairingPilot: true } : {}), ...(zaloApprovedSendEnabled() ? { approvedSendPilot: true } : {}), ...(zaloOwnerLocalReplyEnabled() ? { ownerLocalReplyPilot: true } : {}), ...(zaloOwnerQrEnabled() ? { ownerQrPilot: true } : {}) });
     if (method !== "POST") return json(res, 405, { error: "method-not-allowed" });
     if (!enabled) return json(res, 403, { error: "disabled" });
     if (req.headers["content-type"]?.split(";")[0].toLowerCase().trim() !== "application/json") {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import * as atomic from "./atomic.ts";
-import { createAiTwinStore } from "./ai-twin.ts";
+import { aliasFingerprint, createAiTwinStore } from "./ai-twin.ts";
 
 it("requires explicit consent, preserves it across current writes and fails closed after old-version edits", () => {
   const directory = mkdtempSync(join(tmpdir(), "twin-personal-scope-"));
@@ -160,5 +160,32 @@ it("retires a legacy grant that cannot prove which profile bytes the owner appro
     expect(restarted.twin?.name).toBe("Edited by older client");
     expect(restarted.controls?.allPersonal).toBeUndefined();
     expect(JSON.parse(readFileSync(scope, "utf8"))).toEqual({});
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it("keeps consent bound to the migrated profile if the following revocation fails", () => {
+  const directory = mkdtempSync(join(tmpdir(), "twin-alias-scope-"));
+  try {
+    const store = createAiTwinStore(directory, "fixture");
+    const created = store.create({ name: "Twin", createConsent: true, creationEpoch: "initial", creationId: randomUUID() }).view;
+    const saved = store.saveLesson({ ...created.twin!, question: "Payment terms?", answer: "Within 30 days.", saveAsLesson: true });
+    const granted = store.setAllPersonal({ ...saved.twin!, enabled: true });
+    const lesson = JSON.parse(readFileSync(join(directory, "ai-twin", "profile.json"), "utf8")).twin.lessons[0];
+    const twin = granted.twin!;
+    writeFileSync(join(directory, "ai-twin", "aliases.json"), JSON.stringify({
+      schemaVersion: 1, workspace: "fixture", twinId: twin.id, revision: twin.revision,
+      entries: [{ lessonId: lesson.id, fingerprint: aliasFingerprint(lesson), aliases: ["Terms?"] }],
+    }), { mode: 0o600 });
+    const rename = atomic.renameWithRetry;
+    const failure = vi.spyOn(atomic, "renameWithRetry").mockImplementationOnce(rename).mockImplementationOnce(() => { throw new Error("interrupted"); });
+    try { expect(() => store.setAllPersonal({ ...twin, enabled: false })).toThrow("interrupted"); }
+    finally { failure.mockRestore(); }
+    const restarted = createAiTwinStore(directory, "fixture");
+    expect(restarted.get().controls?.allPersonal).toBe(true);
+    expect(restarted.get().twin?.revision).toBe(twin.revision);
+    expect(JSON.parse(readFileSync(join(directory, "ai-twin", "profile.json"), "utf8"))).toMatchObject({ schemaVersion: 3 });
+    expect(restarted.lookupLesson({ id: twin.id, revision: twin.revision, question: "Terms?" })?.answer).toBe("Within 30 days.");
+    restarted.setAllPersonal({ ...twin, enabled: false });
+    expect(createAiTwinStore(directory, "fixture").get().controls?.allPersonal).toBeUndefined();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

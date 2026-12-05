@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -238,6 +238,49 @@ it("stores only explicitly approved owner lessons and looks them up offline with
   }
 }, 90_000);
 
+it("resolves an approved alias through the API without invoking the provider", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "omb-twin-alias-api-"));
+  const log = join(scratch, "prompts.jsonl");
+  const { fixture, url, owner, phone, call } = await launchTwin({ FAKE_CLAUDE_TEXT_LOG: log, FAKE_CLAUDE_VERSION: "2.1.321" });
+  try {
+    const { creationEpoch } = await (await call()).json() as AiTwinView;
+    const view = await (await call("POST", { name: "Twin", creationId: randomUUID(), creationEpoch, createConsent: true })).json() as AiTwinView;
+    const post = (path: string, body: object) => fetch(url + path, { method: "POST", headers: { ...owner, "content-type": "application/json" }, body: JSON.stringify(body) });
+    const saved = await post(AI_TWIN_LESSONS_PATH, { id: view.twin!.id, revision: view.twin!.revision, question: "Chính sách hoàn tiền?", aliases: ["Bao giờ được hoàn tiền?"], answer: "Đáp án giả lập", saveAsLesson: true });
+    expect(saved.status).toBe(200);
+    const next = await saved.json() as AiTwinView;
+    const response = await post(AI_TWIN_LOOKUP_PATH, { id: next.twin!.id, revision: next.twin!.revision, question: "BAO GIỜ ĐƯỢC HOÀN TIỀN！", useProvider: true, key: next.preview!.key });
+    expect(await response.json()).toEqual({ lesson: next.lessons![0] });
+    const release = await fetch(url + AI_TWIN_PATH + "/inbox-exact-lessons", { headers: owner });
+    expect(release.status).toBe(200);
+    expect(JSON.stringify(await release.json())).not.toContain("Bao giờ được hoàn tiền");
+    const granted = await fetch(url + AI_TWIN_PHONE_PATH, { method: "PATCH", headers: { ...owner, "content-type": "application/json" },
+      body: JSON.stringify({ id: next.twin!.id, revision: next.twin!.revision, enabled: true }) });
+    expect(granted.status).toBe(200);
+    const enabled = await granted.json() as AiTwinView;
+    const phoneLookup = await fetch(url + AI_TWIN_LOOKUP_PATH, { method: "POST", headers: { ...phone, "content-type": "application/json" },
+      body: JSON.stringify({ id: enabled.twin!.id, revision: enabled.twin!.revision, question: "Bao giờ được hoàn tiền?" }) });
+    const phoneResult = await phoneLookup.json() as { lesson: { answer: string } };
+    expect(phoneResult.lesson.answer).toBe("Đáp án giả lập");
+    expect(phoneResult.lesson).not.toHaveProperty("aliases");
+    const revoke = await fetch(url + AI_TWIN_PHONE_PATH, { method: "PATCH", headers: { ...owner, "content-type": "application/json" },
+      body: JSON.stringify({ id: enabled.twin!.id, revision: enabled.twin!.revision, enabled: false }) });
+    expect(revoke.status).toBe(200);
+    const revoked = await revoke.json() as AiTwinView;
+    const denied = await fetch(url + AI_TWIN_LOOKUP_PATH, { method: "POST", headers: { ...phone, "content-type": "application/json" },
+      body: JSON.stringify({ id: revoked.twin!.id, revision: revoked.twin!.revision, question: "Bao giờ được hoàn tiền?" }) });
+    expect(denied.status).toBe(404);
+    const longLesson = { id: revoked.twin!.id, revision: revoked.twin!.revision, question: "問".repeat(250),
+      aliases: [..."天地玄黄宇宙洪荒"].map(char => "文".repeat(249) + char), answer: "答".repeat(750), saveAsLesson: true };
+    expect(Buffer.byteLength(JSON.stringify(longLesson))).toBeGreaterThan(8_192);
+    expect((await post(AI_TWIN_LESSONS_PATH, longLesson)).status).toBe(200);
+    expect(existsSync(log) ? readFileSync(log, "utf8") : "").not.toContain("Find a saved FAQ question");
+  } finally {
+    await fixture.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}, 90_000);
+
 it("does not invoke semantic recall when visible lessons contain ambiguous duplicates", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "omb-twin-ambiguous-"));
   const log = join(scratch, "prompts.jsonl");
@@ -261,6 +304,22 @@ it("does not invoke semantic recall when visible lessons contain ambiguous dupli
     const response = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền thế nào?", useProvider: true, key: view.preview!.key });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ lesson: null });
+    state.twin.lessons[2].question = "Chính sách khác?";
+    writeFileSync(file, JSON.stringify(state));
+    const conflicting = state.twin.lessons[2];
+    const fingerprint = createHash("sha256").update(JSON.stringify([conflicting.id, conflicting.question, conflicting.answer,
+      conflicting.origin ?? null, conflicting.allowProvider ?? false, conflicting.updatedAt])).digest("hex");
+    writeFileSync(join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "aliases.json"), JSON.stringify({ schemaVersion: 1, workspace: state.workspace,
+      twinId: state.twin.id, revision: state.twin.revision, entries: [{ lessonId: conflicting.id, fingerprint, aliases: ["Chính sách hoàn tiền là gì?"] }] }), { mode: 0o600 });
+    const aliasConflict = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền là gì?", useProvider: true, key: view.preview!.key });
+    expect(aliasConflict.status).toBe(200);
+    expect(await aliasConflict.json()).toEqual({ lesson: null });
+    const uniqueQuestion = "Chính sách khác?";
+    const direct = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: uniqueQuestion });
+    expect(((await direct.json()) as { lesson: { id: string } }).lesson.id).toBe(conflicting.id);
+    const withProvider = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: uniqueQuestion, useProvider: true, key: view.preview!.key });
+    expect(withProvider.status).toBe(200);
+    expect(((await withProvider.json()) as { lesson: { id: string } }).lesson.id).toBe(conflicting.id);
     expect(existsSync(log) ? readFileSync(log, "utf8") : "").not.toContain("Find a saved FAQ question");
   } finally {
     await fixture.close();

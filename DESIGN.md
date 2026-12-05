@@ -78,7 +78,9 @@ where they belong instead of adding new places.
   session can stop the permission, including while sending is disabled.
   Senders see the provider notice before composing. Existing grants send only the current message.
   In a single named direct conversation, the owner may also release one manually taught,
-  provider-enabled answer and its presentation format. The owner sees the recipient, provider,
+  provider-enabled answer and its presentation format. Inbox excludes answers consisting only
+  of four to eight digits and punctuation because they can be sign-in codes. Owners can still
+  keep numeric facts privately. The owner sees the recipient, provider,
   question, answer and format. The recipient opts in separately for each message. The desktop
   validates the lesson before provider use and before signing. The owner reviews the proposed
   answer and destination before each generated reply can be published. Published replies identify

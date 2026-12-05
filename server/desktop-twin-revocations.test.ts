@@ -63,6 +63,12 @@ it("holds evidence if its revocation registry is replaced or removed", () => {
   renameSync(file, file + ".old");
   expect(f.registry.current(f.db, "a")).toBe(false);
   expect(f.registry.current(f.db, "new")).toBe(false);
+  expect(() => f.db.exec("INSERT INTO messages VALUES('a','fresh')")).not.toThrow();
+  expect(() => f.db.exec("DELETE FROM messages WHERE thread_id='a'")).not.toThrow();
+  renameSync(file + ".old", file);
+  f.reopen(true);
+  expect(f.registry.current(f.db, "a")).toBe(false);
+  expect(f.registry.current(f.db, "b")).toBe(true);
 });
 
 it("keeps the source unavailable when the writing process exits before committing its primary transaction", () => {
@@ -77,5 +83,26 @@ it("keeps the source unavailable when the writing process exits before committin
   `, f.file, f.folder]);
   expect(child.status, child.stderr.toString()).toBe(42);
   expect(f.db.prepare("SELECT id FROM messages WHERE thread_id='a'").get()?.id).toBe("a1");
+  expect(f.registry.current(f.db, "a")).toBe(false);
+});
+
+it("remembers a deletion performed on an older restore without enrolled source rows", () => {
+  const f = setup();
+  f.db.exec("DELETE FROM twin_source_generations WHERE thread='a'; DELETE FROM messages WHERE thread_id='a'");
+  f.reopen(true);
+  expect(f.registry.current(f.db, "a")).toBe(false);
+  expect(f.registry.current(f.db, "b")).toBe(true);
+});
+
+it("adds a quarantine registry to an older valid ledger and withholds if the migrated registry goes missing", () => {
+  const f = setup();
+  f.registry.close();
+  const file = join(f.folder, "revocations.sqlite"), second = join(f.folder, "revocations-quarantine.sqlite");
+  const previous = new DatabaseSync(file);
+  previous.exec("PRAGMA user_version=0"); previous.close();
+  rmSync(second);
+  expect(f.registry.current(f.db, "a")).toBe(true);
+  f.registry.close();
+  rmSync(second);
   expect(f.registry.current(f.db, "a")).toBe(false);
 });

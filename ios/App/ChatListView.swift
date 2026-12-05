@@ -2,9 +2,20 @@
 import SwiftUI
 import CompanionCore
 
-private struct SearchRequest: Equatable {
+struct RosterSearchRequest: Equatable {
+    let revision: UUID
+    let live: Bool
     let query: String
     let clearRevisions: [String: Int]
+}
+
+struct RosterSearchResults {
+    let request: RosterSearchRequest
+    let hits: [SearchHit]
+
+    func visible(for current: RosterSearchRequest) -> [SearchHit] {
+        request == current ? hits : []
+    }
 }
 
 enum RosterPlaceholder: Equatable {
@@ -26,8 +37,14 @@ struct ChatListView: View {
     @State private var query = ""
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @State private var path = NavigationPath()
-    @State private var searchHits: [SearchHit] = []
-    @State private var searching = false
+    @State private var results: RosterSearchResults?
+    @State private var pendingSearch: RosterSearchRequest?
+    private var searchRequest: RosterSearchRequest {
+        .init(revision: session.clientRevision, live: session.status == .live,
+              query: query, clearRevisions: session.state.clearRevisions)
+    }
+    private var searchHits: [SearchHit] { results?.visible(for: searchRequest) ?? [] }
+    private var searching: Bool { pendingSearch == searchRequest }
     @State private var searchOpen = false
     @State private var showingUpdates = false
     @State private var showingNewGroup = false
@@ -64,10 +81,12 @@ struct ChatListView: View {
                                 .padding(.top, 10)
                                 .padding(.bottom, 4)
 
+                                let displayed = searchRequest
                                 ForEach(searchHits) { hit in
                                     Button {
                                         Task {
-                                            if let chat = await session.open(hit) {
+                                            guard displayed == searchRequest else { return }
+                                            if let chat = await session.open(hit), displayed == searchRequest {
                                                 Haptics.selection()
                                                 path.append(chat)
                                             }
@@ -156,22 +175,20 @@ struct ChatListView: View {
                     path.append(Chat.bot(bot))
                 }
             }
-            .task(id: SearchRequest(query: query, clearRevisions: session.state.clearRevisions)) {
-                searchHits = []
-                let expected = query
-                guard expected.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else {
-                    searching = false
+            .task(id: searchRequest) { [expected = searchRequest] in
+                guard !Task.isCancelled, expected == searchRequest else { return }
+                results = nil
+                guard expected.live, expected.query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else {
+                    pendingSearch = nil
                     return
                 }
-                searching = true
-                defer {
-                    if query == expected { searching = false }
-                }
+                pendingSearch = expected
+                defer { if !Task.isCancelled, pendingSearch == expected { pendingSearch = nil } }
                 try? await Task.sleep(for: .milliseconds(250))
-                guard !Task.isCancelled, query == expected else { return }
-                let hits = await session.search(expected)
-                guard !Task.isCancelled, query == expected else { return }
-                searchHits = hits
+                guard !Task.isCancelled, expected == searchRequest else { return }
+                let hits = await session.search(expected.query)
+                guard !Task.isCancelled, expected == searchRequest else { return }
+                results = RosterSearchResults(request: expected, hits: hits)
             }
         }
     }

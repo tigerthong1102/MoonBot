@@ -64,6 +64,21 @@ final class DeferredResponseProtocol: URLProtocol {
 
 final class SessionRequestTests: XCTestCase {
     @MainActor
+    func testRosterSearchCannotDisplayThePreviousClientsSnippetDuringAnOutage() throws {
+        let hit = try JSONDecoder().decode(SearchHit.self, from: Data(#"""
+        {"threadId":"shared","messageId":"m","at":1,"role":"bot","kind":"text","snippet":"Only account A",
+         "matchStart":0,"matchLength":4,"name":"Agent","onActivePath":true}
+        """#.utf8))
+        let a = RosterSearchRequest(revision: UUID(), live: true, query: "same", clearRevisions: [:])
+        let b = RosterSearchRequest(revision: UUID(), live: true, query: a.query, clearRevisions: [:])
+        let results = RosterSearchResults(request: a, hits: [hit])
+        XCTAssertEqual(results.visible(for: a), [hit])
+        XCTAssertTrue(results.visible(for: b).isEmpty)
+        XCTAssertTrue(results.visible(for: .init(revision: b.revision, live: false, query: a.query, clearRevisions: [:])).isEmpty)
+        XCTAssertTrue(results.visible(for: .init(revision: UUID(), live: true, query: a.query, clearRevisions: [:])).isEmpty)
+    }
+
+    @MainActor
     func testRosterSeparatesOfflineLoadingAndVerifiedEmpty() {
         func view(_ status: Session.Status, empty: Bool = true, account: Bool = true, query: Bool = false) -> RosterPlaceholder {
             RosterPlaceholder(status: status, empty: empty, standalone: account, searchingForText: query)

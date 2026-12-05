@@ -73,6 +73,12 @@ it("preserves only an automatic learning receipt bound to the exact legacy profi
     let db = new DatabaseSync(stageTwinSqliteMigration(dir, input).path);
     expect(createTwinSqliteMemory(db, guard).learningScope("fixture", twin.id)).toEqual({ enabled: true, epoch });
     db.close();
+    writeFileSync(scopeFile, JSON.stringify({ profiles: [fingerprint] }), { mode: 0o600 });
+    db = new DatabaseSync(stageTwinSqliteMigration(dir, input).path);
+    expect(createTwinSqliteMemory(db, guard).learningScope("fixture", twin.id)).toEqual({ enabled: true });
+    db.close();
+    writeFileSync(scopeFile, JSON.stringify({ profiles: [fingerprint], epochs: { [fingerprint]: epoch } }), { mode: 0o600 });
+    expect(() => stageTwinSqliteMigration(dir, { ...input, guard: { ...guard, allows: () => { writeFileSync(scopeFile, "{}", { mode: 0o600 }); return true; } } })).toThrow("Twin learning scope changed");
     writeFileSync(scopeFile, JSON.stringify({ profiles: ["a".repeat(64)], epochs: {} }), { mode: 0o600 });
     db = new DatabaseSync(stageTwinSqliteMigration(dir, input).path);
     expect(createTwinSqliteMemory(db, guard).learningScope("fixture", twin.id)).toEqual({ enabled: false });

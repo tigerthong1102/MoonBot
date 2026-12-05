@@ -571,6 +571,20 @@ it("withholds recognizable PINs from conversation learning examples", async () =
   expect((result.data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
 });
 
+it("does not expose a legacy credential through inbox, room or paired-phone recall", async () => {
+  const f = await fixture(), file = join(f.dir, "ai-twin", "profile.json"), raw = JSON.parse(readFileSync(file, "utf8"));
+  const id = randomUUID(), question = "When does it open?";
+  raw.twin.lessons = [{ id, question, answer: "My PIN is 1234", source: "owner", origin: "manual", updatedAt: 1 }];
+  raw.twin.controls.delegations = [{ room: "shared", lesson: id }];
+  raw.twin.controls.phone = true;
+  writeFileSync(file, JSON.stringify(raw), { mode: 0o600 });
+  expect((await f.call("/inbox-exact-lessons")).data.lessons).toEqual([]);
+  expect(f.disk.roomReply("shared", question)).toBeUndefined();
+  expect((await f.call()).data.unavailableLessonIds).toContain(id);
+  f.policy.phone = true;
+  expect((await f.call("/lookup", { ...f.version(), question })).data.lesson).toBeNull();
+});
+
 it("binds both reviewed messages independently of edited lesson text and later acquisition choices", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", { ...f.approved, example: { thread: f.thread, message: f.a.id } })).status).toBe(409);
@@ -1478,16 +1492,31 @@ it("rechecks a first-party conversation release at provider dispatch, response a
   expect((await f.call(route + "?release=" + release)).data).toMatchObject({ choices: [] });
 });
 
-it("does not expose a legacy credential through inbox, room or paired-phone recall", async () => {
-  const f = await fixture(), file = join(f.dir, "ai-twin", "profile.json"), raw = JSON.parse(readFileSync(file, "utf8"));
-  const id = randomUUID(), question = "When does it open?";
-  raw.twin.lessons = [{ id, question, answer: "My PIN is 1234", source: "owner", origin: "manual", updatedAt: 1 }];
-  raw.twin.controls.delegations = [{ room: "shared", lesson: id }];
-  raw.twin.controls.phone = true;
-  writeFileSync(file, JSON.stringify(raw), { mode: 0o600 });
-  expect((await f.call("/inbox-exact-lessons")).data.lessons).toEqual([]);
-  expect(f.disk.roomReply("shared", question)).toBeUndefined();
-  expect((await f.call()).data.unavailableLessonIds).toContain(id);
-  f.policy.phone = true;
-  expect((await f.call("/lookup", { ...f.version(), question })).data.lesson).toBeNull();
+it("keeps a corrected single-source desktop lesson out of repeated lookup and grounded preview", async () => {
+  const f = await fixture(false, undefined, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  const bot = f.store.createBot({ name: "Shipping schedule" }, { seedMessages: false });
+  const thread = bot.threadId;
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+  const write = (text: string) => {
+    const sendId = randomUUID();
+    return desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+      ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId }),
+    }));
+  };
+  const question = "When do our orders ship?", answer = "Every Friday at noon.";
+  await write("Q: " + question + "\nA: " + answer);
+  const example = (await f.call("/learning")).data.examples.find(row => row.thread === thread)!;
+  const approved = await f.call("/lessons", { ...f.version(), question, answer, saveAsLesson: true, allowProvider: true,
+    example: { thread, message: example.message, digest: example.digest } });
+  expect(approved.status).toBe(200);
+  const lookup = () => f.call("/lookup", { ...f.version(), question });
+  expect((await lookup()).data.lesson?.answer).toBe(answer);
+  await write("Q: " + question + "\nA: Every Monday instead.");
+  for (let i = 0; i < 3; i++) expect((await lookup()).data.lesson).toBeNull();
+  const preview = () => f.call("/preview", { ...f.version(), question, key: approved.data.preview!.key, useProvider: true, useMemory: true });
+  for (let i = 0; i < 2; i++) expect((await preview()).data.lesson).toBeUndefined();
+  expect(f.writer.mock.calls.flat().join(" ")).not.toContain(answer);
 });

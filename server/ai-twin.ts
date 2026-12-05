@@ -202,9 +202,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     const { twin, creationEpoch } = state;
     if (!twin) return { twin: null, creationEpoch };
     const saved = twin.lessons ?? [];
-    const sources = saved.filter(safeLesson).flatMap(({ id, origin, question, aliases }) => typeof origin === "object" ? [{ ...origin, lessonId: id, questions: [question, ...(aliases ?? [])] }] : []);
+    const safe = saved.filter(safeLesson);
+    const sources = safe.flatMap(({ id, origin, question, aliases }) => typeof origin === "object" ? [{ ...origin, lessonId: id, questions: [question, ...(aliases ?? [])] }] : []);
     const live = sources.length ? checkSources?.(sources) : undefined;
-    const lessons = saved.filter(safeLesson).flatMap<AiTwinLesson>(({ origin, ...lesson }) => {
+    const lessons = safe.flatMap<AiTwinLesson>(({ origin, ...lesson }) => {
       if (origin === "manual") return [{ ...lesson, origin: "manual" }];
       if (origin && live?.has(origin.digest)) return [{ ...lesson, origin: "conversation" }];
       return [];

@@ -542,6 +542,7 @@ export function createAiTwinHost(deps: {
         verifying?.(savedScan.status === "too_large" ? "incomplete" : savedScan.status, unavailable);
       };
       const checkedStamps = new Map<string, { epoch: string; stamp: string }>();
+      const pendingProofs: Array<{ source: ReviewedTwinSource; stamp: string; anchors: TwinReceiptFingerprint[] }> = [];
       const snapshot: LearningSnapshot = { sources: new Map(), bytes: savedBytes, savedScan };
       const scope = savedScope(auth, sources, snapshot);
       savedBytes = snapshot.bytes;
@@ -599,7 +600,7 @@ export function createAiTwinHost(deps: {
           valid.add(source.digest);
           if (reusable && path) {
             const anchors = fingerprintDesktopTwinRows(path.filter(row => row.role === "user" && (row.id === source.message || row.id === source.parent)));
-            if (anchors) savedProofs.remember(source, stamp, anchors);
+            if (anchors) pendingProofs.push({ source, stamp, anchors });
           }
         }
         if (recoverLimit && scope && recoveredPath) {
@@ -629,7 +630,11 @@ export function createAiTwinHost(deps: {
       reportVerification();
       if (scope?.automatic && !scope.automatic.current()) { verifying?.("scanning"); return new Set<string>(); }
       if (scope?.rows.some(row => row.incompleteEvidence)) verifying?.("incomplete");
-      return recheckSelectedConflicts(scope, sources, valid);
+      const current = recheckSelectedConflicts(scope, sources, valid);
+      for (const { source, stamp, anchors } of pendingProofs) {
+        if (current.has(source.digest)) savedProofs.remember(source, stamp, anchors);
+      }
+      return current;
     }, refreshWatched);
   }
 

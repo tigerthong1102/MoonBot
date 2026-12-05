@@ -74,8 +74,13 @@ where they belong instead of adding new places.
   An owner may separately allow ten-minute renewals while their workspace remains open. Both screens
   disclose the rolling account limits and the owner chooses a daily attempt limit. Any owner Inbox
   session can stop the permission, including while sending is disabled.
-  Senders see the provider notice before composing. The provider receives the current text only,
-  and the shared reply identifies itself as AI-generated.
+  Senders see the provider notice before composing. Existing grants send only the current message.
+  In a single named direct conversation, the owner may also release one manually taught,
+  provider-enabled answer and its presentation format. The owner sees the recipient, provider,
+  question, answer and format. The recipient opts in separately for each message. The desktop
+  validates the lesson before provider use and before signing. The owner reviews the proposed
+  answer and destination before each generated reply can be published. Published replies identify
+  the Twin, and replies using the released lesson identify the owner-approved answer.
   In desktop Twin preview, the owner can ask a private question using individually approved Second brain pages.
   Each lookup checks up to twelve pages and offers the next group when more remain. Each grant binds
   one page revision to one Twin. A unique keyword match in that group shows the approved

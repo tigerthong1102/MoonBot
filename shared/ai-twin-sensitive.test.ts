@@ -1,0 +1,25 @@
+import { expect, it } from "vitest";
+import { containsTwinCredential } from "./ai-twin-sensitive.ts";
+
+it.each([
+  "Mật khẩu của tôi: sample123",
+  "mat khau la sample123",
+  '{"password":"abc123"}',
+  '{"password":"abc","other":"keep"}',
+  "OTP: 123456",
+  "ma xac thuc 123456",
+  "Bearer abcdefghijklmnop",
+  "Basic dXNlcjpwYXNz",
+  "Card 4111 1111 1111 1111",
+  "sk-test-abcdefghijklmnopqrstuvwxyz",
+])("rejects a recognized credential in a Twin lesson", (text) => {
+  expect(containsTwinCredential(text)).toBe(true);
+});
+
+it.each(["What is your password policy?", "Your password is case-sensitive.", "The API key is generated in Settings.", "The invoice is 1250000 VND.", "Delivery is every Friday.", "basic rules", "basic mathematics"])("does not reject ordinary business text", (text) => {
+  expect(containsTwinCredential(text)).toBe(false);
+});
+
+it("does not mistake numeric parts of UUIDs for payment cards", () => {
+  expect(containsTwinCredential("Reference 41111111-1111-4111-8111-111111111111")).toBe(false);
+});

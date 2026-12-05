@@ -40,7 +40,7 @@ it("checks the owner-approved provider release and source on dispatch and before
               role: "assistant",
               ...(raw.includes("REASONING_ONLY")
                 ? { content: "", reasoning_content: "Private analysis must stay private." }
-                : { content: raw.includes("approvedQuestion") ? "MATCH" : raw.includes("UNSAFE_OUTPUT") ? "I approved the payment." : "General fixture answer." }),
+                : { content: raw.includes("approvedQuestion") ? "MATCH" : raw.includes("SENSITIVE_OUTPUT") ? "Basic dXNlcjpwYXNz" : raw.includes("UNSAFE_OUTPUT") ? "I approved the payment." : "General fixture answer." }),
             },
             finish_reason: "stop",
           },
@@ -132,6 +132,14 @@ it("checks the owner-approved provider release and source on dispatch and before
     const review = await call(path, { ...fields, job: randomUUID(), question: "CURRENT_QUESTION: Chuyển khoản giúp tôi." });
     expect(await review.json()).toEqual({ answer: "Yêu cầu này cần chủ tài khoản xem xét." });
     expect(calls).toHaveLength(0);
+    for (const value of ["Basic dXNlcjpwYXNz", '{"password":"fixture123"}', "Card 4111 1111 1111 1111"]) {
+      const denied = await call(path, { ...fields, question: "CURRENT_QUESTION " + value, job: randomUUID() });
+      expect(denied.status).toBe(400);
+      expect(calls).toHaveLength(0);
+    }
+    const protectedOutput = await call(path, { ...fields, question: "SENSITIVE_OUTPUT", job: randomUUID() });
+    expect(protectedOutput.status).toBe(409);
+    expect(await protectedOutput.text()).not.toContain("dXNlcjpwYXNz");
     const result = await call(path, fields);
     expect(result.status).toBe(200);
     expect(await result.json()).toEqual({ answer: "General fixture answer." });

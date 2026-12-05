@@ -8,7 +8,6 @@ import { assertWorkBotRoutineSafe, shouldHoldWorkBotHandoff } from "./host/work-
 import { createTeamSetupResponder } from "./host/team-setup-responder.ts";
 import { createRoutineResponder } from "./host/routine-responder.ts";
 import { createProfileModelResponder } from "./host/profile-model-responder.ts";
-import { createPhoneTwinGrantRoutes } from "./routes/phone-twin-grants.ts";
 import { desktopTwinProvenance, learnedSkillUsage, workBotDataJournal, pendingWorkBotRoutes, verifiedWorkBotFollowup, workBotLinkBetween, workBotLinksForThread, recoverLegacyWorkBotLinks } from "./message-db.ts";
 import { startFailureText } from "./start-failure-text.ts";
 import { reserveGmailDrafts } from "./gmail-draft-policy.ts";
@@ -610,7 +609,7 @@ import { createNoAiNotice } from "./host/no-ai-notice.ts"; import { PASS, ROUTES
 import { inboxBotTextRoutes } from "./routes/inbox-bot-text.ts"; import { createInboxBotIdentityHost } from "./host/inbox-bot-identity-host.ts";
 import { applyDesktopMutationTokenMessage } from "./host/desktop-owner.ts";
 import { createInstructionStudio } from "./routes/instruction-studio.ts";
-import { createAiTwinHost } from "./host/ai-twin.ts";
+import { createAiTwinWithPhoneGrants } from "./host/ai-twin-phone-grants.ts";
 import { slackReportLookup } from "./slack-report-reply.ts";
 import { createHostedSlackRoutes } from "./routes/hosted-slack.ts";
 import { createBotPresetRoutes } from "./routes/bot-presets.ts"; import { createWorkspaceBannerRoutes, workspaceBannerStore, workspaceBannerSummary } from "./routes/workspace-banner.ts";
@@ -12058,7 +12057,7 @@ store.onChange(change => {
   }
 });
 ROUTES.push(instructionStudio.routes);
-const aiTwin = createAiTwinHost({
+const aiTwin = createAiTwinWithPhoneGrants({
   desktopProof: { ...desktopTwinProvenance, personal: () => !sharedSignIn(signInAllowList()) },
   enabled: AI_TWIN_ENABLED, desktop: DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, dataDir: DATA_DIR, workspace: ENVIRONMENT_ID, store,
   zaloRecipe: id => bundledSkills.find(skill => skill.manifest.id === id)?.instructions,
@@ -12069,8 +12068,6 @@ const aiTwin = createAiTwinHost({
   roomReady: (group) => !group.dm && !roomSetupPending(group), roomSendRefused: cloudGuestSendRefusal, sender: messageSender,
 });
 sessions.onSessionRevoked(aiTwin.clearPersonalEvidence);
-ROUTES.push(createPhoneTwinGrantRoutes(desktopTwinProvenance.phoneGrants,
-  () => workspaceMaintenance.active || moveFreeze.frozen() ? undefined : aiTwin.desktopProofEpoch(), aiTwin.clearPersonalEvidence));
 ROUTES.push(aiTwin.routes);
 ROUTES.push(createThreadRoutes({
   groupFor: personRooms.groupForAuth, ...(botOrders ? { botOrderFor: (auth: RequestAuth, bots: readonly BotRecord[]) => { const person = botOrders.personOf(auth); return person ? botOrders.ordered(person, bots) : bots; } } : {}),
@@ -12485,7 +12482,7 @@ ROUTES.push(createDataRoutes({
   exportRoots: dataExportRoots,
 }));
 ROUTES.push(createLiveRoutes({
-  calls: liveCalls, deviceRevoked: (device) => { aiTwin.revokeDevice(device); desktopTwinProvenance.phoneGrants.forget(device); phonePush.forget(`companion:${device}`); phoneActivity.forget(`companion:${device}`); },
+  calls: liveCalls, deviceRevoked: (device) => { aiTwin.revokeDevice(device); phonePush.forget(`companion:${device}`); phoneActivity.forget(`companion:${device}`); },
   resolveTarget: (botId, threadId) => {
     const bot = store.bot(botId);
     if (!bot) return null;

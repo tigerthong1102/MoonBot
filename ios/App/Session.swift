@@ -276,7 +276,7 @@ final class Session: ObservableObject {
             restorePending = true
             status = .offline(
                 (error as? KeychainError)?.isLocked == true
-                    ? AppLanguage.message("Unlock this device to reach your computer.")
+                    ? (saved.isStandaloneAccount ? AppLanguage.message("Unlock this device to reconnect to your account.") : AppLanguage.message("Unlock this device to reach your computer."))
                     : error.localizedDescription
             )
             return
@@ -610,6 +610,7 @@ final class Session: ObservableObject {
         }
         endLinger()
         guard client != nil, streamTask == nil else { return }
+        status = .connecting
         reconnectDelay = 0
         streamGeneration += 1
         let generation = streamGeneration
@@ -699,6 +700,12 @@ final class Session: ObservableObject {
         }
     }
 
+    func retryOfflineRoster() {
+        guard case .offline = status else { return }
+        restartStream()
+        connect()
+    }
+
     func refresh() async {
         restartStream()
         connect()
@@ -768,15 +775,38 @@ final class Session: ObservableObject {
         lingerTask = .invalid
     }
 
+    private func rosterDeadline(revision: UUID) -> Task<Void, Never>? {
+        guard isMobileAccount else { return nil }
+        let generation = streamGeneration
+        return Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            guard let self, self.streamGeneration == generation, self.clientRevision == revision,
+                  self.status == .connecting, let stalled = self.streamTask else { return }
+            self.streamGeneration += 1
+            let recoveryGeneration = self.streamGeneration
+            stalled.cancel()
+            self.status = .offline(AppLanguage.message("Check your internet connection and try again."))
+            self.streamTask = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                guard let self, self.streamGeneration == recoveryGeneration, self.clientRevision == revision else { return }
+                self.streamTask = nil
+                guard case .offline = self.status else { return }
+                self.connect()
+            }
+        }
+    }
+
     private func run() async {
         while !Task.isCancelled {
             guard let client else { return }
             let revision = clientRevision
             status = .connecting
+            let deadline = rosterDeadline(revision: revision)
+            defer { deadline?.cancel() }
             // A replacement server must not receive a saved bearer credential.
             if let expected = client.connection.serverEnvironmentId {
                 let live = try? await client.environment()
-                if Task.isCancelled { return }
+                guard !Task.isCancelled, clientRevision == revision else { return }
                 if let live, live.environmentId != expected {
                     log.error("server identity changed: \(expected, privacy: .public) is now \(live.environmentId, privacy: .public)")
                     status = .unauthorized
@@ -786,15 +816,18 @@ final class Session: ObservableObject {
             log.info("opening stream, cursor=\(self.state.cursor ?? "none", privacy: .public)")
             do {
                 for try await frame in try client.events(since: state.cursor, screens: screenWatchers > 0) {
-                    if Task.isCancelled { return }
+                    guard !Task.isCancelled, clientRevision == revision else { return }
                     reconnectDelay = 0
 
                     if case let .hello(cursor, resumed) = frame.frame {
                         log.info("stream live, resumed=\(resumed, privacy: .public)")
                         if !resumed {
                             try await hydrate(using: client)
+                            guard !Task.isCancelled, clientRevision == revision else { return }
                             state.resetCursor(cursor, replayMobileText: isMobileAccount)
                         }
+                        guard !Task.isCancelled, clientRevision == revision else { return }
+                        deadline?.cancel()
                         status = .live
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
@@ -810,14 +843,16 @@ final class Session: ObservableObject {
                     NotificationCoordinator.shared.setBadge(state.unreadCount)
                     state.advance(to: frame.seq)
                 }
+                guard !Task.isCancelled, clientRevision == revision else { return }
                 log.notice("stream ended without an error")
                 status = .offline(AppLanguage.message("Lost the connection."))
             } catch let error as APIError where error.isUnauthorized {
+                guard !Task.isCancelled, clientRevision == revision else { return }
                 log.error("stream refused: unauthorized")
                 rejectCurrentSession(revision)
                 return
             } catch {
-                if Task.isCancelled || error is CancellationError {
+                if Task.isCancelled || clientRevision != revision || error is CancellationError {
                     log.info("stream closed by us")
                     return
                 }
@@ -833,11 +868,12 @@ final class Session: ObservableObject {
 
     private func hydrate(using client: CompanionClient) async throws {
         let generation = streamGeneration
+        let revision = clientRevision
         for _ in 0..<2 {
             let expectedCursor = state.cursor
             let snapshot = try await client.fleetForHydration(messages: 50)
             try Task.checkCancellation()
-            guard streamGeneration == generation, self.client?.connection.id == client.connection.id else {
+            guard streamGeneration == generation, clientRevision == revision, self.client?.connection.id == client.connection.id else {
                 throw CancellationError()
             }
             guard state.hydrate(snapshot.fleet, waitingThreads: snapshot.waitingThreads,
@@ -867,6 +903,20 @@ final class Session: ObservableObject {
             client = CompanionClient(connection: connection.dialing(candidate), token: token)
             next = candidate.displayAddress
             log.info("advancing to companion route \(candidate.url, privacy: .public)")
+        }
+        if connection.isStandaloneAccount {
+            if let network = error as? URLError,
+               [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet, .networkConnectionLost, .timedOut].contains(network.code) {
+                return AppLanguage.message("Check your internet connection and try again.")
+            }
+            if case let APIError.status(code, _) = error {
+                if code == 429 { return AppLanguage.message("Too many requests. Wait a moment and try again.") }
+                return AppLanguage.message("The chat service returned an error (\(code)).")
+            }
+            if case APIError.transport = error {
+                return AppLanguage.message("Couldn’t connect to the chat service. Check your connection and try again.")
+            }
+            return error.localizedDescription
         }
         if let urlError = error as? URLError {
             return ConnectionAdvice.message(
@@ -1660,63 +1710,64 @@ final class Session: ObservableObject {
         return try? currentResult(try await client.image(threadId: threadId, messageId: messageId), using: client, generation: generation)
     }
 
-    func search(_ query: String) async -> [SearchHit] {
+    func search(_ query: String) async throws -> [SearchHit] {
         let requestGeneration = runtimeGeneration
+        let origin = clientRevision
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 2, let client else { return [] }
-        do { return try currentResult(try await client.search(trimmed), using: client, generation: requestGeneration) }
-        catch {
-            if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }
-            return []
-        }
+        guard let client else { throw CancellationError() }
+        guard trimmed.count >= 2 else { return [] }
+        return try currentResult(try await client.search(trimmed), using: client, generation: requestGeneration, revision: origin)
     }
 
     func open(_ hit: SearchHit) async -> Chat? {
         let requestGeneration = runtimeGeneration
+        let origin = clientRevision
         guard let client else { return nil }
         do {
             if let botId = hit.botId, var bot = state.bot(botId) {
                 if bot.threadId != hit.threadId {
-                    bot = try currentResult(try await switchBotTask(using: client, botId: bot.id, threadId: hit.threadId), using: client, generation: requestGeneration)
+                    bot = try currentResult(try await switchBotTask(using: client, botId: bot.id, threadId: hit.threadId), using: client, generation: requestGeneration, revision: origin)
                 }
                 if !hit.onActivePath {
-                    let leaf = try currentResult(try await client.setActiveBranch(botId: bot.id, messageId: hit.messageId, threadId: hit.threadId), using: client, generation: requestGeneration)
+                    let leaf = try currentResult(try await client.setActiveBranch(botId: bot.id, messageId: hit.messageId, threadId: hit.threadId), using: client, generation: requestGeneration, revision: origin)
                     state.apply(.thread(threadId: hit.threadId, activeLeafId: leaf))
                 }
-                try await connectSearchHistory(hit, using: client, generation: requestGeneration)
+                try await connectSearchHistory(hit, using: client, generation: requestGeneration, revision: origin)
+                try requireCurrent(client, generation: requestGeneration, revision: origin)
                 focusedMessageId = hit.messageId
                 return state.bot(forThread: hit.threadId).map(Chat.bot)
             }
             if let groupId = hit.groupId,
                var room = state.rooms.first(where: { $0.id == groupId }) {
                 if room.threadId != hit.threadId {
-                    room = try currentResult(try await client.switchTask(groupId: room.id, threadId: hit.threadId), using: client, generation: requestGeneration)
+                    room = try currentResult(try await client.switchTask(groupId: room.id, threadId: hit.threadId), using: client, generation: requestGeneration, revision: origin)
                     state.apply(.room(room))
                 }
-                try await connectSearchHistory(hit, using: client, generation: requestGeneration)
+                try await connectSearchHistory(hit, using: client, generation: requestGeneration, revision: origin)
+                try requireCurrent(client, generation: requestGeneration, revision: origin)
                 focusedMessageId = hit.messageId
                 return state.rooms.first(where: { $0.id == groupId }).map(Chat.room)
             }
-        } catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription } }
+        } catch { if isCurrent(client, generation: requestGeneration, revision: origin) { actionError = error.localizedDescription } }
         return nil
     }
 
-    private func connectSearchHistory(_ hit: SearchHit, using client: CompanionClient, generation: Int) async throws {
+    private func connectSearchHistory(_ hit: SearchHit, using client: CompanionClient, generation: Int, revision origin: UUID) async throws {
         var landing = SearchLanding(threadID: hit.threadId, messageID: hit.messageId)
-        guard isCurrent(client, generation: generation) else { throw CancellationError() }
+        guard isCurrent(client, generation: generation, revision: origin) else { throw CancellationError() }
         if landing.isRendered(in: state) { return }
         let revision = state.clearRevisions[hit.threadId]
         var leafAtRequest = landing.leaf(in: state)
-        var page = try currentResult(try await client.messages(threadId: hit.threadId, around: hit.messageId), using: client, generation: generation)
+        var page = try currentResult(try await client.messages(threadId: hit.threadId, around: hit.messageId), using: client, generation: generation, revision: origin)
         guard state.clearRevisions[hit.threadId] == revision else { throw CancellationError() }
         state = try landing.merge(page, into: state, leafAtRequest: leafAtRequest)
         while let cursor = try landing.next(in: state) {
             leafAtRequest = landing.leaf(in: state)
             switch cursor {
             case .latest:
-                page = try currentResult(try await client.messages(threadId: hit.threadId, limit: 200), using: client, generation: generation)
+                page = try currentResult(try await client.messages(threadId: hit.threadId, limit: 200), using: client, generation: generation, revision: origin)
             case let .around(parent):
-                page = try currentResult(try await client.messages(threadId: hit.threadId, around: parent, limit: 200), using: client, generation: generation)
+                page = try currentResult(try await client.messages(threadId: hit.threadId, around: parent, limit: 200), using: client, generation: generation, revision: origin)
             }
             guard state.clearRevisions[hit.threadId] == revision else { throw CancellationError() }
             state = try landing.merge(page, into: state, leafAtRequest: leafAtRequest)
@@ -1741,9 +1792,10 @@ final class Session: ObservableObject {
     private func switchBotTask(using client: CompanionClient, botId: String, threadId: String) async throws -> Bot {
         let revision = state.clearRevisions[threadId]
         let generation = runtimeGeneration
+        let origin = clientRevision
         let stream = streamGeneration
         let bot = try await client.switchTask(botId: botId, threadId: threadId)
-        try requireCurrent(client, generation: generation)
+        try requireCurrent(client, generation: generation, revision: origin)
         guard stream == streamGeneration, state.clearRevisions[threadId] == revision else { throw CancellationError() }
         guard bot.threadId == threadId else { throw APIError.status(code: 409, message: AppLanguage.message("That task could not be opened. Try again.")) }
         state.apply(.bot(bot))
@@ -2244,17 +2296,18 @@ final class Session: ObservableObject {
         }
     }
 
-    private func currentResult<Value>(_ value: Value, using client: CompanionClient, generation: Int) throws -> Value {
-        try requireCurrent(client, generation: generation)
+    private func currentResult<Value>(_ value: Value, using client: CompanionClient, generation: Int, revision: UUID? = nil) throws -> Value {
+        try requireCurrent(client, generation: generation, revision: revision)
         return value
     }
 
-    private func isCurrent(_ client: CompanionClient, generation: Int) -> Bool {
+    private func isCurrent(_ client: CompanionClient, generation: Int, revision: UUID? = nil) -> Bool {
         !Task.isCancelled && runtimeGeneration == generation && self.client?.connection.id == client.connection.id
+            && (revision == nil || revision == clientRevision)
     }
 
-    private func requireCurrent(_ client: CompanionClient, generation: Int) throws {
-        guard isCurrent(client, generation: generation) else { throw CancellationError() }
+    private func requireCurrent(_ client: CompanionClient, generation: Int, revision: UUID? = nil) throws {
+        guard isCurrent(client, generation: generation, revision: revision) else { throw CancellationError() }
     }
 }
 

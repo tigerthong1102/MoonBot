@@ -64,6 +64,190 @@ final class DeferredResponseProtocol: URLProtocol {
 
 final class SessionRequestTests: XCTestCase {
     @MainActor
+    func testFailedSearchIsDistinctFromSuccessfulEmptySearchOnRetry() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        let connection = Connection(id: "roster", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let session = Session(fixtureClient: CompanionClient(connection: connection, token: nil, session: transport))
+        for code in [503, 200] {
+            let arrival = expectation(description: "Requested search")
+            DeferredResponseProtocol.started = { arrival.fulfill() }
+            let pending = Task { try await session.search("query") }
+            await fulfillment(of: [arrival], timeout: 5)
+            try DeferredResponseProtocol.finish(status: code, body: code == 200 ? #"{"hits":[]}"# : "{}")
+            if code == 200 {
+                let hits = try await pending.value
+                XCTAssertEqual(hits, [])
+            } else {
+                do {
+                    _ = try await pending.value
+                    XCTFail("An unavailable search must not look like a successful empty result")
+                } catch APIError.status(let status, _) {
+                    XCTAssertEqual(status, code)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testAccountSwitchSendsNoPreviousSearchBeforeTypingInTheNewSession() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        let connection = Connection(id: "shared", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let session = Session(fixtureClient: CompanionClient(connection: connection, token: "first", session: transport))
+        let input = RosterSearchInput(revision: session.clientRevision, text: "only-A")
+        XCTAssertEqual(input.query(for: session.clientRevision), "only-A")
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: "second", session: transport), restartRuntime: false)
+        DeferredResponseProtocol.resetRequests()
+        let old = try await session.search(input.query(for: session.clientRevision))
+        XCTAssertTrue(old.isEmpty)
+        XCTAssertTrue(DeferredResponseProtocol.requests().isEmpty)
+        let arrival = expectation(description: "New account's explicit query")
+        DeferredResponseProtocol.started = { arrival.fulfill() }
+        let new = RosterSearchInput(revision: session.clientRevision, text: "only-B")
+        let pending = Task { try await session.search(new.query(for: session.clientRevision)) }
+        await fulfillment(of: [arrival], timeout: 5)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 1)
+        let url = try XCTUnwrap(DeferredResponseProtocol.requests().last?.url)
+        XCTAssertEqual(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value, "only-B")
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"hits":[]}"#)
+        _ = try await pending.value
+    }
+
+    @MainActor
+    func testRosterSearchCannotDisplayThePreviousClientsSnippetDuringAnOutage() throws {
+        let hit = try JSONDecoder().decode(SearchHit.self, from: Data(#"""
+        {"threadId":"shared","messageId":"m","at":1,"role":"bot","kind":"text","snippet":"Only account A",
+         "matchStart":0,"matchLength":4,"name":"Agent","onActivePath":true}
+        """#.utf8))
+        let a = RosterSearchRequest(revision: UUID(), live: true, query: "same", clearRevisions: [:])
+        let b = RosterSearchRequest(revision: UUID(), live: true, query: a.query, clearRevisions: [:])
+        let results = RosterSearchResults(request: a, hits: [hit])
+        XCTAssertEqual(results.visible(for: a), [hit])
+        XCTAssertTrue(results.visible(for: b).isEmpty)
+        XCTAssertTrue(results.visible(for: .init(revision: b.revision, live: false, query: a.query, clearRevisions: [:])).isEmpty)
+        XCTAssertTrue(results.visible(for: .init(revision: UUID(), live: true, query: a.query, clearRevisions: [:])).isEmpty)
+    }
+
+    @MainActor
+    func testRosterSeparatesOfflineLoadingAndVerifiedEmpty() {
+        func view(_ status: Session.Status, empty: Bool = true, account: Bool = true, query: Bool = false) -> RosterPlaceholder {
+            RosterPlaceholder(status: status, empty: empty, standalone: account, searchingForText: query)
+        }
+        XCTAssertEqual(view(.connecting), .loading)
+        XCTAssertEqual(view(.offline("unreachable")), .offline("unreachable"))
+        XCTAssertEqual(view(.offline("unreachable"), query: true), .offline("unreachable"))
+        XCTAssertEqual(view(.offline("unreachable"), empty: false), .none)
+        XCTAssertEqual(view(.connecting, empty: false), .none)
+        XCTAssertEqual(view(.live), .emptyAccount)
+        XCTAssertEqual(view(.live, account: false), .emptyComputer)
+        XCTAssertEqual(view(.live, query: true), .noMatches)
+        XCTAssertEqual(view(.unauthorized), .none)
+        XCTAssertEqual(view(.unpaired), .none)
+    }
+
+    @MainActor
+    func testOfflineRosterRetryStartsOneFreshIdentityCheck() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        let endpoint = try XCTUnwrap(CompanionEndpoint(url: "https://roster.example.invalid", kind: .hosted, priority: 1))
+        let connection = Connection(id: "roster", name: "Account", host: endpoint.host, port: 443, activeEndpoint: endpoint,
+                                    serverEnvironmentId: "startupbot-mobile:" + endpoint.url)
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client)
+        defer { session.disconnect(); DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        DeferredResponseProtocol.resetRequests()
+        let first = expectation(description: "Initial environment check")
+        DeferredResponseProtocol.started = { first.fulfill() }
+        session.connect()
+        await fulfillment(of: [first], timeout: 5)
+        let second = expectation(description: "Stream identity check")
+        DeferredResponseProtocol.started = { second.fulfill() }
+        try DeferredResponseProtocol.finish(status: 503, body: "{}")
+        await fulfillment(of: [second], timeout: 5)
+        let offline = expectation(description: "Connection failed")
+        let observation = session.$status.sink { if case .offline = $0 { offline.fulfill() } }
+        try DeferredResponseProtocol.finish(status: 503, body: "{}")
+        await fulfillment(of: [offline], timeout: 5)
+        observation.cancel()
+        let retry = expectation(description: "Retry environment check")
+        DeferredResponseProtocol.started = { retry.fulfill() }
+        session.retryOfflineRoster()
+        session.retryOfflineRoster()
+        XCTAssertEqual(session.status, .connecting)
+        await fulfillment(of: [retry], timeout: 5)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 3)
+    }
+
+    @MainActor
+    func testSilentStandaloneRosterDeadlineAndSingleRetry() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        let endpoint = try XCTUnwrap(CompanionEndpoint(url: "https://roster.example.invalid", kind: .hosted, priority: 1))
+        let connection = Connection(id: "roster", name: "Account", host: endpoint.host, port: 443, activeEndpoint: endpoint,
+                                    serverEnvironmentId: "startupbot-mobile:" + endpoint.url)
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client)
+        defer { session.disconnect(); DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        DeferredResponseProtocol.resetRequests()
+        let first = expectation(description: "Initial environment check")
+        DeferredResponseProtocol.started = { first.fulfill() }
+        session.connect()
+        await fulfillment(of: [first], timeout: 5)
+        let offline = expectation(description: "Silent connection reaches an actionable deadline")
+        let observation = session.$status.sink { if case .offline = $0 { offline.fulfill() } }
+        await fulfillment(of: [offline], timeout: 13)
+        observation.cancel()
+        let retry = expectation(description: "One fresh request after two taps")
+        DeferredResponseProtocol.started = { retry.fulfill() }
+        session.retryOfflineRoster()
+        session.retryOfflineRoster()
+        await fulfillment(of: [retry], timeout: 5)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 2)
+    }
+
+    @MainActor
+    func testSilentRosterRecoveryPreservesConcurrentUnauthorized() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        let endpoint = try XCTUnwrap(CompanionEndpoint(url: "https://roster.example.invalid", kind: .hosted, priority: 1))
+        let connection = Connection(id: "roster", name: "Account", host: endpoint.host, port: 443, activeEndpoint: endpoint,
+                                    serverEnvironmentId: "startupbot-mobile:" + endpoint.url)
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client)
+        defer { session.disconnect(); DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        DeferredResponseProtocol.resetRequests()
+        let first = expectation(description: "Initial environment check")
+        DeferredResponseProtocol.started = { first.fulfill() }
+        session.connect()
+        await fulfillment(of: [first], timeout: 5)
+        let offline = expectation(description: "Silent connection reaches an actionable deadline")
+        let observation = session.$status.sink { if case .offline = $0 { offline.fulfill() } }
+        await fulfillment(of: [offline], timeout: 13)
+        observation.cancel()
+        let scopeRequest = expectation(description: "Current account requests draft scope")
+        DeferredResponseProtocol.started = { scopeRequest.fulfill() }
+        let check = Task { try await session.verifiedDraftScope(thread: UUID().uuidString, revision: session.clientRevision) }
+        await fulfillment(of: [scopeRequest], timeout: 5)
+        try DeferredResponseProtocol.finish(status: 401, body: "{}")
+        _ = await check.result
+        XCTAssertEqual(session.status, .unauthorized)
+        let unexpected = expectation(description: "Revoked account stays disconnected")
+        unexpected.isInverted = true
+        DeferredResponseProtocol.started = { unexpected.fulfill() }
+        await fulfillment(of: [unexpected], timeout: 11)
+        XCTAssertEqual(session.status, .unauthorized)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 2)
+    }
+
+    @MainActor
     func testAccountUsageDiscardsPendingResultAfterAddressChangeWithSameID() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]
@@ -385,7 +569,7 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
-    private func exercise<Result: Sendable>(status: Int, body: String, replace: Bool, sameID: Bool = false, fleet: Fleet? = nil, operation: @escaping @MainActor (Session, Bot) async -> Result) async throws -> (Session, Result) {
+    private func exercise<Result: Sendable>(status: Int, body: String, replace: Bool, sameID: Bool = false, restartRuntime: Bool = true, fleet: Fleet? = nil, operation: @escaping @MainActor (Session, Bot) async -> Result) async throws -> (Session, Result) {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]
         let transport = URLSession(configuration: config)
@@ -402,7 +586,7 @@ final class SessionRequestTests: XCTestCase {
         await fulfillment(of: [started], timeout: 5)
         if replace {
             let next = Connection(id: sameID ? "old" : "new", name: "New fixture", host: "127.0.0.1", port: 19992)
-            session.replaceFixtureClient(CompanionClient(connection: next, token: "new-fixture-only", session: transport))
+            session.replaceFixtureClient(CompanionClient(connection: next, token: "new-fixture-only", session: transport), restartRuntime: restartRuntime)
             session.actionError = "current connection notice"
         }
         try DeferredResponseProtocol.finish(status: status, body: body)
@@ -769,12 +953,14 @@ final class SessionRequestTests: XCTestCase {
         {"threadId":"thread","messageId":"old-hit","at":1,"role":"bot","kind":"text","snippet":"Old","matchStart":0,"matchLength":3,"botId":"bot","name":"Fixture","onActivePath":true}
         """#.utf8))
         let body = #"{"messages":[{"id":"old-hit","role":"bot","kind":"text","at":1,"text":"Old"}],"activeLeafId":"old-hit","hasMore":false}"#
-        let (session, opened) = try await exercise(status: 200, body: body, replace: true, sameID: true,
-            fleet: Fleet(bots: [target], groups: [])) { session, _ in await session.open(hit) }
-        XCTAssertNil(opened)
-        XCTAssertNil(session.focusedMessageId)
-        XCTAssertTrue(session.state.transcript(forThread: "thread").isEmpty)
-        XCTAssertEqual(session.actionError, "current connection notice")
+        for restart in [true, false] {
+            let (session, opened) = try await exercise(status: 200, body: body, replace: true, sameID: true, restartRuntime: restart,
+                fleet: Fleet(bots: [target], groups: [])) { session, _ in await session.open(hit) }
+            XCTAssertNil(opened)
+            XCTAssertNil(session.focusedMessageId)
+            XCTAssertTrue(session.state.transcript(forThread: "thread").isEmpty)
+            XCTAssertEqual(session.actionError, "current connection notice")
+        }
     }
 
     @MainActor

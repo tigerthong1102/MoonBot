@@ -13,8 +13,9 @@ function fixture() {
   const request: typeof fetch = async input => {
     const method = new URL(String(input)).pathname.split("/").pop()!; calls.push(method);
     if (method === "getMe") return Response.json({ ok: true, result: { id: "bot" } });
-    if (method === "getWebhookInfo") return mode === "webhook" ? Response.json({ ok: true, result: { url: "https://example.test/hook" } }) :
-      Response.json({ ok: false, error_code: 404, description: "Not Found" });
+    if (method === "getWebhookInfo") return mode === "webhook-404" ? Response.json({ ok: false, error_code: 404, description: "Not Found" }) :
+      mode === "webhook" ? Response.json({ ok: true, result: { url: "https://example.test/hook" } }) :
+      Response.json({ ok: true, result: { url: "" } });
     if (method === "getUpdates") {
       if (mode === "lost-update") throw new Error("connection lost");
       if (mode === "ambiguous-timeout") return Response.json({ ok: false, error_code: 408, result: { unexpected: true } }, { status: 408 });
@@ -54,7 +55,7 @@ it("pairs only the chat that proves the one-time challenge and is confirmed by t
   } finally { f.db.close(); }
 });
 
-it.each(["unexpected", "malformed", "webhook", "disabled", "lost-update", "ambiguous-timeout"])("stops without creating a grant when %s occurs", async mode => {
+it.each(["unexpected", "malformed", "webhook", "webhook-404", "disabled", "lost-update", "ambiguous-timeout"])("stops without creating a grant when %s occurs", async mode => {
   const f = fixture();
   try {
     const begin = f.pairing.begin("connection", "bot", { dedicatedBot: true, supervised: true });
@@ -65,7 +66,7 @@ it.each(["unexpected", "malformed", "webhook", "disabled", "lost-update", "ambig
     expect(result.state).toBe(mode === "unexpected" || mode === "malformed" ? "unexpected" : ["lost-update", "ambiguous-timeout"].includes(mode) ? "receipt-unknown" : "unavailable");
     expect(f.db.prepare("SELECT COUNT(*) AS n FROM zalo_grants").get()?.n).toBe(0);
     expect(f.db.prepare("SELECT COUNT(*) AS n FROM zalo_poll_leases").get()?.n).toBe(["lost-update", "ambiguous-timeout"].includes(mode) ? 1 : 0);
-    if (mode === "webhook" || mode === "disabled") expect(f.calls).not.toContain("getUpdates");
+    if (mode === "webhook" || mode === "webhook-404" || mode === "disabled") expect(f.calls).not.toContain("getUpdates");
   } finally { f.db.close(); }
 });
 

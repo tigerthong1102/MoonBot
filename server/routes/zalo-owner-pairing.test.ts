@@ -25,7 +25,7 @@ it.skipIf(process.platform === "win32")("pairs an explicitly supervised private 
     if (path === "/agent/get-login-status") return Response.json({ isLogin: true, botToken: "1:private-token", botId: "bot" });
     if (path.endsWith("/getMe")) return Response.json({ ok: true, result: { id: "bot", account_name: "My Bot" } });
     if (path.endsWith("/getWebhookInfo")) return webhookEnabled ? Response.json({ ok: true, result: { url: "https://example.test/hook" } }) :
-      Response.json({ ok: false, error_code: 404, description: "Not Found" });
+      Response.json({ ok: true, result: { url: "" } });
     if (path.endsWith("/getUpdates")) return Response.json({ ok: true, result: { event_name: "message.text.received", message: {
       message_id: "message-1", date: Date.now(), from: { id: "owner", is_bot: false },
       chat: { id: "owner-chat", chat_type: "PRIVATE" }, text: code,

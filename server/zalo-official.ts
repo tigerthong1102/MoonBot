@@ -125,9 +125,6 @@ function officialClient(token: string, request: typeof fetch, strictSuccess = fa
         if (strictSuccess && (response.status !== 200 || payload.result != null)) throw new ZaloOfficialError("protocol");
         return null;
       }
-      if (strictSuccess && method === "getWebhookInfo" && response.status === 200 &&
-          payload.error_code === 404 && payload.result == null &&
-          typeof payload.description === "string" && payload.description.trim().toLowerCase() === "not found") return null;
       throw new ZaloOfficialError(failure(payload.error_code, method));
     }
     if (!response.ok || ((strictSuccess || strictEnvelope) && (response.status !== 200 || (payload.error_code !== undefined && payload.error_code !== 0))) || payload.result == null) throw new ZaloOfficialError("protocol");
@@ -168,7 +165,6 @@ export function createZaloOfficialWebhookClient(accountId: string, token: string
     verifyIdentity: () => client.verifyIdentity(accountId),
     async configuredUrl() {
       const result = await client.call("getWebhookInfo");
-      if (result === null) return "";
       const parsed = urlResult.safeParse(result);
       if (!parsed.success) throw new ZaloOfficialError("protocol");
       return parsed.data.url;
@@ -278,7 +274,7 @@ export async function verifySupervisedZaloPairing(accountId: string, token: stri
   const client = officialClient(token, request, true);
   await client.verifyIdentity(accountId, signal);
   const webhook = await client.call("getWebhookInfo", signal);
-  return webhook === null || z.object({ url: z.literal("") }).safeParse(webhook).success;
+  return z.object({ url: z.literal("") }).safeParse(webhook).success;
 }
 
 export function createZaloSupervisedPairingReader(accountId: string, token: string, request: typeof fetch = fetch) {
@@ -290,7 +286,7 @@ export function createZaloSupervisedPairingReader(accountId: string, token: stri
     try {
       await client.verifyIdentity(accountId, signal);
       const webhook = await client.call("getWebhookInfo", signal);
-      if (webhook !== null && !z.object({ url: z.literal("") }).safeParse(webhook).success) throw new ZaloOfficialError("webhook-configured");
+      if (!z.object({ url: z.literal("") }).safeParse(webhook).success) throw new ZaloOfficialError("webhook-configured");
       if (!current() || signal.aborted) throw new ZaloOfficialError("cancelled");
       let payload: unknown;
       beforePoll();

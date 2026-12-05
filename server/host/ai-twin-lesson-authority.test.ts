@@ -1230,8 +1230,8 @@ it("checks every authorized long source for conflicts and blocks grounded calls 
   const a = await source("Shipping", "Q: " + question + "\nA: " + answer);
   const b = await source("Operations", "We prepare the packing slips at the warehouse.");
   const ready = async () => {
-    let view = (await f.call("/learning")).data as AiTwinLearningView;
-    for (let i = 0; i < 40 && view.personalDiscovery === "scanning"; i++) view = (await f.call("/learning")).data as AiTwinLearningView;
+    let view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+    for (let i = 0; i < 40 && view.personalDiscovery === "scanning"; i++) view = (await f.call("/learning")).data as unknown as AiTwinLearningView;
     return view;
   };
   const candidate = (await ready()).examples.find(row => row.thread === a.thread)!;

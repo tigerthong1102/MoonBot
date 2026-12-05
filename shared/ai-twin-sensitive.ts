@@ -34,3 +34,17 @@ export function containsTwinCredential(text: string): boolean {
   }
   return false;
 }
+
+// A bare answer may be a secret only in the context of its question or alias.
+// Conservatively withhold credential-related lessons, including ambiguous policy FAQs.
+export function sensitiveTwinLesson(lesson: { question: string; answer: string; aliases?: readonly string[] }) {
+  const questions = [lesson.question, ...(lesson.aliases ?? [])];
+  const fields = [...questions, lesson.answer];
+  if (fields.some(containsTwinCredential)) return true;
+  const label = /\b(?:pass\s*(?:word|code|phrase)|passwd|mat\s*khau|ma\s*(?:xac\s*thuc|bao\s*mat|dang\s*nhap)|otp|pin|cvv|cvc|api[ _-]*key|(?:access|auth|refresh)[ _-]*token|private[ _-]*key|recovery[ _-]*(?:code|phrase)|seed[ _-]*phrase|card[ _-]*number|so\s*the(?:\s+(?:tin\s*dung|ngan\s*hang|ghi\s*no)|(?=\s*(?:$|[?:=]))))\b/u;
+  for (const field of fields) {
+    const normalized = field.normalize("NFKD").replace(/[\p{M}\p{Default_Ignorable_Code_Point}]/gu, "").toLowerCase().replace(/đ/gu, "d");
+    if (/số\s*thẻ/iu.test(field.normalize("NFC")) || label.test(normalized.replace(/^pin (?:this|that|the) (?:document|message|note)\b/u, ""))) return true;
+  }
+  return questions.some(question => containsTwinCredential(question + " " + lesson.answer));
+}

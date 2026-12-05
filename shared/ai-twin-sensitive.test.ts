@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { containsTwinCredential } from "./ai-twin-sensitive.ts";
+import { containsTwinCredential, sensitiveTwinLesson } from "./ai-twin-sensitive.ts";
 
 it.each([
   "Mật khẩu của tôi: sample123",
@@ -33,4 +33,12 @@ it.each(["What is your password policy?", "Your password is case-sensitive.", "T
 
 it("does not mistake numeric parts of UUIDs for payment cards", () => {
   expect(containsTwinCredential("Reference 41111111-1111-4111-8111-111111111111")).toBe(false);
+});
+
+it("checks credentials across question and answer boundaries without confusing ordinary prose", () => {
+  expect(sensitiveTwinLesson({ question: "Basic", answer: "dXNlcjpwYXNz" })).toBe(true);
+  expect(sensitiveTwinLesson({ question: "When?", aliases: ["What is my pass\u200bword?"], answer: "orchid" })).toBe(true);
+  expect(sensitiveTwinLesson({ question: "Số thẻ của tôi?", answer: "fixture" })).toBe(true);
+  expect(sensitiveTwinLesson({ question: "Why wait?", answer: "So the order can arrive." })).toBe(false);
+  expect(sensitiveTwinLesson({ question: "What next?", answer: "Pin this document to the notice board." })).toBe(false);
 });

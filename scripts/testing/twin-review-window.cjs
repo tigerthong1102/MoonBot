@@ -1,6 +1,6 @@
 // Interactive desktop fixture: pnpm exec electron scripts/testing/twin-review-window.cjs
 // Opens synthetic windows only. No Inbox account or provider is involved.
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, screen } = require("electron");
 const assert = require("node:assert/strict");
 const { mkdtempSync } = require("node:fs");
 const { tmpdir } = require("node:os");
@@ -10,6 +10,7 @@ app.setPath("userData", mkdtempSync(join(tmpdir(), "twin-review-")));
 app.whenReady().then(async () => {
   const { showInboxReview } = await import("../../electron/twin-inbox-review-window.mjs");
   const parent = new BrowserWindow({ title: "Synthetic Twin test" });
+  parent.center();
   for (const mode of ["clip", "approve", "abort"]) {
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
     const answer = showInboxReview(parent, {
@@ -37,9 +38,19 @@ app.whenReady().then(async () => {
       app.focus({ steal: true });
       win.focus();
       win.webContents.focus();
-      await wait(250);
+      for (let i = 0; i < 50; i++) {
+        if (win.isFocused() && await win.webContents.executeJavaScript("document.hasFocus()")) break;
+        await wait(60);
+      }
+      assert.ok(win.isFocused() && await win.webContents.executeJavaScript("document.hasFocus()"),
+        "The synthetic review needs a focused desktop window");
+      const box = win.getContentBounds(), area = screen.getDisplayMatching(box).workArea;
+      assert.ok(box.x >= area.x && box.y >= area.y && box.x + box.width <= area.x + area.width &&
+        box.y + box.height <= area.y + area.height, "The review must fit on the display");
+      const target = await read();
+      assert.equal(target.disabled, false);
       for (const type of ["mouseDown", "mouseUp"])
-        win.webContents.sendInputEvent({ type, x: state.x, y: state.y, button: "left", clickCount: 1 });
+        win.webContents.sendInputEvent({ type, x: target.x, y: target.y, button: "left", clickCount: 1 });
     } else controller.abort();
     assert.equal((await answer).response, mode === "approve" ? 1 : 0);
     clearTimeout(timer);

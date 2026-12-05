@@ -611,9 +611,9 @@ it("shows the limits of future desktop conversations when the host can verify th
   apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [] });
   await act(async () => button(profile, "Sources and access").click());
   expect(button(profile, "Allow learning from new desktop conversations").disabled).toBe(false);
-  expect(profile.textContent).toContain("Earlier, imported, phone and queued messages are excluded.");
-  expect(profile.textContent).toContain("each with up to 2,000 messages");
-  expect(profile.textContent).toContain("a combined history over 4,000 messages can pause suggestions");
+  expect(profile.textContent).toContain("A long conversation with no branches can qualify");
+  expect(profile.textContent).toContain("fit within 2,000 rows and the memory limit");
+  expect(profile.textContent).toContain("Each pass checks up to 4,000 messages. You can continue a paused scan.");
 });
 
 it("refreshes a scanning personal scope until the finished result arrives", async () => {

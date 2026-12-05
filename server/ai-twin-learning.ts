@@ -282,6 +282,7 @@ export function twinLearningView(
   conversations: AiTwinLearningView["conversations"], rooms: AiTwinLearningView["rooms"],
   rows: TwinLearningRow[],
   target?: { thread: string; message: string; question?: string },
+  reviewed?: { keys: ReadonlyMap<string, Set<string>>; conflicts: Set<string> },
 ): AiTwinLearningView {
   rows = rows.map(row => ({ ...row, sourceEligible: row.text.length >= 12, text: normalizeLearningText(row.text) }));
   const supplemental: TwinLearningRow[] = [];
@@ -402,6 +403,7 @@ export function twinLearningView(
     if (!key) continue;
     const normalizedAnswer = evidenceOnly ? evidenceHash : answerHash(answer);
     if (!normalizedAnswer) continue;
+    reviewed?.keys.get(thread + ":" + message)?.add(key);
     const previous = candidates.get(key);
     const sourceBound = Boolean(pair) || !replyToId || Boolean(parent && !parent.evidenceOnly && parent.sourceEligible && directQuestion);
     const fallback = sourceBound && !pair && (Boolean(parent && !parent.sourceEligible) || question.length > AI_TWIN_LESSON_QUESTION_MAX);
@@ -441,6 +443,9 @@ export function twinLearningView(
       suggestedText.add(key);
       examples.push({ thread, message, text });
     }
+  }
+  if (reviewed) for (const [message, keys] of reviewed.keys) {
+    if ([...keys].some(key => candidates.get(key)?.conflict)) reviewed.conflicts.add(message);
   }
   const conflictingQuestions = [...candidates.values()].filter(entry => entry.conflict).flatMap(entry => entry.safeQuestion ? [entry.safeQuestion] : []).slice(0, 12);
   for (const entry of candidates.values()) if (entry.conflict && !entry.safeQuestion) for (const source of entry.sources) if (!incompleteSources.includes(source)) incompleteSources.push(source);

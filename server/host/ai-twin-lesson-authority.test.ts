@@ -1001,5 +1001,56 @@ it("resumes desktop evidence across batches and rechecks a cached source after r
   f.store.appendMessage(sources[0]!.thread, { role: "bot", kind: "text", text: "One more message." });
   view = await inspect();
   for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
-  expect(view.personalDiscovery).toBe("too_large");
+  expect(view.personalDiscovery).toBeUndefined();
+  expect(view.examples.some(row => row.message === sources[0]!.answer)).toBe(true);
 }, 180_000);
+
+it("checks old and new corrections on a paged desktop transcript and revokes an orphaned receipt", async () => {
+  const f = await fixture(false, undefined, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  const bot = f.store.createBot({ name: "Linear history fixture" }, { seedMessages: false });
+  const thread = bot.threadId;
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+  const write = async (text: string, replyToId?: string) => {
+    const sendId = randomUUID();
+    const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+      ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId, replyToId }),
+    }));
+    if (!("message" in result)) throw new Error("Missing accepted owner message");
+    return result.message;
+  };
+  const inspect = async () => (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  const finish = async () => {
+    let result = await inspect();
+    for (let i = 0; i < 32 && result.personalDiscovery === "scanning"; i++) {
+      expect(result.examples).toEqual([]);
+      expect(result.style).toBeUndefined();
+      result = await inspect();
+    }
+    expect(result.personalDiscovery).toBeUndefined();
+    return result;
+  };
+  const q = await write("When do we dispatch boxes?");
+  for (let i = 0; i < 2_100; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  const a = await write("Every Friday at noon.", q.id);
+  const first = await inspect();
+  expect(first).toMatchObject({ personalDiscovery: "scanning", examples: [] });
+  f.host.clearPersonalEvidence();
+  const offered = (await finish()).examples.find(row => row.message === a.id)!;
+  expect(offered).toMatchObject({ question: q.text, text: a.text });
+  const submitted = { ...f.version(), question: offered.question, answer: offered.text, allowProvider: true,
+    saveAsLesson: true, example: { thread, message: a.id, digest: offered.digest } };
+  expect((await f.call("/lessons", submitted)).status).toBe(200);
+  expect((await f.call("/lookup", { ...f.version(), question: q.text })).data.lesson?.answer).toBe(a.text);
+  await write("Correction: Every Monday instead.", a.id);
+  expect((await f.call("/lookup", { ...f.version(), question: q.text })).data.lesson).toBeNull();
+  const corrected = await finish();
+  expect(corrected.conflictingQuestions).toContain(q.text);
+  expect(corrected.examples.some(row => row.message === a.id)).toBe(false);
+  expect((await f.call("/lookup", { ...f.version(), question: q.text })).data.lesson).toBeNull();
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(thread, q.id);
+  expect((await finish()).examples).toEqual([]);
+  expect((await f.call()).data.lessons).toEqual([]);
+}, 30_000);

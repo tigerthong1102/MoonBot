@@ -1,0 +1,115 @@
+import type { Message } from "../store.ts";
+import type { TwinOwnerHistoryCursor, TwinOwnerHistoryPage } from "../ai-twin-owner-history.ts";
+import { fingerprintDesktopTwinRows, type TwinReceiptFingerprint } from "../desktop-twin-provenance.ts";
+import { isFreshStart } from "../fresh-start.ts";
+import { MAX_TWIN_HISTORY_MESSAGES } from "../twin-evidence-limits.ts";
+import type { TwinEvidenceBatch } from "./ai-twin-evidence-checkpoints.ts";
+
+type Checkpoint = {
+  position: number; last: string | null; fresh?: string;
+  rows: TwinReceiptFingerprint[]; selected: Set<string>; bytes: number; status: "scanning" | "ready" | "denied" | "too_large";
+};
+type Result = { status: "scanning" | "denied" | "too_large" } | { status: "ready"; path: Message[]; fingerprints: TwinReceiptFingerprint[] };
+
+export function createDesktopLinearHistory() {
+  const entries = new Map<string, Checkpoint>();
+  let bytes = 0;
+  let expiry: NodeJS.Timeout | undefined;
+  let generation: { epoch: string; witness: string; redaction: string } | undefined;
+  function forget(thread: string) {
+    bytes -= entries.get(thread)?.bytes ?? 0;
+    entries.delete(thread);
+  }
+  function clear() {
+    clearTimeout(expiry);
+    entries.clear();
+    generation = undefined;
+    bytes = 0;
+  }
+  function check(thread: string, epoch: string, witness: string, redaction: string,
+    read: (cursor: TwinOwnerHistoryCursor, limit: number) => TwinOwnerHistoryPage | null,
+    hydrate: (last: string, ids: ReadonlySet<string>, fresh?: string) => Message[] | null,
+    prove: (rows: readonly TwinReceiptFingerprint[]) => boolean,
+    authorized: () => boolean, batch?: TwinEvidenceBatch): Result {
+    if (!generation || generation.epoch !== epoch || generation.witness !== witness || generation.redaction !== redaction) {
+      clear();
+      generation = { epoch, witness, redaction };
+    }
+    let state = entries.get(thread);
+    if (!state) {
+      if (!batch) return { status: "scanning" };
+      if (entries.size >= 32) return { status: "too_large" };
+      state = { position: 0, last: null, rows: [], selected: new Set(), bytes: 0, status: "scanning" };
+      entries.set(thread, state);
+    }
+    clearTimeout(expiry);
+    expiry = setTimeout(clear, 60_000).unref();
+    if (!authorized()) { forget(thread); return { status: "scanning" }; }
+    const deadline = performance.now() + 8;
+    for (let pages = 0; batch && state.status === "scanning" && pages < 4 && batch.remainingMessages > 0; pages++) {
+      const limit = Math.min(128, batch.remainingMessages);
+      const page = read({ source: "sqlite", position: state.position }, limit);
+      if (!page || page.restarted || !page.messages.length || page.messages.length > limit ||
+          (page.next && (page.next.source !== "sqlite" || page.next.position <= state.position))) {
+        state.status = "too_large";
+        break;
+      }
+      batch.remainingMessages -= page.messages.length;
+      const users: Message[] = [];
+      for (const line of page.messages) {
+        if (typeof line.id !== "string" || !line.id || line.id.length > 160 || line.parentId !== state.last || !["user", "bot", "system"].includes(line.role) ||
+            !["text", "compaction"].includes(line.kind) || line.card || line.peerAsk || line.webhookPost || line.automation || line.routineRun) {
+          state.status = "too_large";
+          break;
+        }
+        state.last = line.id;
+        if (isFreshStart(line)) { state.selected.clear(); state.fresh = line.id; }
+        if (line.role !== "user") continue;
+        users.push(line);
+        state.selected.add(line.id);
+        if (line.replyToId) {
+          if (typeof line.replyToId !== "string" || line.replyToId.length > 160) { state.status = "too_large"; break; }
+          state.selected.add(line.replyToId);
+        }
+      }
+      if (state.status !== "scanning") break;
+      if (users.length) {
+        if (state.rows.length + users.length > MAX_TWIN_HISTORY_MESSAGES || state.selected.size > MAX_TWIN_HISTORY_MESSAGES) {
+          state.status = "too_large"; break;
+        }
+        const fingerprints = fingerprintDesktopTwinRows(users);
+        if (!fingerprints || !prove(fingerprints)) { state.status = "denied"; break; }
+        const added = users.reduce((n, row) => n + 192 + Buffer.byteLength(row.id) + Buffer.byteLength(row.replyToId ?? ""), 0);
+        if (bytes + added > 4 * 1024 * 1024) { state.status = "too_large"; break; }
+        bytes += added;
+        state.bytes += added;
+        state.rows.push(...fingerprints);
+      }
+      if (!authorized()) { forget(thread); return { status: "scanning" }; }
+      if (!page.next) state.status = state.rows.length ? "ready" : "denied";
+      else state.position = page.next.position;
+      if (performance.now() >= deadline) break;
+    }
+    if (!authorized()) { forget(thread); return { status: "scanning" }; }
+    if (state.status !== "ready") {
+      if (state.status !== "scanning") {
+        bytes -= state.bytes;
+        state.bytes = 0;
+        state.selected.clear();
+        state.rows = [];
+      }
+      return { status: state.status };
+    }
+    if (!state.last || !prove(state.rows)) { forget(thread); return { status: "denied" }; }
+    if (batch && state.selected.size > batch.remainingMessages) return { status: "scanning" };
+    const path = hydrate(state.last, state.selected, state.fresh);
+    if (!authorized()) { forget(thread); return { status: "scanning" }; }
+    if (!path) { state.status = "too_large"; return { status: "too_large" }; }
+    if (batch) batch.remainingMessages -= path.length;
+    return { status: "ready", path, fingerprints: state.rows };
+  }
+  return {
+    check, clear, forget, known: (thread: string) => entries.has(thread),
+    retain(active: ReadonlySet<string>) { for (const thread of entries.keys()) if (!active.has(thread)) forget(thread); },
+  };
+}

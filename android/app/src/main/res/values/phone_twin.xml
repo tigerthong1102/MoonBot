@@ -1,0 +1,16 @@
+<resources>
+    <string name="phone_twin_title">On-device AI Twin</string>
+    <string name="phone_twin_failed">Could not read or save this chat.</string>
+    <string name="phone_twin_retry">Retry</string>
+    <string name="phone_twin_withdraw">Withdraw lesson</string>
+    <string name="phone_twin_approve">Approve lesson</string>
+    <string name="phone_twin_delete">Delete message</string>
+    <string name="phone_twin_full">Delete a message to continue.</string>
+    <string name="phone_twin_message">Message</string>
+    <string name="phone_twin_send">Send</string>
+    <string name="phone_twin_help">This chat stays on your phone. Answer a question in the chat, approve that lesson, then send the same question to recall it.</string>
+    <string name="phone_twin_answer">Answer this question</string>
+    <string name="phone_twin_cancel_reply">Cancel reply</string>
+    <string name="phone_twin_unlock">Unlock chat</string>
+    <string name="phone_twin_credentials">Unlock with your phone credentials to continue.</string>
+</resources>

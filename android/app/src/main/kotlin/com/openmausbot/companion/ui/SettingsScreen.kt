@@ -75,6 +75,11 @@ fun SettingsScreen(
     val clipboard = LocalClipboard.current
     val haptics = rememberHaptics()
 
+    var showingLocalTwin by remember(connection?.id) { mutableStateOf(false) }
+    if (showingLocalTwin) {
+        PhoneTwinChatScreen { showingLocalTwin = false }
+        return
+    }
     var showingTwin by remember(connection?.id) { mutableStateOf(false) }
     if (showingTwin && connection != null) {
         key(connection?.id) { AiTwinScreen { showingTwin = false } }
@@ -232,6 +237,7 @@ fun SettingsScreen(
                 if (inboxOrigin != null) SettingsButton(stringResource(R.string.ui_messages)) { showingInbox = true }
                 SettingsRow(stringResource(R.string.ui_activity), activityDetail.label)
                 SettingsButton(stringResource(R.string.ui_change_activity_detail)) { choosingActivity = true }
+                SettingsButton(stringResource(R.string.phone_twin_title)) { showingLocalTwin = true }
                 SettingsButton(stringResource(R.string.ui_quick_replies)) { editingQuickReplies = true }
                 Footnote(activityDetail.caption)
                 MobileChatButton()

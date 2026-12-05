@@ -1,0 +1,16 @@
+<resources>
+    <string name="phone_twin_title">AI Twin trên điện thoại</string>
+    <string name="phone_twin_failed">Không thể đọc hoặc lưu cuộc trò chuyện này.</string>
+    <string name="phone_twin_retry">Thử lại</string>
+    <string name="phone_twin_withdraw">Thu hồi bài học</string>
+    <string name="phone_twin_approve">Duyệt bài học</string>
+    <string name="phone_twin_delete">Xóa tin nhắn</string>
+    <string name="phone_twin_full">Xóa một tin nhắn để tiếp tục.</string>
+    <string name="phone_twin_message">Tin nhắn</string>
+    <string name="phone_twin_send">Gửi</string>
+    <string name="phone_twin_help">Cuộc trò chuyện này được lưu riêng trên điện thoại. Trả lời một câu hỏi trong chat, duyệt bài học rồi gửi lại đúng câu hỏi đó để tra cứu.</string>
+    <string name="phone_twin_answer">Trả lời câu hỏi này</string>
+    <string name="phone_twin_cancel_reply">Hủy trả lời</string>
+    <string name="phone_twin_unlock">Mở khóa cuộc trò chuyện</string>
+    <string name="phone_twin_credentials">Xác thực bằng khóa màn hình điện thoại để tiếp tục.</string>
+</resources>

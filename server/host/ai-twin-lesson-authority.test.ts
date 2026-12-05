@@ -55,7 +55,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const origin = `http://127.0.0.1:${address.port}`;
   async function call(path = "", body?: object, method = body ? "POST" : "GET") {
     const response = await fetch(origin + AI_TWIN_PATH + path, {
-      method, headers: { "content-type": "application/json" }, ...(body && { body: JSON.stringify(body) }),
+      method, headers: { "content-type": "application/json", connection: "close" }, ...(body && { body: JSON.stringify(body) }),
     });
     return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null } };
   }

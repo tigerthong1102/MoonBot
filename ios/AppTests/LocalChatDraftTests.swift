@@ -153,6 +153,7 @@ final class LocalChatDraftTests: XCTestCase {
                     XCTAssertEqual(ids.reserve(message, scope: scope, revision: revision), id)
                 }
             }
+            XCTAssertEqual(ids.needsModeConfirmation, recoverable < 20)
             XCTAssertEqual(ids.canReserve(20, scope: scope, revision: revision), recoverable > 0)
             XCTAssertEqual(ids.reserve(20, scope: scope, revision: revision) != nil, recoverable > 0)
             for message in recoverable..<20 {

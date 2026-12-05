@@ -224,7 +224,7 @@ struct MobileSendIDs<Message: Hashable> {
     private var pending: [Key: Pending] = [:]
 
     var needsModeConfirmation: Bool {
-        !pending.isEmpty
+        pending.values.contains { $0.state != .unadmitted }
     }
 
     enum Admission { case oversized, full, ready }

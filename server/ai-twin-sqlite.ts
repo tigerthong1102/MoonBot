@@ -462,7 +462,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         const content = (value: SqliteTwinLesson) => JSON.stringify([value.question, value.answer, value.aliases ?? [], value.origin ?? null]);
         if (lesson.allowProvider && (!existing?.allowProvider || content(existing) !== content(lesson)) && authorizeProvider?.() !== true) throw new TwinMemoryRevoked("Provider access not authorized");
         if (!existing && Number(db.prepare("SELECT COUNT(*) AS n FROM twin_memory_lessons").get()?.n) >= SQLITE_TWIN_LESSON_CAPACITY) throw new TwinMemoryCapacityExceeded("Twin memory full");
-        insertLesson(lesson);
+        insertLesson({ ...lesson, updatedAt: Math.max(Date.now(), existing?.updatedAt ?? 0) });
         if (existing) removeLessonGrants(workspace, twinId, expected + 1, new Set([lesson.id]));
         return expected + 1;
       });

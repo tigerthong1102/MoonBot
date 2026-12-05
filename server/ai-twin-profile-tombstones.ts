@@ -49,21 +49,6 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
       db.prepare("PRAGMA quick_check(1)").get()?.quick_check !== "ok") throw new Error("Twin deletion ledger unavailable");
   assertCurrent();
 
-  function record(keys: readonly string[]) {
-    assertCurrent();
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      const insert = db.prepare("INSERT OR IGNORE INTO twin_deletion_entries(key,deleted_at) VALUES(?,?)");
-      const now = Date.now();
-      for (const key of keys) insert.run(key, now);
-      assertCurrent();
-      db.exec("COMMIT");
-      assertCurrent();
-    } catch (error) {
-      try { db.exec("ROLLBACK"); } catch {}
-      throw error;
-    }
-  }
   return {
     storeId: store,
     version(workspace: string) {
@@ -98,11 +83,6 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
         assertCurrent();
       } catch (error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
     },
-    forgetLessons(workspace: string, twinId: string, lessonIds: readonly string[]) {
-      if (!lessonIds.length || lessonIds.length > 10_000 || new Set(lessonIds).size !== lessonIds.length) throw new Error("Invalid Twin deletion");
-      record(lessonIds.map(lesson => tombstoneKey("lesson", workspace, twinId, lesson)));
-    },
-    deleteTwin(workspace: string, twinId: string) { record([tombstoneKey("twin", workspace, twinId)]); },
     blocked(workspace: string, twinId: string, lessonId?: string) {
       assertCurrent();
       const contains = db.prepare("SELECT 1 FROM twin_deletion_entries WHERE key=?");

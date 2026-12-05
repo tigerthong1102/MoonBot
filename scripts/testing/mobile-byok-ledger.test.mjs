@@ -39,6 +39,10 @@ beforeEach(async () => {
 afterEach(async () => f.close());
 
 it("upgrades legacy rows twice without changing keys, paid amounts or unresolved holds", async () => {
+  const email = account + "@example.test";
+  await f.call("/code",null,{email});
+  const login = await f.call("/login",null,{email,otp:"12345678",client:"companion"});
+  const {token} = await login.json();
   const paid = message(), interrupted = message();
   expect(await (await post("send",paid)).text()).toContain("complete");
   f.behavior.chatRejection = 429;
@@ -67,6 +71,10 @@ it("upgrades legacy rows twice without changing keys, paid amounts or unresolved
     }
     expect(await (await post("account-usage",{},url)).json()).toMatchObject({
       byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:250000,
+    });
+    const native = await fetch(url+"/api/account-usage",{headers:{authorization:"Bearer "+token}});
+    expect(await native.json()).toMatchObject({
+      account,byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:250000,
     });
     expect((await post("send",message(),url)).status).toBe(429);
     expect((await post("send",interrupted,url)).status).toBe(409);

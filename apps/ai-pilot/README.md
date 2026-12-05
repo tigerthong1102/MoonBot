@@ -307,6 +307,10 @@ unsettled row inside the caller's transaction, including the separate session
 proof column when present. Use the ledger's immediate write transaction for
 admission. A match alone must never authorize dispatch or a retry. Keep uncertain charges pending until authoritative evidence is available.
 
+#### Đọc mức sử dụng từ ứng dụng di động
+
+`GET /api/account-usage` dùng phiên bearer của ứng dụng và trả `account` để đối chiếu trước khi hiển thị. Các số tiền tính theo micro-USD. `available` là số dư ví có thể dùng. Hai trường BYOK chỉ tính OpenRouter cá nhân trên toàn tài khoản, theo ngày UTC bắt đầu lượt. `byokTodayUTC` gồm phí đã ghi nhận và dự phòng còn chờ của hôm nay. `byokPendingBeforeTodayUTC` là tổng dự phòng còn chờ từ các ngày trước và vẫn tính vào hạn mức. Khi máy chủ cũ thiếu trường này, ứng dụng cần hiển thị trạng thái chưa có thông tin. Việc đọc số liệu không khởi chạy đối soát.
+
 #### Trực vận hành khi còn dự phòng BYOK sau sự cố
 
 Chỉ người vận hành được ủy quyền đọc bản sao nhất quán của đúng gateway. Dùng SQLite Backup API, bảo vệ bản sao như sổ gốc và giới hạn thời gian lưu. Từ thư mục này, chạy SQLite 3.42 trở lên trên snapshot đã nâng cấp schema.

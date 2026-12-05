@@ -176,6 +176,17 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     });
     if (removed) native.changed(owner);
   }
+  function accountUsage(owner) {
+    const policy = catalog(settings.catalog);
+    const now = Date.now();
+    const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
+    const buckets = ledger.balances(owner,now,policy.managedLimits?.trialPaused)
+      .filter(b => b.end || extras || b.available < 0);
+    const {carried,...byokTodayUTC} = personalUsage(db,owner,"openrouter",now);
+    return {unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
+      expires:buckets.find(b => b.end && b.available > 0)?.end ?? null,
+      byokTodayUTC,byokPendingBeforeTodayUTC:carried};
+  }
   function recover(owner) {
     ledger.recoverPreparing(owner);
     db.prepare(`UPDATE mobile_turns SET state='interrupted' WHERE owner=? AND state='running' AND created<?
@@ -345,6 +356,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         return providerRegistry(owner,engine,chatPaused);
       }));
     }
+    if (path === "/api/account-usage") {
+      if (method !== "GET") throw new Fault(404,"not_found");
+      return json(200,withSession(() => ({account:owner,...accountUsage(owner)})));
+    }
     const today = since => admitHistory(() => {
       native.roster(owner);
       return reminders.today(owner,since);
@@ -471,16 +486,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (path === "/mobile/provider/start") return json(200, withSession(() => personalAI.start(session)));
     if (path === "/mobile/provider/complete") return json(200, await personalAI.complete(session, body,withSession));
     if (path === "/mobile/provider/disconnect") return json(200, withSession(() => personalAI.disconnect(session)));
-    if (path === "/mobile/account-usage") {
-      const policy = catalog(settings.catalog);
-      const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
-      const buckets = ledger.balances(owner, Date.now(), policy.managedLimits?.trialPaused)
-        .filter(b => b.end || extras || b.available < 0);
-      const {carried,...usage} = personalUsage(db,owner,"openrouter",Date.now());
-      return json(200, { unit:"microUSD", available:buckets.reduce((sum,b) => sum+b.available,0),
-        expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage,byokPendingBeforeTodayUTC:carried,
-        byokReview:withSession(() => reconciliation.list(session)) });
-    }
+    if (path === "/mobile/account-usage")
+      return json(200,withSession(() => ({...accountUsage(owner),byokReview:reconciliation.list(session)})));
     if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
       throw new Fault(409,"history_changed");
     const thread = body.thread;

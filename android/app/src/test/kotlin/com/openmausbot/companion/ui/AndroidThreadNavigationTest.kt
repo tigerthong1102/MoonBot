@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.material3.Text
@@ -184,6 +187,7 @@ class AndroidThreadNavigationTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Finished chat", substring = true).fetchSemanticsNodes().isNotEmpty() }
         val warning = compose.onNodeWithText("Removing this daily reminder also deletes its recorded occurrences from your account.")
         compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
         warning.performScrollTo()
         compose.mainClock.advanceTimeBy(1_000)
         warning.assertIsDisplayed()

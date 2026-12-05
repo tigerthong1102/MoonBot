@@ -85,6 +85,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
     }
 
     fun saveProfile(name: String, paused: Boolean) {
+        if (PhoneTwinSensitive.blocks(name)) throw PhoneTwinSensitiveContent()
         require(name.length <= 100 && '\u0000' !in name)
         db.execSQL("INSERT OR REPLACE INTO twin_profile VALUES(1,?,?)", arrayOf(name.trim(), if (paused) 1 else 0))
     }
@@ -100,6 +101,10 @@ internal class PhoneTwinChat(file: File) : Closeable {
     fun editAnswer(id: Long, answer: String) {
         val value = answer.trim()
         require(!profile().paused && value.isNotEmpty() && value.length <= 2000 && '\u0000' !in value)
+        val question = db.rawQuery("SELECT question FROM chat WHERE id=?", arrayOf(id.toString())).use {
+            if (it.moveToFirst()) it.getString(0).orEmpty() else ""
+        }
+        if (PhoneTwinSensitive.blocks(question + "\nA: " + value)) throw PhoneTwinSensitiveContent()
         db.compileStatement("UPDATE chat SET answer=?1,body=CASE WHEN parent IS NULL THEN 'Q: '||question||char(10)||'A: '||?1 ELSE ?1 END,approved=0 WHERE id=?2 AND question IS NOT NULL").use {
             it.bindString(1,value)
             it.bindLong(2,id)
@@ -115,7 +120,11 @@ internal class PhoneTwinChat(file: File) : Closeable {
             SELECT question,answer FROM (SELECT question,answer,approved FROM chat WHERE question IS NOT NULL
             UNION ALL SELECT question,answer,1 FROM import_lessons) GROUP BY question HAVING COUNT(*)=1 AND MAX(approved)=1 ORDER BY question
         """.trimIndent(), null).use { rows ->
-            while (rows.moveToNext()) pairs.put(org.json.JSONObject().put("question", rows.getString(0)).put("answer", rows.getString(1)))
+            while (rows.moveToNext()) {
+                val question = rows.getString(0)
+                val answer = rows.getString(1)
+                if (!PhoneTwinSensitive.blocks(question + "\nA: " + answer)) pairs.put(org.json.JSONObject().put("question", question).put("answer", answer))
+            }
         }
         return org.json.JSONObject().put("version",1).put("name",current.name).put("lessons",pairs).toString(2)
     }
@@ -135,8 +144,11 @@ internal class PhoneTwinChat(file: File) : Closeable {
     }
 
     fun saveImportDraft(draft: ImportDraft) {
-        if (draft.transcript.isEmpty()) {
+        val blocked = listOf(draft.name, draft.transcript, draft.question + "\nA: " + draft.answer).any(PhoneTwinSensitive::blocks)
+            || draft.selected.any { (q,a) -> PhoneTwinSensitive.blocks(q + "\nA: " + a) }
+        if (blocked || draft.transcript.isEmpty()) {
             db.execSQL("DELETE FROM import_draft")
+            if (blocked) throw PhoneTwinSensitiveContent()
             return
         }
         require(draft.transcript.toByteArray().size <= 65536 && draft.selected.size <= 128)
@@ -149,6 +161,10 @@ internal class PhoneTwinChat(file: File) : Closeable {
 
     fun importLessons(name: String, pairs: List<Pair<String, String>>) {
         require(!profile().paused && name.isNotBlank() && name.length <= 200 && '\u0000' !in name && pairs.size in 1..128)
+        if (PhoneTwinSensitive.blocks(name) || pairs.any { (q,a) -> PhoneTwinSensitive.blocks(q + "\nA: " + a) }) {
+            db.execSQL("DELETE FROM import_draft")
+            throw PhoneTwinSensitiveContent()
+        }
         val source = java.util.UUID.randomUUID().toString()
         db.beginTransaction()
         try {

@@ -16,6 +16,7 @@ struct PhoneTwinImportView: View {
     @State private var sources = [(id: String, name: String)]()
     @State private var inspected: String?
     @State private var excerpts = [(String,String)]()
+    @State private var blocked = false
     @State private var failed = false
 
     private var lines: [String] {
@@ -56,7 +57,7 @@ struct PhoneTwinImportView: View {
                 Button { do {
                     try store.importLessons(name: filename.isEmpty ? AppLanguage.message(LocalizedStringResource("Pasted transcript", table: "PhoneTwin")) : filename, pairs: selected)
                     replace("", name: ""); reload(); changed()
-                } catch { failed = true } } label: { Text("Approve selected excerpts", tableName: "PhoneTwin") }.disabled(paused)
+                } catch PhoneTwinContentError.sensitive { blocked = true } catch { failed = true } } label: { Text("Approve selected excerpts", tableName: "PhoneTwin") }.disabled(paused)
             }
             ForEach(sources, id: \.id) { source in
                 Button {
@@ -70,6 +71,7 @@ struct PhoneTwinImportView: View {
                     } label: { Text("Withdraw imported source", tableName: "PhoneTwin") }
                 }
             }
+            if blocked { Text("Remove credentials or payment details before saving. The blocked content was not saved.", tableName: "PhoneTwin") }
             if failed { Text("Could not import this text. Check the format and limits.", tableName: "PhoneTwin") }
         } label: { Text("Import excerpts", tableName: "PhoneTwin") }
         .onAppear { restore(); reload() }
@@ -86,6 +88,12 @@ struct PhoneTwinImportView: View {
     }
 
     private func replace(_ value: String, name: String) {
+        blocked = PhoneTwinSensitive.blocks(name) || PhoneTwinSensitive.blocks(value)
+        if blocked {
+            transcript = ""; filename = ""; selected = []; question = ""; answer = ""
+            do { try store.saveImportDraft(PhoneTwinImportDraft()) } catch { failed = true }
+            return
+        }
         let normalized = value.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         guard value.utf8.count <= 65536, !normalized.utf8.contains(0), normalized.components(separatedBy: "\n").count <= 256 else {
             failed = true; return
@@ -101,7 +109,7 @@ struct PhoneTwinImportView: View {
         state.question = question
         state.answer = answer
         state.selected = selected.map { [$0.0, $0.1] }
-        do { try store.saveImportDraft(state) } catch { failed = true }
+        do { try store.saveImportDraft(state) } catch PhoneTwinContentError.sensitive { blocked = true } catch { failed = true }
     }
 
     private func restore() {

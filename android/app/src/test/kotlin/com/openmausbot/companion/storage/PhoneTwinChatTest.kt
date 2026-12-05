@@ -18,6 +18,23 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PhoneTwinChatTest {
+    @Test fun importRejectsSensitiveDraftPairsSourceNamesAndEdits() {
+        PhoneTwinChat(File(temp.root, "sensitive-import.sqlite")).use { chat ->
+            val draft = PhoneTwinChat.ImportDraft(transcript = "safe fragment")
+            chat.saveImportDraft(draft)
+            assertFails { chat.saveImportDraft(draft.copy(transcript = "OTP: 123456")) }
+            assertEquals(PhoneTwinChat.ImportDraft(), chat.importDraft())
+            assertFails { chat.importLessons("safe.md", listOf("Office?" to "North", "What is the password?" to "example")) }
+            assertFails { chat.importLessons("token=value.txt", listOf("Office?" to "North")) }
+            assertTrue(chat.importedSources().isEmpty())
+            val id = chat.send("Q: Office?\nA: North")
+            chat.approve(id, true)
+            assertFails { chat.editAnswer(id, "4111-1111-1111-1111") }
+            assertFails { chat.saveProfile("OTP: 123456", false) }
+            assertFalse(chat.exportLessons().contains("4111"))
+        }
+    }
+
     @Test fun privateProfileEditingExportPauseAndDeleteAfterReopening() {
         val file = File(temp.root, "profile.sqlite")
         PhoneTwinChat(file).use { chat ->

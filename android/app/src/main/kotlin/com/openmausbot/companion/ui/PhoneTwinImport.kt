@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.openmausbot.companion.R
+import com.openmausbot.companion.storage.PhoneTwinSensitive
+import com.openmausbot.companion.storage.PhoneTwinSensitiveContent
 import com.openmausbot.companion.storage.PhoneTwinChat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,13 +27,21 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
     var sources by remember { mutableStateOf(emptyList<Pair<String,String>>()) }
     var inspected by remember { mutableStateOf<String?>(null) }
     var excerpts by remember { mutableStateOf(emptyList<Pair<String,String>>()) }
+    var blocked by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val pasted = stringResource(R.string.twin_import_pasted)
     fun persist() {
         try { store.saveImportDraft(PhoneTwinChat.ImportDraft(transcript, filename, question, answer, selected)) }
+        catch (_: PhoneTwinSensitiveContent) { blocked = true }
         catch (_: Exception) { failed = true }
     }
     fun replace(raw: String, name: String) {
+        blocked = PhoneTwinSensitive.blocks(raw) || PhoneTwinSensitive.blocks(name)
+        if (blocked) {
+            transcript = ""; filename = ""; selected = emptyList(); question = ""; answer = ""
+            try { store.saveImportDraft(PhoneTwinChat.ImportDraft()) } catch (_: Exception) { failed = true }
+            return
+        }
         val value = raw.replace("\r\n","\n").replace('\r','\n')
         failed = raw.length > 65536 || raw.toByteArray().size > 65536 || '\u0000' in value || value.count { it == '\n' } >= 256
         if (failed) return
@@ -95,6 +105,7 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
         selected.forEach { Text(it.first + "\n" + it.second) }
         if (selected.isNotEmpty()) Button(enabled = !paused, onClick = {
             try { store.importLessons(filename.ifBlank { pasted }, selected); replace("", ""); reload(); changed() }
+            catch (_: PhoneTwinSensitiveContent) { blocked = true }
             catch (_: Exception) { failed = true }
         }) { Text(stringResource(R.string.twin_import_approve)) }
         sources.forEach { (id, name) ->
@@ -110,6 +121,7 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
                 }) { Text(stringResource(R.string.twin_import_withdraw)) }
             }
         }
+        if (blocked) Text(stringResource(R.string.phone_twin_sensitive))
         if (failed) Text(stringResource(R.string.twin_import_error))
     }
 }

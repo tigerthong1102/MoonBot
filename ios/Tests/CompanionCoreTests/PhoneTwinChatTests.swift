@@ -2,6 +2,24 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testImportRejectsSensitiveDraftPairsSourceNamesAndEdits() throws {
+        let chat = try PhoneTwinChat(path: ":memory:")
+        var draft = PhoneTwinImportDraft()
+        draft.transcript = "safe fragment"
+        try chat.saveImportDraft(draft)
+        draft.transcript += "\nOTP: 123456"
+        XCTAssertThrowsError(try chat.saveImportDraft(draft))
+        XCTAssertTrue(try chat.importDraft().transcript.isEmpty)
+        XCTAssertThrowsError(try chat.importLessons(name: "safe.md", pairs: [("Office?", "North"),("What is the password?", "example")]))
+        XCTAssertThrowsError(try chat.importLessons(name: "token=value.txt", pairs: [("Office?", "North")]))
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        let id = try chat.send("Q: Office?\nA: North")
+        try chat.approve(id, enabled: true)
+        XCTAssertThrowsError(try chat.editAnswer(id, answer: "4111-1111-1111-1111"))
+        XCTAssertThrowsError(try chat.saveProfile(name: "OTP: 123456", paused: false))
+        XCTAssertFalse(String(decoding: try chat.exportLessons(), as: UTF8.self).contains("4111"))
+    }
+
     func testPrivateProfileEditingExportPauseAndDeleteAfterReopening() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
         defer { try? FileManager.default.removeItem(atPath: path) }

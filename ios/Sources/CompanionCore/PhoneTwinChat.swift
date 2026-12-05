@@ -158,6 +158,7 @@ public final class PhoneTwinChat {
     }
 
     public func saveProfile(name: String, paused: Bool) throws {
+        if PhoneTwinSensitive.blocks(name) { throw PhoneTwinContentError.sensitive }
         guard name.utf16.count <= 100, !name.utf8.contains(0) else { throw ChatError.invalidMessage }
         try statement("INSERT OR REPLACE INTO twin_profile VALUES(1,?,?)") { query in
             try bind(name.trimmingCharacters(in: .whitespacesAndNewlines), to: query, at: 1)
@@ -177,6 +178,11 @@ public final class PhoneTwinChat {
     public func editAnswer(_ id: Int64, answer: String) throws {
         let value = answer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !(try profile().paused), !value.isEmpty, value.utf16.count <= 2000, !value.utf8.contains(0) else { throw ChatError.invalidMessage }
+        let question = try statement("SELECT question FROM chat WHERE id=?") { query -> String in
+            sqlite3_bind_int64(query, 1, id)
+            return try step(query) ? text(query, 0) ?? "" : ""
+        }
+        if PhoneTwinSensitive.blocks(question + "\nA: " + value) { throw PhoneTwinContentError.sensitive }
         try statement("UPDATE chat SET answer=?1,body=CASE WHEN parent IS NULL THEN 'Q: '||question||char(10)||'A: '||?1 ELSE ?1 END,approved=0 WHERE id=?2 AND question IS NOT NULL") { query in
             try bind(value, to: query, at: 1)
             sqlite3_bind_int64(query, 2, id)
@@ -193,7 +199,10 @@ public final class PhoneTwinChat {
             UNION ALL SELECT question,answer,1 FROM import_lessons) GROUP BY question HAVING COUNT(*)=1 AND MAX(approved)=1 ORDER BY question
             """) { query in
                 var pairs = [[String:String]]()
-                while try step(query) { pairs.append(["question": text(query,0) ?? "", "answer": text(query,1) ?? ""]) }
+                while try step(query) {
+                    let question = text(query,0) ?? "", answer = text(query,1) ?? ""
+                    if !PhoneTwinSensitive.blocks(question + "\nA: " + answer) { pairs.append(["question": question, "answer": answer]) }
+                }
                 return pairs
             }
         return try JSONSerialization.data(withJSONObject: ["version": 1, "name": current.name, "lessons": pairs], options: [.prettyPrinted, .sortedKeys])
@@ -207,8 +216,11 @@ public final class PhoneTwinChat {
     }
 
     public func saveImportDraft(_ draft: PhoneTwinImportDraft) throws {
-        if draft.transcript.isEmpty {
+        let blocked = [draft.name, draft.transcript, draft.question + "\nA: " + draft.answer].contains(where: PhoneTwinSensitive.blocks)
+            || draft.selected.contains { PhoneTwinSensitive.blocks($0.joined(separator: "\nA: ")) }
+        if blocked || draft.transcript.isEmpty {
             try statement("DELETE FROM import_draft") { _ = try step($0) }
+            if blocked { throw PhoneTwinContentError.sensitive }
             return
         }
         guard draft.transcript.utf8.count <= 65536, draft.selected.count <= 128 else { throw ChatError.invalidMessage }
@@ -221,6 +233,10 @@ public final class PhoneTwinChat {
 
     public func importLessons(name: String, pairs: [(String,String)]) throws {
         guard !(try profile().paused), !name.isEmpty, name.utf16.count <= 200, !name.utf8.contains(0), !pairs.isEmpty, pairs.count <= 128 else { throw ChatError.invalidMessage }
+        if PhoneTwinSensitive.blocks(name) || pairs.contains(where: { PhoneTwinSensitive.blocks($0.0 + "\nA: " + $0.1) }) {
+            try statement("DELETE FROM import_draft") { _ = try step($0) }
+            throw PhoneTwinContentError.sensitive
+        }
         let source = UUID().uuidString
         guard sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK else { throw ChatError.storage }
         do {

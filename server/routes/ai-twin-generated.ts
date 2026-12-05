@@ -112,7 +112,7 @@ export function generatedTwinRoute(deps: {
           },
         )
       ).trim();
-      if (!sent || !valid() || !answer || answer.length > 750 || !safe(answer))
+      if (!sent || !valid() || !safe(action.question) || !answer || answer.length > 750 || !safe(answer))
         return json(res, 409, { error: "generated_unavailable" });
       return json(res, 200, { answer: generatedOwnerReview(answer) ?? answer });
     } catch {

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { holdsCredential, redactSecretsInText } from "../../shared/redact.ts";
 import type { AiTwinProfile } from "../../shared/ai-twin.ts";
+import { generatedOwnerReview } from "../ai-twin-generated-review.ts";
 import type { SideJobs } from "../side-jobs.ts";
 import type { RouteHandler } from "./table.ts";
 
@@ -88,6 +89,11 @@ export function generatedTwinRoute(deps: {
     res.once("close", close);
     let sent = false;
     try {
+      const referral = generatedOwnerReview(action.question);
+      if (referral) {
+        deps.assertUnattended(action.id);
+        return json(res, 200, { answer: referral });
+      }
       const answer = (
         await target.writer.generateText(
           [
@@ -108,7 +114,7 @@ export function generatedTwinRoute(deps: {
       ).trim();
       if (!sent || !valid() || !answer || answer.length > 750 || !safe(answer))
         return json(res, 409, { error: "generated_unavailable" });
-      return json(res, 200, { answer });
+      return json(res, 200, { answer: generatedOwnerReview(answer) ?? answer });
     } catch {
       if (!res.destroyed) return json(res, 409, { error: "generated_unavailable" });
     } finally {

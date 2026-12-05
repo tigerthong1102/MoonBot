@@ -3,7 +3,9 @@ import { Fault } from "./ledger.mjs";
 
 export function choiceRequestId(choice) {
   // A stale answer must never authorize a replacement offer. This relies on sealing the prompt afresh for every offer.
-  const scope = JSON.stringify([choice.session,choice.owner,choice.thread,choice.id,choice.devices,choice.title,choice.expires]);
+  const fields = [choice.session,choice.owner,choice.thread,choice.id,choice.devices,choice.title,choice.expires];
+  if (JSON.parse(choice.devices).some(d => d.id === "transfer" || d.id === "check-transfer")) fields.push("source-visible-v1");
+  const scope = JSON.stringify(fields);
   return "offer-" + createHash("sha256").update(scope).update(choice.prompt).digest("hex");
 }
 
@@ -16,7 +18,13 @@ export function nativeHistory(db) {
     ORDER BY t.created DESC,t.id DESC LIMIT ?`);
   function threadPage(owner, thread, session, limit, before, around) {
     const latest = latestTurn.get(owner,thread);
-    const choice = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND expires>?").get(session.hash,owner,thread,Date.now());
+    let choice = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND expires>?").get(session.hash,owner,thread,Date.now());
+    const options = choice && JSON.parse(choice.devices);
+    const transfer = options?.some(d => d.id === "transfer" || d.id === "check-transfer");
+    if (transfer && !session.transferSource) choice = null;
+    const source = choice && transfer && db.prepare("SELECT prompt FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state='computer_needed'")
+      .get(owner,thread,choice.id);
+    if (choice && transfer && (!source || source.prompt !== session.open("native-choice:"+choice.id,choice.prompt))) throw new Fault(409,"desktopUnconfirmed");
     const requestId = choice && choiceRequestId(choice);
     const choiceId = choice && requestId+"-choice";
     const activeLeafId = choiceId ?? (latest?.answered ? latest.id+"-answer" : latest?.id);
@@ -40,7 +48,7 @@ export function nativeHistory(db) {
       }
     }
     if (choice && (!anchor || anchor === choiceId)) messages.push({ id:choiceId, parentId, role:"bot",kind:"options",at:choice.expires-120000,
-      card:{title:choice.title,subtitle:"",requestId,options:JSON.parse(choice.devices).map(d => d.label)} });
+      card:{title:choice.title,subtitle:"",...(source ? {sourceMessageId:choice.id,transferSource:source.prompt} : {}),requestId,options:options.map(d => d.label)} });
     const position = anchor ? messages.findIndex(message => message.id === anchor) : messages.length;
     if (position < 0) throw new Fault(404, "message_not_found");
     const end = around && !before ? position + 1 : position;

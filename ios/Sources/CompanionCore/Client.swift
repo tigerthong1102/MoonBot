@@ -496,6 +496,7 @@ public struct CompanionClient: Sendable {
                connection.serverEnvironmentId != "startupbot-mobile:" + base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) {
                 throw APIError.badURL
             }
+            if path.hasPrefix("/api/") { request.setValue("1", forHTTPHeaderField: "X-StartupBot-Transfer-Source") }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         if let body {

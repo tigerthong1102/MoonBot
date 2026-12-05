@@ -200,7 +200,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
         .run(owner,task.id,JSON.stringify(task.preferences));
     });
   }
-  function route({ req,res,json,path,body,owner,session,authorizePreview }) {
+  function route({ req,res,json,path,body,owner,session,authorizePreview,transferMessages }) {
     const query = new URL(req.url,origin).searchParams;
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(query.get("limit") || query.get("messages"))) || 50));
     const get = req.method === "GET", post = req.method === "POST";
@@ -236,11 +236,17 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
       const pending = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND expires>?")
         .get(session.hash,owner,id,Date.now());
       if (!pending || body.requestId !== choiceRequestId(pending) || body.behavior !== "answer") throw new Fault(409,"desktopUnconfirmed");
-      const option = JSON.parse(pending.devices).find(d => d.label === body.message);
-      const target = option?.id;
+      const matches = JSON.parse(pending.devices).filter(d => d.label === body.message);
+      if (matches.length !== 1) throw new Fault(400,"invalid_target");
+      const [option] = matches;
+      const target = option.id;
+      if (["transfer","check-transfer","cancel-transfer"].includes(target) && !session.transferSource)
+        throw new Fault(409,"desktopUnconfirmed");
       if (!target) throw new Fault(400,"invalid_target");
-      if (target === "cancel-wallet") {
-        clearChoice(session,id,pending.id);
+      if (target === "cancel-wallet" || target === "cancel-transfer") {
+        if (target === "cancel-transfer" && db.prepare("SELECT 1 FROM mobile_handoff_attempts WHERE owner=? AND source=?").get(owner,pending.id))
+          throw new Fault(409,"desktopUnconfirmed");
+        clearChoice(session,id,pending.id,body.requestId);
         changed(owner);
         json(200,{ok:true,threadId:id});
         return;
@@ -261,7 +267,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
             if (!consumed.changes) throw new Fault(409,"walletOfferChanged");
           }};
       }
-      return {account:owner,thread:id,id:pending.id,save:true,runtime:"desktop",target,prompt:session.open("native-choice:"+pending.id,pending.prompt)};
+      if (target === "transfer" || target === "check-transfer") return {statusOnly:target === "check-transfer",account:owner,thread:id,source:pending.id,selection:option.selection,choiceRevision:body.requestId,
+        prompt:session.open("native-choice:"+pending.id,pending.prompt)};
+      return {account:owner,thread:id,id:pending.id,save:true,runtime:"desktop",target,choiceRevision:body.requestId,prompt:session.open("native-choice:"+pending.id,pending.prompt)};
     }
     const threads = kind === "bots" && roster(owner).get(id);
     if (!threads) throw new Fault(404,"not_found");
@@ -333,6 +341,10 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
       if (previous?.thread === thread.id && previous.prompt === body.text && ["running","complete","limited","computer_needed","stopping","stopped"].includes(previous.state)) {
         if (body.model !== undefined && models.turn.get(owner,body.sendId)?.model !== body.model)
           throw new Fault(409,"request_conflict");
+        if (previous.state === "computer_needed" && allowsDrafts(session.hash)) {
+          const messages = transferMessages();
+          if (messages) reopenTransfer(session,{thread:thread.id,id:body.sendId,prompt:previous.prompt},messages);
+        }
         json(200,{ok:true,threadId:thread.id}); return;
       }
       if (previous) throw new Fault(409,"request_exists");
@@ -346,6 +358,34 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
   function choose(session, body, devices, title) {
     writeChoice(session,body,devices.map(d => ({id:d.id,label:d.name+" · "+d.code})),title,"desktopChoose");
   }
+  function reopenTransfer(session,body,messages) {
+    const attempt = db.prepare("SELECT session,received FROM mobile_handoff_attempts WHERE owner=? AND source=?").get(session.owner,body.id);
+    if (attempt?.received) return;
+    if (attempt && attempt.session !== session.hash) throw new Fault(409,"desktopUnconfirmed");
+    const active = db.prepare("SELECT id,devices FROM mobile_native_choices WHERE owner=? AND session=? AND thread=? AND expires>?")
+      .get(session.owner,session.hash,body.thread,Date.now());
+    if (active && active.id !== body.id) throw new Fault(409,"desktopUnconfirmed");
+    const checking = active && JSON.parse(active.devices).some(d => d.id === "check-transfer");
+    if (attempt) {
+      if (!checking)
+        writeChoice(session,body,[{id:"check-transfer",label:messages.checkTransfer}],messages.checkTransfer+"\n"+messages.transferSource,"desktopUnconfirmed");
+    } else if (!active || checking) offerTransfer(session,body,messages);
+  }
+  function offerTransfer(session,body,messages,devices) {
+    if (!devices && db.prepare("SELECT 1 FROM mobile_native_choices WHERE session=? AND thread=? AND id<>? AND expires>?").get(session.hash,body.thread,body.id,Date.now())) return;
+    const choices = devices ? devices.map(d=>({id:"transfer",...d})) : [{id:"transfer",label:messages.transferDraft}];
+    choices.push({id:"cancel-transfer",label:messages.cancel,revision:randomUUID()});
+    writeChoice(session,body,choices,(devices ? messages.transferTarget : messages.computerNeeded)+"\n"+messages.transferSource,"desktopChoose");
+  }
+  function currentChoice(session,thread,id,revision) {
+    const row = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND id=?")
+      .get(session.hash,session.owner,thread,id);
+    return row && choiceRequestId(row) === revision ? row : null;
+  }
+  function requireCurrentTransfer(session,body) {
+    const row = currentChoice(session,body.thread,body.source,body.choiceRevision);
+    if (!row || row.expires <= Date.now()) throw new Fault(409,"desktopUnconfirmed");
+  }
   function offerWallet(session,body,messages) {
     const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=? AND provider='openrouter'").get(session.owner,body.thread);
     if (!pin) throw new Fault(409,"provider_conflict");
@@ -355,8 +395,10 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     const wallet = {id:"use-wallet",label:messages.useWallet,keyHash:pin.keyHash,selected,model:policy.model,policy:models.signature(policy)};
     writeChoice(session,body,[wallet,{id:"cancel-wallet",label:messages.cancel}],messages.provider_disconnected,"provider_disconnected");
   }
-  function clearChoice(session,thread,id) {
-    db.prepare("DELETE FROM mobile_native_choices WHERE session=? AND thread=? AND id=?").run(session.hash,thread,id);
+  function clearChoice(session,thread,id,revision) {
+    if (!currentChoice(session,thread,id,revision)) return;
+    db.prepare("DELETE FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND id=?")
+      .run(session.hash,session.owner,thread,id);
   }
   function writeChoice(session,body,choices,title,pendingError) {
     db.prepare("DELETE FROM mobile_native_choices WHERE expires<=?").run(Date.now());
@@ -368,7 +410,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
   }
   function received(owner, body, messages, session) {
     transaction(() => {
-      db.prepare("DELETE FROM mobile_native_choices WHERE session=? AND thread=? AND id=?").run(session.hash,body.thread,body.id);
+      clearChoice(session,body.thread,body.id,body.choiceRevision);
       // Keep desktop prompts out of the cloud transcript and future model context.
       db.prepare("INSERT OR IGNORE INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'desktop',?)")
         .run(owner,body.thread,body.id,messages.desktop,messages.desktopReceived,Date.now());
@@ -377,5 +419,5 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     });
     changed(owner);
   }
-  return { environment, route, roster, requireThreadScope, changed, startTurn, allowsDrafts, choose, received, offerWallet, clearChoice };
+  return { environment, route, roster, requireThreadScope, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
 }

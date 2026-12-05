@@ -44,6 +44,8 @@ public struct SkillRequestCardData: Codable, Hashable, Sendable {
 }
 
 public struct OptionCard: Codable, Hashable, Sendable {
+    public var transferSource: String? = nil
+    public var sourceMessageId: String? = nil
     public var title: String
     public var subtitle: String
     public var options: [String]

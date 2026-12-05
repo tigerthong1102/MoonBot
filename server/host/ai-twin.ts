@@ -141,7 +141,7 @@ export function createAiTwinHost(deps: {
     return witness && epoch && proof?.grantFingerprint ? JSON.stringify([witness, proof.grantFingerprint(epoch)]) : witness;
   }
 
-  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false, proof = false, snapshot?: LearningSnapshot, omitBotText = false) {
+  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false, proof = false, snapshot?: LearningSnapshot, omitBotText = false): TwinLearningRow[] {
     if (!sources.length || !deps.mayLearn()) return [];
     const visible = deps.visible(auth);
     const currentSnapshot: LearningSnapshot | undefined = snapshot ?? (evidence ? { sources: new Map(), bytes: 0 } : undefined);

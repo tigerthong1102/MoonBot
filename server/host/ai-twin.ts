@@ -1,9 +1,10 @@
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinLearningText, twinLearningView, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { hasExplicitTwinCorrection, hasInlineTwinAnswer, hasMultipleTwinAnswers, hasTwinAnswerMarker, hasTwinQuestionAncestor, hasAmbiguousTwinAnswerQuestion, hasUnlabeledTwinPair, hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
+import { holdsCredential } from "../../shared/redact.ts";
 import type { ChannelQueueItem, QueuedTwinReply } from "../channel-queue.ts";
 import type { SessionRecord } from "../sessions.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -13,6 +14,10 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
+type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean }>; bytes: number; exhausted?: boolean };
+const MAX_TWIN_EVIDENCE_MESSAGES = 2_000;
+const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
+const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => holdsCredential(value) || redactSecretsInText(value) !== value);
 
 export function createAiTwinHost(deps: {
   enabled: boolean;
@@ -28,7 +33,8 @@ export function createAiTwinHost(deps: {
   visible: (auth: RequestAuth) => Visibility;
   assertUnattended?: (id: string) => void;
   mayLearn: () => boolean;
-  ownerThread: (threadId: string) => boolean;
+  requiresCompleteOwnerHistory?: () => boolean;
+  ownerThread: (threadId: string, completeHistory?: readonly Message[]) => boolean;
   ownerLine: (person?: string) => boolean;
   roomReady: (room: GroupRecord) => boolean;
   roomSendRefused: (auth: RequestAuth, threadId: string) => string | null;
@@ -49,40 +55,117 @@ export function createAiTwinHost(deps: {
     return visible.bot(bot.id) && visible.thread(task.threadId) && !task.archivedAt && !task.routineRunId && !task.openedBy;
   }
 
-  function threadRows(thread: string, recent = false) {
-    const lines = sinceFreshStart(store.activePath(thread));
+  function threadRows(thread: string, recent = false, evidence = false, checkedPath?: Message[], proof = false): TwinLearningRow[] {
+    const path = checkedPath ?? (evidence ? store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384) : store.activePath(thread));
+    if (!path) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
+    const lines = sinceFreshStart(path);
+    if (evidence && lines.length > MAX_TWIN_EVIDENCE_MESSAGES) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
     const byId = new Map(lines.map(line => [line.id, line]));
+    const questionAncestors = new WeakMap<Message, boolean>();
+    const referenced = new Set(evidence && !proof ? lines.flatMap(line => line.replyToId && byId.get(line.replyToId)?.role !== "bot" && !isTwinAcknowledgment(line.text ?? "") && !isIndependentTwinQuestion(line.text ?? "") && deps.ownerLine(line.sender?.id) && twinLearningText({ ...line, text: "Eligible owner evidence." }, byId.get(line.replyToId), true) ? [line.replyToId] : []) : []);
     const rows: TwinLearningRow[] = [];
     for (let index = lines.length - 1; index >= 0; index--) {
       const line = lines[index]!;
-      if (!deps.ownerLine(line.sender?.id)) continue;
-      const text = twinLearningText(line, line.replyToId ? byId.get(line.replyToId) : undefined);
-      if (!text) continue;
-      rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId });
+      if (!deps.ownerLine(line.sender?.id)) {
+        if (evidence && referenced.has(line.id)) rows.push({ thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true, incompleteEvidence: true });
+        continue;
+      }
+      const parent = line.replyToId ? byId.get(line.replyToId) : undefined;
+      const mayCorrectQuestion = evidence && !proof && parent?.role !== "bot" && hasTwinQuestionAncestor(parent, id => { const ancestor = byId.get(id); return ancestor?.role === "bot" ? undefined : ancestor; }, questionAncestors);
+      if (evidence && !proof && parent?.role === "bot" && line.text && line.text.length > 2_000 && !referenced.has(line.id) && !twinHasQuestionMarker(line.text) && !hasUnlabeledTwinPair(line.text) && !hasInlineTwinAnswer(line.text, mayCorrectQuestion && (!isIndependentTwinQuestion(line.text) || hasExplicitTwinCorrection(line.text)))) continue;
+      if (proof) {
+        const text = twinLearningText(line, parent);
+        if (text) rows.push({ thread, message: line.id, text, ts: line.at, replyToId: line.replyToId });
+        if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
+        continue;
+      }
+      if (evidence && line.text && (hasWrappedTwinQuestion(line.text) || hasUnlabeledTwinPair(line.text) || (mayCorrectQuestion && hasAmbiguousTwinAnswerQuestion(line.text)) || hasInlineTwinAnswer(line.text, mayCorrectQuestion && (!isIndependentTwinQuestion(line.text) || hasExplicitTwinCorrection(line.text)))) && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) rows.push({ thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true, incompleteEvidence: true });
+      if (evidence && line.text && hasMultipleTwinAnswers(line.text) && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) rows.push({ thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true, incompleteEvidence: true });
+      const text = twinLearningText(line, parent, evidence);
+      if (!text && evidence && line.text && line.text.length > 2_000 && !line.replyToId && !referenced.has(line.id) && !twinHasQuestionMarker(line.text)) continue;
+      if (!text && evidence && line.text && twinLearningText({ ...line, text: "Eligible owner evidence." }, parent, true)) {
+        const row = { thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true as const };
+        if (line.text.length > 2_000 || containsProtected(line.text)) rows.push({ ...row, incompleteEvidence: true });
+        else {
+          const supplemental = twinSupplementalEvidence(row, line.text);
+          if (referenced.has(line.id) || (twinHasQuestionMarker(line.text) && hasTwinAnswerMarker(line.text)) || (line.replyToId && hasTwinAnswerMarker(line.text, true))) rows.push({ ...row, incompleteEvidence: true });
+          else if (supplemental.length || twinHasMultipleQuestions(line.text)) rows.push({ ...row, ...(twinHasMultipleQuestions(line.text) ? { multipleQuestions: true as const } : {}) });
+          rows.push(...supplemental);
+        }
+      } else if (!text && evidence && referenced.has(line.id)) rows.push({ thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true, incompleteEvidence: true });
+      if (evidence && rows.length > MAX_TWIN_EVIDENCE_ROWS) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
+      const evidenceOnly = evidence && Boolean(text && (text === "\u0000" || text === "A: \u0000" || text.endsWith("\nA: \u0000") || (text.endsWith("\nA:") && !twinLearningSample(line.text, true))));
+      if (!text || (recent && (evidenceOnly || text.length < 12))) continue;
+      const protectedSecret = evidenceOnly && (line.text!.length > 2_000 || containsProtected(line.text!));
+      const unresolvedEvidence = evidenceOnly && ((referenced.has(line.id) && (text === "\u0000" || text === "A: \u0000")) || Boolean(line.replyToId && (parent?.role !== "bot" || isIndependentTwinQuestion(line.text!)) && /[\r\n]/u.test(line.text!)));
+      rows.push({ thread, message: line.id, text, ts: line.at, replyToId: parent?.role === "bot" ? undefined : line.replyToId, ...(evidence && !protectedSecret && twinHasMultipleQuestions(line.text!) ? { multipleQuestions: true as const } : {}), ...(evidenceOnly ? { evidenceOnly: true as const, ...(protectedSecret || unresolvedEvidence ? { incompleteEvidence: true as const } : { evidenceHash: twinEvidenceHash(line.text!) }) } : {}) });
+      if (evidenceOnly && !protectedSecret) rows.push(...twinSupplementalEvidence(rows[rows.length - 1]!, line.text!));
+      if (evidence && rows.length > MAX_TWIN_EVIDENCE_ROWS) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true, incompleteEvidence: true }];
       if (recent && rows.length === TWIN_STYLE_SAMPLE_LIMIT) break;
     }
     return rows;
   }
 
-  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false) {
+  function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false, proof = false, snapshot?: LearningSnapshot, omitBotText = false) {
     if (!sources.length || !deps.mayLearn()) return [];
     const visible = deps.visible(auth);
+    const currentSnapshot: LearningSnapshot | undefined = snapshot ?? (evidence ? { sources: new Map(), bytes: 0 } : undefined);
     return sources.flatMap((thread) => {
       const bot = store.botByThread(thread);
       const task = bot && store.taskByThread(bot.id, thread);
-      if (!bot || !task || !eligible(visible, bot, task) || !deps.ownerThread(thread)) return [];
-      return threadRows(thread, recent);
+      if (!bot || !task || !eligible(visible, bot, task)) return [];
+      if (!evidence) return deps.ownerThread(thread) ? threadRows(thread, recent, false, undefined, proof) : [];
+      let checked = currentSnapshot?.sources.get(thread);
+      if (!checked) {
+        if (currentSnapshot?.exhausted) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
+        const requireComplete = deps.requiresCompleteOwnerHistory?.() === true;
+        let history: Message[] | undefined;
+        let path = omitBotText && !requireComplete
+          ? store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, false, undefined, true)
+          : store.boundedActivePath(thread, MAX_TWIN_EVIDENCE_MESSAGES, 16_384, requireComplete, requireComplete ? rows => { history = rows; } : undefined);
+        if (requireComplete && !history) path = null;
+        if (path && !deps.ownerThread(thread, history)) { currentSnapshot?.sources.set(thread, { path: [], owner: false }); return []; }
+        if (path) path = sinceFreshStart(path);
+        let bytes = 0;
+        if (path && currentSnapshot) for (const message of path) {
+          bytes += Buffer.byteLength(JSON.stringify(message));
+          if (currentSnapshot.bytes + bytes > MAX_TWIN_SNAPSHOT_BYTES) { path = null; currentSnapshot.exhausted = true; break; }
+        }
+        if (path && currentSnapshot) currentSnapshot.bytes += bytes;
+        checked = { path, owner: Boolean(path) };
+        currentSnapshot?.sources.set(thread, checked);
+      }
+      if (!checked.path) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
+      if (!checked.owner) return [];
+      return threadRows(thread, recent, true, checked.path, proof);
     });
   }
 
-  function sourceIndex(auth: RequestAuth, threads: readonly string[]) {
-    return twinSourceIndex(learnedRows(auth, threads));
+  function sourceIndex(auth: RequestAuth, threads: readonly string[], bounded = false) {
+    return twinSourceIndex(twinSourceRows(learnedRows(auth, threads, false, bounded, bounded, undefined, bounded)));
+  }
+
+  function learnedStyle(auth: RequestAuth, sources: readonly string[], snapshot?: LearningSnapshot) {
+    return recentTwinStyle(learnedRows(auth, sources, true, true, true, snapshot));
   }
 
   function storeFor(auth: RequestAuth) {
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
-      const index = sourceIndex(auth, [...new Set(sources.map(source => source.thread))]);
-      return new Set(sources.filter(source => index(source.thread, source.message)?.digest === source.digest).map(source => source.digest));
+      const valid = new Set<string>();
+      for (const thread of new Set(sources.map(source => source.thread))) {
+        const index = sourceIndex(auth, [thread], true);
+        let recovered: ReturnType<typeof twinSourceIndex> | undefined;
+        const missing = sources.filter(source => source.thread === thread && !index(thread, source.message));
+        if (missing.length && desktop && deps.mayLearn() && !deps.requiresCompleteOwnerHistory?.()) {
+          const bot = store.botByThread(thread), task = bot && store.taskByThread(bot.id, thread);
+          if (bot && task && eligible(deps.visible(auth), bot, task) && deps.ownerThread(thread)) {
+            const path = store.savedSourcePath(thread, missing.map(source => source.message));
+            if (path) recovered = twinSourceIndex(twinSourceRows(threadRows(thread, false, false, path, true)));
+          }
+        }
+        for (const source of sources) if (source.thread === thread && (index(thread, source.message) ?? recovered?.(thread, source.message))?.digest === source.digest) valid.add(source.digest);
+      }
+      return valid;
     }, refreshWatched);
   }
 
@@ -94,22 +177,24 @@ export function createAiTwinHost(deps: {
       if (!watched.has(change.threadId + ":" + change.message.id)) return;
     } else if (change.type !== "thread.reset") return;
     privateStore.discardConversation(change.threadId, () => {
-      const index = twinSourceIndex(threadRows(change.threadId));
+      const index = twinSourceIndex(twinSourceRows(threadRows(change.threadId, false, false, undefined, true)));
       return message => index(change.threadId, message)?.digest;
     });
   });
 
-  function learning(auth: RequestAuth, sources: readonly string[]) {
+  function learning(auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string; question?: string }) {
     const visible = deps.visible(auth);
     const conversations = deps.mayLearn() ? store.bots.flatMap((bot) => store.tasks(bot.id)
       .filter((task) => eligible(visible, bot, task))
       .map((task) => ({ id: task.threadId, label: [bot.name, task.title].filter(Boolean).join(" · ") }))) : [];
     const rooms = store.groups.filter((group) => visible.group(group.id) && deps.roomReady(group))
       .map((group) => ({ id: group.id, label: group.name }));
-    const rows = learnedRows(auth, sources);
-    const view = twinLearningView(conversations, rooms, rows);
-    const index = twinSourceIndex(rows);
-    return { ...view, examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
+    const snapshot: LearningSnapshot = { sources: new Map(), bytes: 0 };
+    const rows = learnedRows(auth, sources, false, true, false, snapshot);
+    const view = twinLearningView(conversations, rooms, rows, target);
+    const proofSources = target ? [] : [...new Set(view.examples.map(example => example.thread))];
+    const index = twinSourceIndex(twinSourceRows(learnedRows(auth, proofSources, false, true, true, snapshot)));
+    return { ...view, style: target ? undefined : learnedStyle(auth, sources, snapshot), examples: view.examples.map(example => ({ ...example, digest: index(example.thread, example.message)?.digest })) };
   }
 
   function roomAnswer(auth: RequestAuth, group: GroupRecord, threadId: string, text: string) {
@@ -178,9 +263,9 @@ export function createAiTwinHost(deps: {
     revokeDevice(device: string) { revokedDevices.add(device); },
     routes: createAiTwinRoutes({
       store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
-      source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread])(thread, message),
+      source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread], true)(thread, message),
       preview: deps.preview, zaloRecipe: deps.zaloRecipe, owner, phone, canEnablePhone: desktop, desktop, learning,
-      learnedStyle: (auth, sources) => recentTwinStyle(learnedRows(auth, sources, true)),
+      learnedStyle,
       blocked: deps.blocked,
     }),
   };

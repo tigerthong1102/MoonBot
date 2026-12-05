@@ -1,5 +1,4 @@
-import { existsSync, readFileSync, mkdirSync, rmSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { existsSync, readFileSync, mkdirSync, rmSync } from "node:fs"; import { createHash } from "node:crypto"; import { boundedActivePath, boundedCompleteEvidence } from "./bounded-active-path.ts";
 import { persistedPin, tightenRegistryFile } from "./store-persistence-helpers.ts";
 import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
 import { OwnedFile, writeFileAtomic } from "./atomic.ts"; import { saveLater, saveSoon, supersedeLaterSave } from "./save-batch.ts"; import { discardTranscriptFiles, messagesFile, resetTranscriptState } from "./transcript-cleanup.ts";
@@ -1084,6 +1083,8 @@ export class Store {
     }
     return path.reverse();
   }
+  readonly savedSourcePath = mdb.readSavedSourcePath;
+  boundedActivePath(threadId: string, limit: number, maxRowBytes: number, requireComplete = false, onHistory?: (history: Message[]) => void, omitBotText = false): Message[] | null { const state = this.threads.get(threadId) ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes); if (onHistory) { const complete = requireComplete ? boundedCompleteEvidence(state, limit, maxRowBytes) : null; if (complete) onHistory(complete.history); return complete?.path ?? null; } return boundedActivePath(state, limit, maxRowBytes, requireComplete, omitBotText) ?? (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes, omitBotText) : null); }
 
   markTerminalAssistantMessage(threadId: string, turnId: string): Message | null {
     const path = this.activePath(threadId);

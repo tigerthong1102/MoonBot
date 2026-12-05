@@ -15,14 +15,22 @@ type LessonForm = {
   aliasesText?: string;
   allowProvider: boolean;
   example?: Pick<AiTwinLearningExample, "thread" | "message" | "digest">;
+  requiresReview?: boolean;
+  sourceThread?: string;
+  sourceMessage?: string;
+  sourceDigest?: string;
 };
 
-export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavailable = [] }: {
+export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning, example, unavailable = [], onSourceUnavailable, onPendingChange, allowedSources }: {
   twin: AiTwinProfile;
   lessons: readonly AiTwinLesson[];
   unavailable?: readonly string[];
   changed: (view: AiTwinView) => void;
   refresh: () => void;
+  refreshLearning?: () => void;
+  onSourceUnavailable?: () => void;
+  onPendingChange?: (pending: boolean) => void;
+  allowedSources?: readonly string[];
   example?: AiTwinLearningExample | null;
 }) {
   const panelId = useId();
@@ -30,40 +38,50 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
   const [open, setOpen] = useState(false);
   const [aliasesOpen, setAliasesOpen] = useState(false);
   const [form, setForm] = useState<LessonForm | null>(null);
-  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "aliases" | "aliasConflict" | "lessonEmpty" | "migration" | null>(null);
+  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "aliases" | "aliasConflict" | "lessonEmpty" | "migration" | "sourceReview" | null>(null);
   const [pending, setPending] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [confirmation, setConfirmation] = useState<{ twinId: string; revision: number; lessons: Pick<AiTwinLesson, "id" | "question">[] } | null>(null);
   const active = useRef(false);
+  const processedExample = useRef<AiTwinLearningExample | null>(null);
   const addLessonButton = useRef<HTMLButtonElement>(null);
   const questionInput = useRef<HTMLInputElement>(null);
+  const errorMessage = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     if (!example) {
+      processedExample.current = null;
       setForm((current) => current?.example ? null : current);
       return;
     }
-    if (active.current) return;
+    if (active.current) { processedExample.current = example; return; }
+    if (processedExample.current === example) return;
+    processedExample.current = example;
+    if (form?.requiresReview && form.sourceThread === example.thread && form.sourceMessage === example.message && (!form.sourceDigest || form.sourceDigest !== example.digest)) { setError("sourceReview"); return; }
     setOpen(true);
     setError(null);
     setSelecting(false);
     setSelected([]);
     setConfirmation(null);
-    setForm({
-      question: example.question ?? "",
-      answer: example.text,
-      allowProvider: false,
-      example: { thread: example.thread, message: example.message, digest: example.digest },
-    });
-  }, [example]);
+    setForm(current => current?.requiresReview && current.sourceThread === example.thread && current.sourceMessage === example.message
+      ? { ...current, requiresReview: false, example: { thread: example.thread, message: example.message, digest: example.digest } }
+      : { question: example.question ?? "", answer: example.text, allowProvider: false,
+        example: { thread: example.thread, message: example.message, digest: example.digest }, sourceThread: example.thread, sourceMessage: example.message, sourceDigest: example.digest });
+  }, [example, pending]);
+
+  useEffect(() => {
+    if (form?.requiresReview && form.sourceThread && (twin.paused || (allowedSources && !allowedSources.includes(form.sourceThread)))) { setForm(null); setError(null); }
+  }, [form?.requiresReview, form?.sourceThread, twin.paused, allowedSources]);
 
   const reviewingExample = Boolean(form?.example);
   useEffect(() => { if (reviewingExample) questionInput.current?.focus(); }, [reviewingExample]);
+  useEffect(() => { if (error === "sourceReview") errorMessage.current?.focus(); }, [error]);
 
   async function write(method: "POST" | "DELETE", data: object, path = AI_TWIN_LESSONS_PATH, revision = twin.revision, twinId = twin.id) {
     if (active.current) return;
     active.current = true;
+    onPendingChange?.(true);
     setPending(true);
     setError(null);
     try {
@@ -77,13 +95,15 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
       changed(result);
     } catch (problem) {
       const code = problem instanceof ApiError ? problem.body?.error : undefined;
-      if (code === "twin_changed") {
-        setError("changed");
-        setForm(null);
+      if (code === "twin_changed" || code === "twin_source_review_needed" || code === "twin_source_unavailable" || code === "twin_source_incomplete") {
+        setError((code === "twin_source_unavailable" || code === "twin_source_incomplete") && onSourceUnavailable ? null : code === "twin_changed" ? "changed" : "sourceReview");
+        if (code === "twin_source_unavailable" || code === "twin_source_incomplete") onSourceUnavailable?.();
+        setForm(current => code === "twin_source_review_needed" && current && (current.example || current.requiresReview) ? { ...current, example: undefined, requiresReview: true } : null);
         setConfirmation(null);
         setSelecting(false);
         setSelected([]);
-        refresh();
+        if (code === "twin_source_review_needed" && refreshLearning) refreshLearning();
+        else refresh();
       } else if (code === "twin_lesson_duplicate") {
         setError("duplicate");
       } else if (code === "twin_lesson_alias_conflict") {
@@ -97,17 +117,26 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
       }
     } finally {
       active.current = false;
+      onPendingChange?.(false);
       setPending(false);
     }
   }
 
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!form?.question.trim() || !form.answer.trim()) return;
-    const { aliasesText, ...lesson } = form;
+  function saveLesson(recheck: boolean) {
+    if (!form?.question.trim() || !form.answer.trim() || Boolean(form.requiresReview) !== recheck) return;
+    const { aliasesText, sourceThread, sourceMessage, sourceDigest, requiresReview: _requiresReview, ...payload } = form;
+    if (recheck) {
+      if (!sourceThread || !sourceMessage || !sourceDigest) return;
+      payload.example = { thread: sourceThread, message: sourceMessage, digest: sourceDigest };
+    }
     const aliases = (aliasesText ?? "").split(/\r?\n/u).map(value => value.trim()).filter(Boolean);
     if (aliases.length > AI_TWIN_LESSON_ALIAS_MAX || aliases.some(value => value.length > AI_TWIN_LESSON_QUESTION_MAX)) { setError("aliases"); return; }
-    void write("POST", { ...lesson, aliases, saveAsLesson: true });
+    void write("POST", { ...payload, ...(aliasesText !== undefined && { aliases }), saveAsLesson: true });
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    saveLesson(false);
   }
 
   const selectedLessons = lessons.filter((lesson) => selected.includes(lesson.id));
@@ -181,9 +210,10 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
               {t("settings.aiTwin.allowProviderLesson")}
             </label>
             <div className="flex flex-wrap gap-2">
-              <button type="submit" className="ui-button ui-button-primary" disabled={pending || !form.question.trim() || !form.answer.trim()}>
+              <button type="submit" className="ui-button ui-button-primary" disabled={pending || form.requiresReview || !form.question.trim() || !form.answer.trim()}>
                 {t("settings.aiTwin.saveLesson")}
               </button>
+              {form.requiresReview && <button type="button" className="ui-button" disabled={pending || !form.sourceDigest || !form.question.trim() || !form.answer.trim()} onClick={() => saveLesson(true)}>{t("settings.aiTwin.recheckAndSave")}</button>}
               <button type="button" className="ui-button" disabled={pending} onClick={() => { setForm(null); setError(null); }}>
                 {t("common.cancel")}
               </button>
@@ -198,7 +228,8 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, example, unavai
           </div>
         )}
         {pending && <p role="status" className="text-[12px] text-ink-secondary">{t("settings.aiTwin.saving")}</p>}
-        {error && <p role="alert" className="text-[12px] text-danger">{t(
+        {error && <p ref={errorMessage} role="alert" tabIndex={-1} className="text-[12px] text-danger">{t(
+          error === "sourceReview" ? "settings.aiTwin.sourceReviewNeeded" :
           error === "duplicate" ? "settings.aiTwin.lessonDuplicate" :
             error === "aliases" ? "settings.aiTwin.lessonAliasesInvalid" :
               error === "aliasConflict" ? "settings.aiTwin.lessonAliasesConflict" :

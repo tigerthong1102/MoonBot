@@ -38,15 +38,18 @@ export function bindTwinProfileGuard(ledger: ReturnType<typeof createTwinProfile
       return Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString("base64url");
     },
     openCursor: token => {
+      ledger.state(workspace);
+      let cursor: ReturnType<TwinMemoryGuard["openCursor"]>;
       try {
-        ledger.state(workspace);
         if (token.length > 1_024 || !/^[A-Za-z0-9_-]+$/u.test(token)) throw new Error("invalid");
         const bytes = Buffer.from(token, "base64url");
         if (bytes.length < 29 || bytes.toString("base64url") !== token) throw new Error("invalid");
         const decipher = createDecipheriv("aes-256-gcm", cursorKey, bytes.subarray(0, 12));
         decipher.setAAD(aad); decipher.setAuthTag(bytes.subarray(12, 28));
-        return cursorShape.parse(JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8")));
+        cursor = cursorShape.parse(JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8")));
       } catch { throw new Error("Invalid Twin cursor"); }
+      ledger.state(workspace);
+      return cursor;
     },
     advanceGeneration: (expected, next, withdrawals, memoryId, digest) => ledger.advanceVersion(workspace, expected, next, withdrawals, memoryId, digest),
     allows: (twinId, lessonId) => !ledger.blocked(workspace, twinId, lessonId),

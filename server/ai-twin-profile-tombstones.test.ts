@@ -69,6 +69,18 @@ it("fails closed when a required ledger is missing or belongs to another store",
   db.close();
 });
 
+it("distinguishes an unavailable deletion ledger from an invalid page cursor", () => {
+  const db = new DatabaseSync(":memory:");
+  let current = true;
+  const ledger = createTwinProfileTombstones(db, { expectedStoreId: randomUUID(), initialize: true, current: () => current });
+  const guard = bindTwinProfileGuard(ledger, "fixture");
+  const cursor = guard.sealCursor({ purpose: "page", twinId: randomUUID(), generation: randomUUID(), updatedAt: 1, id: randomUUID(), expiresAt: Date.now() + 1000 });
+  expect(() => guard.openCursor("tampered")).toThrow("Invalid Twin cursor");
+  current = false;
+  expect(() => guard.openCursor(cursor)).toThrow("Twin deletion ledger unavailable");
+  db.close();
+});
+
 it("records profile generations independently and rejects stale or duplicate advances", () => {
   const db = new DatabaseSync(":memory:");
   const ledger = createTwinProfileTombstones(db, { expectedStoreId: randomUUID(), initialize: true, current: () => true });

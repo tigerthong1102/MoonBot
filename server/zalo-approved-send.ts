@@ -10,7 +10,8 @@ type Action = { actionId: string; digest: string; expires: number; state: "pendi
 export type ApproveReply = SourceKey & Pick<ZaloReplyPreview, "actionId" | "digest" | "text">;
 const hash = (parts: unknown[]) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 
-export function createZaloReplyStore(db: DatabaseSync, accountId: string, allowed: () => boolean, now = Date.now) {
+export function createZaloReplyStore(db: DatabaseSync, accountId: string, allowed: () => boolean, now = Date.now,
+  pollingGrantId?: string) {
   db.exec(`PRAGMA foreign_keys=ON;
     CREATE TABLE IF NOT EXISTS zalo_reply_actions (
       grantId TEXT REFERENCES zalo_grants ON DELETE CASCADE, sourceId TEXT, actionId TEXT NOT NULL UNIQUE,
@@ -23,13 +24,16 @@ export function createZaloReplyStore(db: DatabaseSync, accountId: string, allowe
     if (!allowed()) return;
     const row = db.prepare(`SELECT g.grantId,g.accountId,g.senderId,g.conversationId,e.messageId AS sourceId,
       e.timestamp AS sourceTime,e.text AS sourceText,e.expires AS sourceExpires,a.state,a.receiptId
-      FROM zalo_webhook_endpoints p JOIN zalo_grants g ON g.grantId=p.grantId AND g.accountId=p.accountId
+      FROM zalo_grants g
       JOIN zalo_events e ON e.grantId=g.grantId AND e.accountId=g.accountId AND e.conversationId=g.conversationId
       LEFT JOIN zalo_reply_actions a ON a.grantId=g.grantId AND a.sourceId=e.messageId
-      WHERE p.accountId=? AND g.adapter='official' AND g.conversationType='direct' AND e.adapter='official'
+      WHERE g.accountId=? AND ${pollingGrantId ? `g.grantId=? AND NOT EXISTS
+        (SELECT 1 FROM zalo_webhook_endpoints p WHERE p.accountId=g.accountId)` : `EXISTS
+        (SELECT 1 FROM zalo_webhook_endpoints p WHERE p.grantId=g.grantId AND p.accountId=g.accountId)`}
+        AND g.adapter='official' AND g.conversationType='direct' AND e.adapter='official'
         AND e.conversationType='direct' AND e.direction='incoming' AND e.expires>? AND e.timestamp>=g.since
         ${key ? "AND g.grantId=? AND e.messageId=?" : ""}
-      ORDER BY e.timestamp DESC,e.messageId DESC LIMIT 1`).get(accountId, now(), ...(key ? [key.grantId, key.sourceId] : []));
+      ORDER BY e.timestamp DESC,e.messageId DESC LIMIT 1`).get(accountId, ...(pollingGrantId ? [pollingGrantId] : []), now(), ...(key ? [key.grantId, key.sourceId] : []));
     if (!row) return;
     const { state, receiptId, ...scope } = row;
     return { ...scope, accountHeld: ledger.held(), ...(state === "unknown" || state === "acknowledged" ? { delivery: state } : {}),

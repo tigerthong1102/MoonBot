@@ -9,13 +9,15 @@ export function createZaloOwnerLocalReply(options: {
   owner: { senderId: string; conversationId: string };
   allowed: () => boolean;
   model: string;
+  pollingGrantId?: string;
+  beforeSend?: () => Promise<boolean>;
   localRequest?: typeof fetch;
   zaloRequest?: typeof fetch;
   startLocalServer?: typeof startZaloLocalServer;
   now?: () => number;
 }) {
   const now = options.now ?? Date.now;
-  const store = createZaloReplyStore(options.db, options.accountId, options.allowed, now);
+  const store = createZaloReplyStore(options.db, options.accountId, options.allowed, now, options.pollingGrantId);
   const draft = createZaloOwnerDraft(options.model, options.localRequest, options.startLocalServer);
   let busy = false;
   let used = false;
@@ -44,6 +46,7 @@ export function createZaloOwnerLocalReply(options: {
         if (!preview || preview.source.accountId !== source.accountId || preview.source.senderId !== source.senderId ||
             preview.source.conversationId !== source.conversationId || preview.source.sourceText !== source.sourceText ||
             preview.source.sourceTime !== source.sourceTime) return { status: "changed" } as const;
+        if (options.beforeSend && (!await options.beforeSend() || !sourceCurrent())) return { status: "changed" } as const;
         used = true;
         sending = true;
         return await store.send({ grantId: source.grantId, sourceId: source.sourceId, text,

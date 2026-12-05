@@ -61,7 +61,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         return Number(db.prepare("DELETE FROM zalo_events WHERE grantId=? AND timestamp BETWEEN ? AND ?").run(grantId, start, end).changes);
       });
     },
-    accept(input: ZaloEvent, grantId: string, lease?: string): ZaloReceipt {
+    accept(input: ZaloEvent, grantId: string, lease?: string, onInserted?: (event: ZaloEvent) => void): ZaloReceipt {
       const parsed = zaloEventInput.safeParse(input);
       if (!parsed.success) throw new Error("Invalid Zalo event");
       const e = parsed.data;
@@ -85,6 +85,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         }
         db.prepare("INSERT INTO zalo_events(adapter,accountId,conversationId,conversationType,messageId,grantId,timestamp,text,direction,expires) VALUES(?,?,?,?,?,?,?,?,?,?)")
           .run(...key, grantId, e.timestamp, e.text, e.direction, expires);
+        onInserted?.(e);
         return "persisted";
       });
     },

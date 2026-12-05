@@ -253,16 +253,17 @@ export function createZaloOfficialReader(accountId: string, token: string, reque
 }
 
 export async function receiveOfficialIntoInbox(reader: ReturnType<typeof createZaloOfficialReader>,
-  inbox: ReturnType<typeof createZaloInbox>, grantId: string, signal?: AbortSignal) {
+  inbox: ReturnType<typeof createZaloInbox>, grantId: string, signal?: AbortSignal,
+  onPersisted?: (event: ZaloEvent) => void, allowed: () => boolean = () => true) {
   requireEnabled();
-  if (inbox.grant(grantId)?.adapter !== "official") return "revoked";
+  if (!allowed() || inbox.grant(grantId)?.adapter !== "official") return "revoked";
   const lease = inbox.beginOfficialPoll(grantId);
   if (!lease) return inbox.grant(grantId) ? "poll-in-progress" : "revoked";
   let observed = false;
   try {
     const result = await reader.receiveOnce({
-      grant: () => inbox.grant(grantId),
-      accept: (event, epoch) => inbox.accept(event, epoch, lease),
+      grant: () => allowed() ? inbox.grant(grantId) : undefined,
+      accept: (event, epoch) => allowed() ? inbox.accept(event, epoch, lease, onPersisted) : "revoked",
       signal,
     });
     observed = result === "persisted" || result === "duplicate" || result === "idle" || result === "ignored";

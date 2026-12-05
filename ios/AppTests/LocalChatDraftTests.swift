@@ -135,6 +135,32 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertTrue(ids.needsModeConfirmation)
     }
 
+    func testCapacityReclaimsOnlyProvenUnadmittedIDs() throws {
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data("""
+        {"account":"fixture","historyGeneration":0,"threadInstance":"\(UUID().uuidString)"}
+        """.utf8))
+        let revision = UUID()
+        for recoverable in [0, 1, 20] {
+            var ids = MobileSendIDs<Int>()
+            var original: [String] = []
+            for message in 0..<20 {
+                let attempt = UUID()
+                let id = try XCTUnwrap(ids.reserve(message, scope: scope, revision: revision, attempt: attempt))
+                original.append(id)
+                if message < recoverable {
+                    XCTAssertTrue(ids.confirmUnadmitted(message, scope: scope, revision: revision, attempt: attempt))
+                } else if message.isMultiple(of: 2) {
+                    XCTAssertEqual(ids.reserve(message, scope: scope, revision: revision), id)
+                }
+            }
+            XCTAssertEqual(ids.canReserve(20, scope: scope, revision: revision), recoverable > 0)
+            XCTAssertEqual(ids.reserve(20, scope: scope, revision: revision) != nil, recoverable > 0)
+            for message in recoverable..<20 {
+                XCTAssertEqual(ids.reserve(message, scope: scope, revision: revision), original[message])
+            }
+        }
+    }
+
     func testForegroundSweepRemovesExpiredAndOrphanFilesWithoutOpeningThreads() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let id = UUID().uuidString

@@ -236,12 +236,16 @@ struct MobileSendIDs<Message: Hashable> {
 
     func canReserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID) -> Bool {
         pending.count < 20 || pending[Key(revision: revision, scope: scope, message: message)] != nil
+            || pending.values.contains { $0.state == .unadmitted }
     }
 
     mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID,
                           attempt: UUID = UUID()) -> String? {
         let key = Key(revision: revision, scope: scope, message: message)
-        guard canReserve(message, scope: scope, revision: revision) else { return nil }
+        if pending[key] == nil, pending.count >= 20 {
+            guard let available = pending.first(where: { $0.value.state == .unadmitted }) else { return nil }
+            pending.removeValue(forKey: available.key)
+        }
         var entry = pending[key] ?? Pending(id: UUID().uuidString, state: .unadmitted)
         entry.state = entry.state == .unadmitted ? .attempting(attempt) : .uncertain
         pending[key] = entry

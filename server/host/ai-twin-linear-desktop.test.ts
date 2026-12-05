@@ -45,6 +45,7 @@ function fixture(count = 2_205) {
 
 it("checks every page within the supplied budget before hydrating a cross-page reply", () => {
   const f = fixture();
+  f.messages[1]!.kind = "activity";
   expect(f.step()).toEqual({ status: "scanning" });
   expect(f.hydrate).not.toHaveBeenCalled();
   const result = f.finish();
@@ -95,7 +96,7 @@ it("withholds hydrated content when an external write invalidates the scan", () 
 
 it("retains proof before a fresh start and hydrates only the new segment", () => {
   const f = fixture();
-  f.messages[1_000] = { ...f.messages[1_000]!, kind: "compaction", role: "system",
+  f.messages[1_000] = { ...f.messages[1_000]!, kind: "compaction", role: "bot",
     compaction: { summary: "", firstKeptId: "", foldedThroughId: "m999", tokensBefore: 0, by: "person", fresh: true } };
   f.messages.at(-1)!.replyToId = f.messages[2_000]!.id;
   const result = f.finish();

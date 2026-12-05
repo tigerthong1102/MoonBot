@@ -58,7 +58,7 @@ export function createDesktopLinearHistory() {
       const users: Message[] = [];
       for (const line of page.messages) {
         if (typeof line.id !== "string" || !line.id || line.id.length > 160 || line.parentId !== state.last || !["user", "bot", "system"].includes(line.role) ||
-            !["text", "compaction"].includes(line.kind) || line.card || line.peerAsk || line.webhookPost || line.automation || line.routineRun) {
+            !(["text", "compaction"].includes(line.kind) || (line.role === "bot" && line.kind === "activity")) || line.card || line.peerAsk || line.webhookPost || line.automation || line.routineRun) {
           state.status = "too_large";
           break;
         }

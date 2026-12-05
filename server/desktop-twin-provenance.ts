@@ -1,4 +1,5 @@
 import { createPhoneTwinGrants, pairedTwinIdentities, PHONE_TWIN_GRANTS_SCHEMA } from "./phone-twin-grants.ts";
+import { stripTwinSourceGenerations } from "./desktop-twin-revocations.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
@@ -27,6 +28,7 @@ export const DESKTOP_TWIN_PROOF_SCHEMA = `
   END;`;
 
 export function stripDesktopTwinProvenance(db: DatabaseSync) {
+  stripTwinSourceGenerations(db);
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name IN ('desktop_twin_threads','desktop_twin_sends','desktop_twin_phone_grants') LIMIT 1").get()) return;
   db.exec("PRAGMA secure_delete=ON; DROP TRIGGER IF EXISTS desktop_twin_changed; DROP TRIGGER IF EXISTS desktop_twin_removed; DROP TRIGGER IF EXISTS desktop_twin_inserted; DROP TABLE IF EXISTS desktop_twin_sends; DROP TABLE IF EXISTS desktop_twin_threads; DROP TABLE IF EXISTS desktop_twin_phone_grants; VACUUM");
 }
@@ -70,7 +72,7 @@ export function stageDesktopTwinRow(db: DatabaseSync, thread: string, row: Messa
 
 const isDesktopOwner = (auth: RequestAuth) => auth.kind === "loopback" && auth.desktopOwner === true && !auth.companionDevice && auth.trust !== "service";
 
-export function createDesktopTwinProvenance(database: () => DatabaseSync, fleet = pairedTwinIdentities) {
+export function createDesktopTwinProvenance(database: () => DatabaseSync, register?: (thread: string) => boolean, fleet = pairedTwinIdentities) {
   const phoneGrants = createPhoneTwinGrants(database, fleet);
   function actorEpoch(auth: RequestAuth, scope: string, active: Map<string, string>) {
     if (isDesktopOwner(auth)) return scope;
@@ -107,7 +109,7 @@ export function createDesktopTwinProvenance(database: () => DatabaseSync, fleet 
       try {
         const scope = currentEpoch();
         const epoch = scope && actorEpoch(auth, scope, isDesktopOwner(auth) ? new Map() : phoneGrants.active(scope));
-        if (epoch) database().prepare("INSERT INTO desktop_twin_threads(thread,bot,epoch) VALUES(?,?,?) ON CONFLICT DO NOTHING").run(thread, bot, epoch);
+        if (epoch && register?.(thread) !== false) database().prepare("INSERT INTO desktop_twin_threads(thread,bot,epoch) VALUES(?,?,?) ON CONFLICT DO NOTHING").run(thread, bot, epoch);
       } catch { /* Without a receipt the conversation remains ineligible. */ }
     },
     ownsThread(epoch: string, bot: string, thread: string) {

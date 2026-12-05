@@ -10,7 +10,7 @@ function fixture() {
   db.exec("CREATE TABLE messages(thread_id TEXT,id TEXT,role TEXT,kind TEXT,text TEXT,at INTEGER,json TEXT)");
   db.exec(DESKTOP_TWIN_PROOF_SCHEMA);
   const fleet = new Map([["phone", "one"], ["second", "two"]]);
-  const proof = createDesktopTwinProvenance(() => db, () => fleet);
+  const proof = createDesktopTwinProvenance(() => db, undefined, () => fleet);
   const phone = { kind: "loopback", scopes: ["admin"], companionDevice: "phone" } as const;
   const owner = { kind: "loopback", scopes: ["admin"], desktopOwner: true } as const;
   const scope = randomUUID(), thread = randomUUID(), bot = randomUUID();
@@ -35,7 +35,7 @@ it("binds the desktop grant to a live device and epoch, including across server 
   proof.opened(phone, bot, thread, () => scope);
   expect(proof.ownsThread(scope, bot, thread)).toBe(true);
   const localLine = await send(owner), mobileLine = await send(phone);
-  const reopened = createDesktopTwinProvenance(() => db, () => fleet);
+  const reopened = createDesktopTwinProvenance(() => db, undefined, () => fleet);
   expect(reopened.proves(scope, thread, [localLine, mobileLine])).toBe(true);
   for (const other of [{ ...phone, companionDevice: "second" }, { ...phone, desktopOwner: true }, { ...phone, trust: "service" },
     { kind: "session", scopes: ["admin"], via: "bearer", session: { id: "phone" } }] as RequestAuth[]) {

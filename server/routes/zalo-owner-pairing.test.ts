@@ -48,7 +48,9 @@ it.skipIf(process.platform === "win32")("pairs an explicitly supervised private 
   const qr = "/api/zalo-official/owner-discovery", pair = "/api/zalo-official/owner-pairing";
   try {
     expect((await call(qr, { action: "begin" })).status).toBe(403);
+    expect((await call(pair, { action: "list" })).status).toBe(403);
     auth = owner;
+    expect(await (await call(pair, { action: "list" })).json()).toEqual({ state: "list", items: [] });
     expect(await (await call(pair, { action: "inspect", accountId: "bot" })).json()).toEqual({ state: "unconfigured" });
     for (const path of [qr, pair]) {
       const malformed = await fetch(`http://127.0.0.1:${address.port}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: "{" });
@@ -64,6 +66,7 @@ it.skipIf(process.platform === "win32")("pairs an explicitly supervised private 
     expect((await call(pair, { action: "begin", connectionId: session.id, accountId: "bot", dedicatedBot: true, supervised: true })).status).toBe(409);
     webhookEnabled = false;
     const started = await (await call(pair, { action: "begin", connectionId: session.id, accountId: "bot", dedicatedBot: true, supervised: true })).json() as { id: string; code: string };
+    expect(await (await call(pair, { action: "status", id: started.id })).json()).toEqual({ state: "preparing", id: started.id });
     const receiptDb = openZaloPrivateDatabase(home, "receipts.sqlite");
     try { expect(claimZaloSendAccount(receiptDb, "bot", Date.now(), Date.now() + 60_000)).toBeUndefined(); }
     finally { receiptDb.close(); }
@@ -75,12 +78,14 @@ it.skipIf(process.platform === "win32")("pairs an explicitly supervised private 
       .toEqual({ state: "unavailable" });
     const paired = await (await call(pair, { action: "approve", id: started.id, senderId: "owner", conversationId: "owner-chat", retentionDays: 1 })).json() as { state: string; grantId: string };
     expect(paired.state).toBe("paired");
+    expect(await (await call(pair, { action: "list" })).json()).toMatchObject({ state: "list", items: [{ accountId: "bot", grantId: paired.grantId, senderId: "owner", conversationId: "owner-chat" }] });
     const db = openZaloPrivateDatabase(home, "inbox.sqlite");
     try { expect(createZaloInbox(db).grant(paired.grantId)).toMatchObject({ accountId: "bot", senderId: "owner", conversationId: "owner-chat" }); }
     finally { db.close(); }
     expect(await (await call(pair, { action: "inspect", accountId: "bot" })).json()).toMatchObject({ state: "paired", grantId: paired.grantId });
     expect(await (await call(pair, { action: "revoke", accountId: "bot", grantId: paired.grantId })).json()).toEqual({ state: "unconfigured" });
     expect(await (await call(pair, { action: "inspect", accountId: "bot" })).json()).toEqual({ state: "unconfigured" });
+    expect(await (await call(pair, { action: "list" })).json()).toEqual({ state: "list", items: [] });
     const again = await (await call(pair, { action: "begin", connectionId: session.id, accountId: "bot", dedicatedBot: true, supervised: true })).json() as { id: string };
     const locked = openZaloPrivateDatabase(home, "receipts.sqlite");
     try {
@@ -89,5 +94,16 @@ it.skipIf(process.platform === "win32")("pairs an explicitly supervised private 
       expect(await (await call(pair, { action: "inspect", accountId: "bot" })).json()).toEqual({ state: "unconfigured" });
     } finally { locked.exec("ROLLBACK"); locked.close(); }
     await call(qr, { action: "cancel", id: session.id });
+    const paginationDb = openZaloPrivateDatabase(home, "inbox.sqlite");
+    try {
+      const inbox = createZaloInbox(paginationDb);
+      for (let i = 0; i < 51; i++) inbox.enroll({ adapter: "official", accountId: `bot-${String(i).padStart(2, "0")}`,
+        conversationType: "direct", senderId: "owner", conversationId: "chat", retentionDays: 1 });
+    } finally { paginationDb.close(); }
+    const first = await (await call(pair, { action: "list" })).json() as { items: unknown[]; next: string };
+    expect(first.items).toHaveLength(50);
+    const second = await (await call(pair, { action: "list", cursor: first.next })).json() as { items: unknown[]; next?: string };
+    expect(second.items).toHaveLength(1);
+    expect(second.next).toBeUndefined();
   } finally { await new Promise<void>(resolve => app.close(() => resolve())); rmSync(home, { recursive: true, force: true }); }
 });

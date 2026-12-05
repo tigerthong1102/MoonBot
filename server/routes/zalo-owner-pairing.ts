@@ -16,9 +16,11 @@ const action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("begin"), connectionId: z.uuid(), accountId: identifier,
     dedicatedBot: z.literal(true), supervised: z.literal(true) }).strict(),
   z.object({ action: z.literal("check"), id: z.uuid() }).strict(),
+  z.object({ action: z.literal("status"), id: z.uuid() }).strict(),
   z.object({ action: z.literal("approve"), id: z.uuid(), senderId: identifier, conversationId: identifier,
     retentionDays: z.number().int().min(1).max(365) }).strict(),
   z.object({ action: z.literal("cancel"), id: z.uuid() }).strict(),
+  z.object({ action: z.literal("list"), cursor: identifier.optional() }).strict(),
   z.object({ action: z.literal("inspect"), accountId: identifier }).strict(),
   z.object({ action: z.literal("revoke"), accountId: identifier, grantId: z.uuid() }).strict(),
 ]);
@@ -54,6 +56,20 @@ export function createZaloOwnerPairingRoutes(local: boolean, discovery: ReturnTy
       if (controller.signal.aborted) return;
       if (!enabled()) return json(res, 403, { error: "pilot-unavailable" });
       const input = parsed.data;
+      if (input.action === "list") {
+        let db: DatabaseSync;
+        try { db = openZaloPrivateDatabase(home(), "inbox.sqlite"); }
+        catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") return json(res, 200, { state: "list", items: [] });
+          throw error;
+        }
+        try {
+          createZaloInbox(db);
+          const rows = db.prepare("SELECT accountId,grantId,senderId,conversationId FROM zalo_grants g WHERE adapter='official' AND accountId>? AND NOT EXISTS (SELECT 1 FROM zalo_webhook_endpoints w WHERE w.accountId=g.accountId) ORDER BY accountId LIMIT 51").all(input.cursor ?? "");
+          const items = rows.slice(0, 50), next = rows.length > 50 ? items.at(-1)?.accountId : undefined;
+          return json(res, 200, { state: "list", items, ...(typeof next === "string" ? { next } : {}) });
+        } finally { db.close(); }
+      }
       if (input.action === "inspect" || input.action === "revoke") {
         let db: DatabaseSync;
         try { db = openZaloPrivateDatabase(home(), "inbox.sqlite"); }
@@ -65,6 +81,8 @@ export function createZaloOwnerPairingRoutes(local: boolean, discovery: ReturnTy
           const inbox = createZaloInbox(db);
           const result = zaloWrite(db, () => {
             if (!enabled()) return { state: "unavailable" } as const;
+            if (db.prepare("SELECT 1 FROM zalo_webhook_endpoints WHERE accountId=?").get(input.accountId))
+              return { state: "webhook-managed" } as const;
             const grant = db.prepare("SELECT grantId,senderId,conversationId,retentionDays FROM zalo_grants WHERE adapter='official' AND accountId=? AND NOT EXISTS (SELECT 1 FROM zalo_webhook_endpoints WHERE accountId=?)")
               .get(input.accountId, input.accountId);
             if (!grant) return { state: "unconfigured" } as const;
@@ -113,6 +131,7 @@ export function createZaloOwnerPairingRoutes(local: boolean, discovery: ReturnTy
       const pair = active;
       if (!pair || pair.id !== input.id) return json(res, 409, { state: "unavailable" });
       if (input.action === "cancel") { end(pair); return json(res, 200, { state: "cancelled" }); }
+      if (input.action === "status") return json(res, 200, pair.pairing.status(input.id));
       const result = input.action === "check" ? await pair.pairing.check(input.id, controller.signal) :
         pair.pairing.approve(input.id, input.senderId, input.conversationId, input.retentionDays);
       if (active === pair && (result.state === "paired" || result.state === "unexpected" || result.state === "receipt-unknown" ||

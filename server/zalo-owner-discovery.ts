@@ -65,7 +65,7 @@ export function createZaloOwnerDiscovery(options: { allowed: () => boolean; requ
     },
     approve(id: string, accountId: string) {
       const session = valid(id);
-      if (!session || session.state !== "candidate" || session.accountId !== accountId) return { state: "unavailable" } as const;
+      if (!session || session.state === "pending" || session.accountId !== accountId) return { state: "unavailable" } as const;
       current = { ...session, state: "verified" };
       return { state: "verified", id, accountId, expires: session.expires } as const;
     },

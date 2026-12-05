@@ -29,6 +29,8 @@ it("requires owner confirmation of the provider-verified bot before a token is u
   expect(f.session.token(started.id, "bot-1")).toBeUndefined();
   expect(f.session.approve(started.id, "other")).toEqual({ state: "unavailable" });
   expect(f.session.approve(started.id, "bot-1")).toEqual({ state: "verified", id: started.id, accountId: "bot-1", expires: started.expires });
+  expect(f.session.approve(started.id, "bot-1")).toEqual({ state: "verified", id: started.id, accountId: "bot-1", expires: started.expires });
+  expect(f.session.approve(started.id, "other")).toEqual({ state: "unavailable" });
   expect(f.session.token(started.id, "bot-1")).toBe("123:private-token");
   expect(f.session.token(started.id, "other")).toBeUndefined();
   f.session.cancel(started.id);

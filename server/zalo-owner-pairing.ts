@@ -121,6 +121,11 @@ export function createZaloOwnerPairing(options: {
       } catch { return { state: "unavailable" } as const; }
     },
     cancel(id: string) { if (current?.id === id) clear(); },
+    status(id: string) {
+      const pair = current;
+      if (!pair || pair.id !== id || options.db.isTransaction || !valid(pair)) return { state: "unavailable" } as const;
+      return { state: pair.pollDispatched ? "listening" : "preparing", id } as const;
+    },
     pollUncertain() { return uncertainPoll || current?.pollDispatched === true; },
   };
 }

@@ -118,6 +118,7 @@ it("aborts an in-flight poll and releases its lease when the QR session ends", a
     if (begin.state !== "waiting") throw new Error("fixture failed");
     const pending = pairing.check(begin.id, new AbortController().signal);
     await polling;
+    expect(pairing.status(begin.id)).toEqual({ state: "listening", id: begin.id });
     session.abort();
     expect((await pending).state).toBe("receipt-unknown");
     expect(aborted).toBe(true);

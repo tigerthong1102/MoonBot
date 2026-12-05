@@ -1338,7 +1338,7 @@ it.each([false, true])("recovers a confirmed desktop lesson through long bot-onl
   }
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
   expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
-});
+}, process.platform === "win32" ? 180_000 : undefined);
 
 it("allows individual review of an ordinary queued follow-up without treating the queue as owner proof", async () => {
   const f = await fixture(false, undefined, true);

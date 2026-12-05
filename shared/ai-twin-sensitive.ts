@@ -19,6 +19,7 @@ function securityWords(text: string): string {
 // Keep language coverage in sync with the independent Inbox release fixtures.
 // Punctuation and spacing vary within compounds and contractions.
 const localizedCodeLabels = [
+  "साइन-इन कोड", "サインインコード", "código de entrada", "登录代码", "登入代碼", "код для входу", "код для входа", "oturum açma kodu",
   "Bestätigungscode", "Verifizierungscode", "Sicherheitscode", "Authentifizierungscode", "Zugangscode", "Zugriffscode", "Anmeldecode", "Einmalcode", "Passwort", "Kennwort",
   "código de verificación", "código de seguridad", "código de autenticación", "código de acceso", "código de inicio de sesión", "contraseña",
   "code de vérification", "code de sécurité", "code d’authentification", "code de connexion", "code d’accès", "mot de passe",

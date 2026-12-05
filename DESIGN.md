@@ -82,7 +82,9 @@ where they belong instead of adding new places.
   the owner’s desktop conversation. Conversation releases require current first-party message
   receipts for the exact question and answer, a current device grant, and a complete check
   for corrections and conflicts. Each provider dispatch, response and final signature
-  requires the same release. A grant change requires a fresh release. The owner sees the recipient, provider,
+  requires the same release. A grant change requires a fresh release. Inbox excludes answers consisting only
+  of four to eight digits and punctuation because they can be sign-in codes. Owners can still
+  keep numeric facts privately. The owner sees the recipient, provider,
   question, answer and format. The recipient opts in separately for each message. The desktop
   asks for native confirmation before sending each question to the provider and
   validates the lesson before provider use and before signing. The local generated Inbox endpoint

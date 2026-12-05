@@ -67,3 +67,19 @@ it("keeps authentication and access questions out of Inbox releases in every app
     }
   }
 });
+
+it("withholds each shipped sign-in email subject, alias and message body", async () => {
+  const { readFileSync } = await import("node:fs");
+  const mail: Record<string, { otpSubject: string; otpBody: string }> = JSON.parse(readFileSync(
+    new URL("../cloudflare/control-plane/src/inbox-mail-text.json", import.meta.url), "utf8"));
+  const twin = { id: "twin", name: "Twin", revision: 1, style: "", paused: false, createdAt: 1, updatedAt: 1 };
+  const base: AiTwinLesson = { id: "lesson", origin: "manual", question: "Reminder?", answer: "orchid", source: "owner", allowProvider: true, updatedAt: 1 };
+  for (const [language, { otpSubject, otpBody }] of Object.entries(mail)) {
+    const label = otpSubject.replace("{brand}", "StartupBot");
+    for (const lesson of [{ ...base, question: label }, { ...base, aliases: [label] }, { ...base, answer: otpBody.replace("{otp}", "482913") }])
+      expect(inboxLessonChoices({ twin, lessons: [lesson], creationEpoch: "fixture" }), language).toEqual([]);
+  }
+  for (const answer of ["482913", "４８２ ９１３", "٤٨٢-٩١٣", "1234."])
+    expect(inboxLessonChoices({ twin, lessons: [{ ...base, answer }], creationEpoch: "fixture" })).toEqual([]);
+  expect(inboxLessonChoices({ twin, lessons: [{ ...base, answer: "The order costs 482913 VND." }], creationEpoch: "fixture" })).toHaveLength(1);
+});

@@ -1071,3 +1071,48 @@ it("checks old and new corrections on a paged desktop transcript and revokes an 
   expect((await finish()).examples).toEqual([]);
   expect((await f.call()).data.lessons).toEqual([]);
 }, 30_000);
+
+it("resumes a bounded saved profile and rechecks its proof during a grounded request", async () => {
+  const f = await fixture(false, undefined, true, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  const answers: string[] = [];
+  const sources: { thread: string; question: string; answer: string; anchor: string }[] = [];
+  for (const name of ["Parcels", "Invoices", "Orders"]) {
+    const bot = f.store.createBot({ name }, { seedMessages: false }), thread = bot.threadId;
+    desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+    const question = `When do we process ${name}?`, answer = `Every Friday for ${name}.`;
+    let anchor = "";
+    for (let i = 0; i < 751; i++) {
+      const sendId = randomUUID(), text = i === 750 ? `Q: ${question}\nA: ${answer}` : "Confirmed.";
+      const accepted = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch,
+        async () => ({ ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId }) }));
+      if (!i && "message" in accepted) anchor = accepted.message.id;
+      f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Recorded." });
+    }
+    let offered: AiTwinLearningExample | undefined;
+    for (let i = 0; i < 40 && !offered; i++) offered = (await f.call("/learning")).data.examples.find(example => example.question === question);
+    expect(offered).toBeDefined();
+    const saved = await f.call("/lessons", { ...f.version(), question, answer, allowProvider: true, saveAsLesson: true,
+      example: { thread, message: offered!.message, digest: offered!.digest } });
+    expect(saved.status).toBe(200);
+    sources.push({ thread, question, answer, anchor }); answers.push(answer);
+  }
+  f.host.clearPersonalEvidence();
+  let view = (await f.call()).data;
+  expect(view.savedVerification).toBe("scanning");
+  for (let i = 0; i < 12 && view.savedVerification; i++) view = (await f.call()).data;
+  expect(view.savedVerification).toBeUndefined();
+  expect(view.lessons.map(lesson => lesson.answer).sort()).toEqual([...answers].sort());
+  const source = sources[0]!;
+  const preview = () => f.call("/preview", { ...f.version(), key: view.preview!.key, question: source.question, useMemory: true, useProvider: true });
+  expect((await preview()).status).toBe(200);
+  expect(f.writer.mock.calls.flat().join(" ")).toContain(source.answer);
+  f.writer.mockClear();
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(source.thread, source.anchor);
+  const lookup = await f.call("/lookup", { ...f.version(), question: source.question });
+  expect(lookup.data.lesson).toBeNull();
+  await preview();
+  expect(f.writer.mock.calls.flat().join(" ")).not.toContain(source.answer);
+}, 120_000);

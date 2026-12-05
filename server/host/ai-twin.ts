@@ -1,4 +1,5 @@
 import type { TwinLookupVerification } from "../../shared/ai-twin.ts";
+import { createSavedDesktopProofs } from "./ai-twin-saved-desktop.ts";
 import { createDesktopLinearHistory } from "./ai-twin-linear-desktop.ts";
 import { collectTwinHistoryActors, createTwinOwnerHistoryCheckpoints } from "../ai-twin-owner-history.ts";
 import { createTwinEvidenceCheckpoints, twinEvidenceBatch, type TwinEvidenceBatch, type TwinEvidenceAuthority } from "./ai-twin-evidence-checkpoints.ts";
@@ -40,7 +41,7 @@ export function createAiTwinHost(deps: {
   visible: (auth: RequestAuth) => Visibility;
   assertUnattended?: (id: string) => void;
   mayLearn: () => boolean;
-  desktopProof?: { personal(): boolean; witness?(): string | undefined; provesFingerprints?(epoch: string, thread: string, rows: readonly TwinReceiptFingerprint[]): boolean; retainEpoch(epoch?: string): void; ownsThread(epoch: string, bot: string, thread: string): boolean; forgetThread(thread: string): void; proves(epoch: string, thread: string, rows: readonly Message[]): boolean };
+  desktopProof?: { fileCurrent?(): boolean | undefined; grantFingerprint?(epoch: string): string; personal(): boolean; witness?(): string | undefined; provesFingerprints?(epoch: string, thread: string, rows: readonly TwinReceiptFingerprint[]): boolean; retainEpoch(epoch?: string): void; ownsThread(epoch: string, bot: string, thread: string): boolean; forgetThread(thread: string): void; proves(epoch: string, thread: string, rows: readonly Message[]): boolean };
   verifiedAutomaticLearning?: () => boolean;
   requiresCompleteOwnerHistory?: () => boolean;
   verifiedHistoryOwners?: (thread: string, actors: ReadonlySet<string>) => boolean;
@@ -54,11 +55,13 @@ export function createAiTwinHost(deps: {
   const verifiedAutomaticLearning = deps.verifiedAutomaticLearning ?? (() => Boolean(deps.enabled && desktop && deps.desktopProof?.personal() && deps.mayLearn()));
   let watched: Set<string> | undefined;
   const desktopHistory = createDesktopLinearHistory();
+  const savedProofs = createSavedDesktopProofs();
   const longHistory = createTwinOwnerHistoryCheckpoints();
   const checkpoints = createTwinEvidenceCheckpoints();
   const discovery = createTwinPersonalSourceDiscovery();
   const refreshWatched = () => {
     watched = undefined;
+    savedProofs.clear();
     discovery.reset();
     checkpoints.clear();
     const consent = privateStore.reviewContext();
@@ -323,13 +326,42 @@ export function createAiTwinHost(deps: {
     return recentTwinStyle(rows);
   }
 
+  function savedProofStamp(auth: RequestAuth, thread: string, epoch: string | undefined) {
+    if (!epoch || !verifiedAutomaticLearning() || !deps.desktopProof?.personal() || !deps.mayLearn() ||
+        !deps.ownerLine(undefined) || deps.requiresCompleteOwnerHistory?.() || privateStore.desktopProofEpoch() !== epoch) return;
+    const bot = store.botByThread(thread), task = bot && store.taskByThread(bot.id, thread);
+    if (!bot || !task || task.botApi || task.outside || !eligible(deps.visible(auth), bot, task) || !deps.ownerThread(thread) ||
+        !deps.desktopProof.ownsThread(epoch, bot.id, thread)) return;
+    const policy = heldSecretPolicyRevision(), witness = deps.desktopProof.witness?.();
+    if (policy === null || !witness || !deps.desktopProof.provesFingerprints || !deps.desktopProof.fileCurrent?.()) return;
+    return JSON.stringify([epoch, witness, policy, deps.desktopProof.grantFingerprint?.(epoch)]);
+  }
+
   function storeFor(auth: RequestAuth, verifying?: (status: TwinLookupVerification) => void) {
     const savedScan = twinEvidenceBatch();
     let savedBytes = 0;
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
+      const checkedStamps = new Map<string, { epoch: string; stamp: string }>();
       const snapshot: LearningSnapshot = { sources: new Map(), bytes: savedBytes, savedScan };
       for (const thread of new Set(sources.map(source => source.thread))) {
+        const origins = sources.filter(source => source.thread === thread);
+        const epoch = automaticDesktopEpoch(thread);
+        if (epoch && deps.desktopProof?.fileCurrent?.() === false) { savedScan.status = "too_large"; continue; }
+        const stamp = savedProofStamp(auth, thread, epoch);
+        if (epoch && stamp) {
+          checkedStamps.set(thread, { epoch, stamp });
+          const anchors = origins.map(source => savedProofs.anchors(source, stamp));
+          const rows = anchors.flatMap(value => value ?? []);
+          if (anchors.every(Boolean) && rows.length <= savedScan.remainingMessages) {
+            savedScan.remainingMessages -= rows.length;
+            if (deps.desktopProof!.provesFingerprints!(epoch, thread, rows) && savedProofStamp(auth, thread, epoch) === stamp) {
+              for (const source of origins) valid.add(source.digest);
+              continue;
+            }
+            savedProofs.forget(thread);
+          }
+        }
         const index = sourceIndex(auth, [thread], true, snapshot);
         savedBytes = snapshot.bytes;
         if (snapshot.exhausted) savedScan.status ??= "scanning";
@@ -342,7 +374,23 @@ export function createAiTwinHost(deps: {
             if (path) recovered = twinSourceIndex(twinSourceRows(threadRows(thread, false, false, path, true)));
           }
         }
-        for (const source of sources) if (source.thread === thread && (index(thread, source.message) ?? recovered?.(thread, source.message))?.digest === source.digest) valid.add(source.digest);
+        const path = snapshot.sources.get(thread)?.path;
+        const reusable = stamp && savedProofStamp(auth, thread, epoch) === stamp;
+        for (const source of origins) {
+          if ((index(thread, source.message) ?? recovered?.(thread, source.message))?.digest !== source.digest) continue;
+          valid.add(source.digest);
+          if (reusable && path) {
+            const anchors = fingerprintDesktopTwinRows(path.filter(row => row.role === "user" && (row.id === source.message || row.id === source.parent)));
+            if (anchors) savedProofs.remember(source, stamp, anchors);
+          }
+        }
+      }
+      for (const [thread, { epoch, stamp }] of checkedStamps) {
+        if (savedProofStamp(auth, thread, epoch) !== stamp) {
+          savedScan.status = "scanning";
+          valid.clear();
+          break;
+        }
       }
       if (savedScan.status) verifying?.(savedScan.status === "too_large" ? "incomplete" : savedScan.status);
       return valid;
@@ -350,8 +398,8 @@ export function createAiTwinHost(deps: {
   }
 
   if (deps.enabled) store.onChange(change => {
-    if ("threadId" in change && change.threadId) { checkpoints.forget(change.threadId); longHistory.forget(change.threadId); desktopHistory.forget(change.threadId); }
-    else if (change.type === "bot" || change.type === "bot.deleted") { checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); }
+    if ("threadId" in change && change.threadId) { checkpoints.forget(change.threadId); longHistory.forget(change.threadId); desktopHistory.forget(change.threadId); savedProofs.forget(change.threadId); }
+    else if (change.type === "bot" || change.type === "bot.deleted") { checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); savedProofs.clear(); }
     if (change.type === "bot" || change.type === "bot.deleted" || change.type === "bots.order" || change.type === "thread.deleted") discovery.reset();
     if (desktop && deps.desktopProof && change.type === "bot" && change.threadId) {
       const task = store.taskByThread(change.botId, change.threadId);
@@ -371,7 +419,7 @@ export function createAiTwinHost(deps: {
 
   function learningSources(auth: RequestAuth, sources: readonly string[], allPersonal = false) {
     if (!verifiedAutomaticLearning() || !deps.mayLearn()) {
-      checkpoints.clear(); longHistory.clear(); desktopHistory.clear();
+      checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); savedProofs.clear();
       return { sources };
     }
     if (!allPersonal) return { sources };
@@ -485,8 +533,8 @@ export function createAiTwinHost(deps: {
       }
       return privateStore.desktopProofEpoch();
     },
-    clearPersonalEvidence() { checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); },
-    revokeDevice(device: string) { revokedDevices.add(device); checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); },
+    clearPersonalEvidence() { checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); savedProofs.clear(); },
+    revokeDevice(device: string) { revokedDevices.add(device); checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); savedProofs.clear(); },
     routes: createAiTwinRoutes({
       store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
       desktopForwardOnly: Boolean(desktop && deps.desktopProof),

@@ -145,7 +145,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     const { twin, creationEpoch } = state;
     if (!twin) return { twin: null, creationEpoch };
     const saved = twin.lessons ?? [];
-    const sources = saved.flatMap(({ origin }) => typeof origin === "object" ? [origin] : []);
+    const sources = saved.flatMap(({ origin, question, aliases }) => typeof origin === "object" ? [{ ...origin, questions: [question, ...(aliases ?? [])] }] : []);
     const live = sources.length ? checkSources?.(sources) : undefined;
     const lessons = saved.flatMap<AiTwinLesson>(({ origin, ...lesson }) => {
       if (origin === "manual") return [{ ...lesson, origin: "manual" }];
@@ -332,7 +332,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       if (Boolean(source) !== Boolean(input.example)) throw new TwinConflict("Source changed");
       const example = input.example;
       if (example && (!source || example.digest !== source.digest || example.thread !== source.thread
-          || example.message !== source.message || !checkSources?.([source]).has(source.digest))) throw new TwinConflict("Source changed");
+          || example.message !== source.message || !checkSources?.([{ ...source, questions: [input.question, ...(input.aliases ?? [])] }]).has(source.digest))) throw new TwinConflict("Source changed");
       if (existing && (input.example || !view(state).lessons?.some(lesson => lesson.id === existing.id))) throw new TwinConflict("Lesson unavailable");
       if (input.lessonId && !existing) throw new TwinConflict("Lesson changed");
       if (!existing && lessons.length === MAX_TWIN_LESSONS) throw new TwinLessonConflict("twin_lessons_full");

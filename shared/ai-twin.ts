@@ -73,6 +73,7 @@ export interface AiTwinControls {
 }
 
 export interface AiTwinLearningExample {
+  needsOwnerConfirmation?: true;
   thread: string;
   message: string;
   digest?: string;
@@ -87,7 +88,7 @@ export interface AiTwinLearningView {
   examples: AiTwinLearningExample[];
   conflictingQuestions?: string[];
   incompleteSources?: string[];
-  personalDiscovery?: "scanning" | "too_large";
+  personalDiscovery?: "scanning" | "too_large" | "source_changed";
 }
 
 export interface AiTwinLearnedStyle {

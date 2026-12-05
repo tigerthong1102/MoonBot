@@ -14,7 +14,7 @@ export const twinVersionInput = z.strictObject({ id, revision });
 export const updateTwinInput = twinVersionInput.extend({ name, style, paused: z.boolean() });
 export const saveTwinLessonInput = twinVersionInput.extend({
   ...twinLessonFields, aliases: twinLessonAliases, lessonId: id.optional(), saveAsLesson: z.literal(true), allowProvider: z.boolean().optional(),
-  example: z.strictObject({ thread: scopeId, message: scopeId, digest: z.string().regex(/^[a-f0-9]{64}$/).optional() }).optional(),
+  example: z.strictObject({ thread: scopeId, message: scopeId, confirmMyAnswer: z.literal(true).optional(), digest: z.string().regex(/^[a-f0-9]{64}$/).optional() }).optional(),
 });
 export const deleteTwinLessonInput = twinVersionInput.extend({ lessonId: id });
 export const forgetTwinLessonsInput = twinVersionInput.extend({

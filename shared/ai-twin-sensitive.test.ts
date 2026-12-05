@@ -1,6 +1,15 @@
 import { expect, it } from "vitest";
 import { containsTwinCredential, sensitiveTwinLesson } from "./ai-twin-sensitive.ts";
 
+it.each(["Pin điện thoại dùng được bao lâu?", "Khi nào thay pin?", "How do I pin a message?", "Ai là người mà xác nhận đơn hàng?"])("retains an unambiguous ordinary question: %s", question => {
+  expect(containsTwinCredential(question)).toBe(false);
+  expect(sensitiveTwinLesson({ question, answer: "Fixture answer." })).toBe(false);
+});
+
+it.each(["PIN điện thoại của tôi là gì?", "Mã PIN điện thoại là gì?", "Mã xác nhận đơn hàng là gì?"])("still withholds an ambiguous authentication question: %s", question => {
+  expect(sensitiveTwinLesson({ question, answer: "1234" })).toBe(true);
+});
+
 it.each([
   "Mật khẩu của tôi: sample123",
   "mat khau la sample123",
@@ -55,4 +64,12 @@ it.each([
   expect(sensitiveTwinLesson({ question, answer: "482913" })).toBe(true);
   expect(sensitiveTwinLesson({ question: "Reminder?", aliases: [question], answer: "orchid" })).toBe(true);
   expect(containsTwinCredential(label + ": 482913")).toBe(true);
+});
+
+it("keeps the Vietnamese relative clause exception narrow when an accent is mistyped", () => {
+  expect(containsTwinCredential("Ai là người mà xác nhận đơn hàng?".normalize("NFD"))).toBe(false);
+  for (const question of ["Mà xác nhận: 482913", "Mà xác nhận của tôi?", "Người mã xác nhận?", "ma xac nhan?"]) {
+    expect(containsTwinCredential(question)).toBe(true);
+    expect(sensitiveTwinLesson({ question, answer: "orchid" })).toBe(true);
+  }
 });

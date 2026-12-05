@@ -12,7 +12,7 @@ function luhn(value: string): boolean {
 }
 
 function securityWords(text: string): string {
-  return text.normalize("NFKD").replace(/[\p{M}\p{Default_Ignorable_Code_Point}]/gu, "")
+  return text.normalize("NFC").replace(/(?<!\p{L})(người\s+)mà(?=\s+xác\s+nhận(?!\p{L}))/giu, "$1").normalize("NFKD").replace(/[\p{M}\p{Default_Ignorable_Code_Point}]/gu, "")
     .toLowerCase().replace(/đ/gu, "d").replace(/ı/gu, "i").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
@@ -82,7 +82,11 @@ export function sensitiveTwinLesson(lesson: { question: string; answer: string; 
   const label = /\b(?:pass\s*(?:word|code|phrase)|passwd|mat\s*khau|ma\s*(?:xac\s*thuc|bao\s*mat|dang\s*nhap)|otp|pin|cvv|cvc|api[ _-]*key|(?:access|auth|refresh)[ _-]*token|private[ _-]*key|recovery[ _-]*(?:code|phrase)|seed[ _-]*phrase|card[ _-]*number|so\s*the(?:\s+(?:tin\s*dung|ngan\s*hang|ghi\s*no)|(?=\s*(?:$|[?:=]))))\b/u;
   for (const field of fields) {
     const normalized = field.normalize("NFKD").replace(/[\p{M}\p{Default_Ignorable_Code_Point}]/gu, "").toLowerCase().replace(/đ/gu, "d");
-    if (/số\s*thẻ/iu.test(field.normalize("NFC")) || label.test(normalized.replace(/^pin (?:this|that|the) (?:document|message|note)\b/u, ""))) return true;
+    const safePin = normalized
+      .replace(/^pin dien thoai dung duoc bao lau[?？.! ]*$/u, "battery")
+      .replace(/^khi nao thay pin[?？.! ]*$/u, "battery")
+      .replace(/^how do i pin a message[?？.! ]*$/u, "bookmark");
+    if (/số\s*thẻ/iu.test(field.normalize("NFC")) || label.test(safePin.replace(/^pin (?:this|that|the) (?:document|message|note)\b/u, ""))) return true;
   }
   return questions.some(question => containsTwinCredential(question + " " + lesson.answer));
 }

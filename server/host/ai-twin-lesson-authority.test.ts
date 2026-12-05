@@ -14,7 +14,7 @@ import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
-async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false) {
+async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false, closeConnections = false) {
   const dir = mkdtempSync(join(tmpdir(), "twin-sources-"));
   onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
   const store = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
@@ -46,7 +46,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
     const url = new URL(req.url!, "http://localhost");
     void host.routes({ req, res, url, path: url.pathname, method: req.method!, json, readBody,
       auth: policy.phone ? { kind: "loopback", scopes: ["admin"], companionDevice: "fixture" } : { kind: "loopback", desktopOwner: true, scopes: ["admin"] },
-    }).catch(() => res.destroy());
+    }).catch(error => { console.error(error); res.destroy(); });
   });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   onTestFinished(() => new Promise<void>(resolve => server.close(() => resolve())));
@@ -55,7 +55,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const origin = `http://127.0.0.1:${address.port}`;
   async function call(path = "", body?: object, method = body ? "POST" : "GET") {
     const response = await fetch(origin + AI_TWIN_PATH + path, {
-      method, headers: { "content-type": "application/json" }, ...(body && { body: JSON.stringify(body) }),
+      method, headers: { "content-type": "application/json", ...(closeConnections ? { connection: "close" } : {}) }, ...(body && { body: JSON.stringify(body) }),
     });
     return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null } };
   }
@@ -948,7 +948,7 @@ it("checks every owner receipt when an eligible conversation exceeds 128 owner m
 }, 30_000);
 
 it("resumes desktop evidence across batches and rechecks a cached source after receipt loss", async () => {
-  const f = await fixture(false, undefined, true);
+  const f = await fixture(false, undefined, true, true);
   await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
   const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;

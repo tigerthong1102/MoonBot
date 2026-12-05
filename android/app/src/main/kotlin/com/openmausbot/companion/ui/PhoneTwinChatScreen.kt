@@ -71,6 +71,12 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
             prompt = null
         }
     }
+    fun setDraft(body: String, parent: Long?, question: String?) {
+        draft = body
+        replyTo = parent
+        prompt = question
+        try { chat?.saveDraft(body, parent) } catch (_: Exception) { failed = true }
+    }
     fun load(pages: List<Long>) {
         val store = chat ?: return
         try {
@@ -135,7 +141,7 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
                     entry.prompt?.let { Text(it) }
                     Text(entry.text)
                     if (entry.canAnswer) {
-                        TextButton(onClick = { replyTo = entry.id; prompt = entry.text }) { Text(stringResource(R.string.phone_twin_answer)) }
+                        TextButton(onClick = { setDraft(draft, entry.id, entry.text) }) { Text(stringResource(R.string.phone_twin_answer)) }
                     }
                     if (entry.candidate) {
                         TextButton(onClick = { update { it.approve(entry.id, !entry.approved) } }) {
@@ -145,16 +151,16 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
                         Text(stringResource(R.string.ai_twin_title))
                         Text(answer)
                     }
-                    TextButton(onClick = { if (update { it.remove(entry.id) } && replyTo == entry.id) { replyTo = null; prompt = null } }) { Text(stringResource(R.string.phone_twin_delete)) }
+                    TextButton(onClick = { if (update { it.remove(entry.id) } && replyTo == entry.id) setDraft(draft, null, null) }) { Text(stringResource(R.string.phone_twin_delete)) }
                 }
             }
             item {
                 val target = replyTo
                 if (target != null) {
                     Text(prompt ?: stringResource(R.string.phone_twin_deleted_source))
-                    TextButton(onClick = { replyTo = null; prompt = null }) { Text(stringResource(R.string.phone_twin_cancel_reply)) }
+                    TextButton(onClick = { setDraft(draft, null, null) }) { Text(stringResource(R.string.phone_twin_cancel_reply)) }
                 }
-                OutlinedTextField(draft, { if (it.length <= 2000) draft = it }, label = { Text(stringResource(R.string.phone_twin_message)) })
+                OutlinedTextField(draft, { if (it.length <= 2000) setDraft(it, replyTo, prompt) }, label = { Text(stringResource(R.string.phone_twin_message)) })
                 Button(enabled = draft.isNotBlank() && (target == null || prompt != null), onClick = {
                     if (update(latest = true) { it.send(draft, target) }) { draft = ""; replyTo = null; prompt = null }
                 }) { Text(stringResource(R.string.phone_twin_send)) }

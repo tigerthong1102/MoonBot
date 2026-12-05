@@ -43,9 +43,12 @@ final class PhoneTwinChatTests: XCTestCase {
     }
 
     func testDraftSurvivesUnlockAndCannotAttachToDeletedQuestion() throws {
-        let chat = try PhoneTwinChat(path: ":memory:")
-        let id = try chat.send("Where?")
-        try chat.saveDraft("Still typing", parent: id)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let first = try PhoneTwinChat(path: file.path)
+        let id = try first.send("Where?")
+        try first.saveDraft("Still typing", parent: id)
+        let chat = try PhoneTwinChat(path: file.path)
         XCTAssertEqual(try chat.draft().prompt, "Where?")
         try chat.remove(id)
         let saved = try chat.draft()

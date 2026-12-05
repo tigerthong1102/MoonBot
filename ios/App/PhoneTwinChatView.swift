@@ -35,7 +35,7 @@ struct PhoneTwinChatView: View {
                         if let prompt = entry.prompt { Text(verbatim: prompt).font(.headline) }
                         Text(verbatim: entry.text)
                         if entry.canAnswer {
-                            Button { replyTo = entry.id; prompt = entry.text } label: { Text("Answer this question", tableName: "PhoneTwin") }
+                            Button { setDraft(draft, replyingTo: entry.id, prompt: entry.text) } label: { Text("Answer this question", tableName: "PhoneTwin") }
                         }
                         if entry.candidate {
                             Button { mutate { try $0.approve(entry.id, enabled: !entry.approved) } } label: {
@@ -46,16 +46,16 @@ struct PhoneTwinChatView: View {
                             LabeledContent { Text(verbatim: answer) } label: { Text("AI Twin", tableName: "PhoneTwin") }
                         }
                         Button(role: .destructive) {
-                            if mutate({ try $0.remove(entry.id) }), replyTo == entry.id { replyTo = nil; prompt = nil }
+                            if mutate({ try $0.remove(entry.id) }), replyTo == entry.id { setDraft(draft, replyingTo: nil, prompt: nil) }
                         } label: { Text("Delete message", tableName: "PhoneTwin") }
                     }
                 }
                 if replyTo != nil {
                     if let prompt { Text(verbatim: prompt) }
                     else { Text("Source question was deleted.", tableName: "PhoneTwin") }
-                    Button { self.replyTo = nil; prompt = nil } label: { Text("Cancel reply", tableName: "PhoneTwin") }
+                    Button { setDraft(draft, replyingTo: nil, prompt: nil) } label: { Text("Cancel reply", tableName: "PhoneTwin") }
                 }
-                TextField(text: Binding(get: { draft }, set: { if $0.utf16.count <= 2000 { draft = $0 } }), axis: .vertical) { Text("Message", tableName: "PhoneTwin") }
+                TextField(text: Binding(get: { draft }, set: { if $0.utf16.count <= 2000 { setDraft($0, replyingTo: replyTo, prompt: prompt) } }), axis: .vertical) { Text("Message", tableName: "PhoneTwin") }
                 Button {
                     if mutate(latest: true, { _ = try $0.send(draft, replyingTo: replyTo) }) { draft = ""; replyTo = nil; prompt = nil }
                 } label: { Text("Send", tableName: "PhoneTwin") }
@@ -91,6 +91,14 @@ struct PhoneTwinChatView: View {
             store = opened
             load([])
         }
+        catch { failed = true }
+    }
+
+    private func setDraft(_ body: String, replyingTo id: Int64?, prompt: String?) {
+        draft = body
+        replyTo = id
+        self.prompt = prompt
+        do { try store?.saveDraft(body, parent: id) }
         catch { failed = true }
     }
 

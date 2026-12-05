@@ -472,6 +472,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         return { revision: expected + 1, enabled, ...(epoch ? { epoch } : {}) };
       }, result => result.revision !== expected);
     },
+    // This changes stored configuration only; each phone read still requires a live paired-device grant.
     setPhone(workspace: string, twinId: string, expected: number, enabled: boolean, ownerCurrent: () => boolean, grantCurrent: () => boolean) {
       let granting = false;
       const check = () => {
@@ -486,13 +487,13 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         if (!row || typeof row.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
         const profile = decodeProfile(JSON.parse(row.profile), workspace, twinId, expected);
         const controls = profile.twin.controls ?? { sourceIds: [], delegations: [], phone: false };
-        if (controls.phone === enabled) return { revision: expected, enabled };
+        if (controls.phone === enabled) return { revision: expected, phoneConfigured: enabled };
         granting = enabled;
         check();
         assertRevision(workspace, twinId, expected);
         const next = { ...profile, twin: { ...profile.twin, revision: expected + 1, updatedAt: Math.max(Date.now(), profile.twin.updatedAt), controls: { ...controls, phone: enabled } } };
         db.prepare("UPDATE twin_memory_profile SET profile=? WHERE singleton=1").run(encodeProfile(next, workspace, twinId, expected + 1));
-        return { revision: expected + 1, enabled };
+        return { revision: expected + 1, phoneConfigured: enabled };
       }, result => result.revision !== expected, check);
     },
     createTwin(workspace: string, expectedEpoch: string, profile: unknown) {

@@ -100,10 +100,10 @@ it("requires current owner and consent to enable phone access and rolls back a r
   expect(() => memory.setPhone("workspace", twinId, 1, true, () => true, () => ++checks === 1)).toThrow("Phone access not authorized");
   expect(memory.profile("workspace")?.revision).toBe(1);
   expect(memory.profile("workspace")?.profile.twin?.controls?.phone).not.toBe(true);
-  expect(memory.setPhone("workspace", twinId, 1, true, () => true, () => true)).toEqual({ revision: 2, enabled: true });
+  expect(memory.setPhone("workspace", twinId, 1, true, () => true, () => true)).toEqual({ revision: 2, phoneConfigured: true });
   expect(memory.profile("workspace")?.profile.twin?.controls?.phone).toBe(true);
-  expect(memory.setPhone("workspace", twinId, 2, true, () => true, () => false)).toEqual({ revision: 2, enabled: true });
-  expect(memory.setPhone("workspace", twinId, 2, false, () => true, () => false)).toEqual({ revision: 3, enabled: false });
+  expect(memory.setPhone("workspace", twinId, 2, true, () => true, () => false)).toEqual({ revision: 2, phoneConfigured: true });
+  expect(memory.setPhone("workspace", twinId, 2, false, () => true, () => false)).toEqual({ revision: 3, phoneConfigured: false });
   expect(memory.profile("workspace")?.profile.twin?.controls?.phone).toBe(false);
   db.close();
 });

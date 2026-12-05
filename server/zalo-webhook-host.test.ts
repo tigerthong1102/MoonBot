@@ -69,7 +69,7 @@ function providerFixture(options: {
 
 it("keeps a provisioned endpoint after an uncertain save and never resends setWebhook", async () => {
   host = await startZaloWebhookHost(home, 0, vi.fn());
-  const vendor = providerFixture({ loseResponse: true, emptyStatus: 200 });
+  const vendor = providerFixture({ loseResponse: true });
   await expect(vendor.run("configure")).resolves.toBe("configuration-unknown");
   await expect(vendor.run("configure")).resolves.toBe("remote-webhook-exists");
   await expect(vendor.run("check")).resolves.toBe("provider-reachable");
@@ -125,9 +125,9 @@ it("refuses an unexpected bot and an invalid public origin before registering an
   expect(vendor.calls).toEqual(["getMe"]);
 });
 
-it("treats an infrastructure HTTP error as unknown rather than an empty registration", async () => {
+it("treats ambiguous provider and infrastructure errors as unknown rather than an empty registration", async () => {
   host = await startZaloWebhookHost(home, 0, vi.fn());
-  for (const emptyStatus of [404, 502]) {
+  for (const emptyStatus of [200, 404, 502]) {
     const vendor = providerFixture({ emptyStatus });
     await expect(vendor.run("configure")).rejects.toThrow();
     expect(vendor.calls).toEqual(["getMe", "getWebhookInfo"]);

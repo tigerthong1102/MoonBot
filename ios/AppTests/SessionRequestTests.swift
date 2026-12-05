@@ -130,7 +130,7 @@ final class SessionRequestTests: XCTestCase {
         let transport = URLSession(configuration: config)
         let endpoint = try XCTUnwrap(CompanionEndpoint(url: "https://roster.example.invalid", kind: .hosted, priority: 1))
         let connection = Connection(id: "roster", name: "Account", host: endpoint.host, port: 443, activeEndpoint: endpoint,
-                                    serverEnvironmentId: "startupbot-mobile:fixture")
+                                    serverEnvironmentId: "startupbot-mobile:" + endpoint.url)
         let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
         let session = Session(fixtureClient: client)
         defer { session.disconnect(); DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }

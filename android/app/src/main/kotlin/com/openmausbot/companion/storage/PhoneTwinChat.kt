@@ -221,7 +221,13 @@ internal class PhoneTwinChat(file: File) : Closeable {
 
     fun importedExcerpts(source: String): List<Pair<String, String>> =
         db.rawQuery("SELECT question,answer FROM import_lessons WHERE source=? ORDER BY rowid", arrayOf(source)).use { rows ->
-            buildList { while (rows.moveToNext()) add(rows.getString(0) to rows.getString(1)) }
+            buildList {
+                while (rows.moveToNext()) {
+                    val question = rows.getString(0)
+                    val answer = rows.getString(1)
+                    if (!PhoneTwinSensitive.blocks(question + "\nA: " + answer)) add(question to answer)
+                }
+            }
         }
 
     fun withdrawImport(source: String) = db.execSQL("DELETE FROM import_lessons WHERE source=?", arrayOf(source))
@@ -246,9 +252,14 @@ internal class PhoneTwinChat(file: File) : Closeable {
                 if (entries.size == PAGE_SIZE) return Page(entries.asReversed(), true)
                 val id = it.getLong(0)
                 val body = it.getString(1)
+                val prompt = it.getString(3)
+                if (PhoneTwinSensitive.blocks((prompt?.let { question -> question + "\nA: " } ?: "") + body)) {
+                    entries += PhoneTwinEntry(id, "••••", null, false, false, false, null, null)
+                    continue
+                }
                 val candidate = it.getInt(4) != 0
                 val root = it.isNull(2)
-                entries += PhoneTwinEntry(id, body, it.getString(3), candidate, it.getInt(5) != 0,
+                entries += PhoneTwinEntry(id, body, prompt, candidate, it.getInt(5) != 0,
                     root && !candidate && (body.endsWith("?") || body.endsWith("？")),
                     if (canRecall && root && !candidate) recall(body, id) else null, it.getString(6))
             }

@@ -252,7 +252,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       };
       const instance = createTwinInboxPairing({
         exactJournal, generatedJournal,
-        generatedProfile: choices => localView("/api/ai-twin/inbox-generated" + (choices ? "?release=choices" : "")),
+        generatedProfile: release => localView("/api/ai-twin/inbox-generated" + (release ? "?release=" + encodeURIComponent(release) : "")),
         generate: async (body, signal) => {
           if (!current()) throw Error("generated_reply_unavailable");
           const res = await localRequest("/api/ai-twin/inbox-generated", { method: "POST", cache: "no-store", signal,

@@ -74,13 +74,23 @@ export function createAiTwinRoutes(deps: {
   learnedStyle: (auth: RequestAuth, sources: readonly string[], allPersonal?: boolean) => AiTwinLearningView["style"];
   blocked: () => boolean;
 }): RouteHandler {
-  const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, choices(auth) {
-    const view = deps.storeFor(auth).get();
+  // A release is offered in the desktop process that will later dispatch it. Keep only the IDs
+  // needed to recheck that single lesson without re-verifying every other source.
+  const offeredLessons = new Map<string, string>();
+  const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, choices(auth, release) {
+    const lessonId = release && offeredLessons.get(release);
+    if (release && !lessonId) return [];
+    const view = deps.storeFor(auth).get(lessonId);
     const style = deps.learnedStyle(auth, view.controls?.sourceIds ?? [], view.controls?.allPersonal);
     const twin = view.twin;
-    return inboxLessonChoices(view, style, lesson => twin ? deps.conversationReleaseWitness?.(auth, {
+    const choices = inboxLessonChoices(view, style, lesson => twin ? deps.conversationReleaseWitness?.(auth, {
       id: twin.id, revision: twin.revision, lessonId: lesson.id,
     }) : undefined);
+    if (!release) {
+      offeredLessons.clear();
+      for (const choice of choices) offeredLessons.set(choice.digest, choice.lessonId);
+    }
+    return release ? choices.filter(choice => choice.digest === release) : choices;
   }, getTwin: () => deps.store.get().twin, blocked: deps.blocked, assertUnattended: deps.assertUnattended }) : null;
   const drafts = createAiTwinPreview(deps.preview);
   const ownerStyle = createOwnerStyleRoutes({ store: deps.store, owner: auth => deps.desktop === true && deps.owner(auth), blocked: deps.blocked, cancelDrafts: () => drafts.cancel() });

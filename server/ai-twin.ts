@@ -331,8 +331,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
         && twinLessonKey(entry.question) === twinLessonKey(question));
       return lesson && { answer: lesson.answer, twinId: twin.id, revision: twin.revision };
     },
-    get(): AiTwinView {
-      return view(read());
+    get(lessonId?: string): AiTwinView {
+      const state = read();
+      if (!lessonId || !state.twin) return view(state);
+      return view({ ...state, twin: { ...state.twin, lessons: state.twin.lessons?.filter(lesson => lesson.id === lessonId) } });
     },
     desktopProofEpoch() {
       const state = read();

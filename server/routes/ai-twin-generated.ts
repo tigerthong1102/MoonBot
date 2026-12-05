@@ -22,7 +22,7 @@ const safe = (text: string) => !holdsCredential(text) && redactSecretsInText(tex
 type Profile = Pick<AiTwinProfile, "id" | "revision" | "paused">;
 
 export function generatedTwinRoute(deps: {
-  choices: (auth: RequestAuth) => {digest: string; question: string; answer: string; format: string; keys: string[]}[];
+  choices: (auth: RequestAuth, release?: string) => {digest: string; question: string; answer: string; format: string; keys: string[]}[];
   getTwin: () => AiTwinProfile | null;
   blocked: () => boolean;
   assertUnattended: (id: string) => void;
@@ -67,12 +67,15 @@ export function generatedTwinRoute(deps: {
     }
     const twin = deps.getTwin();
     const target = current(twin);
-    if (method === "GET")
+    if (method === "GET") {
+      const release = url.searchParams.get("release");
       return json(res, 200, {
         twin: twin && { id: twin.id, revision: twin.revision, paused: twin.paused },
         provider: target?.provider ?? null,
-        ...(target && url.searchParams.get("release") === "choices" && { choices: deps.choices(auth) }),
+        ...(target && release === "choices" && { choices: deps.choices(auth).map(({ digest, question, answer, format }) => ({ digest, question, answer, format })) }),
+        ...(target && release && /^[0-9a-f]{64}$/.test(release) && { choices: deps.choices(auth, release).map(({ digest }) => ({ digest })) }),
       });
+    }
     if (method !== "POST") return json(res, 405, { error: "method_not_allowed" });
     if (!req.headers["content-type"]?.match(/^application\/json(?:;|$)/i))
       return json(res, 415, { error: "json_required" });
@@ -83,10 +86,10 @@ export function generatedTwinRoute(deps: {
       const live = deps.getTwin();
       return live?.id === action.id && live.revision === action.revision && current(live)?.provider.key === action.key;
     }
-    const choice = action.release ? deps.choices(auth).find(row => row.digest === action.release) : undefined;
+    const choice = action.release ? deps.choices(auth, action.release).find(row => row.digest === action.release) : undefined;
     if (action.release && !choice) return json(res, 409, { error: "generated_unavailable" });
     function stillAuthorized() {
-      return valid() && (!choice || deps.choices(auth).some(row => row.digest === choice.digest));
+      return valid() && (!choice || deps.choices(auth, choice.digest).some(row => row.digest === choice.digest));
     }
     const now = Date.now();
     for (const [job, expires] of admitted) if (expires <= now) admitted.delete(job);

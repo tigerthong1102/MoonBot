@@ -21,7 +21,7 @@ export function inboxLessonChoices(view: AiTwinView, style?: AiTwinLearnedStyle,
       if (!proof || !/^[a-f0-9]{64}$/u.test(proof)) return [];
       receipt.push("conversation-v1", proof);
     } else if (lesson.origin !== "manual") return [];
-    return [{ digest: createHash("sha256").update(JSON.stringify(receipt)).digest("hex"),
+    return [{ lessonId: id, digest: createHash("sha256").update(JSON.stringify(receipt)).digest("hex"),
       question, answer, format, keys: twinLessonKeys({ question, aliases }) }];
   });
 }

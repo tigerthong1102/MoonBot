@@ -15,7 +15,7 @@ type Journal = { add(ref: Ref): void; remove(ref: Ref): void; list(owner: string
 export function createTwinInboxPairing(deps: {
   current(): boolean;
   exactProfile?(): Promise<unknown>;
-  generatedProfile?(choices?: boolean): Promise<unknown>;
+  generatedProfile?(release?: string): Promise<unknown>;
   generate?(body: { id: string; revision: number; key: string; question: string; job: string; useProvider: true; release?: string }, signal: AbortSignal): Promise<{ answer: string }>;
   generatedJournal?: Journal;
   reviewGenerated?(input: {room:string;title:string;question:string;answer:string;signal:AbortSignal}): Promise<boolean>;

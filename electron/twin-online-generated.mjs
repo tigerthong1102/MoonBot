@@ -182,7 +182,7 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (!sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
       if (grant.provider.release) {
-        const current = await profile(true);
+        const current = await profile(grant.provider.release);
         if (!current.choices?.some(choice => choice.digest === grant.provider.release) || !sameProvider(grant.provider, current.provider)) throw unavailable();
         live(deadline);
       }

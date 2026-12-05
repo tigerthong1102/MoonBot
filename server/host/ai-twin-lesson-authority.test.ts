@@ -287,7 +287,7 @@ it("keeps cached style evidence after another source exceeds the snapshot budget
   } finally { scan.mockRestore(); }
 });
 
-it("validates saved lesson origins independently of the review snapshot budget", async () => {
+it("withholds saved lessons when their combined evidence exceeds the review snapshot budget", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", f.approved)).status).toBe(200);
   const other = f.store.createBot({ name: "Other" }).threadId;
@@ -298,8 +298,9 @@ it("validates saved lesson origins independently of the review snapshot budget",
   expect((await f.call("/lessons", { ...f.version(), saveAsLesson: true, question: "When is delivery expected?", answer: "Every Wednesday afternoon.", example: { thread: other, message: answer.id, digest: candidate.digest } })).status).toBe(200);
   const filler = Array.from({ length: 1_000 }, (_, index) => ({ id: `padding-${index}`, at: index, role: "bot", kind: "text", text: "x".repeat(9_000), parentId: null } as const));
   const scan = vi.spyOn(f.store, "boundedActivePath").mockImplementation(thread => [...filler, ...(thread === other ? [question, answer] : [f.q, f.a])]);
-  try { expect((await f.call()).data.lessons).toHaveLength(2); }
+  try { expect((await f.call()).data.lessons).toEqual([]); }
   finally { scan.mockRestore(); }
+  expect((await f.call()).data.lessons).toHaveLength(2);
 });
 
 it("does not let an acknowledgment to a bot pause unrelated lessons", async () => {
@@ -464,12 +465,13 @@ it("requests a profile refresh if any selected source is incomplete", async () =
   } finally { bounded.mockRestore(); }
 });
 
-it("retains a saved lesson when unrelated FAQ expansion exceeds the learning budget", async () => {
+it("keeps a saved lesson private when FAQ expansion exceeds the evidence budget", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", f.approved)).status).toBe(200);
   const faq = Array.from({ length: 120 }, (_, i) => `Q: ${i}?\nA: Yes.`).join("\n");
   for (let i = 0; i < 35; i++) f.store.appendMessage(f.thread, { role: "user", kind: "text", text: faq });
-  expect((await f.call()).data.lessons).toHaveLength(1);
+  expect((await f.call()).data.lessons).toEqual([]);
+  expect(f.disk.conversationSources()).toHaveLength(1);
   expect(((await f.call("/learning")).data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
 });
 
@@ -1170,4 +1172,28 @@ it("allows individual review of an ordinary queued follow-up without treating th
   expect((await f.call("/lessons", save)).status).toBe(409);
   expect((await f.call("/lessons", { ...save, example: { ...save.example, confirmMyAnswer: true } })).status).toBe(200);
   expect(review).not.toHaveProperty("style");
+});
+
+it.each([
+  [true, "When are units inspected\nA: Monday.", false],
+  [true, "Correction: units are now inspected Monday.", false],
+  [true, "When are units inspected\nA: Monday.\n" + "x".repeat(2_001), false],
+  [true, "Đính chính: chuyển sang thứ Hai.\n" + "x".repeat(2_001), false],
+  [false, "Correction: units are now inspected Monday.", false],
+  [false, "Sửa lại: thứ Hai.", true],
+] as const)("withholds a saved lesson after an unbound correction (proof=%s, case %#)", async (proof, text, other) => {
+  const f = await fixture(false, undefined, proof);
+  const approved = { ...f.approved, example: { ...f.approved.example, ...(proof ? { confirmMyAnswer: true } : {}) } };
+  const saved = await f.call("/lessons", approved);
+  expect(saved.status).toBe(200);
+  const thread = other ? f.store.createBot({ name: "Other authorized source" }).threadId : f.thread;
+  if (other) f.disk.setLearning({ ...f.version(), thread, enabled: true });
+  const lookup = () => f.call("/lookup", { ...f.version(), question: approved.question });
+  expect((await lookup()).data.lesson?.answer).toBe(approved.answer);
+  f.store.appendMessage(thread, { role: "user", kind: "text", text });
+  expect((await lookup()).data.lesson).toBeNull();
+  expect((await lookup()).data.lesson).toBeNull();
+  await f.call("/preview", { ...f.version(), question: approved.question, key: saved.data.preview!.key, useProvider: true, useMemory: true });
+  expect(f.writer.mock.calls.flat().join(" ")).not.toContain(approved.answer);
+  expect(((await f.call("/learning")).data as unknown as AiTwinLearningView).incompleteSources).toContain(thread);
 });

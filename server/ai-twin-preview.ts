@@ -1,7 +1,7 @@
 import type { ZaloSourceLine } from "../shared/zalo-intelligence.ts";
 import { randomUUID } from "node:crypto";
 import type { AiTwinLearnedStyle, AiTwinLesson, AiTwinProfile, AiTwinPreviewProvider } from "../shared/ai-twin.ts";
-import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
+import { containsTwinCredential, sensitiveTwinLesson } from "../shared/ai-twin-sensitive.ts";
 import { redactSecretsInText } from "../shared/redact.ts";
 import type { SideJobs } from "./side-jobs.ts";
 import { twinLessonKeys } from "./ai-twin-lessons.ts";
@@ -74,11 +74,11 @@ export function createAiTwinPreview(deps: {
       const keys = lessons.flatMap(twinLessonKeys);
       if (new Set(keys).size !== keys.length) return null;
       const variants = lessons.filter((lesson) => lesson.allowProvider === true && twinRecallCandidateCompatible(lesson.question, question)
-        && ![lesson.question, lesson.answer, ...(lesson.aliases ?? [])].some(containsTwinCredential));
+        && !sensitiveTwinLesson(lesson));
       if (!variants.length || containsTwinCredential(question)) return null;
       const checkRecall = () => {
         beforeVerify?.();
-        if ([question, ...variants.flatMap(lesson => [lesson.question, lesson.answer, ...(lesson.aliases ?? [])])].some(containsTwinCredential)) throw new TwinPreviewError("twin_preview_unavailable");
+        if (containsTwinCredential(question) || variants.some(sensitiveTwinLesson)) throw new TwinPreviewError("twin_preview_unavailable");
       };
       const text = await run(twin, key, disconnected, [
         "Find a saved FAQ question that asks for the same information or action as the query. Match paraphrases across languages and changes in politeness, point of view, or wording.",
@@ -108,7 +108,7 @@ export function createAiTwinPreview(deps: {
         context?.lesson?.question, context?.lesson?.answer, ...(context?.lesson?.aliases ?? [])];
       const checkDraft = () => {
         beforeRequest?.();
-        if (content.some(value => value !== undefined && containsTwinCredential(value))) throw new TwinPreviewError("twin_preview_unavailable");
+        if ((context?.lesson && sensitiveTwinLesson(context.lesson)) || content.some(value => value !== undefined && containsTwinCredential(value))) throw new TwinPreviewError("twin_preview_unavailable");
       };
       try { checkDraft(); } catch (error) { return Promise.reject(error); }
       return run(twin, key, disconnected, [

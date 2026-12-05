@@ -850,7 +850,13 @@ class CompanionClient(
     suspend fun forgetExcerpt(scope: MobileHistoryScope, id: String, revision: Int) =
         sendUnit(excerptRequest("forget", scope) { put("id", id); put("revision", revision) })
 
-    data class AccountUsage(val available: Long, val expires: Long?, val settled: Long, val pending: Long)
+    data class AccountUsage(
+        val available: Long,
+        val expires: Long?,
+        val settled: Long,
+        val pending: Long,
+        val pendingBeforeToday: Long? = null,
+    )
 
     suspend fun accountUsage(account: String): AccountUsage {
         val data: JsonObject = send(makeRequest("GET", "/api/account-usage"))
@@ -862,7 +868,10 @@ class CompanionClient(
         require(account.isNotBlank() && data["account"] == JsonPrimitive(account) && data["unit"] == JsonPrimitive("microUSD"))
         val byok = data.getValue("byokTodayUTC").jsonObject
         val expires = if (data.getValue("expires") == JsonNull) null else data.amount("expires")
-        return AccountUsage(data.amount("available"), expires, byok.amount("settled"), byok.amount("pending"))
+        val prior = if ("byokPendingBeforeTodayUTC" in data) {
+            data.amount("byokPendingBeforeTodayUTC").also { require(it >= 0) }
+        } else null
+        return AccountUsage(data.amount("available"), expires, byok.amount("settled"), byok.amount("pending"), prior)
     }
 
     suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))

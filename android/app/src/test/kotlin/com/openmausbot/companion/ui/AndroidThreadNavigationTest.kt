@@ -426,12 +426,13 @@ class AndroidThreadNavigationTest {
     @Test
     fun accountUsageClosesWhenClientChangesUnderTheSameId() {
         answerAction = {
-            json("""{"account":"alice","unit":"microUSD","available":42,"expires":2000000000000,"byokTodayUTC":{"settled":0,"pending":0}}""")
+            json("""{"account":"alice","unit":"microUSD","available":42,"expires":2000000000000,"byokPendingBeforeTodayUTC":7,"byokTodayUTC":{"settled":0,"pending":0}}""")
         }
         mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
         compose.onNodeWithText("Balance and usage").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Next credit expires").assertExists()
+        compose.onNodeWithText("USD 0.000007").assertExists()
         compose.runOnIdle { assertTrue(scene.session.updateAddress(server.url("/").toString())) }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Refresh balance and usage").assertDoesNotExist()
@@ -449,6 +450,7 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Balance and usage").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("USD -0.000001").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Pending reservation").assertExists()
+        compose.onNodeWithText("Data unavailable").assertExists()
         compose.onNodeWithText("USD 1.234567").assertExists()
         compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Balance and usage are unavailable.", substring = true).fetchSemanticsNodes().isNotEmpty() }

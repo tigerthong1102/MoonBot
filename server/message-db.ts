@@ -1,3 +1,5 @@
+import { createTwinSourceGenerations } from "./desktop-twin-revocations.ts";
+import { createVerifiedMessageFile } from "./desktop-twin-database-identity.ts";
 import { createDesktopTwinProvenance, DESKTOP_TWIN_PROOF_SCHEMA, stageDesktopTwinRow } from "./desktop-twin-provenance.ts";
 import { clearTranscriptRows, deleteTranscriptRows, referencingThreads, TRANSCRIPT_RETENTION_SCHEMA } from "./transcript-rows.ts";
 import { randomUUID } from "node:crypto";
@@ -29,7 +31,10 @@ import type { Notification, NotificationLogEntry } from "../shared/notification.
 export type { SearchHit } from "./message-search-query.ts";
 
 const DB_FILE = () => join(DATA_DIR, "messages.db");
+let writeToken: string | undefined;
+const sourceGenerations = createTwinSourceGenerations(join(DATA_DIR, "ai-twin"), () => writeToken);
 let handle: DatabaseSync | null = null;
+const transcriptFile = createVerifiedMessageFile(DB_FILE, db);
 let handlePath: string | null = null;
 let handleCheckedAt = 0;
 let statements = new Map<string, StatementSync>();
@@ -46,7 +51,7 @@ function open(): DatabaseSync {
   try {
     chmodSync(file, 0o600);
   } catch {}
-  const db = new DatabaseSync(file);
+  const db = transcriptFile.open(file);
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA synchronous = NORMAL");
   db.exec(`
@@ -119,6 +124,7 @@ function open(): DatabaseSync {
   migrateWorkBotLinks(db);
   ensureRecallIndex(db);
   ensureMemoryIndex(db);
+  sourceGenerations.install(db);
   return db;
 }
 
@@ -147,7 +153,11 @@ const UPSERT_MESSAGE =
 const messageRow = (threadId: string, message: Message) =>
   [threadId, message.id, message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message), cjkSearchText(message.text)] as const;
 
-export const desktopTwinProvenance = createDesktopTwinProvenance(db);
+export const desktopTwinProvenance = {
+  ...createDesktopTwinProvenance(db, thread => transcriptFile.current() === true && sourceGenerations.current(db(), thread)),
+  sourceCurrent(thread: string) { return sourceGenerations.current(db(), thread); },
+  fileCurrent: transcriptFile.current,
+};
 export const learnedSkillUsage = createSkillUsage(prepared);
 export const workBotDataJournal = createWorkBotDataJournal(db, writeFollowups);
 
@@ -196,6 +206,7 @@ function transaction<T>(fn: (database: DatabaseSync) => T): T {
   }
   database.exec("BEGIN IMMEDIATE");
   transactionDepth = 1;
+  writeToken = randomUUID();
   try {
     const result = fn(database);
     database.exec("COMMIT");
@@ -205,6 +216,7 @@ function transaction<T>(fn: (database: DatabaseSync) => T): T {
     throw error;
   } finally {
     transactionDepth = 0;
+    writeToken = undefined;
   }
 }
 
@@ -214,9 +226,10 @@ function writeFollowups(write: (connection: DatabaseSync) => void): void {
   connection.exec("PRAGMA synchronous = FULL");
   try {
     connection.exec("BEGIN IMMEDIATE");
+    writeToken = randomUUID();
     try { write(connection); connection.exec("COMMIT"); }
     catch (error) { connection.exec("ROLLBACK"); throw error; }
-  } finally { connection.exec("PRAGMA synchronous = NORMAL"); }
+  } finally { writeToken = undefined; connection.exec("PRAGMA synchronous = NORMAL"); }
 }
 
 export interface StoredCommandReceipt {
@@ -981,6 +994,7 @@ export function closeMessageDb(): void {
     handle?.close();
   } catch {}
   handle = null;
+  sourceGenerations.close();
   handlePath = null;
   statements = new Map();
 }

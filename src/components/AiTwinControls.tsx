@@ -118,7 +118,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         })}</p>}
         {loading ? <><span role="status" className="sr-only">{t("settings.aiTwin.loadingSources")}</span><div aria-hidden="true" style={{ height: resultsHeight }} /></> : <div ref={results}>
         {scopes?.personalDiscovery && <p role="status" className="text-[13px]">
-          {t(scopes.personalDiscovery === "scanning" ? "settings.aiTwin.personalScanning" : "settings.aiTwin.personalTooLarge")}
+          {t(scopes.personalDiscovery === "source_changed" ? "settings.aiTwin.sourceChanged" : scopes.personalDiscovery === "scanning" ? "settings.aiTwin.personalScanning" : "settings.aiTwin.personalTooLarge")}
         </p>}
         {scanPaused && <button type="button" className="ui-button" onClick={() => {
           scanDeadline.current = Date.now() + 45_000;

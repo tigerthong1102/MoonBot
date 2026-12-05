@@ -101,6 +101,14 @@ where they belong instead of adding new places.
   Show one confirmation in that conversation naming what will be erased and
   what will be kept. The person can cancel before deletion. Retaining a copy
   for Undo would defeat the request to erase the transcript.
+  On desktop, Twin keeps a private SQLite record of enrolled conversation
+  hashes and random revision tokens. The app records a new token before a
+  transcript edit, deletion or receipt revocation commits. A restored or
+  interrupted conversation whose token no longer matches stays unavailable
+  for suggestions and saved answers. Workspace backups omit these records.
+  A full-device rollback that restores both independent records is beyond
+  the protection a local installation can verify.
+
   The same exception applies when the person permanently deletes an AI Twin
   profile. Confirm once in that profile and name the writing preferences that
   will be deleted, along with its lessons and grants. Keeping a copy for Undo would retain that personal data.

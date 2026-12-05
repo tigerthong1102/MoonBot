@@ -2189,6 +2189,7 @@
   "settings.aiTwin.learningDisclosure": "Select up to 12 private chats. AI Twin learns from recent writing and suggests question and answer pairs from your messages. Review a suggestion to save it as a separate lesson you can forget.",
   "settings.aiTwin.continueScanning": "Continue checking conversations",
   "settings.aiTwin.personalScanning": "Checking which personal conversations are eligible…",
+  "settings.aiTwin.sourceChanged": "Verification paused because saved conversations or device permissions changed. Check the source. After restoring an older backup, use a new conversation to teach Twin.",
   "settings.aiTwin.personalTooLarge": "Automatic learning is paused because the conversation history exceeds the current verification limit. You can turn off automatic learning and select individual conversations.",
   "settings.aiTwin.enableDesktopAutomatic": "Allow learning from new desktop conversations",
   "settings.aiTwin.desktopAutomaticDisclosure": "After you turn this on, use New conversation in the desktop app. Twin can suggest lessons from messages you type there. Earlier, imported, phone and queued messages are excluded. Twin checks up to 32 conversations, each with up to 2,000 messages in total and 128 from you. Conversations with unverified messages are excluded. You review each suggestion before saving.",

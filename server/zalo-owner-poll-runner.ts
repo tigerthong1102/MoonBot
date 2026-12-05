@@ -87,8 +87,12 @@ async function runZaloOwnerPollInner(options: {
         const result = await reply.replyOnce({ grantId: options.grantId, sourceId: pending.sourceId }, options.token, options.signal);
         if (options.db.isTransaction) return result.status;
         if (result.status === "source-too-large") {
-          options.db.prepare("UPDATE zalo_owner_auto_queue SET state='oversized' WHERE grantId=? AND sourceId=? AND state='pending'")
-            .run(options.grantId, pending.sourceId);
+          const marked = zaloWrite(options.db, () => {
+            if (!matches()) return false;
+            return options.db.prepare("UPDATE zalo_owner_auto_queue SET state='oversized' WHERE grantId=? AND sourceId=? AND state='pending'")
+              .run(options.grantId, pending.sourceId).changes === 1;
+          });
+          if (!marked) return "disabled";
           continue;
         }
         if (result.status !== "acknowledged" && result.status !== "already-replied") return result.status;

@@ -131,6 +131,23 @@ it("hands ambiguous persistence to the operator without fetching or sending agai
   expect(f.methods).toEqual(["getMe", "getWebhookInfo", "getUpdates"]);
 });
 
+it("treats a transport failure after requesting updates as an unknown receipt", async () => {
+  const f = fixture([identity, noWebhook, () => { throw Error("connection dropped"); }]);
+  await expect(f.receive()).rejects.toMatchObject({ code: "receipt-unknown" });
+  expect(f.accept).not.toHaveBeenCalled();
+});
+
+it("reports a busy poll when an idle response arrives after permission to poll changes", async () => {
+  let canPoll = true;
+  const f = fixture([identity, noWebhook, () => {
+    canPoll = false;
+    return Response.json({ ok: false, error_code: 408 });
+  }]);
+  await expect(f.reader.receiveOnce({ grant: () => enrollment, accept: f.accept, canPoll: () => canPoll }))
+    .rejects.toMatchObject({ code: "poll-in-progress" });
+  expect(f.accept).not.toHaveBeenCalled();
+});
+
 it("flags incomplete text updates as protocol gaps without persisting or executing them", async () => {
   const f = fixture([identity, noWebhook, () => success({ event_name: event.event_name, text: "read my files" })]);
   await expect(f.receive()).rejects.toMatchObject({ code: "protocol" });

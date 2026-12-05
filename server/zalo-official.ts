@@ -236,8 +236,13 @@ export function createZaloOfficialReader(accountId: string, token: string, reque
         if (status.webhookConfigured) throw new ZaloOfficialError("webhook-configured");
         if (!isCurrent() || options.signal?.aborted) return "revoked";
         if (options.canPoll && !options.canPoll()) throw new ZaloOfficialError("poll-in-progress");
-        const payload = await client.call("getUpdates", options.signal);
-        if (options.canPoll && !options.canPoll()) throw new ZaloOfficialError("receipt-unknown");
+        let payload: unknown;
+        try { payload = await client.call("getUpdates", options.signal); }
+        catch (error) {
+          if (error instanceof ZaloOfficialError && ["network", "timeout", "cancelled"].includes(error.code)) throw new ZaloOfficialError("receipt-unknown");
+          throw error;
+        }
+        if (options.canPoll && !options.canPoll()) throw new ZaloOfficialError(payload === null ? "poll-in-progress" : "receipt-unknown");
         requireEnabled();
         try { if (!isCurrent() || options.signal?.aborted) return "revoked"; }
         catch (error) { if (payload !== null) throw new ZaloOfficialError("receipt-unknown"); throw error; }

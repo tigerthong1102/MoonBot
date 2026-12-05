@@ -144,3 +144,17 @@ it("sets aside an oversized prompt and continues to a later message", async () =
     expect(f.db.prepare("SELECT sourceId,state FROM zalo_owner_auto_queue").all()).toEqual([{ sourceId: "message-1", state: "oversized" }]);
   } finally { controller.abort(); f.db.close(); }
 }, 10_000);
+
+it("leaves an oversized message pending if authorization is revoked during drafting", async () => {
+  const f = fixture();
+  try {
+    f.options.localRequest = async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as { prompt: string };
+      if (!body.prompt.startsWith("synthetic ")) f.options.allowed = () => false;
+      return Response.json({ error: "request exceeds context" }, { status: 400 });
+    };
+    expect(await runZaloOwnerPoll(f.options)).toBe("disabled");
+    expect(f.db.prepare("SELECT state FROM zalo_owner_auto_queue").all()).toEqual([{ state: "pending" }]);
+    expect(f.sends).toBe(0);
+  } finally { f.db.close(); }
+}, 10_000);

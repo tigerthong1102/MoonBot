@@ -479,7 +479,7 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
-    private func exercise<Result: Sendable>(status: Int, body: String, replace: Bool, sameID: Bool = false, fleet: Fleet? = nil, operation: @escaping @MainActor (Session, Bot) async -> Result) async throws -> (Session, Result) {
+    private func exercise<Result: Sendable>(status: Int, body: String, replace: Bool, sameID: Bool = false, restartRuntime: Bool = true, fleet: Fleet? = nil, operation: @escaping @MainActor (Session, Bot) async -> Result) async throws -> (Session, Result) {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]
         let transport = URLSession(configuration: config)
@@ -496,7 +496,7 @@ final class SessionRequestTests: XCTestCase {
         await fulfillment(of: [started], timeout: 5)
         if replace {
             let next = Connection(id: sameID ? "old" : "new", name: "New fixture", host: "127.0.0.1", port: 19992)
-            session.replaceFixtureClient(CompanionClient(connection: next, token: "new-fixture-only", session: transport))
+            session.replaceFixtureClient(CompanionClient(connection: next, token: "new-fixture-only", session: transport), restartRuntime: restartRuntime)
             session.actionError = "current connection notice"
         }
         try DeferredResponseProtocol.finish(status: status, body: body)
@@ -863,12 +863,14 @@ final class SessionRequestTests: XCTestCase {
         {"threadId":"thread","messageId":"old-hit","at":1,"role":"bot","kind":"text","snippet":"Old","matchStart":0,"matchLength":3,"botId":"bot","name":"Fixture","onActivePath":true}
         """#.utf8))
         let body = #"{"messages":[{"id":"old-hit","role":"bot","kind":"text","at":1,"text":"Old"}],"activeLeafId":"old-hit","hasMore":false}"#
-        let (session, opened) = try await exercise(status: 200, body: body, replace: true, sameID: true,
-            fleet: Fleet(bots: [target], groups: [])) { session, _ in await session.open(hit) }
-        XCTAssertNil(opened)
-        XCTAssertNil(session.focusedMessageId)
-        XCTAssertTrue(session.state.transcript(forThread: "thread").isEmpty)
-        XCTAssertEqual(session.actionError, "current connection notice")
+        for restart in [true, false] {
+            let (session, opened) = try await exercise(status: 200, body: body, replace: true, sameID: true, restartRuntime: restart,
+                fleet: Fleet(bots: [target], groups: [])) { session, _ in await session.open(hit) }
+            XCTAssertNil(opened)
+            XCTAssertNil(session.focusedMessageId)
+            XCTAssertTrue(session.state.transcript(forThread: "thread").isEmpty)
+            XCTAssertEqual(session.actionError, "current connection notice")
+        }
     }
 
     @MainActor

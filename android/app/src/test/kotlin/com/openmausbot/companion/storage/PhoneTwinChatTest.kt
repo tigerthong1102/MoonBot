@@ -48,6 +48,112 @@ class PhoneTwinChatTest {
         }
     }
 
+    @Test fun importRejectsSensitiveDraftPairsSourceNamesAndEdits() {
+        PhoneTwinChat(File(temp.root, "sensitive-import.sqlite")).use { chat ->
+            for (question in listOf("What is the passcode?", "Mã đăng nhập là gì?", "Password", "What is the recovery phrase?", "What is the private key?", "What is the client secret?", "What is the security code?", "What is the recovery code?")) {
+                assertFails { chat.saveImportDraft(PhoneTwinChat.ImportDraft(transcript = question + "\nA: synthetic")) }
+                assertEquals("", chat.importDraft().transcript)
+                assertFails { chat.importLessons("safe.md", listOf(question to "synthetic")) }
+            }
+            val draft = PhoneTwinChat.ImportDraft(transcript = "safe fragment")
+            chat.saveImportDraft(draft)
+            assertFails { chat.saveImportDraft(draft.copy(transcript = "OTP: 123456")) }
+            assertEquals(PhoneTwinChat.ImportDraft(), chat.importDraft())
+            assertFails { chat.importLessons("safe.md", listOf("Office?" to "North", "What is the password?" to "example")) }
+            assertFails { chat.importLessons("token=value.txt", listOf("Office?" to "North")) }
+            assertTrue(chat.importedSources().isEmpty())
+            val id = chat.send("Q: Office?\nA: North")
+            chat.approve(id, true)
+            assertFails { chat.editAnswer(id, "4111-1111-1111-1111") }
+            assertFails { chat.saveProfile("OTP: 123456", false) }
+            assertFalse(chat.exportLessons().contains("4111"))
+        }
+    }
+
+    @Test fun privateProfileEditingExportPauseAndDeleteAfterReopening() {
+        val file = File(temp.root, "profile.sqlite")
+        PhoneTwinChat(file).use { chat ->
+            val id = chat.send("Q: Who?\nA: Ana")
+            chat.saveProfile("Home", false)
+            chat.approve(id, true)
+            chat.send("Who?")
+            chat.editAnswer(id, "Binh")
+            assertNull(chat.page().entries.last().recalled)
+            chat.approve(id, true)
+            chat.importLessons("note.txt", listOf("When?" to "Tomorrow"))
+            chat.send("Q: Hidden?\nA: Private")
+            val exported = org.json.JSONObject(chat.exportLessons())
+            assertEquals("Home",exported.getString("name"))
+            val lessons = exported.getJSONArray("lessons")
+            assertEquals(listOf("Binh","Tomorrow"), List(lessons.length()) { lessons.getJSONObject(it).getString("answer") }.sorted())
+            chat.saveProfile("Home", true)
+        }
+        PhoneTwinChat(file).use { chat ->
+            assertTrue(chat.profile().paused)
+            assertNull(chat.page().entries.first { it.text == "Who?" }.recalled)
+            assertFails { chat.exportLessons() }
+            assertFails { chat.send("Who?") }
+            assertFails { chat.approve(1, true) }
+            assertFails { chat.importLessons("later", listOf("Q" to "A")) }
+            chat.saveDraft("draft", null)
+            chat.deleteTwin()
+        }
+        PhoneTwinChat(file).use { chat ->
+            assertTrue(chat.page().entries.isEmpty())
+            assertTrue(chat.importedSources().isEmpty())
+            assertEquals("", chat.profile().name)
+            assertEquals("", chat.draft().body)
+        }
+    }
+
+    @Test fun importDraftSurvivesRestartAndConflictingSourcesWithdrawIndependently() {
+        val file = File(temp.root, "draft.sqlite")
+        val draft = PhoneTwinChat.ImportDraft("Where?\nNorth", "file.md", "Where?", "North", listOf("Where?" to "North"))
+        PhoneTwinChat(file).use { it.saveImportDraft(draft) }
+        PhoneTwinChat(file).use { chat ->
+            assertEquals(draft, chat.importDraft())
+            assertTrue(chat.importedSources().isEmpty())
+            assertFails { chat.importLessons("invalid", listOf("Where?" to "North", "Where?" to "South")) }
+            assertEquals(draft, chat.importDraft())
+            chat.importLessons("north.md", listOf("Where?" to "North"))
+            assertEquals(PhoneTwinChat.ImportDraft(), chat.importDraft())
+            chat.importLessons("south.md", listOf("Where?" to "South"))
+            chat.send("Where?")
+            assertNull(chat.page().entries.last().recalled)
+            val sources = chat.importedSources().associate { (id, name) -> name to id }
+            chat.withdrawImport(sources.getValue("north.md"))
+            assertEquals("South", chat.page().entries.last().recalled)
+            chat.withdrawImport(sources.getValue("south.md"))
+            assertNull(chat.page().entries.last().recalled)
+            chat.saveImportDraft(draft)
+            chat.saveImportDraft(PhoneTwinChat.ImportDraft())
+            assertEquals(PhoneTwinChat.ImportDraft(), chat.importDraft())
+        }
+    }
+
+    @Test fun importedSourcesRemainSeparateFromChatAndWithdrawAtomically() {
+        val file = File(temp.root, "import.sqlite")
+        PhoneTwinChat(file).use { chat ->
+            chat.send("Where?")
+            chat.saveDraft("unfinished", null)
+            assertFails { chat.importLessons("notes.md", listOf("Where?" to "wrong", "Where?" to "partial")) }
+            assertTrue(chat.importedSources().isEmpty())
+            chat.importLessons("notes.md", listOf("Where?" to "Hà Nội", "When?" to "Tomorrow"))
+            assertEquals("unfinished", chat.draft().body)
+        }
+        PhoneTwinChat(file).use { chat ->
+            assertNull(chat.page().entries.last().recalled)
+            chat.send("Where?")
+            assertEquals("Hà Nội", chat.page().entries.last().recalled)
+            val (source, name) = chat.importedSources().single()
+            assertEquals("notes.md", name)
+            assertEquals(listOf("Hà Nội", "Tomorrow"), chat.importedExcerpts(source).map { it.second })
+            chat.withdrawImport(source)
+            assertNull(chat.page().entries.last().recalled)
+            assertTrue(chat.importedSources().isEmpty())
+        }
+    }
+
     @get:Rule val temp = TemporaryFolder()
 
     @Test fun approvalAmbiguityAndWithdrawalSurviveRestart() {

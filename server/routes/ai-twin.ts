@@ -1,11 +1,12 @@
 import { generatedTwinPath, generatedTwinRoute } from "./ai-twin-generated.ts";
+import { createTwinLessonPageRoute, type TwinLessonPages } from "./ai-twin-lesson-page.ts";
 import { ZALO_OWNER_STYLE_PATH } from "../../shared/zalo-owner-style.ts";
 import { ZALO_RECIPES, type ZaloRecipe } from "../../shared/zalo-intelligence.ts";
 import type { TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { z } from "zod";
 import { holdsCredential, redactSecretsInText } from "../../shared/redact.ts";
 import {
-  AI_TWIN_ALL_PERSONAL_PATH, AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_LOOKUP_PATH,
+  AI_TWIN_ALL_PERSONAL_PATH, AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_LESSON_PAGE_PATH, AI_TWIN_LOOKUP_PATH,
   AI_TWIN_PATH, AI_TWIN_PHONE_PATH, AI_TWIN_PREVIEW_PATH, AI_TWIN_QUESTION_MAX,
   AI_TWIN_FORGET_MANY_PATH,
   type AiTwinLearningView, type AiTwinView,
@@ -71,11 +72,14 @@ export function createAiTwinRoutes(deps: {
   learning: (auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string; question?: string }, allPersonal?: boolean) => AiTwinLearningView;
   learnedStyle: (auth: RequestAuth, sources: readonly string[], allPersonal?: boolean) => AiTwinLearningView["style"];
   blocked: () => boolean;
+  lessonPages?: TwinLessonPages;
 }): RouteHandler {
   const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, getTwin: () => deps.store.get().twin, blocked: deps.blocked, assertUnattended: deps.assertUnattended }) : null;
   const drafts = createAiTwinPreview(deps.preview);
   const ownerStyle = createOwnerStyleRoutes({ store: deps.store, owner: auth => deps.desktop === true && deps.owner(auth), blocked: deps.blocked, cancelDrafts: () => drafts.cancel() });
+  const pages = deps.lessonPages && createTwinLessonPageRoute({ owner: deps.owner, blocked: deps.blocked, pages: deps.lessonPages });
   return async ctx => {
+    if (ctx.path === AI_TWIN_LESSON_PAGE_PATH) return pages ? pages(ctx) : ctx.json(ctx.res, 404, { error: "not_found" });
     if (ctx.path === generatedTwinPath) return generated && deps.owner(ctx.auth) ? generated(ctx) : ctx.json(ctx.res,404,{error:"not_found"});
     if (ctx.path === ZALO_OWNER_STYLE_PATH) return ownerStyle(ctx);
     const { req, res, path, method, auth, json, readBody } = ctx;

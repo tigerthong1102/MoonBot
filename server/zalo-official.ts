@@ -252,23 +252,36 @@ export function createZaloOfficialReader(accountId: string, token: string, reque
   };
 }
 
+export async function verifyZaloWebhookAbsent(token: string, signal: AbortSignal, request: typeof fetch = fetch) {
+  const value = await officialClient(token, request, false, true).call("getWebhookInfo", signal);
+  const webhook = z.object({ url: z.string() }).safeParse(value);
+  return webhook.success && webhook.data.url === "";
+}
+
 export async function receiveOfficialIntoInbox(reader: ReturnType<typeof createZaloOfficialReader>,
   inbox: ReturnType<typeof createZaloInbox>, grantId: string, signal?: AbortSignal,
-  onPersisted?: (event: ZaloEvent) => void, allowed: () => boolean = () => true, distinguishErasure = false) {
+  onPersisted?: (event: ZaloEvent) => void, allowed: () => boolean = () => true, distinguishErasure = false, ownerNonce?: string) {
   requireEnabled();
   if (!allowed() || inbox.grant(grantId)?.adapter !== "official") return "revoked";
-  const lease = inbox.beginOfficialPoll(grantId);
+  const lease = inbox.beginOfficialPoll(grantId, ownerNonce);
   if (!lease) return inbox.grant(grantId) ? "poll-in-progress" : "revoked";
   let observed = false;
+  let failed = false;
+  let failure: unknown;
+  let result: Awaited<ReturnType<typeof reader.receiveOnce>> | undefined;
   try {
-    const result = await reader.receiveOnce({
+    result = await reader.receiveOnce({
       grant: () => allowed() ? inbox.grant(grantId) : undefined,
       accept: (event, epoch) => allowed() ? inbox.accept(event, epoch, lease, onPersisted, distinguishErasure) : "revoked",
       signal,
     });
     observed = result === "persisted" || result === "duplicate" || result === "idle" || result === "ignored" || result === "erased" || result === "expired";
-    return result;
-  } finally {
-    inbox.finishOfficialPoll(lease, observed);
+  } catch (error) {
+    failed = true;
+    failure = error;
   }
+  try { inbox.finishOfficialPoll(lease, observed); }
+  catch { if (!failed) { failed = true; failure = new ZaloOfficialError("receipt-unknown"); } }
+  if (failed) throw failure;
+  return result!;
 }

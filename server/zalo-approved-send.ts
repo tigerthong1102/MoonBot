@@ -69,12 +69,14 @@ export function createZaloReplyStore(db: DatabaseSync, accountId: string, allowe
     },
     async send(input: ApproveReply, token: string, signal: AbortSignal, request: typeof fetch = fetch,
       beforeReserve?: () => Promise<boolean>) {
+      if (db.isTransaction) return { status: "changed" } as const;
       if (pollingGrantId && !beforeReserve) return { status: "changed" } as const;
       if (!checked(input) || signal.aborted) return { status: "changed" } as const;
       try { await verifyZaloOfficialIdentity(token, accountId, signal, request); }
       catch { return { status: "identity-failed" } as const; }
       try { if (beforeReserve && (!await beforeReserve() || signal.aborted)) return { status: "changed" } as const; }
       catch { return { status: "changed" } as const; }
+      if (db.isTransaction) return { status: "changed" } as const;
       const reserved = zaloWrite(db, () => {
         const valid = checked(input);
         if (!valid || signal.aborted) return;
@@ -90,8 +92,9 @@ export function createZaloReplyStore(db: DatabaseSync, accountId: string, allowe
         const receipt = await sendZaloPrivateText(token, reserved.chatId, input.text, signal, request);
         return zaloWrite(db, () => {
           reserved.confirm();
-          if (!source(input)) return { status: "unknown" } as const;
-          db.prepare("UPDATE zalo_reply_actions SET state='acknowledged',receiptId=? WHERE actionId=?").run(receipt, input.actionId);
+          const saved = db.prepare("UPDATE zalo_reply_actions SET state='acknowledged',receiptId=? WHERE actionId=? AND state='unknown'")
+            .run(receipt, input.actionId);
+          if (saved.changes !== 1) return { status: "unknown" } as const;
           return { status: "acknowledged", receiptId: receipt } as const;
         });
       } catch { return { status: "unknown" } as const; }

@@ -10,7 +10,7 @@ import { zaloWrite } from "./zalo-write.ts";
 
 const active = new Set<string>();
 
-export async function runZaloOwnerPoll(options: {
+async function runZaloOwnerPollInner(options: {
   db: DatabaseSync;
   accountId: string;
   grantId: string;
@@ -25,6 +25,7 @@ export async function runZaloOwnerPoll(options: {
   now?: () => number;
 }) {
   if (active.has(options.accountId)) return "busy" as const;
+  if (options.db.isTransaction) return "unavailable" as const;
   const inbox = createZaloInbox(options.db, options.now);
   const ledger = zaloSendLedger(options.db, options.accountId);
   options.db.exec(`CREATE TABLE IF NOT EXISTS zalo_owner_auto_queue (
@@ -86,7 +87,7 @@ export async function runZaloOwnerPoll(options: {
       const receipt = await receiveOfficialIntoInbox(reader, inbox, options.grantId, options.signal, event => {
         options.db.prepare("INSERT OR IGNORE INTO zalo_owner_auto_queue(grantId,sourceId) VALUES(?,?)")
           .run(options.grantId, event.messageId);
-      }, matches, true);
+      }, matches, true, nonce);
       if (!matches()) return "disabled" as const;
       if (receipt !== "persisted" && receipt !== "idle" && receipt !== "ignored" && receipt !== "duplicate" && receipt !== "expired" && receipt !== "erased") {
         return receipt;
@@ -98,8 +99,13 @@ export async function runZaloOwnerPoll(options: {
     if (error instanceof ZaloOfficialError && error.code === "receipt-unknown") return "receipt-unknown" as const;
     return options.signal.aborted || !options.allowed() ? "disabled" as const : "unavailable" as const;
   } finally {
-    try { options.db.prepare("DELETE FROM zalo_owner_auto_lease WHERE accountId=? AND nonce=?").run(options.accountId, nonce); }
+    try { if (!options.db.isTransaction) options.db.prepare("DELETE FROM zalo_owner_auto_lease WHERE accountId=? AND nonce=?").run(options.accountId, nonce); }
     catch {}
     finally { active.delete(options.accountId); }
   }
+}
+
+export async function runZaloOwnerPoll(options: Parameters<typeof runZaloOwnerPollInner>[0]) {
+  try { return await runZaloOwnerPollInner(options); }
+  catch { return options.signal.aborted || !options.allowed() ? "disabled" as const : "unavailable" as const; }
 }

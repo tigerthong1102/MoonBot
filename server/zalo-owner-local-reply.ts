@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { createZaloOwnerDraft } from "./zalo-owner-local-text.ts";
 import { startZaloLocalServer } from "./zalo-owner-local-server.ts";
 import { createZaloReplyStore } from "./zalo-approved-send.ts";
-import { createZaloOfficialReader } from "./zalo-official.ts";
+import { verifyZaloWebhookAbsent } from "./zalo-official.ts";
 
 export function createZaloOwnerLocalReply(options: {
   db: DatabaseSync;
@@ -49,8 +49,7 @@ export function createZaloOwnerLocalReply(options: {
         used = true;
         sending = true;
         const beforeReserve = options.pollingGrantId ? async () => {
-          const status = await createZaloOfficialReader(options.accountId, token, options.zaloRequest).probe(signal);
-          return status.webhookConfigured === false && sourceCurrent();
+          return await verifyZaloWebhookAbsent(token, signal, options.zaloRequest) && sourceCurrent();
         } : undefined;
         return await store.send({ grantId: source.grantId, sourceId: source.sourceId, text,
           actionId: preview.actionId, digest: preview.digest }, token, signal, options.zaloRequest, beforeReserve);

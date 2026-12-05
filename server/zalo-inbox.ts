@@ -111,12 +111,15 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         return { ...observed, ...(webhookTiming.length ? { webhookTiming } : {}), lastPoll: scope.lastPoll, recentGaps, completeHistory: false as const };
       });
     },
-    beginOfficialPoll(grantId: string) {
+    beginOfficialPoll(grantId: string, ownerNonce?: string) {
       return write(() => {
         const time = now();
         prune(time);
         const scope = grant(grantId);
         if (scope?.adapter !== "official" || db.prepare("SELECT 1 FROM zalo_webhook_endpoints WHERE accountId=?").get(scope.accountId)) return undefined;
+        const autoTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_owner_auto_lease'").get();
+        if (autoTable && db.prepare("SELECT 1 FROM zalo_owner_auto_lease WHERE accountId=? AND until>? AND nonce<>?")
+          .get(scope.accountId, time, ownerNonce ?? "")) return undefined;
         const existing = db.prepare("SELECT until FROM zalo_poll_leases WHERE accountId=?").get(scope.accountId);
         if (existing && Number(existing.until) > time) return undefined;
         gap(scope, scope.lastPoll ?? scope.since, time);

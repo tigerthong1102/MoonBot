@@ -101,7 +101,7 @@ it.each(["draft-failure", "unknown-send"])("keeps the queued message after %s an
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT", "1");
   const db = new DatabaseSync(":memory:");
   const controller = new AbortController();
-  let now = Date.now(), polls = 0, sends = 0, healthy = false, webhook = false, takeover = false, identityCalls = 0, identityTakeover = false;
+  let now = Date.now(), polls = 0, sends = 0, healthy = false, webhook = false, takeover = false, identityCalls = 0, identityTakeover = false, identityTransaction = false;
   try {
     const inbox = createZaloInbox(db, () => now);
     const grantId = inbox.enroll({ adapter: "official", accountId: "bot", conversationType: "direct",
@@ -110,7 +110,8 @@ it.each(["draft-failure", "unknown-send"])("keeps the queued message after %s an
       const method = new URL(String(input)).pathname.split("/").pop();
       if (method === "getMe") {
         identityCalls++;
-        if (identityTakeover && identityCalls === 3) webhook = true;
+        if (identityTakeover && identityCalls === 2) webhook = true;
+        if (identityTransaction && identityCalls === 2) db.exec("BEGIN IMMEDIATE");
         return Response.json({ ok: true, result: { id: "bot" } });
       }
       if (method === "getWebhookInfo") return Response.json({ ok: true, result: { url: webhook ? "https://example.test/hook" : "" } });
@@ -143,6 +144,10 @@ it.each(["draft-failure", "unknown-send"])("keeps the queued message after %s an
     expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(1);
     healthy = true;
     if (failure === "draft-failure") {
+      db.exec("BEGIN IMMEDIATE");
+      expect(await runZaloOwnerPoll(options)).toBe("unavailable");
+      expect(sends).toBe(0);
+      db.exec("ROLLBACK");
       webhook = true;
       expect(await runZaloOwnerPoll(options)).toBe("unavailable");
       expect(sends).toBe(0);
@@ -159,6 +164,10 @@ it.each(["draft-failure", "unknown-send"])("keeps the queued message after %s an
       expect(await runZaloOwnerPoll(options)).toBe("changed");
       expect(sends).toBe(0);
       identityTakeover = false; webhook = false;
+      identityCalls = 0; identityTransaction = true;
+      expect(await runZaloOwnerPoll(options)).toBe("changed");
+      expect(sends).toBe(0);
+      db.exec("ROLLBACK"); identityTransaction = false; now += 180_001;
     }
     expect(await runZaloOwnerPoll(options)).toBe(failure === "unknown-send" ? "unknown" : "disabled");
     expect(polls).toBe(1);
@@ -249,6 +258,8 @@ it("honors a database lease held by another process and reclaims it after expiry
     const options = { db, grantId, accountId: "bot", owner: { senderId: "owner", conversationId: "chat" },
       token: "1:fixture", model: "fixture", allowed: () => true, signal: controller.signal, now: () => now, zaloRequest };
     expect(await runZaloOwnerPoll(options)).toBe("busy");
+    const reader = createZaloOfficialReader("bot", "1:fixture", zaloRequest);
+    expect(await receiveOfficialIntoInbox(reader, inbox, grantId)).toBe("poll-in-progress");
     expect(requests).toBe(0);
     now += 10_001;
     expect(await runZaloOwnerPoll(options)).toBe("disabled");
@@ -281,3 +292,75 @@ it("releases the process guard when a concurrent writer blocks lease cleanup", a
     controller.abort(); other.close(); db.close(); rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it("preserves an ambiguous receipt when another writer blocks persistence and cleanup", async () => {
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT", "1");
+  const dir = mkdtempSync(join(tmpdir(), "zalo-receipt-lock-"));
+  const db = new DatabaseSync(join(dir, "inbox.sqlite")), other = new DatabaseSync(join(dir, "inbox.sqlite"));
+  let now = Date.now(), locked = false;
+  try {
+    const inbox = createZaloInbox(db, () => now);
+    const grantId = inbox.enroll({ adapter: "official", accountId: "bot", conversationType: "direct",
+      conversationId: "chat", senderId: "owner", retentionDays: 1 });
+    const zaloRequest: typeof fetch = async input => {
+      const method = new URL(String(input)).pathname.split("/").pop();
+      if (method === "getMe") return Response.json({ ok: true, result: { id: "bot" } });
+      if (method === "getWebhookInfo") return Response.json({ ok: true, result: { url: "" } });
+      if (method === "getUpdates") {
+        other.exec("BEGIN IMMEDIATE"); locked = true; now++;
+        return Response.json({ ok: true, result: { event_name: "message.text.received", message: {
+          message_id: "one", date: now, from: { id: "owner", is_bot: false },
+          chat: { id: "chat", chat_type: "PRIVATE" }, text: "Xin chào",
+        } } });
+      }
+      throw new Error("unexpected request");
+    };
+    const options = { db, grantId, accountId: "bot", owner: { senderId: "owner", conversationId: "chat" },
+      token: "1:fixture", model: "fixture", allowed: () => true, signal: new AbortController().signal, now: () => now, zaloRequest };
+    expect(await runZaloOwnerPoll(options)).toBe("receipt-unknown");
+    expect(await runZaloOwnerPoll(options)).toBe("unavailable");
+  } finally {
+    if (locked) other.exec("ROLLBACK");
+    other.close(); db.close(); rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("records an acknowledgement when the owner pauses during the provider request", async () => {
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT", "1");
+  const db = new DatabaseSync(":memory:"), controller = new AbortController();
+  let now = Date.now(), enabled = true, sends = 0, polls = 0;
+  try {
+    const inbox = createZaloInbox(db, () => now);
+    const grantId = inbox.enroll({ adapter: "official", accountId: "bot", conversationType: "direct",
+      conversationId: "chat", senderId: "owner", retentionDays: 1 });
+    const zaloRequest: typeof fetch = async input => {
+      const method = new URL(String(input)).pathname.split("/").pop();
+      if (method === "getMe") return Response.json({ ok: true, result: { id: "bot" } });
+      if (method === "getWebhookInfo") return Response.json({ ok: true, result: { url: "" } });
+      if (method === "getUpdates") {
+        polls++; now++;
+        if (polls > 1) { setTimeout(() => controller.abort(), 10); return Response.json({ ok: false, error_code: 408 }); }
+        return Response.json({ ok: true, result: { event_name: "message.text.received", message: {
+          message_id: "one", date: now, from: { id: "owner", is_bot: false },
+          chat: { id: "chat", chat_type: "PRIVATE" }, text: "Xin chào",
+        } } });
+      }
+      if (method === "sendMessage") { sends++; enabled = false; return Response.json({ ok: true, result: { message_id: "receipt" } }); }
+      throw new Error("unexpected request");
+    };
+    const localRequest: typeof fetch = async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as { prompt: string };
+      return body.prompt.startsWith("synthetic ") ? Response.json({ error: "request exceeds context" }, { status: 400 }) :
+        Response.json({ response: "Chào bạn", done: true, done_reason: "stop" });
+    };
+    const options = { db, grantId, accountId: "bot", owner: { senderId: "owner", conversationId: "chat" },
+      token: "1:fixture", model: "fixture", allowed: () => enabled, signal: controller.signal, now: () => now,
+      localRequest, zaloRequest, startLocalServer: async () => ({ url: "http://127.0.0.1:1234/api/generate", async close() {} }) };
+    expect(await runZaloOwnerPoll(options)).toBe("disabled");
+    expect(db.prepare("SELECT state FROM zalo_reply_actions").get()?.state).toBe("acknowledged");
+    expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(0);
+    enabled = true;
+    expect(await runZaloOwnerPoll(options)).toBe("disabled");
+    expect(sends).toBe(1);
+  } finally { controller.abort(); db.close(); }
+}, 10_000);

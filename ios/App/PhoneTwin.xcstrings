@@ -736,6 +736,22 @@
           }
         }
       }
+    },
+    "Remove credentials or payment details before saving. The blocked content was not saved.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy bỏ thông tin đăng nhập hoặc thanh toán trước khi lưu. Nội dung bị chặn chưa được lưu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remova credenciais ou dados de pagamento antes de salvar. O conteúdo bloqueado não foi salvo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

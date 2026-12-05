@@ -44,4 +44,5 @@
     <string name="twin_profile_edit">Edit answer</string>
     <string name="twin_profile_revised">Revised answer</string>
     <string name="twin_profile_review">Save for review</string>
+    <string name="phone_twin_sensitive">Remove credentials or payment details before saving. The blocked content was not saved.</string>
 </resources>

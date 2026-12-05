@@ -18,6 +18,29 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PhoneTwinChatTest {
+    @Test fun sensitiveContentIsRejectedBeforeSavingAndClearsPartialDraft() {
+        val file = File(temp.root, "safe.sqlite")
+        PhoneTwinChat(file).use { chat ->
+            val samples = listOf("ＡＰＩ＿ＫＥＹ： abcdef", "Mật khẩu là private", "Bear" + "er fixture-12345678",
+                "OTP ４２１３６９", "4111 1111 1111 1111", "sk-" + "fixture123456", "１２３４５６", "to\u200Bken=test")
+            for (value in samples) {
+                chat.saveDraft("superseded-local-twin-draft", null)
+                assertFails { chat.saveDraft(value, null) }
+                assertEquals("", chat.draft().body)
+                assertFails { chat.send(value) }
+            }
+            assertTrue(chat.page().entries.isEmpty())
+            assertFalse(file.readBytes().toString(Charsets.ISO_8859_1).contains("superseded-local-twin-draft"))
+            assertFalse(File(file.path + "-wal").exists())
+            assertFalse(File(file.path + "-journal").exists())
+            val q = chat.send("What is the password?")
+            assertFails { chat.send("example", q) }
+            assertFails { chat.saveDraft("example", q) }
+            chat.send("How do I change a password safely?")
+            chat.send("4432 1098 7654 3210")
+        }
+    }
+
     @Test fun importRejectsSensitiveDraftPairsSourceNamesAndEdits() {
         PhoneTwinChat(File(temp.root, "sensitive-import.sqlite")).use { chat ->
             val draft = PhoneTwinChat.ImportDraft(transcript = "safe fragment")

@@ -13,12 +13,14 @@ struct PhoneTwinChatView: View {
     @State private var replyTo: Int64?
     @State private var prompt: String?
     @State private var paused = false
+    @State private var sensitive = false
     @State private var failed = false
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
         Form {
             Text("This chat stays on your phone. Answer a question in the chat, approve that lesson, then send the same question to recall it.", tableName: "PhoneTwin")
+            if sensitive { Text("Remove credentials or payment details before saving. The blocked content was not saved.", tableName: "PhoneTwin") }
             if failed { Text("Could not read or save this chat.", tableName: "PhoneTwin") }
             if store == nil {
                 Button { Task { await unlock() } } label: { Text("Unlock chat", tableName: "PhoneTwin") }
@@ -106,7 +108,8 @@ struct PhoneTwinChatView: View {
         draft = body
         replyTo = id
         self.prompt = prompt
-        do { try store?.saveDraft(body, parent: id) }
+        do { try store?.saveDraft(body, parent: id); sensitive = false }
+        catch PhoneTwinContentError.sensitive { sensitive = true }
         catch { failed = true }
     }
 
@@ -115,6 +118,7 @@ struct PhoneTwinChatView: View {
         authContext = nil
         do { try store?.saveDraft(draft, parent: replyTo) } catch { failed = true }
         store = nil
+        sensitive = false
         entries = []
         cursors = []
         draft = ""
@@ -148,6 +152,7 @@ struct PhoneTwinChatView: View {
     @discardableResult private func mutate(latest: Bool = false, _ change: (PhoneTwinChat) throws -> Void) -> Bool {
         guard let store else { return false }
         do { try change(store); load(latest ? [] : cursors); return true }
+        catch PhoneTwinContentError.sensitive { sensitive = true; return false }
         catch { failed = true; return false }
     }
 }

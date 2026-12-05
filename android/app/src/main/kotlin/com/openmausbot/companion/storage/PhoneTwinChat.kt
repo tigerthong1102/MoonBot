@@ -9,12 +9,16 @@ internal data class PhoneTwinEntry(
     val approved: Boolean, val canAnswer: Boolean, val recalled: String?, val answer: String?,
 )
 
+internal class PhoneTwinSensitiveContent : IllegalArgumentException()
+
 internal class PhoneTwinChat(file: File) : Closeable {
     data class Page(val entries: List<PhoneTwinEntry>, val hasOlder: Boolean)
     private val db = SQLiteDatabase.openOrCreateDatabase(file, null)
 
     init {
         try {
+            db.disableWriteAheadLogging()
+            db.rawQuery("PRAGMA journal_mode=DELETE", null).use { check(it.moveToFirst() && it.getString(0).equals("delete", true)) }
             db.rawQuery("PRAGMA secure_delete=ON", null).use { check(it.moveToFirst() && it.getInt(0) == 1) }
             db.execSQL("CREATE TABLE IF NOT EXISTS twin_profile(slot INTEGER PRIMARY KEY CHECK(slot=1),name TEXT NOT NULL,paused INTEGER NOT NULL)")
             db.execSQL("CREATE TABLE IF NOT EXISTS import_draft(slot INTEGER PRIMARY KEY CHECK(slot=1),payload TEXT NOT NULL)")
@@ -30,9 +34,20 @@ internal class PhoneTwinChat(file: File) : Closeable {
     }
     override fun close() = db.close()
 
+    private fun checkChatContent(body: String, parent: Long?) {
+        val content = if (parent == null) body else db.rawQuery("SELECT body FROM chat WHERE id=?", arrayOf(parent.toString())).use {
+            if (it.moveToFirst()) it.getString(0) + "\nA: " + body else body
+        }
+        if (PhoneTwinSensitive.blocks(content)) {
+            db.delete("draft", null, null)
+            throw PhoneTwinSensitiveContent()
+        }
+    }
+
     fun send(text: String, replyingTo: Long? = null): Long {
         check(!profile().paused)
         val body = text.trim()
+        checkChatContent(body, replyingTo)
         require(body.isNotEmpty() && body.length <= 2000 && '\u0000' !in body)
         if (replyingTo != null) {
             return db.compileStatement("""
@@ -60,21 +75,31 @@ internal class PhoneTwinChat(file: File) : Closeable {
     data class Draft(val body: String = "", val parent: Long? = null, val prompt: String? = null)
 
     fun saveDraft(body: String, parent: Long?) {
+        checkChatContent(body, parent)
         require(body.length <= 2000 && '\u0000' !in body)
         db.execSQL("INSERT OR REPLACE INTO draft(slot,body,parent) VALUES(1,?,?)", arrayOf(body, parent))
     }
 
-    fun draft(): Draft = db.rawQuery(
+    fun draft(): Draft {
+        val saved = db.rawQuery(
         "SELECT d.body,d.parent,c.body FROM draft d LEFT JOIN chat c ON c.id=d.parent WHERE d.slot=1", null,
     ).use {
         if (it.moveToFirst()) Draft(it.getString(0), if (it.isNull(1)) null else it.getLong(1), it.getString(2)) else Draft()
     }
 
+        if (PhoneTwinSensitive.blocks((saved.prompt?.let { it + "\nA: " } ?: "") + saved.body)) {
+            db.delete("draft", null, null)
+            return Draft()
+        }
+        return saved
+    }
+
     fun approve(id: Long, enabled: Boolean) {
         check(!enabled || !profile().paused)
-        db.execSQL(
-            "UPDATE chat SET approved=? WHERE id=? AND question IS NOT NULL", arrayOf(if (enabled) 1 else 0, id),
-        )
+        if (enabled) db.rawQuery("SELECT question,answer FROM chat WHERE id=?", arrayOf(id.toString())).use {
+            if (it.moveToFirst() && PhoneTwinSensitive.blocks(it.getString(0).orEmpty() + "\nA: " + it.getString(1).orEmpty())) throw PhoneTwinSensitiveContent()
+        }
+        db.execSQL("UPDATE chat SET approved=? WHERE id=? AND question IS NOT NULL", arrayOf(if (enabled) 1 else 0, id))
     }
     fun remove(id: Long) = db.execSQL("DELETE FROM chat WHERE id=?", arrayOf(id))
 
@@ -193,7 +218,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
         return db.rawQuery("SELECT id,answer,approved FROM chat WHERE question=?1 UNION ALL SELECT after_id,answer,1 FROM import_lessons WHERE question=?1 LIMIT 2", arrayOf(question)).use {
             if (!it.moveToFirst() || it.getLong(0) >= before || it.getInt(2) != 1) return null
             val answer = it.getString(1)
-            if (it.moveToNext()) null else answer
+            if (PhoneTwinSensitive.blocks(question + "\nA: " + answer) || it.moveToNext()) null else answer
         }
 
     }

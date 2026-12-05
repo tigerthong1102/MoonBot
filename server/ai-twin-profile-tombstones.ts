@@ -11,6 +11,9 @@ function tombstoneKey(kind: "twin" | "lesson", workspace: string, twinId: string
   const lesson = kind === "lesson" ? uuid.parse(lessonId) : "";
   return createHash("sha256").update(JSON.stringify([kind, workspaceName.parse(workspace), uuid.parse(twinId), lesson])).digest("hex");
 }
+function sourceKey(workspace: string, twinId: string, source: string) {
+  return createHash("sha256").update(JSON.stringify(["source", workspaceName.parse(workspace), uuid.parse(twinId), z.string().min(1).max(1_024).parse(source)])).digest("hex");
+}
 function profileKey(workspace: string) {
   return createHash("sha256").update(JSON.stringify(["profile-version", workspaceName.parse(workspace)])).digest("hex");
 }
@@ -25,6 +28,7 @@ export function bindTwinProfileGuard(ledger: ReturnType<typeof createTwinProfile
     reservation: () => ledger.reservation(workspace),
     advanceGeneration: (expected, next, withdrawals, memoryId, digest) => ledger.advanceVersion(workspace, expected, next, withdrawals, memoryId, digest),
     allows: (twinId, lessonId) => !ledger.blocked(workspace, twinId, lessonId),
+    allowsSource: (twinId, source) => !ledger.blockedSource(workspace, twinId, source),
   };
 }
 
@@ -101,11 +105,11 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
       if (!row) { if (db.prepare("SELECT 1 FROM twin_profile_reservations WHERE key=?").get(key)) throw new Error("Invalid Twin mutation intent"); return undefined; }
       const parsed = z.object({ previous: z.uuid().nullable(), next: z.uuid(), memory_id: z.uuid(), digest: z.string().regex(/^[a-f0-9]{64}$/), withdrawals: z.string().max(2_000_000) }).parse(row);
       if (!(row.changeset instanceof Uint8Array)) throw new Error("Invalid Twin mutation intent");
-      const withdrawals = z.array(z.object({ twinId: z.uuid(), lessons: z.array(z.uuid()).min(1).max(10_000).optional() })).max(10_000).parse(JSON.parse(parsed.withdrawals));
+      const withdrawals = z.array(z.object({ twinId: z.uuid(), lessons: z.array(z.uuid()).min(1).max(10_000).optional(), source: z.string().min(1).max(1_024).optional() })).max(10_000).parse(JSON.parse(parsed.withdrawals));
       return { previous: parsed.previous ?? undefined, next: parsed.next, memoryId: parsed.memory_id, digest: parsed.digest, withdrawals, changeset: row.changeset };
     },
     assertReservation,
-    reserveVersion(workspace: string, expected: string | undefined, next: string, memoryId: string, digest: string, withdrawals: readonly { twinId: string; lessons?: readonly string[] }[], changeset: Uint8Array) {
+    reserveVersion(workspace: string, expected: string | undefined, next: string, memoryId: string, digest: string, withdrawals: readonly { twinId: string; lessons?: readonly string[]; source?: string }[], changeset: Uint8Array) {
       assertCurrent();
       if (expected !== undefined) uuid.parse(expected);
       uuid.parse(next); uuid.parse(memoryId); z.string().regex(/^[a-f0-9]{64}$/).parse(digest);
@@ -155,7 +159,7 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
       if (value === undefined) return undefined;
       return z.string().regex(/^[a-f0-9]{64}$/).parse(value);
     },
-    advanceVersion(workspace: string, expected: string | undefined, next: string, withdrawals: readonly { twinId: string; lessons?: readonly string[] }[], memoryId: string, digest: string) {
+    advanceVersion(workspace: string, expected: string | undefined, next: string, withdrawals: readonly { twinId: string; lessons?: readonly string[]; source?: string }[], memoryId: string, digest: string) {
       assertCurrent();
       if (expected !== undefined) uuid.parse(expected);
       uuid.parse(next);
@@ -163,10 +167,10 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
       z.string().regex(/^[a-f0-9]{64}$/).parse(digest);
       if (next === expected) throw new Error("Invalid Twin profile version");
       const key = createHash("sha256").update(JSON.stringify(["profile-version", workspaceName.parse(workspace)])).digest("hex");
-      const keys = withdrawals.flatMap(({ twinId, lessons }) => {
-        if (lessons === undefined) return [tombstoneKey("twin", workspace, twinId)];
+      const keys = withdrawals.flatMap(({ twinId, lessons, source }) => {
+        if (lessons === undefined) return source === undefined ? [tombstoneKey("twin", workspace, twinId)] : [sourceKey(workspace, twinId, source)];
         if (!lessons.length || lessons.length > 10_000 || new Set(lessons).size !== lessons.length) throw new Error("Invalid Twin deletion");
-        return lessons.map(lesson => tombstoneKey("lesson", workspace, twinId, lesson));
+        return [...lessons.map(lesson => tombstoneKey("lesson", workspace, twinId, lesson)), ...(source === undefined ? [] : [sourceKey(workspace, twinId, source)])];
       });
       db.exec("BEGIN IMMEDIATE");
       try {
@@ -189,6 +193,13 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
       const contains = db.prepare("SELECT 1 FROM twin_deletion_entries WHERE key=?");
       const found = Boolean(contains.get(tombstoneKey("twin", workspace, twinId)) ||
         (lessonId !== undefined && contains.get(tombstoneKey("lesson", workspace, twinId, lessonId))));
+      assertCurrent();
+      return found;
+    },
+    blockedSource(workspace: string, twinId: string, source: string) {
+      assertCurrent();
+      const contains = db.prepare("SELECT 1 FROM twin_deletion_entries WHERE key=?");
+      const found = Boolean(contains.get(tombstoneKey("twin", workspace, twinId)) || contains.get(sourceKey(workspace, twinId, source)));
       assertCurrent();
       return found;
     },

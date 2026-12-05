@@ -12,9 +12,11 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 function fixtureGuard() {
   const withdrawn = new Set<string>();
-  return { assertWorkspace: () => {}, assertGeneration: () => {}, reserveGeneration: () => {}, assertReservation: () => {}, reservation: () => undefined, advanceGeneration: (_old: string | undefined, _next: string, changes: readonly { twinId: string; lessons?: readonly string[] }[]) => {
-    for (const change of changes) { if (change.lessons) for (const lesson of change.lessons) withdrawn.add(`${change.twinId}:${lesson}`); else withdrawn.add(change.twinId); }
-  }, allows: (twin: string, lesson?: string) => !withdrawn.has(twin) && (!lesson || !withdrawn.has(`${twin}:${lesson}`)) };
+  const sources = new Set<string>();
+  return { assertWorkspace: () => {}, assertGeneration: () => {}, reserveGeneration: () => {}, assertReservation: () => {}, reservation: () => undefined, advanceGeneration: (_old: string | undefined, _next: string, changes: readonly { twinId: string; lessons?: readonly string[]; source?: string }[]) => {
+    for (const change of changes) { if (change.source) sources.add(`${change.twinId}:${change.source}`); if (change.lessons) for (const lesson of change.lessons) withdrawn.add(`${change.twinId}:${lesson}`); else if (!change.source) withdrawn.add(change.twinId); }
+  }, allows: (twin: string, lesson?: string) => !withdrawn.has(twin) && (!lesson || !withdrawn.has(`${twin}:${lesson}`)),
+    allowsSource: (twin: string, source: string) => !withdrawn.has(twin) && !sources.has(`${twin}:${source}`) };
 }
 function open() {
   const dir = mkdtempSync(join(tmpdir(), "twin-sqlite-test-"));
@@ -195,13 +197,46 @@ it("withdraws every indexed alias of a source in one revision", () => {
   const manual = lesson("When is pickup?");
   const controls = { sourceIds: ["source-a"], phone: false, delegations: [{ room: "room-a", lesson: source.id }, { room: "room-a", lesson: manual.id }] };
   memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1, { controls }), [source, manual]);
-  expect(memory.forgetSource("workspace", "00000000-0000-4000-8000-000000000002", 1, "source-a")).toEqual({ revision: 2, removed: 1 });
+  expect(memory.forgetSource("workspace", "00000000-0000-4000-8000-000000000002", 1, "source-a", () => true)).toEqual({ revision: 2, removed: 1 });
   expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", source.question)).toBeUndefined();
   expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", source.aliases[0])).toBeUndefined();
   expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", manual.question)?.id).toBe(manual.id);
-  expect(memory.profile("workspace")?.profile.twin?.controls).toEqual({ ...controls, delegations: [{ room: "room-a", lesson: manual.id }] });
-  expect(() => memory.forgetSource("workspace", "00000000-0000-4000-8000-000000000002", 2, "source-a")).toThrow(TwinMemoryRevisionConflict);
+  expect(memory.profile("workspace")?.profile.twin?.controls).toEqual({ ...controls, sourceIds: [], delegations: [{ room: "room-a", lesson: manual.id }] });
+  expect(memory.forgetSource("workspace", "00000000-0000-4000-8000-000000000002", 2, "source-a", () => true)).toEqual({ revision: 2, removed: 0 });
   expect(memory.profile("workspace")?.revision).toBe(2);
+  expect(memory.purgeWithdrawn("workspace")).toBe(1);
+  db.close();
+});
+
+it("revokes an empty source and excludes pending lessons before lookup and pagination", () => {
+  const { db } = open(), guard = fixtureGuard(), id = randomUUID();
+  const memory = createTwinSqliteMemory(db, guard);
+  const revoked = { ...lesson("When is delivery?", "Monday."), origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  const manual = lesson("When is delivery?", "Friday.");
+  const controls = { sourceIds: ["source-a", "empty-source"], phone: false, delegations: [] };
+  memory.initialize("workspace", id, 1, profile("workspace", id, 1, { controls }), [revoked, manual]);
+  expect(memory.exact("workspace", id, revoked.question)).toBeUndefined();
+  expect(memory.forgetSource("workspace", id, 1, "source-a", () => true)).toEqual({ revision: 2, removed: 1 });
+  expect(memory.exact("workspace", id, revoked.question)?.id).toBe(manual.id);
+  expect(memory.page("workspace", id, 1).items.map(item => item.id)).toEqual([manual.id]);
+  expect(memory.forgetSource("workspace", id, 2, "empty-source", () => true)).toEqual({ revision: 3, removed: 0 });
+  expect(memory.profile("workspace")?.profile.twin?.controls?.sourceIds).toEqual([]);
+  expect(() => memory.save("workspace", id, 3, { ...revoked, id: randomUUID(), question: "New question from old source?" })).toThrow("Source access withdrawn");
+  expect(() => memory.save("workspace", id, 3, { ...revoked, id: randomUUID(), question: "Question from empty source?", origin: { ...revoked.origin, thread: "empty-source" } })).toThrow("Source access withdrawn");
+  expect(() => memory.forgetSource("workspace", id, 3, "unowned", () => false)).toThrow("Source ownership not verified");
+  expect(memory.forgetSource("workspace", id, 3, "auto-discovered", () => true)).toEqual({ revision: 4, removed: 0 });
+  expect(() => memory.save("workspace", id, 4, { ...revoked, id: randomUUID(), question: "Question from automatic source?", origin: { ...revoked.origin, thread: "auto-discovered" } })).toThrow("Source access withdrawn");
+  db.close();
+});
+
+it("does not purge an active Twin lesson using another Twin's tombstone", () => {
+  const { db } = open(), guard = fixtureGuard(), id = randomUUID(), other = randomUUID();
+  const memory = createTwinSqliteMemory(db, guard), saved = lesson("When is delivery?");
+  memory.initialize("workspace", id, 1, profile("workspace", id, 1), [saved]);
+  guard.advanceGeneration(undefined, randomUUID(), [{ twinId: other }]);
+  db.prepare("INSERT INTO twin_memory_pending_deletions(lesson_id,twin_id) VALUES(?,?)").run(saved.id, other);
+  expect(() => memory.purgeWithdrawn("workspace")).toThrow("Twin cleanup not authorized");
+  expect(db.prepare("SELECT count(*) AS n FROM twin_memory_lessons").get()?.n).toBe(1);
   db.close();
 });
 
@@ -235,6 +270,7 @@ it("deletes the Twin and its indexed lessons atomically across restart", () => {
   expect(nextEpoch).not.toBe("initial");
   expect(() => memory.exact("workspace", id, saved.question)).toThrow(TwinMemoryRevisionConflict);
   expect(() => memory.save("workspace", id, 1, saved)).toThrow(TwinMemoryRevisionConflict);
+  expect(memory.purgeWithdrawn("workspace")).toBe(1);
   db.close();
   expect(readFileSync(path).includes(Buffer.from(saved.answer))).toBe(false);
   const reopened = new DatabaseSync(path);
@@ -248,5 +284,24 @@ it("deletes the Twin and its indexed lessons atomically across restart", () => {
   expect(restored.createTwin("workspace", nextEpoch, replacement).created).toBe(true);
   expect(restored.createTwin("workspace", nextEpoch, { ...replacement, twin: { ...replacement.twin, id: id } }).created).toBe(false);
   expect(restored.exact("workspace", replacementId, saved.question)).toBeUndefined();
+  reopened.close();
+});
+
+it("resumes bounded physical cleanup after Twin deletion", () => {
+  const { db, path } = open(), guard = fixtureGuard(), id = randomUUID();
+  const memory = createTwinSqliteMemory(db, guard);
+  const rows = Array.from({ length: 120 }, (_, n) => lesson(`Delivery rule ${n}?`));
+  memory.initialize("workspace", id, 1, profile("workspace", id, 1), rows);
+  const epoch = memory.deleteTwin("workspace", id, 1);
+  const replacementId = randomUUID(), replacement = { ...profile("workspace", replacementId, 1), creationEpoch: epoch };
+  expect(() => memory.createTwin("workspace", epoch, replacement)).toThrow("Twin deletion cleanup pending");
+  expect(memory.purgeWithdrawn("workspace")).toBe(50);
+  db.close();
+  const reopened = new DatabaseSync(path), restored = createTwinSqliteMemory(reopened, guard);
+  expect(restored.purgeWithdrawn("workspace")).toBe(50);
+  expect(restored.purgeWithdrawn("workspace")).toBe(20);
+  expect(restored.purgeWithdrawn("workspace")).toBe(0);
+  expect(reopened.prepare("SELECT count(*) AS n FROM twin_memory_lessons").get()?.n).toBe(0);
+  expect(restored.createTwin("workspace", epoch, replacement).created).toBe(true);
   reopened.close();
 });

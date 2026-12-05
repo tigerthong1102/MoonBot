@@ -44,6 +44,25 @@ it("rejects a symlinked private directory and a missing existing ledger", () => 
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+it("keeps a revoked source blocked after restart even when it had no lessons", () => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-source-withdrawn-"));
+  const folder = join(dir, "private"), path = join(dir, "memory.db"), twinId = randomUUID();
+  try {
+    const opened = openTwinProfileGuard(folder, "fixture", true), db = new DatabaseSync(path);
+    const memory = createTwinSqliteMemory(db, opened.guard);
+    const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+    memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, []);
+    expect(memory.forgetSource("fixture", twinId, 1, "owned-source", source => source === "owned-source")).toEqual({ revision: 2, removed: 0 });
+    db.close(); opened.close();
+    const reopened = openTwinProfileGuard(folder, "fixture"), nextDb = new DatabaseSync(path);
+    const restored = createTwinSqliteMemory(nextDb, reopened.guard);
+    const lesson = { id: randomUUID(), question: "When is delivery?", answer: "Friday.", source: "owner" as const, origin: { thread: "owned-source", message: "m", digest: "a".repeat(64) }, updatedAt: 1 };
+    expect(() => restored.save("fixture", twinId, 2, lesson)).toThrow("Source access withdrawn");
+    expect(restored.forgetSource("fixture", twinId, 2, "owned-source", () => true)).toEqual({ revision: 2, removed: 0 });
+    nextDb.close(); reopened.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 it.each([["before-ledger", "save"], ["after-ledger", "save"], ["before-ledger", "delete"], ["after-ledger", "delete"]])
   ("recovers an interrupted mutation after restart (%s, %s)", (point, operation) => {
   const dir = mkdtempSync(join(tmpdir(), "twin-recover-file-"));

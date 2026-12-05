@@ -24,7 +24,7 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
-type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch };
+type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch & { unsupported: Set<string> } };
 const MAX_TWIN_EVIDENCE_MESSAGES = MAX_TWIN_HISTORY_MESSAGES;
 const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => holdsCredential(value) || redactSecretsInText(value) !== value);
@@ -269,6 +269,7 @@ export function createAiTwinHost(deps: {
                 transcriptCurrent() && evidenceWitness(desktopEpoch) === desktopWitness && heldSecretPolicyRevision() === redaction &&
                 eligible(deps.visible(auth), bot, task) && !task.botApi && !task.outside && proof.ownsThread(desktopEpoch, bot.id, thread) &&
                 deps.ownerThread(thread), scan, Boolean(currentSnapshot?.savedScan));
+            if (result.status === "too_large" && desktopHistory.unsupported(thread)) currentSnapshot?.savedScan?.unsupported.add(thread);
             if (result.status === "ready") { path = result.path; pagedFingerprints = result.fingerprints; }
             else if (result.status === "denied") { currentSnapshot?.sources.set(thread, { path: [], owner: false }); return []; }
             else if (batch) { batch.status = result.status; return []; }
@@ -482,18 +483,23 @@ export function createAiTwinHost(deps: {
     return JSON.stringify([epoch, witness, policy, deps.desktopProof.grantFingerprint?.(epoch)]);
   }
 
-  function storeFor(auth: RequestAuth, verifying?: (status: TwinLookupVerification) => void) {
-    const savedScan = twinEvidenceBatch();
+  function storeFor(auth: RequestAuth, verifying?: (status: TwinLookupVerification, unavailable?: string[]) => void) {
+    const savedScan = Object.assign(twinEvidenceBatch(), { unsupported: new Set<string>() });
     let savedBytes = 0;
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
       if (!transcriptCurrent()) { verifying?.("incomplete"); return valid; }
+      const reportVerification = () => {
+        if (!savedScan.status) return;
+        const unavailable = sources.flatMap(source => source.lessonId && savedScan.unsupported.has(source.thread) ? [source.lessonId] : []);
+        verifying?.(savedScan.status === "too_large" ? "incomplete" : savedScan.status, unavailable);
+      };
       const checkedStamps = new Map<string, { epoch: string; stamp: string }>();
       const snapshot: LearningSnapshot = { sources: new Map(), bytes: savedBytes, savedScan };
       const scope = savedScope(auth, sources, snapshot);
       savedBytes = snapshot.bytes;
       if (scope === null) {
-        if (savedScan.status) verifying?.(savedScan.status === "too_large" ? "incomplete" : savedScan.status);
+        reportVerification();
         return valid;
       }
       for (const thread of new Set(sources.map(source => source.thread))) {
@@ -573,7 +579,7 @@ export function createAiTwinHost(deps: {
         verifying?.("incomplete");
         return new Set<string>();
       }
-      if (savedScan.status) verifying?.(savedScan.status === "too_large" ? "incomplete" : savedScan.status);
+      reportVerification();
       if (scope?.automatic && !scope.automatic.current()) { verifying?.("scanning"); return new Set<string>(); }
       if (scope?.rows.some(row => row.incompleteEvidence)) verifying?.("incomplete");
       return recheckSelectedConflicts(scope, sources, valid);

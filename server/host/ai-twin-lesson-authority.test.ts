@@ -1333,3 +1333,40 @@ it("checks every authorized long source for conflicts and blocks grounded calls 
   expect((await grounded()).status).toBe(409);
   expect(f.writer).not.toHaveBeenCalled();
 }, 45_000);
+
+it("offers to forget only the lesson with a structurally unsupported source during an incomplete profile scan", async () => {
+  const f = await fixture(false, undefined, true, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  const approved: { thread: string; id: string }[] = [];
+  for (const name of ["Warehouses", "Parcels"]) {
+    const bot = f.store.createBot({ name }, { seedMessages: false }), thread = bot.threadId;
+    desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+    const question = `When do we check ${name}?`, answer = `Every Friday for ${name}.`;
+    const text = `Q: ${question}\nA: ${answer}`, sendId = randomUUID();
+    await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch,
+      async () => ({ ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId }) }));
+    const offered = (await f.call("/learning")).data.examples.find(example => example.question === question)!;
+    const saved = await f.call("/lessons", { ...f.version(), question, answer, saveAsLesson: true,
+      example: { thread, message: offered.message, digest: offered.digest } });
+    expect(saved.status).toBe(200);
+    approved.push({ thread, id: saved.data.lessons.find(lesson => lesson.question === question)!.id });
+  }
+  for (const { thread } of approved) for (let i = 0; i < 2_020; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  const [good, bad] = approved;
+  f.store.appendMessage(bad!.thread, { role: "bot", kind: "widget", text: "PRIVATE_UNSUPPORTED_PAYLOAD" });
+  f.host.clearPersonalEvidence();
+  let profile = (await f.call()).data;
+  expect(profile.savedVerification).toBe("scanning");
+  for (let retry = 0; retry < 40 && profile.savedVerification === "scanning"; retry++) {
+    expect(profile.unavailableLessonIds).toBeUndefined();
+    profile = (await f.call()).data;
+  }
+  expect(profile.savedVerification).toBe("incomplete");
+  expect(profile.unavailableLessonIds).toEqual([bad!.id]);
+  expect(JSON.stringify(profile)).not.toContain("PRIVATE_UNSUPPORTED_PAYLOAD");
+  const removed = await f.call("/lessons/forget-many", { ...f.version(), lessonIds: profile.unavailableLessonIds, confirmForget: true }, "DELETE");
+  expect(removed.status).toBe(200);
+  expect(f.disk.conversationSources().map(source => source.thread)).toEqual([good!.thread]);
+}, 120_000);

@@ -1,7 +1,7 @@
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, type AiTwinLearnedStyle, type AiTwinLearningExample, type AiTwinLearningView,
 } from "../shared/ai-twin.ts";
-import { holdsCredential, redactSecretsInText } from "../shared/redact.ts";
+import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
 import { createHash } from "node:crypto";
 import { routedWorkMarker } from "./delta-context.ts";
 import { twinLessonKey } from "./ai-twin-lessons.ts";
@@ -201,7 +201,7 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
   if (sample !== undefined || !allowShort || !line.text?.trim()) return sample;
   const text = normalizeLearningText(line.text.trim());
   if (text.length > 2_000) return line.replyToId || twinHasQuestionMarker(text) ? "\u0000" : undefined;
-  if (holdsCredential(text) || redactSecretsInText(text) !== text) return "\u0000";
+  if (containsTwinCredential(text)) return "\u0000";
   const pair = longInline(text.normalize("NFC"));
   if (pair) {
     const safeQuestion = twinLearningSample(pair.question, true);
@@ -212,9 +212,9 @@ export function twinLearningText(line: Message, parent?: Message, allowShort = f
 
 export function twinLearningSample(value?: string, allowShort = false): string | undefined {
   const text = value?.trim();
-  if (!text || (!allowShort && text.length < 12) || text.length > 2_000 || holdsCredential(text) || redactSecretsInText(text) !== text) return;
+  if (!text || (!allowShort && text.length < 12) || text.length > 2_000 || containsTwinCredential(text)) return;
   const normalized = normalizeLearningText(text);
-  if (holdsCredential(normalized) || redactSecretsInText(normalized) !== normalized) return;
+  if (containsTwinCredential(normalized)) return;
   if (/(?:https?:\/\/|(?:\d[\s().+-]*){7,})/iu.test(text) || containsEmail(text)) return;
   return text;
 }

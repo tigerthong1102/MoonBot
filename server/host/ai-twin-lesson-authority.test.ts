@@ -557,6 +557,16 @@ it("withholds credential fragments and identifies their source until learning is
   expect((await f.call("/learning")).data.examples).toEqual([]);
 });
 
+it("withholds recognizable PINs from conversation learning examples", async () => {
+  const f = await fixture();
+  const question = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "What is the code for the fixture?" });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "My PIN is 1234", replyToId: question.id });
+  const result = await f.call("/learning");
+  expect(result.status).toBe(200);
+  expect(JSON.stringify(result.data)).not.toContain("1234");
+  expect((result.data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
+});
+
 it("binds both reviewed messages independently of edited lesson text and later acquisition choices", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", { ...f.approved, example: { thread: f.thread, message: f.a.id } })).status).toBe(409);
@@ -982,9 +992,14 @@ it("checks every owner receipt when an eligible conversation exceeds 128 owner m
   const approval = { ...f.version(), question: "When are deliveries dispatched?", answer: "Every Friday at noon.", saveAsLesson: true,
     example: { thread, message: answer.id, digest: offered!.digest } };
   expect((await f.call("/lessons", approval)).status).toBe(200);
+  const fallback = vi.spyOn(f.store, "savedSourcePath");
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(thread, answer.id);
+  expect((await f.call()).data.lessons).toEqual([]);
+  expect(fallback).not.toHaveBeenCalled();
   f.store.patchMessage(thread, answer.id, { text: "Every Monday." });
   expect((await learning()).examples.some(row => row.thread === thread)).toBe(false);
   expect((await f.call()).data.lessons).toEqual([]);
+  expect(fallback).not.toHaveBeenCalled();
 }, 30_000);
 
 it("resumes desktop evidence across batches and rechecks a cached source after receipt loss", async () => {

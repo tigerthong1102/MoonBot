@@ -16,6 +16,7 @@ import { twinLessonKey } from "../ai-twin-lessons.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { heldSecretPolicyRevision, holdsCredential } from "../../shared/redact.ts";
+import { containsTwinCredential } from "../../shared/ai-twin-sensitive.ts";
 import type { ChannelQueueItem, QueuedTwinReply } from "../channel-queue.ts";
 import type { SessionRecord } from "../sessions.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -28,7 +29,7 @@ type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
 type LearningSnapshot = { release?: true; sources: Map<string, { path: Message[] | null; owner: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch & { unsupported: Set<string> } };
 const MAX_TWIN_EVIDENCE_MESSAGES = MAX_TWIN_HISTORY_MESSAGES;
 const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
-const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => holdsCredential(value) || redactSecretsInText(value) !== value);
+const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => containsTwinCredential(value) || holdsCredential(value) || redactSecretsInText(value) !== value);
 
 export function createAiTwinHost(deps: {
   enabled: boolean;

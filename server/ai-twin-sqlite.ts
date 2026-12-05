@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
 import { storedTwinLesson, twinLessonKey, twinLessonKeys } from "./ai-twin-lessons.ts";
@@ -16,8 +16,8 @@ export class TwinMemoryRevoked extends Error {}
 export type TwinMemoryWithdrawal = { twinId: string; lessons?: readonly string[] };
 export interface TwinMemoryGuard {
   assertWorkspace(workspace: string): void;
-  assertGeneration(generation: string | undefined, memoryId?: string): void;
-  advanceGeneration(expected: string | undefined, next: string, withdrawals: readonly TwinMemoryWithdrawal[], memoryId: string): void;
+  assertGeneration(generation: string | undefined, memoryId?: string, intentDigest?: string): void;
+  advanceGeneration(expected: string | undefined, next: string, withdrawals: readonly TwinMemoryWithdrawal[], memoryId: string, intentDigest: string): void;
   allows(twinId: string, lessonId?: string): boolean;
 }
 
@@ -47,6 +47,16 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       payload TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS twin_memory_used_ids (id TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS twin_memory_intent (
+      singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
+      workspace TEXT NOT NULL,
+      memory_id TEXT NOT NULL,
+      previous TEXT,
+      next TEXT NOT NULL,
+      withdrawals TEXT NOT NULL,
+      changeset BLOB NOT NULL,
+      digest TEXT NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS twin_memory_source ON twin_memory_lessons(source_thread);
     CREATE INDEX IF NOT EXISTS twin_memory_order ON twin_memory_lessons(updated_at DESC, id);
     CREATE TABLE IF NOT EXISTS twin_memory_keys (
@@ -80,20 +90,66 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
   function assertSchema() {
     if (db.prepare("PRAGMA main.schema_version").get()?.schema_version !== schemaVersion || db.prepare("PRAGMA temp.schema_version").get()?.schema_version !== tempSchemaVersion) throw new Error("Twin memory schema changed");
   }
+  const withdrawalsSchema = z.array(z.object({ twinId: z.uuid(), lessons: z.array(z.uuid()).min(1).max(10_000).optional() })).max(10_000);
+  type Intent = { workspace: string; memoryId: string; previous: string | undefined; next: string; withdrawals: TwinMemoryWithdrawal[]; changeset: Uint8Array; digest: string };
+  function intentDigest(intent: Omit<Intent, "digest">) {
+    return createHash("sha256").update(JSON.stringify([intent.workspace, intent.memoryId, intent.previous ?? null, intent.next, intent.withdrawals])).update(intent.changeset).digest("hex");
+  }
+  function pendingIntent(): Intent | undefined {
+    const size = db.prepare("SELECT length(changeset) AS n,length(withdrawals) AS w,length(workspace) AS s,length(memory_id) AS m,length(previous) AS p,length(next) AS x,length(digest) AS d FROM twin_memory_intent WHERE singleton=1").get();
+    if (!size) return;
+    if (typeof size.n !== "number" || size.n < 1 || size.n > 64 * 1024 * 1024 || typeof size.w !== "number" || size.w > 2_000_000 ||
+        typeof size.s !== "number" || size.s > 1_024 || size.m !== 36 || (size.p !== null && size.p !== 36) || size.x !== 36 || size.d !== 64) throw new Error("Invalid Twin mutation intent");
+    const row = db.prepare("SELECT workspace,memory_id,previous,next,withdrawals,changeset,digest FROM twin_memory_intent WHERE singleton=1").get();
+    if (!row) throw new Error("Twin mutation changed");
+    const fields = z.object({ workspace: z.string().min(1).max(1_024), memory_id: z.uuid(), previous: z.uuid().nullable(), next: z.uuid(), withdrawals: z.string().max(2_000_000), digest: z.string().regex(/^[a-f0-9]{64}$/) }).parse(row);
+    if (!(row.changeset instanceof Uint8Array) || row.changeset.byteLength === 0 || row.changeset.byteLength > 64 * 1024 * 1024) throw new Error("Invalid Twin mutation intent");
+    const intent = { workspace: fields.workspace, memoryId: fields.memory_id, previous: fields.previous ?? undefined, next: fields.next,
+      withdrawals: withdrawalsSchema.parse(JSON.parse(fields.withdrawals)), changeset: row.changeset, digest: fields.digest };
+    if (intentDigest(intent) !== intent.digest || intent.previous === intent.next) throw new Error("Invalid Twin mutation intent");
+    return intent;
+  }
+  function assertNoIntent() { if (db.prepare("SELECT 1 FROM twin_memory_intent WHERE singleton=1").get()) throw new Error("Twin mutation requires recovery"); }
+  function finishIntent(intent: Intent) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      assertSchema();
+      const active = pendingIntent();
+      if (!active || active.digest !== intent.digest) throw new Error("Twin mutation changed");
+      guard.assertWorkspace(active.workspace);
+      guard.assertGeneration(active.next, active.memoryId, active.digest);
+      const row = db.prepare("SELECT generation,memory_id FROM twin_memory_profile WHERE singleton=1").get();
+      if (active.previous === undefined ? Boolean(row) : !row || row.generation !== active.previous || row.memory_id !== active.memoryId) throw new Error("Twin mutation changed");
+      if (!db.applyChangeset(active.changeset)) throw new Error("Twin mutation conflict");
+      const updated = db.prepare("UPDATE twin_memory_profile SET generation=? WHERE singleton=1 AND workspace=? AND memory_id=?").run(active.next, active.workspace, active.memoryId);
+      if (updated.changes !== 1) throw new Error("Twin mutation conflict");
+      db.prepare("DELETE FROM twin_memory_intent WHERE singleton=1").run();
+      guard.assertGeneration(active.next, active.memoryId, active.digest);
+      db.exec("COMMIT");
+    } catch (error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
+  }
 
   let withdrawals: TwinMemoryWithdrawal[] | undefined;
   function transaction<T>(fn: () => T, changed: (value: T) => boolean = () => true): T {
     db.exec("BEGIN IMMEDIATE");
+    let session: ReturnType<DatabaseSync["createSession"]> | undefined;
     try {
       assertSchema();
+      assertNoIntent();
       withdrawals = [];
       const previous = db.prepare("SELECT workspace,generation,memory_id FROM twin_memory_profile WHERE singleton=1").get();
       if (previous && (typeof previous.workspace !== "string" || typeof previous.generation !== "string" || !z.uuid().safeParse(previous.generation).success || typeof previous.memory_id !== "string" || !z.uuid().safeParse(previous.memory_id).success)) throw new Error("Invalid Twin memory profile");
       if (previous) guard.assertWorkspace(previous.workspace as string);
       const generation = previous?.generation as string | undefined;
       guard.assertGeneration(generation, previous?.memory_id as string | undefined);
+      db.exec("SAVEPOINT twin_mutation_stage");
+      session = db.createSession();
       const value = fn();
+      const changeset = session.changeset();
+      session.close(); session = undefined;
       if (!changed(value)) {
+        if (changeset.byteLength || withdrawals.length) throw new Error("Unexpected Twin mutation");
+        db.exec("ROLLBACK TO twin_mutation_stage; RELEASE twin_mutation_stage");
         guard.assertGeneration(generation, previous?.memory_id as string | undefined);
         db.exec("COMMIT");
         return value;
@@ -102,14 +158,20 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       if (!current || typeof current.workspace !== "string" || typeof current.memory_id !== "string" || !z.uuid().safeParse(current.memory_id).success || (previous && current.memory_id !== previous.memory_id)) throw new Error("Invalid Twin memory profile");
       guard.assertWorkspace(current.workspace);
       const next = randomUUID();
-      guard.advanceGeneration(generation, next, withdrawals, current.memory_id);
-      db.prepare("UPDATE twin_memory_profile SET generation=? WHERE singleton=1").run(next);
+      if (!changeset.byteLength || changeset.byteLength > 64 * 1024 * 1024) throw new Error("Invalid Twin mutation intent");
+      const staged = { workspace: current.workspace, memoryId: current.memory_id, previous: generation, next, withdrawals, changeset };
+      const intent = { ...staged, digest: intentDigest(staged) };
+      db.exec("ROLLBACK TO twin_mutation_stage; RELEASE twin_mutation_stage");
+      db.prepare("INSERT INTO twin_memory_intent(singleton,workspace,memory_id,previous,next,withdrawals,changeset,digest) VALUES(1,?,?,?,?,?,?,?)")
+        .run(intent.workspace, intent.memoryId, intent.previous ?? null, intent.next, JSON.stringify(intent.withdrawals), intent.changeset, intent.digest);
       db.exec("COMMIT");
+      guard.advanceGeneration(generation, next, withdrawals, current.memory_id, intent.digest);
+      finishIntent(intent);
       return value;
     } catch (error) {
       try { db.exec("ROLLBACK"); } catch {}
       throw error;
-    } finally { withdrawals = undefined; }
+    } finally { session?.close(); withdrawals = undefined; }
   }
   function withdraw(twinId: string, lessons?: readonly string[]) {
     if (!withdrawals) throw new Error("Twin deletion outside transaction");
@@ -118,6 +180,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
 
   function assertGeneration(workspace: string) {
     guard.assertWorkspace(workspace);
+    assertNoIntent();
     const row = db.prepare("SELECT workspace,generation,memory_id FROM twin_memory_profile WHERE singleton=1").get();
     if (!row || row.workspace !== workspace || typeof row.generation !== "string" || !z.uuid().safeParse(row.generation).success || typeof row.memory_id !== "string" || !z.uuid().safeParse(row.memory_id).success) throw new TwinMemoryRevisionConflict("Twin changed");
     guard.assertGeneration(row.generation, row.memory_id);
@@ -207,6 +270,22 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
   }
 
   return {
+    recover(workspace: string, authorize: (intent: Readonly<Intent>) => boolean) {
+      assertSchema();
+      guard.assertWorkspace(workspace);
+      const intent = pendingIntent();
+      if (!intent) return false;
+      const review = { ...intent, changeset: intent.changeset.slice(), withdrawals: intent.withdrawals.map(item => ({ ...item, lessons: item.lessons?.slice() })) };
+      if (intent.workspace !== workspace || authorize(review) !== true) throw new Error("Twin recovery requires authorization");
+      let advanced = true;
+      try { guard.assertGeneration(intent.next, intent.memoryId, intent.digest); } catch { advanced = false; }
+      if (!advanced) {
+        guard.assertGeneration(intent.previous, intent.previous === undefined ? undefined : intent.memoryId);
+        guard.advanceGeneration(intent.previous, intent.next, intent.withdrawals, intent.memoryId, intent.digest);
+      }
+      finishIntent(intent);
+      return true;
+    },
     initialize(workspace: string, twinId: string, revision: number, profile: unknown, lessons: readonly SqliteTwinLesson[]) {
       guard.assertWorkspace(workspace);
       if (!workspace || !twinId || !Number.isSafeInteger(revision) || revision <= 0 || revision >= Number.MAX_SAFE_INTEGER || lessons.length > SQLITE_TWIN_LESSON_CAPACITY ||
@@ -224,6 +303,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     profile(workspace: string) {
       assertSchema();
       guard.assertWorkspace(workspace);
+      assertNoIntent();
       const present = db.prepare("SELECT 1 FROM twin_memory_profile WHERE singleton=1").get();
       if (!present) { guard.assertGeneration(undefined); return; }
       return readSnapshot(workspace, () => {
@@ -298,6 +378,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         assertRevision(workspace, twinId, expected);
         if (!db.prepare("SELECT 1 FROM twin_memory_lessons WHERE id=?").get(lessonId)) throw new TwinMemoryRevisionConflict("Lesson changed");
         withdraw(twinId, [lessonId]);
+        db.prepare("DELETE FROM twin_memory_keys WHERE lesson_id=?").run(lessonId);
         const result = db.prepare("DELETE FROM twin_memory_lessons WHERE id=?").run(lessonId);
         if (result.changes !== 1) throw new TwinMemoryRevisionConflict("Lesson changed");
         removeLessonGrants(workspace, twinId, expected + 1, new Set([lessonId]));
@@ -311,6 +392,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         const ids = db.prepare("SELECT id FROM twin_memory_lessons WHERE source_thread=?").all(thread).map(row => String(row.id));
         if (!ids.length) throw new TwinMemoryRevisionConflict("Source changed");
         withdraw(twinId, ids);
+        db.prepare("DELETE FROM twin_memory_keys WHERE lesson_id IN (SELECT id FROM twin_memory_lessons WHERE source_thread=?)").run(thread);
         const result = db.prepare("DELETE FROM twin_memory_lessons WHERE source_thread=?").run(thread);
         if (result.changes === 0) throw new TwinMemoryRevisionConflict("Source changed");
         removeLessonGrants(workspace, twinId, expected + 1, new Set(ids));
@@ -326,6 +408,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         const profile = decodeProfile(JSON.parse(row.profile), workspace, twinId, expected + 1);
         const next = { ...profile, creationEpoch: randomUUID(), twin: null };
         withdraw(twinId);
+        db.exec("DELETE FROM twin_memory_keys");
         db.exec("DELETE FROM twin_memory_lessons");
         db.prepare("UPDATE twin_memory_profile SET twin_id=NULL,revision=NULL,profile=? WHERE singleton=1").run(JSON.stringify(next));
         return next.creationEpoch;
@@ -340,6 +423,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         }
         const current = decodeProfile(JSON.parse(row.profile), workspace, twinId, row.revision);
         const next = { ...current, creationEpoch: randomUUID(), twin: null };
+        db.exec("DELETE FROM twin_memory_keys");
         db.exec("DELETE FROM twin_memory_lessons");
         db.prepare("UPDATE twin_memory_profile SET twin_id=NULL,revision=NULL,profile=? WHERE singleton=1").run(JSON.stringify(next));
         if (guard.allows(twinId)) throw new TwinMemoryRevisionConflict("Twin changed");

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,5 +41,94 @@ it("rejects a symlinked private directory and a missing existing ledger", () => 
     expect(() => openTwinProfileGuard(link, "fixture")).toThrow("Twin profile ledger files unavailable");
     rmSync(join(real, "profile-revocations.sqlite"));
     expect(() => openTwinProfileGuard(real, "fixture", true)).toThrow();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it.each([["before-ledger", "save"], ["after-ledger", "save"], ["before-ledger", "delete"], ["after-ledger", "delete"]])
+  ("recovers an interrupted mutation after restart (%s, %s)", (point, operation) => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-recover-file-"));
+  const folder = join(dir, "private"), path = join(dir, "memory.db");
+  try {
+    const opened = openTwinProfileGuard(folder, "fixture", true);
+    let failing = false;
+    let db = new DatabaseSync(path);
+    let memory = createTwinSqliteMemory(db, { ...opened.guard, advanceGeneration: (old, next, withdrawals, memoryId, digest) => {
+      if (failing && point === "before-ledger") throw new Error("simulated interruption");
+      opened.guard.advanceGeneration(old, next, withdrawals, memoryId, digest);
+      if (failing && point === "after-ledger") throw new Error("simulated interruption");
+    } });
+    const twinId = randomUUID(), lessonId = randomUUID();
+    const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+    const lesson = { id: lessonId, question: "When is delivery?", answer: "Friday.", source: "owner" as const, origin: "manual" as const, updatedAt: 1 };
+    memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [lesson]);
+    failing = true;
+    expect(() => operation === "save" ? memory.save("fixture", twinId, 1, { ...lesson, answer: "Monday." }) : memory.forget("fixture", twinId, 1, lessonId)).toThrow("simulated interruption");
+    db.close(); opened.close();
+    const reopened = openTwinProfileGuard(folder, "fixture");
+    db = new DatabaseSync(path); memory = createTwinSqliteMemory(db, reopened.guard);
+    expect(() => memory.exact("fixture", twinId, lesson.question)).toThrow("Twin mutation requires recovery");
+    expect(memory.recover("fixture", () => true)).toBe(true);
+    if (operation === "save") expect(memory.exact("fixture", twinId, lesson.question)?.answer).toBe("Monday.");
+    else expect(memory.exact("fixture", twinId, lesson.question)).toBeUndefined();
+    expect(memory.recover("fixture", () => true)).toBe(false);
+    db.close(); reopened.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it.each(["before-ledger", "after-ledger"])("recovers an interrupted initial migration after restart (%s)", point => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-recover-initial-"));
+  const folder = join(dir, "private"), path = join(dir, "memory.db");
+  try {
+    const opened = openTwinProfileGuard(folder, "fixture", true);
+    let db = new DatabaseSync(path);
+    let memory = createTwinSqliteMemory(db, { ...opened.guard, advanceGeneration: (old, next, withdrawals, memoryId, digest) => {
+      if (point === "after-ledger") opened.guard.advanceGeneration(old, next, withdrawals, memoryId, digest);
+      throw new Error("simulated interruption");
+    } });
+    const twinId = randomUUID();
+    const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+    expect(() => memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [])).toThrow("simulated interruption");
+    db.close(); opened.close();
+    const reopened = openTwinProfileGuard(folder, "fixture");
+    db = new DatabaseSync(path); memory = createTwinSqliteMemory(db, reopened.guard);
+    expect(() => memory.profile("fixture")).toThrow("Twin mutation requires recovery");
+    expect(memory.recover("fixture", () => true)).toBe(true);
+    expect(memory.profile("fixture")?.twinId).toBe(twinId);
+    db.close(); reopened.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it.skipIf(process.platform === "win32")("recovers after the writer is killed between ledger and memory commits", () => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-recover-killed-"));
+  const folder = join(dir, "private"), path = join(dir, "memory.db");
+  try {
+    const opened = openTwinProfileGuard(folder, "fixture", true), db = new DatabaseSync(path);
+    const memory = createTwinSqliteMemory(db, opened.guard), twinId = randomUUID(), lessonId = randomUUID();
+    const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+    const lesson = { id: lessonId, question: "When is delivery?", answer: "Friday.", source: "owner" as const, origin: "manual" as const, updatedAt: 1 };
+    memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [lesson]);
+    db.close(); opened.close();
+    const program = `
+      import { DatabaseSync } from 'node:sqlite';
+      import { openTwinProfileGuard } from './server/ai-twin-profile-guard-file.ts';
+      import { createTwinSqliteMemory } from './server/ai-twin-sqlite.ts';
+      const [folder, path, twinId, lessonId] = process.argv.slice(1);
+      const opened = openTwinProfileGuard(folder, 'fixture');
+      const db = new DatabaseSync(path);
+      const guard = { ...opened.guard, advanceGeneration: (old, next, withdrawals, memoryId, digest) => {
+        opened.guard.advanceGeneration(old, next, withdrawals, memoryId, digest);
+        process.kill(process.pid, 'SIGKILL');
+      } };
+      createTwinSqliteMemory(db, guard).save('fixture', twinId, 1,
+        { id: lessonId, question: 'When is delivery?', answer: 'Monday.', source: 'owner', origin: 'manual', updatedAt: 2 });
+    `;
+    const child = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", program, folder, path, twinId, lessonId], { cwd: process.cwd(), encoding: "utf8", timeout: 15_000 });
+    expect(child.signal, child.stderr).toBe("SIGKILL");
+    const reopened = openTwinProfileGuard(folder, "fixture"), nextDb = new DatabaseSync(path);
+    const restored = createTwinSqliteMemory(nextDb, reopened.guard);
+    expect(() => restored.profile("fixture")).toThrow("Twin mutation requires recovery");
+    expect(restored.recover("fixture", () => true)).toBe(true);
+    expect(restored.exact("fixture", twinId, lesson.question)?.answer).toBe("Monday.");
+    nextDb.close(); reopened.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

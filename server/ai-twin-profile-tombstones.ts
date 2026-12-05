@@ -16,8 +16,8 @@ export function bindTwinProfileGuard(ledger: ReturnType<typeof createTwinProfile
   workspaceName.parse(workspace);
   return {
     assertWorkspace: requested => { if (requested !== workspace) throw new Error("Twin deletion ledger workspace mismatch"); },
-    assertGeneration: (generation, memoryId) => { if (ledger.version(workspace) !== generation || ledger.memoryId(workspace) !== memoryId) throw new Error("Twin profile generation mismatch"); },
-    advanceGeneration: (expected, next, withdrawals, memoryId) => ledger.advanceVersion(workspace, expected, next, withdrawals, memoryId),
+    assertGeneration: (generation, memoryId, digest) => { const witness = ledger.witness(workspace); if (witness?.version !== generation || witness?.memoryId !== memoryId || (digest !== undefined && witness?.digest !== digest)) throw new Error("Twin profile generation mismatch"); },
+    advanceGeneration: (expected, next, withdrawals, memoryId, digest) => ledger.advanceVersion(workspace, expected, next, withdrawals, memoryId, digest),
     allows: (twinId, lessonId) => !ledger.blocked(workspace, twinId, lessonId),
   };
 }
@@ -31,10 +31,10 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
   const version = db.prepare("PRAGMA user_version").get()?.user_version;
   const occupied = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE substr(name,1,7) <> 'sqlite_' LIMIT 1").get());
   const fresh = id === 0 && version === 0 && !occupied;
-  if ((!fresh && (id !== APPLICATION_ID || version !== 3)) || (fresh && !options.initialize)) throw new Error("Twin deletion ledger unavailable");
+  if ((!fresh && (id !== APPLICATION_ID || version !== 4)) || (fresh && !options.initialize)) throw new Error("Twin deletion ledger unavailable");
   const schema = `CREATE TABLE twin_deletion_store (singleton INTEGER PRIMARY KEY CHECK(singleton=1), store_id TEXT NOT NULL);
       CREATE TABLE twin_deletion_entries (key TEXT PRIMARY KEY, deleted_at INTEGER NOT NULL);
-      CREATE TABLE twin_profile_versions (key TEXT PRIMARY KEY, version TEXT NOT NULL, memory_id TEXT NOT NULL);`;
+      CREATE TABLE twin_profile_versions (key TEXT PRIMARY KEY, version TEXT NOT NULL, memory_id TEXT NOT NULL, digest TEXT NOT NULL);`;
   const schemaRows = (database: DatabaseSync) => JSON.stringify(database.prepare("SELECT type,name,tbl_name,sql FROM sqlite_master WHERE substr(name,1,7) <> 'sqlite_' ORDER BY type,name").all());
   const reference = new DatabaseSync(":memory:");
   let expectedSchema: string;
@@ -43,7 +43,7 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
   if (fresh) {
     db.exec("BEGIN IMMEDIATE");
     try {
-      db.exec(`PRAGMA application_id=${APPLICATION_ID}; PRAGMA user_version=3;` + schema);
+      db.exec(`PRAGMA application_id=${APPLICATION_ID}; PRAGMA user_version=4;` + schema);
       db.prepare("INSERT INTO twin_deletion_store(singleton,store_id) VALUES(1,?)").run(expectedStoreId);
       db.exec("COMMIT");
     } catch (error) { db.exec("ROLLBACK"); throw error; }
@@ -64,6 +64,14 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
 
   return {
     storeId: store,
+    witness(workspace: string) {
+      assertCurrent();
+      const key = createHash("sha256").update(JSON.stringify(["profile-version", workspaceName.parse(workspace)])).digest("hex");
+      const row = db.prepare("SELECT version,memory_id,digest FROM twin_profile_versions WHERE key=?").get(key);
+      assertCurrent();
+      if (!row) return undefined;
+      return { version: uuid.parse(row.version), memoryId: uuid.parse(row.memory_id), digest: z.string().regex(/^[a-f0-9]{64}$/).parse(row.digest) };
+    },
     version(workspace: string) {
       assertCurrent();
       const key = createHash("sha256").update(JSON.stringify(["profile-version", workspaceName.parse(workspace)])).digest("hex");
@@ -80,11 +88,20 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
       if (value === undefined) return undefined;
       return uuid.parse(value);
     },
-    advanceVersion(workspace: string, expected: string | undefined, next: string, withdrawals: readonly { twinId: string; lessons?: readonly string[] }[] = [], memoryId = "00000000-0000-4000-8000-000000000000") {
+    digest(workspace: string) {
+      assertCurrent();
+      const key = createHash("sha256").update(JSON.stringify(["profile-version", workspaceName.parse(workspace)])).digest("hex");
+      const value = db.prepare("SELECT digest FROM twin_profile_versions WHERE key=?").get(key)?.digest;
+      assertCurrent();
+      if (value === undefined) return undefined;
+      return z.string().regex(/^[a-f0-9]{64}$/).parse(value);
+    },
+    advanceVersion(workspace: string, expected: string | undefined, next: string, withdrawals: readonly { twinId: string; lessons?: readonly string[] }[] = [], memoryId = "00000000-0000-4000-8000-000000000000", digest = "0".repeat(64)) {
       assertCurrent();
       if (expected !== undefined) uuid.parse(expected);
       uuid.parse(next);
       uuid.parse(memoryId);
+      z.string().regex(/^[a-f0-9]{64}$/).parse(digest);
       if (next === expected) throw new Error("Invalid Twin profile version");
       const key = createHash("sha256").update(JSON.stringify(["profile-version", workspaceName.parse(workspace)])).digest("hex");
       const keys = withdrawals.flatMap(({ twinId, lessons }) => {
@@ -97,8 +114,8 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
         assertCurrent();
         const row = db.prepare("SELECT version,memory_id FROM twin_profile_versions WHERE key=?").get(key);
         if (row?.version !== expected || (row && row.memory_id !== memoryId)) throw new Error("Twin profile version changed");
-        if (expected === undefined) db.prepare("INSERT INTO twin_profile_versions(key,version,memory_id) VALUES(?,?,?)").run(key, next, memoryId);
-        else db.prepare("UPDATE twin_profile_versions SET version=? WHERE key=?").run(next, key);
+        if (expected === undefined) db.prepare("INSERT INTO twin_profile_versions(key,version,memory_id,digest) VALUES(?,?,?,?)").run(key, next, memoryId, digest);
+        else db.prepare("UPDATE twin_profile_versions SET version=?,digest=? WHERE key=?").run(next, digest, key);
         const insert = db.prepare("INSERT OR IGNORE INTO twin_deletion_entries(key,deleted_at) VALUES(?,?)");
         for (const deletion of keys) insert.run(deletion, Date.now());
         assertCurrent();

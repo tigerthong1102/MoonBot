@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -126,8 +126,8 @@ it("fails closed if the process fails after recording a revision but before the 
   const ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
   const guard = bindTwinProfileGuard(ledger, "fixture");
   let injectFailure = false;
-  const memory = createTwinSqliteMemory(memoryDb, { ...guard, advanceGeneration: (expected, next, withdrawals, memoryId) => {
-    guard.advanceGeneration(expected, next, withdrawals, memoryId);
+  const memory = createTwinSqliteMemory(memoryDb, { ...guard, advanceGeneration: (expected, next, withdrawals, memoryId, digest) => {
+    guard.advanceGeneration(expected, next, withdrawals, memoryId, digest);
     if (injectFailure) throw new Error("simulated process failure");
   } });
   const twinId = randomUUID(), lessonId = randomUUID();
@@ -136,9 +136,14 @@ it("fails closed if the process fails after recording a revision but before the 
   memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [lesson]);
   injectFailure = true;
   expect(() => memory.save("fixture", twinId, 1, { ...lesson, answer: "Monday." })).toThrow("simulated process failure");
-  expect(() => memory.exact("fixture", twinId, lesson.question)).toThrow("Twin profile generation mismatch");
-  expect(() => memory.profile("fixture")).toThrow("Twin profile generation mismatch");
+  expect(() => memory.exact("fixture", twinId, lesson.question)).toThrow("Twin mutation requires recovery");
+  expect(() => memory.profile("fixture")).toThrow("Twin mutation requires recovery");
   expect(memoryDb.prepare("SELECT COUNT(*) AS n FROM twin_memory_lessons").get()?.n).toBe(1);
+  expect(() => memory.recover("fixture", () => false)).toThrow("Twin recovery requires authorization");
+  injectFailure = false;
+  expect(memory.recover("fixture", () => true)).toBe(true);
+  expect(memory.exact("fixture", twinId, lesson.question)?.answer).toBe("Monday.");
+  expect(memory.recover("fixture", () => true)).toBe(false);
   ledgerDb.close(); memoryDb.close();
 });
 
@@ -162,6 +167,30 @@ it("does not return an answer if another writer changes the ledger during lookup
   interrupt = true;
   expect(() => memory.exact("fixture", twinId, lesson.question)).toThrow("Twin profile generation mismatch");
   expect(ledger.blocked("fixture", twinId, lessonId)).toBe(true);
+  ledgerDb.close(); memoryDb.close();
+});
+
+it("rejects an altered pending mutation even when its local checksum is recomputed", () => {
+  const ledgerDb = new DatabaseSync(":memory:"), memoryDb = new DatabaseSync(":memory:");
+  const ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
+  const guard = bindTwinProfileGuard(ledger, "fixture");
+  let inject = false;
+  const memory = createTwinSqliteMemory(memoryDb, { ...guard, advanceGeneration: (old, next, withdrawals, memoryId, digest) => {
+    guard.advanceGeneration(old, next, withdrawals, memoryId, digest);
+    if (inject) throw new Error("simulated interruption");
+  } });
+  const twinId = randomUUID(), lessonId = randomUUID();
+  const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+  const lesson = { id: lessonId, question: "When is delivery?", answer: "Friday.", source: "owner" as const, origin: "manual" as const, updatedAt: 1 };
+  memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [lesson]);
+  inject = true;
+  expect(() => memory.save("fixture", twinId, 1, { ...lesson, answer: "Monday." })).toThrow("simulated interruption");
+  const row = memoryDb.prepare("SELECT workspace,memory_id,previous,next,changeset FROM twin_memory_intent").get()!;
+  const withdrawals = [{ twinId, lessons: [lessonId] }];
+  const digest = createHash("sha256").update(JSON.stringify([row.workspace, row.memory_id, row.previous, row.next, withdrawals])).update(row.changeset as Uint8Array).digest("hex");
+  memoryDb.prepare("UPDATE twin_memory_intent SET withdrawals=?,digest=?").run(JSON.stringify(withdrawals), digest);
+  expect(() => memory.recover("fixture", () => true)).toThrow("Twin profile generation mismatch");
+  expect(() => memory.profile("fixture")).toThrow("Twin mutation requires recovery");
   ledgerDb.close(); memoryDb.close();
 });
 

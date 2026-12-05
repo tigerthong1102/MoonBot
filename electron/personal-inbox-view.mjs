@@ -287,7 +287,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
           for (const lesson of view.choices ?? []) {
             const review = await dialog.showMessageBox(win, {
               type: "question", message: translate("personalInbox.personalizedScope"),
-              detail: [chosen[0].title, p.name, p.model, p.destination, lesson.question, lesson.answer,
+              detail: [chosen[0].title, p.name, p.model, p.destination, ...(lesson.origin === "conversation" ? [translate("settings.aiTwin.conversation")] : []), lesson.question, lesson.answer,
                 translate("personalInbox.format" + lesson.format)].join("\n\n"),
               buttons: [translate("native.common.cancel"), translate("personalInbox.currentOnly"), translate("personalInbox.shareLesson"), translate("personalInbox.nextLesson")],
               cancelId: 0, defaultId: 1,

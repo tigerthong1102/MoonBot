@@ -22,7 +22,7 @@ const safe = (text: string) => !holdsCredential(text) && redactSecretsInText(tex
 type Profile = Pick<AiTwinProfile, "id" | "revision" | "paused">;
 
 export function generatedTwinRoute(deps: {
-  choices: (auth: RequestAuth, release?: string) => {digest: string; question: string; answer: string; format: string; keys: string[]}[];
+  choices: (auth: RequestAuth, release?: string) => {digest: string; origin?: "manual" | "conversation"; question: string; answer: string; format: string; keys: string[]}[];
   getTwin: () => AiTwinProfile | null;
   blocked: () => boolean;
   assertUnattended: (id: string) => void;
@@ -72,7 +72,7 @@ export function generatedTwinRoute(deps: {
       return json(res, 200, {
         twin: twin && { id: twin.id, revision: twin.revision, paused: twin.paused },
         provider: target?.provider ?? null,
-        ...(target && release === "choices" && { choices: deps.choices(auth).map(({ digest, question, answer, format }) => ({ digest, question, answer, format })) }),
+        ...(target && release === "choices" && { choices: deps.choices(auth).map(({ digest, origin, question, answer, format }) => ({ digest, origin, question, answer, format })) }),
         ...(target && release && /^[0-9a-f]{64}$/.test(release) && { choices: deps.choices(auth, release).map(({ digest }) => ({ digest })) }),
       });
     }

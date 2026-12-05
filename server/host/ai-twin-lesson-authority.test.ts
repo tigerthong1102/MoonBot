@@ -14,7 +14,8 @@ import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
-async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false, closeConnections = false) {
+async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false, closeConnections = false,
+  inboxWriter?: (prompt: string, options?: { beforeRequest?(): void }) => Promise<string>) {
   const dir = mkdtempSync(join(tmpdir(), "twin-sources-"));
   onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
   const store = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
@@ -29,10 +30,11 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const policy = { source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false, databaseCurrent: true, deviceGrant: "initial", deviceAllowed: true };
   const ownerThread = vi.fn(() => policy.source);
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
-  const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  const instance = { driverKind: inboxWriter ? "openai-compat" : "claudeAgent", ...(inboxWriter && { isolatedTextOrigin: "https://fixture.invalid" }), instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
   const host = createAiTwinHost({
     enabled: true, desktop: true, dataDir: dir, workspace: "fixture", store,
-    preview: { selection: () => ({ instanceId: "fixture", model: "fixture" }), jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: writer }) } },
+    preview: { selection: () => ({ instanceId: "fixture", model: "fixture" }), jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: inboxWriter ?? writer }) } },
+    ...(inboxWriter && { assertUnattended: () => {} }),
     blocked: () => false, liveSession: () => false, sessionRecord: () => null,
     visible: () => ({ bot: id => policy.visible && (!visibleBots || visibleBots.has(id)), thread: () => policy.visible, group: () => true }),
     ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
@@ -58,7 +60,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const origin = `http://127.0.0.1:${address.port}`;
   async function call(path = "", body?: object, method = body ? "POST" : "GET") {
     const response = await fetch(origin + AI_TWIN_PATH + path, {
-      method, headers: { "content-type": "application/json", ...(closeConnections ? { connection: "close" } : {}) }, ...(body && { body: JSON.stringify(body) }),
+      method, headers: { "content-type": "application/json", ...(inboxWriter && { "x-openmausbot-desktop-owner": "fixture" }), ...(closeConnections ? { connection: "close" } : {}) }, ...(body && { body: JSON.stringify(body) }),
     });
     return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null; verification?: TwinLookupVerification } };
   }
@@ -1408,3 +1410,51 @@ it("offers to forget only the lesson with a structurally unsupported source duri
   expect(removed.status).toBe(200);
   expect(f.disk.conversationSources().map(source => source.thread)).toEqual([good!.thread]);
 }, 120_000);
+
+it("rechecks a first-party conversation release at provider dispatch, response and final signing lookup", async () => {
+  const sent: string[] = [];
+  let beforeDispatch = () => {}, afterDispatch = () => {};
+  const f = await fixture(false, undefined, true, true, async (prompt, options) => {
+    beforeDispatch();
+    options?.beforeRequest?.();
+    sent.push(prompt);
+    afterDispatch();
+    return "MATCH";
+  });
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  const bot = f.store.createBot({ name: "Private source" }), thread = bot.threadId;
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+  async function write(text: string, replyToId?: string) {
+    const sendId = randomUUID();
+    const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+      ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", sendId, text, replyToId }),
+    }));
+    if (!("message" in result)) throw new Error("Missing fixture row");
+    return result.message;
+  }
+  const question = await write("When do parcels arrive?");
+  const answer = await write("Every Friday at noon.", question.id);
+  const suggestion = (await f.call("/learning")).data.examples.find(row => row.message === answer.id)!;
+  expect((await f.call("/lessons", { ...f.version(), question: question.text, answer: answer.text, allowProvider: true, saveAsLesson: true,
+    example: { thread, message: answer.id, digest: suggestion.digest } })).status).toBe(200);
+  const route = "/inbox-generated";
+  const offered = (await f.call(route + "?release=choices")).data as unknown as { choices: { digest: string; question: string }[]; provider: { key: string } };
+  const release = offered.choices.find(row => row.question === question.text)!.digest;
+  const dispatch = () => f.call(route, { ...f.version(), question: question.text, key: offered.provider.key, release, job: randomUUID(), useProvider: true });
+  expect((await dispatch()).data).toMatchObject({ answer: answer.text, reviewedLesson: true });
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).not.toContain(thread);
+  beforeDispatch = () => { f.policy.deviceAllowed = false; };
+  expect((await dispatch()).status).toBe(409);
+  expect(sent).toHaveLength(1);
+  f.policy.deviceAllowed = true;
+  beforeDispatch = () => {};
+  afterDispatch = () => { f.policy.deviceGrant = "replacement-grant"; };
+  const stale = await dispatch();
+  expect(stale.status).toBe(409);
+  expect(stale.data).not.toHaveProperty("answer");
+  expect(sent).toHaveLength(2);
+  expect((await f.call(route + "?release=" + release)).data).toMatchObject({ choices: [] });
+});

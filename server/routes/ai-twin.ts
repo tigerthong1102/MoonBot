@@ -81,10 +81,11 @@ export function createAiTwinRoutes(deps: {
   const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, choices(auth, release) {
     const lessonId = release && offeredLessons.get(release);
     if (release && !lessonId) return [];
-    const view = deps.storeFor(auth).get(lessonId);
+    let verification: TwinLookupVerification | undefined;
+    const view = deps.storeFor(auth, status => { verification = status; }).get(lessonId);
     const style = deps.learnedStyle(auth, view.controls?.sourceIds ?? [], view.controls?.allPersonal);
     const twin = view.twin;
-    const choices = inboxLessonChoices(view, style, lesson => twin ? deps.conversationReleaseWitness?.(auth, {
+    const choices = inboxLessonChoices(view, style, lesson => twin && !verification ? deps.conversationReleaseWitness?.(auth, {
       id: twin.id, revision: twin.revision, lessonId: lesson.id,
     }) : undefined);
     if (!release) {

@@ -69,7 +69,7 @@ where they belong instead of adding new places.
   actions show the destination. Each lesson needs permission before Twin shares it with its provider.
   Stopping a learning source stops new learning. A saved conversation lesson still depends on current
   access to its original messages. Its approved private preview can use the selected provider.
-  Rooms and online Inbox accept separately released answers the owner taught manually.
+  Rooms and exact-answer Inbox grants accept separately released answers the owner taught manually.
   For generated Inbox replies, the owner can choose named rooms or all current and future
   accepted DMs, groups they own or manage, or both.
   Both approval screens show the provider destination, model, rooms, expiry and paid attempt limit.
@@ -77,8 +77,12 @@ where they belong instead of adding new places.
   disclose the rolling account limits and the owner chooses a daily attempt limit. Any owner Inbox
   session can stop the permission, including while sending is disabled.
   Senders see the provider notice before composing. Existing grants send only the current message.
-  In a single named direct conversation, the owner may also release one manually taught,
-  provider-enabled answer and its presentation format. The owner sees the recipient, provider,
+  In a single named direct conversation, the owner may release one provider-enabled answer
+  and its presentation format. The answer may be taught manually or approved verbatim from
+  the owner’s desktop conversation. Conversation releases require current first-party message
+  receipts for the exact question and answer, a current device grant, and a complete check
+  for corrections and conflicts. Each provider dispatch, response and final signature
+  requires the same release. A grant change requires a fresh release. The owner sees the recipient, provider,
   question, answer and format. The recipient opts in separately for each message. The desktop
   validates the lesson before provider use and before signing. The owner reviews the proposed
   answer and destination before each generated reply can be published. Published replies identify

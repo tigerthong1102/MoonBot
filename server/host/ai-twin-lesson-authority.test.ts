@@ -10,7 +10,7 @@ import { startFresh } from "../fresh-start.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { twinSourceIndex } from "../ai-twin-lesson-sources.ts";
 import { json, readBody } from "../harness/http.ts";
-import { desktopTwinProvenance } from "../message-db.ts";
+import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
@@ -942,9 +942,14 @@ it("checks every owner receipt when an eligible conversation exceeds 128 owner m
   const approval = { ...f.version(), question: "When are deliveries dispatched?", answer: "Every Friday at noon.", saveAsLesson: true,
     example: { thread, message: answer.id, digest: offered!.digest } };
   expect((await f.call("/lessons", approval)).status).toBe(200);
+  const fallback = vi.spyOn(f.store, "savedSourcePath");
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(thread, answer.id);
+  expect((await f.call()).data.lessons).toEqual([]);
+  expect(fallback).not.toHaveBeenCalled();
   f.store.patchMessage(thread, answer.id, { text: "Every Monday." });
   expect((await learning()).examples.some(row => row.thread === thread)).toBe(false);
   expect((await f.call()).data.lessons).toEqual([]);
+  expect(fallback).not.toHaveBeenCalled();
 }, 30_000);
 it("requires individual confirmation for older desktop answers and withdraws them when the source becomes external", async () => {
   const f = await fixture(false, undefined, true);

@@ -345,7 +345,7 @@ export function createAiTwinHost(deps: {
         let recoveredPath: Message[] | null = null;
         let recovered: ReturnType<typeof twinSourceIndex> | undefined;
         const missing = origins.filter(source => !index(thread, source.message));
-        if (missing.length && desktop && mayLearn() && !deps.requiresCompleteOwnerHistory?.()) {
+        if (missing.length && desktop && mayLearn() && !automaticDesktopEpoch(thread) && !deps.requiresCompleteOwnerHistory?.()) {
           const bot = store.botByThread(thread), task = bot && store.taskByThread(bot.id, thread);
           if (bot && task && eligible(deps.visible(auth), bot, task) && deps.ownerThread(thread)) {
             const approvedRows = new Set(origins.flatMap(source => source.parent ? [source.message, source.parent] : [source.message]));

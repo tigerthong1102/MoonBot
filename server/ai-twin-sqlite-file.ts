@@ -16,7 +16,8 @@ function identity(path: string, directory: boolean): Identity {
 function same(a: Identity, b: Identity) { return a.dev === b.dev && a.ino === b.ino && a.birthtimeNs === b.birthtimeNs; }
 
 /** Opens a local memory file and fails closed if its path or private parent is replaced. */
-export function openTwinSqliteMemoryFile(path: string, guard: TwinMemoryGuard, create = false) {
+export function openTwinSqliteMemoryFile(path: string, guard: TwinMemoryGuard, assertLease: () => void, create = false) {
+  assertLease();
   const folder = dirname(path), parent = identity(folder, true);
   if (create) {
     const created = openSync(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY | (constants.O_NOFOLLOW ?? 0), 0o600);
@@ -35,7 +36,7 @@ export function openTwinSqliteMemoryFile(path: string, guard: TwinMemoryGuard, c
       try { return !closed && same(parent, identity(folder, true)) && same(file, identity(path, false)) && same(file, fstatSync(fd, { bigint: true })); }
       catch { return false; }
     };
-    const assertCurrent = () => { if (!current()) throw new Error("Twin memory file unavailable"); };
+    const assertCurrent = () => { assertLease(); if (!current()) throw new Error("Twin memory file unavailable"); assertLease(); };
     assertCurrent();
     db = new DatabaseSync(path);
     assertCurrent();

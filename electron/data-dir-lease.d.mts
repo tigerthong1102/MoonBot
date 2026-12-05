@@ -1,6 +1,7 @@
 export interface DataDirLease {
   readonly ownerPid: number;
   readonly delegated: boolean;
+  assertActive(): void;
   release(): boolean;
 }
 

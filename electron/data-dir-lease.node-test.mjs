@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { hostname, tmpdir, uptime as osUptime } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -65,6 +65,31 @@ async function exitedPid() {
 
 test.afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+test("a held lease reports replacement or release before a protected operation", () => {
+  const { dataDir } = temporaryDirectory();
+  const lease = acquireDataDirLease(dataDir), leasePath = path.join(dataDir, LEASE_NAME);
+  lease.assertActive();
+  renameSync(leasePath, `${leasePath}.held`);
+  assert.throws(() => lease.assertActive(), /lease.*(?:lost|unavailable)/i);
+  renameSync(`${leasePath}.held`, leasePath);
+  lease.assertActive();
+  lease.release();
+  assert.throws(() => lease.assertActive(), /lease.*(?:lost|unavailable)/i);
+});
+
+test("a delegated lease becomes invalid when the desktop parent lease disappears", () => {
+  const { dataDir } = temporaryDirectory();
+  const parent = acquireDataDirLease(dataDir), child = acquireDataDirLeaseForProcess(dataDir, { ...parent.utilityServerLeaseEnvironment() });
+  const leasePath = path.join(dataDir, LEASE_NAME);
+  try {
+    child.assertActive();
+    renameSync(leasePath, `${leasePath}.held`);
+    assert.throws(() => child.assertActive(), /lease delegation is invalid/i);
+    renameSync(`${leasePath}.held`, leasePath);
+    child.assertActive();
+  } finally { child.release(); parent.release(); }
 });
 
 test("an Electron parent delegates one child claim without releasing its own lease", async () => {

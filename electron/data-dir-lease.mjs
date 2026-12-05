@@ -622,6 +622,11 @@ function validateChildDelegation(dataDir, encoded) {
   return Object.freeze({
     ownerPid: childLease.ownerPid,
     delegated: true,
+    assertActive() {
+      if (!matchesLiveParent(readOwner(parentLeasePath))) throw invalid();
+      childLease.assertActive();
+      if (!matchesLiveParent(readOwner(parentLeasePath))) throw invalid();
+    },
     release: () => childLease.release(),
   });
 }
@@ -685,6 +690,12 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
   return Object.freeze({
     ownerPid: owner.pid,
     delegated: false,
+    assertActive() {
+      const current = readOwner(leasePath);
+      if (released || !current || current.pid !== owner.pid || current.host !== owner.host || current.token !== owner.token || !sameMachine(current, dataDir)) {
+        throw leaseError("StartupBot data-directory lease lost or unavailable.");
+      }
+    },
     release() {
       if (released) return false;
       if (options.guardDelegatedChild !== false) assertNoLiveDelegatedChild(dataDir);

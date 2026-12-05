@@ -4,6 +4,8 @@ import { containsTwinCredential } from "./ai-twin-sensitive.ts";
 it.each([
   "Mật khẩu của tôi: sample123",
   "mat khau la sample123",
+  '{"password":"abc123"}',
+  '{"password":"abc","other":"keep"}',
   "OTP: 123456",
   "ma xac thuc 123456",
   "Bearer abcdefghijklmnop",

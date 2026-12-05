@@ -57,6 +57,16 @@ it("enables durable writes and deletion for an existing connection", () => {
   db.close();
 });
 
+it("does not report a quiet recovery state when a reservation appears during the check", () => {
+  const { db } = open(), guard = fixtureGuard();
+  let checks = 0;
+  const memory = createTwinSqliteMemory(db, { ...guard, reservation: () => ++checks === 1 ? undefined : {
+    previous: undefined, next: randomUUID(), memoryId: randomUUID(), digest: "a".repeat(64), withdrawals: [], changeset: new Uint8Array([1]),
+  } });
+  expect(() => memory.recover("workspace", () => true)).toThrow("Twin mutation requires recovery");
+  db.close();
+});
+
 it("requires owner authorization for automatic learning and rotates consent on re-enable", () => {
   const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
   expect(() => memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [], { enabled: true })).toThrow("Learning scope not authorized");

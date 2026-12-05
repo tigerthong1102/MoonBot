@@ -10,7 +10,7 @@ function lesson(id: string, question: string, allowed: boolean): AiTwinLesson {
 
 function fixture() {
   const prompts: string[] = [];
-  const generateText = vi.fn(async (prompt: string) => { prompts.push(prompt); return prompts.length === 1 ? "0" : "SAME"; });
+  const generateText = vi.fn(async (prompt: string): Promise<string> => { prompts.push(prompt); return prompts.length === 1 ? "0" : "SAME"; });
   const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
   const preview = createAiTwinPreview({
     selection: () => ({ instanceId: "fixture", model: "fixture" }),
@@ -24,6 +24,22 @@ it("does not call a provider when every lesson lacks permission", async () => {
   const result = await preview.recall(twin, "What is the refund policy?", [lesson("private", "How are refunds handled?", false)], key, new AbortController().signal);
   expect(result).toBeNull();
   expect(generateText).not.toHaveBeenCalled();
+});
+
+it("does not send recognizable credentials to a provider or return them from its output", async () => {
+  const { preview, generateText, key } = fixture();
+  await expect(preview.draft(twin, "My PIN is 1234", key, new AbortController().signal)).rejects.toThrow("twin_preview_unavailable");
+  expect(generateText).not.toHaveBeenCalled();
+  const legacy = { ...lesson("legacy", "What is the delivery policy?", true), answer: "Basic dXNlcjpwYXNz" };
+  await expect(preview.draft(twin, "What is the delivery policy?", key, new AbortController().signal, { lesson: legacy })).rejects.toThrow("twin_preview_unavailable");
+  await expect(preview.draft(twin, "Summarize this document", key, new AbortController().signal,
+    { lesson: null, zaloEvidence: { citation: "Fixture", quote: '{"pin":"1234"}' } })).rejects.toThrow("twin_preview_unavailable");
+  await expect(preview.draft({ ...twin, style: "My PIN is 1234" }, "What is the policy?", key, new AbortController().signal)).rejects.toThrow("twin_preview_unavailable");
+  expect(generateText).not.toHaveBeenCalled();
+  expect(await preview.recall(twin, legacy.question, [legacy], key, new AbortController().signal)).toBeNull();
+  expect(generateText).not.toHaveBeenCalled();
+  generateText.mockResolvedValueOnce("My PIN is 1234");
+  await expect(preview.draft(twin, "What is the delivery policy?", key, new AbortController().signal)).rejects.toThrow("twin_preview_unavailable");
 });
 
 it.each([true, false])("refuses ambiguous duplicate questions even when provider permission is %s", async (allowed) => {

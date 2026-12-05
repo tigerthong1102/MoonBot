@@ -25,7 +25,7 @@ export function AiTwinSettings() {
   const [pairing, setPairing] = useState<{ version: string; panel: TwinPairingPanelState }>();
   const [deleteVersion, setDeleteVersion] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"load" | "save" | "conflict" | null>(null);
+  const [error, setError] = useState<"load" | "save" | "conflict" | "migration" | null>(null);
   const requestKey = useRef<string | null>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -153,6 +153,8 @@ export function AiTwinSettings() {
           closeDraft();
           setDeleteVersion(null);
         }
+      } else if (reason instanceof ApiError && reason.body?.error === "twin_alias_migration_required") {
+        setError("migration");
       } else {
         setError("save");
       }
@@ -175,7 +177,7 @@ export function AiTwinSettings() {
 
   if (!view && error !== "load") return null;
   const writeError = error === "conflict" ? t("settings.aiTwin.conflict") :
-    error === "save" ? t("settings.aiTwin.saveError") : null;
+    error === "save" ? t("settings.aiTwin.saveError") : error === "migration" ? t("settings.aiTwin.migrationRequired") : null;
   return (
     <Card title={t("settings.aiTwin.title")} subtitle={t("settings.aiTwin.subtitle")}>
       {activeDraft ? (

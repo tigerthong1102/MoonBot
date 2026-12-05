@@ -1,0 +1,51 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { AI_TWIN_PRIVATE_DIR, createAiTwinStore } from "./ai-twin.ts";
+import { exportTwinRollback } from "./twin-rollback.ts";
+
+const failure = vi.hoisted(() => ({ active: false }));
+vi.mock("./atomic.ts", async load => {
+  const actual = await load<typeof import("./atomic.ts")>();
+  return { ...actual, writeFileAtomic: (...args: Parameters<typeof actual.writeFileAtomic>) => {
+    actual.writeFileAtomic(...args);
+    if (failure.active) throw new Error("fixture interruption");
+  } };
+});
+
+it("exports previous-version data and reattaches aliases only to unchanged lessons", () => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-rollback-test-"));
+  onTestFinished(() => { failure.active = false; rmSync(dir, { recursive: true, force: true }); });
+  const source = join(dir, "source"), output = join(dir, "exports");
+  mkdirSync(source, { mode: 0o700 });
+  mkdirSync(output, { mode: 0o700 });
+  const store = createAiTwinStore(source, "fixture");
+  let { view } = store.create({ creationId: randomUUID(), creationEpoch: "initial", createConsent: true, name: "Fixture" });
+  for (const question of ["Price", "Delivery", "Return"]) {
+    view = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, saveAsLesson: true, question,
+      answer: "Original", aliases: ["What about " + question + "?"] });
+  }
+  const profile = join(AI_TWIN_PRIVATE_DIR, "profile.json");
+  const original = readFileSync(join(source, profile), "utf8");
+  expect(() => exportTwinRollback(source, source)).toThrow("outside the source workspaces");
+  failure.active = true;
+  expect(() => exportTwinRollback(source, output)).toThrow("fixture interruption");
+  expect(readdirSync(output)).toEqual([]);
+  expect(readFileSync(join(source, profile), "utf8")).toBe(original);
+  failure.active = false;
+  const old = exportTwinRollback(source, output);
+  expect(readFileSync(join(old.root, profile), "utf8")).not.toContain("aliases");
+  const previous = createAiTwinStore(old.root, "fixture");
+  const [price, delivery, returns] = previous.get().lessons!;
+  view = previous.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, lessonId: delivery!.id, saveAsLesson: true, question: delivery!.question, answer: "Updated" });
+  view = previous.forgetLesson({ id: view.twin!.id, revision: view.twin!.revision, lessonId: returns!.id });
+  const upgraded = exportTwinRollback(old.root, output, source);
+  expect(upgraded).toMatchObject({ restored: 1, withheld: 2 });
+  const result = createAiTwinStore(upgraded.root, "fixture").get();
+  expect(result.twin).toEqual(view.twin);
+  expect(result.lessons).toEqual([expect.objectContaining({ id: price!.id, aliases: ["What about Price?"] }), expect.objectContaining({ id: delivery!.id, answer: "Updated" })]);
+  expect(result.lessons![1]?.aliases).toBeUndefined();
+  expect(readFileSync(join(source, profile), "utf8")).toBe(original);
+});

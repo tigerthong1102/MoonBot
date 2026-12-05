@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
-  AI_TWIN_FORGET_MANY_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX,
+  AI_TWIN_FORGET_MANY_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_LESSON_ALIAS_MAX, AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX,
   type AiTwinLearningExample, type AiTwinLesson, type AiTwinProfile, type AiTwinView,
 } from "../../shared/ai-twin";
 import { t } from "@/lib/i18n";
@@ -12,6 +12,7 @@ type LessonForm = {
   lessonId?: string;
   question: string;
   answer: string;
+  aliasesText?: string;
   allowProvider: boolean;
   example?: Pick<AiTwinLearningExample, "thread" | "message" | "digest">;
   requiresReview?: boolean;
@@ -33,9 +34,11 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
   example?: AiTwinLearningExample | null;
 }) {
   const panelId = useId();
+  const aliasesPanelId = useId();
   const [open, setOpen] = useState(false);
+  const [aliasesOpen, setAliasesOpen] = useState(false);
   const [form, setForm] = useState<LessonForm | null>(null);
-  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "sourceReview" | null>(null);
+  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "aliases" | "aliasConflict" | "lessonEmpty" | "migration" | "sourceReview" | null>(null);
   const [pending, setPending] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -103,6 +106,12 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
         else refresh();
       } else if (code === "twin_lesson_duplicate") {
         setError("duplicate");
+      } else if (code === "twin_lesson_alias_conflict") {
+        setError("aliasConflict");
+      } else if (code === "twin_lesson_empty") {
+        setError("lessonEmpty");
+      } else if (code === "twin_alias_migration_required") {
+        setError("migration");
       } else {
         setError(code === "twin_lessons_full" ? "full" : "retry");
       }
@@ -113,18 +122,21 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
     }
   }
 
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (form?.question.trim() && form.answer.trim() && !form.requiresReview) {
-      const { sourceThread: _sourceThread, sourceMessage: _sourceMessage, sourceDigest: _sourceDigest, requiresReview: _requiresReview, ...payload } = form;
-      void write("POST", { ...payload, saveAsLesson: true });
+  function saveLesson(recheck: boolean) {
+    if (!form?.question.trim() || !form.answer.trim() || Boolean(form.requiresReview) !== recheck) return;
+    const { aliasesText, sourceThread, sourceMessage, sourceDigest, requiresReview: _requiresReview, ...payload } = form;
+    if (recheck) {
+      if (!sourceThread || !sourceMessage || !sourceDigest) return;
+      payload.example = { thread: sourceThread, message: sourceMessage, digest: sourceDigest };
     }
+    const aliases = (aliasesText ?? "").split(/\r?\n/u).map(value => value.trim()).filter(Boolean);
+    if (aliases.length > AI_TWIN_LESSON_ALIAS_MAX || aliases.some(value => value.length > AI_TWIN_LESSON_QUESTION_MAX)) { setError("aliases"); return; }
+    void write("POST", { ...payload, ...(aliasesText !== undefined && { aliases }), saveAsLesson: true });
   }
 
-  function recheckAndSave() {
-    if (!form?.requiresReview || !form.sourceThread || !form.sourceMessage || !form.sourceDigest || !form.question.trim() || !form.answer.trim()) return;
-    const { sourceThread, sourceMessage, sourceDigest, requiresReview: _requiresReview, ...payload } = form;
-    void write("POST", { ...payload, example: { thread: sourceThread, message: sourceMessage, digest: sourceDigest }, saveAsLesson: true });
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    saveLesson(false);
   }
 
   const selectedLessons = lessons.filter((lesson) => selected.includes(lesson.id));
@@ -152,7 +164,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
                 <div dir="auto" className="whitespace-pre-wrap break-words text-ink-secondary">{lesson.answer}</div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" className="ui-button" disabled={pending || selecting}
-                    onClick={() => { setError(null); setForm({ lessonId: lesson.id, question: lesson.question, answer: lesson.answer, allowProvider: lesson.allowProvider === true }); }}>
+                    onClick={() => { setError(null); setForm({ lessonId: lesson.id, question: lesson.question, answer: lesson.answer, aliasesText: lesson.aliases?.map(alias => alias.replace(/\s+/gu, " ")).join("\n") ?? "", allowProvider: lesson.allowProvider === true }); }}>
                     {t("settings.aiTwin.editLesson")}
                   </button>
                   <button type="button" className="ui-button" disabled={pending || selecting}
@@ -184,6 +196,14 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
                 maxLength={AI_TWIN_LESSON_ANSWER_MAX} required disabled={pending}
                 onChange={(event) => setForm({ ...form, answer: event.target.value })} />
             </SettingsField>
+            <button type="button" className="ui-button justify-self-start" aria-expanded={aliasesOpen} aria-controls={aliasesPanelId}
+              onClick={() => setAliasesOpen(value => !value)}>{t("organization.advanced")}</button>
+            <div id={aliasesPanelId} hidden={!aliasesOpen}>
+              <SettingsField label={t("settings.aiTwin.lessonAliases")}>
+                <textarea className={`${SETTINGS_INPUT} h-auto min-h-20 py-1.5`} dir="auto" value={form.aliasesText ?? ""} rows={3} disabled={pending}
+                  onChange={(event) => setForm({ ...form, aliasesText: event.target.value })} />
+              </SettingsField>
+            </div>
             <label className="flex items-start gap-2 text-[13px]">
               <input type="checkbox" checked={form.allowProvider} disabled={pending}
                 onChange={(event) => setForm({ ...form, allowProvider: event.target.checked })} />
@@ -193,7 +213,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
               <button type="submit" className="ui-button ui-button-primary" disabled={pending || form.requiresReview || !form.question.trim() || !form.answer.trim()}>
                 {t("settings.aiTwin.saveLesson")}
               </button>
-              {form.requiresReview && <button type="button" className="ui-button" disabled={pending || !form.sourceDigest || !form.question.trim() || !form.answer.trim()} onClick={recheckAndSave}>{t("settings.aiTwin.recheckAndSave")}</button>}
+              {form.requiresReview && <button type="button" className="ui-button" disabled={pending || !form.sourceDigest || !form.question.trim() || !form.answer.trim()} onClick={() => saveLesson(true)}>{t("settings.aiTwin.recheckAndSave")}</button>}
               <button type="button" className="ui-button" disabled={pending} onClick={() => { setForm(null); setError(null); }}>
                 {t("common.cancel")}
               </button>
@@ -209,9 +229,13 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
         )}
         {pending && <p role="status" className="text-[12px] text-ink-secondary">{t("settings.aiTwin.saving")}</p>}
         {error && <p ref={errorMessage} role="alert" tabIndex={-1} className="text-[12px] text-danger">{t(
-          error === "sourceReview" ? "settings.aiTwin.sourceReviewNeeded" : error === "duplicate" ? "settings.aiTwin.lessonDuplicate" :
+          error === "sourceReview" ? "settings.aiTwin.sourceReviewNeeded" :
+          error === "duplicate" ? "settings.aiTwin.lessonDuplicate" :
+            error === "aliases" ? "settings.aiTwin.lessonAliasesInvalid" :
+              error === "aliasConflict" ? "settings.aiTwin.lessonAliasesConflict" :
+              error === "lessonEmpty" ? "settings.aiTwin.lessonEmpty" :
             error === "full" ? "settings.aiTwin.lessonFull" :
-              error === "changed" ? "settings.aiTwin.conflict" : "settings.aiTwin.saveError",
+              error === "changed" ? "settings.aiTwin.conflict" : error === "migration" ? "settings.aiTwin.migrationRequired" : "settings.aiTwin.saveError",
         )}</p>}
         <ConfirmDialog open={Boolean(confirmation)} title={t("settings.aiTwin.forgetSelected")} body={<>
           <p>{t("settings.aiTwin.forgetSelectedBody")}</p>

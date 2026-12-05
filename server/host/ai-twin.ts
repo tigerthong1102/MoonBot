@@ -250,17 +250,28 @@ export function createAiTwinHost(deps: {
     return recentTwinStyle(rows);
   }
 
-  function recheckSelectedConflicts(auth: RequestAuth, saved: readonly ReviewedTwinSource[], valid: Set<string>) {
-    if (!desktop || !deps.desktopProof || !valid.size) return valid;
+  function learningSnapshot(automatic: { task: TaskRecord }[] | undefined, explicit: readonly string[]): LearningSnapshot {
+    const needsBatch = automatic && (!desktop || !deps.desktopProof || automatic.some(({ task }) => !explicit.includes(task.threadId)));
+    return { sources: new Map(), bytes: 0, personal: needsBatch ? twinEvidenceBatch() : undefined };
+  }
+
+  function savedScope(auth: RequestAuth, saved: readonly ReviewedTwinSource[]) {
+    if (!desktop || !deps.desktopProof) return;
     const consent = privateStore.reviewContext();
-    if (consent.twin?.paused) return new Set<string>();
+    if (consent.twin?.paused) return null;
     const selection = learningSources(auth, consent.sourceIds, consent.allPersonal);
-    if (selection.status) return new Set<string>();
+    if (selection.status) return null;
     const selected = new Set(selection.sources);
-    if (!selected.size || new Set([...selected, ...saved.map(source => source.thread)]).size < 2) return valid;
-    const snapshot: LearningSnapshot = { sources: new Map(), bytes: 0, personal: selection.automatic ? twinEvidenceBatch() : undefined };
+    if (!selected.size || new Set([...selected, ...saved.map(source => source.thread)]).size < 2) return;
+    const snapshot = learningSnapshot(selection.automatic, consent.sourceIds);
     const rows = learnedRows(auth, selection.sources, false, true, false, snapshot);
-    if (snapshot.personal && (snapshot.personal.status || snapshot.personal.redaction !== heldSecretPolicyRevision())) return new Set<string>();
+    if (snapshot.personal && (snapshot.personal.status || snapshot.personal.redaction !== heldSecretPolicyRevision())) return null;
+    return { selected, snapshot, rows };
+  }
+
+  function recheckSelectedConflicts(scope: ReturnType<typeof savedScope>, saved: readonly ReviewedTwinSource[], valid: Set<string>) {
+    if (!scope || !valid.size) return valid;
+    const { selected, rows } = scope;
     const approved = saved.filter(source => valid.has(source.digest));
     for (const thread of new Set(approved.map(source => source.thread).filter(thread => !selected.has(thread)))) {
       const path = store.savedSourcePath(thread, approved.filter(source => source.thread === thread).map(source => source.message), unresolvedIndirectTwinEvidence);
@@ -284,8 +295,12 @@ export function createAiTwinHost(deps: {
   function storeFor(auth: RequestAuth) {
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
+      const scope = savedScope(auth, sources);
+      if (scope === null) return valid;
       for (const thread of new Set(sources.map(source => source.thread))) {
         const snapshot: LearningSnapshot = { sources: new Map(), bytes: 0 };
+        const checked = scope?.snapshot.sources.get(thread);
+        if (checked) snapshot.sources.set(thread, checked);
         const index = sourceIndex(auth, [thread], true, snapshot);
         const path = snapshot.sources.get(thread)?.path;
         if (path?.some(indirectTwinMessage)) {
@@ -303,7 +318,7 @@ export function createAiTwinHost(deps: {
         }
         for (const source of sources) if (source.thread === thread && (index(thread, source.message) ?? recovered?.(thread, source.message))?.digest === source.digest) valid.add(source.digest);
       }
-      return recheckSelectedConflicts(auth, sources, valid);
+      return recheckSelectedConflicts(scope, sources, valid);
     }, refreshWatched);
   }
 
@@ -362,8 +377,8 @@ export function createAiTwinHost(deps: {
     })) : mayLearn() ? store.bots.flatMap((bot) => store.tasks(bot.id)
       .filter((task) => eligible(visible, bot, task))
       .map((task) => ({ id: task.threadId, label: [bot.name, task.title].filter(Boolean).join(" · ") }))) : [];
+    const snapshot = learningSnapshot(selection.automatic, sources);
     sources = selection.sources;
-    const snapshot: LearningSnapshot = { sources: new Map(), bytes: 0, personal: selection.automatic ? twinEvidenceBatch() : undefined };
     const selectedDesktopSources = desktop && deps.desktopProof ? new Set(privateStore.reviewContext().sourceIds) : undefined;
     const rows = learnedRows(auth, sources, false, true, false, snapshot);
     const view = twinLearningView(conversations, rooms, rows, target);
@@ -457,7 +472,7 @@ export function createAiTwinHost(deps: {
       learnedStyle: (auth, sources, allPersonal) => {
         const selection = learningSources(auth, sources, allPersonal);
         if (selection.status) return undefined;
-        const snapshot: LearningSnapshot = { sources: new Map(), bytes: 0, personal: selection.automatic ? twinEvidenceBatch() : undefined };
+        const snapshot = learningSnapshot(selection.automatic, sources);
         const style = learnedStyle(auth, selection.sources, snapshot, allPersonal);
         return snapshot.personal && (snapshot.personal.status || snapshot.personal.redaction !== heldSecretPolicyRevision()) ? undefined : style;
       },

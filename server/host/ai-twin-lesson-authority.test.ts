@@ -989,3 +989,21 @@ it("withdraws an approved desktop answer when a second selected source contradic
   expect((await f.call("/lookup", { ...f.version(), question: lesson.question })).data.lesson).toBeNull();
   expect(f.writer.mock.calls.flat()).not.toEqual(expect.arrayContaining([expect.stringContaining(lesson.answer)]));
 });
+
+it("validates selected older histories once per thread when the automatic grant adds no sources", async () => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  expect((await f.call("/lessons", confirmed)).status).toBe(200);
+  for (let index = 0; index < 3; index++) {
+    const bot = f.store.createBot({ name: "Earlier history " + index });
+    const rows = Array.from({ length: 1_400 }, (_, n) => ({ id: "m" + n, at: n, role: "bot" as const, kind: "text" as const,
+      text: "Acknowledged.", parentId: n ? "m" + (n - 1) : null }));
+    f.store.importTranscript(bot.threadId, rows, rows.at(-1)!.id, []);
+    f.disk.setLearning({ ...f.version(), thread: bot.threadId, enabled: true });
+  }
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  const reads = vi.spyOn(f.store, "boundedActivePath");
+  expect((await f.call()).data.lessons).toHaveLength(1);
+  expect(reads).toHaveBeenCalledTimes(4);
+  expect((await f.call("/learning")).data.examples.some(example => example.message === f.a.id)).toBe(true);
+});

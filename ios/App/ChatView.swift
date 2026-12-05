@@ -850,9 +850,7 @@ struct ChatView: View {
                                     save: { value in
                                         persistDraft(value)
                                         typedCommandQuery = value.hasPrefix("/") && !CommandSkillHUDView.matching(commandOptions, text: value).isEmpty ? value : nil
-                                        withAnimation(.easeInOut(duration: 0.15)) {
-                                            showCommandHUD = typedCommandQuery != nil
-                                        }
+                                        showCommandHUD = typedCommandQuery != nil
                                     }, submit: { submit() })
     }
 

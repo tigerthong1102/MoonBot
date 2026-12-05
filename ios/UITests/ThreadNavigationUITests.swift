@@ -126,6 +126,15 @@ final class ThreadNavigationUITests: XCTestCase {
         input.typeText("/steer")
         XCTAssertEqual(input.value as? String, "/steer")
         XCTAssertFalse(app.buttons["Close slash commands"].exists)
+
+        selectThread("preview-icloud", title: "Triage iCloud", in: app)
+        input.tap()
+        input.typeText("/thr")
+        XCTAssertEqual(input.value as? String, "/thr")
+        XCTAssertTrue(threads.waitForExistence(timeout: 5))
+        app.buttons["Close slash commands"].tap()
+        selectThread("preview-gmail", title: "Triage Gmail", in: app)
+        XCTAssertEqual(input.value as? String, "/steer")
     }
 
     @MainActor

@@ -62,7 +62,9 @@ where they belong instead of adding new places.
   including future ones. That broader choice never includes organization, group,
   customer or third-party data without separate authority, and can be stopped or
   revoked. Learning, provider use and sharing remain separate permissions. The
-  person approves each learned answer before it can appear in a group.
+  person approves each learned answer before it can appear in a group. On desktop,
+  selecting an older private conversation allows local review. The owner confirms each answer
+  before saving it. Writing-style analysis uses automatically verified desktop sends.
   Paired phone access from a desktop is off until enabled. Provider-backed
   actions show the destination. Each lesson needs permission before Twin shares it with its provider.
   Stopping a learning source stops new learning. A saved conversation lesson still depends on current

@@ -1352,6 +1352,8 @@
   "settings.aiTwin.addLesson": "Dạy một bài học",
   "settings.aiTwin.editLesson": "Sửa bài học",
   "settings.aiTwin.forgetLesson": "Quên bài học",
+  "settings.aiTwin.selectedHistoryDisclosure": "Chọn cuộc trò chuyện riêng để xem lại tin nhắn cũ trên máy này. Xác nhận từng câu trả lời là của bạn trước khi lưu. Twin bỏ qua lịch sử chọn thủ công khi phân tích văn phong. Bạn có thể ngừng nhận gợi ý từ nguồn hoặc xóa từng bài học đã lưu.",
+  "settings.aiTwin.confirmMyAnswer": "Xác nhận đây là câu trả lời của tôi và lưu",
   "settings.aiTwin.saveLesson": "Lưu bài học",
   "settings.aiTwin.lessonDuplicate": "Đã có bài học cho câu hỏi này. Hãy sửa bài học đã lưu để cập nhật.",
   "settings.aiTwin.lessonFull": "AI Twin đã đạt giới hạn bài học.",

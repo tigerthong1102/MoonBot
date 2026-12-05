@@ -684,3 +684,19 @@ it("shows verification while an exact lookup warms, pauses on workspace changes 
   expect(profile.textContent).toContain("Friday at noon.");
   expect(apiMock.mock.calls.slice(1).every(([path, init]) => path === "/api/ai-twin/lookup" && !JSON.parse(String(init?.body)).useProvider)).toBe(true);
 });
+
+it("labels the confirmation of an older desktop answer and sends it with the reviewed digest", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, creationEpoch: "initial", desktopForwardOnly: true, lessons: [], controls: { sourceIds: ["older"], delegations: [], phone: false } };
+  const digest = "a".repeat(64);
+  apiMock.mockImplementation(async path => path === "/api/ai-twin/learning"
+    ? { conversations: [{ id: "older", label: "Previous chat" }], rooms: [], examples: [{ thread: "older", message: "reply", digest,
+      question: "When do we open?", text: "Every weekday morning.", needsOwnerConfirmation: true }] } : view);
+  const profile = await mount();
+  await act(async () => button(profile, "Sources and access").click());
+  await act(async () => button(profile, "Review as a lesson").click());
+  expect(button(profile, "Confirm this is my answer and save").disabled).toBe(false);
+  await act(async () => { profile.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  const request = apiMock.mock.calls.find(([path]) => path === "/api/ai-twin/lessons");
+  expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({ example: { thread: "older", message: "reply", digest, confirmMyAnswer: true }, allowProvider: false });
+});

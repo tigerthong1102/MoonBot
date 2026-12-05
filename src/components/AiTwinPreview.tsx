@@ -63,14 +63,14 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
             setMatch(answer.match);
             break;
           }
-          if (action !== "lookup" || answer.verification === "workspace_changed" || attempt >= 7) break;
+          if (action !== "lookup" || answer.verification !== "scanning" || attempt >= 7) break;
           await new Promise(resolve => window.setTimeout(resolve, 250));
         }
       }
     } catch (problem) {
       if (!request.signal.aborted) {
         if (problem instanceof ApiError && problem.body?.error === "twin_source_verifying") {
-          setVerification(problem.body.verification === "workspace_changed" ? "workspace_changed" : "scanning");
+          setVerification(problem.body.verification === "workspace_changed" || problem.body.verification === "incomplete" ? problem.body.verification : "scanning");
           return;
         }
         setError(problem instanceof ApiError && (problem.body?.error === "twin_preview_changed" || problem.body?.error === "twin_changed") ? "changed" : "retry");
@@ -119,7 +119,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
           {provider && zaloRecipe && zaloSource && <p className="text-[12px] text-ink-secondary">{t("zalo.sendSource", { source: zaloSource.source, line: zaloSource.line })}</p>}
           {provider && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.memoryDisclosure", { provider: provider.name, model: provider.model })}</p>}
           {provider && !allowSemantic && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.semanticNeedsLessons")}</p>}
-          {verification && <p role="status" className="text-[13px] text-ink-secondary">{t(verification === "workspace_changed" ? "settings.aiTwin.scanChanged" : "settings.aiTwin.lookupVerification")}</p>}
+          {verification && <p role="status" className="text-[13px] text-ink-secondary">{t(verification === "incomplete" ? "settings.aiTwin.incompleteSources" : verification === "workspace_changed" ? "settings.aiTwin.scanChanged" : "settings.aiTwin.lookupVerification")}</p>}
           {pending && !verification && <p role="status" className="text-[12px] text-ink-secondary">{t(pending === "lookup" || pending === "semantic" ? "settings.aiTwin.lookupPending" : "settings.aiTwin.generating")}</p>}
           {lesson === null && <p role="status" className="text-[13px] text-ink-secondary">{t("settings.aiTwin.lessonMissing")}</p>}
           {lesson && (

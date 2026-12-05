@@ -2020,6 +2020,8 @@
   "settings.aiTwin.addLesson": "Ensinar uma lição",
   "settings.aiTwin.editLesson": "Editar lição",
   "settings.aiTwin.forgetLesson": "Esquecer lição",
+  "settings.aiTwin.selectedHistoryDisclosure": "Selecione uma conversa privada para revisar mensagens anteriores neste computador. Confirme que cada resposta é sua antes de salvá-la. O histórico selecionado fica fora da análise de estilo. Pare de aprender para encerrar as sugestões ou exclua uma lição salva para removê-la.",
+  "settings.aiTwin.confirmMyAnswer": "Confirmar que esta resposta é minha e salvar",
   "settings.aiTwin.saveLesson": "Salvar lição",
   "settings.aiTwin.lessonDuplicate": "Já existe uma lição para essa pergunta. Edite a lição salva para atualizar a resposta.",
   "settings.aiTwin.lessonFull": "Este Twin atingiu o limite de lições.",

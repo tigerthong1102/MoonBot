@@ -21,7 +21,7 @@ export class TwinMemoryVerificationPending extends Error {}
 export class TwinMemoryAmbiguous extends Error {}
 export type TwinMemoryWithdrawal = { twinId: string; lessons?: readonly string[]; source?: string };
 type TwinCursorBase = { twinId: string; generation: string; updatedAt: number; id: string; expiresAt: number };
-export type TwinMemoryCursor = TwinCursorBase & ({ purpose: "page" } | { purpose: "candidate"; questionDigest: string; audienceDigest: string; sourceWitness?: string });
+export type TwinMemoryCursor = TwinCursorBase & ({ purpose: "page"; sourceWitness?: string } | { purpose: "candidate"; questionDigest: string; audienceDigest: string; sourceWitness?: string });
 export interface TwinMemoryGuard {
   assertWorkspace(workspace: string): void;
   assertGeneration(generation: string | undefined, memoryId?: string, intentDigest?: string): void;
@@ -758,7 +758,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       assertOwner(workspace, twinId);
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid Twin page");
       const cursor = before === undefined ? undefined : guard.openCursor(before);
-      if (cursor && (cursor.purpose !== "page" || cursor.twinId !== twinId || cursor.generation !== generation || cursor.expiresAt < Date.now())) throw new TwinMemoryRevisionConflict("Twin changed during pagination");
+      if (cursor && (cursor.purpose !== "page" || cursor.twinId !== twinId || cursor.generation !== generation || cursor.expiresAt < Date.now() || cursor.sourceWitness !== (hasWitness ? witness : undefined))) throw new TwinMemoryRevisionConflict("Twin changed during pagination");
       const rows = cursor
         ? db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) AND (l.updated_at < ? OR (l.updated_at = ? AND l.id > ?)) ORDER BY l.updated_at DESC, l.id LIMIT ?").all(cursor.updatedAt, cursor.updatedAt, cursor.id, limit)
         : db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) ORDER BY l.updated_at DESC, l.id LIMIT ?").all(limit);
@@ -775,7 +775,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         return false;
       });
       return { items, ...(verificationPending ? { verificationPending: true } : {}),
-        ...(raw.length === limit && last ? { next: guard.sealCursor({ purpose: "page", twinId, generation, updatedAt: last.updatedAt, id: last.id, expiresAt: Date.now() + 15 * 60_000 }) } : {}) };
+        ...(raw.length === limit && last ? { next: guard.sealCursor({ purpose: "page", twinId, generation, updatedAt: last.updatedAt, id: last.id, expiresAt: Date.now() + 15 * 60_000, ...(hasWitness ? { sourceWitness: witness } : {}) }) } : {}) };
       });
       if (authorizeOwner() !== true) throw new TwinMemoryRevoked("Owner access required");
       if (sourced && sourceSnapshot?.() !== witness) throw new TwinMemoryVerificationPending("Twin source verification pending");

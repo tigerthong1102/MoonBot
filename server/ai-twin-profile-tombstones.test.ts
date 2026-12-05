@@ -109,11 +109,13 @@ it("keeps pagination cursors opaque and bound to the workspace and Twin", () => 
   const rows = [1, 2].map(n => ({ id: randomUUID(), question: `Delivery ${n}?`, answer: "Friday.", source: "owner" as const, origin, updatedAt: n }));
   memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, rows);
   expect(() => memory.page("fixture", twinId, 1, () => false)).toThrow("Owner access required");
-  const first = memory.page("fixture", twinId, 1, () => true);
+  const snapshot = () => "a".repeat(64);
+  const first = memory.page("fixture", twinId, 1, () => true, undefined, undefined, snapshot);
   expect(first.items).toEqual([]);
   expect(first.next).toBeTruthy();
   expect(first.next).not.toContain(rows[1]!.id);
-  expect(memory.page("fixture", twinId, 1, () => true, first.next, () => "verified", () => "a".repeat(64)).items[0]?.id).toBe(rows[0]!.id);
+  expect(memory.page("fixture", twinId, 1, () => true, first.next, () => "verified", snapshot).items[0]?.id).toBe(rows[0]!.id);
+  expect(() => memory.page("fixture", twinId, 1, () => true, first.next, () => "verified", () => "b".repeat(64))).toThrow("Twin changed during pagination");
   const altered = (first.next![0] === "A" ? "B" : "A") + first.next!.slice(1);
   expect(() => memory.page("fixture", twinId, 1, () => true, altered)).toThrow("Invalid Twin cursor");
   expect(() => bindTwinProfileGuard(ledger, "another-workspace").openCursor(first.next!)).toThrow("Invalid Twin cursor");

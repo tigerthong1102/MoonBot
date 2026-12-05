@@ -719,10 +719,31 @@ it("rechecks task flags, labels and visibility after a discovery page", async ()
   f.store.patchTask(f.bot.id, f.thread, { title: "Now external", outside: true });
   expect((await inspect()).personalDiscovery).toBe("scanning");
   expect((await inspect()).conversations).toEqual([]);
-  f.store.patchTask(f.bot.id, f.thread, { title: "Current label", outside: false });
+  f.store.patchTask(f.bot.id, f.thread, { title: "Current label", outside: undefined });
   await inspect();
   f.policy.visible = false;
   expect((await inspect()).examples).toEqual([]);
   f.policy.visible = true;
   expect((await inspect()).conversations).toEqual([{ id: f.thread, label: "Fixture · Current label" }]);
+});
+
+it("processes source evidence in batches and withdraws cached evidence after edits or lost ownership", async () => {
+  const f = await fixture(true);
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  for (let i = 0; i < 7; i++) f.store.createBot({ name: "Other source" });
+  const inspect = async () => (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  let result = await inspect();
+  expect(result).toMatchObject({ personalDiscovery: "scanning", examples: [] });
+  expect(result.style).toBeUndefined();
+  for (let i = 0; i < 20 && result.personalDiscovery === "scanning"; i++) result = await inspect();
+  expect(result.personalDiscovery).toBeUndefined();
+  expect(result.examples.some(example => example.message === f.a.id)).toBe(true);
+  f.policy.source = false;
+  expect((await inspect()).examples).toEqual([]);
+  f.policy.source = true;
+  f.store.patchMessage(f.thread, f.a.id, { text: "First Wednesday of the month." });
+  result = await inspect();
+  for (let i = 0; i < 20 && result.personalDiscovery === "scanning"; i++) result = await inspect();
+  expect(result.examples.find(example => example.message === f.a.id)?.text).toContain("First Wednesday");
+  expect(JSON.stringify(result.examples)).not.toContain("third Tuesday");
 });

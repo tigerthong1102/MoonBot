@@ -12067,6 +12067,7 @@ const aiTwin = createAiTwinHost({
   ownerThread: (thread, history) => !CLOUD_PERSONAL || cloudOwnerOnlyThread(thread, true, history), ownerLine: (person) => CLOUD_PERSONAL ? cloudProvenOwnerPerson(person) : !person,
   roomReady: (group) => !group.dm && !roomSetupPending(group), roomSendRefused: cloudGuestSendRefusal, sender: messageSender,
 });
+sessions.onSessionRevoked(aiTwin.clearPersonalEvidence);
 ROUTES.push(aiTwin.routes);
 ROUTES.push(createThreadRoutes({
   groupFor: personRooms.groupForAuth, ...(botOrders ? { botOrderFor: (auth: RequestAuth, bots: readonly BotRecord[]) => { const person = botOrders.personOf(auth); return person ? botOrders.ordered(person, bots) : bots; } } : {}),

@@ -9,7 +9,7 @@ import { zaloEventInput, zaloGrantInput, zaloInboxSchema } from "./zalo-inbox-sc
 const DAY = 86_400_000;
 type Scope = z.infer<typeof zaloGrantInput>;
 type Grant = Scope & { grantId: string; since: number; lastPoll: number | null };
-export type ZaloReceipt = "persisted" | "duplicate" | "conflict" | "revoked" | "expired";
+export type ZaloReceipt = "persisted" | "duplicate" | "conflict" | "revoked" | "expired" | "erased";
 
 /** The host supplies a private database dedicated to this principal, outside backup and cloud replication. */
 export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) {
@@ -75,7 +75,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         if (lease !== undefined && !db.prepare("SELECT 1 FROM zalo_poll_leases WHERE lease=? AND grantedTo=? AND until>?").get(lease, grantId, time)) return "revoked";
         const expires = e.timestamp + scope.retentionDays * DAY;
         if (e.timestamp < scope.since || expires <= time) return "expired";
-        if (db.prepare("SELECT 1 FROM zalo_erased_ranges WHERE grantId=? AND ? BETWEEN start AND end").get(grantId, e.timestamp)) return "revoked";
+        if (db.prepare("SELECT 1 FROM zalo_erased_ranges WHERE grantId=? AND ? BETWEEN start AND end").get(grantId, e.timestamp)) return "erased";
         if (e.timestamp > time + 300_000) throw new Error("Invalid Zalo event time");
         const key = [e.adapter, e.accountId, e.conversationId, e.conversationType, e.messageId];
         const existing = db.prepare("SELECT grantId,timestamp,text,direction FROM zalo_events WHERE adapter=? AND accountId=? AND conversationId=? AND conversationType=? AND messageId=?").get(...key);

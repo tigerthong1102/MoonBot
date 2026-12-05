@@ -133,7 +133,7 @@ it("erases a time range and prevents redelivery from resurrecting it, then limit
   const c = inbox.enroll({ ...scope, adapter: "personal", accountId: "other" });
   expect(inbox.accept(event, a)).toBe("persisted");
   expect(inbox.eraseInterval(a, start - 1, start)).toBe(1);
-  expect(inbox.accept(event, a)).toBe("revoked");
+  expect(inbox.accept(event, a)).toBe("erased");
   time++;
   expect(inbox.accept({ ...event, timestamp: time, messageId: "fresh" }, a)).toBe("persisted");
   expect(inbox.revokeConversation(scope)).toBe(1);

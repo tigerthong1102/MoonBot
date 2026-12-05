@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { createZaloInbox } from "./zalo-inbox.ts";
 import { createZaloOfficialReader, receiveOfficialIntoInbox, ZaloOfficialError } from "./zalo-official.ts";
@@ -28,20 +29,34 @@ export async function runZaloOwnerPoll(options: {
   options.db.exec(`CREATE TABLE IF NOT EXISTS zalo_owner_auto_queue (
     grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE, sourceId TEXT NOT NULL,
     PRIMARY KEY(grantId,sourceId));
+    CREATE TABLE IF NOT EXISTS zalo_owner_auto_lease (
+      accountId TEXT PRIMARY KEY, grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE, nonce TEXT NOT NULL, until INTEGER NOT NULL);
     CREATE TRIGGER IF NOT EXISTS zalo_forget_auto_queue AFTER DELETE ON zalo_events BEGIN
       DELETE FROM zalo_owner_auto_queue WHERE grantId=OLD.grantId AND sourceId=OLD.messageId;
     END`);
-  const matches = () => {
+  const now = options.now ?? Date.now;
+  const scopeAllowed = () => {
     const grant = inbox.grant(options.grantId);
     return process.env.STARTUPBOT_ZALO_OFFICIAL_PILOT === "1" && options.allowed() && !options.signal.aborted && grant?.adapter === "official" &&
       grant.accountId === options.accountId && grant.senderId === options.owner.senderId &&
       grant.conversationId === options.owner.conversationId && grant.conversationType === "direct";
   };
-  if (!matches()) return "disabled" as const;
+  if (!scopeAllowed()) return "disabled" as const;
+  const nonce = randomUUID(), time = now();
+  const lease = options.db.prepare(`INSERT INTO zalo_owner_auto_lease VALUES(?,?,?,?) ON CONFLICT(accountId)
+    DO UPDATE SET grantId=excluded.grantId,nonce=excluded.nonce,until=excluded.until WHERE zalo_owner_auto_lease.until<=?`)
+    .run(options.accountId, options.grantId, nonce, time + 180_000, time);
+  if (lease.changes !== 1) return "busy" as const;
+  const matches = () => scopeAllowed() && !!options.db.prepare(
+    "SELECT 1 FROM zalo_owner_auto_lease WHERE accountId=? AND nonce=? AND until>?"
+  ).get(options.accountId, nonce, now());
   active.add(options.accountId);
   try {
     const reader = createZaloOfficialReader(options.accountId, options.token, options.zaloRequest);
     while (matches()) {
+      const time = now();
+      if (options.db.prepare("UPDATE zalo_owner_auto_lease SET until=? WHERE accountId=? AND nonce=? AND until>?")
+        .run(time + 180_000, options.accountId, nonce, time).changes !== 1) return "disabled" as const;
       if (ledger.held()) return "unknown" as const;
       inbox.read(options.grantId, 1);
       const pending = options.db.prepare(`SELECT q.sourceId FROM zalo_owner_auto_queue q
@@ -53,7 +68,6 @@ export async function runZaloOwnerPoll(options: {
         if (status.webhookConfigured !== false) return "unavailable" as const;
         const reply = createZaloOwnerLocalReply({ db: options.db, accountId: options.accountId, owner: options.owner,
           pollingGrantId: options.grantId, allowed: matches, model: options.model, now: options.now,
-          beforeSend: async () => matches() && (await reader.probe(options.signal)).webhookConfigured === false && matches(),
           localRequest: options.localRequest, zaloRequest: options.zaloRequest, startLocalServer: options.startLocalServer });
         const result = await reply.replyOnce({ grantId: options.grantId, sourceId: pending.sourceId }, options.token, options.signal);
         if (result.status !== "acknowledged" && result.status !== "already-replied") return result.status;
@@ -66,7 +80,7 @@ export async function runZaloOwnerPoll(options: {
           .run(options.grantId, event.messageId);
       }, matches);
       if (!matches()) return "disabled" as const;
-      if (receipt !== "persisted" && receipt !== "idle" && receipt !== "ignored" && receipt !== "duplicate" && receipt !== "expired") {
+      if (receipt !== "persisted" && receipt !== "idle" && receipt !== "ignored" && receipt !== "duplicate" && receipt !== "expired" && receipt !== "erased") {
         return receipt;
       }
       if (receipt !== "persisted") await delay(1000, undefined, { signal: options.signal });
@@ -76,6 +90,7 @@ export async function runZaloOwnerPoll(options: {
     if (error instanceof ZaloOfficialError && error.code === "receipt-unknown") return "receipt-unknown" as const;
     return options.signal.aborted || !options.allowed() ? "disabled" as const : "unavailable" as const;
   } finally {
+    options.db.prepare("DELETE FROM zalo_owner_auto_lease WHERE accountId=? AND nonce=?").run(options.accountId, nonce);
     active.delete(options.accountId);
   }
 }

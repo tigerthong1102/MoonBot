@@ -94,7 +94,7 @@ function failure(code: number, method: Method): Failure {
   return "protocol";
 }
 
-function officialClient(token: string, request: typeof fetch, strictSuccess = false) {
+function officialClient(token: string, request: typeof fetch, strictSuccess = false, strictEnvelope = false) {
   if (!/^\d{1,32}:[A-Za-z0-9_-]{1,256}$/.test(token)) {
     throw new ZaloOfficialError("configuration");
   }
@@ -127,7 +127,7 @@ function officialClient(token: string, request: typeof fetch, strictSuccess = fa
           typeof payload.description === "string" && payload.description.trim().toLowerCase() === "not found") return null;
       throw new ZaloOfficialError(failure(payload.error_code, method));
     }
-    if (!response.ok || (strictSuccess && (response.status !== 200 || (payload.error_code !== undefined && payload.error_code !== 0))) || payload.result == null) throw new ZaloOfficialError("protocol");
+    if (!response.ok || ((strictSuccess || strictEnvelope) && (response.status !== 200 || (payload.error_code !== undefined && payload.error_code !== 0))) || payload.result == null) throw new ZaloOfficialError("protocol");
     return payload.result;
   }
 
@@ -207,7 +207,7 @@ export const probeZaloOfficialToken = (token: string, signal?: AbortSignal, requ
 
 export function createZaloOfficialReader(accountId: string, token: string, request: typeof fetch = fetch) {
   if (!id.safeParse(accountId).success) throw new ZaloOfficialError("configuration");
-  const client = officialClient(token, request);
+  const client = officialClient(token, request, false, true);
   const probe = (signal?: AbortSignal) => client.probe(accountId, signal);
   return {
     probe,
@@ -266,7 +266,7 @@ export async function receiveOfficialIntoInbox(reader: ReturnType<typeof createZ
       accept: (event, epoch) => allowed() ? inbox.accept(event, epoch, lease, onPersisted) : "revoked",
       signal,
     });
-    observed = result === "persisted" || result === "duplicate" || result === "idle" || result === "ignored";
+    observed = result === "persisted" || result === "duplicate" || result === "idle" || result === "ignored" || result === "erased" || result === "expired";
     return result;
   } finally {
     inbox.finishOfficialPoll(lease, observed);

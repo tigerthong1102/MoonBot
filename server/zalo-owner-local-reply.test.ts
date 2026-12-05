@@ -29,8 +29,9 @@ function fixture(polling = false) {
   const localRequest = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => isProbe(init) ? overflow() :
     Response.json({ response: "Chào bạn!", done: true, done_reason: "stop" }));
   const zaloRequest = vi.fn<typeof fetch>().mockImplementation(async (input) => {
-    return String(input).endsWith("/getMe") ? Response.json({ ok: true, result: { id: "bot" } }) :
-      Response.json({ ok: true, result: { message_id: "receipt" } });
+    if (String(input).endsWith("/getMe")) return Response.json({ ok: true, result: { id: "bot" } });
+    if (String(input).endsWith("/getWebhookInfo")) return Response.json({ ok: true, result: { url: "" } });
+    return Response.json({ ok: true, result: { message_id: "receipt" } });
   });
   const create = (owner = { senderId: "owner", conversationId: "chat" }) => createZaloOwnerLocalReply({
     db, accountId: "bot", owner, allowed: () => enabled, model: "local-fixture", now: () => now, localRequest, zaloRequest,
@@ -51,7 +52,7 @@ it("only replies once to the bound owner through local inference and the existin
     expect(String(f.localRequest.mock.calls[1][0])).toBe("http://127.0.0.1:1234/api/generate");
     expect(JSON.parse(String(f.localRequest.mock.calls[1][1]?.body))).toMatchObject({ truncate: false, shift: false });
     expect(f.zaloRequest).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(String(f.zaloRequest.mock.calls[1][1]?.body))).toEqual({ chat_id: "chat", text: "Chào bạn!" });
+    expect(JSON.parse(String(f.zaloRequest.mock.calls.at(-1)?.[1]?.body))).toEqual({ chat_id: "chat", text: "Chào bạn!" });
   } finally { f.db.close(); }
 });
 
@@ -60,7 +61,7 @@ it("replies to a specifically authorized polling grant without requiring a webho
   try {
     expect(await f.create().replyOnce(f.key, "1:fixture", new AbortController().signal))
       .toEqual({ status: "acknowledged", receiptId: "receipt" });
-    expect(JSON.parse(String(f.zaloRequest.mock.calls[1][1]?.body))).toEqual({ chat_id: "chat", text: "Chào bạn!" });
+    expect(JSON.parse(String(f.zaloRequest.mock.calls.at(-1)?.[1]?.body))).toEqual({ chat_id: "chat", text: "Chào bạn!" });
   } finally { f.db.close(); }
 });
 

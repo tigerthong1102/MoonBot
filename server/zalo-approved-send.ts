@@ -67,10 +67,14 @@ export function createZaloReplyStore(db: DatabaseSync, accountId: string, allowe
         return { actionId, digest, expires, text, source: current };
       });
     },
-    async send(input: ApproveReply, token: string, signal: AbortSignal, request: typeof fetch = fetch) {
+    async send(input: ApproveReply, token: string, signal: AbortSignal, request: typeof fetch = fetch,
+      beforeReserve?: () => Promise<boolean>) {
+      if (pollingGrantId && !beforeReserve) return { status: "changed" } as const;
       if (!checked(input) || signal.aborted) return { status: "changed" } as const;
       try { await verifyZaloOfficialIdentity(token, accountId, signal, request); }
       catch { return { status: "identity-failed" } as const; }
+      try { if (beforeReserve && (!await beforeReserve() || signal.aborted)) return { status: "changed" } as const; }
+      catch { return { status: "changed" } as const; }
       const reserved = zaloWrite(db, () => {
         const valid = checked(input);
         if (!valid || signal.aborted) return;

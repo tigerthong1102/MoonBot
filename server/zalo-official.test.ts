@@ -84,6 +84,12 @@ it("keeps existing webhooks and refuses unverified account or configuration", as
   }
 });
 
+it("does not poll when the provider reports a contradictory webhook response", async () => {
+  const f = fixture([identity, () => Response.json({ ok: true, error_code: 500, result: { url: "" } })]);
+  await expect(f.receive()).rejects.toMatchObject({ code: "protocol" });
+  expect(f.methods).toEqual(["getMe", "getWebhookInfo"]);
+});
+
 it("rechecks revocation and same-scope reenrollment during a long poll", async () => {
   const f = fixture([identity, noWebhook, () => {
     f.replaceGrant({ ...enrollment, grantId: "consent-2" });

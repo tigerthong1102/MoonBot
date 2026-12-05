@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { createZaloOwnerDraft } from "./zalo-owner-local-text.ts";
 import { startZaloLocalServer } from "./zalo-owner-local-server.ts";
 import { createZaloReplyStore } from "./zalo-approved-send.ts";
+import { createZaloOfficialReader } from "./zalo-official.ts";
 
 export function createZaloOwnerLocalReply(options: {
   db: DatabaseSync;
@@ -10,7 +11,6 @@ export function createZaloOwnerLocalReply(options: {
   allowed: () => boolean;
   model: string;
   pollingGrantId?: string;
-  beforeSend?: () => Promise<boolean>;
   localRequest?: typeof fetch;
   zaloRequest?: typeof fetch;
   startLocalServer?: typeof startZaloLocalServer;
@@ -46,11 +46,14 @@ export function createZaloOwnerLocalReply(options: {
         if (!preview || preview.source.accountId !== source.accountId || preview.source.senderId !== source.senderId ||
             preview.source.conversationId !== source.conversationId || preview.source.sourceText !== source.sourceText ||
             preview.source.sourceTime !== source.sourceTime) return { status: "changed" } as const;
-        if (options.beforeSend && (!await options.beforeSend() || !sourceCurrent())) return { status: "changed" } as const;
         used = true;
         sending = true;
+        const beforeReserve = options.pollingGrantId ? async () => {
+          const status = await createZaloOfficialReader(options.accountId, token, options.zaloRequest).probe(signal);
+          return status.webhookConfigured === false && sourceCurrent();
+        } : undefined;
         return await store.send({ grantId: source.grantId, sourceId: source.sourceId, text,
-          actionId: preview.actionId, digest: preview.digest }, token, signal, options.zaloRequest);
+          actionId: preview.actionId, digest: preview.digest }, token, signal, options.zaloRequest, beforeReserve);
       } catch {
         return { status: sending ? "unknown" : "unavailable" } as const;
       } finally { busy = false; }

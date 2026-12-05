@@ -913,7 +913,7 @@ it("learns future desktop sends only while their local owner proof is valid", as
   expect((await f.call("/lessons", approval)).status).toBe(200);
   expect((await f.call()).data.lessons).toHaveLength(1);
   f.policy.databaseCurrent = false;
-  expect(await inspect()).toEqual([]);
+  expect((await f.call("/learning")).data).toMatchObject({ examples: [], personalDiscovery: "source_changed" });
   expect((await f.call("/lookup", { ...f.version(), question: approval.question })).data.lesson).toBeNull();
   f.policy.databaseCurrent = true;
   expect((await inspect()).some(row => row.digest === offered!.digest)).toBe(true);

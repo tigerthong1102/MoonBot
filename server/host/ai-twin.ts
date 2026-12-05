@@ -22,7 +22,7 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
-type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch };
+type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch };
 const MAX_TWIN_EVIDENCE_MESSAGES = MAX_TWIN_HISTORY_MESSAGES;
 const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => holdsCredential(value) || redactSecretsInText(value) !== value);
@@ -149,6 +149,7 @@ export function createAiTwinHost(deps: {
     const scope = desktopConsent?.allPersonal ? desktopConsent.scopeEpoch : undefined;
     const grant = scope && deps.desktopProof?.grantFingerprint?.(scope);
     const unavailable = () => {
+      if (currentSnapshot) currentSnapshot.changedTranscript = true;
       if (currentSnapshot?.personal) currentSnapshot.personal.status = "too_large";
       if (currentSnapshot?.savedScan) currentSnapshot.savedScan.status = "too_large";
       return sources.map(thread => ({ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }));
@@ -460,7 +461,7 @@ export function createAiTwinHost(deps: {
     const visible = deps.visible(auth);
     const rooms = store.groups.filter((group) => visible.group(group.id) && deps.roomReady(group))
       .map((group) => ({ id: group.id, label: group.name }));
-    if (!transcriptCurrent()) return { conversations: [], rooms, examples: [], personalDiscovery: "too_large" as const };
+    if (!transcriptCurrent()) return { conversations: [], rooms, examples: [], personalDiscovery: "source_changed" as const };
     const selection = learningSources(auth, sources, allPersonal);
     if (selection.status) return { conversations: [], rooms, examples: [], personalDiscovery: selection.status };
     const conversations = selection.automatic ? selection.automatic.map(({ bot, task }) => ({
@@ -475,7 +476,7 @@ export function createAiTwinHost(deps: {
     const proofSources = target ? [] : [...new Set(view.examples.map(example => example.thread))];
     const index = twinSourceIndex(twinSourceRows(learnedRows(auth, proofSources, false, true, true, snapshot)));
     const style = target || (allPersonal && view.incompleteSources?.length) ? undefined : learnedStyle(auth, sources, snapshot, allPersonal);
-    if (!transcriptCurrent()) return { conversations: [], rooms, examples: [], personalDiscovery: "too_large" as const };
+    if (snapshot.changedTranscript || !transcriptCurrent()) return { conversations: [], rooms, examples: [], personalDiscovery: "source_changed" as const };
     if (snapshot.personal && snapshot.personal.redaction !== heldSecretPolicyRevision()) snapshot.personal.status = "scanning";
     if (snapshot.personal?.status) return { conversations, rooms, examples: [], personalDiscovery: snapshot.personal.status };
     return { ...view, style, examples: view.examples.map(example => ({ ...example, digest: bindDesktopSource(index(example.thread, example.message))?.digest })) };

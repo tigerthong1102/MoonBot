@@ -11,6 +11,7 @@ const discoveryMessages = {
   scanning: "settings.aiTwin.personalScanning",
   too_large: "settings.aiTwin.personalTooLarge",
   workspace_changed: "settings.aiTwin.scanChanged",
+  source_changed: "settings.aiTwin.sourceChanged",
 } as const;
 
 export function AiTwinControls({ view, changed, refresh, reviewExample, learningRefresh = 0, reviewDisabled = false }: {
@@ -126,7 +127,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         {scopes?.personalDiscovery && <p role="status" className="text-[13px]">
           {t(scanPaused ? "settings.aiTwin.scanPaused" : discoveryMessages[scopes.personalDiscovery])}
         </p>}
-        {(scanPaused || scopes?.personalDiscovery === "workspace_changed") && <button type="button" className="ui-button" onClick={() => {
+        {(scanPaused || scopes?.personalDiscovery === "workspace_changed" || scopes?.personalDiscovery === "source_changed") && <button type="button" className="ui-button" onClick={() => {
           scanDeadline.current = Date.now() + 45_000;
           setScanPaused(false);
           setAttempt(value => value + 1);

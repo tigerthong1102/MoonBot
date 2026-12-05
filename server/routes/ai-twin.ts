@@ -77,7 +77,7 @@ export function createAiTwinRoutes(deps: {
   const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, getTwin: () => deps.store.get().twin, blocked: deps.blocked, assertUnattended: deps.assertUnattended }) : null;
   const drafts = createAiTwinPreview(deps.preview);
   const ownerStyle = createOwnerStyleRoutes({ store: deps.store, owner: auth => deps.desktop === true && deps.owner(auth), blocked: deps.blocked, cancelDrafts: () => drafts.cancel() });
-  const pages = deps.lessonPages && createTwinLessonPageRoute({ owner: deps.owner, blocked: deps.blocked, pages: deps.lessonPages });
+  const pages = deps.desktop && deps.lessonPages && createTwinLessonPageRoute({ owner: deps.owner, blocked: deps.blocked, pages: deps.lessonPages });
   return async ctx => {
     if (ctx.path === AI_TWIN_LESSON_PAGE_PATH) {
       if (pages) return pages(ctx);

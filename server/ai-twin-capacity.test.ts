@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -19,6 +19,33 @@ it("does not save recognized credentials in owner-taught lessons", () => {
     }
     expect(() => store.update({ id, revision, name: "Twin", style: "OTP: 123456", paused: false })).toThrow("twin_lesson_sensitive");
     expect(store.get().twin?.style).toBe("");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it("withholds legacy credentials from lookup and rooms while keeping the lesson deletable", () => {
+  const directory = mkdtempSync(join(tmpdir(), "omb-twin-legacy-secret-"));
+  try {
+    const store = createAiTwinStore(directory, "test-workspace");
+    let view = store.create({ name: "Twin fixture", createConsent: true, creationEpoch: "initial", creationId: randomUUID() }).view;
+    view = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, saveAsLesson: true, question: "When is delivery?", answer: "Friday." });
+    const lessonId = view.lessons![0]!.id, twinId = view.twin!.id;
+    view = store.setDelegation({ id: twinId, revision: view.twin!.revision, room: "room-a", lesson: lessonId, enabled: true });
+    const file = join(directory, "ai-twin", "profile.json"), legacy = JSON.parse(readFileSync(file, "utf8"));
+    legacy.twin.name = "My PIN is 1234";
+    legacy.twin.style = "Basic dXNlcjpwYXNz";
+    for (const fields of [{ answer: "My PIN is 1234" }, { question: "My PIN is 1234" }, { aliases: ["Basic dXNlcjpwYXNz"] }]) {
+      legacy.twin.lessons[0] = { id: lessonId, question: "When is delivery?", answer: "Friday.", source: "owner", origin: "manual", updatedAt: 1, ...fields };
+      writeFileSync(file, JSON.stringify(legacy), { mode: 0o600 });
+      const read = store.get();
+      expect(read.twin).toMatchObject({ name: "AI Twin", style: "" });
+      expect(read.lessons).toEqual([]);
+      expect(read.unavailableLessonIds).toContain(lessonId);
+      expect(read.controls?.delegations).toEqual([]);
+      expect(store.roomReply("room-a", "When is delivery?")).toBeUndefined();
+      expect(store.lookupLesson({ id: twinId, revision: read.twin!.revision, question: "When is delivery?" })).toBeNull();
+      expect(() => store.setDelegation({ id: twinId, revision: read.twin!.revision, room: "room-b", lesson: lessonId, enabled: true })).toThrow();
+    }
+    expect(store.forgetLesson({ id: twinId, revision: store.get().twin!.revision, lessonId }).unavailableLessonIds).toBeUndefined();
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 

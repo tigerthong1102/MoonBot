@@ -205,7 +205,6 @@ export function searchPages<T extends SearchablePage>(pages: T[], question: stri
 const negativeWords = new Set(["không", "khong", "chưa", "chua", "chẳng", "chang", "not", "never", "neither", "não"]);
 
 export function matchingReference(pages: VerifiedPage[], question: string, locale = activeLocale()) {
-  // Questions about absence cannot be answered by finding words that are present in a source.
   const normalized = fold(question);
   const words = normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
   const originalWords: string[] = question.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];

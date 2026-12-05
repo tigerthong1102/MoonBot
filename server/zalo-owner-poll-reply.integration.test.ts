@@ -174,6 +174,10 @@ it.each(["draft-failure", "unknown-send"])("keeps the queued message after %s an
     expect(sends).toBe(1);
     expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(failure === "unknown-send" ? 1 : 0);
     if (failure === "unknown-send") {
+      now += 86_400_001;
+      expect(await runZaloOwnerPoll(options)).toBe("unknown");
+      expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(0);
+      expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_events").get()?.n).toBe(0);
       expect(inbox.revoke(grantId)).toBe(true);
       expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(0);
     }
@@ -356,11 +360,41 @@ it("records an acknowledgement when the owner pauses during the provider request
     const options = { db, grantId, accountId: "bot", owner: { senderId: "owner", conversationId: "chat" },
       token: "1:fixture", model: "fixture", allowed: () => enabled, signal: controller.signal, now: () => now,
       localRequest, zaloRequest, startLocalServer: async () => ({ url: "http://127.0.0.1:1234/api/generate", async close() {} }) };
-    expect(await runZaloOwnerPoll(options)).toBe("disabled");
+    expect(await runZaloOwnerPoll(options)).toBe("unknown");
     expect(db.prepare("SELECT state FROM zalo_reply_actions").get()?.state).toBe("acknowledged");
-    expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(0);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(1);
     enabled = true;
     expect(await runZaloOwnerPoll(options)).toBe("disabled");
     expect(sends).toBe(1);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(0);
   } finally { controller.abort(); db.close(); }
 }, 10_000);
+
+it("reports an uncertain receipt when another operation starts a transaction during polling", async () => {
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT", "1");
+  const db = new DatabaseSync(":memory:");
+  let now = Date.now();
+  try {
+    const inbox = createZaloInbox(db, () => now);
+    const grantId = inbox.enroll({ adapter: "official", accountId: "bot", conversationType: "direct",
+      conversationId: "chat", senderId: "owner", retentionDays: 1 });
+    const zaloRequest: typeof fetch = async input => {
+      const method = new URL(String(input)).pathname.split("/").pop();
+      if (method === "getMe") return Response.json({ ok: true, result: { id: "bot" } });
+      if (method === "getWebhookInfo") return Response.json({ ok: true, result: { url: "" } });
+      if (method === "getUpdates") {
+        db.exec("BEGIN IMMEDIATE"); now++;
+        return Response.json({ ok: true, result: { event_name: "message.text.received", message: {
+          message_id: "one", date: now, from: { id: "owner", is_bot: false },
+          chat: { id: "chat", chat_type: "PRIVATE" }, text: "Xin chào",
+        } } });
+      }
+      throw new Error("unexpected request");
+    };
+    expect(await runZaloOwnerPoll({ db, grantId, accountId: "bot", owner: { senderId: "owner", conversationId: "chat" },
+      token: "1:fixture", model: "fixture", allowed: () => true, signal: new AbortController().signal, now: () => now,
+      zaloRequest })).toBe("receipt-unknown");
+    db.exec("ROLLBACK");
+    expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_events").get()?.n).toBe(0);
+  } finally { if (db.isTransaction) db.exec("ROLLBACK"); db.close(); }
+});

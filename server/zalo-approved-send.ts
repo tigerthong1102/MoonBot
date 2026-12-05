@@ -94,7 +94,7 @@ export function createZaloReplyStore(db: DatabaseSync, accountId: string, allowe
           reserved.confirm();
           const saved = db.prepare("UPDATE zalo_reply_actions SET state='acknowledged',receiptId=? WHERE actionId=? AND state='unknown'")
             .run(receipt, input.actionId);
-          if (saved.changes !== 1) return { status: "unknown" } as const;
+          if (saved.changes !== 1 || !source(input)) return { status: "unknown" } as const;
           return { status: "acknowledged", receiptId: receipt } as const;
         });
       } catch { return { status: "unknown" } as const; }

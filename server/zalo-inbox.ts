@@ -64,6 +64,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
     accept(input: ZaloEvent, grantId: string, lease?: string, onInserted?: (event: ZaloEvent) => void, distinguishErasure = false): ZaloReceipt {
       const parsed = zaloEventInput.safeParse(input);
       if (!parsed.success) throw new Error("Invalid Zalo event");
+      if (onInserted && db.isTransaction) throw new Error("Zalo queue requires autocommit");
       const e = parsed.data;
       return write(() => {
         const time = now();

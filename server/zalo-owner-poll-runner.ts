@@ -66,8 +66,8 @@ async function runZaloOwnerPollInner(options: {
       const time = now();
       if (options.db.prepare("UPDATE zalo_owner_auto_lease SET until=? WHERE accountId=? AND nonce=? AND until>?")
         .run(time + 180_000, options.accountId, nonce, time).changes !== 1) return "disabled" as const;
-      if (ledger.held()) return "unknown" as const;
       inbox.read(options.grantId, 1);
+      if (ledger.held()) return "unknown" as const;
       const pending = options.db.prepare(`SELECT q.sourceId FROM zalo_owner_auto_queue q
         JOIN zalo_events e ON e.grantId=q.grantId AND e.messageId=q.sourceId
         WHERE q.grantId=? ORDER BY e.timestamp,e.messageId LIMIT 1`).get(options.grantId);

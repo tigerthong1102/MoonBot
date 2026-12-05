@@ -1,3 +1,4 @@
+import { type desktopReview, reviewed } from "../host/twin-owner-review.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { OWNER_STYLE_TRAITS, ZALO_OWNER_STYLE_PATH, type OwnerStyleTrait } from "../../shared/zalo-owner-style.ts";
@@ -32,6 +33,7 @@ export const ownerStyleAllowed = (auth: RequestAuth) => auth.kind === "loopback"
 
 export function createOwnerStyleRoutes(deps: {
   store: ReturnType<typeof createAiTwinStore>; owner: (auth: RequestAuth) => boolean; blocked: () => boolean;
+  review?: typeof desktopReview;
   cancelDrafts: () => void; now?: () => number;
 }): RouteHandler {
   let pending: { id: string; revision: number; proposalId: string; expires: number; traits: OwnerStyleTrait[] } | undefined;
@@ -60,6 +62,10 @@ export function createOwnerStyleRoutes(deps: {
       if (deps.blocked() || !current || current.id !== input.id || current.revision !== input.revision ||
           (current.paused && input.action !== "forget")) throw new TwinConflict();
       if (input.action === "propose") {
+        if (!await reviewed(res, deps.review, { from: "desktop", method, path, input }) ||
+            res.destroyed || !authorized() || deps.blocked()) throw new TwinConflict();
+        const latest = deps.store.get().twin;
+        if (!latest || latest.paused || latest.id !== input.id || latest.revision !== input.revision) throw new TwinConflict();
         const traits = describeSample(input.sample);
         pending = undefined;
         if (!traits) return json(res, 422, { error: "unsupported-sample" });

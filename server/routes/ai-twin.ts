@@ -15,6 +15,7 @@ import {
   twinAllPersonalInput, twinLearningInput, twinPhoneInput, twinVersionInput, updateTwinInput, createAiTwinStore, TwinAliasMigrationRequired, TwinConflict, TwinLessonConflict,
 } from "../ai-twin.ts";
 import { twinLessonKey, twinLessonKeys } from "../ai-twin-lessons.ts";
+import { type desktopReview, reviewed } from "../host/twin-owner-review.ts";
 import { createAiTwinPreview, TwinPreviewError } from "../ai-twin-preview.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createOwnerStyleRoutes, ownerStyleAllowed } from "./ai-twin-owner-style.ts";
@@ -67,6 +68,7 @@ export function createAiTwinRoutes(deps: {
   canEnablePhone: boolean;
   verifiedAutomaticLearning: () => boolean;
   desktopForwardOnly?: boolean;
+  review?: typeof desktopReview;
   desktop?: boolean;
   learning: (auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string; question?: string }, allPersonal?: boolean) => AiTwinLearningView;
   learnedStyle: (auth: RequestAuth, sources: readonly string[], allPersonal?: boolean) => AiTwinLearningView["style"];
@@ -74,7 +76,7 @@ export function createAiTwinRoutes(deps: {
 }): RouteHandler {
   const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, getTwin: () => deps.store.get().twin, blocked: deps.blocked, assertUnattended: deps.assertUnattended }) : null;
   const drafts = createAiTwinPreview(deps.preview);
-  const ownerStyle = createOwnerStyleRoutes({ store: deps.store, owner: auth => deps.desktop === true && deps.owner(auth), blocked: deps.blocked, cancelDrafts: () => drafts.cancel() });
+  const ownerStyle = createOwnerStyleRoutes({ review: deps.review, store: deps.store, owner: auth => deps.desktop === true && deps.owner(auth), blocked: deps.blocked, cancelDrafts: () => drafts.cancel() });
   return async ctx => {
     if (ctx.path === generatedTwinPath) return generated && deps.owner(ctx.auth) ? generated(ctx) : ctx.json(ctx.res,404,{error:"not_found"});
     if (ctx.path === ZALO_OWNER_STYLE_PATH) return ownerStyle(ctx);
@@ -88,6 +90,18 @@ export function createAiTwinRoutes(deps: {
     if (!owner && !phone) return json(res, 404, { error: "not_found" });
     const store = deps.storeFor(auth);
     const authorized = () => deps.owner(auth) || (phone && store.get().controls?.phone === true && deps.phone(auth));
+    function assertLive() {
+      if (res.destroyed || !authorized() || deps.blocked()) throw new TwinConflict();
+    }
+    async function review(input: object) {
+      if (!deps.desktop) return;
+      if ("revision" in input && "id" in input) {
+        const current = store.get().twin;
+        if (!current || current.id !== input.id || current.revision !== input.revision) throw new TwinConflict();
+      }
+      const provider = "key" in input && "id" in input && typeof input.id === "string" ? drafts.provider(input.id) : undefined;
+      if (!await reviewed(res, deps.review, { from: owner ? "desktop" : "phone", method, path, provider, input })) throw new TwinConflict();
+    }
     function visibleLesson(lesson: NonNullable<AiTwinView["lessons"]>[number] | null) {
       if (!lesson || owner) return lesson;
       const visible = { ...lesson };
@@ -153,6 +167,7 @@ export function createAiTwinRoutes(deps: {
       if (path === AI_TWIN_LESSONS_PATH) {
         const next = method === "POST" ? saveTwinLessonInput.safeParse(body) : deleteTwinLessonInput.safeParse(body);
         if (!next.success) return json(res, 400, { error: "invalid_twin" });
+        if (method === "POST") { await review(next.data); assertLive(); }
         let source: TwinExampleSource | undefined;
         if ("saveAsLesson" in next.data && next.data.example) {
           const { thread, message } = next.data.example;
@@ -204,6 +219,8 @@ export function createAiTwinRoutes(deps: {
 
         const input = (isLookup ? semanticInput : previewInput).safeParse(body);
         if (!input.success) return json(res, 400, { error: "invalid_twin" });
+        await review(input.data);
+        assertLive();
         const { id, revision, question, key } = input.data;
         const current = store.get();
         const twin = current.twin;
@@ -272,12 +289,22 @@ export function createAiTwinRoutes(deps: {
       if (method === "POST") {
         const input = createTwinInput.safeParse(body);
         if (!input.success) return json(res, 400, { error: "invalid_twin" });
+        await review(input.data);
+        assertLive();
         const result = store.create(input.data);
         return replyProfile(result.created ? 201 : 200, result.view);
       }
       if (method === "PATCH") {
+        const pause = twinVersionInput.extend({ paused: z.literal(true) }).strict().safeParse(body);
+        if (pause.success) {
+          const view = store.pause(pause.data);
+          drafts.cancel();
+          return replyProfile(200, view);
+        }
         const input = updateTwinInput.safeParse(body);
         if (!input.success) return json(res, 400, { error: "invalid_twin" });
+        await review(input.data);
+        assertLive();
         const view = store.update(input.data);
         drafts.cancel();
         return replyProfile(200, view);

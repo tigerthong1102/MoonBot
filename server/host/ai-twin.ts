@@ -27,6 +27,7 @@ const containsProtected = (text: string) => [text, text.normalize("NFC").replace
 
 export function createAiTwinHost(deps: {
   enabled: boolean;
+  review?: TwinRoutes["review"];
   desktop: boolean;
   dataDir: string;
   workspace: string;
@@ -523,7 +524,7 @@ export function createAiTwinHost(deps: {
     clearPersonalEvidence() { checkpoints.clear(); longHistory.clear(); },
     revokeDevice(device: string) { revokedDevices.add(device); checkpoints.clear(); longHistory.clear(); },
     routes: createAiTwinRoutes({
-      store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
+      review: deps.review, store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
       desktopForwardOnly: Boolean(desktop && deps.desktopProof),
       verifiedAutomaticLearning,
       source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread], true)(thread, message),

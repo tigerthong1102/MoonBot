@@ -13,6 +13,7 @@ async function launchTwin(provider: NodeJS.ProcessEnv = {}) {
   const companionToken = randomBytes(32).toString("base64url");
   const fixture = await launchVerificationServer({
     ...provider,
+    OMB_TEST_TWIN_REVIEW: "approve",
     OMB_TEST_COMPANION_OWNER_TOKEN: companionToken,
     OMB_TEST_DESKTOP_OWNER_TOKEN: token,
     OMB_DEV_TRUST_LOCAL_BROWSER: "0",

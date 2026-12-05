@@ -1,4 +1,7 @@
 {
+  "native.twin.review": "Approve only your own Twin request. Preview and semantic search may send text to the selected provider.",
+  "native.twin.next": "Next",
+  "native.twin.once": "Allow once",
   "twinRef.teach": "Teach a question from this page",
   "twinRef.highlight": "Highlight your exact answer in the source (up to 750 characters)",
   "twinRef.author": "I confirm that I wrote the selected words and allow this Twin to answer private questions on this device with them. The latest source lesson replaces one with the same question.",

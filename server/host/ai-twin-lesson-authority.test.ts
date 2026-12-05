@@ -30,7 +30,9 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const ownerThread = vi.fn(() => policy.source);
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
   const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  const review = vi.fn(async (_payload: string) => true);
   const host = createAiTwinHost({
+    review,
     enabled: true, desktop: true, dataDir: dir, workspace: "fixture", store,
     preview: { selection: () => ({ instanceId: "fixture", model: "fixture" }), jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: writer }) } },
     blocked: () => false, liveSession: () => false, sessionRecord: () => null,
@@ -62,7 +64,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const version = () => ({ id: twin.id, revision: disk.get().twin!.revision });
   const candidate = (await call("/learning")).data.examples[0]!;
   const approved = { ...version(), saveAsLesson: true, allowProvider: true, question: "When do we inspect units?", answer: "On the third Tuesday.", example: { thread, message: a.id, digest: candidate.digest } };
-  return { store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host, ownerThread };
+  return { review, store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host, ownerThread };
 }
 
 it("checks source ownership once before reading a broad learning source", async () => {
@@ -1134,4 +1136,59 @@ it.each([
   await f.call("/preview", { ...f.version(), question: approved.question, key: saved.data.preview!.key, useProvider: true, useMemory: true });
   expect(f.writer.mock.calls.flat().join(" ")).not.toContain(approved.answer);
   expect(((await f.call("/learning")).data as unknown as AiTwinLearningView).incompleteSources).toContain(thread);
+});
+
+// Isolated differential fixture only. The request remains identical while the synthetic privacy policy changes.
+it.each([false, true])("requires independent approval before testing supplied text, protected=%s", async protectedValue => {
+  const marker = "synthetic-fixture-word";
+  const remove = addHeldSecretScrubber(value => protectedValue ? value.replaceAll(marker, "[held]") : value);
+  try {
+    const f = await fixture();
+    const stale = await f.call("", { ...f.version(), revision: 999, name: "Fixture", style: marker, paused: false }, "PATCH");
+    expect(stale).toMatchObject({status: 409, data: {error: "twin_changed"}});
+    const prior = f.version().revision;
+    f.review.mockResolvedValue(false);
+    const refused = [
+      await f.call("", { ...f.version(), name: "Fixture", style: marker, paused: false }, "PATCH"),
+      await f.call("/lessons", { ...f.version(), saveAsLesson: true, question: "Which phrase?", answer: marker }),
+      await f.call("/preview", { ...f.version(), key: (await f.call()).data.preview!.key, question: marker, useProvider: true }),
+    ];
+    for (const result of refused) expect(result).toMatchObject({ status: 409, data: { error: "twin_changed" } });
+    expect(f.review).toHaveBeenCalledTimes(3);
+    expect(f.writer).not.toHaveBeenCalled();
+    expect(f.version().revision).toBe(prior);
+    f.review.mockResolvedValue(true);
+    const update = await f.call("", { ...f.version(), name: "Fixture", style: marker, paused: false }, "PATCH");
+    expect(update.status).toBe(protectedValue ? 409 : 200);
+    expect(f.version().revision - prior).toBe(protectedValue ? 0 : 1);
+    if (!protectedValue) await f.call("", { ...f.version(), name: "Fixture", style: "", paused: false }, "PATCH");
+    const lesson = await f.call("/lessons", { ...f.version(), saveAsLesson: true, question: "Which phrase?", answer: marker });
+    expect(lesson.status).toBe(protectedValue ? 409 : 200);
+    expect((await f.call()).data.lessons).toHaveLength(protectedValue ? 0 : 1);
+    for (const phone of [false, true]) {
+      if (phone) {
+        expect((await f.call("/phone", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
+        f.policy.phone = true;
+      }
+      const key = (await f.call()).data.preview!.key;
+      const priorCalls = f.writer.mock.calls.length;
+      const result = await f.call("/preview", { ...f.version(), key, question: marker, useProvider: true });
+      expect(result.status).toBe(protectedValue ? 503 : 200);
+      expect(f.writer.mock.calls.length - priorCalls).toBe(protectedValue ? 0 : 1);
+    }
+  } finally { remove(); }
+});
+
+it("keeps pause available and rejects a phone approval after revocation", async () => {
+  const f = await fixture();
+  await f.call("/phone", { ...f.version(), enabled: true }, "PATCH");
+  f.policy.phone = true;
+  f.review.mockImplementationOnce(async () => { f.host.revokeDevice("fixture"); return true; });
+  const request = { ...f.version(), key: (await f.call()).data.preview!.key, question: "What time?", useProvider: true };
+  expect((await f.call("/preview", request)).status).toBe(409);
+  expect(f.writer).not.toHaveBeenCalled();
+  f.policy.phone = false;
+  f.review.mockResolvedValue(false);
+  expect((await f.call("", { ...f.version(), paused: true }, "PATCH")).data.twin?.paused).toBe(true);
+  expect(f.review).toHaveBeenCalledTimes(1);
 });

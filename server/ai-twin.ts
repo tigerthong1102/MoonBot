@@ -362,6 +362,11 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       };
       return { view: save({ ...state, twin }), created: true };
     },
+    pause(input: z.infer<typeof twinVersionInput>): AiTwinView {
+      const state = read();
+      const twin = matching(state, input);
+      return save({ ...state, twin: { ...twin, paused: true, revision: twin.revision + 1, updatedAt: Date.now() } });
+    },
     update(input: z.infer<typeof updateTwinInput>): AiTwinView {
       const state = read();
       const twin = matching(state, input);

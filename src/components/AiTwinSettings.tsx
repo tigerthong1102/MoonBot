@@ -214,7 +214,7 @@ export function AiTwinSettings() {
           <div className="flex flex-wrap gap-2">
             <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={begin}>{t("settings.aiTwin.edit")}</button>
             <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={() => void write("PATCH", {
-              id: twin.id, revision: twin.revision, name: twin.name, style: twin.style, paused: !twin.paused,
+              id: twin.id, revision: twin.revision, ...(twin.paused && { name: twin.name, style: twin.style }), paused: !twin.paused,
             })}>{t(twin.paused ? "settings.aiTwin.resume" : "settings.aiTwin.pause")}</button>
             <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={() => { setError(null); setDeleteVersion(version); }}>
               {t("settings.aiTwin.delete")}

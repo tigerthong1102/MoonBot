@@ -1,4 +1,7 @@
 {
+  "native.twin.review": "Chỉ duyệt yêu cầu Twin do bạn tạo. Xem trước và tìm theo nghĩa có thể gửi nội dung đến nhà cung cấp đã chọn.",
+  "native.twin.next": "Tiếp tục",
+  "native.twin.once": "Cho phép một lần",
   "twinRef.teach": "Dạy Twin một câu hỏi từ trang này",
   "twinRef.highlight": "Bôi chọn nguyên văn câu trả lời của bạn trong đoạn nguồn (tối đa 750 ký tự)",
   "twinRef.author": "Tôi xác nhận chính tôi là tác giả của phần đã chọn và cho Twin dùng nguyên văn để trả lời riêng trên thiết bị. Trong các bài học từ nguồn, câu hỏi trùng dùng bài học mới nhất.",

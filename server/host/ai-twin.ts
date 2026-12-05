@@ -1,10 +1,11 @@
 import { collectTwinHistoryActors, createTwinOwnerHistoryCheckpoints } from "../ai-twin-owner-history.ts";
 import { createTwinEvidenceCheckpoints, twinEvidenceBatch, type TwinEvidenceBatch, type TwinEvidenceAuthority } from "./ai-twin-evidence-checkpoints.ts";
 import { createTwinPersonalSourceDiscovery } from "./ai-twin-personal-sources.ts";
-import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
+import { twinSourceIndex, type ReviewedTwinSource, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { indirectTwinMessage, unresolvedIndirectTwinEvidence, hasExplicitTwinCorrection, hasInlineTwinAnswer, hasMultipleTwinAnswers, hasTwinAnswerMarker, hasTwinQuestionAncestor, hasAmbiguousTwinAnswerQuestion, hasUnlabeledTwinPair, hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { twinLessonKey } from "../ai-twin-lessons.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { heldSecretPolicyRevision, holdsCredential } from "../../shared/redact.ts";
@@ -249,6 +250,37 @@ export function createAiTwinHost(deps: {
     return recentTwinStyle(rows);
   }
 
+  function recheckSelectedConflicts(auth: RequestAuth, saved: readonly ReviewedTwinSource[], valid: Set<string>) {
+    if (!desktop || !deps.desktopProof || !valid.size) return valid;
+    const consent = privateStore.reviewContext();
+    if (consent.twin?.paused) return new Set<string>();
+    const selection = learningSources(auth, consent.sourceIds, consent.allPersonal);
+    if (selection.status) return new Set<string>();
+    const selected = new Set(selection.sources);
+    if (!selected.size || new Set([...selected, ...saved.map(source => source.thread)]).size < 2) return valid;
+    const snapshot: LearningSnapshot = { sources: new Map(), bytes: 0, personal: selection.automatic ? twinEvidenceBatch() : undefined };
+    const rows = learnedRows(auth, selection.sources, false, true, false, snapshot);
+    if (snapshot.personal && (snapshot.personal.status || snapshot.personal.redaction !== heldSecretPolicyRevision())) return new Set<string>();
+    const approved = saved.filter(source => valid.has(source.digest));
+    for (const thread of new Set(approved.map(source => source.thread).filter(thread => !selected.has(thread)))) {
+      const path = store.savedSourcePath(thread, approved.filter(source => source.thread === thread).map(source => source.message), unresolvedIndirectTwinEvidence);
+      if (!path) return new Set<string>();
+      rows.push(...threadRows(thread, false, true, path));
+    }
+    const reviewed = new Map<string, Set<string>>();
+    for (const source of approved) {
+      const id = source.thread + ":" + source.message;
+      const keys = reviewed.get(id) ?? new Set<string>();
+      for (const question of source.questions ?? []) keys.add(twinLessonKey(question));
+      reviewed.set(id, keys);
+    }
+    const conflicts = new Set<string>();
+    const view = twinLearningView([], [], rows, undefined, { keys: reviewed, conflicts });
+    if (view.incompleteSources?.length) return new Set<string>();
+    for (const source of approved) if (conflicts.has(source.thread + ":" + source.message)) valid.delete(source.digest);
+    return valid;
+  }
+
   function storeFor(auth: RequestAuth) {
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
@@ -271,7 +303,7 @@ export function createAiTwinHost(deps: {
         }
         for (const source of sources) if (source.thread === thread && (index(thread, source.message) ?? recovered?.(thread, source.message))?.digest === source.digest) valid.add(source.digest);
       }
-      return valid;
+      return recheckSelectedConflicts(auth, sources, valid);
     }, refreshWatched);
   }
 

@@ -963,3 +963,29 @@ it.each(["active", "recovered"] as const)("suspends an approved desktop answer i
   expect(lookup.lesson).toBeNull();
   expect(profile.unavailableLessonIds).toContain(lesson.id);
 });
+
+it("withdraws an approved desktop answer when a second selected source contradicts it", async () => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  const approved = await f.call("/lessons", confirmed);
+  expect(approved.status).toBe(200);
+  const lesson = approved.data.lessons[0]!;
+  const independent = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: Where are parcels stored?\nA: In the main warehouse." });
+  const suggestion = (await f.call("/learning")).data.examples.find(example => example.message === independent.id)!;
+  expect((await f.call("/lessons", { ...f.version(), question: suggestion.question, answer: suggestion.text, saveAsLesson: true,
+    example: { thread: f.thread, message: independent.id, digest: suggestion.digest, confirmMyAnswer: true } })).status).toBe(200);
+  const other = f.store.createBot({ name: "Second source" });
+  await f.call("/learning", { ...f.version(), thread: other.threadId, enabled: true }, "PATCH");
+  expect((await f.call("/lookup", { ...f.version(), question: lesson.question })).data.lesson?.id).toBe(lesson.id);
+  f.store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+  const view = (await f.call()).data;
+  const lookup = await f.call("/lookup", { ...f.version(), question: lesson.question });
+  const preview = await f.call("/preview", { ...f.version(), key: view.preview!.key, question: lesson.question, useMemory: true, useProvider: true });
+  expect(lookup.data.lesson).toBeNull();
+  expect(preview.data.lesson).toBeUndefined();
+  expect(view.unavailableLessonIds).toEqual([lesson.id]);
+  expect(view.lessons.some(entry => entry.question === suggestion.question)).toBe(true);
+  expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH")).status).toBe(200);
+  expect((await f.call("/lookup", { ...f.version(), question: lesson.question })).data.lesson).toBeNull();
+  expect(f.writer.mock.calls.flat()).not.toEqual(expect.arrayContaining([expect.stringContaining(lesson.answer)]));
+});

@@ -3,77 +3,24 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { AI_TWIN_NAME_MAX, AI_TWIN_STYLE_MAX, type AiTwinControls, type AiTwinLesson, type AiTwinProfile, type AiTwinView } from "../shared/ai-twin.ts";
+import type { AiTwinControls, AiTwinLesson, AiTwinProfile, AiTwinView } from "../shared/ai-twin.ts";
 import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
-import { OWNER_STYLE_TRAITS, type ApprovedOwnerStyle } from "../shared/zalo-owner-style.ts";
+import type { ApprovedOwnerStyle } from "../shared/zalo-owner-style.ts";
 import { renameWithRetry, writeFileAtomic } from "./atomic.ts";
-import { MAX_TWIN_LESSONS, persistedTwinLesson, storedTwinLesson, twinLessonAliases, twinLessonFields, twinLessonKey, twinLessonKeys, twinLessonLookupFields } from "./ai-twin-lessons.ts";
+import { MAX_TWIN_LESSONS, storedTwinLesson, twinLessonKey, twinLessonKeys } from "./ai-twin-lessons.ts";
 import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
+import { aliasFingerprint } from "./ai-twin-alias-fingerprint.ts";
+import { aliasState, createTwinInput, deleteTwinLessonInput, forgetTwinLessonsInput, id, lookupTwinLessonInput, revision, saveTwinLessonInput,
+  storedControls, storedTwin, twinAllPersonalInput, twinDelegationInput, twinDiskState, twinLearningInput, twinPhoneInput, twinVersionInput, updateTwinInput } from "./ai-twin-schema.ts";
+export { aliasFingerprint } from "./ai-twin-alias-fingerprint.ts";
+export { createTwinInput, deleteTwinLessonInput, forgetTwinLessonsInput, lookupTwinLessonInput, saveTwinLessonInput,
+  twinAllPersonalInput, twinDelegationInput, twinDiskState, twinLearningInput, twinPhoneInput, twinVersionInput, updateTwinInput } from "./ai-twin-schema.ts";
 
 export const AI_TWIN_PRIVATE_DIR = "ai-twin";
 export const TWIN_MAX_FILE_BYTES = 512 * 1024;
-const id = z.uuid();
-const revision = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
-const style = z.string().trim().max(AI_TWIN_STYLE_MAX);
-const name = z.string().trim().min(1).max(AI_TWIN_NAME_MAX);
-
-const epoch = z.union([z.literal("initial"), id]);
-export const createTwinInput = z.strictObject({ name, creationEpoch: epoch, creationId: id, createConsent: z.literal(true) });
-export const twinVersionInput = z.strictObject({ id, revision });
-export const updateTwinInput = twinVersionInput.extend({ name, style, paused: z.boolean() });
-const scopeId = z.string().min(1).max(128).regex(/^[\w-]+$/);
-export const saveTwinLessonInput = twinVersionInput.extend({
-  ...twinLessonFields,
-  aliases: twinLessonAliases,
-  lessonId: id.optional(),
-  saveAsLesson: z.literal(true),
-  allowProvider: z.boolean().optional(),
-  example: z.strictObject({ thread: scopeId, message: scopeId, digest: z.string().regex(/^[a-f0-9]{64}$/).optional() }).optional(),
-});
-export const deleteTwinLessonInput = twinVersionInput.extend({ lessonId: id });
-export const forgetTwinLessonsInput = twinVersionInput.extend({
-  lessonIds: z.array(id).min(1).max(MAX_TWIN_LESSONS).refine((items) => new Set(items).size === items.length),
-  confirmForget: z.literal(true),
-});
-export const lookupTwinLessonInput = twinVersionInput.extend(twinLessonLookupFields);
-
-export const twinLearningInput = twinVersionInput.extend({ thread: scopeId, enabled: z.boolean() });
-export const twinAllPersonalInput = twinVersionInput.extend({ enabled: z.boolean() });
-export const twinDelegationInput = twinVersionInput.extend({ room: scopeId, lesson: id, enabled: z.boolean() });
-export const twinPhoneInput = twinVersionInput.extend({ enabled: z.boolean() });
-const storedControls = z.strictObject({
-  sourceIds: z.array(scopeId).max(12),
-  delegations: z.array(z.strictObject({ room: scopeId, lesson: id })).max(80),
-  phone: z.boolean(),
-});
 const emptyControls: AiTwinControls = { sourceIds: [], delegations: [], phone: false };
-
-const storedTwin = updateTwinInput.extend({
-  ownerEditorStyle: z.strictObject({ provenance: z.literal("owner-desktop-editor"), traits: z.array(z.enum(OWNER_STYLE_TRAITS)).min(1).max(7),
-    approvedAt: z.number().int().nonnegative() }).optional(),
-  lessons: z.array(storedTwinLesson).max(MAX_TWIN_LESSONS).optional(),
-  controls: storedControls.optional(),
-  creationId: id,
-  createdAt: z.number().int().nonnegative(),
-  updatedAt: z.number().int().nonnegative(),
-});
 type StoredTwin = z.infer<typeof storedTwin>;
-const storedState = z.strictObject({
-  schemaVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-  owner: z.literal("desktop-owner"),
-  workspace: z.string().min(1),
-  creationEpoch: epoch,
-  twin: storedTwin.nullable(),
-  migratedAliasDigest: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
-});
-export const twinDiskState = storedState;
-const aliasState = z.strictObject({ schemaVersion: z.literal(1), workspace: z.string().min(1), twinId: id.nullable(), revision: revision.nullable(),
-  entries: z.array(z.strictObject({ lessonId: id, fingerprint: z.string().regex(/^[a-f0-9]{64}$/), aliases: twinLessonAliases.unwrap() })).max(MAX_TWIN_LESSONS) });
-type StoredState = z.infer<typeof storedState> & { allPersonal?: boolean; scopeEpoch?: string };
-
-export function aliasFingerprint(lesson: z.infer<typeof persistedTwinLesson>): string {
-  return createHash("sha256").update(JSON.stringify([lesson.id, lesson.question, lesson.answer, lesson.origin ?? null, lesson.allowProvider ?? false, lesson.updatedAt])).digest("hex");
-}
+type StoredState = z.infer<typeof twinDiskState> & { allPersonal?: boolean; scopeEpoch?: string };
 
 export class TwinConflict extends Error {}
 export class TwinAliasMigrationRequired extends Error {}

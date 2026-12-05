@@ -1,0 +1,192 @@
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, expect, it } from "vitest";
+import { createTwinSqliteMemory, TwinMemoryDuplicateQuestion, TwinMemoryRevisionConflict, TwinMemorySensitiveContent } from "./ai-twin-sqlite.ts";
+import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
+import type { SqliteTwinLesson } from "./ai-twin-sqlite.ts";
+
+const dirs: string[] = [];
+afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+function fixtureGuard() {
+  const withdrawn = new Set<string>();
+  return { assertWorkspace: () => {}, assertGeneration: () => {}, advanceGeneration: (_old: string | undefined, _next: string, changes: readonly { twinId: string; lessons?: readonly string[] }[]) => {
+    for (const change of changes) { if (change.lessons) for (const lesson of change.lessons) withdrawn.add(`${change.twinId}:${lesson}`); else withdrawn.add(change.twinId); }
+  }, allows: (twin: string, lesson?: string) => !withdrawn.has(twin) && (!lesson || !withdrawn.has(`${twin}:${lesson}`)) };
+}
+function open() {
+  const dir = mkdtempSync(join(tmpdir(), "twin-sqlite-test-"));
+  dirs.push(dir);
+  return { db: new DatabaseSync(join(dir, "memory.db")), path: join(dir, "memory.db") };
+}
+function lesson(question: string, answer = "Every Friday."): SqliteTwinLesson {
+  return { id: randomUUID(), question, answer, source: "owner", origin: "manual", updatedAt: 1 };
+}
+function profile(workspace: string, id: string, revision: number, extra: Record<string, unknown> = {}) {
+  return { schemaVersion: 3 as const, owner: "desktop-owner" as const, workspace, creationEpoch: "initial" as const, twin: { id, revision, name: "Twin", style: "", paused: false, creationId: "00000000-0000-4000-8000-000000000003", createdAt: 1, updatedAt: 1, ...extra } };
+}
+
+it("does not open an unrelated or newer database as Twin memory", () => {
+  const unrelated = open().db;
+  unrelated.exec("CREATE TABLE other_data (value TEXT); INSERT INTO other_data VALUES ('keep')");
+  expect(() => createTwinSqliteMemory(unrelated, fixtureGuard())).toThrow("Invalid Twin memory database");
+  expect(unrelated.prepare("SELECT value FROM other_data").get()?.value).toBe("keep");
+  unrelated.close();
+  const newer = open().db;
+  newer.exec("PRAGMA application_id=1398030932; PRAGMA user_version=2");
+  expect(() => createTwinSqliteMemory(newer, fixtureGuard())).toThrow("Unsupported Twin memory version");
+  newer.close();
+});
+
+it("screens owner text without treating technical identifiers and numbers as payment data", () => {
+  const { db } = open();
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  const id = "00000000-0000-4000-8000-000000000002";
+  const metadata = profile("workspace", id, 1, { createdAt: 4111111111111111 });
+  expect(containsTwinCredential(JSON.stringify(metadata))).toBe(true);
+  memory.initialize("workspace", id, 1, metadata, []);
+  expect(memory.profile("workspace")?.twinId).toBe(id);
+  db.close();
+});
+
+it("migrates approved aliases atomically and isolates workspace ownership", () => {
+  const { db } = open();
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  const first = { ...lesson("When does delivery arrive?"), aliases: ["When will delivery arrive?"] };
+  memory.initialize("workspace-a", "00000000-0000-4000-8000-000000000001", 7, profile("workspace-a", "00000000-0000-4000-8000-000000000001", 7, { name: "Owner" }), [first]);
+  expect(memory.exact("workspace-a", "00000000-0000-4000-8000-000000000001", "When will delivery arrive?")?.id).toBe(first.id);
+  expect(memory.profile("workspace-a")?.revision).toBe(7);
+  expect(() => memory.profile("workspace-b")).toThrow(TwinMemoryRevisionConflict);
+  expect(() => memory.exact("workspace-b", "00000000-0000-4000-8000-000000000001", first.question)).toThrow(TwinMemoryRevisionConflict);
+  expect(() => memory.initialize("workspace-a", "00000000-0000-4000-8000-000000000001", 7, profile("workspace-a", "00000000-0000-4000-8000-000000000001", 7), [])).toThrow();
+  expect(memory.exact("workspace-a", "00000000-0000-4000-8000-000000000001", first.question)?.answer).toBe(first.answer);
+  db.close();
+});
+
+it("rolls back duplicate aliases and stale writers without losing data", () => {
+  const { db, path } = open();
+  const first = lesson("When does delivery arrive?");
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1), [first]);
+  const secondDb = new DatabaseSync(path);
+  const concurrent = createTwinSqliteMemory(secondDb, fixtureGuard());
+  const second = lesson("When is pickup?");
+  expect(memory.save("workspace", "00000000-0000-4000-8000-000000000002", 1, second)).toBe(2);
+  expect(memory.profile("workspace")?.profile.twin?.revision).toBe(2);
+  const badProfile = { ...profile("workspace", "00000000-0000-4000-8000-000000000002", 2), creationEpoch: randomUUID() };
+  expect(() => memory.updateProfile("workspace", "00000000-0000-4000-8000-000000000002", 2, badProfile)).toThrow(TwinMemoryRevisionConflict);
+  expect(() => concurrent.save("workspace", "00000000-0000-4000-8000-000000000002", 1, lesson("When is billing?"))).toThrow(TwinMemoryRevisionConflict);
+  expect(() => concurrent.save("workspace", "00000000-0000-4000-8000-000000000002", 2, { ...lesson("When does delivery arrive?"), answer: "Monday." })).toThrow(TwinMemoryDuplicateQuestion);
+  expect(memory.profile("workspace")?.revision).toBe(2);
+  expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", first.question)?.answer).toBe(first.answer);
+  expect(memory.forget("workspace", "00000000-0000-4000-8000-000000000002", 2, first.id)).toBe(3);
+  expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", first.question)).toBeUndefined();
+  db.close(); secondDb.close();
+});
+
+it("preserves conflicting legacy lessons while refusing an ambiguous lookup", () => {
+  const { db } = open();
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  const a = lesson("When does delivery arrive?", "Friday.");
+  const b = lesson("When does delivery arrive?", "Monday.");
+  memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1), [a, b]);
+  expect(memory.page("workspace", "00000000-0000-4000-8000-000000000002", 10).items).toHaveLength(2);
+  expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", a.question)).toBeUndefined();
+  memory.forget("workspace", "00000000-0000-4000-8000-000000000002", 1, b.id);
+  expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", a.question)?.answer).toBe("Friday.");
+  db.close();
+});
+
+it("leaves no profile or lessons after a failed legacy import", () => {
+  const { db } = open();
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  const good = lesson("When does delivery arrive?");
+  const invalid = { ...lesson("When is pickup?"), source: "imported" } as unknown as SqliteTwinLesson;
+  expect(() => memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1), [good, invalid])).toThrow();
+  expect(memory.profile("workspace")).toBeUndefined();
+  expect(db.prepare("SELECT count(*) AS n FROM twin_memory_lessons").get()?.n).toBe(0);
+  memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1), [good]);
+  expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", good.question)?.id).toBe(good.id);
+  db.close();
+});
+
+it("refuses recognized credentials without committing the profile or partial migration", () => {
+  const { db } = open();
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  const safe = lesson("When is delivery?");
+  const sensitive = lesson("What is the one-time code?", "OTP: 123456");
+  expect(() => memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1), [safe, sensitive])).toThrow(TwinMemorySensitiveContent);
+  expect(memory.profile("workspace")).toBeUndefined();
+  expect(db.prepare("SELECT count(*) AS n FROM twin_memory_lessons").get()?.n).toBe(0);
+  memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1), [safe]);
+  expect(() => memory.save("workspace", "00000000-0000-4000-8000-000000000002", 1, sensitive)).toThrow(TwinMemorySensitiveContent);
+  expect(() => memory.updateProfile("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1, { style: "OTP: 123456" }))).toThrow(TwinMemorySensitiveContent);
+  expect(memory.profile("workspace")?.revision).toBe(1);
+  db.close();
+});
+
+it("withdraws every indexed alias of a source in one revision", () => {
+  const { db } = open();
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  const source = { ...lesson("When does delivery arrive?"), aliases: ["When will delivery arrive?"],
+    origin: { thread: "source-a", message: "message-a", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  const manual = lesson("When is pickup?");
+  const controls = { sourceIds: ["source-a"], phone: false, delegations: [{ room: "room-a", lesson: source.id }, { room: "room-a", lesson: manual.id }] };
+  memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1, { controls }), [source, manual]);
+  expect(memory.forgetSource("workspace", "00000000-0000-4000-8000-000000000002", 1, "source-a")).toEqual({ revision: 2, removed: 1 });
+  expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", source.question)).toBeUndefined();
+  expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", source.aliases[0])).toBeUndefined();
+  expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", manual.question)?.id).toBe(manual.id);
+  expect(memory.profile("workspace")?.profile.twin?.controls).toEqual({ ...controls, delegations: [{ room: "room-a", lesson: manual.id }] });
+  expect(() => memory.forgetSource("workspace", "00000000-0000-4000-8000-000000000002", 2, "source-a")).toThrow(TwinMemoryRevisionConflict);
+  expect(memory.profile("workspace")?.revision).toBe(2);
+  db.close();
+});
+
+it("paginates and retrieves indexed lessons after a database restart", () => {
+  const { db, path } = open();
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  const rows = Array.from({ length: 1_000 }, (_, n) => ({ ...lesson(`What is reference ${n}?`), updatedAt: n }));
+  memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1, { name: "Twin" }), rows);
+  db.close();
+  const reopened = new DatabaseSync(path);
+  const restored = createTwinSqliteMemory(reopened, fixtureGuard());
+  const firstPage = restored.page("workspace", "00000000-0000-4000-8000-000000000002", 100);
+  const first = firstPage.items;
+  const second = restored.page("workspace", "00000000-0000-4000-8000-000000000002", 100, firstPage.next).items;
+  expect(first).toHaveLength(100);
+  expect(second).toHaveLength(100);
+  expect(new Set([...first, ...second].map(row => row.id)).size).toBe(200);
+  expect(restored.exact("workspace", "00000000-0000-4000-8000-000000000002", "What is reference 543?")?.id).toBe(rows[543]!.id);
+  restored.save("workspace", "00000000-0000-4000-8000-000000000002", 1, lesson("New policy?"));
+  expect(() => restored.page("workspace", "00000000-0000-4000-8000-000000000002", 100, firstPage.next)).toThrow("Twin changed during pagination");
+  reopened.close();
+});
+
+it("deletes the Twin and its indexed lessons atomically across restart", () => {
+  const { db, path } = open();
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  const id = "00000000-0000-4000-8000-000000000002";
+  const saved = lesson("What is the fixture marker?", "DELETED-TWIN-FIXTURE-ANSWER");
+  memory.initialize("workspace", id, 1, profile("workspace", id, 1), [saved]);
+  const nextEpoch = memory.deleteTwin("workspace", id, 1);
+  expect(nextEpoch).not.toBe("initial");
+  expect(() => memory.exact("workspace", id, saved.question)).toThrow(TwinMemoryRevisionConflict);
+  expect(() => memory.save("workspace", id, 1, saved)).toThrow(TwinMemoryRevisionConflict);
+  db.close();
+  expect(readFileSync(path).includes(Buffer.from(saved.answer))).toBe(false);
+  const reopened = new DatabaseSync(path);
+  const restored = createTwinSqliteMemory(reopened, fixtureGuard());
+  expect(restored.profile("workspace")?.profile).toMatchObject({ twin: null, creationEpoch: nextEpoch });
+  expect(reopened.prepare("SELECT count(*) AS n FROM twin_memory_keys").get()?.n).toBe(0);
+  const replacementId = "00000000-0000-4000-8000-000000000004";
+  const replacement = { ...profile("workspace", replacementId, 1), creationEpoch: nextEpoch };
+  expect(() => restored.createTwin("workspace", "initial", replacement)).toThrow(TwinMemoryRevisionConflict);
+  expect(() => restored.createTwin("workspace", nextEpoch, { ...replacement, twin: { ...replacement.twin, id } })).toThrow(TwinMemoryRevisionConflict);
+  expect(restored.createTwin("workspace", nextEpoch, replacement).created).toBe(true);
+  expect(restored.createTwin("workspace", nextEpoch, { ...replacement, twin: { ...replacement.twin, id: id } }).created).toBe(false);
+  expect(restored.exact("workspace", replacementId, saved.question)).toBeUndefined();
+  reopened.close();
+});

@@ -1,0 +1,352 @@
+import type { DatabaseSync } from "node:sqlite";
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
+import { storedTwinLesson, twinLessonKey, twinLessonKeys } from "./ai-twin-lessons.ts";
+import { storedTwin, twinDiskState } from "./ai-twin-schema.ts";
+
+export type SqliteTwinLesson = z.infer<typeof storedTwinLesson>;
+export const SQLITE_TWIN_LESSON_CAPACITY = 10_000;
+
+export class TwinMemoryRevisionConflict extends Error {}
+export class TwinMemoryDuplicateQuestion extends Error {}
+export class TwinMemoryCapacityExceeded extends Error {}
+export class TwinMemorySensitiveContent extends Error {}
+export class TwinMemoryRevoked extends Error {}
+export type TwinMemoryWithdrawal = { twinId: string; lessons?: readonly string[] };
+export interface TwinMemoryGuard {
+  assertWorkspace(workspace: string): void;
+  assertGeneration(generation: string | undefined): void;
+  advanceGeneration(expected: string | undefined, next: string, withdrawals: readonly TwinMemoryWithdrawal[]): void;
+  allows(twinId: string, lessonId?: string): boolean;
+}
+
+export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard) {
+  const applicationId = 0x53544254;
+  const identity = db.prepare("PRAGMA application_id").get()?.application_id;
+  const version = db.prepare("PRAGMA user_version").get()?.user_version;
+  if (identity !== applicationId && (identity !== 0 || version !== 0 || db.prepare("SELECT 1 FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' LIMIT 1").get())) {
+    throw new Error("Invalid Twin memory database");
+  }
+  if (identity === applicationId && version !== 1) throw new Error("Unsupported Twin memory version");
+  try {
+    db.exec(`PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA trusted_schema=OFF; BEGIN IMMEDIATE;
+    PRAGMA application_id=${applicationId}; PRAGMA user_version=1;
+    CREATE TABLE IF NOT EXISTS twin_memory_profile (
+      singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+      memory_id TEXT NOT NULL,
+      workspace TEXT NOT NULL,
+      generation TEXT NOT NULL,
+      twin_id TEXT,
+      revision INTEGER CHECK (revision > 0),
+      profile TEXT NOT NULL,
+      CHECK ((twin_id IS NULL) = (revision IS NULL))
+    );
+    CREATE TABLE IF NOT EXISTS twin_memory_lessons (
+      id TEXT PRIMARY KEY,
+      source_thread TEXT,
+      updated_at INTEGER NOT NULL,
+      payload TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS twin_memory_used_ids (id TEXT PRIMARY KEY);
+    CREATE INDEX IF NOT EXISTS twin_memory_source ON twin_memory_lessons(source_thread);
+    CREATE INDEX IF NOT EXISTS twin_memory_order ON twin_memory_lessons(updated_at DESC, id);
+    CREATE TABLE IF NOT EXISTS twin_memory_keys (
+      key TEXT NOT NULL,
+      lesson_id TEXT NOT NULL REFERENCES twin_memory_lessons(id) ON DELETE CASCADE,
+      PRIMARY KEY (key, lesson_id)
+    );
+    CREATE INDEX IF NOT EXISTS twin_memory_keys_lesson ON twin_memory_keys(lesson_id);
+    COMMIT;`);
+  } catch (error) {
+    try { db.exec("ROLLBACK"); } catch {}
+    throw error;
+  }
+
+  let withdrawals: TwinMemoryWithdrawal[] | undefined;
+  function transaction<T>(fn: () => T, changed: (value: T) => boolean = () => true): T {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      withdrawals = [];
+      const previous = db.prepare("SELECT workspace,generation FROM twin_memory_profile WHERE singleton=1").get();
+      if (previous && (typeof previous.workspace !== "string" || typeof previous.generation !== "string" || !z.uuid().safeParse(previous.generation).success)) throw new Error("Invalid Twin memory profile");
+      if (previous) guard.assertWorkspace(previous.workspace as string);
+      const generation = previous?.generation as string | undefined;
+      guard.assertGeneration(generation);
+      const value = fn();
+      if (!changed(value)) {
+        guard.assertGeneration(generation);
+        db.exec("COMMIT");
+        return value;
+      }
+      const current = db.prepare("SELECT workspace FROM twin_memory_profile WHERE singleton=1").get();
+      if (!current || typeof current.workspace !== "string") throw new Error("Invalid Twin memory profile");
+      guard.assertWorkspace(current.workspace);
+      const next = randomUUID();
+      guard.advanceGeneration(generation, next, withdrawals);
+      db.prepare("UPDATE twin_memory_profile SET generation=? WHERE singleton=1").run(next);
+      db.exec("COMMIT");
+      return value;
+    } catch (error) {
+      try { db.exec("ROLLBACK"); } catch {}
+      throw error;
+    } finally { withdrawals = undefined; }
+  }
+  function withdraw(twinId: string, lessons?: readonly string[]) {
+    if (!withdrawals) throw new Error("Twin deletion outside transaction");
+    withdrawals.push({ twinId, lessons });
+  }
+
+  function assertGeneration(workspace: string) {
+    guard.assertWorkspace(workspace);
+    const row = db.prepare("SELECT workspace,generation FROM twin_memory_profile WHERE singleton=1").get();
+    if (!row || row.workspace !== workspace || typeof row.generation !== "string" || !z.uuid().safeParse(row.generation).success) throw new TwinMemoryRevisionConflict("Twin changed");
+    guard.assertGeneration(row.generation);
+    return row.generation;
+  }
+  function readSnapshot<T>(workspace: string, fn: (generation: string) => T): T {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const generation = assertGeneration(workspace);
+      const result = fn(generation);
+      guard.assertGeneration(generation);
+      db.exec("COMMIT");
+      return result;
+    } catch (error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
+  }
+
+  function insertLesson(input: SqliteTwinLesson, legacy = false) {
+    const lesson = storedTwinLesson.parse(input);
+    if ([lesson.question, lesson.answer, ...(lesson.aliases ?? [])].some(containsTwinCredential)) throw new TwinMemorySensitiveContent("Remove sensitive content before saving");
+    const keys = twinLessonKeys(lesson);
+    if (!legacy && (!keys.length || keys.some(key => !/[\p{L}\p{N}]/u.test(key)) || keys.length !== 1 + (lesson.aliases?.length ?? 0))) {
+      throw new TwinMemoryDuplicateQuestion("Invalid or duplicate question");
+    }
+    const existing = db.prepare("SELECT 1 FROM twin_memory_keys WHERE key=? AND lesson_id<>? LIMIT 1");
+    if (!legacy && keys.some(key => existing.get(key, lesson.id))) {
+      throw new TwinMemoryDuplicateQuestion("Question already belongs to a lesson");
+    }
+    const source = typeof lesson.origin === "object" ? lesson.origin.thread : null;
+    db.prepare("INSERT INTO twin_memory_lessons(id,source_thread,updated_at,payload) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET source_thread=excluded.source_thread, updated_at=excluded.updated_at, payload=excluded.payload")
+      .run(lesson.id, source, lesson.updatedAt, JSON.stringify(lesson));
+    db.prepare("DELETE FROM twin_memory_keys WHERE lesson_id=?").run(lesson.id);
+    const add = db.prepare("INSERT INTO twin_memory_keys(key,lesson_id) VALUES(?,?)");
+    for (const key of keys) add.run(key, lesson.id);
+  }
+
+  function assertRevision(workspace: string, twinId: string, expected: number) {
+    if (!Number.isSafeInteger(expected) || expected < 1 || expected >= Number.MAX_SAFE_INTEGER) throw new TwinMemoryRevisionConflict("Twin changed");
+    const row = db.prepare("SELECT profile FROM twin_memory_profile WHERE singleton=1 AND workspace=? AND twin_id=? AND revision=?").get(workspace, twinId, expected);
+    if (!row || typeof row.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
+    const current = decodeProfile(JSON.parse(row.profile), workspace, twinId, expected);
+    const next = { ...current, twin: { ...current.twin, revision: expected + 1, updatedAt: Math.max(Date.now(), current.twin.updatedAt) } };
+    const result = db.prepare("UPDATE twin_memory_profile SET revision=?,profile=? WHERE singleton=1 AND workspace=? AND twin_id=? AND revision=?")
+      .run(expected + 1, encodeProfile(next, workspace, twinId, expected + 1), workspace, twinId, expected);
+    if (result.changes !== 1) throw new TwinMemoryRevisionConflict("Twin changed");
+  }
+  function assertOwner(workspace: string, twinId: string) {
+    assertGeneration(workspace);
+    if (!db.prepare("SELECT 1 FROM twin_memory_profile WHERE singleton=1 AND workspace=? AND twin_id=?").get(workspace, twinId)) {
+      throw new TwinMemoryRevisionConflict("Twin changed");
+    }
+    if (!guard.allows(twinId)) throw new TwinMemoryRevoked("Twin access withdrawn");
+  }
+  const profileSchema = twinDiskState.extend({ twin: storedTwin.omit({ lessons: true }).nullable() });
+  function decodeProfile(profile: unknown, workspace: string, twinId: string, revision: number) {
+    const parsed = profileSchema.parse(profile);
+    if (parsed.workspace !== workspace || !parsed.twin || parsed.twin.id !== twinId || parsed.twin.revision !== revision) throw new TwinMemoryRevisionConflict("Twin changed");
+    return { ...parsed, twin: parsed.twin };
+  }
+  function encodeProfile(profile: unknown, workspace: string, twinId: string, revision: number): string {
+    const parsed = decodeProfile(profile, workspace, twinId, revision);
+    const content = JSON.stringify(profile);
+    if (typeof content !== "string" || Buffer.byteLength(content) > 65_536) throw new Error("Invalid Twin profile");
+    if (parsed.twin && [parsed.twin.name, parsed.twin.style].some(containsTwinCredential)) throw new TwinMemorySensitiveContent("Remove sensitive content before saving");
+    return content;
+  }
+  function removeLessonGrants(workspace: string, twinId: string, revision: number, ids: ReadonlySet<string>) {
+    const row = db.prepare("SELECT profile FROM twin_memory_profile WHERE singleton=1 AND workspace=? AND twin_id=? AND revision=?").get(workspace, twinId, revision);
+    if (!row || typeof row.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
+    const profile = decodeProfile(JSON.parse(row.profile), workspace, twinId, revision);
+    const controls = profile.twin.controls;
+    if (controls === undefined) return;
+    const parsed = z.object({ delegations: z.array(z.object({ lesson: z.string() }).passthrough()) }).passthrough().parse(controls);
+    const next = { ...profile, twin: { ...profile.twin, controls: { ...parsed, delegations: parsed.delegations.filter(grant => !ids.has(grant.lesson)) } } };
+    db.prepare("UPDATE twin_memory_profile SET profile=? WHERE singleton=1").run(encodeProfile(next, workspace, twinId, revision));
+  }
+
+  return {
+    initialize(workspace: string, twinId: string, revision: number, profile: unknown, lessons: readonly SqliteTwinLesson[]) {
+      guard.assertWorkspace(workspace);
+      if (!workspace || !twinId || !Number.isSafeInteger(revision) || revision <= 0 || revision >= Number.MAX_SAFE_INTEGER || lessons.length > SQLITE_TWIN_LESSON_CAPACITY ||
+          new Set(lessons.map(lesson => lesson.id)).size !== lessons.length) throw new Error("Invalid Twin migration");
+      if (!guard.allows(twinId) || lessons.some(lesson => !guard.allows(twinId, lesson.id))) throw new TwinMemoryRevoked("Twin access withdrawn");
+      const memoryId = randomUUID();
+      transaction(() => {
+        db.prepare("INSERT INTO twin_memory_profile(singleton,memory_id,workspace,generation,twin_id,revision,profile) VALUES(1,?,?,?,?,?,?)")
+          .run(memoryId, workspace, randomUUID(), twinId, revision, encodeProfile(profile, workspace, twinId, revision));
+        db.prepare("INSERT INTO twin_memory_used_ids(id) VALUES(?)").run(twinId);
+        for (const lesson of lessons) insertLesson(lesson, true);
+      });
+      return memoryId;
+    },
+    profile(workspace: string) {
+      guard.assertWorkspace(workspace);
+      const present = db.prepare("SELECT 1 FROM twin_memory_profile WHERE singleton=1").get();
+      if (!present) { guard.assertGeneration(undefined); return; }
+      return readSnapshot(workspace, () => {
+      const row = db.prepare("SELECT memory_id,workspace,twin_id,revision,profile FROM twin_memory_profile WHERE singleton=1").get();
+      if (!row) throw new TwinMemoryRevisionConflict("Twin changed");
+      if (row.workspace !== workspace || typeof row.memory_id !== "string" || !z.uuid().safeParse(row.memory_id).success || typeof row.profile !== "string") throw new Error("Invalid Twin memory profile");
+      const profile = profileSchema.parse(JSON.parse(row.profile));
+      if (profile.workspace !== workspace || (profile.twin === null ? row.twin_id !== null || row.revision !== null :
+        typeof row.twin_id !== "string" || typeof row.revision !== "number" || !Number.isSafeInteger(row.revision) || row.revision < 1 || profile.twin.id !== row.twin_id || profile.twin.revision !== row.revision)) throw new Error("Invalid Twin memory profile");
+      if (profile.twin && !guard.allows(profile.twin.id)) throw new TwinMemoryRevoked("Twin access withdrawn");
+      const twin = profile.twin;
+      const visible = twin?.controls ? { ...profile, twin: { ...twin, controls: { ...twin.controls,
+        delegations: twin.controls.delegations.filter(grant => guard.allows(twin.id, grant.lesson)) } } } : profile;
+      return { memoryId: row.memory_id, twinId: row.twin_id, revision: row.revision, profile: visible };
+      });
+    },
+    updateProfile(workspace: string, twinId: string, expected: number, profile: unknown) {
+      return transaction(() => {
+        assertOwner(workspace, twinId);
+        assertRevision(workspace, twinId, expected);
+        const row = db.prepare("SELECT profile FROM twin_memory_profile WHERE singleton=1").get();
+        if (!row || typeof row.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
+        const current = decodeProfile(JSON.parse(row.profile), workspace, twinId, expected + 1);
+        const parsed = decodeProfile(profile, workspace, twinId, expected);
+        if (parsed.schemaVersion !== current.schemaVersion || parsed.owner !== current.owner || parsed.creationEpoch !== current.creationEpoch ||
+            parsed.twin.creationId !== current.twin.creationId || parsed.twin.createdAt !== current.twin.createdAt) throw new TwinMemoryRevisionConflict("Twin identity changed");
+        const next = { ...parsed, twin: { ...parsed.twin, revision: expected + 1, updatedAt: current.twin.updatedAt } };
+        db.prepare("UPDATE twin_memory_profile SET profile=? WHERE singleton=1").run(encodeProfile(next, workspace, twinId, expected + 1));
+        return expected + 1;
+      });
+    },
+    createTwin(workspace: string, expectedEpoch: string, profile: unknown) {
+      guard.assertWorkspace(workspace);
+      return transaction(() => {
+        const row = db.prepare("SELECT workspace,profile FROM twin_memory_profile WHERE singleton=1").get();
+        if (!row || row.workspace !== workspace || typeof row.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
+        const current = profileSchema.parse(JSON.parse(row.profile));
+        const next = profileSchema.parse(profile);
+        if (current.workspace !== workspace || next.workspace !== workspace || current.creationEpoch !== expectedEpoch ||
+            next.creationEpoch !== expectedEpoch || !next.twin || next.twin.revision !== 1) throw new TwinMemoryRevisionConflict("Twin changed");
+        if (current.twin) {
+          if (!guard.allows(current.twin.id)) throw new TwinMemoryRevoked("Twin access withdrawn");
+          if (current.twin.creationId !== next.twin.creationId) throw new TwinMemoryRevisionConflict("Twin already exists");
+          return { created: false, profile: current };
+        }
+        if (db.prepare("SELECT 1 FROM twin_memory_used_ids WHERE id=?").get(next.twin.id)) throw new TwinMemoryRevisionConflict("Twin identity was already used");
+        if (!guard.allows(next.twin.id)) throw new TwinMemoryRevoked("Twin access withdrawn");
+        const encoded = encodeProfile(next, workspace, next.twin.id, 1);
+        db.prepare("INSERT INTO twin_memory_used_ids(id) VALUES(?)").run(next.twin.id);
+        const result = db.prepare("UPDATE twin_memory_profile SET twin_id=?,revision=1,profile=? WHERE singleton=1 AND workspace=? AND twin_id IS NULL AND revision IS NULL")
+          .run(next.twin.id, encoded, workspace);
+        if (result.changes !== 1) throw new TwinMemoryRevisionConflict("Twin changed");
+        return { created: true, profile: next };
+      }, result => result.created);
+    },
+    save(workspace: string, twinId: string, expected: number, input: SqliteTwinLesson) {
+      return transaction(() => {
+        assertOwner(workspace, twinId);
+        assertRevision(workspace, twinId, expected);
+        if (!guard.allows(twinId, input.id)) throw new TwinMemoryRevoked("Lesson access withdrawn");
+        const exists = db.prepare("SELECT 1 FROM twin_memory_lessons WHERE id=?").get(input.id);
+        if (!exists && Number(db.prepare("SELECT COUNT(*) AS n FROM twin_memory_lessons").get()?.n) >= SQLITE_TWIN_LESSON_CAPACITY) throw new TwinMemoryCapacityExceeded("Twin memory full");
+        insertLesson(input);
+        if (exists) removeLessonGrants(workspace, twinId, expected + 1, new Set([input.id]));
+        return expected + 1;
+      });
+    },
+    forget(workspace: string, twinId: string, expected: number, lessonId: string) {
+      return transaction(() => {
+        assertOwner(workspace, twinId);
+        assertRevision(workspace, twinId, expected);
+        if (!db.prepare("SELECT 1 FROM twin_memory_lessons WHERE id=?").get(lessonId)) throw new TwinMemoryRevisionConflict("Lesson changed");
+        withdraw(twinId, [lessonId]);
+        const result = db.prepare("DELETE FROM twin_memory_lessons WHERE id=?").run(lessonId);
+        if (result.changes !== 1) throw new TwinMemoryRevisionConflict("Lesson changed");
+        removeLessonGrants(workspace, twinId, expected + 1, new Set([lessonId]));
+        return expected + 1;
+      });
+    },
+    forgetSource(workspace: string, twinId: string, expected: number, thread: string) {
+      return transaction(() => {
+        assertOwner(workspace, twinId);
+        assertRevision(workspace, twinId, expected);
+        const ids = db.prepare("SELECT id FROM twin_memory_lessons WHERE source_thread=?").all(thread).map(row => String(row.id));
+        if (!ids.length) throw new TwinMemoryRevisionConflict("Source changed");
+        withdraw(twinId, ids);
+        const result = db.prepare("DELETE FROM twin_memory_lessons WHERE source_thread=?").run(thread);
+        if (result.changes === 0) throw new TwinMemoryRevisionConflict("Source changed");
+        removeLessonGrants(workspace, twinId, expected + 1, new Set(ids));
+        return { revision: expected + 1, removed: Number(result.changes) };
+      });
+    },
+    deleteTwin(workspace: string, twinId: string, expected: number) {
+      return transaction(() => {
+        assertOwner(workspace, twinId);
+        assertRevision(workspace, twinId, expected);
+        const row = db.prepare("SELECT profile FROM twin_memory_profile WHERE singleton=1").get();
+        if (!row || typeof row.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
+        const profile = decodeProfile(JSON.parse(row.profile), workspace, twinId, expected + 1);
+        const next = { ...profile, creationEpoch: randomUUID(), twin: null };
+        withdraw(twinId);
+        db.exec("DELETE FROM twin_memory_lessons");
+        db.prepare("UPDATE twin_memory_profile SET twin_id=NULL,revision=NULL,profile=? WHERE singleton=1").run(JSON.stringify(next));
+        return next.creationEpoch;
+      });
+    },
+    finishWithdrawnTwin(workspace: string, twinId: string) {
+      guard.assertWorkspace(workspace);
+      return transaction(() => {
+        const row = db.prepare("SELECT twin_id,revision,profile FROM twin_memory_profile WHERE singleton=1 AND workspace=?").get(workspace);
+        if (!row || row.twin_id !== twinId || typeof row.revision !== "number" || typeof row.profile !== "string" || guard.allows(twinId)) {
+          throw new TwinMemoryRevisionConflict("Twin changed");
+        }
+        const current = decodeProfile(JSON.parse(row.profile), workspace, twinId, row.revision);
+        const next = { ...current, creationEpoch: randomUUID(), twin: null };
+        db.exec("DELETE FROM twin_memory_lessons");
+        db.prepare("UPDATE twin_memory_profile SET twin_id=NULL,revision=NULL,profile=? WHERE singleton=1").run(JSON.stringify(next));
+        if (guard.allows(twinId)) throw new TwinMemoryRevisionConflict("Twin changed");
+        return next.creationEpoch;
+      });
+    },
+    withdrawnTwin(workspace: string) {
+      return readSnapshot(workspace, () => {
+      const row = db.prepare("SELECT workspace,twin_id FROM twin_memory_profile WHERE singleton=1").get();
+      if (!row || row.workspace !== workspace) throw new TwinMemoryRevisionConflict("Twin changed");
+      if (row.twin_id === null) return;
+      if (typeof row.twin_id !== "string" || !z.uuid().safeParse(row.twin_id).success) throw new Error("Invalid Twin memory profile");
+      return guard.allows(row.twin_id) ? undefined : { twinId: row.twin_id };
+      });
+    },
+    exact(workspace: string, twinId: string, question: string) {
+      return readSnapshot(workspace, () => {
+      assertOwner(workspace, twinId);
+      const key = twinLessonKey(question);
+      if (!key || !/[\p{L}\p{N}]/u.test(key)) return;
+      const rows = db.prepare("SELECT l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key=? LIMIT 2").all(key);
+      if (rows.length !== 1 || typeof rows[0]?.payload !== "string") return;
+      const lesson = storedTwinLesson.parse(JSON.parse(rows[0].payload));
+      if (!guard.allows(twinId, lesson.id)) return;
+      return lesson;
+      });
+    },
+    page(workspace: string, twinId: string, limit: number, before?: { updatedAt: number; id: string; generation: string }) {
+      return readSnapshot(workspace, generation => {
+      assertOwner(workspace, twinId);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid Twin page");
+      if (before && before.generation !== generation) throw new TwinMemoryRevisionConflict("Twin changed during pagination");
+      const rows = before
+        ? db.prepare("SELECT payload FROM twin_memory_lessons WHERE updated_at < ? OR (updated_at = ? AND id > ?) ORDER BY updated_at DESC, id LIMIT ?").all(before.updatedAt, before.updatedAt, before.id, limit)
+        : db.prepare("SELECT payload FROM twin_memory_lessons ORDER BY updated_at DESC, id LIMIT ?").all(limit);
+      const raw = rows.map(row => storedTwinLesson.parse(JSON.parse(String(row.payload))));
+      const last = raw.at(-1);
+      return { items: raw.filter(lesson => guard.allows(twinId, lesson.id)),
+        ...(raw.length === limit && last ? { next: { updatedAt: last.updatedAt, id: last.id, generation } } : {}) };
+      });
+    },
+  };
+}

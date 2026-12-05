@@ -1,0 +1,146 @@
+import { randomUUID } from "node:crypto";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { expect, it } from "vitest";
+import { bindTwinProfileGuard, createTwinProfileTombstones } from "./ai-twin-profile-tombstones.ts";
+import { createTwinSqliteMemory } from "./ai-twin-sqlite.ts";
+
+it("keeps lesson and Twin deletions blocked when an older memory database is restored", () => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-delete-ledger-"));
+  const ledgerId = randomUUID(), twinId = randomUUID(), lessonId = randomUUID();
+  try {
+    const memoryPath = join(dir, "memory.db"), snapshot = join(dir, "older.db"), ledgerPath = join(dir, "deletions.db");
+    let ledgerDb = new DatabaseSync(ledgerPath);
+    let ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: ledgerId, initialize: true, current: () => true });
+    let db = new DatabaseSync(memoryPath);
+    let memory = createTwinSqliteMemory(db, bindTwinProfileGuard(ledger, "fixture"));
+    const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1,
+      controls: { sourceIds: [], phone: false, delegations: [{ room: "room-a", lesson: lessonId }] } };
+    const lesson = { id: lessonId, question: "When is delivery?", answer: "Friday.", source: "owner" as const, origin: "manual" as const, updatedAt: 1 };
+    memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [lesson]);
+    const wrongGuard = createTwinSqliteMemory(db, bindTwinProfileGuard(ledger, "other-workspace"));
+    expect(() => wrongGuard.profile("fixture")).toThrow("Twin deletion ledger workspace mismatch");
+    expect(() => wrongGuard.exact("fixture", twinId, lesson.question)).toThrow("Twin deletion ledger workspace mismatch");
+    db.close();
+    copyFileSync(memoryPath, snapshot);
+    db = new DatabaseSync(memoryPath); memory = createTwinSqliteMemory(db, bindTwinProfileGuard(ledger, "fixture"));
+    memory.forget("fixture", twinId, 1, lessonId);
+    db.close(); ledgerDb.close();
+    copyFileSync(snapshot, memoryPath);
+    ledgerDb = new DatabaseSync(ledgerPath); ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: ledgerId, current: () => true });
+    db = new DatabaseSync(memoryPath); memory = createTwinSqliteMemory(db, bindTwinProfileGuard(ledger, "fixture"));
+    expect(db.prepare("SELECT count(*) AS n FROM twin_memory_lessons").get()?.n).toBe(1);
+    expect(() => memory.exact("fixture", twinId, lesson.question)).toThrow("Twin profile generation mismatch");
+    expect(() => memory.page("fixture", twinId, 10)).toThrow("Twin profile generation mismatch");
+    expect(() => memory.profile("fixture")).toThrow("Twin profile generation mismatch");
+    expect(ledger.blocked("fixture", twinId, lessonId)).toBe(true);
+    expect(ledger.blocked("fixture", twinId, randomUUID())).toBe(false);
+    ledger.deleteTwin("fixture", twinId);
+    expect(ledger.blocked("fixture", twinId, randomUUID())).toBe(true);
+    expect(ledger.blocked("fixture", randomUUID(), lessonId)).toBe(false);
+    db.close(); ledgerDb.close();
+    expect(readFileSync(ledgerPath).includes(Buffer.from(lessonId))).toBe(false);
+    expect(readFileSync(ledgerPath).includes(Buffer.from("Friday."))).toBe(false);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("fails closed when a required ledger is missing or belongs to another store", () => {
+  const db = new DatabaseSync(":memory:");
+  const id = randomUUID();
+  expect(() => createTwinProfileTombstones(db, { expectedStoreId: id, current: () => true })).toThrow("Twin deletion ledger unavailable");
+  const ledger = createTwinProfileTombstones(db, { expectedStoreId: id, initialize: true, current: () => true });
+  const twin = randomUUID(), lesson = randomUUID();
+  expect(() => ledger.forgetLessons("fixture", twin, [lesson, "invalid"])).toThrow();
+  expect(ledger.blocked("fixture", twin, lesson)).toBe(false);
+  expect(() => createTwinProfileTombstones(db, { expectedStoreId: randomUUID(), current: () => true })).toThrow("Twin deletion ledger unavailable");
+  db.close();
+});
+
+it("records profile generations independently and rejects stale or duplicate advances", () => {
+  const db = new DatabaseSync(":memory:");
+  const ledger = createTwinProfileTombstones(db, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
+  const first = randomUUID(), second = randomUUID();
+  expect(ledger.version("fixture")).toBeUndefined();
+  ledger.advanceVersion("fixture", undefined, first);
+  expect(ledger.version("fixture")).toBe(first);
+  expect(ledger.version("other")).toBeUndefined();
+  expect(() => ledger.advanceVersion("fixture", undefined, second)).toThrow("Twin profile version changed");
+  ledger.advanceVersion("fixture", first, second);
+  expect(() => ledger.advanceVersion("fixture", first, randomUUID())).toThrow("Twin profile version changed");
+  const twin = randomUUID(), lesson = randomUUID();
+  expect(() => ledger.advanceVersion("fixture", first, randomUUID(), [{ twinId: twin, lessons: [lesson] }])).toThrow("Twin profile version changed");
+  expect(ledger.blocked("fixture", twin, lesson)).toBe(false);
+  expect(() => ledger.advanceVersion("fixture", first, randomUUID(), [{ twinId: twin }])).toThrow("Twin profile version changed");
+  expect(ledger.blocked("fixture", twin)).toBe(false);
+  expect(ledger.version("fixture")).toBe(second);
+  db.close();
+});
+
+it("rejects an old snapshot after an answer is corrected and its grant is removed", () => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-revision-ledger-"));
+  const ledgerDb = new DatabaseSync(join(dir, "ledger.db"));
+  const ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
+  const path = join(dir, "memory.db"), snapshot = join(dir, "old.db");
+  const twinId = randomUUID(), lessonId = randomUUID();
+  const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1,
+    controls: { sourceIds: [], phone: false, delegations: [{ room: "room-a", lesson: lessonId }] } };
+  const lesson = { id: lessonId, question: "When is delivery?", answer: "Friday.", source: "owner" as const, origin: "manual" as const, updatedAt: 1 };
+  try {
+    let db = new DatabaseSync(path);
+    let memory = createTwinSqliteMemory(db, bindTwinProfileGuard(ledger, "fixture"));
+    memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [lesson]);
+    db.close();
+    copyFileSync(path, snapshot);
+    db = new DatabaseSync(path); memory = createTwinSqliteMemory(db, bindTwinProfileGuard(ledger, "fixture"));
+    memory.save("fixture", twinId, 1, { ...lesson, answer: "Monday.", updatedAt: 2 });
+    expect(memory.exact("fixture", twinId, lesson.question)?.answer).toBe("Monday.");
+    expect(memory.profile("fixture")?.profile.twin?.controls?.delegations).toEqual([]);
+    db.close();
+    copyFileSync(snapshot, path);
+    db = new DatabaseSync(path); memory = createTwinSqliteMemory(db, bindTwinProfileGuard(ledger, "fixture"));
+    expect(() => memory.exact("fixture", twinId, lesson.question)).toThrow("Twin profile generation mismatch");
+    expect(() => memory.profile("fixture")).toThrow("Twin profile generation mismatch");
+    db.close();
+  } finally { ledgerDb.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("fails closed if the process fails after recording a revision but before the memory commit", () => {
+  const ledgerDb = new DatabaseSync(":memory:"), memoryDb = new DatabaseSync(":memory:");
+  const ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
+  const guard = bindTwinProfileGuard(ledger, "fixture");
+  let injectFailure = false;
+  const memory = createTwinSqliteMemory(memoryDb, { ...guard, advanceGeneration: (expected, next, withdrawals) => {
+    guard.advanceGeneration(expected, next, withdrawals);
+    if (injectFailure) throw new Error("simulated process failure");
+  } });
+  const twinId = randomUUID(), lessonId = randomUUID();
+  const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+  const lesson = { id: lessonId, question: "When is delivery?", answer: "Friday.", source: "owner" as const, origin: "manual" as const, updatedAt: 1 };
+  memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [lesson]);
+  injectFailure = true;
+  expect(() => memory.save("fixture", twinId, 1, { ...lesson, answer: "Monday." })).toThrow("simulated process failure");
+  expect(() => memory.exact("fixture", twinId, lesson.question)).toThrow("Twin profile generation mismatch");
+  expect(() => memory.profile("fixture")).toThrow("Twin profile generation mismatch");
+  expect(memoryDb.prepare("SELECT COUNT(*) AS n FROM twin_memory_lessons").get()?.n).toBe(1);
+  ledgerDb.close(); memoryDb.close();
+});
+
+it("keeps the memory unchanged if its deletion ledger becomes unavailable", () => {
+  const ledgerDb = new DatabaseSync(":memory:"), memoryDb = new DatabaseSync(":memory:");
+  let current = true;
+  const ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: randomUUID(), initialize: true, current: () => current });
+  const memory = createTwinSqliteMemory(memoryDb, bindTwinProfileGuard(ledger, "fixture"));
+  const twinId = randomUUID(), lessonId = randomUUID();
+  const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+  const lesson = { id: lessonId, question: "When is delivery?", answer: "Friday.", source: "owner" as const, origin: "manual" as const, updatedAt: 1 };
+  memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [lesson]);
+  current = false;
+  expect(() => memory.forget("fixture", twinId, 1, lessonId)).toThrow("Twin deletion ledger unavailable");
+  expect(() => memory.exact("fixture", twinId, lesson.question)).toThrow("Twin deletion ledger unavailable");
+  current = true;
+  expect(memory.profile("fixture")?.revision).toBe(1);
+  expect(memory.exact("fixture", twinId, lesson.question)?.answer).toBe("Friday.");
+  ledgerDb.close(); memoryDb.close();
+});

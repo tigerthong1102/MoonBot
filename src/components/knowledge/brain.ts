@@ -2,7 +2,7 @@ import { announceBrainChange } from "./brain-erasure";
 import { browserRecord } from "@/lib/browser-records";
 import { sha256Hex } from "@/lib/sha256";
 import { randomUuid } from "@/lib/random-uuid";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { api, apiFetch } from "@/state/api";
 import type { Message } from "@/state/store";
 import { libraryOwner, parseSourceLink } from "./source-cache";
@@ -200,6 +200,22 @@ export function searchPages<T extends SearchablePage>(pages: T[], question: stri
     .filter((row) => row.score > 0)
     .sort((a, b) => b.score - a.score)
     .map((row) => row.item);
+}
+
+const negativeWords = new Set(["không", "khong", "chưa", "chua", "chẳng", "chang", "not", "never", "neither", "não"]);
+
+export function matchingReference(pages: VerifiedPage[], question: string, locale = activeLocale()) {
+  const normalized = fold(question);
+  const words = normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const originalWords: string[] = question.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (originalWords.some(word => negativeWords.has(word)) || /n['’]t\b/i.test(question) ||
+    (locale.split("-")[0] === "en" && originalWords.includes("no"))) return null;
+  if (!words.length) return null;
+  const matches = pages.filter(({ page, evidence }) => {
+    const content = new Set(fold(page.title + " " + page.body + " " + evidence.quote).match(/[\p{L}\p{N}]+/gu));
+    return words.every(word => content.has(word));
+  });
+  return matches.length === 1 ? matches[0] : null;
 }
 
 export function sharesSource(a: BrainSource, b: BrainSource) {

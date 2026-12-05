@@ -33,6 +33,29 @@ describe("StartupBot internal distribution boundary", () => {
     }
   });
 
+  it("checks the selected mobile mode and staged packages before distribution", () => {
+    const workflow = parse(read(".github/workflows/package-linux.yml"));
+    expect(workflow.on.workflow_dispatch.inputs.mobile_mode).toMatchObject({
+      options: ["standalone", "pairing-only"], default: "standalone",
+    });
+    for (const target of ["android", "ios", "ios-device"]) {
+      const job = workflow.jobs[target];
+      expect(job.env.MOBILE_MODE).toBe("${{ inputs.mobile_mode }}");
+      expect(job.env.STARTUPBOT_MOBILE_ORIGIN).toContain("inputs.mobile_mode == 'standalone' && vars.STARTUPBOT_MOBILE_PILOT_ORIGIN");
+      const steps = job.steps as { run?: string; uses?: string; if?: string; with?: { name: string } }[];
+      const config = steps.findIndex(step => step.run === "python3 scripts/mobile_package_origin.py config");
+      const verify = steps.findIndex(step => step.run?.trim().endsWith("scripts/mobile_package_origin.py " + target));
+      expect(config).toBeGreaterThan(-1);
+      expect(verify).toBeGreaterThan(config);
+      const uploads = steps.filter(step => step.uses?.startsWith("actions/upload-artifact") && !step.if);
+      expect(uploads.length).toBeGreaterThan(0);
+      for (const step of uploads) {
+        expect(steps.indexOf(step)).toBeGreaterThan(verify);
+        expect(step.with?.name).toContain("${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}");
+      }
+    }
+  });
+
   it("verifies lossless payloads and gives each Mac architecture a separate download", () => {
     const workflow = parse(read(".github/workflows/package-linux.yml"));
     const mac = workflow.jobs.macos.steps;

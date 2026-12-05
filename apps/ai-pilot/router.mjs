@@ -72,9 +72,13 @@ export function maximumCost(request, config) {
 }
 export function router(ledger, settings, http = fetch) {
   const db = ledger.db;
-  function master() {
+  function configuredMaster() {
     const bytes = Buffer.from(settings.masterKey ?? "", "base64");
-    if (bytes.length !== 32 || !settings.managementKey) throw new Fault(503, "pilot_router_not_configured");
+    return bytes.length === 32 && settings.managementKey ? bytes : null;
+  }
+  function master() {
+    const bytes = configuredMaster();
+    if (!bytes) throw new Fault(503, "pilot_router_not_configured");
     return bytes;
   }
   async function api(path, key, body, signal) {
@@ -113,22 +117,22 @@ export function router(ledger, settings, http = fetch) {
     );
     return json.key;
   }
-  async function run(owner, id, body, config, stream) {
+  async function run(owner, id, body, config, stream, routine) {
     const request = boundedRequest(body, config, owner);
     const reserve = maximumCost(request, config);
     if (settings.mobileOrigin && !config.managedLimits) throw new Fault(503, "managed_ai_paused");
     // An expired reservation also consumes the shared managed budget.
     ledger.recoverPreparing();
     const token = randomUUID();
-    ledger.reserve(owner, id, digest(JSON.stringify(request)), reserve, request.model, config.managedLimits, { token, mobileThread:stream?.mobileThread ?? null });
+    ledger.reserve(owner, id, digest(JSON.stringify(request)), reserve, request.model, config.managedLimits, { token, mobileThread:stream?.mobileThread ?? null, authorize:routine?.reserve });
     try {
-      return await dispatch(owner, id, request, config, stream, token);
+      return await dispatch(owner, id, request, config, stream, token, routine);
     } finally {
       db.prepare(`DELETE FROM active_requests WHERE owner=? AND id=?
         AND EXISTS (SELECT 1 FROM inference_attempts WHERE owner=? AND id=? AND token=?)`).run(owner,id,owner,id,token);
     }
   }
-  async function dispatch(owner, id, request, config, stream, token) {
+  async function dispatch(owner, id, request, config, stream, token, routine) {
     let key;
     try {
       stream?.signal.throwIfAborted();
@@ -140,10 +144,14 @@ export function router(ledger, settings, http = fetch) {
       throw e;
     }
     const claimed = ledger.tx(() => {
+      if (db.prepare("SELECT 1 FROM account_deletions WHERE owner=?").get(owner)) return false;
+      const now=Date.now();
+      if (routine && (!db.prepare("SELECT 1 FROM inference_attempts WHERE owner=? AND id=? AND token=? AND preparing=1 AND expires>?")
+        .get(owner,id,token,now) || !routine.dispatch())) return false;
       if (stream?.mobileThread && !db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state='running'")
         .get(owner,stream.mobileThread,id)) return false;
       return db.prepare(`UPDATE inference_attempts SET preparing=0
-        WHERE owner=? AND id=? AND token=? AND preparing=1 AND expires>?`).run(owner,id,token,Date.now()).changes;
+        WHERE owner=? AND id=? AND token=? AND preparing=1 AND expires>?`).run(owner,id,token,now).changes;
     });
     if (!claimed) {
       ledger.tx(() => ledger.releasePreparing(owner,id,token,stream?.newMobileThread));
@@ -164,7 +172,10 @@ export function router(ledger, settings, http = fetch) {
         db.prepare("UPDATE requests SET generation=? WHERE owner=? AND id=?").run(generation, owner, id);
       }) : await response.json();
       if (!result.id || !result.choices?.length) throw new Error();
-      db.prepare("UPDATE requests SET generation=? WHERE owner=? AND id=?").run(result.id, owner, id);
+      ledger.tx(() => {
+        db.prepare("UPDATE requests SET generation=? WHERE owner=? AND id=?").run(result.id, owner, id);
+        routine?.received(result);
+      });
       if (!Number.isFinite(result.usage?.cost) || result.usage.cost < 0) await reconcile(owner, id);
       else
         ledger.settle(owner, id, result.id, Math.ceil(result.usage.cost * 1000000), {
@@ -203,7 +214,7 @@ export function router(ledger, settings, http = fetch) {
       output: data.native_tokens_completion ?? data.tokens_completion,
     }, false, row.token);
   }
-  return { run, reconcile };
+  return { run, reconcile, configured:() => configuredMaster() !== null };
 }
 
 export function asEventStream(result) {

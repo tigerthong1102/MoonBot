@@ -63,6 +63,7 @@ export class Ledger {
     this.db = new DatabaseSync(file);
     this.db.exec(`
       PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
+      CREATE TABLE IF NOT EXISTS account_deletions(owner TEXT PRIMARY KEY,id TEXT UNIQUE NOT NULL,proof TEXT UNIQUE NOT NULL,requested INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, token TEXT UNIQUE NOT NULL, spendExtras INTEGER DEFAULT 1,
         engineToken TEXT UNIQUE, keyState TEXT, keyName TEXT, keyHash TEXT, secret TEXT);
       CREATE TABLE IF NOT EXISTS invites(owner TEXT PRIMARY KEY REFERENCES users(id),email TEXT NOT NULL UNIQUE);
@@ -93,6 +94,9 @@ export class Ledger {
         PRIMARY KEY(owner,requestId), FOREIGN KEY(owner,requestId) REFERENCES requests(owner,id));
       CREATE TABLE IF NOT EXISTS allocations(owner TEXT NOT NULL, request TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES grants(id),
         held INTEGER NOT NULL, PRIMARY KEY(owner,request,grantId), FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
+      CREATE TABLE IF NOT EXISTS managed_routine_charges(owner TEXT NOT NULL,id TEXT NOT NULL,cap INTEGER NOT NULL,
+        supplierCost INTEGER,created INTEGER NOT NULL,PRIMARY KEY(owner,id),
+        FOREIGN KEY(owner,id) REFERENCES requests(owner,id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS managed_suspensions(owner TEXT PRIMARY KEY REFERENCES users(id));
       CREATE INDEX IF NOT EXISTS mobile_trial_orders ON orders(sku) WHERE sku='mobile_trial';
       CREATE TABLE IF NOT EXISTS managed_rate(owner TEXT PRIMARY KEY REFERENCES users(id),start INTEGER NOT NULL,count INTEGER NOT NULL);
@@ -115,7 +119,12 @@ export class Ledger {
       throw e;
     }
   }
+  requireOpen(owner) {
+    if (this.db.prepare("SELECT 1 FROM account_deletions WHERE owner=?").get(owner)) throw new Fault(403,"gateway_access_closed");
+  }
   issue(owner) {
+    if (!this.db.isTransaction) return this.tx(()=>this.issue(owner));
+    this.requireOpen(owner);
     if (!/^[a-zA-Z0-9_-]{1,128}$/.test(owner)) throw new Fault(400, "invalid_account");
     const token = "sbpilot_" + randomBytes(32).toString("base64url");
     this.db
@@ -126,6 +135,8 @@ export class Ledger {
     return token;
   }
   issueEngineToken(owner) {
+    if (!this.db.isTransaction) return this.tx(()=>this.issueEngineToken(owner));
+    this.requireOpen(owner);
     const token = "sbpilot_engine_" + randomBytes(32).toString("base64url");
     this.db.prepare("UPDATE users SET engineToken=? WHERE id=?").run(digest(token), owner);
     return token;
@@ -137,12 +148,14 @@ export class Ledger {
         .prepare("SELECT owner FROM wallet_sessions WHERE token=? AND expires>?")
         .get(hash, Date.now());
       if (!session) throw new Fault(401, "invalid_pilot_token");
+      this.requireOpen(session.owner);
       return session.owner;
     }
     const row = inference
       ? this.db.prepare("SELECT id FROM users WHERE token=? OR engineToken=?").get(hash, hash)
       : this.db.prepare("SELECT id FROM users WHERE token=?").get(hash);
     if (!row) throw new Fault(401, "invalid_pilot_token");
+    this.requireOpen(row.id);
     return row.id;
   }
   claimMobileTrial(owner, config, authorize) {
@@ -178,6 +191,7 @@ export class Ledger {
     if (!Object.hasOwn(config.offers, sku)) throw new Fault(400, "unknown_offer");
     const offer = config.offers[sku];
     return this.tx(() => {
+      this.requireOpen(owner);
       const query = this.db.prepare("SELECT * FROM orders WHERE id=?");
       const old = query.get(id);
       if (old && (old.owner !== owner || old.sku !== sku)) throw new Fault(409, "order_conflict");
@@ -235,7 +249,8 @@ export class Ledger {
     const spendExtras = !!this.db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner).spendExtras;
     const recent = this.db
       .prepare(
-        `SELECT r.id,r.state,r.cost,r.created,d.model,d.input,d.output FROM requests r
+        `SELECT r.id,r.state,CASE WHEN c.cap IS NULL THEN r.cost ELSE min(r.cost,c.cap) END cost,r.created,d.model,d.input,d.output FROM requests r
+        LEFT JOIN managed_routine_charges c ON c.owner=r.owner AND c.id=r.id
         LEFT JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id WHERE r.owner=? ORDER BY r.created DESC LIMIT 20`,
       )
       .all(owner);
@@ -251,8 +266,9 @@ export class Ledger {
       .all(owner);
     const usage = this.db
       .prepare(
-        `SELECT coalesce(sum(r.cost),0) cost,sum(d.input) input,sum(d.output) output
-      FROM requests r LEFT JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id WHERE r.owner=? AND r.state='settled'`,
+        `SELECT coalesce(sum(CASE WHEN c.cap IS NULL THEN r.cost ELSE min(c.cap,r.cost) END),0) cost,sum(d.input) input,sum(d.output) output
+      FROM requests r LEFT JOIN managed_routine_charges c ON c.owner=r.owner AND c.id=r.id
+      LEFT JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id WHERE r.owner=? AND r.state='settled'`,
       )
       .get(owner);
     const recurring = this.recurringOrder(owner);
@@ -271,6 +287,8 @@ export class Ledger {
   reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
     this.tx(() => {
+      this.requireOpen(owner);
+      attempt?.authorize?.(amount);
       const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
       if (old) {
         if (old.fingerprint !== fingerprint) throw new Fault(409,"request_conflict");
@@ -291,6 +309,7 @@ export class Ledger {
       this.db
         .prepare("INSERT INTO requests(id,owner,fingerprint,state,created) VALUES (?,?,?,'held',?)")
         .run(id, owner, fingerprint, Date.now());
+      if (attempt?.authorize) this.db.prepare("INSERT INTO managed_routine_charges VALUES (?,?,?,NULL,?)").run(owner,id,amount,Date.now());
       if (attempt) this.db.prepare("INSERT INTO inference_attempts VALUES (?,?,?,1,?,?)")
         .run(owner, id, attempt.token, Date.now() + 5 * 60000, attempt.mobileThread);
       this.db.prepare("INSERT INTO usage_details(owner,requestId,model) VALUES (?,?,?)").run(owner, id, model);
@@ -362,8 +381,9 @@ export class Ledger {
   settleInTransaction(owner, id, generation, cost, tokens, retryable) {
     const row = this.db.prepare("SELECT * FROM requests WHERE owner=? AND id=?").get(owner, id);
     if (!row || (row.generation && generation !== row.generation)) throw new Fault(409, "generation_conflict");
+    const cap = this.db.prepare("SELECT cap,supplierCost FROM managed_routine_charges WHERE owner=? AND id=?").get(owner,id);
     if (row.state !== "held") {
-      if (row.cost !== cost) throw new Fault(409, "cost_conflict");
+      if ((cap?.supplierCost ?? row.cost) !== cost) throw new Fault(409, "cost_conflict");
       return;
     }
     const parts = this.db
@@ -373,7 +393,10 @@ export class Ledger {
       )
       .all(owner, id);
     this.db.prepare("DELETE FROM active_requests WHERE owner=? AND id=?").run(owner,id);
-    let remaining = cost;
+    if (cap) {
+      this.db.prepare("UPDATE managed_routine_charges SET supplierCost=? WHERE owner=? AND id=?").run(cost,owner,id);
+    }
+    let remaining = cap ? Math.min(cost,cap.cap) : cost;
     for (const [i, p] of parts.entries()) {
       const used = i === parts.length - 1 ? remaining : Math.min(remaining, p.held);
       this.db.prepare("UPDATE grants SET spent=spent+? WHERE id=?").run(used - p.held, p.grantId);

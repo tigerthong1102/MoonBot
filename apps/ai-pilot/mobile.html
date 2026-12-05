@@ -13,10 +13,24 @@
 <label for="email" data-t="email"></label><input type="email" id="email" autocomplete="email" required maxlength="254">
 <div id="codeBox" hidden><label for="otp" data-t="otp"></label><input id="otp" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code"></div>
 <button class="ui-button" id="loginButton" data-t="code"></button> <button class="ui-button" type="button" id="changeEmail" hidden data-t="change"></button></form>
+<details id="receiptPanel" hidden><summary data-t="receiptCheck"></summary><label data-t="receiptKey" for="receiptLookup"></label><input id="receiptLookup" type="password" autocomplete="off" maxlength="43"><button class="ui-button" id="receiptCheck" data-t="receiptCheck"></button><p role="status" id="receiptResult"></p></details>
 <section id="chat" hidden><details id="tools"><summary data-t="history"></summary><label class="sr" for="threads" data-t="history"></label><inbox-select id="threads"></inbox-select>
 <div class="controls"><button class="ui-button" id="new" data-t="new"></button><button class="ui-button" id="rename" data-t="rename"></button><button class="ui-button" id="remove" data-t="remove"></button></div>
 <button class="ui-button" id="eraseHistory" data-t="eraseHistory"></button>
+<details id="deletionPanel" hidden><summary data-t="deletionRequest"></summary>
+<strong id="deletionOwner"></strong><p data-t="deletionScope"></p><button class="ui-button" id="deletionStart" data-t="code"></button>
+<form hidden id="deletionForm"><label for="deletionToken" data-t="receiptKey"></label><input readonly id="deletionToken" autocomplete="off">
+<button class="ui-button" type="button" id="receiptSave" data-t="receiptSaved"></button>
+<div id="deletionVerify" hidden><label for="receiptRepeat" data-t="receiptRepeat"></label><input id="receiptRepeat" type="password" autocomplete="off" required maxlength="43">
+<label for="deletionOtp" data-t="otp"></label><input id="deletionOtp" aria-describedby="deletionCopies" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric" autocomplete="one-time-code">
+<p id="deletionCopies" data-t="deletionCopies"></p>
+<button class="ui-button" aria-describedby="deletionCopies" data-t="deletionConfirm"></button></div><button class="ui-button" type="button" id="deletionCancel" data-t="deletionCancel"></button></form></details>
 <details id="excerptPanel"><summary data-t="savedExcerpts"></summary><ul id="excerptList"></ul></details>
+<details id="aiRoutinePanel"><summary data-t="aiSchedule"></summary><ul id="aiRoutineList"></ul>
+<form id="aiRoutineForm"><label for="aiPrompt" data-t="aiPrompt"></label><textarea id="aiPrompt" maxlength="2000" required></textarea>
+<label for="aiTime" data-t="dailyAt"></label><input type="time" id="aiTime" required>
+<label for="aiRuns" data-t="aiRuns"></label><input type="number" id="aiRuns" min="1" max="30" value="1" required>
+<button type="submit" class="ui-button" data-t="aiReview"></button></form></details>
 <details id="reminderPanel"><summary data-t="todayAndReminders"></summary>
 <ul id="todayList"></ul><p data-t="reminderNote"></p><ul id="reminderList"></ul>
 <form id="reminderForm"><label for="reminderTitle" data-t="reminderLabel"></label>

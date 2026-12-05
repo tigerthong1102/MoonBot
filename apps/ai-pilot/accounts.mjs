@@ -7,6 +7,7 @@ export function invite(ledger, owner, address) {
   const email = normalizeAccountEmail(address);
   if (!email || !/^[a-zA-Z0-9_-]{1,128}$/.test(owner)) throw new Fault(400, "invalid_account");
   ledger.tx(() => {
+    ledger.requireOpen(owner);
     if (!ledger.db.prepare("SELECT 1 FROM users WHERE id=?").get(owner)) ledger.issue(owner);
     ledger.db
       .prepare(

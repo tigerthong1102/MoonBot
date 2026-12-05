@@ -1,12 +1,236 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "AI Routines need a connected workspace": {
+    "Sign in to another account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng tài khoản khác"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar com outra conta"}}}},
+    "Sign in to your account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập vào tài khoản của bạn"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar na sua conta"}}}},
+    "Shorten this message to 8,192 UTF-8 bytes or less. Accented letters and emoji can use several bytes. The message was not sent.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hãy rút ngắn tin nhắn xuống tối đa 8.192 byte UTF-8. Chữ có dấu và emoji có thể chiếm nhiều byte. Tin nhắn chưa được gửi."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Reduza a mensagem para até 8.192 bytes em UTF-8. Letras acentuadas e emojis podem ocupar vários bytes. A mensagem não foi enviada."}}}},
+    "Check history before resending after a restart or settings change. A new send may cost extra.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Sau khi khởi động lại hoặc đổi cài đặt, hãy kiểm tra lịch sử trước khi gửi lại để tránh phát sinh phí."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Após reiniciar ou alterar as configurações, confira o histórico antes de reenviar. Um novo envio pode gerar outra cobrança."}}}},
+    "Messages may already have been processed. Changing this setting or restarting can give a retry a new ID and charge you twice. Check history before resending. Turning saving off also removes local drafts.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tin có thể đã được xử lý. Sau khi đổi cài đặt này hoặc khởi động lại, gửi lại có thể dùng mã mới và khiến bạn bị tính phí hai lần. Hãy kiểm tra lịch sử trước khi gửi lại. Tắt lưu cũng xóa bản nháp trên thiết bị."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "As mensagens podem já ter sido processadas. Após alterar esta opção ou reiniciar, um reenvio pode receber outro identificador e gerar cobrança duplicada. Confira o histórico antes de reenviar. Desativar o salvamento também apaga os rascunhos locais."}}}},
+    "Change anyway": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Vẫn thay đổi"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar mesmo assim"}}}},
+    "Change draft saving with unconfirmed messages?": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đổi chế độ lưu nháp khi còn tin chưa xác nhận?"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar o salvamento de rascunhos com mensagens sem confirmação?"}}}},
+    "New messages are paused because 20 sends are unconfirmed. Check chat history and usage. If you still need to send one, retry it unchanged in the same chat and saving mode. A server acknowledgement frees a slot. If unsure, contact support before resending. Restarting loses retry IDs and can lead to duplicate charges.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tạm dừng gửi tin mới vì còn 20 lượt chưa xác nhận. Hãy kiểm tra lịch sử và chi phí. Nếu vẫn cần gửi một tin trong số đó, hãy gửi lại nguyên văn trong cùng cuộc trò chuyện và chế độ lưu nháp. Khi máy chủ xác nhận, bạn có thể gửi thêm một tin. Nếu chưa rõ, hãy liên hệ hỗ trợ trước khi gửi lại. Khởi động lại sẽ mất mã thử lại và có thể khiến bạn bị tính phí hai lần."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O envio de novas mensagens está pausado porque há 20 envios sem confirmação. Confira o histórico e o uso. Se ainda precisar reenviar uma mensagem, mantenha o texto, a conversa e o modo de salvamento. Cada confirmação libera uma vaga. Em caso de dúvida, procure o suporte antes de reenviar. Reiniciar apaga os identificadores de reenvio e pode gerar cobrança duplicada."}}}},
+    "Discard copies": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bỏ các bản sao"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Descartar cópias"}}}},
+    "This chat changed or could not be verified. The text below is only on this screen. Check the chat again and copy what you need.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cuộc trò chuyện đã thay đổi hoặc không thể xác minh. Văn bản dưới đây chỉ còn trên màn hình này. Hãy kiểm tra lại cuộc trò chuyện và sao chép phần bạn cần."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A conversa mudou ou não pôde ser verificada. O texto abaixo está apenas nesta tela. Confira a conversa novamente e copie o que precisar."}}}},
+    "This text cannot be moved automatically. Check the chat and copy only what you need.": {
+      "localizations": {
+        "vi": { "stringUnit": { "state": "translated", "value": "Không thể chuyển tự động văn bản này. Hãy kiểm tra cuộc trò chuyện và chỉ sao chép phần bạn cần." } },
+        "pt-BR": { "stringUnit": { "state": "translated", "value": "Não é possível mover este texto automaticamente. Confira a conversa e copie apenas o que precisar." } }
+      }
+    },
+    "Temporary text stays separate. It is lost when you leave this chat.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lịch AI cần kết nối với không gian làm việc"
+            "value": "Văn bản tạm được giữ riêng và sẽ mất khi bạn rời cuộc trò chuyện này."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O texto temporário fica separado e será perdido ao sair desta conversa."
+          }
+        }
+      }
+    },
+    "Write temporary text": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soạn văn bản tạm"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escrever texto temporário"
+          }
+        }
+      }
+    },
+    "Move to empty draft": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chuyển vào bản nháp trống"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para o rascunho vazio"
+          }
+        }
+      }
+    },
+    "Retry draft check": {
+      "localizations": {
+        "vi": { "stringUnit": { "state": "translated", "value": "Kiểm tra lại bản nháp" } },
+        "pt-BR": { "stringUnit": { "state": "translated", "value": "Verificar rascunho novamente" } }
+      }
+    },
+    "Keep unsent text on this device": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giữ văn bản chưa gửi trên thiết bị này"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manter texto não enviado neste dispositivo"
+          }
+        }
+      }
+    },
+    "Could not update local drafts.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể cập nhật bản nháp trên thiết bị."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível atualizar os rascunhos locais."
+          }
+        }
+      }
+    },
+    "Includes imported and dictated text, up to 32 KiB per chat. Reconnect to restore within 24 hours of editing. The app cleans up expired copies when opened or resumed. Attachments are excluded. Sending clears the saved copy before delivery. Turning this off removes local drafts.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bao gồm văn bản nhập từ tệp và giọng nói, tối đa 32 KiB mỗi cuộc trò chuyện. Kết nối lại trong vòng 24 giờ kể từ khi sửa để khôi phục. Ứng dụng dọn các bản hết hạn khi bạn mở hoặc quay lại ứng dụng. Không lưu tệp đính kèm. Khi bạn gửi, ứng dụng xóa bản lưu trước khi chuyển tin. Tắt tùy chọn này sẽ xóa các bản nháp trên thiết bị."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inclui texto importado e ditado, até 32 KiB por conversa. Reconecte-se em até 24 horas após editar para restaurar. O app limpa as cópias vencidas ao abrir ou voltar ao primeiro plano. Não inclui anexos. Ao enviar, o app apaga a cópia salva antes da entrega. Desativar esta opção remove os rascunhos locais."
+          }
+        }
+      }
+    },
+    "Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản nháp trên thiết bị không khả dụng. Mở lại cuộc trò chuyện để kiểm tra hoặc tắt lưu bản nháp trong Cài đặt."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rascunho local indisponível. Reabra a conversa para verificar ou desative os rascunhos locais em Ajustes."
+          }
+        }
+      }
+    },
+    "Balance and usage": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Số dư và mức sử dụng"
+          }
+        }
+      }
+    },
+    "Available for AI": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Có thể dùng cho AI"
+          }
+        }
+      }
+    },
+    "Next credit expires": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khoản tín dụng tiếp theo hết hạn"
+          }
+        }
+      }
+    },
+    "Your own API key today (UTC)": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khóa API riêng hôm nay (UTC)"
+          }
+        }
+      }
+    },
+    "Settled usage": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã quyết toán"
+          }
+        }
+      }
+    },
+    "Pending reservation": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khoản tạm giữ đang chờ"
+          }
+        }
+      }
+    },
+    "Balance and usage are unavailable. Try refreshing.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa xem được số dư và mức sử dụng. Hãy thử làm mới."
+          }
+        }
+      }
+    },
+    "Refresh balance and usage": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Làm mới số dư và mức sử dụng"
+          }
+        }
+      }
+    },
+    "Loading balance and usage": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang tải số dư và mức sử dụng"
+          }
+        }
+      }
+    },
+    "Workspace routines need a connected workspace": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lịch của không gian làm việc cần kết nối với không gian đó"
           }
         }
       }
@@ -21,12 +245,12 @@
         }
       }
     },
-    "AI routine reminders and results are unavailable in standalone chat.": {
+    "View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chat độc lập chưa có thông báo nhắc lịch hoặc kết quả từ Lịch AI."
+            "value": "Xem kết quả AI cá nhân trong AI theo lịch. Hiện chưa có thông báo đẩy cho các lượt chạy này."
           }
         }
       }
@@ -78,11 +302,18 @@
       }
     },
     "Send email code": {
+      "extractionState": "manual",
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Gửi mã qua email"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar código por e-mail"
           }
         }
       }
@@ -213,6 +444,448 @@
           "stringUnit": {
             "state": "translated",
             "value": "Falha no login. Confira o código e tente novamente."
+          }
+        }
+      }
+    },
+    "Status unknown. The request may have been accepted. Do not submit it again while the outcome is unclear.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa rõ trạng thái. Yêu cầu có thể đã được tiếp nhận. Đừng gửi lại khi chưa rõ kết quả."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Situação desconhecida. O pedido pode ter sido aceito. Não envie outro enquanto não souber o resultado."
+          }
+        }
+      }
+    },
+    "Sending the request. If you leave, check your saved receipt before taking any further action.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang gửi yêu cầu. Nếu rời màn hình này, hãy tra cứu biên nhận đã lưu trước khi tiếp tục."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando o pedido. Se sair desta tela, consulte o comprovante salvo antes de fazer qualquer outra coisa."
+          }
+        }
+      }
+    },
+    "Eight-digit email code": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mã gồm 8 chữ số gửi qua email"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código de oito dígitos enviado por e-mail"
+          }
+        }
+      }
+    },
+    "A code will be sent to the verified email. Keep it private. Starting again replaces the previous challenge.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mã sẽ được gửi đến email đã xác minh. Hãy giữ kín mã. Bắt đầu lại sẽ hủy lần xác minh trước."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviaremos um código ao e-mail verificado. Mantenha o código em sigilo. Se começar de novo, a verificação anterior perderá a validade."
+          }
+        }
+      }
+    },
+    "Check a deletion receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tra cứu biên nhận xóa tài khoản"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consultar o comprovante de exclusão"
+          }
+        }
+      }
+    },
+    "Check status": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiểm tra trạng thái"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consultar situação"
+          }
+        }
+      }
+    },
+    "Check your saved receipt before another request. Open Check a deletion receipt in Settings or on the email sign-in screen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy tra cứu biên nhận đã lưu trước khi gửi yêu cầu khác. Chọn Tra cứu biên nhận xóa tài khoản trong Cài đặt hoặc trên màn hình đăng nhập bằng email."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consulte o comprovante salvo antes de fazer outro pedido. Selecione Consultar o comprovante de exclusão nos Ajustes ou na tela de entrada por e-mail."
+          }
+        }
+      }
+    },
+    "Confirm within five minutes. If the response is lost, check the saved receipt from the email sign-in screen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xác nhận trong vòng năm phút. Nếu không nhận được phản hồi, hãy tra cứu biên nhận trên màn hình đăng nhập bằng email."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirme em até cinco minutos. Se não receber a resposta, consulte o comprovante salvo na tela de entrada por e-mail."
+          }
+        }
+      }
+    },
+    "Copies sent to other devices may remain. Tasks already sent may continue and incur charges. This cannot be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản sao đã gửi sang thiết bị khác có thể vẫn còn. Công việc đã gửi có thể tiếp tục chạy và phát sinh phí. Bạn không thể hoàn tác."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cópias enviadas a outros dispositivos podem permanecer. Tarefas já enviadas podem continuar e gerar cobranças. Esta ação é irreversível."
+          }
+        }
+      }
+    },
+    "Could not verify this step. Check your connection, account and outstanding charges before trying again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không xác minh được bước này. Hãy kiểm tra kết nối, tài khoản và các khoản phí chưa xử lý trước khi thử lại."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível verificar esta etapa. Confira a conexão, a conta e as cobranças pendentes antes de tentar novamente."
+          }
+        }
+      }
+    },
+    "Email hint from the last check. It may match multiple addresses or change. Stop if you are unsure which account is active.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gợi ý email từ lần kiểm tra gần nhất có thể trùng với nhiều địa chỉ hoặc đã thay đổi. Hãy dừng lại nếu bạn không chắc tài khoản nào đang được dùng."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta dica de e-mail é da última verificação. Pode corresponder a vários endereços ou ter mudado. Pare se não tiver certeza de qual conta está ativa."
+          }
+        }
+      }
+    },
+    "Erase and request review": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa dữ liệu và yêu cầu xem xét"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar dados e solicitar análise"
+          }
+        }
+      }
+    },
+    "Export first and resolve any credit. Confirmation permanently removes active gateway chats and schedules and ends gateway sessions. The account still needs external review.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy xuất dữ liệu và xử lý số dư trước. Khi xác nhận, bạn sẽ xóa vĩnh viễn các cuộc trò chuyện đang lưu và lịch trên cổng dịch vụ, đồng thời kết thúc các phiên tại đó. Việc xóa tài khoản vẫn cần được xem xét thêm."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporte seus dados e resolva o saldo de créditos antes de continuar. A confirmação apaga de forma permanente as conversas ativas e os agendamentos no servidor e encerra as sessões nele. A exclusão da conta ainda depende de análise externa."
+          }
+        }
+      }
+    },
+    "I saved my receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tôi đã lưu biên nhận"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvei meu comprovante"
+          }
+        }
+      }
+    },
+    "Keep your private receipt for status checks. The reference alone cannot retrieve the status.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy giữ biên nhận riêng tư để tra cứu trạng thái. Chỉ có mã tham chiếu thì không tra cứu được."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarde o comprovante privado para consultar a situação. O número de referência sozinho não permite a consulta."
+          }
+        }
+      }
+    },
+    "Unconfirmed charges, including charges on your own provider key, can block submission. Keep the original session and provider connection if available. Contact support if you lost access.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phí chưa xác định, kể cả khi dùng khóa riêng, có thể khiến bạn chưa gửi được yêu cầu. Hãy giữ phiên ban đầu và kết nối với nhà cung cấp nếu còn. Nếu mất quyền truy cập, hãy liên hệ hỗ trợ."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cobranças não confirmadas, inclusive as feitas com sua própria chave do provedor, podem impedir o envio. Se possível, mantenha a sessão original e a conexão com o provedor. Se perdeu o acesso, fale com o suporte."
+          }
+        }
+      }
+    },
+    "Permanently erase active gateway data and request external review?": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa vĩnh viễn dữ liệu đang lưu trên cổng dịch vụ và yêu cầu xem xét việc xóa tài khoản?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar permanentemente os dados ativos no servidor e solicitar análise externa?"
+          }
+        }
+      }
+    },
+    "Private receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biên nhận riêng tư"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprovante privado"
+          }
+        }
+      }
+    },
+    "Re-enter your private receipt": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập lại biên nhận riêng tư"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digite novamente o comprovante privado"
+          }
+        }
+      }
+    },
+    "Reference for support": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mã tham chiếu khi liên hệ hỗ trợ"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Referência para o suporte"
+          }
+        }
+      }
+    },
+    "Remove this connection from this phone": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gỡ kết nối này khỏi điện thoại"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remover esta conexão deste celular"
+          }
+        }
+      }
+    },
+    "Request account deletion": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yêu cầu xóa tài khoản"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solicitar exclusão da conta"
+          }
+        }
+      }
+    },
+    "Review pending. Gateway access was revoked and active chats were removed. Account deletion is not complete.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang chờ xem xét. Quyền truy cập cổng dịch vụ đã bị thu hồi và các cuộc trò chuyện đang lưu đã bị xóa. Việc xóa tài khoản chưa hoàn tất."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Análise pendente. O acesso ao servidor foi revogado e as conversas ativas foram removidas. A exclusão da conta ainda não foi concluída."
+          }
+        }
+      }
+    },
+    "Save this private receipt outside the app before continuing. Anyone with it can check status after sign-out. Closing this form discards the local copy.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy lưu biên nhận riêng tư này bên ngoài ứng dụng trước khi tiếp tục. Ai có biên nhận đều có thể tra cứu sau khi đăng xuất. Khi đóng biểu mẫu, bản sao trong ứng dụng sẽ bị xóa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salve este comprovante privado fora do app antes de continuar. Qualquer pessoa com o comprovante pode consultar a situação mesmo após sair da conta. Fechar o formulário descarta a cópia local."
+          }
+        }
+      }
+    },
+    "Shared messages, files, copies sent to other devices, backups and financial records may remain. Disconnect linked apps and cancel store subscriptions separately.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn đã chia sẻ, tệp, bản sao đã gửi sang thiết bị khác, bản sao lưu và hồ sơ tài chính có thể vẫn còn. Hãy ngắt kết nối ứng dụng liên kết và hủy riêng các gói đăng ký trên cửa hàng."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensagens compartilhadas, arquivos, cópias enviadas a outros dispositivos, backups e registros financeiros podem permanecer. Desconecte os apps vinculados e cancele separadamente as assinaturas na loja."
+          }
+        }
+      }
+    },
+    "Status unknown. Check the receipt and try later. Do not assume the request failed.": {
+      "extractionState": "manual",
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa rõ trạng thái. Hãy kiểm tra biên nhận và thử lại sau. Yêu cầu có thể đã được tiếp nhận."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Situação desconhecida. Confira o comprovante e tente mais tarde. O pedido pode ter sido aceito."
           }
         }
       }

@@ -1,4 +1,4 @@
-import { fork } from "node:child_process";
+import { fork, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +17,34 @@ it("classifies a Windows probe refusal, timeout and failure without opening the 
   expect(() => assertWindowsRestoreProbe({ status: 1 })).toThrow("Cannot access SQLite files for the restore preflight (exit 1)");
   expect(() => assertWindowsRestoreProbe({ status: 0, error: Object.assign(new Error("failure"), { code: "EIO" }) })).toThrow();
 });
+
+const timeout = Object.assign(new Error("private path"), { code: "ETIMEDOUT" });
+const timeoutMessage = (stage: string) => new Error(`Cannot access SQLite files for the restore preflight (ETIMEDOUT). Last reported stage: ${stage}.`);
+
+it.each([
+  [null, undefined, "none"],
+  [0, "private path\r\nreading input: private\nchecking files", "none"],
+  [2, "reading input\r\nchecking files\r\nprivate path\nexiting", "checking files"],
+  [null, "reading input\n", "reading input"],
+  [null, "checking files\nexiting\n", "exiting"],
+] as const)("reports only complete Windows stages on timeout (%#)", (status, output, stage) => {
+  const probe = { status, stdout: output && Buffer.from(output), error: timeout };
+  expect(() => assertWindowsRestoreProbe(probe)).toThrow(timeoutMessage(stage));
+  expect(() => assertWindowsRestoreProbe({ ...probe, error: undefined, status: 1 }))
+    .toThrow(new Error("Cannot access SQLite files for the restore preflight (exit 1)."));
+});
+
+vi.mock("node:child_process", async importOriginal => {
+  const child = await importOriginal<typeof import("node:child_process")>();
+  return { ...child, spawnSync: vi.fn(child.spawnSync) };
+});
+
+function checkWindowsStages() {
+  if (process.platform !== "win32") return;
+  const stdout = vi.mocked(spawnSync).mock.results.at(-1)?.value?.stdout;
+  expect(stdout?.toString().replaceAll("\r\n", "\n") === "reading input\nchecking files\nexiting\n").toBe(true);
+}
+
 vi.mock("node:fs", async importOriginal => {
   const fs = await importOriginal<typeof import("node:fs")>();
   return {
@@ -50,9 +78,11 @@ process.send("ready");`);
   try {
     await once(writer, "message");
     expect(() => assertRestoreDatabasesIdle(dir, ["runtime.db"])).toThrow(/still open by PID|process has a workspace SQLite file open/);
+    checkWindowsStages();
     writer.send("quit");
     await stopped;
     assertRestoreDatabasesIdle(dir, ["runtime.db"]);
+    checkWindowsStages();
     if (mode !== "normal") {
       vi.stubEnv("PATH", dir);
       try {

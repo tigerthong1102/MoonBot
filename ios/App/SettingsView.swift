@@ -3,6 +3,25 @@ import SwiftUI
 import CompanionCore
 import UIKit
 
+extension Connection {
+    var settingsKind: LocalizedStringResource {
+        if isStandaloneAccount { return "Cloud account" }
+        return pairedWithServer ? "Server" : "Computer"
+    }
+
+    var removalNotice: LocalizedStringResource {
+        if pairedWithServer {
+            return "This removes the saved connection from this device. StartupBot will try to end the server session."
+        }
+        return "This removes the connection from this device only. To revoke access, open StartupBot → Settings → Phone on the paired computer and remove this device."
+    }
+
+    var settingsSymbol: String {
+        if isStandaloneAccount { return "cloud" }
+        return pairedWithServer ? "server.rack" : "laptopcomputer"
+    }
+}
+
 struct SettingsView: View {
     @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
@@ -28,14 +47,15 @@ struct SettingsView: View {
                     Label("Messages", systemImage: "bubble.left.and.bubble.right")
                 }
             }
-            Section("Computer") {
+            Section(header: Text(session.connection?.settingsKind ?? "Computer")) {
                 if let connection = session.connection {
                     NavigationLink {
                         ConnectedComputersView()
                     } label: {
-                        ComputerSettingsRow(
+                        ConnectionSettingsRow(
+                            symbol: connection.settingsSymbol,
                             name: Text(verbatim: connection.name),
-                            status: computerStatusText,
+                            status: connectionStatusText,
                             connected: session.status == .live
                         )
                     }
@@ -43,7 +63,8 @@ struct SettingsView: View {
                     Button {
                         onConnect?()
                     } label: {
-                        ComputerSettingsRow(
+                        ConnectionSettingsRow(
+                            symbol: "laptopcomputer",
                             name: Text("Connect a computer"),
                             status: Text("Not connected"),
                             connected: false
@@ -53,11 +74,33 @@ struct SettingsView: View {
                 }
             }
 
-            MobileChatButton()
             if session.isMobileAccount, let id = session.connection?.id {
                 Section {
                     NavigationLink { NativeTodayView(connectionID: id) } label: {
                         Label("Today and reminders", systemImage: "calendar")
+                    }
+                }
+            }
+            MobileChatButton(title: session.isMobileAccount
+                             ? (session.status == .live ? "Sign in to another account" : "Sign in to your account")
+                             : "Chat without a computer")
+            if session.isMobileAccount, let gateway = ReviewEntry.gateway, let origin = gateway.baseURL {
+                ReviewEntry(origin: origin, revision: session.clientRevision)
+                    .id(session.clientRevision)
+            }
+            if session.isMobileAccount, let id = session.connection?.id {
+                if let drafts = session.localDrafts { LocalDraftPreference(store: drafts, revision: session.clientRevision).id(session.clientRevision) }
+                Section {
+                    NavigationLink { AccountUsageView(connectionID: id) } label: {
+                        Label {
+                            Text("Balance and usage", tableName: "StartupBotMobile")
+                        } icon: { Image(systemName: "chart.bar") }
+                    }
+                    NavigationLink { MobileProvidersView(connectionID: id) } label: {
+                        Label("AI for new chats", systemImage: "text.bubble")
+                    }
+                    NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
+                        Label("Scheduled AI",systemImage:"clock")
                     }
                     Button(role: .destructive) {
                         erasing = true
@@ -102,7 +145,7 @@ struct SettingsView: View {
                 }
             } footer: {
                 if session.isMobileAccount {
-                    Text("AI routine reminders and results are unavailable in standalone chat.", tableName: "StartupBotMobile")
+                    Text("View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.", tableName: "StartupBotMobile")
                 } else {
                     Text("Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.")
                 }
@@ -231,15 +274,16 @@ struct SettingsView: View {
         }
     }
 
-    private var statusText: Text { session.status.settingsText }
+    private var statusText: Text { session.status.settingsText(standalone: session.isMobileAccount) }
 
-    private var computerStatusText: Text {
+    private var connectionStatusText: Text {
         guard session.connections.count > 1 else { return statusText }
         return statusText + Text(verbatim: " · ") + Text("\(session.connections.count) saved")
     }
 }
 
-private struct ComputerSettingsRow: View {
+private struct ConnectionSettingsRow: View {
+    let symbol: String
     let name: Text
     let status: Text
     let connected: Bool
@@ -250,7 +294,7 @@ private struct ComputerSettingsRow: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(MausPalette.color("blue").opacity(0.14))
                     .frame(width: 38, height: 38)
-                Image(systemName: "laptopcomputer")
+                Image(systemName: symbol)
                     .foregroundStyle(MausPalette.color("blue"))
             }
             .accessibilityHidden(true)
@@ -291,36 +335,37 @@ private struct SettingsIcon: View {
 
 struct ConnectedComputersView: View {
     @EnvironmentObject private var session: Session
-    @State private var pendingRemoval: Connection?
+    @State private var pendingRemoval: Session.SettingsTarget?
 
     private var removalTitle: LocalizedStringKey {
-        guard let name = pendingRemoval?.name else { return "Remove this computer?" }
+        guard let name = pendingRemoval?.connection.name else { return "Remove this connection?" }
         return "Remove \(name)?"
     }
 
-    private var otherComputers: [Connection] {
+    private var otherConnections: [Connection] {
         session.connections.filter { $0.id != session.connection?.id }
     }
 
     var body: some View {
         List {
             if let active = session.connection {
-                Section("Current computer") {
+                Section(header: Text(active.settingsKind)) {
                     NavigationLink {
                         ConnectionSecurityView()
                     } label: {
-                        ComputerSettingsRow(
+                        ConnectionSettingsRow(
+                            symbol: active.settingsSymbol,
                             name: Text(verbatim: active.name),
-                            status: session.status.settingsText,
+                            status: session.status.settingsText(standalone: session.isMobileAccount),
                             connected: session.status == .live
                         )
                     }
                 }
             }
 
-            if !otherComputers.isEmpty {
-                Section("Other computers") {
-                    ForEach(otherComputers) { computer in
+            if !otherConnections.isEmpty {
+                Section("Other connections") {
+                    ForEach(otherConnections) { computer in
                         Button {
                             Haptics.selection()
                             session.switchComputer(to: computer.id)
@@ -331,7 +376,7 @@ struct ConnectedComputersView: View {
                                     Text(computer.name)
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
-                                    Text("Tap to switch")
+                                    Text(computer.settingsKind)
                                         .font(.footnote)
                                         .foregroundStyle(.secondary)
                                 }
@@ -345,10 +390,10 @@ struct ConnectedComputersView: View {
                         .buttonStyle(.plain)
                         .swipeActions {
                             Button("Remove", role: .destructive) {
-                                pendingRemoval = computer
+                                pendingRemoval = session.settingsTarget(for: computer)
                             }
                         }
-                        .accessibilityHint("Switches StartupBot to this computer")
+                        .accessibilityHint("Switches to this connection")
                     }
                 }
             }
@@ -358,13 +403,13 @@ struct ConnectedComputersView: View {
                     Haptics.selection()
                     session.beginPairing()
                 } label: {
-                    Label("Connect another computer", systemImage: "plus.circle.fill")
+                    Label("Connect a computer", systemImage: "plus.circle.fill")
                 }
             } footer: {
-                Text("Each computer is paired separately. Only the selected computer is active at a time.")
+                Text("Only the selected connection is active.")
             }
         }
-        .navigationTitle("Computers")
+        .navigationTitle("Connections")
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(
             removalTitle,
@@ -372,16 +417,17 @@ struct ConnectedComputersView: View {
                 get: { pendingRemoval != nil },
                 set: { if !$0 { pendingRemoval = nil } }
             ),
-            titleVisibility: .visible
-        ) {
+            titleVisibility: .visible,
+            presenting: pendingRemoval
+        ) { target in
             Button("Remove from this device", role: .destructive) {
-                guard let pendingRemoval else { return }
-                session.forgetConnection(id: pendingRemoval.id)
+                guard session.matchesSettingsTarget(target, active: false) else { return }
+                session.forgetConnection(id: target.connection.id)
                 self.pendingRemoval = nil
             }
             Button("Cancel", role: .cancel) { pendingRemoval = nil }
-        } message: {
-            Text("This removes the saved connection from this device only.")
+        } message: { target in
+            Text(target.connection.removalNotice)
         }
     }
 }
@@ -389,8 +435,8 @@ struct ConnectedComputersView: View {
 struct ConnectionSecurityView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmingSignOut = false
-    @State private var editingAddress = false
+    @State private var removalTarget: Session.SettingsTarget?
+    @State private var addressTarget: Session.SettingsTarget?
     @State private var addressText = ""
     @State private var showingFullAddress = false
     @State private var copiedAddress = false
@@ -406,7 +452,7 @@ struct ConnectionSecurityView: View {
                             Text(connection.name)
                                 .font(.headline)
                             Label {
-                                session.status.settingsText
+                                session.status.settingsText(standalone: session.isMobileAccount)
                             } icon: {
                                 Image(systemName: session.status == .live ? "checkmark.circle.fill" : "circle.dotted")
                             }
@@ -452,9 +498,11 @@ struct ConnectionSecurityView: View {
                         .padding(.top, 10)
                     }
 
-                    Button("Edit address") {
-                        addressText = connection.displayAddress
-                        editingAddress = true
+                    if !connection.isStandaloneAccount {
+                        Button("Edit address") {
+                            addressText = connection.displayAddress
+                            addressTarget = session.settingsTarget(for: connection)
+                        }
                     }
                 }
 
@@ -483,7 +531,7 @@ struct ConnectionSecurityView: View {
 
                 Section {
                     Button("Remove connection from this device", role: .destructive) {
-                        confirmingSignOut = true
+                        removalTarget = session.settingsTarget(for: connection)
                     }
                 }
             } else {
@@ -492,45 +540,60 @@ struct ConnectionSecurityView: View {
         }
         .navigationTitle("Connection & Security")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Edit address", isPresented: $editingAddress) {
+        .alert("Edit address", isPresented: Binding(
+            get: { addressTarget != nil },
+            set: { if !$0 { addressTarget = nil } }
+        ), presenting: addressTarget) { target in
             TextField("Computer address", text: $addressText)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button("Save") {
+                guard session.matchesSettingsTarget(target, active: true), !target.connection.isStandaloneAccount else { return }
                 if !session.updateAddress(addressText) {
                     session.actionError = AppLanguage.message("That address doesn't look right. Copy it from Phone settings and try again.")
                 }
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
+        } message: { _ in
             Text("Use the address shown in Phone settings on your computer. Your pairing is kept.")
         }
         .confirmationDialog(
             "Remove this connection?",
-            isPresented: $confirmingSignOut,
-            titleVisibility: .visible
-        ) {
+            isPresented: Binding(
+                get: { removalTarget != nil },
+                set: { if !$0 { removalTarget = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: removalTarget
+        ) { target in
             Button("Remove from this device", role: .destructive) {
+                guard session.matchesSettingsTarget(target, active: true) else { return }
                 session.signOut()
                 dismiss()
             }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This removes the connection from this device only. It does not revoke this device on your Mac. To remove Mac-side access, open StartupBot → Settings → Phone and remove it there.")
+        } message: { target in
+            Text(target.connection.removalNotice)
         }
     }
 
     private var troubleshootingText: Text {
         switch session.status {
         case .live:
+            if session.isMobileAccount { return Text("Your cloud account is connected. You can chat without a computer.") }
+            if session.connection?.pairedWithServer == true { return Text("The server is connected.") }
             return Text("This computer is connected and responding normally.")
         case .connecting:
             return Text("StartupBot is trying the saved connection automatically.")
         case let .offline(reason):
             return Text(verbatim: reason)
         case .unauthorized:
+            if session.isMobileAccount { return Text("Sign in again") }
+            if session.connection?.pairedWithServer == true { return Text("Pair again") }
             return Text("This device was removed from the computer. Pair it again to reconnect.")
         case .unpaired:
+            if session.isMobileAccount { return Text("Sign in again") }
+            if session.connection?.pairedWithServer == true { return Text("Not paired") }
             return Text("This device is not paired with a computer.")
         }
     }
@@ -543,13 +606,61 @@ struct ConnectionSecurityView: View {
 }
 
 private extension Session.Status {
-    var settingsText: Text {
+    func settingsText(standalone: Bool) -> Text {
         switch self {
         case .live: return Text("Connected")
         case .connecting: return Text("Connecting…")
-        case .unpaired: return Text("Not paired")
-        case .unauthorized: return Text("Needs pairing")
+        case .unpaired: return standalone ? Text("Sign in again") : Text("Not paired")
+        case .unauthorized: return standalone ? Text("Sign in again") : Text("Needs pairing")
         case .offline: return Text("Offline")
+        }
+    }
+}
+
+private struct LocalDraftPreference: View {
+    @EnvironmentObject private var session: Session
+    let store: LocalChatDrafts
+    let revision: UUID
+    @State private var pendingChange: Bool?
+    @State private var confirming = false
+
+    private func apply(_ value: Bool) {
+        guard session.clientRevision == revision, session.localDrafts == store, store.enabled != value else { return }
+        do { try store.setEnabled(value); failed = false }
+        catch { failed = true }
+        enabled = store.enabled
+        session.objectWillChange.send()
+    }
+
+    @State private var enabled = false
+    @State private var failed = false
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { enabled }, set: { value in
+                if session.needsDraftModeConfirmation {
+                    pendingChange = value
+                    confirming = true
+                } else {
+                    apply(value)
+                }
+            })) { Text("Keep unsent text on this device", tableName: "StartupBotMobile") }
+            if failed { Text("Could not update local drafts.", tableName: "StartupBotMobile") }
+        } footer: {
+            VStack(alignment: .leading) {
+                Text("Check history before resending after a restart or settings change. A new send may cost extra.", tableName: "StartupBotMobile")
+                Text("Includes imported and dictated text, up to 32 KiB per chat. Reconnect to restore within 24 hours of editing. The app cleans up expired copies when opened or resumed. Attachments are excluded. Sending clears the saved copy before delivery. Turning this off removes local drafts.", tableName: "StartupBotMobile")
+            }
+        }
+        .onAppear { enabled = store.enabled }
+        .alert(Text("Change draft saving with unconfirmed messages?", tableName: "StartupBotMobile"), isPresented: $confirming) {
+            Button(role: .cancel) { pendingChange = nil } label: { Text("Cancel") }
+            Button(role: .destructive) {
+                if let pendingChange { apply(pendingChange) }
+                pendingChange = nil
+            } label: { Text("Change anyway", tableName: "StartupBotMobile") }
+        } message: {
+            Text("Messages may already have been processed. Changing this setting or restarting can give a retry a new ID and charge you twice. Check history before resending. Turning saving off also removes local drafts.", tableName: "StartupBotMobile")
         }
     }
 }

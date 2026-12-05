@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { mobileReminders } from "../../apps/ai-pilot/mobile-reminders.mjs";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
 let f, alice, bob;
-beforeEach(async () => { f=await startMobileFixture(); alice=await f.login("alice"); bob=await f.login("bob"); });
+beforeEach(async () => { f=await startMobileFixture({mobileReminderEditing:true}); alice=await f.login("alice"); bob=await f.login("bob"); });
 afterEach(async () => f.close());
 const make = (extra={}) => ({id:randomUUID(),account:"alice",title:"Fixture reminder",time:"08:05",timeZone:"Asia/Ho_Chi_Minh",revision:0,...extra});
 const read = (path,cookie=alice,account="alice") => f.call(path,cookie,{account,since:0});
@@ -64,7 +64,9 @@ it("catches up on gateway restart with the phone signed out and commits the occu
 });
 
 it("uses the shared calendar's DST policy and keeps native Today scoped to actual chat rows", async () => {
-  await create(make({timeZone:"America/New_York",time:"01:30"}));
+  const input=make();
+  await create(input);
+  mobileReminders(f.ledger).edit("alice",{...input,revision:1,timeZone:"America/New_York",time:"01:30"},"update",()=>{});
   const firstFold = Date.parse("2027-11-07T05:30:00Z");
   f.ledger.db.prepare("UPDATE mobile_reminders SET nextAt=?").run(firstFold);
   const runtime=mobileReminders(f.ledger);
@@ -129,7 +131,7 @@ it("binds native reminder mutations to the bearer owner, schedule revision and o
   const api = (token,path,body) => fetch(f.url+"/api/reminders"+path,{
     method:body ? "POST" : "GET", headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:body && JSON.stringify(body),
   });
-  expect(await (await api(a,"")).json()).toEqual({account:"alice",revision:0,reminders:[]});
+  expect(await (await api(a,"")).json()).toEqual({account:"alice",canEdit:true,revision:0,reminders:[]});
   const input = make();
   expect((await api(b,"/create",input)).status).toBe(409);
   const saved = await (await api(a,"/create",input)).json();
@@ -138,7 +140,7 @@ it("binds native reminder mutations to the bearer owner, schedule revision and o
   expect((await api(a,"/remove",input)).status).toBe(409);
   expect((await api(b,"/remove",{...input,revision:1})).status).toBe(409);
   expect(await (await api(a,"")).json()).toEqual(saved);
-  expect(await (await api(a,"/remove",{...input,revision:1})).json()).toEqual({account:"alice",revision:2,reminders:[]});
+  expect(await (await api(a,"/remove",{...input,revision:1})).json()).toEqual({account:"alice",canEdit:true,revision:2,reminders:[]});
   expect(f.generations).toHaveLength(0);
 });
 
@@ -196,4 +198,127 @@ it.each(["/reminders/create","/reminders/remove","/today","/history/erase","/ren
     expect(peer.db.prepare("SELECT count(*) AS n FROM mobile_history_writers").get().n).toBe(0);
     expect(peer.db.prepare("SELECT count(*) AS n FROM mobile_turns").get().n).toBe(0);
   } finally {f.ledger.tx=tx;peer.db.close();}
+});
+
+async function nativeLogin(owner) {
+  const email=owner+"@example.test";
+  await f.call("/code",null,{email});
+  return (await (await f.call("/login",null,{client:"companion",email,otp:"12345678"})).json()).token;
+}
+const nativePost=(token,body,path="/reminders/update")=>fetch(f.url+"/api"+path,{method:"POST",
+  headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify(body)});
+
+it("rejects an edit paused across closure and preserves the other owner’s matching reminder and history", async () => {
+  f.settings.accountDeletionReview=true;
+  const db=f.ledger.db, input=make(), a=await nativeLogin("alice"), b=await nativeLogin("bob");
+  const counts=owner=>["mobile_reminders","mobile_reminder_receipts","mobile_reminder_original_titles","mobile_reminder_versions"]
+    .map(table=>db.prepare("SELECT count(*) n FROM "+table+" WHERE owner=?").get(owner).n);
+  for (const [account,cookie,token] of [["alice",alice,a],["bob",bob,b]]) {
+    expect((await create({...input,account},cookie)).status).toBe(200);
+    db.prepare("UPDATE mobile_reminders SET nextAt=? WHERE owner=?").run(Date.now()-1,account);
+    expect((await nativePost(token,{...input,account,title:"Edited",revision:1})).status).toBe(200);
+    expect(counts(account)).toEqual([1,1,1,1]);
+  }
+  const {receipt}=await (await nativePost(a,{account:"alice"},"/account-deletion/start")).json();
+  const paused=Promise.withResolvers(), resume=Promise.withResolvers();
+  f.behavior.beforeMe=async()=>{ f.behavior.beforeMe=undefined; paused.resolve(true); await resume.promise; };
+  const edit=nativePost(a,{...input,title:"Late",revision:2});
+  try {
+    expect(await Promise.race([paused.promise,edit.then(()=>false)])).toBe(true);
+    const result=await nativePost(a,{account:"alice",receipt,otp:"12345678",
+      confirm:"erase-personal-gateway-data-and-request-account-review"},"/account-deletion/confirm");
+    expect(result.status).toBe(202);
+  } finally {
+    resume.resolve();
+    await edit;
+  }
+  expect((await edit).status).toBe(401);
+  expect(counts("alice")).toEqual([0,0,0,0]);
+  expect(counts("bob")).toEqual([1,1,1,1]);
+  expect((await nativePost(b,{...input,account:"bob",title:"Still editable",revision:2})).status).toBe(200);
+  expect(f.generations).toEqual([]);
+});
+
+it("edits only an existing native schedule and keeps original receipt titles through retries and removal", async () => {
+  const a=await nativeLogin("alice"), b=await nativeLogin("bob"), post=nativePost;
+  const input=make();
+  await create(input);
+  await create({...input,account:"bob"},bob);
+  const change={...input,revision:1,title:"Updated",time:"01:30",timeZone:"America/New_York"};
+  expect((await post(b,change)).status).toBe(409);
+  expect((await post(a,{...change,id:randomUUID()})).status).toBe(409);
+  expect((await post(a,{...change,timeZone:"Invalid/Zone"})).status).toBe(400);
+  expect((await create(change)).status).toBe(409);
+  const db=f.ledger.db, now=Date.now();
+  db.prepare("INSERT INTO mobile_reminder_receipts VALUES (?,?,?,?)").run("alice",input.id,now-2000,now-2000);
+  db.prepare("UPDATE mobile_reminders SET nextAt=? WHERE owner=?").run(now-1000,"alice");
+  const first=await (await post(a,change)).json();
+  expect(first).toMatchObject({account:"alice",revision:2,reminders:[{id:input.id,title:"Updated",timeZone:"America/New_York"}]});
+  expect(first.reminders[0].nextAt).toBeGreaterThan(now);
+  expect(await (await post(a,change)).json()).toEqual(first);
+  expect((await post(a,{...change,title:"Stale peer"})).status).toBe(409);
+  const renamed=await (await post(a,{...change,revision:2,title:"Final"})).json();
+  expect(renamed.reminders[0].nextAt).toBe(first.reminders[0].nextAt);
+  const runtime=mobileReminders(f.ledger);
+  db.prepare("UPDATE mobile_reminders SET nextAt=? WHERE owner=?").run(Date.now()-1,"alice");
+  runtime.tick();
+  const titles=(await (await read("/today")).json()).reminders.map(r=>r.title);
+  expect(titles.sort()).toEqual(["Final",input.title,input.title].sort());
+  expect(runtime.listing("bob").reminders[0].title).toBe(input.title);
+  await f.call("/reminders/remove",alice,{...input,revision:3});
+  expect((await post(a,change)).status).toBe(409);
+  expect(db.prepare("SELECT count(*) n FROM mobile_reminder_original_titles").get().n).toBe(0);
+  expect(f.generations).toEqual([]);
+  expect(db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+});
+
+it("serializes competing edits and rechecks session inside the write transaction", async () => {
+  const input=make();
+  await create(input);
+  const email="alice@example.test";
+  await f.call("/code",null,{email});
+  const {token}=await (await f.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
+  const post=(title,revision)=>fetch(f.url+"/api/reminders/update",{method:"POST",
+    headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({...input,title,revision})});
+  const replies=await Promise.all([post("One",1),post("Two",1)]);
+  expect(replies.map(r=>r.status).sort()).toEqual([200,409]);
+  const peer=new Ledger(f.file), tx=f.ledger.tx.bind(f.ledger);
+  try {
+    const before=mobileReminders(peer).listing("alice");
+    f.ledger.tx=work=>{
+      peer.db.prepare("DELETE FROM mobile_sessions WHERE owner=?").run("alice");
+      return tx(work);
+    };
+    expect((await post("Revoked",2)).status).toBe(401);
+    expect(mobileReminders(peer).listing("alice")).toEqual(before);
+  } finally { f.ledger.tx=tx; peer.db.close(); }
+});
+
+it("edits at capacity and uses the shared spring-forward policy", async () => {
+  const runtime=mobileReminders(f.ledger);
+  const input=make();
+  runtime.edit("alice",input,"create",()=>{});
+  for (let revision=1;revision<24;revision++) runtime.edit("alice",make({revision}),"create",()=>{});
+  const clock=vi.spyOn(Date,"now").mockReturnValue(Date.parse("2027-03-14T05:00:00Z"));
+  try {
+    const result=runtime.edit("alice",{...input,revision:24,time:"02:30",timeZone:"America/New_York"},"update",()=>{});
+    expect(result.reminders).toHaveLength(24);
+    expect(result.reminders.find(row=>row.id===input.id).nextAt).toBe(Date.parse("2027-03-14T07:30:00Z"));
+  } finally { clock.mockRestore(); }
+});
+
+it("keeps editing unavailable during a mixed gateway rollout, including direct update requests", async () => {
+  const old=await startMobileFixture();
+  try {
+    const email="alice@example.test";
+    await old.call("/code",null,{email});
+    const {token}=await (await old.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
+    const headers={authorization:"Bearer "+token,"content-type":"application/json"};
+    const base=old.url+"/api/reminders";
+    const input=make();
+    const saved=await (await fetch(base+"/create",{method:"POST",headers,body:JSON.stringify(input)})).json();
+    expect(saved.canEdit).toBe(false);
+    expect((await fetch(base+"/update",{method:"POST",headers,body:JSON.stringify({...input,title:"Changed",revision:1})})).status).toBe(501);
+    expect(await (await fetch(base,{headers})).json()).toEqual(saved);
+  } finally { await old.close(); }
 });

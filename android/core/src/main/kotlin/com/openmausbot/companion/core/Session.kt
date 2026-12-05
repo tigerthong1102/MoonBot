@@ -707,7 +707,9 @@ class Session(
         connectionStore.saveRegistry(registry)
     }
 
-    suspend fun <T> excerptRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
+    suspend fun <T> excerptRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? = mobileAccountRequest(connectionId, operation)
+
+    suspend fun <T> mobileAccountRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
         val origin = mobileClient(connectionId) ?: return null
         return requestCurrent(origin, quietly = true, request = operation)
     }
@@ -727,9 +729,9 @@ class Session(
     }
 
     suspend fun editMobileReminder(connectionId: String, scope: CompanionClient.ReminderList, id: String,
-                                  title: String?, time: String, timeZone: String): CompanionClient.ReminderList? {
+                                  title: String?, time: String, timeZone: String, updating: Boolean = false): CompanionClient.ReminderList? {
         val origin = mobileClient(connectionId) ?: return null
-        return requestCurrent(origin, quietly = true) { it.editMobileReminder(scope, id, title, time, timeZone) }
+        return requestCurrent(origin, quietly = true) { it.editMobileReminder(scope, id, title, time, timeZone, updating) }
     }
 
     suspend fun prepareMobileHistoryErasure(language: String): (suspend () -> Unit)? {

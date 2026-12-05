@@ -56,7 +56,10 @@ export function payments(ledger, settings, http = fetch) {
       }
     }
     if (!order.session && Date.now() - order.created > 23 * 3600000) throw new Fault(409, "checkout_needs_review");
-    if (order.url) return order.url;
+    if (order.url) {
+      ledger.requireOpen(order.owner);
+      return order.url;
+    }
     const recurring = order.sku !== "topup";
     const fields = {
       mode: recurring ? "subscription" : "payment",
@@ -77,8 +80,13 @@ export function payments(ledger, settings, http = fetch) {
     const session = await stripe("checkout/sessions", fields, order.id);
     if (!session.id?.startsWith("cs_test_") || new URL(session.url).origin !== "https://checkout.stripe.com")
       throw new Fault(409, "invalid_checkout");
-    ledger.db.prepare("UPDATE orders SET session=?,url=? WHERE id=?").run(session.id, session.url, order.id);
-    return session.url;
+    return ledger.tx(()=>{
+      ledger.requireOpen(order.owner);
+      const updated=ledger.db.prepare("UPDATE orders SET session=?,url=? WHERE id=? AND owner=? AND state='pending'")
+        .run(session.id,session.url,order.id,order.owner);
+      if (!updated.changes) throw new Fault(409,"order_changed");
+      return session.url;
+    });
   }
   async function refreshSubscription(order, expectedId) {
     if (!order?.session) {

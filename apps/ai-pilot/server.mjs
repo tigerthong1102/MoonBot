@@ -3,10 +3,12 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { deletionQueue } from "./account-deletion.mjs";
 import { accountSignIn, invite, validateWalletIssuer } from "./accounts.mjs";
 import { Ledger, Fault, catalog, digest } from "./ledger.mjs";
 import { budgetExposure } from "./managed-budget.mjs";
 import { nativePath } from "./native-chat.mjs";
+import { mobileAiRoutines } from "./mobile-ai-routines.mjs";
 import { mobileReminders } from "./mobile-reminders.mjs";
 import { mobileService } from "./mobile.mjs";
 import { payments } from "./payments.mjs";
@@ -43,7 +45,8 @@ export function pilotServer(ledger, settings, http = fetch) {
   const gateway = router(ledger, settings, http),
     pay = payments(ledger, settings, http);
   const reminders = settings.mobileOrigin && mobileReminders(ledger);
-  const mobile = mobileService(ledger, settings, gateway, http, readObject, reminders);
+  const routines = settings.mobileOrigin && mobileAiRoutines(ledger,gateway,() => catalog(settings.catalog));
+  const mobile = mobileService(ledger, settings, gateway, http, readObject, reminders,routines);
   const server = createServer(async (req, res) => {
     const json = (status, value) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -98,6 +101,7 @@ export function pilotServer(ledger, settings, http = fetch) {
       }
       if (bearer.startsWith("sbpilot_session_"))
         await validateWalletIssuer(ledger, settings.accountOrigin, http, bearer, owner);
+      ledger.requireOpen(owner);
       const config = catalog(settings.catalog);
       if (method === "GET" && path === "/wallet")
         return json(200, {
@@ -139,20 +143,26 @@ export function pilotServer(ledger, settings, http = fetch) {
         if (!existing && (body.sku === "monthly" || body.sku === "annual"))
           await pay.refreshSubscription(ledger.recurringOrder(owner));
         const order = ledger.order(owner, body.sku, config, body.id);
-        return json(200, { url: await pay.checkout(order) });
+        const url=await pay.checkout(order);
+        ledger.requireOpen(owner);
+        return json(200, { url });
       }
       if (path === "/wallet/cancel-renewal") {
         await pay.cancel(owner);
         return json(200, { ok: true });
       }
       if (path === "/wallet/use-purchased" && typeof body.enabled === "boolean") {
-        ledger.db.prepare("UPDATE users SET spendExtras=? WHERE id=?").run(Number(body.enabled), owner);
+        ledger.tx(()=>{
+          ledger.requireOpen(owner);
+          ledger.db.prepare("UPDATE users SET spendExtras=? WHERE id=?").run(Number(body.enabled), owner);
+        });
         return json(200, { ok: true });
       }
       if (path === "/v1/chat/completions") {
         const id = identifier(req.headers["idempotency-key"] ?? randomUUID());
         res.setHeader("x-request-id", id);
         const result = await gateway.run(owner, id, body, config);
+        ledger.requireOpen(owner);
         if (!body.stream) return json(200, result);
         res.writeHead(200, { "content-type": "text/event-stream" });
         res.end(asEventStream(result));
@@ -167,7 +177,15 @@ export function pilotServer(ledger, settings, http = fetch) {
   });
   if (reminders) {
     server.on("listening",reminders.start);
-    server.on("close",reminders.stop);
+    let timer, running=false;
+    const tick = async () => {
+      if (running) return;
+      running=true;
+      try { await routines.tick(); } catch (error) { console.error("AI routine scheduler:",error.name); }
+      finally { running=false; }
+    };
+    server.on("listening",() => { void tick(); timer=setInterval(tick,15000); timer.unref(); });
+    server.on("close",() => { clearInterval(timer); reminders.stop(); });
   }
   return server;
 }
@@ -184,6 +202,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     openRouterOAuth: process.env.STARTUPBOT_MOBILE_OPENROUTER_OAUTH === "1",
     mobileAccountChat: process.env.STARTUPBOT_MOBILE_ACCOUNT_CHAT === "1",
     mobileDesktopHandoff: process.env.STARTUPBOT_MOBILE_DESKTOP_HANDOFF === "1",
+    mobileReminderEditing: process.env.STARTUPBOT_MOBILE_REMINDER_EDITING === "1",
     mobileOrigin: process.env.STARTUPBOT_MOBILE_ORIGIN,
     accountOrigin: process.env.STARTUPBOT_PILOT_ACCOUNT_ORIGIN,
     stripeKey: process.env.STRIPE_TEST_KEY,
@@ -192,7 +211,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     masterKey: process.env.STARTUPBOT_PILOT_ENCRYPTION_KEY,
   };
   const [command, owner, id, generation] = process.argv.slice(2);
-  if (command === "budget-status") {
+  if (command === "account-deletion-queue") console.log(JSON.stringify(deletionQueue(ledger.db)));
+  else if (command === "budget-status") {
     const limits = catalog(settings.catalog).managedLimits ?? null;
     const exposure = budgetExposure(ledger.db);
     const unresolved = ledger.db.prepare("SELECT count(*) requests,min(created) oldest FROM requests WHERE state='held'").get();

@@ -1,3 +1,4 @@
+import { accountDeletion, deletionPreflight } from "./account-deletion.mjs";
 import { mobileExcerpts } from "./mobile-excerpts.mjs";
 import { mobileModels } from "./mobile-models.mjs";
 import { nativeChat, nativePath } from "./native-chat.mjs";
@@ -20,9 +21,11 @@ import { catalog, digest, Fault } from "./ledger.mjs";
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const inboxPublic = "../../cloudflare/control-plane/inbox/public/";
 const assets = new Map([
+  ["/mobile/mobile-account-deletion-ui.js", ["./mobile-account-deletion-ui.js", "application/javascript"]],
   ["/mobile/inbox.css", [inboxPublic + "inbox.css", "text/css"]],
   ["/mobile/callback", ["./mobile.html", "text/html"]],
   ["/mobile", ["./mobile.html", "text/html"]],
+  ["/mobile/mobile-ai-routine-ui.js", ["./mobile-ai-routine-ui.js", "application/javascript"]],
   ["/mobile/mobile-excerpt-ui.js", ["./mobile-excerpt-ui.js", "application/javascript"]],
   ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
   ["/mobile/app.js", ["./mobile-ui.js", "application/javascript"]],
@@ -32,8 +35,9 @@ const assets = new Map([
 ]);
 const instructions = "You are StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. If a request needs them, explain that it needs a connected computer. Never state that an external action was performed.";
 
-export function mobileService(ledger, settings, gateway, http, readObject, reminders) {
+export function mobileService(ledger, settings, gateway, http, readObject, reminders,routines) {
   if (!settings.mobileOrigin) return null;
+  const canEdit = settings.mobileReminderEditing === true;
   const origin = new URL(settings.mobileOrigin);
   if (origin.origin !== settings.mobileOrigin || origin.protocol !== "https:") throw new Error("Invalid mobile HTTPS origin");
   const skin = inboxSkinCSS(readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8"));
@@ -41,6 +45,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const db = ledger.db;
   const clipboard = stripTypeScriptTypes(readFileSync(new URL("../../src/lib/clipboard-write.ts", import.meta.url), "utf8"));
   const sessions = mobileSessions(db);
+  function issueSession(res,owner,...args) {
+    return ledger.tx(()=>{
+      ledger.requireOpen(owner);
+      return sessions.issue(res,owner,...args);
+    });
+  }
+  const deletion=accountDeletion(ledger,accounts);
   const textSkills = mobileTextSkills();
   db.exec(`
     CREATE TABLE IF NOT EXISTS mobile_history_generations(owner TEXT PRIMARY KEY,generation INTEGER NOT NULL);
@@ -102,6 +113,19 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const models = mobileModels(db,() => catalog(settings.catalog));
   const native = nativeChat(ledger, lists, origin.origin, historyGeneration, models);
   const releaseWriter = db.prepare("DELETE FROM mobile_history_writers WHERE id=?");
+  function accountUsage(owner) {
+    const policy = catalog(settings.catalog);
+    const now = Date.now();
+    const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
+    const buckets = ledger.balances(owner,now,policy.managedLimits?.trialPaused)
+      .filter(b => b.end || extras || b.available < 0);
+    const start = Math.floor(now / 86400000) * 86400000;
+    const byokTodayUTC = db.prepare(`SELECT coalesce(sum(cost),0) AS settled,
+      coalesce(sum(CASE WHEN cost IS NULL THEN reserved ELSE 0 END),0) AS pending
+      FROM mobile_byok_usage WHERE owner=? AND created>=?`).get(owner,start);
+    return {unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
+      expires:buckets.find(b => b.end && b.available > 0)?.end ?? null,byokTodayUTC};
+  }
   function recover(owner) {
     ledger.recoverPreparing(owner);
     db.prepare(`UPDATE mobile_turns SET state='interrupted' WHERE owner=? AND state='running' AND created<?
@@ -132,18 +156,36 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       const source = readFileSync(new URL(file, import.meta.url), "utf8");
       if (type === "text/html") {
         const tag = new URL(req.url, origin).searchParams.get("lang") || preferredMobileLanguage(req.headers["accept-language"]);
-        const page = renderMobilePage(source, mobileCatalog(tag));
+        const receipts=settings.accountDeletionReview===true || db.prepare("SELECT 1 FROM account_deletions LIMIT 1").get();
+        const page = renderMobilePage(receipts ? source.replace('id="receiptPanel" hidden','id="receiptPanel"') : source, mobileCatalog(tag));
         res.writeHead(200, { "content-type": "text/html; charset=utf-8", vary: "Accept-Language" });
         return res.end(page);
       }
       res.writeHead(200, { "content-type": type + "; charset=utf-8" });
       return res.end(source);
     }
+    const preflight=path==="/api/account-deletion/preflight";
+    const deletionRoute=/^\/(?:mobile|api)\/account-deletion\/(start|confirm|receipt)$/.exec(path);
+    const aiRoutineRoute=/^\/(?:mobile|api)\/ai-routines\/(list|quote|enable|revoke|receipt)$/.exec(path);
     const excerptRoute = /^\/(?:api|mobile)\/excerpts\/(list|citation|prepare|save|forget)$/.exec(path);
-    const nativeReminderEdit = path === "/api/reminders/create" || path === "/api/reminders/remove";
-    const hasBody = method === "PATCH" || (method === "POST" && (!companion || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const nativeReminderEdit = path === "/api/reminders/update" || path === "/api/reminders/create" || path === "/api/reminders/remove";
+    const scopedSend = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/scoped-messages$/.exec(path);
+    if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
+    const hasBody = method === "PATCH" || (method === "POST" && (!companion || preflight || deletionRoute || aiRoutineRoute || excerptRoute || nativeReminderEdit || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
+    const scope = scopedSend ? {account:body?.account,historyGeneration:body?.historyGeneration,
+      threadId:body?.threadId,threadInstance:body?.threadInstance,bot:scopedSend[1]} : null;
     let owner, session, initialGeneration;
+    function unadmitted(code) {
+      const error = new Fault(409, code);
+      if (scope) error.unadmitted = {sendId:body.id,threadId:scope.threadId,scope:{
+        account:scope.account,historyGeneration:scope.historyGeneration,threadInstance:scope.threadInstance,
+      }};
+      return error;
+    }
+    function requireThreadScope() {
+      if (scope) native.requireThreadScope(owner,scope);
+    }
     function requireCurrentSession() {
       if (sessions.read(req, companion).hash !== session.hash) throw new Fault(401,"signed_out");
     }
@@ -156,6 +198,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     function writeHistory(work) {
       return ledger.tx(() => {
         if (initialGeneration !== historyGeneration(owner)) throw new Fault(409,"history_changed");
+        requireThreadScope();
         return work();
       });
     }
@@ -170,17 +213,22 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           if (!bearer) throw new Fault(401, "signed_out");
           const user = await accounts.me(bearer, { requireVerifiedEmail:true });
           if (!body.email || user.email !== body.email || user.id !== body.account) throw new Fault(401, "signed_out");
-          sessions.issue(res, user.id, bearer);
+          issueSession(res, user.id, bearer);
           return json(200, { ok:true });
         }
         const { accountToken, user } = await accounts.verifyOTP(body.email, body.otp);
         if (body.client === "companion") {
-          const token = sessions.issue(res, user.id, accountToken, true, settings.mobileDesktopHandoff && body.desktopDrafts === "allow");
+          const token = issueSession(res, user.id, accountToken, true, settings.mobileDesktopHandoff && body.desktopDrafts === "allow");
           return json(200, { token, connectionId:"mobile-" + digest(JSON.stringify([origin.origin,user.id])), environment: native.environment });
         }
-        sessions.issue(res, user.id, accountToken);
+        issueSession(res, user.id, accountToken);
         return json(200, { ok: true });
       }
+      if (method==="POST" && deletionRoute) {
+        if (deletionRoute[1]==="receipt") return json(200,deletion.receipt(body.receipt));
+        if (settings.accountDeletionReview!==true) throw new Fault(404,"not_found");
+      }
+      if (preflight && (method!=="POST" || settings.accountDeletionReview!==true)) throw new Fault(404,"not_found");
       session = sessions.read(req, companion);
       if (method === "POST" && (path === "/mobile/logout" || path === "/api/auth/logout")) {
         sessions.revoke(res, session.hash);
@@ -195,6 +243,29 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (scopedSend) {
+        if (typeof scope.account !== "string" || !Number.isSafeInteger(scope.historyGeneration) || scope.historyGeneration < 0 ||
+            typeof scope.threadId !== "string" || !uuid.test(scope.threadId) ||
+            typeof scope.threadInstance !== "string" || !uuid.test(scope.threadInstance)) throw new Fault(400,"invalid_request");
+        requireThreadScope();
+      }
+      if (preflight) {
+        const result=withSession(()=>{
+          if (settings.accountDeletionReview!==true) throw new Fault(404,"not_found");
+          if (Object.keys(body).length!==1 || typeof body.account!=="string") throw new Fault(400,"invalid_request");
+          if (body.account!==owner) throw new Fault(409,"account_changed");
+          ledger.requireOpen(owner);
+          return deletionPreflight(user.email);
+        });
+        return json(200,result);
+      }
+      if (method==="POST" && deletionRoute) {
+        if (body.account!==owner) throw new Fault(409,"account_changed");
+        if (deletionRoute[1]==="start") return json(200,await deletion.start(user,session,requireCurrentSession));
+        const accepted=await deletion.confirm(user,session,body,requireCurrentSession);
+        native.changed(owner);
+        return json(202,accepted);
+      }
       if (method === "POST" && ["/mobile/sessions", "/mobile/sessions/revoke", "/mobile/sessions/logout-all"].includes(path)) {
         if (body.account !== owner) throw new Fault(409, "account_changed");
         if (path === "/mobile/sessions") {
@@ -236,6 +307,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (error.status >= 500 || ["network_unavailable", "control_plane_unavailable", "invalid_response"].includes(error.code)) throw new Fault(503, "account_unavailable");
       throw new Fault(401, "signed_out");
     }
+    if (method === "GET" && (path === "/api/mobile-providers" || path === "/mobile/providers")) {
+      return json(200,withSession(() => models.providerCatalog(owner,models.readCatalog(),gateway.configured(),
+        companion ? null : personalAI.info(session))));
+    }
     if (method === "POST" && excerptRoute) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       return json(200,admitHistory(() => {
@@ -243,21 +318,35 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         return excerpts(owner,excerptRoute[1],body);
       }));
     }
+    if (method==="POST" && aiRoutineRoute) {
+      if (body.account!==owner) throw new Fault(409,"account_changed");
+      return json(200,withSession(()=>routines.edit(owner,aiRoutineRoute[1],body)));
+    }
     const today = since => admitHistory(() => {
       native.roster(owner);
-      return reminders.today(owner,since);
+      const result=reminders.today(owner,since);
+      const activity=routines.today(owner,result.since,result.until);
+      if (activity.runs.length) result.aiRoutineRuns=activity.runs;
+      result.routines.ok=activity.ok;
+      result.routineCount=activity.count;
+      return result;
     });
+    if (path === "/api/account-usage") {
+      if (method !== "GET") throw new Fault(404,"not_found");
+      return json(200,withSession(() => ({account:owner,...accountUsage(owner)})));
+    }
     if (method === "GET" && path === "/api/today")
       return json(200,today(new URL(req.url,origin).searchParams.get("since")));
-    if (method === "GET" && path === "/api/reminders") return json(200,{account:owner,...withSession(() => reminders.listing(owner))});
+    if (method === "GET" && path === "/api/reminders") return json(200,{account:owner,canEdit,...withSession(() => reminders.listing(owner))});
     if (method === "POST" && (path === "/mobile/today" || path === "/mobile/reminders")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       return json(200,path.endsWith("/today") ? today(body.since) : withSession(() => reminders.listing(owner)));
     }
     if (method === "POST" && (nativeReminderEdit || path === "/mobile/reminders/create" || path === "/mobile/reminders/remove")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
-      const result = reminders.edit(owner,body,path.endsWith("/remove"),requireCurrentSession);
-      return json(200,nativeReminderEdit ? {account:owner,...result} : result);
+      if (path === "/api/reminders/update" && !canEdit) throw new Fault(501,"reminder_edit_unavailable");
+      const result = reminders.edit(owner,body,path.split("/").pop(),requireCurrentSession);
+      return json(200,nativeReminderEdit ? {account:owner,canEdit,...result} : result);
     }
     if (path === "/api/routines" || path.startsWith("/api/routines/")) throw new Fault(501,"ai_routines_unavailable");
     if (method === "GET" && path === "/api/mobile-history") return json(200,{account:owner,historyGeneration:historyGeneration(owner),savedExcerpts:true});
@@ -297,13 +386,15 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       const route = () => native.route({ req, res, json, path, body, owner, session, authorizePreview });
       const input = path === "/api/events" ? route() : admitHistory(route);
       if (!input || input.events) return input?.events;
+      if (scope && (input.thread !== scope.threadId || input.account !== scope.account || input.source))
+        throw new Fault(409,"thread_changed");
       body = input;
       path = input.source ? "/mobile/desktop-draft" : "/mobile/send";
     }
     const threadList = () => {
       const disabledSkills = catalog(settings.catalog).disabledMobileSkills ?? [];
       const desktopHandoff = settings.mobileDesktopHandoff === true && !disabledSkills.includes("desktop");
-      return {account:owner,historyGeneration:historyGeneration(owner),desktopHandoff,
+      return {account:owner,historyGeneration:historyGeneration(owner),desktopHandoff,...(settings.accountDeletionReview===true?{accountDeletionReview:true}:{}),
         transferFromHistory:settings.mobileAccountChat === true && desktopHandoff,
         provider:personalAI.info(session),threads:lists.all(owner),disabledSkills};
     };
@@ -344,17 +435,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (path === "/mobile/provider/start") return json(200, withSession(() => personalAI.start(session)));
     if (path === "/mobile/provider/complete") return json(200, await personalAI.complete(session, body,withSession));
     if (path === "/mobile/provider/disconnect") return json(200, withSession(() => personalAI.disconnect(session)));
-    if (path === "/mobile/account-usage") {
-      const policy = catalog(settings.catalog);
-      const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
-      const buckets = ledger.balances(owner, Date.now(), policy.managedLimits?.trialPaused)
-        .filter(b => b.end || extras || b.available < 0);
-      const start = Math.floor(Date.now() / 86400000) * 86400000;
-      const usage = db.prepare(`SELECT coalesce(sum(cost),0) AS settled, coalesce(sum(CASE WHEN cost IS NULL THEN reserved ELSE 0 END),0) AS pending
-        FROM mobile_byok_usage WHERE owner=? AND created>=?`).get(owner, start);
-      return json(200, { unit:"microUSD", available:buckets.reduce((sum,b) => sum+b.available,0),
-        expires:buckets.find(b => b.end && b.available > 0)?.end ?? null, byokTodayUTC:usage });
-    }
+    if (path === "/mobile/account-usage") return json(200,withSession(() => accountUsage(owner)));
     if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
       throw new Fault(409,"history_changed");
     const thread = body.thread;
@@ -437,7 +518,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         res.writeHead(200, {"content-type":"application/x-ndjson"});
         return res.end(JSON.stringify({text:answer})+"\n"+JSON.stringify({state:"complete",computerNeeded:true})+"\n");
       }
-      if (!settings.mobileDesktopHandoff) throw new Fault(409, "desktop_required");
+      if (scopedSend || !settings.mobileDesktopHandoff) throw new Fault(409, "desktop_required");
       if (config.disabledMobileSkills?.some(value => value === "desktop" || value === skill)) throw new Fault(409,"skill_paused");
       const input = { id:body.id, prompt:body.prompt };
       if (body.target != null) {
@@ -488,7 +569,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (!connection.enabled || !connection.connected) throw new Fault(409, "provider_disconnected");
     } else {
       if (!config.managedLimits?.enabled) throw new Fault(503, "managed_ai_paused");
-      ledger.claimMobileTrial(owner, config,requireCurrentSession);
+      ledger.claimMobileTrial(owner, config,() => { requireCurrentSession(); requireThreadScope(); });
       if (!db.prepare("SELECT 1 FROM users WHERE id=?").get(owner) ||
           !ledger.balances(owner).some(b => b.available > 0)) throw new Fault(402, "personal_credit_exhausted");
     }
@@ -513,11 +594,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (ownKey) db.prepare("INSERT INTO mobile_byok_threads VALUES (?,?,?)").run(owner, thread, expectedKeyHash);
       }
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner, thread))
-        throw new Fault(409, "turn_in_progress");
+        throw unadmitted("turn_in_progress");
       const policy = models.resolve(config,body.model === undefined ? models.selected(owner,thread,config) : body.model);
       models.save.run(owner,thread,policy.model);
       const count = db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND thread=?").get(owner, thread).n;
-      if (count >= 80) throw new Fault(409, "thread_full");
+      if (count >= 80) throw unadmitted("thread_full");
       const previous = db.prepare("SELECT prompt,answer FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('complete','limited') ORDER BY created DESC,rowid DESC LIMIT 8").all(owner, thread);
       const context = [];
       let size = Buffer.byteLength(body.prompt);
@@ -534,12 +615,27 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     });
     const controller = new AbortController();
     const nativeTurn = companion ? native.startTurn(owner,thread,body.id,controller,instance,initialGeneration) : null;
+    let revoked = false;
     if (!companion) {
-      res.on("close", () => controller.abort());
+      res.on("close", () => { if (!revoked) controller.abort(); });
       if (res.destroyed) controller.abort();
     }
+    function canDeliver() {
+      if (revoked) return false;
+      try {
+        requireCurrentSession();
+        return true;
+      } catch {
+        revoked = true;
+        if (!res.destroyed) {
+          if (!res.headersSent) res.writeHead(401);
+          res.end();
+        }
+        return false;
+      }
+    }
     const frame = (data) => {
-      if (companion) return;
+      if (companion || !canDeliver()) return;
       if (initialGeneration !== historyGeneration(owner)) return;
       if (res.destroyed) throw new Error("disconnected");
       if (!res.headersSent) res.writeHead(200, { "content-type": "application/x-ndjson", "x-accel-buffering": "no" });
@@ -567,15 +663,17 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       native.changed(owner);
       if (companion) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
       frame({ state });
-      res.end();
+      if (!revoked) res.end();
     } catch (error) {
       if (initialGeneration !== historyGeneration(owner)) {
+        if (!companion && !canDeliver()) return;
         if (res.headersSent) return res.end(JSON.stringify({state:"interrupted"})+"\n");
         throw new Fault(409,"history_changed");
       }
       // Once the turn is released another process may have accepted the same send ID.
       if (preparingReleased || (error instanceof Fault && error.message === "request_attempt_expired")) {
         native.changed(owner);
+        if (!companion && !canDeliver()) return;
         if (companion && controller.signal.aborted) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
         throw error;
       }
@@ -593,10 +691,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         });
       } else writeHistory(() => finish.run("interrupted", "", owner, body.id));
       native.changed(owner);
-      if (res.destroyed) return;
-      if (!res.headersSent) throw error;
+      if (res.destroyed || revoked) return;
+      if (!res.headersSent) {
+        if (!companion && !canDeliver()) return;
+        throw error;
+      }
       frame({ state: "interrupted" });
-      res.end();
+      if (!revoked) res.end();
     } finally {
       if (instance) db.prepare("DELETE FROM mobile_native_turn_instances WHERE owner=? AND id=? AND instance=?").run(owner,body.id,instance);
       nativeTurn?.end();
@@ -609,7 +710,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     } catch (error) {
       if (!(error instanceof Fault) || !(nativePath(path) || req.headers["x-startupbot-client"] === "companion")) throw error;
       const messages = mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages;
-      json(error.status, {error:messages[error.message] ?? error.message});
+      json(error.status, {error:messages[error.message] ?? error.message,unadmitted:error.unadmitted});
     } finally {
       if (request.writer) releaseWriter.run(request.writer);
     }

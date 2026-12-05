@@ -1,0 +1,25 @@
+<resources>
+    <string name="ai_schedule_title">Scheduled AI</string>
+    <string name="ai_schedule_error">Could not confirm this action. Review the current schedule before retrying.</string>
+    <string name="ai_schedule_remaining">Runs remaining: %1$d</string>
+    <string name="ai_schedule_expiry">Authorization expires: %1$s</string>
+    <string name="ai_schedule_first">First scheduled run: %1$s</string>
+    <string name="ai_schedule_revoke">Stop future runs</string>
+    <string name="ai_schedule_prompt">Instruction for the AI</string>
+    <string name="ai_schedule_runs">Maximum runs (1–30)</string>
+    <string name="ai_schedule_recovered">An earlier request already saved the schedule. Review the list.</string>
+    <string name="ai_schedule_review">Review schedule and cost</string>
+    <string name="ai_schedule_consent">Allow StartupBot to send this instruction to the external AI provider and charge your wallet on schedule, even while your phone is offline? You can stop future runs here.</string>
+    <string name="ai_schedule_count">Maximum runs: %1$d</string>
+    <string name="ai_schedule_per">Maximum per run: %1$s</string>
+    <string name="ai_schedule_total">Maximum total: %1$s</string>
+    <string name="ai_schedule_enable">Authorize schedule</string>
+    <string name="ai_run_planned">Scheduled</string>
+    <string name="ai_run_reserved">Funds reserved</string>
+    <string name="ai_run_dispatched">Sent to provider</string>
+    <string name="ai_run_received">Awaiting settlement</string>
+    <string name="ai_run_skipped">Skipped</string>
+    <string name="ai_run_completed">Completed</string>
+    <string name="ai_run_incomplete">Incomplete</string>
+    <string name="ai_run_unconfirmed">Outcome unconfirmed</string>
+</resources>

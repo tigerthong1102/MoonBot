@@ -4,17 +4,20 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 version = re.search(r'private val appVersionName = "([0-9.]+)"', Path('android/app/build.gradle.kts').read_text()).group(1)
 commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
 source = Path('android/app/build/outputs')
 evidence = Path('mobile-artifacts/android')
 root = Path('mobile-artifacts/downloads/android')
+bundle = source / "bundle/release/app-release.aab"
+subprocess.run([sys.executable, "scripts/verify-unsigned-android-bundle.py", bundle], check=True)
 for architecture in ('arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86', 'universal', 'bundle'):
     destination = root / architecture
     destination.mkdir(parents=True, exist_ok=False)
     if architecture == 'bundle':
-        original = source / 'bundle/release/app-release.aab'
+        original = bundle
         name = f'StartupBot-{version}-UNSIGNED.aab'
     else:
         original = source / f'apk/debug/app-{architecture}-debug.apk'

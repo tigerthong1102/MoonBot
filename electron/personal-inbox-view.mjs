@@ -301,7 +301,8 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
               const confirmed = await confirmInboxPages({
                 purpose: "release", current, translate, signal: AbortSignal.timeout(Math.max(1, grant.expires - Date.now())),
                 fields: [p.name, p.model, p.destination, chosen[0].title, chosen[0].id, chosen[0].recipient,
-                  lesson.question, lesson.answer, translate("personalInbox.format" + lesson.format)],
+                  lesson.question, lesson.answer, translate("personalInbox.format" + lesson.format),
+                  lesson.origin === "conversation" ? translate("settings.aiTwin.conversation") : undefined],
                 show: options => showInboxReview(win, options),
               });
               return confirmed ? { release: lesson.digest } : false;

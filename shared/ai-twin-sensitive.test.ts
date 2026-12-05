@@ -13,6 +13,6 @@ it.each([
   expect(containsTwinCredential(text)).toBe(true);
 });
 
-it.each(["What is your password policy?", "The invoice is 1250000 VND.", "Delivery is every Friday."])("does not reject ordinary business text", (text) => {
+it.each(["What is your password policy?", "Your password is case-sensitive.", "The API key is generated in Settings.", "The invoice is 1250000 VND.", "Delivery is every Friday."])("does not reject ordinary business text", (text) => {
   expect(containsTwinCredential(text)).toBe(false);
 });

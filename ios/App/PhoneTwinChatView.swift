@@ -12,6 +12,7 @@ struct PhoneTwinChatView: View {
     @State private var draft = ""
     @State private var replyTo: Int64?
     @State private var prompt: String?
+    @State private var paused = false
     @State private var sensitive = false
     @State private var failed = false
     @Environment(\.scenePhase) private var phase
@@ -25,7 +26,12 @@ struct PhoneTwinChatView: View {
                 Button { Task { await unlock() } } label: { Text("Unlock chat", tableName: "PhoneTwin") }
                     .disabled(authContext != nil)
                 if unlockFailed { Text("Unlock with your phone credentials to continue.", tableName: "PhoneTwin") }
-            } else if phase == .active {
+            } else if let store {
+                PhoneTwinProfileView(store: store, changed: { load(cursors) }, deleted: {
+                    draft = ""; replyTo = nil; prompt = nil; self.store = nil; entries = []; cursors = []
+                })
+                if paused { Text("Learning and recall are paused.", tableName: "PhoneTwin") }
+                PhoneTwinImportView(store: store, paused: paused) { load(cursors) }
                 if hasOlder, let first = entries.first {
                     Button { load(cursors + [first.id]) } label: { Text("Older messages", tableName: "PhoneTwin") }
                 }
@@ -40,10 +46,11 @@ struct PhoneTwinChatView: View {
                             Button { setDraft(draft, replyingTo: entry.id, prompt: entry.text) } label: { Text("Answer this question", tableName: "PhoneTwin") }
                         }
                         if entry.candidate {
+                            if !paused, let answer = entry.answer { PhoneTwinEditAnswer(initial: answer) { value in mutate { try $0.editAnswer(entry.id, answer: value) } } }
                             Button { mutate { try $0.approve(entry.id, enabled: !entry.approved) } } label: {
                                 if entry.approved { Text("Withdraw lesson", tableName: "PhoneTwin") }
                                 else { Text("Approve lesson", tableName: "PhoneTwin") }
-                            }
+                            }.disabled(paused && !entry.approved)
                         } else if let answer = entry.recalled {
                             LabeledContent { Text(verbatim: answer) } label: { Text("AI Twin", tableName: "PhoneTwin") }
                         }
@@ -65,9 +72,10 @@ struct PhoneTwinChatView: View {
                 Button {
                     if mutate(latest: true, { _ = try $0.send(draft, replyingTo: replyTo) }) { draft = ""; replyTo = nil; prompt = nil }
                 } label: { Text("Send", tableName: "PhoneTwin") }
-                .disabled(sensitive || (replyTo != nil && prompt == nil) || draft.utf16.count > 2000 || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(paused || sensitive || (replyTo != nil && prompt == nil) || draft.utf16.count > 2000 || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
+        .opacity(phase == .active ? 1 : 0)
         .privacySensitive()
         .navigationTitle(Text("On-device AI Twin", tableName: "PhoneTwin"))
         .onChange(of: phase) { _, next in if next == .background { lock() } }
@@ -140,6 +148,7 @@ struct PhoneTwinChatView: View {
     private func load(_ pages: [Int64]) {
         guard let store else { return }
         do {
+            paused = try store.profile().paused
             let page = try store.page(before: pages.last)
             entries = page.entries
             cursors = pages

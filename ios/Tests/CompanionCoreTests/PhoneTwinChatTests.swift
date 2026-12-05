@@ -33,6 +33,107 @@ final class PhoneTwinChatTests: XCTestCase {
         _ = try chat.send("4432 1098 7654 3210")
     }
 
+    func testImportRejectsSensitiveDraftPairsSourceNamesAndEdits() throws {
+        let chat = try PhoneTwinChat(path: ":memory:")
+        var draft = PhoneTwinImportDraft()
+        draft.transcript = "safe fragment"
+        try chat.saveImportDraft(draft)
+        draft.transcript += "\nOTP: 123456"
+        XCTAssertThrowsError(try chat.saveImportDraft(draft))
+        XCTAssertTrue(try chat.importDraft().transcript.isEmpty)
+        XCTAssertThrowsError(try chat.importLessons(name: "safe.md", pairs: [("Office?", "North"),("What is the password?", "example")]))
+        XCTAssertThrowsError(try chat.importLessons(name: "token=value.txt", pairs: [("Office?", "North")]))
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        let id = try chat.send("Q: Office?\nA: North")
+        try chat.approve(id, enabled: true)
+        XCTAssertThrowsError(try chat.editAnswer(id, answer: "4111-1111-1111-1111"))
+        XCTAssertThrowsError(try chat.saveProfile(name: "OTP: 123456", paused: false))
+        XCTAssertFalse(String(decoding: try chat.exportLessons(), as: UTF8.self).contains("4111"))
+    }
+
+    func testPrivateProfileEditingExportPauseAndDeleteAfterReopening() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var chat = try PhoneTwinChat(path: path)
+        let id = try chat.send("Q: Who?\nA: Ana")
+        try chat.saveProfile(name: "Home", paused: false)
+        try chat.approve(id, enabled: true)
+        _ = try chat.send("Who?")
+        try chat.editAnswer(id, answer: "Binh")
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        try chat.approve(id, enabled: true)
+        try chat.importLessons(name: "note.txt", pairs: [("When?", "Tomorrow")])
+        _ = try chat.send("Q: Hidden?\nA: Private")
+        let dump = try XCTUnwrap(JSONSerialization.jsonObject(with: chat.exportLessons()) as? [String:Any])
+        XCTAssertEqual(dump["name"] as? String, "Home")
+        XCTAssertEqual((dump["lessons"] as? [[String:String]])?.compactMap { $0["answer"] }.sorted(), ["Binh","Tomorrow"])
+        try chat.saveProfile(name: "Home", paused: true)
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertTrue(try chat.profile().paused)
+        XCTAssertNil(try chat.page().entries.first { $0.text == "Who?" }?.recalled)
+        XCTAssertThrowsError(try chat.exportLessons())
+        XCTAssertThrowsError(try chat.send("Who?"))
+        XCTAssertThrowsError(try chat.approve(id, enabled: true))
+        XCTAssertThrowsError(try chat.importLessons(name: "later", pairs: [("Q","A")]))
+        try chat.saveDraft("draft", parent: nil)
+        try chat.deleteTwin()
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertTrue(try chat.page().entries.isEmpty)
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        XCTAssertTrue(try chat.profile().name.isEmpty)
+        XCTAssertTrue(try chat.draft().body.isEmpty)
+    }
+
+    func testImportDraftSurvivesRestartAndConflictingSourcesWithdrawIndependently() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var chat = try PhoneTwinChat(path: path)
+        var draft = PhoneTwinImportDraft()
+        draft.transcript = "Where?\nNorth"; draft.name = "file.md"
+        draft.question = "Where?"; draft.answer = "North"; draft.selected = [["Where?","North"]]
+        try chat.saveImportDraft(draft)
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertEqual(try chat.importDraft().selected, draft.selected)
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        XCTAssertThrowsError(try chat.importLessons(name: "invalid", pairs: [("Where?","North"),("Where?","South")]))
+        XCTAssertEqual(try chat.importDraft().transcript, draft.transcript)
+        try chat.importLessons(name: "north.md", pairs: [("Where?","North")])
+        XCTAssertTrue(try chat.importDraft().transcript.isEmpty)
+        try chat.importLessons(name: "south.md", pairs: [("Where?","South")])
+        _ = try chat.send("Where?")
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        let sources = try chat.importedSources()
+        try chat.withdrawImport(try XCTUnwrap(sources.first { $0.name == "north.md" }).id)
+        XCTAssertEqual(try chat.page().entries.last?.recalled, "South")
+        try chat.withdrawImport(try XCTUnwrap(sources.first { $0.name == "south.md" }).id)
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        try chat.saveImportDraft(draft)
+        try chat.saveImportDraft(PhoneTwinImportDraft())
+        XCTAssertTrue(try chat.importDraft().transcript.isEmpty)
+    }
+
+    func testImportedSourcesRemainSeparateFromChatAndWithdrawAtomically() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var chat = try PhoneTwinChat(path: path)
+        _ = try chat.send("Where?")
+        try chat.saveDraft("unfinished", parent: nil)
+        XCTAssertThrowsError(try chat.importLessons(name: "notes.md", pairs: [("Where?","wrong"), ("Where?","partial")]))
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        try chat.importLessons(name: "notes.md", pairs: [("Where?","Hà Nội"), ("When?","Tomorrow")])
+        XCTAssertEqual(try chat.draft().body, "unfinished")
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        _ = try chat.send("Where?")
+        XCTAssertEqual(try chat.page().entries.last?.recalled, "Hà Nội")
+        let source = try XCTUnwrap(chat.importedSources().first)
+        XCTAssertEqual(source.name, "notes.md")
+        XCTAssertEqual(try chat.importedExcerpts(source.id).map { $0.1 }, ["Hà Nội", "Tomorrow"])
+        try chat.withdrawImport(source.id)
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+    }
+
     func testReplyTracksApprovalAmbiguityAndSourceAcrossRestart() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

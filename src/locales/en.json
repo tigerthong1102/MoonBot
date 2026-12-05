@@ -2190,6 +2190,7 @@
   "settings.aiTwin.continueScanning": "Continue checking conversations",
   "settings.aiTwin.personalScanning": "Checking which personal conversations are eligible…",
   "settings.aiTwin.scanPaused": "Verification paused. Continue when you are ready.",
+  "settings.aiTwin.sourceChanged": "Verification paused because the saved conversations or device permissions changed. Check the source and try again.",
   "settings.aiTwin.scanChanged": "Verification paused because saved data kept changing. Continue when activity settles.",
   "settings.aiTwin.personalTooLarge": "Automatic learning is paused because the conversation history exceeds the current verification limit. You can turn off automatic learning and select individual conversations.",
   "settings.aiTwin.enableDesktopAutomatic": "Allow learning from new desktop conversations",

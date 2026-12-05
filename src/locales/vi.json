@@ -1349,6 +1349,7 @@
   "settings.aiTwin.continueScanning": "Tiếp tục kiểm tra hội thoại",
   "settings.aiTwin.personalScanning": "Đang kiểm tra những hội thoại cá nhân đủ điều kiện…",
   "settings.aiTwin.scanPaused": "Đã tạm dừng xác minh. Bạn có thể tiếp tục khi đã sẵn sàng.",
+  "settings.aiTwin.sourceChanged": "Đã tạm dừng xác minh vì hội thoại đã lưu hoặc quyền thiết bị đã thay đổi. Hãy kiểm tra nguồn và thử lại.",
   "settings.aiTwin.scanChanged": "Đã tạm dừng xác minh vì dữ liệu đã lưu liên tục thay đổi. Bạn có thể tiếp tục khi hoạt động lắng xuống.",
   "settings.aiTwin.personalTooLarge": "Đã tạm dừng học tự động vì không gian làm việc vượt giới hạn xác minh hiện tại. Bạn có thể tắt học tự động và chọn từng hội thoại.",
   "settings.aiTwin.enableDesktopAutomatic": "Cho phép học từ hội thoại mới trên máy tính",

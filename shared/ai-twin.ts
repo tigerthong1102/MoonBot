@@ -89,7 +89,7 @@ export interface AiTwinLearningView {
   examples: AiTwinLearningExample[];
   conflictingQuestions?: string[];
   incompleteSources?: string[];
-  personalDiscovery?: "scanning" | "too_large" | "workspace_changed";
+  personalDiscovery?: "scanning" | "too_large" | "workspace_changed" | "source_changed";
 }
 
 export interface AiTwinLearnedStyle {

@@ -12,10 +12,13 @@ import { createZaloPairingRoutes } from "./zalo-pairing.ts";
 import { createZaloWorkflowReviewRoutes } from "./zalo-workflow-review.ts";
 import { zaloPeriodService } from "./zalo-period-report.ts";
 export { zaloPeriodService };
-import { createZaloOfficialRoutes, zaloOwnerQrEnabled } from "./zalo-official.ts";
+import { createZaloOfficialRoutes, zaloOwnerQrEnabled, zaloOwnerDiscoveryEnabled } from "./zalo-official.ts";
 import { createZaloOwnerLocalReplyRoutes } from "./zalo-owner-local-reply.ts";
 import { createZaloClawbotSession } from "../zalo-clawbot-session.ts";
 import { createZaloClawbotSessionRoutes } from "./zalo-clawbot-session.ts";
+import { createZaloOwnerDiscovery } from "../zalo-owner-discovery.ts";
+import { createZaloOwnerDiscoveryRoutes } from "./zalo-owner-discovery.ts";
+import { createZaloOwnerPairingRoutes } from "./zalo-owner-pairing.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface SetupImportRouteDeps {
@@ -95,5 +98,6 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
 
 export function createDesktopImportRoutes(deps: SetupImportRouteDeps): RouteHandler[] {
   const sessions = createZaloClawbotSession({ allowed: zaloOwnerQrEnabled });
-  return [createSetupImportRoutes(deps), createZaloOfficialRoutes(deps.local), createZaloPairingRoutes(deps.local), createZaloReplyRoutes(deps.local), createZaloOwnerLocalReplyRoutes(deps.local, undefined, undefined, undefined, undefined, sessions), createZaloClawbotSessionRoutes(deps.local, sessions), createZaloWorkflowReviewRoutes(deps.local), createZaloErasureRoutes(deps.local), zaloPeriodService(deps.local, { onChanged: deps.onLocalReportScheduleChanged }).route, createZaloKnowledgeRoutes(deps.local)];
+  const discovery = createZaloOwnerDiscovery({ allowed: zaloOwnerDiscoveryEnabled });
+  return [createSetupImportRoutes(deps), createZaloOfficialRoutes(deps.local), createZaloPairingRoutes(deps.local), createZaloReplyRoutes(deps.local), createZaloOwnerLocalReplyRoutes(deps.local, undefined, undefined, undefined, undefined, sessions), createZaloClawbotSessionRoutes(deps.local, sessions), createZaloOwnerDiscoveryRoutes(deps.local, discovery), createZaloOwnerPairingRoutes(deps.local, discovery), createZaloWorkflowReviewRoutes(deps.local), createZaloErasureRoutes(deps.local), zaloPeriodService(deps.local, { onChanged: deps.onLocalReportScheduleChanged }).route, createZaloKnowledgeRoutes(deps.local)];
 }

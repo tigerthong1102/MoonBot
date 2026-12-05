@@ -174,3 +174,17 @@ it("retains only the account-wide unknown-send guard when a different grant repl
   expect(f.store.preview({ grantId, sourceId: "new-source" }, "different message")).toBeUndefined();
   expect(t.calls).toEqual(["getMe", "sendMessage"]);
 });
+
+it("keeps an acknowledged receipt durable when the access check fails after sending", async () => {
+  const f = fixture();
+  let failAccess = false;
+  const store = createZaloReplyStore(f.db, "fixture-bot", () => {
+    if (failAccess) throw new Error("access unavailable");
+    return true;
+  }, f.now);
+  const preview = store.preview({ grantId: f.grantId, sourceId: "fixture-source" }, text)!;
+  const provider = transport(undefined, () => { failAccess = true; return ok({ message_id: "fixture-receipt" }); });
+  expect(await store.send(from(preview), token, signal(), provider.request)).toEqual({ status: "unknown" });
+  failAccess = false;
+  expect(store.source({ grantId: f.grantId, sourceId: "fixture-source" })).toMatchObject({ delivery: "acknowledged", receiptId: "fixture-receipt", accountHeld: false });
+});

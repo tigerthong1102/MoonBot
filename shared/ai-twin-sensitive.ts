@@ -20,6 +20,10 @@ export function containsTwinCredential(text: string): boolean {
   }
   const normalized = text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
   if (/\b(?:otp|ma\s*xac\s*thuc|cvv|cvc|pin)\s*[:=]?\s*\d{3,8}\b/u.test(normalized)) return true;
+  // An explicit password assignment can contain a single word or character.
+  // Keep the standalone English case-sensitivity notice usable as policy copy.
+  const policyNotice = /^(?:your|the) (?:password|passcode) is case[- ](?:in)?sensitive[.!]?$/iu.test(text.trim());
+  if (!policyNotice && /\b(?:password|passcode|passwd|mat\s*khau)\b["']?\s*(?:cua\s+toi\s*)?(?::|=|\bla\b|\bis\b)\s*\S/u.test(normalized)) return true;
   const assignment = /\b(?:password|passcode|passwd|mat\s*khau|ma\s*(?:otp|pin|cvv|cvc)|otp|pin|cvv|cvc|api[ _-]*key|access[ _-]*token|auth[ _-]*token)\b["']?\s*(?:cua\s+toi\s*)?(:|=|\bla\b|\bis\b)\s*(["']?)([^\s,;"']{3,})/gu;
   for (const match of normalized.matchAll(assignment)) {
     const value = match[3]!.replace(/[.!?]+$/u, "");

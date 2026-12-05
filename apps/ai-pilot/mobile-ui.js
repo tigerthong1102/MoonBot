@@ -1,4 +1,5 @@
 import { installInboxSelects } from "./inbox-select.js";
+import { installReminders } from "./mobile-reminder-ui.js";
 import { copyText } from "./clipboard-write.js";
 
 let callback = location.pathname === "/mobile/callback" ? new URLSearchParams(location.search) : null;
@@ -31,7 +32,9 @@ function status(message = "", announcement = message) {
   const live = el("announcement");
   if (live.textContent !== announcement) live.textContent = announcement;
 }
+const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
 function signedOut() {
+  clearReminders();
   clearTimeout(syncTimer);
   syncRevision = undefined;
   explicitNew = false;

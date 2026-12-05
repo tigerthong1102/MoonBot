@@ -1,0 +1,20 @@
+<resources>
+    <string name="today_title">Hôm nay và lời nhắc</string>
+    <string name="today_replies">Phản hồi đã hoàn tất hôm nay</string>
+    <string name="today_no_replies">Hôm nay chưa có phản hồi hoàn tất.</string>
+    <string name="today_receipts">Lời nhắc đã ghi nhận hôm nay</string>
+    <string name="today_no_receipts">Hôm nay chưa ghi nhận lời nhắc nào.</string>
+    <string name="today_schedules">Lời nhắc hằng ngày</string>
+    <string name="today_no_schedules">Chưa có lời nhắc hằng ngày.</string>
+    <string name="today_additional">Số phản hồi khác: %1$d</string>
+    <string name="today_failed">Chưa tải được hoạt động hôm nay.</string>
+    <string name="today_add">Thêm lời nhắc hằng ngày</string>
+    <string name="today_name">Tên lời nhắc</string>
+    <string name="today_clock">Giờ hằng ngày (HH:mm)</string>
+    <string name="today_remove">Xóa lời nhắc hằng ngày</string>
+    <string name="today_review">Chưa xác nhận được thay đổi. Hãy kiểm tra danh sách hiện tại trước khi thử lại.</string>
+    <string name="today_open_receipts">Mở Hôm nay và lời nhắc để xem các lời nhắc đã ghi nhận cho tài khoản của bạn.</string>
+    <string name="today_next">Lần tới: %1$s</string>
+    <string name="today_remove_scope">Xóa lời nhắc hằng ngày này cũng sẽ xóa các lần đã ghi nhận của lời nhắc khỏi tài khoản của bạn.</string>
+    <string name="today_undo">Hoàn tác xóa trong 10 giây</string>
+</resources>

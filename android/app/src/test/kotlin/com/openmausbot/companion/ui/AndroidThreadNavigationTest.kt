@@ -16,7 +16,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -36,6 +38,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -66,6 +69,7 @@ class AndroidThreadNavigationTest {
     private lateinit var scene: WiringScene
     private val requests = ConcurrentLinkedQueue<RecordedRequest>()
     private var instanceCatalog = """{"instances":[]}"""
+    private var reminderListing = """{"account":"alice","revision":7,"reminders":[{"id":"fixture-id","title":"Morning","time":"09:30","timeZone":"UTC","nextAt":1000}]}"""
     private var answerAction: (RecordedRequest) -> MockResponse = { MockResponse().setResponseCode(503) }
     private var answerHistory: () -> MockResponse = { json("""{"messages":[],"hasMore":false}""") }
     private val unavailable = "The computer answered with an error (503)."
@@ -86,6 +90,9 @@ class AndroidThreadNavigationTest {
                 requests.add(request)
                 return when {
                     request.method != "GET" -> answerAction(request)
+                    request.path == "/.well-known/openmausbot/environment" -> json("""{"environmentId":"startupbot-mobile:fixture","label":"Fixture"}""")
+                    request.path?.startsWith("/api/today?since=") == true -> json("""{"lines":[{"id":"r","title":"Finished chat","at":1000}],"moreLines":0,"reminders":[]}""")
+                    request.path == "/api/reminders" -> json(reminderListing)
                     request.path == "/api/instances" -> json(instanceCatalog)
                     request.path?.startsWith("/api/threads/") == true -> answerHistory()
                     else -> MockResponse().setResponseCode(404)
@@ -122,6 +129,110 @@ class AndroidThreadNavigationTest {
         assertEquals("/api/bots/${opened.id}/tasks/first", patch.path)
         assertTrue(patch.body.readUtf8().contains("fixture/second"))
         assertTrue(requests.none { it.path == "/api/config" || it.path == "/api/voices" })
+    }
+
+    @Test
+    fun `native Today preserves newer edits on delayed acknowledgement and rotates the consumed ID once`() {
+        val original = DailyReminderDraft("UTC", title = "First")
+        for (edited in listOf(original, original.copy(title = "Second"), original.copy(time = "12:30"))) {
+            val next = edited.acknowledge(original.id, original.title, original.time, original.zone)
+            kotlin.test.assertNotEquals(original.id, next.id)
+            assertEquals(if (edited == original) "" else edited.title, next.title)
+            assertEquals(edited.time, next.time)
+            assertEquals(next, next.acknowledge(original.id, edited.title, edited.time, edited.zone))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp")
+    fun `native Today shows completed chats and defers deletion for Undo and uses the displayed revision`() {
+        answerAction = { json("""{"account":"alice","revision":8,"reminders":[]}""") }
+        mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Finished chat", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        val warning = compose.onNodeWithText("Removing this daily reminder also deletes its recorded occurrences from your account.")
+        compose.mainClock.advanceTimeBy(1_000)
+        warning.performScrollTo()
+        compose.mainClock.advanceTimeBy(1_000)
+        warning.assertIsDisplayed()
+        compose.onNodeWithText("Remove Morning").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Undo removal within 10 seconds").assertExists()
+        compose.mainClock.advanceTimeBy(5_000)
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+        compose.onNodeWithText("Undo removal within 10 seconds").performScrollTo().assertIsDisplayed().performClick()
+        compose.mainClock.advanceTimeBy(10_100)
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+        compose.onNodeWithText("Remove Morning").performClick()
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+        compose.onNodeWithText("Undo removal within 10 seconds").assertExists()
+        compose.mainClock.advanceTimeBy(10_100)
+        compose.onNodeWithText("Undo removal within 10 seconds").assertDoesNotExist()
+        compose.waitUntil(5_000) { requests.any { it.path == "/api/reminders/remove" } }
+        val body = requests.single { it.path == "/api/reminders/remove" }.body.readUtf8()
+        assertTrue(body.contains("\"revision\":7") && body.contains("\"account\":\"alice\"") && body.contains("fixture-id"))
+    }
+
+    @Test
+    fun `native Today cancels pending removal when the screen closes`() {
+        val visible = androidx.compose.runtime.mutableStateOf(true)
+        mount(mobile = true) { if (visible.value) NativeTodayButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Remove Morning").performClick()
+        compose.onNodeWithText("Undo removal within 10 seconds").assertExists()
+        compose.runOnIdle { visible.value = false }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(10_100)
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+    }
+
+    @Test
+    fun `native Today refreshes a conflicting revision and requires a fresh create confirmation`() {
+        val revisionConflict = AtomicInteger()
+        answerAction = {
+            if (revisionConflict.getAndIncrement() == 0) {
+                reminderListing = """{"account":"alice","revision":8,"reminders":[]}"""
+                MockResponse().setResponseCode(409)
+            } else json("""{"account":"alice","revision":9,"reminders":[]}""")
+        }
+        mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Add daily reminder").performClick()
+        compose.onNodeWithText("Reminder title").performTextInput("Sales review")
+        compose.onAllNodesWithText("Add daily reminder").onLast().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Could not confirm",substring = true).fetchSemanticsNodes().isNotEmpty() &&
+            compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().size == 1 }
+        assertEquals(1, revisionConflict.get())
+        compose.onNodeWithText("Add daily reminder").performClick()
+        compose.onAllNodesWithText("Add daily reminder").onLast().performClick()
+        compose.waitUntil(5_000) { revisionConflict.get() == 2 }
+        val bodies = requests.filter { it.path == "/api/reminders/create" }.map { org.json.JSONObject(it.body.readUtf8()) }
+        assertEquals(listOf(7,8), bodies.map { it.getInt("revision") })
+        assertEquals(1, bodies.map { it.getString("id") }.distinct().size)
+        assertTrue(bodies.all { it.getString("account") == "alice" && it.getString("time") == "09:00" })
+    }
+
+    @Test
+    fun `native Today releases a cancelled save after the client changes under the same connection ID`() {
+        val replacing = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        mount(mobile = true, beforeConnectionSave = { replacing.complete(Unit); resume.await() }) {
+            NativeTodayButton(scene.session, "thread-fixture")
+        }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Remove Morning").performClick()
+        compose.runOnIdle { assertTrue(scene.session.updateAddress(server.url("/").toString())) }
+        compose.waitUntil(5_000) { replacing.isCompleted }
+        compose.mainClock.advanceTimeBy(10_100)
+        compose.runOnIdle { resume.complete(Unit) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Could not confirm", substring = true).fetchSemanticsNodes().isNotEmpty() &&
+            compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+        assertEquals("thread-fixture", scene.session.connection.value?.id)
+        compose.onNodeWithText("Remove Morning").performClick()
+        compose.onNodeWithText("Undo removal within 10 seconds").performScrollTo().assertIsDisplayed().performClick()
     }
 
     @Test
@@ -378,6 +489,8 @@ class AndroidThreadNavigationTest {
 
     private fun mount(
         bot: Bot = fixture,
+        mobile: Boolean = false,
+        beforeConnectionSave: suspend () -> Unit = {},
         events: (Int) -> Flow<StreamFrame> = {
             flow {
                 emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
@@ -387,7 +500,9 @@ class AndroidThreadNavigationTest {
         content: @Composable () -> Unit,
     ) {
         scene = WiringScene(
-            connection = Connection(id = "thread-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port),
+            connection = Connection(id = "thread-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port,
+                serverEnvironmentId = if (mobile) "startupbot-mobile:fixture" else null),
+            beforeConnectionSave = beforeConnectionSave,
             fleet = Fleet(listOf(bot), emptyList()),
             events = events,
         )
@@ -395,12 +510,14 @@ class AndroidThreadNavigationTest {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
                 CompanionTheme(darkTheme = false) {
                     val state by scene.session.state.collectAsState()
-                    if (state.bot(bot.id) != null) content()
+                    if (mobile || state.bot(bot.id) != null) content()
                 }
             }
         }
-        compose.runOnIdle { scene.session.connect() }
-        compose.waitUntil(5_000) { scene.session.state.value.bot(bot.id) != null }
+        if (!mobile) {
+            compose.runOnIdle { scene.session.connect() }
+            compose.waitUntil(5_000) { scene.session.state.value.bot(bot.id) != null }
+        }
         compose.waitForIdle()
     }
 

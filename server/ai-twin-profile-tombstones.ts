@@ -21,7 +21,8 @@ function profileKey(workspace: string) {
 export function bindTwinProfileGuard(ledger: ReturnType<typeof createTwinProfileTombstones>, workspace: string): TwinMemoryGuard {
   workspaceName.parse(workspace);
   const cursorKey = ledger.cursorKey(workspace);
-  const cursorShape = z.strictObject({ twinId: z.uuid(), generation: z.uuid(), updatedAt: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER), id: z.uuid(), expiresAt: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) });
+  const cursorBase = { twinId: z.uuid(), generation: z.uuid(), updatedAt: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER), id: z.uuid(), expiresAt: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) };
+  const cursorShape = z.discriminatedUnion("purpose", [z.strictObject({ ...cursorBase, purpose: z.literal("page") }), z.strictObject({ ...cursorBase, purpose: z.literal("candidate"), questionDigest: z.string().regex(/^[a-f0-9]{64}$/), audienceDigest: z.string().regex(/^[a-f0-9]{64}$/), sourceWitness: z.string().regex(/^[a-f0-9]{64}$/).optional() })]);
   const aad = Buffer.from(workspace, "utf8");
   return {
     assertWorkspace: requested => { if (requested !== workspace) throw new Error("Twin deletion ledger workspace mismatch"); },

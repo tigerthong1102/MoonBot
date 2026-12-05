@@ -251,6 +251,7 @@ it("withdraws every indexed alias of a source in one revision", () => {
   expect(memory.forgetSource("workspace", "00000000-0000-4000-8000-000000000002", 2, "source-a", () => true)).toEqual({ revision: 2, removed: 0 });
   expect(memory.profile("workspace")?.revision).toBe(2);
   expect(memory.purgeWithdrawn("workspace")).toBe(1);
+  expect(db.prepare("SELECT count(*) AS n FROM twin_memory_tokens WHERE lesson_id=?").get(source.id)?.n).toBe(0);
   db.close();
 });
 
@@ -276,15 +277,15 @@ it("requires current source, provider and recipient grants for an external conve
   const source = { ...lesson("When is delivery?"), allowProvider: true as const,
     origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
   memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [source]);
-  const allow = () => true;
-  expect(() => memory.providerConversationLesson("workspace", twinId, 1, source.id, () => false, allow, () => "verified")).toThrow("Recipient access not authorized");
-  expect(memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, () => false, () => "verified")).toBeUndefined();
-  expect(memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, allow, () => "revoked")).toBeUndefined();
-  expect(() => memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, allow, () => "pending")).toThrow("Twin source verification pending");
-  expect(memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, allow, (_origin, context) => context.purpose === "external" ? "verified" : "revoked")?.answer).toBe(source.answer);
-  expect(() => memory.providerConversationLesson("workspace", twinId, 2, source.id, allow, allow, () => "verified")).toThrow(TwinMemoryRevisionConflict);
+  const allow = () => true, proof = () => ({ status: "verified" as const, witness: "a".repeat(64) });
+  expect(() => memory.providerConversationLesson("workspace", twinId, 1, source.id, () => false, allow, proof)).toThrow("Recipient access not authorized");
+  expect(memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, () => false, proof)).toBeUndefined();
+  expect(memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, allow, () => ({ status: "revoked" }))).toBeUndefined();
+  expect(() => memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, allow, () => ({ status: "pending" }))).toThrow("Twin source verification pending");
+  expect(memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, allow, (_origin, context) => context.purpose === "external" && context.twinId === twinId && context.lessonId === source.id && context.revision === 1 && context.question === source.question && context.answer === source.answer ? proof() : { status: "revoked" })?.lesson.answer).toBe(source.answer);
+  expect(() => memory.providerConversationLesson("workspace", twinId, 2, source.id, allow, allow, proof)).toThrow(TwinMemoryRevisionConflict);
   memory.forgetSource("workspace", twinId, 1, "source-a", () => true);
-  expect(memory.providerConversationLesson("workspace", twinId, 2, source.id, allow, allow, () => "verified")).toBeUndefined();
+  expect(memory.providerConversationLesson("workspace", twinId, 2, source.id, allow, allow, proof)).toBeUndefined();
   db.close();
 });
 
@@ -298,6 +299,78 @@ it("requires fresh provider consent when lesson content changes", () => {
   expect(() => memory.save("workspace", twinId, 2, { ...shared, answer: "Monday." })).toThrow("Provider access not authorized");
   expect(memory.exact("workspace", twinId, shared.question)?.answer).toBe(shared.answer);
   expect(memory.save("workspace", twinId, 2, { ...shared, answer: "Monday." }, undefined, () => true)).toBe(3);
+  db.close();
+});
+
+it("uses bounded candidate retrieval and requires semantic verification and per-lesson consent", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  const three = { ...lesson("Chính sách giao hàng trong 3 ngày?", "Trong ba ngày."), allowProvider: true as const };
+  const five = { ...lesson("Chính sách giao hàng trong 5 ngày?", "Trong năm ngày."), allowProvider: true as const };
+  const warranty = { ...lesson("Chính sách bảo hành trong 3 ngày?", "Bảo hành ba ngày."), allowProvider: true as const };
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [three, five, warranty]);
+  const question = "chinh sach giao hang 3 ngay?", allow = () => true, owner = () => ({ binding: "a".repeat(64) }), recipient = () => ({ binding: "b".repeat(64), allowedLessonIds: [three.id] }), proof = () => ({ status: "verified" as const, witness: "c".repeat(64) });
+  expect(() => memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", () => undefined, allow, proof)).toThrow("Audience access not authorized");
+  expect(() => memory.candidatesForProvider("workspace", twinId, question, "owner", "owner-a", () => Promise.resolve({}) as unknown as { binding: string }, allow, proof)).toThrow("Audience access not authorized");
+  const result = memory.candidatesForProvider("workspace", twinId, question, "owner", "owner-a", owner, allow, proof);
+  expect(result.status).toBe("ready");
+  expect(result).toMatchObject({ requiresSemanticVerification: true });
+  expect(result.candidates.map(item => item.question)).toEqual([three.question]);
+  expect(result.candidates[0]).not.toHaveProperty("origin");
+  expect(result.candidates[0]).not.toHaveProperty("aliases");
+  const handle = result.candidates[0]!.handle;
+  expect(memory.resolveCandidateForProvider("workspace", twinId, question, "owner", "owner-a", handle, owner, allow, proof).answer).toBe(three.answer);
+  expect(() => memory.resolveCandidateForProvider("workspace", twinId, question, "owner", "owner-b", handle, owner, allow, proof)).toThrow("Twin candidate unavailable");
+  expect(() => memory.resolveCandidateForProvider("workspace", twinId, "different question", "owner", "owner-a", handle, owner, allow, proof)).toThrow("Twin candidate unavailable");
+  expect(memory.candidatesForProvider("workspace", twinId, question, "owner", "owner-a", owner, () => false, proof).status).toBe("permission_required");
+  expect(memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", recipient, () => false, proof).status).toBe("unavailable");
+  const shared = memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", recipient, allow, proof);
+  expect(shared.candidates.map(item => item.question)).toEqual([three.question]);
+  expect(() => memory.resolveCandidateForProvider("workspace", twinId, question, "recipient", "recipient-b", shared.candidates[0]!.handle, recipient, allow, proof)).toThrow("Twin candidate unavailable");
+  expect(() => memory.resolveCandidateForProvider("workspace", twinId, question, "recipient", "recipient-a", shared.candidates[0]!.handle, () => ({ binding: "b".repeat(64), allowedLessonIds: [] }), allow, proof)).toThrow("Twin candidate unavailable");
+  expect(() => memory.resolveCandidateForProvider("workspace", twinId, question, "recipient", "recipient-a", shared.candidates[0]!.handle, () => ({ binding: "d".repeat(64), allowedLessonIds: [three.id] }), allow, proof)).toThrow("Twin candidate unavailable");
+  memory.forget("workspace", twinId, 1, three.id);
+  expect(db.prepare("SELECT count(*) AS n FROM twin_memory_tokens WHERE lesson_id=?").get(three.id)?.n).toBe(0);
+  expect(() => memory.resolveCandidateForProvider("workspace", twinId, question, "owner", "owner-a", handle, owner, allow, proof)).toThrow("Twin candidate unavailable");
+  expect(memory.candidatesForProvider("workspace", twinId, question, "owner", "owner-a", owner, allow, proof).candidates).toEqual([]);
+  db.close();
+});
+
+it("blocks candidate use while conversation source verification is pending", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  const sourced = { ...lesson("Chính sách giao hàng trong 3 ngày?"), allowProvider: true as const,
+    origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [sourced]);
+  const allow = () => true;
+  const result = memory.candidatesForProvider("workspace", twinId, "chinh sach giao hang 3 ngay?", "owner", "owner-a", () => ({ binding: "a".repeat(64) }), allow, () => ({ status: "pending" }));
+  expect(result).toEqual({ status: "verification_pending", candidates: [] });
+  const owner = () => ({ binding: "a".repeat(64) }), verified = () => ({ status: "verified" as const, witness: "b".repeat(64) });
+  const ready = memory.candidatesForProvider("workspace", twinId, "chinh sach giao hang 3 ngay?", "owner", "owner-a", owner, allow, verified);
+  expect(ready.status).toBe("ready");
+  expect(JSON.stringify(ready)).not.toContain("source-a");
+  expect(() => memory.resolveCandidateForProvider("workspace", twinId, "chinh sach giao hang 3 ngay?", "owner", "owner-a", ready.candidates[0]!.handle, owner, allow, () => ({ status: "verified", witness: "c".repeat(64) }))).toThrow("Twin candidate unavailable");
+  db.close();
+});
+
+it("does not combine unrelated words from different approved questions into a match", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  const saved = { ...lesson("Phí giao hàng nội thành?"), aliases: ["Cước vận chuyển khu vực trung tâm?"], allowProvider: true as const };
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [saved]);
+  const result = memory.candidatesForProvider("workspace", twinId, "phi van?", "owner", "owner-a", () => ({ binding: "a".repeat(64) }), () => true, () => ({ status: "verified", witness: "b".repeat(64) }));
+  expect(result).toEqual({ status: "no_match", candidates: [] });
+  db.close();
+});
+
+it("does not let private lessons outside a recipient grant influence candidate search", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  const shared = { ...lesson("Chính sách giao hàng trong 3 ngày?"), allowProvider: true as const };
+  const privateRows = Array.from({ length: 600 }, (_, n) => lesson(`Chính sách giao hàng trong 3 ngày cho khu vực ${String.fromCharCode(65 + Math.floor(n / 26))}${String.fromCharCode(65 + n % 26)}?`));
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [shared, ...privateRows]);
+  const owner = () => ({ binding: "a".repeat(64) }), recipient = () => ({ binding: "b".repeat(64), allowedLessonIds: [shared.id] });
+  const question = "chinh sach giao hang 3 ngay?", proof = () => ({ status: "verified" as const, witness: "c".repeat(64) });
+  expect(memory.candidatesForProvider("workspace", twinId, question, "owner", "owner-a", owner, () => true, proof).status).toBe("needs_refinement");
+  const result = memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", recipient, () => true, proof);
+  expect(result.status).toBe("ready");
+  expect(result.candidates.map(item => item.question)).toEqual([shared.question]);
   db.close();
 });
 

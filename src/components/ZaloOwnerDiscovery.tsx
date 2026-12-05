@@ -30,6 +30,7 @@ export function ZaloOwnerDiscovery() {
   const [unexpected, setUnexpected] = useState(false);
   const [qrPending, setQrPending] = useState(false);
   const [webhookManaged, setWebhookManaged] = useState(false);
+  const [webhookUnknown, setWebhookUnknown] = useState(false);
   const [uncertain, setUncertain] = useState(readWarning);
   const [confirmRevoke, setConfirmRevoke] = useState<string>();
   const [pollReady, setPollReady] = useState(false);
@@ -132,7 +133,7 @@ export function ZaloOwnerDiscovery() {
       { kind: "accounts", items: accounts, ...(typeof result.next === "string" ? { next: result.next } : {}) } : { kind: "idle" });
   }
   async function begin() {
-    setQrPending(false); setWebhookManaged(false); setUnexpected(false);
+    setQrPending(false); setWebhookManaged(false); setWebhookUnknown(false); setUnexpected(false);
     const result = await send(discoveryPath, { action: "begin" });
     if (!result) return;
     try {
@@ -180,6 +181,7 @@ export function ZaloOwnerDiscovery() {
     const result = await send(pairingPath, { action: "begin", connectionId: value.id, accountId: value.accountId, dedicatedBot: true, supervised: true });
     if (!result) { if (current.current === value) { cancel(); setFailed(true); } return; }
     if (current.current !== value) return;
+    if (result.state === "webhook-unknown") { cancel(); setWebhookUnknown(true); return; }
     if (result.state !== "waiting" || typeof result.id !== "string" || !uuid.test(result.id) || typeof result.code !== "string" ||
         !/^STARTUPBOT-[A-Za-z0-9_-]{24}$/.test(result.code) || typeof result.expires !== "number" || !Number.isSafeInteger(result.expires) || result.expires <= Date.now() || result.expires > value.expires) { cancel(); setFailed(true); return; }
     update({ kind: "challenge", id: result.id, sessionId: value.id, accountId: value.accountId, code: result.code, expires: result.expires });
@@ -230,6 +232,7 @@ export function ZaloOwnerDiscovery() {
     {failed && <p role="alert">{t("zaloDiscovery.failed")}</p>}
     {unexpected && <p role="alert">{t("zaloDiscovery.unexpected")}</p>}
     {webhookManaged && <p role="alert">{t("zaloDiscovery.webhookManaged")}</p>}
+    {webhookUnknown && <p role="alert">{t("zaloDiscovery.webhookUnknown")}</p>}
     {uncertain && !busy && <><p role="alert">{t("zaloDiscovery.uncertain")}</p><button type="button" className="ui-button justify-self-start" onClick={() => markUncertain(false)}>{t("zaloDiscovery.checked")}</button></>}
     {state.kind === "idle" && <><button type="button" className="ui-button justify-self-start" disabled={busy || uncertain || !listKnown} onClick={() => void begin()}>{t("zaloOwnerQr.begin")}</button><button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => void load()}>{t("zaloDiscovery.list")}</button></>}
     {state.kind === "accounts" && <><p>{t("zaloDiscovery.chooseBot")}</p>{state.items.map(item => <button key={item.grantId} type="button" className="ui-button max-w-full break-all justify-self-start" disabled={busy} onClick={() => update({ kind: "paired", ...item })}>{item.accountId}</button>)}{state.next && <button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => void load(state.next)}>{t("zaloDiscovery.more")}</button>}<button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => void load()}>{t("zaloDiscovery.first")}</button><button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => update({ kind: "idle" })}>{t("zaloDiscovery.add")}</button></>}

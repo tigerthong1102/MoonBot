@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { createZaloOwnerDiscovery } from "../zalo-owner-discovery.ts";
 import { createZaloOwnerPairing } from "../zalo-owner-pairing.ts";
 import { createZaloInbox } from "../zalo-inbox.ts";
-import { verifySupervisedZaloPairing } from "../zalo-official.ts";
+import { verifySupervisedZaloPairing, ZaloOfficialError } from "../zalo-official.ts";
 import { claimZaloSendAccount } from "../zalo-send-receipts.ts";
 import { zaloWrite } from "../zalo-write.ts";
 import { openZaloPrivateDatabase } from "../zalo-private-database.ts";
@@ -102,6 +102,10 @@ export function createZaloOwnerPairingRoutes(local: boolean, discovery: ReturnTy
         try {
           if (!await verifySupervisedZaloPairing(input.accountId, token, AbortSignal.any([controller.signal, session]), request))
             return json(res, 409, { state: "unavailable" });
+        } catch (error) {
+          if (error instanceof ZaloOfficialError && error.code === "webhook-not-found" && !controller.signal.aborted)
+            return json(res, 200, { state: "webhook-unknown" });
+          throw error;
         } finally { preflight = false; }
         if (active || !enabled() || controller.signal.aborted || discovery.token(input.connectionId, input.accountId) !== token)
           return json(res, 409, { state: "unavailable" });

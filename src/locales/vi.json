@@ -12097,6 +12097,7 @@
   "zaloDiscovery.uncertain": "Không rõ Zalo đã chuyển tin thử chưa. Hãy kiểm tra chat trước khi bắt đầu lại; không gửi lặp.",
   "zaloDiscovery.unexpected": "Tin nhận được không khớp mã và không được lưu. Hãy kiểm tra bot thử và cuộc trò chuyện trước khi bắt đầu lại.",
   "zaloDiscovery.webhookManaged": "Bot này đang được quản lý bằng webhook nên không thể ghép theo cách thử có giám sát. Webhook chưa bị thay đổi.",
+  "zaloDiscovery.webhookUnknown": "Zalo chưa xác nhận được trạng thái webhook. Quá trình ghép đã dừng để bảo vệ bot. Hãy kiểm tra cấu hình bot hoặc liên hệ hỗ trợ Zalo.",
   "zaloDiscovery.qrPending": "Zalo chưa xác nhận quét mã. Hãy xác nhận trên Zalo rồi kiểm tra lại.",
   "zaloDiscovery.checked": "Tôi đã kiểm tra chat",
   "zaloDiscovery.revoke": "Ngắt ghép chat",

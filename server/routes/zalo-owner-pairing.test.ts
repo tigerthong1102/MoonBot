@@ -18,13 +18,14 @@ afterEach(() => vi.unstubAllEnvs());
 it.skipIf(process.platform === "win32")("pairs an explicitly supervised private chat through owner-only routes", async () => {
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT", "1");
   const home = mkdtempSync(join(tmpdir(), "zalo-pair-route-"));
-  let code = "", webhookEnabled = false;
+  let code = "", webhookEnabled = false, webhookUnknown = false;
   const request: typeof fetch = async input => {
     const path = new URL(String(input)).pathname;
     if (path === "/agent/request-login") return Response.json({ loginUrl: "https://zalo.me/s/fixture", zbsk: "private-session" });
     if (path === "/agent/get-login-status") return Response.json({ isLogin: true, botToken: "1:private-token", botId: "bot" });
     if (path.endsWith("/getMe")) return Response.json({ ok: true, result: { id: "bot", account_name: "My Bot" } });
-    if (path.endsWith("/getWebhookInfo")) return webhookEnabled ? Response.json({ ok: true, result: { url: "https://example.test/hook" } }) :
+    if (path.endsWith("/getWebhookInfo")) return webhookUnknown ? Response.json({ ok: false, error_code: 404, description: "Not Found" }) :
+      webhookEnabled ? Response.json({ ok: true, result: { url: "https://example.test/hook" } }) :
       Response.json({ ok: true, result: { url: "" } });
     if (path.endsWith("/getUpdates")) return Response.json({ ok: true, result: { event_name: "message.text.received", message: {
       message_id: "message-1", date: Date.now(), from: { id: "owner", is_bot: false },
@@ -65,6 +66,10 @@ it.skipIf(process.platform === "win32")("pairs an explicitly supervised private 
     webhookEnabled = true;
     expect((await call(pair, { action: "begin", connectionId: session.id, accountId: "bot", dedicatedBot: true, supervised: true })).status).toBe(409);
     webhookEnabled = false;
+    webhookUnknown = true;
+    expect(await (await call(pair, { action: "begin", connectionId: session.id, accountId: "bot", dedicatedBot: true, supervised: true })).json())
+      .toEqual({ state: "webhook-unknown" });
+    webhookUnknown = false;
     const started = await (await call(pair, { action: "begin", connectionId: session.id, accountId: "bot", dedicatedBot: true, supervised: true })).json() as { id: string; code: string };
     expect(await (await call(pair, { action: "status", id: started.id })).json()).toEqual({ state: "preparing", id: started.id });
     const receiptDb = openZaloPrivateDatabase(home, "receipts.sqlite");

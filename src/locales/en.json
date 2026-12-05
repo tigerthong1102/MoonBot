@@ -12097,6 +12097,7 @@
   "zaloDiscovery.uncertain": "The test message outcome is unknown. Check the chat before restarting; do not resend blindly.",
   "zaloDiscovery.unexpected": "The received message did not match the code and was not retained. Check the test bot and chat before restarting.",
   "zaloDiscovery.webhookManaged": "This bot is managed by a webhook, so supervised pairing is unavailable. Its webhook was not changed.",
+  "zaloDiscovery.webhookUnknown": "Zalo did not confirm the webhook status. Pairing stopped to protect the bot. Check the bot configuration or contact Zalo support.",
   "zaloDiscovery.qrPending": "Zalo has not confirmed the scan yet. Confirm it in Zalo, then check again.",
   "zaloDiscovery.checked": "I checked the chat",
   "zaloDiscovery.revoke": "Disconnect paired chat",

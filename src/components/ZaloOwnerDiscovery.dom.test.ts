@@ -8,7 +8,7 @@ import { ZaloOwnerDiscovery } from "./ZaloOwnerDiscovery";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); setLocale("en"); });
 
-it.each(["normal", "lost approval", "lost approval and inspection"])("walks the owner through supervised pairing and revocation with %s", async mode => {
+it.each(["normal", "lost approval", "lost approval and inspection", "webhook unknown"])("walks the owner through supervised pairing and revocation with %s", async mode => {
   setLocale("vi");
   const sessionId = "71ab96cd-b118-4055-9f3f-d8d1b66ee900", pairId = "71ab96cd-b118-4055-9f3f-d8d1b66ee901";
   const grantId = "71ab96cd-b118-4055-9f3f-d8d1b66ee902", expires = Date.now() + 100_000, pairExpires = expires - 10_000;
@@ -28,7 +28,8 @@ it.each(["normal", "lost approval", "lost approval and inspection"])("walks the 
       return Response.json(paired ? { state: "paired", grantId, senderId: "owner", conversationId: "chat" } : { state: "unconfigured" });
     }
     if (input.action === "revoke") { paired = false; return Response.json({ state: "unconfigured" }); }
-    if (input.action === "begin") return Response.json({ state: "waiting", id: pairId, code: "STARTUPBOT-ABCDEFGHIJKLMNOPQRSTUVWX", expires: pairExpires });
+    if (input.action === "begin") return Response.json(mode === "webhook unknown" ? { state: "webhook-unknown" } :
+      { state: "waiting", id: pairId, code: "STARTUPBOT-ABCDEFGHIJKLMNOPQRSTUVWX", expires: pairExpires });
     if (input.action === "check") return Response.json({ state: "candidate", id: pairId, accountId: "bot", senderId: "owner", conversationId: "chat", expires: pairExpires });
     if (input.action === "approve") {
       paired = true;
@@ -50,6 +51,11 @@ it.each(["normal", "lost approval", "lost approval and inspection"])("walks the 
     expect(button("Tạo mã ghép").disabled).toBe(true);
     await act(async () => { host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
     await act(async () => { button("Tạo mã ghép").click(); });
+    if (mode === "webhook unknown") {
+      expect(host.textContent).toContain("Zalo chưa xác nhận được trạng thái webhook");
+      expect(calls.some(call => call.endsWith("owner-pairing:check"))).toBe(false);
+      return;
+    }
     expect(host.textContent).toContain("STARTUPBOT-ABCDEFGHIJKLMNOPQRSTUVWX");
     await act(async () => { button("Chờ tin từ Zalo").click(); });
     expect(button("Xác nhận ghép chat").disabled).toBe(true);

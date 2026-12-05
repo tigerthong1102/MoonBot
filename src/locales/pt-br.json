@@ -12097,6 +12097,7 @@
   "zaloDiscovery.uncertain": "O resultado da mensagem de teste é desconhecido. Confira a conversa antes de reiniciar; não reenvie sem verificar.",
   "zaloDiscovery.unexpected": "A mensagem recebida não correspondeu ao código e não foi guardada. Confira o bot de teste e a conversa antes de reiniciar.",
   "zaloDiscovery.webhookManaged": "Este bot é gerenciado por webhook, por isso o pareamento supervisionado não está disponível. O webhook não foi alterado.",
+  "zaloDiscovery.webhookUnknown": "O Zalo não confirmou o estado do webhook. O pareamento foi interrompido para proteger o bot. Verifique a configuração ou contate o suporte do Zalo.",
   "zaloDiscovery.qrPending": "O Zalo ainda não confirmou a leitura. Confirme no Zalo e verifique novamente.",
   "zaloDiscovery.checked": "Conferi a conversa",
   "zaloDiscovery.revoke": "Desconectar conversa pareada",

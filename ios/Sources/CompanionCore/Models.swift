@@ -226,6 +226,11 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// when the real line finally lands.
     public var queueId: String?
 
+    public var selectableText: String {
+        guard kind != .digest else { return "" }
+        return AttachedMessageContent.parse(text ?? "").text
+    }
+
     public var date: Date { Date(timeIntervalSince1970: at / 1000) }
 }
 

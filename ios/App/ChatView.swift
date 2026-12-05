@@ -1625,14 +1625,12 @@ struct MessageRow: View {
                     }
                 }
             }
-            let visibleText = attachedContent.text
-            if message.kind != .digest, !visibleText.isEmpty {
+            let visibleText = message.selectableText
+            if !visibleText.isEmpty {
                 Divider()
                 Button("Copy", systemImage: "doc.on.doc") {
                     PlatformBridge.copyToPasteboard(visibleText)
                 }
-            }
-            if !visibleText.isEmpty {
                 Button("Select Text", systemImage: "selection.pin.in.out") {
                     selecting = SelectableText(text: visibleText)
                 }

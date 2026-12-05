@@ -673,6 +673,7 @@ final class DecodingTests: XCTestCase {
         guard case let .message(_, live) = frame.frame else { return XCTFail("Missing stream message") }
         XCTAssertEqual(live, page.messages.last)
         XCTAssertEqual(live.kind, .digest)
+        XCTAssertTrue(live.selectableText.isEmpty)
         XCTAssertEqual(live.digest?.durationMs, 1937)
         XCTAssertEqual(live.digest?.hasActivity, false)
         XCTAssertEqual(transcriptRows(page.messages, detail: .full).map(\.kind), [.text, .digest])
@@ -689,6 +690,8 @@ final class DecodingTests: XCTestCase {
         """#.utf8))
         XCTAssertEqual(transcriptRows(page.messages, detail: .reduced).map(\.id), ["a","f","w"])
         XCTAssertEqual(previewText(of: page.messages[0]), "[digest] my note")
+        XCTAssertEqual(page.messages[0].selectableText, "[digest] my note")
+        XCTAssertEqual(page.messages[2].selectableText, "New feature")
         XCTAssertEqual(rosterPreview(page.messages, detail: .full), "New feature")
         XCTAssertEqual(page.messages.last?.digest?.toolCalls, 2)
     }

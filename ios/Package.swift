@@ -8,11 +8,14 @@ let package = Package(
     products: [
         .library(name: "CompanionCore", targets: ["CompanionCore"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
+    ],
     targets: [
-        .target(name: "CompanionCore"),
+        .target(name: "CompanionCore", dependencies: ["ZIPFoundation"]),
         .testTarget(
             name: "CompanionCoreTests",
-            dependencies: ["CompanionCore"],
+            dependencies: ["CompanionCore", "ZIPFoundation"],
             resources: [.copy("Fixtures")]
         ),
     ]

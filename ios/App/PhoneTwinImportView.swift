@@ -21,12 +21,12 @@ struct PhoneTwinImportView: View {
 
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
-            Text("Choose TXT/MD or paste text. Limit 64 KiB and 256 lines. Select question and answer lines up to 2,000 characters. Only approved excerpts are saved. To update a source, withdraw it and import again.", tableName: "PhoneTwin")
+            Text("Choose TXT/MD or paste text. Limit 64 KiB and 256 lines. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.", tableName: "PhoneTwin")
             Button { picking = true } label: { Text("Choose TXT or MD", tableName: "PhoneTwin") }
                 .fileImporter(isPresented: $picking, allowedContentTypes: [.plainText, UTType(filenameExtension: "md") ?? .text]) { result in
                     do {
                         let url = try result.get()
-                        guard ["txt","md","markdown"].contains(url.pathExtension.lowercased()) else { replace("", name: ""); failed = true; return }
+                        guard ["txt","md","markdown"].contains(url.pathExtension.lowercased()) else { failed = true; return }
                         let scoped = url.startAccessingSecurityScopedResource()
                         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                         let handle = try FileHandle(forReadingFrom: url)
@@ -35,7 +35,7 @@ struct PhoneTwinImportView: View {
                         while data.count <= 65536, let chunk = try handle.read(upToCount: min(8192, 65537 - data.count)), !chunk.isEmpty {
                             data.append(chunk)
                         }
-                        guard data.count <= 65536, let text = String(data: data, encoding: .utf8) else { replace("", name: ""); failed = true; return }
+                        guard data.count <= 65536, let text = String(data: data, encoding: .utf8) else { failed = true; return }
                         replace(text, name: String(url.lastPathComponent.prefix(100)))
                     } catch { failed = true }
                 }
@@ -44,9 +44,10 @@ struct PhoneTwinImportView: View {
             if !lines.isEmpty {
                 selector("Question line", current: $question, prefixes: ["Q:", "Hỏi:"])
                 selector("Answer line", current: $answer, prefixes: ["A:", "Đáp:"])
-                Button { selected.append((question, answer)); question = ""; answer = "" } label: { Text("Add excerpt", tableName: "PhoneTwin") }
+                Button { selected.append((question, answer)); question = ""; answer = ""; persist() } label: { Text("Add excerpt", tableName: "PhoneTwin") }
                     .disabled(question.isEmpty || answer.isEmpty || selected.contains { $0.0 == question } || selected.count >= 128)
             }
+            if !transcript.isEmpty { Button(role: .destructive) { replace("", name: "") } label: { Text("Discard import draft", tableName: "PhoneTwin") } }
             ForEach(selected.indices, id: \.self) { index in Text(verbatim: selected[index].0 + "\n" + selected[index].1) }
             if !selected.isEmpty {
                 Button { do {
@@ -61,7 +62,7 @@ struct PhoneTwinImportView: View {
             }
             if failed { Text("Could not import this text. Check the format and limits.", tableName: "PhoneTwin") }
         } label: { Text("Import excerpts", tableName: "PhoneTwin") }
-        .onAppear { reload() }
+        .onAppear { restore(); reload() }
     }
 
     private func selector(_ label: LocalizedStringKey, current: Binding<String>, prefixes: [String]) -> some View {
@@ -69,18 +70,40 @@ struct PhoneTwinImportView: View {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 let prefix = prefixes.first { line.hasPrefix($0) } ?? ""
                 let value = line.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
-                if !value.isEmpty && value.utf16.count <= 2000 { Button { current.wrappedValue = value } label: { Text(verbatim: line) } }
+                if !value.isEmpty && value.utf16.count <= 2000 { Button { current.wrappedValue = value; persist() } label: { Text(verbatim: line) } }
             }
         } label: { VStack(alignment: .leading) { Text(label, tableName: "PhoneTwin"); Text(verbatim: current.wrappedValue) } }
     }
 
     private func replace(_ value: String, name: String) {
-        selected = []; question = ""; answer = ""; filename = name
         let normalized = value.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         guard value.utf8.count <= 65536, !normalized.utf8.contains(0), normalized.components(separatedBy: "\n").count <= 256 else {
-            transcript = ""; failed = true; return
+            failed = true; return
         }
-        transcript = normalized; failed = false
+        selected = []; question = ""; answer = ""; filename = name
+        transcript = normalized; failed = false; persist()
+    }
+
+    private func persist() {
+        var state = PhoneTwinImportDraft()
+        state.transcript = transcript
+        state.name = filename
+        state.question = question
+        state.answer = answer
+        state.selected = selected.map { [$0.0, $0.1] }
+        do { try store.saveImportDraft(state) } catch { failed = true }
+    }
+
+    private func restore() {
+        do {
+            let state = try store.importDraft()
+            transcript = state.transcript
+            filename = state.name
+            question = state.question
+            answer = state.answer
+            selected = state.selected.compactMap { $0.count == 2 ? ($0[0], $0[1]) : nil }
+            expanded = !transcript.isEmpty
+        } catch { failed = true }
     }
 
     private func reload() {

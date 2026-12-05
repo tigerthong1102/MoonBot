@@ -2,6 +2,34 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testImportDraftSurvivesRestartAndConflictingSourcesWithdrawIndependently() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var chat = try PhoneTwinChat(path: path)
+        var draft = PhoneTwinImportDraft()
+        draft.transcript = "Where?\nNorth"; draft.name = "file.md"
+        draft.question = "Where?"; draft.answer = "North"; draft.selected = [["Where?","North"]]
+        try chat.saveImportDraft(draft)
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertEqual(try chat.importDraft().selected, draft.selected)
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        XCTAssertThrowsError(try chat.importLessons(name: "invalid", pairs: [("Where?","North"),("Where?","South")]))
+        XCTAssertEqual(try chat.importDraft().transcript, draft.transcript)
+        try chat.importLessons(name: "north.md", pairs: [("Where?","North")])
+        XCTAssertTrue(try chat.importDraft().transcript.isEmpty)
+        try chat.importLessons(name: "south.md", pairs: [("Where?","South")])
+        _ = try chat.send("Where?")
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        let sources = try chat.importedSources()
+        try chat.withdrawImport(try XCTUnwrap(sources.first { $0.name == "north.md" }).id)
+        XCTAssertEqual(try chat.page().entries.last?.recalled, "South")
+        try chat.withdrawImport(try XCTUnwrap(sources.first { $0.name == "south.md" }).id)
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        try chat.saveImportDraft(draft)
+        try chat.saveImportDraft(PhoneTwinImportDraft())
+        XCTAssertTrue(try chat.importDraft().transcript.isEmpty)
+    }
+
     func testImportedSourcesRemainSeparateFromChatAndWithdrawAtomically() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
         defer { try? FileManager.default.removeItem(atPath: path) }

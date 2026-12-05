@@ -15,8 +15,9 @@
     <string name="phone_twin_older">Older messages</string>
     <string name="phone_twin_newer">Newer messages</string>
     <string name="phone_twin_deleted_source">Source question was deleted.</string>
+    <string name="twin_import_discard">Discard import draft</string>
     <string name="twin_import_title">Import excerpts</string>
-    <string name="twin_import_help">Choose TXT/MD or paste text. Limit 64 KiB and 256 lines. Select question and answer lines up to 2,000 characters. Only approved excerpts are saved. To update a source, withdraw it and import again.</string>
+    <string name="twin_import_help">Choose TXT/MD or paste text. Limit 64 KiB and 256 lines. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.</string>
     <string name="twin_import_choose">Choose TXT or MD</string>
     <string name="twin_import_transcript">Transcript</string>
     <string name="twin_import_question">Question line</string>

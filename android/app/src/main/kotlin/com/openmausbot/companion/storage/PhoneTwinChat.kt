@@ -16,6 +16,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
     init {
         try {
             db.rawQuery("PRAGMA secure_delete=ON", null).use { check(it.moveToFirst() && it.getInt(0) == 1) }
+            db.execSQL("CREATE TABLE IF NOT EXISTS import_draft(slot INTEGER PRIMARY KEY CHECK(slot=1),payload TEXT NOT NULL)")
             db.execSQL("CREATE TABLE IF NOT EXISTS import_lessons(source TEXT NOT NULL,name TEXT NOT NULL,question TEXT NOT NULL,answer TEXT NOT NULL,after_id INTEGER NOT NULL,PRIMARY KEY(source,question))")
             db.execSQL("CREATE INDEX IF NOT EXISTS import_questions ON import_lessons(question)")
             db.execSQL("CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, parent INTEGER, question TEXT, answer TEXT, approved INTEGER NOT NULL DEFAULT 0)")
@@ -72,6 +73,33 @@ internal class PhoneTwinChat(file: File) : Closeable {
     )
     fun remove(id: Long) = db.execSQL("DELETE FROM chat WHERE id=?", arrayOf(id))
 
+    data class ImportDraft(val transcript: String = "", val name: String = "", val question: String = "",
+        val answer: String = "", val selected: List<Pair<String, String>> = emptyList())
+
+    fun importDraft(): ImportDraft = db.rawQuery("SELECT payload FROM import_draft WHERE slot=1", null).use { rows ->
+        if (!rows.moveToFirst()) return@use ImportDraft()
+        val record = org.json.JSONObject(rows.getString(0))
+        val pairs = record.getJSONArray("selected")
+        ImportDraft(record.getString("transcript"), record.getString("name"), record.getString("question"),
+            record.getString("answer"), List(pairs.length()) { i ->
+                val pair = pairs.getJSONArray(i)
+                pair.getString(0) to pair.getString(1)
+            })
+    }
+
+    fun saveImportDraft(draft: ImportDraft) {
+        if (draft.transcript.isEmpty()) {
+            db.execSQL("DELETE FROM import_draft")
+            return
+        }
+        require(draft.transcript.toByteArray().size <= 65536 && draft.selected.size <= 128)
+        val pairs = org.json.JSONArray()
+        draft.selected.forEach { pairs.put(org.json.JSONArray().put(it.first).put(it.second)) }
+        val record = org.json.JSONObject().put("transcript",draft.transcript).put("name",draft.name)
+            .put("question",draft.question).put("answer",draft.answer).put("selected",pairs)
+        db.execSQL("INSERT OR REPLACE INTO import_draft VALUES(1,?)", arrayOf(record.toString()))
+    }
+
     fun importLessons(name: String, pairs: List<Pair<String, String>>) {
         require(name.isNotBlank() && name.length <= 200 && '\u0000' !in name && pairs.size in 1..128)
         val source = java.util.UUID.randomUUID().toString()
@@ -81,6 +109,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
                 require(listOf(question, answer).all { it.isNotBlank() && it.length <= 2000 && '\u0000' !in it })
                 db.execSQL("INSERT INTO import_lessons SELECT ?,?,?,?,COALESCE(MAX(id),0) FROM chat", arrayOf(source, name, question, answer))
             }
+            db.execSQL("DELETE FROM import_draft")
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }

@@ -18,6 +18,31 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PhoneTwinChatTest {
+    @Test fun importDraftSurvivesRestartAndConflictingSourcesWithdrawIndependently() {
+        val file = File(temp.root, "draft.sqlite")
+        val draft = PhoneTwinChat.ImportDraft("Where?\nNorth", "file.md", "Where?", "North", listOf("Where?" to "North"))
+        PhoneTwinChat(file).use { it.saveImportDraft(draft) }
+        PhoneTwinChat(file).use { chat ->
+            assertEquals(draft, chat.importDraft())
+            assertTrue(chat.importedSources().isEmpty())
+            assertFails { chat.importLessons("invalid", listOf("Where?" to "North", "Where?" to "South")) }
+            assertEquals(draft, chat.importDraft())
+            chat.importLessons("north.md", listOf("Where?" to "North"))
+            assertEquals(PhoneTwinChat.ImportDraft(), chat.importDraft())
+            chat.importLessons("south.md", listOf("Where?" to "South"))
+            chat.send("Where?")
+            assertNull(chat.page().entries.last().recalled)
+            val sources = chat.importedSources().associate { (id, name) -> name to id }
+            chat.withdrawImport(sources.getValue("north.md"))
+            assertEquals("South", chat.page().entries.last().recalled)
+            chat.withdrawImport(sources.getValue("south.md"))
+            assertNull(chat.page().entries.last().recalled)
+            chat.saveImportDraft(draft)
+            chat.saveImportDraft(PhoneTwinChat.ImportDraft())
+            assertEquals(PhoneTwinChat.ImportDraft(), chat.importDraft())
+        }
+    }
+
     @Test fun importedSourcesRemainSeparateFromChatAndWithdrawAtomically() {
         val file = File(temp.root, "import.sqlite")
         PhoneTwinChat(file).use { chat ->

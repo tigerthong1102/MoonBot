@@ -25,14 +25,31 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
     var sources by remember { mutableStateOf(emptyList<Pair<String,String>>()) }
     var failed by remember { mutableStateOf(false) }
     val pasted = stringResource(R.string.twin_import_pasted)
+    fun persist() {
+        try { store.saveImportDraft(PhoneTwinChat.ImportDraft(transcript, filename, question, answer, selected)) }
+        catch (_: Exception) { failed = true }
+    }
     fun replace(raw: String, name: String) {
         val value = raw.replace("\r\n","\n").replace('\r','\n')
-        question = ""; answer = ""; selected = emptyList(); filename = name
         failed = raw.length > 65536 || raw.toByteArray().size > 65536 || '\u0000' in value || value.count { it == '\n' } >= 256
-        transcript = if (failed) "" else value
+        if (failed) return
+        question = ""; answer = ""; selected = emptyList(); filename = name
+        transcript = value
+        persist()
     }
     fun reload() { try { sources = store.importedSources() } catch (_: Exception) { failed = true } }
-    LaunchedEffect(store) { reload() }
+    LaunchedEffect(store) {
+        try {
+            val state = store.importDraft()
+            transcript = state.transcript
+            filename = state.name
+            question = state.question
+            answer = state.answer
+            selected = state.selected
+            expanded = transcript.isNotEmpty()
+        } catch (_: Exception) { failed = true }
+        reload()
+    }
     LaunchedEffect(file) {
         val uri = file ?: return@LaunchedEffect
         expanded = true
@@ -57,7 +74,7 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
             }
             replace(raw, name)
         } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-        catch (_: Exception) { replace("", ""); failed = true }
+        catch (_: Exception) { failed = true }
         consumed()
     }
     TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.twin_import_title)) }
@@ -67,11 +84,12 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
         OutlinedTextField(transcript, { replace(it, "") }, maxLines = 5, label = { Text(stringResource(R.string.twin_import_transcript)) })
         val lines = remember(transcript) { transcript.lines().map { it.trim() }.filter { it.isNotEmpty() } }
         if (lines.isNotEmpty()) {
-            LineSelector(R.string.twin_import_question, lines, listOf("Q:", "Hỏi:"), question) { question = it }
-            LineSelector(R.string.twin_import_answer, lines, listOf("A:", "Đáp:"), answer) { answer = it }
+            LineSelector(R.string.twin_import_question, lines, listOf("Q:", "Hỏi:"), question) { question = it; persist() }
+            LineSelector(R.string.twin_import_answer, lines, listOf("A:", "Đáp:"), answer) { answer = it; persist() }
             Button(enabled = question.isNotEmpty() && answer.isNotEmpty() && selected.none { it.first == question } && selected.size < 128,
-                onClick = { selected = selected + (question to answer); question = ""; answer = "" }) { Text(stringResource(R.string.twin_import_add)) }
+                onClick = { selected = selected + (question to answer); question = ""; answer = ""; persist() }) { Text(stringResource(R.string.twin_import_add)) }
         }
+        if (transcript.isNotEmpty()) TextButton(onClick = { replace("", "") }) { Text(stringResource(R.string.twin_import_discard)) }
         selected.forEach { Text(it.first + "\n" + it.second) }
         if (selected.isNotEmpty()) Button(onClick = {
             try { store.importLessons(filename.ifBlank { pasted }, selected); replace("", ""); reload(); changed() }

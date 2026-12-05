@@ -13,6 +13,15 @@ public struct PhoneTwinEntry: Identifiable {
 
 private enum ChatError: Error { case storage, invalidMessage, missingQuestion }
 
+public struct PhoneTwinImportDraft: Codable {
+    public var transcript = ""
+    public var name = ""
+    public var question = ""
+    public var answer = ""
+    public var selected = [[String]]()
+    public init() {}
+}
+
 public final class PhoneTwinChat {
     private var db: OpaquePointer?
     private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -26,6 +35,7 @@ public final class PhoneTwinChat {
         do {
             for command in [
                 "PRAGMA secure_delete=ON",
+                "CREATE TABLE IF NOT EXISTS import_draft(slot INTEGER PRIMARY KEY CHECK(slot=1),payload TEXT NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS import_lessons(source TEXT NOT NULL,name TEXT NOT NULL,question TEXT NOT NULL,answer TEXT NOT NULL,after_id INTEGER NOT NULL,PRIMARY KEY(source,question))",
                 "CREATE INDEX IF NOT EXISTS import_questions ON import_lessons(question)",
                 "CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, parent INTEGER, question TEXT, answer TEXT, approved INTEGER NOT NULL DEFAULT 0)",
@@ -136,6 +146,26 @@ public final class PhoneTwinChat {
         }
     }
 
+    public func importDraft() throws -> PhoneTwinImportDraft {
+        try statement("SELECT payload FROM import_draft WHERE slot=1") { query in
+            guard try step(query), let payload = text(query, 0) else { return PhoneTwinImportDraft() }
+            return try JSONDecoder().decode(PhoneTwinImportDraft.self, from: Data(payload.utf8))
+        }
+    }
+
+    public func saveImportDraft(_ draft: PhoneTwinImportDraft) throws {
+        if draft.transcript.isEmpty {
+            try statement("DELETE FROM import_draft") { _ = try step($0) }
+            return
+        }
+        guard draft.transcript.utf8.count <= 65536, draft.selected.count <= 128 else { throw ChatError.invalidMessage }
+        let payload = String(decoding: try JSONEncoder().encode(draft), as: UTF8.self)
+        try statement("INSERT OR REPLACE INTO import_draft VALUES(1,?)") { query in
+            try bind(payload, to: query, at: 1)
+            _ = try step(query)
+        }
+    }
+
     public func importLessons(name: String, pairs: [(String,String)]) throws {
         guard !name.isEmpty, name.utf16.count <= 200, !name.utf8.contains(0), !pairs.isEmpty, pairs.count <= 128 else { throw ChatError.invalidMessage }
         let source = UUID().uuidString
@@ -148,6 +178,7 @@ public final class PhoneTwinChat {
                     _ = try step(query)
                 }
             }
+            try statement("DELETE FROM import_draft") { _ = try step($0) }
             guard sqlite3_exec(db, "COMMIT", nil, nil, nil) == SQLITE_OK else { throw ChatError.storage }
         } catch { sqlite3_exec(db, "ROLLBACK", nil, nil, nil); throw error }
     }

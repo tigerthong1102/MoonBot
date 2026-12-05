@@ -9,7 +9,7 @@ import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "startupbot-mobile-"));
   const file = join(dir, "pilot.sqlite");
-  const ledger = new Ledger(file);
+  let ledger = new Ledger(file);
   const config = catalog(new URL("../../apps/ai-pilot/catalog.example.json", import.meta.url));
   config.managedLimits = { enabled:true, dailyMicros:1000000, monthlyMicros:2000000, requestsPerMinute:10, concurrent:2 };
   const settings = { origin:"http://127.0.0.1", accountOrigin:"https://account.example.test", mobileOrigin,
@@ -25,6 +25,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
   }
   const http = async (raw, init) => {
     const url = new URL(raw), body = init.body ? JSON.parse(init.body) : {};
+    if (url.href === "https://api.openai.com/v1/chat/completions" && behavior.openAI) return behavior.openAI(init);
     if (url.origin === settings.accountOrigin) {
       if (behavior.authOffline) throw new Error("fixture offline");
       const token = new Headers(init.headers).get("authorization")?.slice(7);
@@ -46,8 +47,10 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
         return Response.json(await behavior.desktopDraft(url.pathname,body));
       }
       if (url.pathname === "/v1/installations" && tokens.has(token)) {
+        const owner=tokens.get(token).id;
+        if (behavior.beforeInstallations) await behavior.beforeInstallations();
         return Response.json({ installations:[{ id:randomUUID(), clientInstanceId:randomUUID(),
-          name:tokens.get(token).id + " laptop", platform:"darwin", appVersion:"1.0.0" }] });
+          name:owner + " laptop", platform:"darwin", appVersion:"1.0.0" }] });
       }
       if (tokens.has(token) && url.pathname.endsWith("/get-session")) {
         const id = "id-" + token.slice(0,8);
@@ -56,6 +59,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       }
       if (tokens.has(token) && url.pathname.endsWith("/list-sessions")) {
         const sessions = [...tokens].filter(([,user]) => user.id === tokens.get(token).id);
+        if (behavior.beforeListSessions) await behavior.beforeListSessions();
         return Response.json(sessions.map(([raw]) => ({ id:"id-" + raw.slice(0,8), token:raw,
           createdAt:new Date().toISOString(), expiresAt:new Date(Date.now()+3600000).toISOString() })));
       }
@@ -78,10 +82,11 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       return Response.json({ code:"unauthorized" }, { status:401 });
     }
     if (url.origin !== "https://openrouter.ai") throw Error("Unexpected fixture origin");
+    if (url.pathname === "/api/v1/generation" && behavior.generationMetadata) return behavior.generationMetadata(url,init);
     if (url.pathname === "/api/v1/auth/keys") {
       behavior.exchange = body;
       if (behavior.beforeExchange) await behavior.beforeExchange();
-      behavior.personalKey = randomUUID();
+      behavior.personalKey = behavior.nextPersonalKey ?? randomUUID();
       return Response.json({ key:behavior.personalKey });
     }
     if (url.pathname === "/api/v1/key") return Response.json({ data:{ limit_remaining:behavior.oauthLimit } });
@@ -94,18 +99,26 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     if (behavior.chatRejection) return Response.json({ error:"rejected" }, { status:behavior.chatRejection });
     generations.push(body);
     behavior.chatKeys.push(new Headers(init.headers).get("authorization"));
-    const id = "gen-" + randomUUID(), encoder = new TextEncoder();
+    const id = behavior.generationId ?? "gen-" + randomUUID(), encoder = new TextEncoder();
     let timer, cancelled = false, finished = false;
     const stream = new ReadableStream({
       start(controller) {
         const emit = (payload) => controller.enqueue(encoder.encode("data: " + JSON.stringify({ id, ...payload }) + "\r\n\r\n"));
-        emit({ choices:[{ delta:{ content:"Xin " } }] });
+        if (!behavior.deferFirstDelta) emit({ choices:[{ delta:{ content:"Xin " } }] });
         const finish = () => {
           if (cancelled || finished) return;
           finished = true;
           if (!behavior.disconnect) {
-            emit({ choices:[{ delta:{ content:"chào" }, finish_reason:behavior.finish }], usage:{ cost:0.0001, prompt_tokens:20, completion_tokens:3 } });
-            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            const choices = [{ delta:{ content:"chào" }, finish_reason:behavior.finish }];
+            const usage = { cost:0.0001, is_byok:false, prompt_tokens:20, completion_tokens:3, ...behavior.usage };
+            if (behavior.usageFrames) {
+              emit({choices});
+              for (const frame of behavior.usageFrames) emit({choices:[],...frame});
+            } else if (behavior.separateUsage) {
+              emit({choices});
+              emit({object:"chat.completion.chunk",choices:[],usage});
+            } else emit({choices,usage});
+            if (!behavior.omitDone) controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           }
           controller.close();
         };
@@ -123,10 +136,14 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     });
     return new Response(stream, { headers:{ "content-type":"text/event-stream" } });
   };
-  const server = pilotServer(ledger, settings, http);
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const url = "http://127.0.0.1:" + server.address().port;
+  let server, url;
+  async function listen() {
+    server = pilotServer(ledger, settings, http);
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    url = "http://127.0.0.1:" + server.address().port;
+  }
+  await listen();
   function call(path, cookie, body, options = {}) {
     return fetch(url + "/mobile" + path, { method:body ? "POST" : "GET",
       ...options, headers:{ origin:mobileOrigin, "content-type":"application/json", ...(cookie ? { cookie } : {}), ...options.headers },
@@ -138,10 +155,18 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     const response = await call("/login", null, { email, otp:"12345678" });
     return response.headers.get("set-cookie").split(";")[0];
   }
-  async function close() {
+  async function stop() {
     await new Promise(resolve => server.close(resolve));
     ledger.db.close();
+  }
+  async function reopen() {
+    await stop();
+    ledger = new Ledger(file);
+    await listen();
+  }
+  async function close() {
+    await stop();
     rmSync(dir, { recursive:true, force:true });
   }
-  return { dir, file, ledger, config, settings, http, save, tokens, generations, behavior, grant, server, url, call, login, close };
+  return { dir, file, get ledger() { return ledger; }, config, settings, http, save, tokens, generations, behavior, grant, get server() { return server; }, get url() { return url; }, call, login, reopen, close };
 }

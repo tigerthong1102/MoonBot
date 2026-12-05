@@ -14,6 +14,15 @@ final class BotActivityContentTests: XCTestCase {
         )
     }
 
+    func testTransferRequiresReadingTheSourceInChat() throws {
+        var draft = card()
+        draft.transferSource = "Private draft"
+        let activity = content(card: draft)
+        XCTAssertTrue(activity.options.isEmpty)
+        XCTAssertNil(activity.approvalThreadId)
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(activity), as: UTF8.self).contains("Private draft"))
+    }
+
     func testReusedActivityTargetsCurrentSiblingThreadEvenWhenRequestIdIsTheSame() throws {
         let original = content(threadId: "thread-a")
         let sibling = content(threadId: "thread-b")

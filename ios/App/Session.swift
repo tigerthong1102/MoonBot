@@ -60,7 +60,10 @@ final class Session: ObservableObject {
     @Published var notificationComputer: NotificationTarget?
     @Published private(set) var notificationChat: Chat?
 
-    private var client: CompanionClient?
+    @Published private(set) var clientRevision = UUID()
+    private var client: CompanionClient? {
+        didSet { clientRevision = UUID() }
+    }
     /// Ciphertext-only operations survive navigation and transient
     /// disconnects so a retry cannot accidentally reseal the same value with
     /// a different HPKE operation id. Nothing here is persisted to disk.
@@ -546,6 +549,47 @@ final class Session: ObservableObject {
             await self.run()
             guard self.streamGeneration == generation else { return }
             self.streamTask = nil
+        }
+    }
+
+    func mobileToday(connectionID: String, since: Int64) async throws -> (CompanionClient.TodayActivity, CompanionClient.ReminderList) {
+        guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
+        let generation = runtimeGeneration
+        async let today = client.mobileToday(since: since)
+        async let schedules = client.mobileReminders()
+        let result = try await (today, schedules)
+        try requireCurrent(client, generation: generation)
+        try Task.checkCancellation()
+        return result
+    }
+
+    func editMobileReminder(connectionID: String, scope: CompanionClient.ReminderList, id: String,
+                            title: String?, time: String, timeZone: String) async throws -> CompanionClient.ReminderList {
+        guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
+        let generation = runtimeGeneration
+        let result = try await client.editMobileReminder(scope: scope, id: id, title: title, time: time, timeZone: timeZone)
+        try requireCurrent(client, generation: generation)
+        try Task.checkCancellation()
+        return result
+    }
+
+    func prepareMobileHistoryErasure(language: String) async -> (() async -> Void)? {
+        guard isMobileAccount, let client else { return nil }
+        let generation = runtimeGeneration
+        do {
+            let scope = try await client.mobileHistoryScope()
+            try requireCurrent(client, generation: generation)
+            return { [weak self] in
+                guard let self, self.isCurrent(client, generation: generation) else { return }
+                await self.perform { active in
+                    try await active.eraseMobileHistory(scope, language: language)
+                    try self.requireCurrent(client, generation: generation)
+                    await self.refresh()
+                }
+            }
+        } catch {
+            if isCurrent(client, generation: generation) { actionError = error.localizedDescription }
+            return nil
         }
     }
 

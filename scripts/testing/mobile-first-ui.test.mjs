@@ -141,3 +141,195 @@ it("shows the receiving machine and retains both the phone draft and its receipt
   expect(new Set(sends.map(one=>one.id)).size).toBe(1);
   expect(threadReads).toBe(1);
 });
+
+it("explains how to retry erasure when a chat request is running", async () => {
+  const messages = mobileCatalog("en").messages;
+  vi.stubGlobal("confirm", vi.fn(() => true));
+  vi.stubGlobal("fetch", vi.fn(async path => {
+    if (path === "/mobile/threads") return Response.json({account:"alice",threads:[],historyGeneration:0});
+    if (path === "/mobile/history/erase") return Response.json({error:{code:"turn_in_progress"}},{status:409});
+    return Response.json({turns:[],next:null});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  el("eraseHistory").click();
+  await vi.waitFor(()=>expect(el("status").textContent).toBe(messages.turn_in_progress));
+  expect(window.confirm).toHaveBeenCalledWith(messages.eraseHistoryConfirm);
+});
+
+it("allows undo and requires a new removal after a conflicting revision", async () => {
+  const removeRevisions = [];
+  let revision = 1;
+
+  vi.stubGlobal("fetch", vi.fn(async (path,init) => {
+    if (path.endsWith("/threads")) return Response.json({account:"alice",threads:[]});
+    if (path.endsWith("/reminders/remove")) {
+      removeRevisions.push(JSON.parse(init.body).revision);
+      if (removeRevisions.length === 1) { revision++; return Response.json({error:{code:"reminders_changed"}},{status:409}); }
+      revision++; return Response.json({});
+    }
+    if (path.endsWith("/reminders")) return Response.json({revision,reminders:revision === 3 ? [] : [{id:saved,title:"My reminder",time:"08:00",timeZone:"UTC"}]});
+    return Response.json({reminders:[],lines:[]});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js"); await idle();
+  el("tools").open = el("reminderPanel").open = true;
+  el("reminderPanel").dispatchEvent(new Event("toggle"));
+  await vi.waitFor(()=>expect(el("reminderList").textContent).toContain("My reminder"));
+  vi.useFakeTimers();
+  try {
+    const remove = () => el("reminderList").querySelector("button").click();
+    remove();
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(removeRevisions).toEqual([]);
+    expect(el("reminderList").textContent).toContain("Undo");
+    remove();
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(removeRevisions).toEqual([]);
+    remove();
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(removeRevisions).toEqual([1]);
+    expect(el("status").textContent).toBe(mobileCatalog("en").messages.reminders_changed);
+    remove();
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(removeRevisions).toEqual([1]);
+    remove();
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(removeRevisions).toEqual([1,2]);
+  } finally { vi.useRealTimers(); }
+  expect(el("reminderList").children.length).toBe(0);
+  el("tools").open=false;
+  el("tools").dispatchEvent(new Event("toggle"));
+});
+
+it("refreshes due receipts only while the reminder panel is visible and preserves its form and focus", async () => {
+  const {installReminders} = await import("../../apps/ai-pilot/mobile-reminder-ui.js");
+  vi.useFakeTimers();
+  try {
+    const t = key => mobileCatalog("en").messages[key];
+    let due=false, reads=0;
+    const api=async path => {
+      if (path==="reminders") return Response.json({revision:1,reminders:[{id:saved,title:"Daily",time:"08:00",timeZone:"UTC"}]});
+      reads++;
+      return Response.json({reminders:due?[{title:"Daily",scheduledFor:1,recordedAt:2}]:[],lines:[]});
+    };
+    const clear=installReminders({el,t,api,action:fn=>fn(),owner:()=>"alice",locale:"en",status:()=>{}});
+    el("tools").open=el("reminderPanel").open=true;
+    el("reminderPanel").dispatchEvent(new Event("toggle"));
+    await vi.advanceTimersByTimeAsync(1);
+    const button=el("reminderList").querySelector("button");
+    button.focus();
+    el("reminderTitle").value="unsaved draft";
+    due=true;
+    await vi.advanceTimersByTimeAsync(15001);
+    expect(el("todayList").textContent).toContain("Daily");
+    expect(el("reminderTitle").value).toBe("unsaved draft");
+    expect(document.activeElement).toBe(button);
+    el("tools").open=false;
+    el("tools").dispatchEvent(new Event("toggle"));
+    const previous=reads;
+    await vi.advanceTimersByTimeAsync(30001);
+    expect(reads).toBe(previous);
+    clear();
+  } finally { vi.useRealTimers(); }
+});
+
+it("cancels delayed reminder removal when ownership, revision or panel visibility changes", async () => {
+  const {installReminders} = await import("../../apps/ai-pilot/mobile-reminder-ui.js");
+  vi.useFakeTimers();
+  let account="alice", revision=1;
+  const removed=[];
+  const api=async (path,body) => {
+    if (path==="reminders/remove") removed.push(body);
+    if (path==="reminders") return Response.json({revision,reminders:[{id:saved,title:"Daily",time:"08:00",timeZone:"UTC"}]});
+    return Response.json({reminders:[],lines:[]});
+  };
+  const clear=installReminders({el,t:key=>mobileCatalog("en").messages[key],api,action:fn=>fn(),owner:()=>account,locale:"en",status:()=>{}});
+  const panel=el("reminderPanel");
+  const refresh=async () => {
+    panel.dispatchEvent(new Event("toggle"));
+    await vi.advanceTimersByTimeAsync(1);
+  };
+  const remove=()=>el("reminderList").querySelector("button").click();
+  try {
+    el("tools").open=panel.open=true;
+    await refresh();
+    remove();
+    account="bob";
+    await vi.advanceTimersByTimeAsync(10001);
+    account="alice";
+    remove();
+    revision++;
+    await refresh();
+    await vi.advanceTimersByTimeAsync(10001);
+    remove();
+    panel.open=false;
+    await refresh();
+    panel.open=true;
+    await refresh();
+    await vi.advanceTimersByTimeAsync(10001);
+    remove();
+    clear();
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(removed).toEqual([]);
+  } finally { clear(); vi.useRealTimers(); }
+});
+
+it.each(["title","time","unchanged"])("only resets the submitted reminder draft after a delayed save (%s)", async change => {
+  const {installReminders}=await import("../../apps/ai-pilot/mobile-reminder-ui.js");
+  const reply=Promise.withResolvers();
+  let save;
+  const api=async path=>path==="reminders/create" ? reply.promise :
+    Response.json({revision:0,reminders:[],lines:[]});
+  const clear=installReminders({el,t:key=>key,api,action:fn=>{save=fn();},owner:()=>"alice",locale:"en",status:()=>{}});
+  try {
+    el("tools").open=el("reminderPanel").open=true;
+    await el("reminderPanel").ontoggle();
+    await vi.waitFor(()=>expect(el("todayList").children.length).toBe(1));
+    const title=el("reminderTitle"), time=el("reminderTime");
+    title.value="First";
+    time.value="09:00";
+    el("reminderForm").dispatchEvent(new Event("submit",{cancelable:true}));
+    if (change==="title") title.value="Second";
+    if (change==="time") time.value="11:00";
+    reply.resolve(Response.json({}));
+    await save;
+    expect(title.value).toBe(change==="unchanged" ? "" : change==="title" ? "Second" : "First");
+    if (change!=="unchanged") expect(time.value).toBe(change==="time" ? "11:00" : "09:00");
+  } finally { clear(); }
+});
+
+it("offers a desktop draft from a synced notice only after its receiver is chosen", async () => {
+  const choices=[];
+  let received=false;
+  vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+    if(path.endsWith("/threads")) return Response.json({account:"alice",transferFromHistory:true,threads:[{id:saved,title:"Saved",provider:"managed"}]});
+    if(path.endsWith("/desktop-draft")) {
+      const body=JSON.parse(init.body);
+      expect(body.thread).toBe(saved);
+      expect(body.source).toBe("turn-id");
+      choices.push(body.selection);
+      if(!body.selection) return Response.json({desktop:{state:"choose",devices:[{label:"Desk · abc123",selection:"fixture-proof"}]}});
+      received=true;
+      return Response.json({desktop:{state:"received"}});
+    }
+    return Response.json({turns:[{id:"turn-id",prompt:"Open Excel",answer:received?"Draft opened":"Needs a computer",state:"computer_needed",draftReceived:received}],next:null});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(()=>expect(document.querySelector("[data-transfer] button")?.textContent).toBe("Transfer draft to a computer"));
+  await idle();
+  const click=async text=>{
+    const button=[...document.querySelectorAll("[data-transfer] button")].find(b=>b.textContent===text);
+    expect(button).toBeTruthy();
+    button.click();await idle();
+  };
+  expect(choices).toEqual([]);
+  await click("Transfer draft to a computer");
+  await click("Cancel");
+  expect(choices).toEqual([undefined]);
+  await click("Transfer draft to a computer");
+  await click("Desk · abc123");
+  expect(choices).toEqual([undefined,undefined,"fixture-proof"]);
+  expect(el("transcript").textContent).toContain("Draft opened");
+  expect(document.querySelector("[data-transfer]")).toBeNull();
+});

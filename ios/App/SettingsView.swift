@@ -4,7 +4,11 @@ import CompanionCore
 import UIKit
 
 struct SettingsView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
+    @State private var eraseHistory: (() async -> Void)?
+    @State private var showingEraseConfirmation = false
+    @State private var erasing = false
     @State private var enablingNotifications = false
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.oncePerBot.rawValue
@@ -50,6 +54,35 @@ struct SettingsView: View {
             }
 
             MobileChatButton()
+            if session.isMobileAccount, let id = session.connection?.id {
+                Section {
+                    NavigationLink { NativeTodayView(connectionID: id) } label: {
+                        Label("Today and reminders", systemImage: "calendar")
+                    }
+                    Button(role: .destructive) {
+                        erasing = true
+                        Task {
+                            eraseHistory = await session.prepareMobileHistoryErasure(language: locale.identifier.replacingOccurrences(of: "_", with: "-"))
+                            showingEraseConfirmation = eraseHistory != nil
+                            erasing = false
+                        }
+                    } label: {
+                        Text("Erase standalone chat history", tableName: "StartupBotMobile")
+                    }
+                    .disabled(erasing)
+                    .alert(Text("Erase standalone chat history", tableName: "StartupBotMobile"), isPresented: $showingEraseConfirmation) {
+                        Button("Cancel", role: .cancel) { eraseHistory = nil }
+                        Button(role: .destructive) {
+                            let confirmed = eraseHistory
+                            eraseHistory = nil
+                            erasing = true
+                            Task { await confirmed?(); erasing = false }
+                        } label: { Text("Erase standalone chat history", tableName: "StartupBotMobile") }
+                    } message: {
+                        Text("Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.", tableName: "StartupBotMobile")
+                    }
+                }
+            }
             Section {
                 if notificationsAreEnabled {
                     notificationRow
@@ -68,7 +101,11 @@ struct SettingsView: View {
                     .accessibilityHint(notificationAccessibilityHint)
                 }
             } footer: {
-                Text("Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.")
+                if session.isMobileAccount {
+                    Text("AI routine reminders and results are unavailable in standalone chat.", tableName: "StartupBotMobile")
+                } else {
+                    Text("Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.")
+                }
             }
 
             Section {

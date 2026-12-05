@@ -1,4 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
+import { migrateMobileProviders, personalUsage } from "./mobile-byok-ledger.mjs";
+import { parsePersonalJSON, personalCost } from "./mobile-byok-cost.mjs";
+import { usageSession } from "./mobile-byok-reconcile.mjs";
+import { mobileModelPolicy } from "./mobile-models.mjs";
 import { digest, Fault } from "./ledger.mjs";
 import { boundedRequest, maximumCost } from "./router.mjs";
 import { consumeMobileStream } from "./mobile-stream.mjs";
@@ -17,13 +21,16 @@ export function mobileOpenRouter(ledger, settings, http) {
       model TEXT NOT NULL,keyHash TEXT NOT NULL,reserved INTEGER NOT NULL,cost INTEGER,generation TEXT,input INTEGER,output INTEGER,PRIMARY KEY(owner,id));
     CREATE TABLE IF NOT EXISTS mobile_byok_rejections(owner TEXT NOT NULL,id TEXT NOT NULL,created INTEGER NOT NULL,
       keyHash TEXT NOT NULL,model TEXT NOT NULL,fingerprint TEXT NOT NULL,httpStatus INTEGER NOT NULL CHECK(httpStatus IN (402,429)));
+    CREATE INDEX IF NOT EXISTS mobile_byok_usage_uuid_alias ON mobile_byok_usage(owner,id COLLATE NOCASE);
+    CREATE INDEX IF NOT EXISTS mobile_byok_rejected_uuid_alias ON mobile_byok_rejections(owner,id COLLATE NOCASE);
     CREATE INDEX IF NOT EXISTS mobile_byok_rejected_time ON mobile_byok_rejections(owner,created);
     CREATE INDEX IF NOT EXISTS mobile_byok_rejected_request ON mobile_byok_rejections(owner,id);
     CREATE INDEX IF NOT EXISTS mobile_byok_time ON mobile_byok_usage(owner,created);
     CREATE TABLE IF NOT EXISTS mobile_byok_threads(owner TEXT NOT NULL,thread TEXT NOT NULL,keyHash TEXT NOT NULL,PRIMARY KEY(owner,thread),
       FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
   `);
-  const personal = db.prepare("SELECT sealed,keyHash FROM mobile_provider_keys WHERE session=?");
+  migrateMobileProviders(ledger);
+  const personal = db.prepare("SELECT sealed,keyHash FROM mobile_provider_keys WHERE session=? AND provider='openrouter'");
   function info(session) {
     const key = personal.get(session.hash);
     return { enabled:settings.openRouterOAuth === true, connected:Boolean(key), settingsURL:key ? "https://openrouter.ai/keys/" + key.keyHash : null };
@@ -39,11 +46,11 @@ export function mobileOpenRouter(ledger, settings, http) {
       limit:"1.00", expiration:"1-day", key_label:"StartupBot Mobile" }).toString();
     return { url:url.href };
   }
-  async function complete(session, body) {
+  async function complete(session, body,withSession) {
     if (!settings.openRouterOAuth || typeof body.code !== "string" || !body.code || body.code.length > 1024 ||
         typeof body.state !== "string" || body.state.length !== 43) throw new Fault(400, "invalid_callback");
-    const pending = db.prepare("UPDATE mobile_pkce SET expires=0 WHERE session=? AND state=? AND expires>? RETURNING verifier")
-      .get(session.hash, digest(body.state), Date.now());
+    const pending = withSession(() => db.prepare("UPDATE mobile_pkce SET expires=0 WHERE session=? AND state=? AND expires>? RETURNING verifier")
+      .get(session.hash, digest(body.state), Date.now()));
     if (!pending) throw new Fault(409, "invalid_callback");
     const response = await http(base + "auth/keys", { method:"POST", redirect:"error", signal:AbortSignal.timeout(15000),
       headers:{ "content-type":"application/json" }, body:JSON.stringify({ code:body.code,
@@ -53,40 +60,43 @@ export function mobileOpenRouter(ledger, settings, http) {
     const access = await http(base + "key", { headers:{ authorization:"Bearer " + key }, redirect:"error", signal:AbortSignal.timeout(15000) });
     const data = access.ok && (await access.json()).data;
     if (!Number.isFinite(data?.limit_remaining) || data.limit_remaining <= 0) throw new Fault(402, "provider_limit_required");
-    ledger.tx(() => {
+    withSession(() => {
       if (!db.prepare("DELETE FROM mobile_pkce WHERE session=? AND state=? AND expires=0").run(session.hash, digest(body.state)).changes)
         throw new Fault(409, "invalid_callback");
-      db.prepare("INSERT OR REPLACE INTO mobile_provider_keys VALUES (?,?,?)")
+      const saved = db.prepare(`INSERT INTO mobile_provider_keys(session,sealed,keyHash,provider) VALUES (?,?,?,'openrouter')
+        ON CONFLICT(session) DO UPDATE SET sealed=excluded.sealed,keyHash=excluded.keyHash
+        WHERE mobile_provider_keys.provider=excluded.provider`)
         .run(session.hash, session.seal("openrouter-key", key), digest(key));
+      if (!saved.changes) throw new Fault(409,"provider_conflict");
     });
     return info(session);
   }
   function disconnect(session) {
     db.prepare("DELETE FROM mobile_pkce WHERE session=?").run(session.hash);
-    db.prepare("DELETE FROM mobile_provider_keys WHERE session=?").run(session.hash);
+    db.prepare("DELETE FROM mobile_provider_keys WHERE session=? AND provider='openrouter'").run(session.hash);
     return info(session);
   }
-  async function run(session, id, body, config, stream) {
-    const key = settings.openRouterOAuth && personal.get(session.hash);
-    if (!key) throw new Fault(409, "provider_disconnected");
+  async function run(session, id, body, config, stream, expectedKeyHash) {
     const request = boundedRequest(body, config, session.owner), reserve = maximumCost(request, config);
     const fingerprint = digest(JSON.stringify(request));
-    const now = Date.now(), day = new Date(now);
-    day.setUTCHours(0,0,0,0);
-    const bearer = session.open("openrouter-key", key.sealed);
     stream.signal.throwIfAborted();
-    ledger.tx(() => {
-      if (db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(session.owner, id))
-        throw new Fault(409, "request_exists");
-      const exposure = db.prepare("SELECT coalesce(sum(coalesce(cost,reserved)),0) n FROM mobile_byok_usage WHERE owner=? AND created>=?").get(session.owner, +day).n;
-      const prior = db.prepare("SELECT keyHash,fingerprint FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(session.owner,id);
-      if (prior && (prior.fingerprint !== fingerprint || prior.keyHash !== key.keyHash)) throw new Fault(409, "request_conflict");
-      const recent = db.prepare(`SELECT (SELECT count(*) FROM mobile_byok_usage WHERE owner=:owner AND created>=:since)
-        + (SELECT count(*) FROM mobile_byok_rejections WHERE owner=:owner AND created>=:since) AS n`).get({ owner:session.owner, since:now-60000 }).n;
+    const {bearer,now} = ledger.tx(() => {
+      const now = Date.now();
+      const key = settings.openRouterOAuth && personal.get(session.hash);
+      if (!key) throw new Fault(409,"provider_disconnected");
+      const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=? AND provider='openrouter'").get(session.owner,stream.mobileThread);
+      if (key.keyHash !== expectedKeyHash || pin?.keyHash !== expectedKeyHash) throw new Fault(409,"provider_conflict");
+      ledger.assertRequestPayer(session.owner,id,"openrouter");
+      const {settled,pending,carried} = personalUsage(db,session.owner,"openrouter",now);
+      const exposure = settled + pending + carried;
+      ledger.assertPersonalRetry(session.owner,id,"openrouter",key.keyHash,fingerprint);
+      const recent = db.prepare(`SELECT (SELECT count(*) FROM mobile_byok_usage WHERE owner=:owner AND provider='openrouter' AND created>=:since)
+        + (SELECT count(*) FROM mobile_byok_rejections WHERE owner=:owner AND provider='openrouter' AND created>=:since) AS n`).get({ owner:session.owner, since:now-60000 }).n;
       if (recent >= 10) throw new Fault(429, "account_rate_limit");
       if (exposure + reserve > 250000) throw new Fault(429, "provider_daily_limit");
-      db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES (?,?,?,?,?,?)")
-        .run(session.owner, id, now, config.model, key.keyHash, reserve);
+      db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,provider,policy,sessionProof) VALUES (?,?,?,?,?,?,'openrouter',?,?)")
+        .run(session.owner, id, now, config.model, key.keyHash, reserve, mobileModelPolicy(config),usageSession(session));
+      return {bearer:session.open("openrouter-key",key.sealed),now};
     });
     const response = await http(base + "chat/completions", { method:"POST", redirect:"error",
       signal:AbortSignal.any([stream.signal, AbortSignal.timeout(90000)]),
@@ -95,26 +105,50 @@ export function mobileOpenRouter(ledger, settings, http) {
     if (!response.ok) {
       if (response.status === 402 || response.status === 429) {
         ledger.tx(() => {
-          db.prepare("INSERT INTO mobile_byok_rejections(owner,id,created,keyHash,model,fingerprint,httpStatus) VALUES (?,?,?,?,?,?,?)")
-            .run(session.owner,id,now,key.keyHash,config.model,fingerprint,response.status);
-          db.prepare("DELETE FROM mobile_byok_usage WHERE owner=? AND id=?").run(session.owner,id);
+          db.prepare("INSERT INTO mobile_byok_rejections(owner,id,created,keyHash,model,fingerprint,httpStatus,provider) VALUES (?,?,?,?,?,?,?,'openrouter')")
+            .run(session.owner,id,now,expectedKeyHash,config.model,fingerprint,response.status);
+          const removed = db.prepare("DELETE FROM mobile_byok_usage WHERE owner=? AND id=? AND provider='openrouter' AND keyHash=? AND cost IS NULL")
+            .run(session.owner,id,expectedKeyHash);
+          if (!removed.changes) throw new Fault(409,"request_conflict");
         });
         throw new Fault(response.status, "provider_connection_failed");
       }
       if ([400,401,403,404,413,422].includes(response.status))
-        db.prepare("UPDATE mobile_byok_usage SET cost=0 WHERE owner=? AND id=?").run(session.owner,id);
+        db.prepare("UPDATE mobile_byok_usage SET cost=0 WHERE owner=? AND id=? AND provider='openrouter' AND keyHash=? AND cost IS NULL").run(session.owner,id,expectedKeyHash);
       throw new Fault(503, "provider_connection_failed");
     }
-    const result = await consumeMobileStream(response, stream, generation => {
-      db.prepare("UPDATE mobile_byok_usage SET generation=? WHERE owner=? AND id=?").run(generation, session.owner, id);
-    });
-    const usage = result.usage;
-    if (Number.isFinite(usage?.cost) && usage.cost >= 0 && Number.isSafeInteger(Math.ceil(usage.cost * 1000000))) {
-      const count = n => Number.isSafeInteger(n) && n >= 0 ? n : null;
-      db.prepare("UPDATE mobile_byok_usage SET cost=?,input=?,output=? WHERE owner=? AND id=?")
-        .run(Math.ceil(usage.cost * 1000000), count(usage.prompt_tokens), count(usage.completion_tokens), session.owner, id);
+    const binding = {owner:session.owner,id,key:expectedKeyHash,proof:usageSession(session)};
+    const bound = "owner=:owner AND id=:id AND provider='openrouter' AND keyHash=:key AND sessionProof=:proof AND cost IS NULL";
+    const observe = db.prepare(`UPDATE mobile_byok_usage SET
+      streamEvidence=CASE WHEN streamEvidence='conflict' OR :invalid OR (generation IS NOT NULL AND generation<>:generation)
+        OR (streamUSD IS NOT NULL AND streamUSD<>:amount) THEN 'conflict' ELSE 'streaming' END,
+      generation=coalesce(generation,:generation),streamUSD=coalesce(streamUSD,:amount),
+      upstreamByok=CASE WHEN :upstream THEN 1 ELSE upstreamByok END WHERE ${bound}`);
+    let recording = false;
+    try {
+      const result = await consumeMobileStream(response,stream,null,{
+        parse:text => parsePersonalJSON(text,"cost"),
+        observe(event,valid) {
+          const usage = event?.usage, amount = personalCost(usage);
+          recording = true;
+          observe.run({...binding,generation:valid ? event.id : null,amount:valid ? amount?.decimal ?? null : null,
+            invalid:Number(!valid || (usage?.cost != null && !amount)),upstream:Number(valid && usage?.is_byok === true)});
+          recording = false;
+        },
+      });
+      const usage = result.usage, amount = personalCost(usage);
+      if (amount && usage.is_byok === false) ledger.tx(() => {
+        if (ledger.generationConflict(session.owner,id,"openrouter",result.id)) return;
+        const count = n => Number.isSafeInteger(n) && n >= 0 ? n : null;
+        db.prepare(`UPDATE mobile_byok_usage SET cost=:cost,input=:input,output=:output,upstreamByok=0,streamEvidence=NULL
+          WHERE ${bound} AND generation=:generation AND streamUSD=:amount AND streamEvidence='streaming' AND upstreamByok IS NULL`)
+          .run({...binding,generation:result.id,amount:amount.decimal,cost:amount.micros,
+            input:count(usage.prompt_tokens),output:count(usage.completion_tokens)});
+      });
+      return result;
+    } finally {
+      if (!recording) db.prepare(`UPDATE mobile_byok_usage SET streamEvidence=NULL WHERE ${bound} AND streamEvidence='streaming'`).run(binding);
     }
-    return result;
   }
   return { info, start, complete, disconnect, run, keyHash:session => personal.get(session.hash)?.keyHash };
 }

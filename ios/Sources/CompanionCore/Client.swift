@@ -496,6 +496,7 @@ public struct CompanionClient: Sendable {
                connection.serverEnvironmentId != "startupbot-mobile:" + base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) {
                 throw APIError.badURL
             }
+            if path.hasPrefix("/api/") { request.setValue("1", forHTTPHeaderField: "X-StartupBot-Transfer-Source") }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         if let body {
@@ -672,6 +673,58 @@ public struct CompanionClient: Sendable {
     public func mobileLogin(email: String, code: String, allowDrafts: Bool) async throws -> MobileLogin {
         let request = try mobileRequest("/mobile/login", body: ["client":"companion", "email":email, "otp":code, "desktopDrafts":allowDrafts ? "allow" : "deny"])
         return try await send(request, as: MobileLogin.self, mobileAuth: .verifyCode)
+    }
+
+    public struct TodayActivity: Decodable, Sendable {
+        public struct Reply: Decodable, Sendable { public let id, title: String; public let at: Int64 }
+        public struct Receipt: Decodable, Sendable { public let id, title: String; public let scheduledFor, recordedAt: Int64 }
+        public let lines: [Reply]
+        public let moreLines: Int
+        public let reminders: [Receipt]
+    }
+
+    public struct ReminderList: Decodable, Sendable {
+        public struct Schedule: Decodable, Sendable { public let id, title, time, timeZone: String; public let nextAt: Int64 }
+        public let account: String?
+        public let revision: Int
+        public let reminders: [Schedule]
+    }
+
+    public func mobileToday(since: Int64) async throws -> TodayActivity {
+        try await send(makeRequest("GET", "/api/today", query: [URLQueryItem(name: "since", value: String(since))]), as: TodayActivity.self)
+    }
+
+    public func mobileReminders() async throws -> ReminderList {
+        try await send(makeRequest("GET", "/api/reminders"), as: ReminderList.self)
+    }
+
+    public func editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String) async throws -> ReminderList {
+        guard let account = scope.account else { throw APIError.badURL }
+        var body: [String: Any] = ["account": account, "revision": scope.revision, "id": id]
+        if let title {
+            body["title"] = title
+            body["time"] = time
+            body["timeZone"] = timeZone
+        }
+        let path = title == nil ? "/api/reminders/remove" : "/api/reminders/create"
+        return try await send(makeRequest("POST", path, body: body), as: ReminderList.self)
+    }
+
+    public struct MobileHistoryScope: Decodable, Sendable {
+        public let account: String
+        public let historyGeneration: Int
+    }
+
+    public func mobileHistoryScope() async throws -> MobileHistoryScope {
+        try await send(makeRequest("GET", "/api/mobile-history"), as: MobileHistoryScope.self)
+    }
+
+    public func eraseMobileHistory(_ scope: MobileHistoryScope, language: String) async throws {
+        let body: [String: Any] = ["account": scope.account, "historyGeneration": scope.historyGeneration,
+                                   "confirm": "erase-standalone-history"]
+        var request = try makeRequest("POST", "/api/mobile-history/erase", body: body)
+        request.setValue(language, forHTTPHeaderField: "Accept-Language")
+        try await send(request)
     }
 
     public func logout() async throws {
@@ -1533,5 +1586,51 @@ public struct CompanionClient: Sendable {
         streamRequest.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         streamRequest.timeoutInterval = 90
         return eventStream(request: streamRequest, session: streamingSession ?? Self.streaming, beforeConnect: { try await validateServerIdentity() })
+    }
+}
+
+public struct DailyReminderDraft {
+    public private(set) var id = UUID().uuidString
+    public var title = ""
+    public var time = "09:00"
+    public let zone: String
+
+    private var account: String?
+
+    public init(zone: String) { self.zone = zone }
+
+    public mutating func bind(account: String?) {
+        guard self.account != account else { return }
+        self = DailyReminderDraft(zone: zone)
+        self.account = account
+    }
+
+    public mutating func acknowledge(id: String, title: String, time: String, zone: String) {
+        guard self.id == id else { return }
+        self.id = UUID().uuidString
+        let current = self.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let saved = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if current.utf8.elementsEqual(saved.utf8), self.time == time, self.zone == zone {
+            self.title = ""
+        }
+    }
+}
+
+public struct PendingReminderRemoval {
+    public let ticket = UUID()
+    public let id: String
+    public let scope: CompanionClient.ReminderList
+    private let client: UUID
+
+    public init(id: String, scope: CompanionClient.ReminderList, client: UUID) {
+        self.id = id
+        self.scope = scope
+        self.client = client
+    }
+
+    public func matches(ticket: UUID?, list: CompanionClient.ReminderList?, client: UUID) -> Bool {
+        guard let list, let account = scope.account else { return false }
+        return self.ticket == ticket && self.client == client && list.account == account && list.revision == scope.revision &&
+            list.reminders.contains { $0.id == id }
     }
 }

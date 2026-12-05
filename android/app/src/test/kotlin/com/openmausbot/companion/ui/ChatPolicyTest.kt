@@ -596,6 +596,12 @@ class MessageActionsTest {
     }
 
     @Test
+    fun `copying transfer controls excludes the private source`() {
+        val card = OptionCard(title = "Draft", subtitle = "", options = listOf("Choose"), transferSource = "Private draft")
+        assertEquals("Draft", MessageActions.copyableText(message(Message.Kind.OPTIONS, card = card)))
+    }
+
+    @Test
     fun `an approval card copies what it is asking to do`() {
         val card = OptionCard(
             title = "Run a command",

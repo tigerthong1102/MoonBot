@@ -737,6 +737,42 @@ class Session(
         connectionStore.saveRegistry(registry)
     }
 
+    class TodaySnapshot internal constructor(
+        val report: CompanionClient.TodayActivity,
+        val list: CompanionClient.ReminderList,
+        val remove: suspend (String) -> Boolean,
+    )
+
+    suspend fun mobileToday(connectionId: String, since: Long): TodaySnapshot? {
+        val origin = mobileClient(connectionId) ?: return null
+        return requestCurrent(origin, quietly = true) { client ->
+            val report = client.mobileToday(since)
+            val list = client.mobileReminders()
+            TodaySnapshot(report, list) { id ->
+                requestCurrent(origin, quietly = true) { it.editMobileReminder(list, id, null, "", "") } != null
+            }
+        }
+    }
+
+    private fun mobileClient(connectionId: String): CompanionClient? = client?.takeIf {
+        it.connection.id == connectionId && it.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
+    }
+
+    suspend fun editMobileReminder(connectionId: String, scope: CompanionClient.ReminderList, id: String,
+                                  title: String?, time: String, timeZone: String): CompanionClient.ReminderList? {
+        val origin = mobileClient(connectionId) ?: return null
+        return requestCurrent(origin, quietly = true) { it.editMobileReminder(scope, id, title, time, timeZone) }
+    }
+
+    suspend fun prepareMobileHistoryErasure(language: String): (suspend () -> Unit)? {
+        if (_connection.value?.serverEnvironmentId?.startsWith("startupbot-mobile:") != true) return null
+        val origin = client ?: return null
+        val snapshot = requestCurrent(origin) { it.mobileHistoryScope() } ?: return null
+        return {
+            requestCurrent(origin) { it.eraseMobileHistory(snapshot, language) }?.let { refresh(origin) }
+        }
+    }
+
     suspend fun refresh() = refresh(null)
 
     private suspend fun refresh(origin: CompanionClient?) {

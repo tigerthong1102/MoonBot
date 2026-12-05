@@ -565,8 +565,8 @@ struct ChatView: View {
                 subtitle: "Switch, rename or remove one"
             ) { showingTasks = true })
             out.append(PlusAction(
-                id: "settings", systemImage: "gearshape", title: "Bot settings",
-                subtitle: "Model, profile, voice and notifications", disabled: session.isMobileAccount
+                id: "settings", systemImage: "gearshape", title: session.isMobileAccount ? "Model" : "Bot settings",
+                subtitle: session.isMobileAccount ? "Choose a model for this thread" : "Model, profile, voice and notifications"
             ) { showingProfile = true })
             out.append(PlusAction(
                 id: "computer", systemImage: "display", title: "Watch computer",
@@ -1988,6 +1988,34 @@ struct CredentialRequestCardView: View {
 
 }
 
+struct TransferOptions: View {
+    let options: [String]
+    let tint: Color
+    let choose: (String) -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(options, id: \.self) { option in
+                Button { choose(option) } label: {
+                    Text(verbatim: option)
+                        .font(.body.weight(.semibold))
+                        .lineLimit(nil)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .foregroundStyle(OptionCard.isRefusal(option) ? Color.primary : .white)
+                        .background(OptionCard.isRefusal(option) ? Color.secondary.opacity(0.18) : tint,
+                                    in: RoundedRectangle(cornerRadius: 12))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
 struct CardView: View {
     let chat: Chat
     let message: Message
@@ -2016,6 +2044,13 @@ struct CardView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let source = card.transferSource {
+                    Text(verbatim: source)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(10)
+                        .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                }
                 if !card.subtitle.isEmpty {
                     Text(card.subtitle)
                         .font(.system(size: 15))
@@ -2083,6 +2118,17 @@ struct CardView: View {
                 if card.isPending {
                     if let request = card.questionRequest {
                         StructuredQuestionCardView(chat: chat, card: card, request: request)
+                    } else if card.transferSource != nil {
+                        TransferOptions(options: card.options, tint: tint) { option in
+                            guard !answering else { return }
+                            Haptics.selection()
+                            answering = true
+                            Task {
+                                await session.answer(chat: chat, card: card, choice: option)
+                                answering = false
+                            }
+                        }
+                        .disabled(answering)
                     } else {
                     HStack(spacing: 8) {
                         ForEach(card.options, id: \.self) { option in

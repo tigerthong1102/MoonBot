@@ -1,4 +1,3 @@
-import { containsTwinCredential } from "../../shared/ai-twin-sensitive.ts";
 import type { TwinLookupVerification } from "../../shared/ai-twin.ts";
 import { createSavedConflictFacts, savedTwinConflicts, summarizeTwinConflicts } from "./ai-twin-saved-conflicts.ts";
 import { createSavedDesktopProofs } from "./ai-twin-saved-desktop.ts";

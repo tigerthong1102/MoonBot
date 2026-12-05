@@ -246,11 +246,12 @@ export function createAiTwinRoutes(deps: {
           if (isLookup) return json(res, 200, { lesson: visibleLesson(lesson), ...(lesson && !exactMatch ? { match: "semantic" } : {}) });
 
           const style = useMemory ? deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal) : undefined;
-          const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence });
-          assertCurrent();
-          if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal))) {
-            throw new TwinConflict();
-          }
+          const assertDraftCurrent = () => {
+            assertCurrent();
+            if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal))) throw new TwinConflict();
+          };
+          const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence }, assertDraftCurrent);
+          assertDraftCurrent();
           return json(res, 200, { draft, ...(lesson ? { lesson: visibleLesson(lesson), match: exactMatch ? "exact" : "semantic" } : {}) });
         } catch (error) {
           if (disconnected.signal.aborted) return;

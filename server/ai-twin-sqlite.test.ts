@@ -127,6 +127,20 @@ it("refuses recognized credentials without committing the profile or partial mig
   db.close();
 });
 
+it("refuses recognized secrets found in stored content on reads", () => {
+  const { db } = open();
+  const memory = createTwinSqliteMemory(db, fixtureGuard());
+  const id = "00000000-0000-4000-8000-000000000002";
+  const safe = lesson("When is delivery?");
+  memory.initialize("workspace", id, 1, profile("workspace", id, 1), [safe]);
+  db.prepare("UPDATE twin_memory_lessons SET payload=? WHERE id=?").run(JSON.stringify({ ...safe, answer: "OTP: 123456" }), safe.id);
+  expect(() => memory.exact("workspace", id, safe.question)).toThrow(TwinMemorySensitiveContent);
+  expect(() => memory.page("workspace", id, 10)).toThrow(TwinMemorySensitiveContent);
+  db.prepare("UPDATE twin_memory_profile SET profile=?").run(JSON.stringify(profile("workspace", id, 1, { style: "OTP: 123456" })));
+  expect(() => memory.profile("workspace")).toThrow(TwinMemorySensitiveContent);
+  db.close();
+});
+
 it("withdraws every indexed alias of a source in one revision", () => {
   const { db } = open();
   const memory = createTwinSqliteMemory(db, fixtureGuard());

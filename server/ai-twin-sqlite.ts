@@ -115,9 +115,13 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     } catch (error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
   }
 
-  function insertLesson(input: SqliteTwinLesson, legacy = false) {
+  function validatedLesson(input: unknown) {
     const lesson = storedTwinLesson.parse(input);
     if ([lesson.question, lesson.answer, ...(lesson.aliases ?? [])].some(containsTwinCredential)) throw new TwinMemorySensitiveContent("Remove sensitive content before saving");
+    return lesson;
+  }
+  function insertLesson(input: SqliteTwinLesson, legacy = false) {
+    const lesson = validatedLesson(input);
     const keys = twinLessonKeys(lesson);
     if (!legacy && (!keys.length || keys.some(key => !/[\p{L}\p{N}]/u.test(key)) || keys.length !== 1 + (lesson.aliases?.length ?? 0))) {
       throw new TwinMemoryDuplicateQuestion("Invalid or duplicate question");
@@ -201,6 +205,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       const profile = profileSchema.parse(JSON.parse(row.profile));
       if (profile.workspace !== workspace || (profile.twin === null ? row.twin_id !== null || row.revision !== null :
         typeof row.twin_id !== "string" || typeof row.revision !== "number" || !Number.isSafeInteger(row.revision) || row.revision < 1 || profile.twin.id !== row.twin_id || profile.twin.revision !== row.revision)) throw new Error("Invalid Twin memory profile");
+      if (profile.twin && [profile.twin.name, profile.twin.style].some(containsTwinCredential)) throw new TwinMemorySensitiveContent("Remove sensitive content before saving");
       if (profile.twin && !guard.allows(profile.twin.id)) throw new TwinMemoryRevoked("Twin access withdrawn");
       const twin = profile.twin;
       const visible = twin?.controls ? { ...profile, twin: { ...twin, controls: { ...twin.controls,
@@ -329,7 +334,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       if (!key || !/[\p{L}\p{N}]/u.test(key)) return;
       const rows = db.prepare("SELECT l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key=? LIMIT 2").all(key);
       if (rows.length !== 1 || typeof rows[0]?.payload !== "string") return;
-      const lesson = storedTwinLesson.parse(JSON.parse(rows[0].payload));
+      const lesson = validatedLesson(JSON.parse(rows[0].payload));
       if (!guard.allows(twinId, lesson.id)) return;
       return lesson;
       });
@@ -342,7 +347,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       const rows = before
         ? db.prepare("SELECT payload FROM twin_memory_lessons WHERE updated_at < ? OR (updated_at = ? AND id > ?) ORDER BY updated_at DESC, id LIMIT ?").all(before.updatedAt, before.updatedAt, before.id, limit)
         : db.prepare("SELECT payload FROM twin_memory_lessons ORDER BY updated_at DESC, id LIMIT ?").all(limit);
-      const raw = rows.map(row => storedTwinLesson.parse(JSON.parse(String(row.payload))));
+      const raw = rows.map(row => validatedLesson(JSON.parse(String(row.payload))));
       const last = raw.at(-1);
       return { items: raw.filter(lesson => guard.allows(twinId, lesson.id)),
         ...(raw.length === limit && last ? { next: { updatedAt: last.updatedAt, id: last.id, generation } } : {}) };

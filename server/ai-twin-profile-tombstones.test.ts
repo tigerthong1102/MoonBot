@@ -44,7 +44,7 @@ it("keeps lesson and Twin deletions blocked when an older memory database is res
     db = new DatabaseSync(memoryPath); memory = createTwinSqliteMemory(db, bindTwinProfileGuard(ledger, "fixture"));
     expect(db.prepare("SELECT count(*) AS n FROM twin_memory_lessons").get()?.n).toBe(1);
     expect(() => memory.exact("fixture", twinId, lesson.question)).toThrow("Twin profile generation mismatch");
-    expect(() => memory.page("fixture", twinId, 10)).toThrow("Twin profile generation mismatch");
+    expect(() => memory.page("fixture", twinId, 10, () => true)).toThrow("Twin profile generation mismatch");
     expect(() => memory.profile("fixture")).toThrow("Twin profile generation mismatch");
     expect(ledger.blocked("fixture", twinId, lessonId)).toBe(true);
     expect(ledger.blocked("fixture", twinId, randomUUID())).toBe(false);
@@ -98,6 +98,33 @@ it("rejects a ledger with an injected trigger or modified schema", () => {
   db.exec("DROP TRIGGER rogue; DROP TABLE twin_deletion_entries");
   expect(() => createTwinProfileTombstones(db, { expectedStoreId: id, current: () => true })).toThrow("Twin deletion ledger unavailable");
   db.close();
+});
+
+it("keeps pagination cursors opaque and bound to the workspace and Twin", () => {
+  const ledgerDb = new DatabaseSync(":memory:"), memoryDb = new DatabaseSync(":memory:");
+  const ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
+  const guard = bindTwinProfileGuard(ledger, "fixture"), memory = createTwinSqliteMemory(memoryDb, guard), twinId = randomUUID();
+  const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+  const origin = { thread: "private-source", message: "m", digest: "a".repeat(64) };
+  const rows = [1, 2].map(n => ({ id: randomUUID(), question: `Delivery ${n}?`, answer: "Friday.", source: "owner" as const, origin, updatedAt: n }));
+  memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, rows);
+  expect(() => memory.page("fixture", twinId, 1, () => false)).toThrow("Owner access required");
+  const first = memory.page("fixture", twinId, 1, () => true);
+  expect(first.items).toEqual([]);
+  expect(first.next).toBeTruthy();
+  expect(first.next).not.toContain(rows[1]!.id);
+  expect(memory.page("fixture", twinId, 1, () => true, first.next, () => true).items[0]?.id).toBe(rows[0]!.id);
+  const altered = (first.next![0] === "A" ? "B" : "A") + first.next!.slice(1);
+  expect(() => memory.page("fixture", twinId, 1, () => true, altered)).toThrow("Invalid Twin cursor");
+  expect(() => bindTwinProfileGuard(ledger, "another-workspace").openCursor(first.next!)).toThrow("Invalid Twin cursor");
+  const otherDb = new DatabaseSync(":memory:");
+  const otherLedger = createTwinProfileTombstones(otherDb, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
+  expect(() => bindTwinProfileGuard(otherLedger, "fixture").openCursor(first.next!)).toThrow("Invalid Twin cursor");
+  const cursor = guard.openCursor(first.next!);
+  expect(() => memory.page("fixture", twinId, 1, () => true, guard.sealCursor({ ...cursor, twinId: randomUUID() }))).toThrow("Twin changed during pagination");
+  expect(() => memory.page("fixture", twinId, 1, () => true, guard.sealCursor({ ...cursor, expiresAt: 0 }))).toThrow("Twin changed during pagination");
+  otherDb.close();
+  ledgerDb.close(); memoryDb.close();
 });
 
 it("rejects an old snapshot after an answer is corrected and its grant is removed", () => {

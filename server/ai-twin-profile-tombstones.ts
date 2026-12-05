@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import type { TwinMemoryGuard } from "./ai-twin-sqlite.ts";
@@ -20,12 +20,33 @@ function profileKey(workspace: string) {
 
 export function bindTwinProfileGuard(ledger: ReturnType<typeof createTwinProfileTombstones>, workspace: string): TwinMemoryGuard {
   workspaceName.parse(workspace);
+  const cursorKey = ledger.cursorKey(workspace);
+  const cursorShape = z.strictObject({ twinId: z.uuid(), generation: z.uuid(), updatedAt: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER), id: z.uuid(), expiresAt: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) });
+  const aad = Buffer.from(workspace, "utf8");
   return {
     assertWorkspace: requested => { if (requested !== workspace) throw new Error("Twin deletion ledger workspace mismatch"); },
     assertGeneration: (generation, memoryId, digest) => { const state = ledger.state(workspace); if (state.reserved || state.version !== generation || state.memoryId !== memoryId || (digest !== undefined && state.digest !== digest)) throw new Error("Twin profile generation mismatch"); },
     reserveGeneration: (expected, next, memoryId, digest, withdrawals, changeset) => ledger.reserveVersion(workspace, expected, next, memoryId, digest, withdrawals, changeset),
     assertReservation: (expected, next, memoryId, digest) => ledger.assertReservation(workspace, expected, next, memoryId, digest),
     reservation: () => ledger.reservation(workspace),
+    sealCursor: cursor => {
+      ledger.state(workspace);
+      const value = cursorShape.parse(cursor), nonce = randomBytes(12), cipher = createCipheriv("aes-256-gcm", cursorKey, nonce);
+      cipher.setAAD(aad);
+      const ciphertext = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
+      return Buffer.concat([nonce, cipher.getAuthTag(), ciphertext]).toString("base64url");
+    },
+    openCursor: token => {
+      try {
+        ledger.state(workspace);
+        if (token.length > 1_024 || !/^[A-Za-z0-9_-]+$/u.test(token)) throw new Error("invalid");
+        const bytes = Buffer.from(token, "base64url");
+        if (bytes.length < 29 || bytes.toString("base64url") !== token) throw new Error("invalid");
+        const decipher = createDecipheriv("aes-256-gcm", cursorKey, bytes.subarray(0, 12));
+        decipher.setAAD(aad); decipher.setAuthTag(bytes.subarray(12, 28));
+        return cursorShape.parse(JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8")));
+      } catch { throw new Error("Invalid Twin cursor"); }
+    },
     advanceGeneration: (expected, next, withdrawals, memoryId, digest) => ledger.advanceVersion(workspace, expected, next, withdrawals, memoryId, digest),
     allows: (twinId, lessonId) => !ledger.blocked(workspace, twinId, lessonId),
     allowsSource: (twinId, source) => !ledger.blockedSource(workspace, twinId, source),
@@ -41,8 +62,8 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
   const version = db.prepare("PRAGMA user_version").get()?.user_version;
   const occupied = Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE substr(name,1,7) <> 'sqlite_' LIMIT 1").get());
   const fresh = id === 0 && version === 0 && !occupied;
-  if ((!fresh && (id !== APPLICATION_ID || version !== 6)) || (fresh && !options.initialize)) throw new Error("Twin deletion ledger unavailable");
-  const schema = `CREATE TABLE twin_deletion_store (singleton INTEGER PRIMARY KEY CHECK(singleton=1), store_id TEXT NOT NULL);
+  if ((!fresh && (id !== APPLICATION_ID || version !== 7)) || (fresh && !options.initialize)) throw new Error("Twin deletion ledger unavailable");
+  const schema = `CREATE TABLE twin_deletion_store (singleton INTEGER PRIMARY KEY CHECK(singleton=1), store_id TEXT NOT NULL, cursor_key BLOB NOT NULL);
       CREATE TABLE twin_deletion_entries (key TEXT PRIMARY KEY, deleted_at INTEGER NOT NULL);
       CREATE TABLE twin_profile_versions (key TEXT PRIMARY KEY, version TEXT NOT NULL, memory_id TEXT NOT NULL, digest TEXT NOT NULL);
       CREATE TABLE twin_profile_reservations (key TEXT PRIMARY KEY, previous TEXT, next TEXT NOT NULL, memory_id TEXT NOT NULL, digest TEXT NOT NULL, withdrawals TEXT NOT NULL, changeset BLOB NOT NULL);`;
@@ -55,12 +76,12 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
   if (fresh) {
     db.exec("BEGIN IMMEDIATE");
     try {
-      db.exec(`PRAGMA application_id=${APPLICATION_ID}; PRAGMA user_version=6;` + schema);
-      db.prepare("INSERT INTO twin_deletion_store(singleton,store_id) VALUES(1,?)").run(expectedStoreId);
+      db.exec(`PRAGMA application_id=${APPLICATION_ID}; PRAGMA user_version=7;` + schema);
+      db.prepare("INSERT INTO twin_deletion_store(singleton,store_id,cursor_key) VALUES(1,?,?)").run(expectedStoreId, randomBytes(32));
       db.exec("COMMIT");
     } catch (error) { db.exec("ROLLBACK"); throw error; }
   }
-  let store: string;
+  let store: string, cursorSecret: Uint8Array;
   db.exec("BEGIN IMMEDIATE");
   try {
     if (schemaRows(db) !== expectedSchema || db.prepare("SELECT 1 FROM sqlite_temp_master LIMIT 1").get()) throw new Error("Twin deletion ledger unavailable");
@@ -68,10 +89,10 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
     tempSchemaVersion = db.prepare("PRAGMA temp.schema_version").get()?.schema_version;
     journalMode = db.prepare("PRAGMA journal_mode").get()?.journal_mode;
     if (journalMode !== (db.location() === null ? "memory" : "delete")) throw new Error("Twin deletion ledger unavailable");
-    const found = db.prepare("SELECT store_id FROM twin_deletion_store WHERE singleton=1").get()?.store_id;
-    if (typeof found !== "string" || !uuid.safeParse(found).success || expectedStoreId !== found ||
+    const found = db.prepare("SELECT store_id,cursor_key FROM twin_deletion_store WHERE singleton=1").get();
+    if (!found || typeof found.store_id !== "string" || !uuid.safeParse(found.store_id).success || expectedStoreId !== found.store_id || !(found.cursor_key instanceof Uint8Array) || found.cursor_key.byteLength !== 32 ||
         db.prepare("PRAGMA quick_check(1)").get()?.quick_check !== "ok") throw new Error("Twin deletion ledger unavailable");
-    store = found;
+    store = found.store_id; cursorSecret = Uint8Array.from(found.cursor_key);
     assertCurrent();
     db.exec("COMMIT");
   } catch (error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
@@ -87,6 +108,7 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
 
   return {
     storeId: store,
+    cursorKey(workspace: string) { assertCurrent(); return createHash("sha256").update("startupbot-twin-cursor-v1\0").update(cursorSecret).update("\0").update(workspaceName.parse(workspace)).digest(); },
     state(workspace: string) {
       assertCurrent();
       const row = db.prepare(`SELECT v.version,v.memory_id,v.digest,r.key AS reserved FROM (SELECT ? AS key) k

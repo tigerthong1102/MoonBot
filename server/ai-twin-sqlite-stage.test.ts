@@ -8,7 +8,8 @@ import { createTwinSqliteMemory, type SqliteTwinLesson } from "./ai-twin-sqlite.
 import { stageTwinSqliteMigration } from "./ai-twin-sqlite-stage.ts";
 import { aliasFingerprint } from "./ai-twin-alias-fingerprint.ts";
 import { bindTwinProfileGuard, createTwinProfileTombstones } from "./ai-twin-profile-tombstones.ts";
-const guard = { assertWorkspace: () => {}, assertGeneration: () => {}, reserveGeneration: () => {}, assertReservation: () => {}, reservation: () => undefined, advanceGeneration: () => {}, allows: () => true, allowsSource: () => true };
+const guard = { assertWorkspace: () => {}, assertGeneration: () => {}, reserveGeneration: () => {}, assertReservation: () => {}, reservation: () => undefined, advanceGeneration: () => {}, allows: () => true, allowsSource: () => true,
+  sealCursor: () => "unused", openCursor: () => { throw new Error("unused"); } };
 
 it("does not advance the live generation while staging", () => {
   const dir = mkdtempSync(join(tmpdir(), "twin-stage-generation-"));

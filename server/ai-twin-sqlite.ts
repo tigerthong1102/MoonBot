@@ -15,12 +15,15 @@ export class TwinMemoryCapacityExceeded extends Error {}
 export class TwinMemorySensitiveContent extends Error {}
 export class TwinMemoryRevoked extends Error {}
 export type TwinMemoryWithdrawal = { twinId: string; lessons?: readonly string[]; source?: string };
+export type TwinMemoryCursor = { twinId: string; generation: string; updatedAt: number; id: string; expiresAt: number };
 export interface TwinMemoryGuard {
   assertWorkspace(workspace: string): void;
   assertGeneration(generation: string | undefined, memoryId?: string, intentDigest?: string): void;
   reserveGeneration(expected: string | undefined, next: string, memoryId: string, intentDigest: string, withdrawals: readonly TwinMemoryWithdrawal[], changeset: Uint8Array): void;
   assertReservation(expected: string | undefined, next: string, memoryId: string, intentDigest: string): void;
   reservation(): { previous: string | undefined; next: string; memoryId: string; digest: string; withdrawals: TwinMemoryWithdrawal[]; changeset: Uint8Array } | undefined;
+  sealCursor(cursor: TwinMemoryCursor): string;
+  openCursor(token: string): TwinMemoryCursor;
   advanceGeneration(expected: string | undefined, next: string, withdrawals: readonly TwinMemoryWithdrawal[], memoryId: string, intentDigest: string): void;
   allows(twinId: string, lessonId?: string): boolean;
   allowsSource(twinId: string, source: string): boolean;
@@ -570,18 +573,20 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       return lesson;
       });
     },
-    page(workspace: string, twinId: string, limit: number, before?: { updatedAt: number; id: string; generation: string }, verifySource?: TwinSourceVerifier) {
+    page(workspace: string, twinId: string, limit: number, authorizeOwner: () => boolean, before?: string, verifySource?: TwinSourceVerifier) {
+      if (authorizeOwner() !== true) throw new TwinMemoryRevoked("Owner access required");
       return readSnapshot(workspace, generation => {
       assertOwner(workspace, twinId);
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid Twin page");
-      if (before && before.generation !== generation) throw new TwinMemoryRevisionConflict("Twin changed during pagination");
-      const rows = before
-        ? db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) AND (l.updated_at < ? OR (l.updated_at = ? AND l.id > ?)) ORDER BY l.updated_at DESC, l.id LIMIT ?").all(before.updatedAt, before.updatedAt, before.id, limit)
+      const cursor = before === undefined ? undefined : guard.openCursor(before);
+      if (cursor && (cursor.twinId !== twinId || cursor.generation !== generation || cursor.expiresAt < Date.now())) throw new TwinMemoryRevisionConflict("Twin changed during pagination");
+      const rows = cursor
+        ? db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) AND (l.updated_at < ? OR (l.updated_at = ? AND l.id > ?)) ORDER BY l.updated_at DESC, l.id LIMIT ?").all(cursor.updatedAt, cursor.updatedAt, cursor.id, limit)
         : db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) ORDER BY l.updated_at DESC, l.id LIMIT ?").all(limit);
       const raw = rows.map(decodeLessonRow);
       const last = raw.at(-1);
       return { items: raw.filter(lesson => guard.allows(twinId, lesson.id) && (typeof lesson.origin !== "object" || (guard.allowsSource(twinId, lesson.origin.thread) && verifySource?.(lesson.origin, { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "view" }) === true))),
-        ...(raw.length === limit && last ? { next: { updatedAt: last.updatedAt, id: last.id, generation } } : {}) };
+        ...(raw.length === limit && last ? { next: guard.sealCursor({ twinId, generation, updatedAt: last.updatedAt, id: last.id, expiresAt: Date.now() + 15 * 60_000 }) } : {}) };
       });
     },
   };

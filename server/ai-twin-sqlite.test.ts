@@ -6,17 +6,20 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it } from "vitest";
 import { createTwinSqliteMemory, TwinMemoryDuplicateQuestion, TwinMemoryRevisionConflict, TwinMemorySensitiveContent } from "./ai-twin-sqlite.ts";
 import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
-import type { SqliteTwinLesson } from "./ai-twin-sqlite.ts";
+import type { SqliteTwinLesson, TwinMemoryCursor } from "./ai-twin-sqlite.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 function fixtureGuard() {
   const withdrawn = new Set<string>();
   const sources = new Set<string>();
+  const cursors = new Map<string, TwinMemoryCursor>();
   return { assertWorkspace: () => {}, assertGeneration: () => {}, reserveGeneration: () => {}, assertReservation: () => {}, reservation: () => undefined, advanceGeneration: (_old: string | undefined, _next: string, changes: readonly { twinId: string; lessons?: readonly string[]; source?: string }[]) => {
     for (const change of changes) { if (change.source) sources.add(`${change.twinId}:${change.source}`); if (change.lessons) for (const lesson of change.lessons) withdrawn.add(`${change.twinId}:${lesson}`); else if (!change.source) withdrawn.add(change.twinId); }
   }, allows: (twin: string, lesson?: string) => !withdrawn.has(twin) && (!lesson || !withdrawn.has(`${twin}:${lesson}`)),
-    allowsSource: (twin: string, source: string) => !withdrawn.has(twin) && !sources.has(`${twin}:${source}`) };
+    allowsSource: (twin: string, source: string) => !withdrawn.has(twin) && !sources.has(`${twin}:${source}`),
+    sealCursor: (cursor: TwinMemoryCursor) => { const token = randomUUID(); cursors.set(token, cursor); return token; },
+    openCursor: (token: string) => { const cursor = cursors.get(token); if (!cursor) throw new Error("Invalid Twin cursor"); return cursor; } };
 }
 function open() {
   const dir = mkdtempSync(join(tmpdir(), "twin-sqlite-test-"));
@@ -169,7 +172,7 @@ it("preserves conflicting legacy lessons while refusing an ambiguous lookup", ()
   const a = lesson("When does delivery arrive?", "Friday.");
   const b = lesson("When does delivery arrive?", "Monday.");
   memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1), [a, b]);
-  expect(memory.page("workspace", "00000000-0000-4000-8000-000000000002", 10).items).toHaveLength(2);
+  expect(memory.page("workspace", "00000000-0000-4000-8000-000000000002", 10, () => true).items).toHaveLength(2);
   expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", a.question)).toBeUndefined();
   memory.forget("workspace", "00000000-0000-4000-8000-000000000002", 1, b.id);
   expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", a.question)?.answer).toBe("Friday.");
@@ -212,7 +215,7 @@ it("refuses recognized secrets found in stored content on reads", () => {
   memory.initialize("workspace", id, 1, profile("workspace", id, 1), [safe]);
   db.prepare("UPDATE twin_memory_lessons SET payload=? WHERE id=?").run(JSON.stringify({ ...safe, answer: "OTP: 123456" }), safe.id);
   expect(() => memory.exact("workspace", id, safe.question)).toThrow(TwinMemorySensitiveContent);
-  expect(() => memory.page("workspace", id, 10)).toThrow(TwinMemorySensitiveContent);
+  expect(() => memory.page("workspace", id, 10, () => true)).toThrow(TwinMemorySensitiveContent);
   db.prepare("UPDATE twin_memory_profile SET profile=?").run(JSON.stringify(profile("workspace", id, 1, { style: "OTP: 123456" })));
   expect(() => memory.profile("workspace")).toThrow(TwinMemorySensitiveContent);
   db.close();
@@ -227,7 +230,7 @@ it("does not return a lesson through a corrupted question or source index", () =
   expect(() => memory.exact("workspace", id, "another question")).toThrow("Invalid Twin lesson index");
   db.prepare("UPDATE twin_memory_lessons SET source_thread=? WHERE id=?").run("unproven-source", safe.id);
   expect(() => memory.exact("workspace", id, safe.question)).toThrow("Invalid Twin lesson index");
-  expect(() => memory.page("workspace", id, 10)).toThrow("Invalid Twin lesson index");
+  expect(() => memory.page("workspace", id, 10, () => true)).toThrow("Invalid Twin lesson index");
   db.close();
 });
 
@@ -260,8 +263,8 @@ it("requires live source proof when saving or reading a conversation lesson", ()
   expect(memory.exact("workspace", twinId, sourced.question)).toBeUndefined();
   expect(memory.exact("workspace", twinId, sourced.question, () => false)).toBeUndefined();
   expect(memory.exact("workspace", twinId, sourced.question, (_origin, context) => context.purpose === "retrieve" && !context.paused)?.id).toBe(sourced.id);
-  expect(memory.page("workspace", twinId, 10).items).toEqual([]);
-  expect(memory.page("workspace", twinId, 10, undefined, (_origin, context) => context.purpose === "view").items[0]?.id).toBe(sourced.id);
+  expect(memory.page("workspace", twinId, 10, () => true).items).toEqual([]);
+  expect(memory.page("workspace", twinId, 10, () => true, undefined, (_origin, context) => context.purpose === "view").items[0]?.id).toBe(sourced.id);
   expect(() => memory.save("workspace", twinId, 2, { ...sourced, origin: "manual" })).toThrow("Lesson source changed");
   db.close();
 });
@@ -288,7 +291,7 @@ it("revokes an empty source and excludes pending lessons before lookup and pagin
   expect(memory.exact("workspace", id, revoked.question)).toBeUndefined();
   expect(memory.forgetSource("workspace", id, 1, "source-a", () => true)).toEqual({ revision: 2, removed: 1 });
   expect(memory.exact("workspace", id, revoked.question)?.id).toBe(manual.id);
-  expect(memory.page("workspace", id, 1).items.map(item => item.id)).toEqual([manual.id]);
+  expect(memory.page("workspace", id, 1, () => true).items.map(item => item.id)).toEqual([manual.id]);
   expect(memory.forgetSource("workspace", id, 2, "empty-source", () => true)).toEqual({ revision: 3, removed: 0 });
   expect(memory.profile("workspace")?.profile.twin?.controls?.sourceIds).toEqual([]);
   expect(() => memory.save("workspace", id, 3, { ...revoked, id: randomUUID(), question: "New question from old source?" })).toThrow("Source access withdrawn");
@@ -318,15 +321,15 @@ it("paginates and retrieves indexed lessons after a database restart", () => {
   db.close();
   const reopened = new DatabaseSync(path);
   const restored = createTwinSqliteMemory(reopened, fixtureGuard());
-  const firstPage = restored.page("workspace", "00000000-0000-4000-8000-000000000002", 100);
+  const firstPage = restored.page("workspace", "00000000-0000-4000-8000-000000000002", 100, () => true);
   const first = firstPage.items;
-  const second = restored.page("workspace", "00000000-0000-4000-8000-000000000002", 100, firstPage.next).items;
+  const second = restored.page("workspace", "00000000-0000-4000-8000-000000000002", 100, () => true, firstPage.next).items;
   expect(first).toHaveLength(100);
   expect(second).toHaveLength(100);
   expect(new Set([...first, ...second].map(row => row.id)).size).toBe(200);
   expect(restored.exact("workspace", "00000000-0000-4000-8000-000000000002", "What is reference 543?")?.id).toBe(rows[543]!.id);
   restored.save("workspace", "00000000-0000-4000-8000-000000000002", 1, lesson("New policy?"));
-  expect(() => restored.page("workspace", "00000000-0000-4000-8000-000000000002", 100, firstPage.next)).toThrow("Twin changed during pagination");
+  expect(() => restored.page("workspace", "00000000-0000-4000-8000-000000000002", 100, () => true, firstPage.next)).toThrow("Twin changed during pagination");
   reopened.close();
 });
 

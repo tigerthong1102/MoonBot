@@ -54,6 +54,21 @@ it("enables durable writes and deletion for an existing connection", () => {
   db.close();
 });
 
+it("requires owner authorization for automatic learning and rotates consent on re-enable", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), []);
+  expect(() => memory.setLearningScope("workspace", twinId, 1, true, () => false)).toThrow("Learning scope not authorized");
+  const enabled = memory.setLearningScope("workspace", twinId, 1, true, () => true);
+  expect(enabled.revision).toBe(2);
+  expect(enabled.epoch).toBeTruthy();
+  expect(memory.setLearningScope("workspace", twinId, 2, true, () => false)).toEqual(enabled);
+  expect(memory.setLearningScope("workspace", twinId, 2, false, () => false)).toEqual({ revision: 3, enabled: false });
+  const again = memory.setLearningScope("workspace", twinId, 3, true, () => true);
+  expect(again.epoch).not.toBe(enabled.epoch);
+  expect(memory.learningScope("workspace", twinId)).toEqual({ enabled: true, epoch: again.epoch });
+  db.close();
+});
+
 it("rejects changed schema instead of repairing a missing index or accepting triggers", () => {
   const { db, path } = open();
   const memory = createTwinSqliteMemory(db, fixtureGuard());

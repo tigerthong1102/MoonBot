@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -55,6 +55,28 @@ it("stages a verified profile without changing its live legacy file or revocatio
     expect(() => stageTwinSqliteMigration(dir, { ...input, expectedLegacyDigest: "0".repeat(64) })).toThrow("Twin profile changed");
     expect(() => stageTwinSqliteMigration(dir, { ...input, guard: { ...guard, allows: (_twin, row) => row !== lesson.id } })).toThrow("Twin access withdrawn");
     expect(readdirSync(dir).filter(name => name.endsWith(".pending"))).toHaveLength(1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("preserves only an automatic learning receipt bound to the exact legacy profile", () => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-stage-scope-"));
+  try {
+    const twin = { id: randomUUID(), revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1, lessons: [] };
+    const state = { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin };
+    const raw = JSON.stringify(state), file = join(dir, "profile.json"), scopeFile = join(dir, "personal-scope.json"), epoch = randomUUID();
+    writeFileSync(file, raw, { mode: 0o600 });
+    const stat = lstatSync(file, { bigint: true });
+    const fingerprint = createHash("sha256").update(`${stat.dev}:${stat.ino}:${stat.birthtimeNs}:`).update(raw).digest("hex");
+    const { lessons: _lessons, ...metadata } = twin;
+    const input = { workspace: "fixture", twinId: twin.id, revision: 1, profile: { ...state, twin: metadata }, lessons: [], guard, expectedLegacyDigest: createHash("sha256").update(raw).digest("hex") };
+    writeFileSync(scopeFile, JSON.stringify({ profiles: [fingerprint], epochs: { [fingerprint]: epoch } }), { mode: 0o600 });
+    let db = new DatabaseSync(stageTwinSqliteMigration(dir, input).path);
+    expect(createTwinSqliteMemory(db, guard).learningScope("fixture", twin.id)).toEqual({ enabled: true, epoch });
+    db.close();
+    writeFileSync(scopeFile, JSON.stringify({ profiles: ["a".repeat(64)], epochs: {} }), { mode: 0o600 });
+    db = new DatabaseSync(stageTwinSqliteMigration(dir, input).path);
+    expect(createTwinSqliteMemory(db, guard).learningScope("fixture", twin.id)).toEqual({ enabled: false });
+    db.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

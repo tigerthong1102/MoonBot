@@ -51,6 +51,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       payload TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS twin_memory_used_ids (id TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS twin_memory_scope (singleton INTEGER PRIMARY KEY CHECK(singleton=1), all_personal INTEGER NOT NULL CHECK(all_personal IN (0,1)), epoch TEXT);
     CREATE TABLE IF NOT EXISTS twin_memory_pending_deletions (lesson_id TEXT PRIMARY KEY, twin_id TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS twin_memory_intent (
       singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
@@ -321,16 +322,18 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       finishIntent(intent);
       return true;
     },
-    initialize(workspace: string, twinId: string, revision: number, profile: unknown, lessons: readonly SqliteTwinLesson[]) {
+    initialize(workspace: string, twinId: string, revision: number, profile: unknown, lessons: readonly SqliteTwinLesson[], scope: { enabled: boolean; epoch?: string } = { enabled: false }) {
       guard.assertWorkspace(workspace);
       if (!workspace || !twinId || !Number.isSafeInteger(revision) || revision <= 0 || revision >= Number.MAX_SAFE_INTEGER || lessons.length > SQLITE_TWIN_LESSON_CAPACITY ||
           new Set(lessons.map(lesson => lesson.id)).size !== lessons.length) throw new Error("Invalid Twin migration");
       if (!guard.allows(twinId) || lessons.some(lesson => !guard.allows(twinId, lesson.id) || (typeof lesson.origin === "object" && !guard.allowsSource(twinId, lesson.origin.thread)))) throw new TwinMemoryRevoked("Twin access withdrawn");
+      if (typeof scope.enabled !== "boolean" || (scope.epoch !== undefined && (!scope.enabled || !z.uuid().safeParse(scope.epoch).success))) throw new Error("Invalid Twin learning scope");
       const memoryId = randomUUID();
       transaction(() => {
         db.prepare("INSERT INTO twin_memory_profile(singleton,memory_id,workspace,generation,twin_id,revision,profile) VALUES(1,?,?,?,?,?,?)")
           .run(memoryId, workspace, randomUUID(), twinId, revision, encodeProfile(profile, workspace, twinId, revision));
         db.prepare("INSERT INTO twin_memory_used_ids(id) VALUES(?)").run(twinId);
+        db.prepare("INSERT INTO twin_memory_scope(singleton,all_personal,epoch) VALUES(1,?,?)").run(scope.enabled ? 1 : 0, scope.epoch ?? null);
         for (const lesson of lessons) insertLesson(lesson, true);
       });
       return memoryId;
@@ -371,6 +374,28 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         db.prepare("UPDATE twin_memory_profile SET profile=? WHERE singleton=1").run(encodeProfile(next, workspace, twinId, expected + 1));
         return expected + 1;
       });
+    },
+    learningScope(workspace: string, twinId: string) {
+      return readSnapshot(workspace, () => {
+        assertOwner(workspace, twinId);
+        const row = db.prepare("SELECT all_personal,epoch FROM twin_memory_scope WHERE singleton=1").get();
+        if (!row || (row.all_personal !== 0 && row.all_personal !== 1) || (row.epoch !== null && (typeof row.epoch !== "string" || !z.uuid().safeParse(row.epoch).success)) || (row.all_personal === 0 && row.epoch !== null)) throw new Error("Invalid Twin learning scope");
+        return { enabled: row.all_personal === 1, ...(row.epoch === null ? {} : { epoch: row.epoch as string }) };
+      });
+    },
+    setLearningScope(workspace: string, twinId: string, expected: number, enabled: boolean, authorize: () => boolean) {
+      return transaction(() => {
+        assertOwner(workspace, twinId);
+        if (typeof enabled !== "boolean" || !db.prepare("SELECT 1 FROM twin_memory_profile WHERE singleton=1 AND workspace=? AND twin_id=? AND revision=?").get(workspace, twinId, expected)) throw new TwinMemoryRevisionConflict("Twin changed");
+        const current = db.prepare("SELECT all_personal,epoch FROM twin_memory_scope WHERE singleton=1").get();
+        if (!current || (current.all_personal !== 0 && current.all_personal !== 1) || (current.epoch !== null && (typeof current.epoch !== "string" || !z.uuid().safeParse(current.epoch).success)) || (current.all_personal === 0 && current.epoch !== null)) throw new Error("Invalid Twin learning scope");
+        if ((enabled && current.all_personal === 1 && typeof current.epoch === "string") || (!enabled && current.all_personal === 0)) return { revision: expected, enabled, ...(typeof current.epoch === "string" ? { epoch: current.epoch } : {}) };
+        if (enabled && authorize() !== true) throw new TwinMemoryRevoked("Learning scope not authorized");
+        assertRevision(workspace, twinId, expected);
+        const epoch = enabled ? randomUUID() : null;
+        if (db.prepare("UPDATE twin_memory_scope SET all_personal=?,epoch=? WHERE singleton=1").run(enabled ? 1 : 0, epoch).changes !== 1) throw new Error("Invalid Twin learning scope");
+        return { revision: expected + 1, enabled, ...(epoch ? { epoch } : {}) };
+      }, result => result.revision !== expected);
     },
     createTwin(workspace: string, expectedEpoch: string, profile: unknown) {
       guard.assertWorkspace(workspace);
@@ -449,6 +474,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         const profile = decodeProfile(JSON.parse(row.profile), workspace, twinId, expected + 1);
         const next = { ...profile, creationEpoch: randomUUID(), twin: null };
         withdraw(twinId);
+        db.prepare("UPDATE twin_memory_scope SET all_personal=0,epoch=NULL WHERE singleton=1").run();
         db.prepare("INSERT OR IGNORE INTO twin_memory_pending_deletions(lesson_id,twin_id) SELECT id,? FROM twin_memory_lessons").run(twinId);
         db.prepare("UPDATE twin_memory_profile SET twin_id=NULL,revision=NULL,profile=? WHERE singleton=1").run(JSON.stringify(next));
         return next.creationEpoch;
@@ -463,6 +489,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         }
         const current = decodeProfile(JSON.parse(row.profile), workspace, twinId, row.revision);
         const next = { ...current, creationEpoch: randomUUID(), twin: null };
+        db.prepare("UPDATE twin_memory_scope SET all_personal=0,epoch=NULL WHERE singleton=1").run();
         db.prepare("INSERT OR IGNORE INTO twin_memory_pending_deletions(lesson_id,twin_id) SELECT id,? FROM twin_memory_lessons").run(twinId);
         db.prepare("UPDATE twin_memory_profile SET twin_id=NULL,revision=NULL,profile=? WHERE singleton=1").run(JSON.stringify(next));
         if (guard.allows(twinId)) throw new TwinMemoryRevisionConflict("Twin changed");

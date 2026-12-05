@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, openSync, readSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { z } from "zod";
 import { aliasFingerprint } from "./ai-twin-alias-fingerprint.ts";
 import { aliasState, twinDiskState } from "./ai-twin-schema.ts";
 import { createTwinSqliteMemory, type SqliteTwinLesson, type TwinMemoryGuard } from "./ai-twin-sqlite.ts";
@@ -46,6 +47,18 @@ export function stageTwinSqliteMigration(directory: string, input: {
   const legacy = join(directory, "profile.json");
   const first = readLegacy(legacy);
   if (first.digest !== input.expectedLegacyDigest) throw new Error("Twin profile changed");
+  const scopeFile = join(directory, "personal-scope.json");
+  let legacyScope: ReturnType<typeof readLegacy> | undefined;
+  try { legacyScope = readLegacy(scopeFile); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+  let scope: { enabled: boolean; epoch?: string } = { enabled: false };
+  if (legacyScope && Buffer.byteLength(legacyScope.content) <= 1_024) {
+    try {
+      const receipt = z.strictObject({ epochs: z.record(z.string().regex(/^[0-9a-f]{64}$/u), z.uuid()).optional(), profiles: z.array(z.string().regex(/^[0-9a-f]{64}$/u)).max(2) }).parse(JSON.parse(legacyScope.content));
+      const fingerprint = createHash("sha256").update(`${first.identity}:`).update(first.content).digest("hex");
+      if (receipt.profiles.includes(fingerprint)) scope = { enabled: true, ...(receipt.epochs?.[fingerprint] ? { epoch: receipt.epochs[fingerprint] } : {}) };
+    } catch { scope = { enabled: false }; }
+  }
   const state: unknown = JSON.parse(first.content);
   twinDiskState.parse(state);
   const record = state as Record<string, unknown>;
@@ -104,7 +117,7 @@ export function stageTwinSqliteMigration(directory: string, input: {
         reservation: () => undefined,
       };
       const memory = createTwinSqliteMemory(db, stagingGuard);
-      memoryId = memory.initialize(input.workspace, input.twinId, input.revision, input.profile, input.lessons);
+      memoryId = memory.initialize(input.workspace, input.twinId, input.revision, input.profile, input.lessons, scope);
       if (db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok" ||
           db.prepare("SELECT count(*) AS n FROM twin_memory_lessons").get()?.n !== input.lessons.length) throw new Error("Twin migration verification failed");
     } finally { db.close(); }
@@ -122,6 +135,13 @@ export function stageTwinSqliteMigration(directory: string, input: {
     }
     const last = readLegacy(legacy);
     if (last.identity !== first.identity || last.digest !== first.digest) throw new Error("Twin profile changed");
+    if (legacyScope) {
+      const latestScope = readLegacy(scopeFile);
+      if (latestScope.identity !== legacyScope.identity || latestScope.digest !== legacyScope.digest) throw new Error("Twin learning scope changed");
+    } else {
+      try { lstatSync(scopeFile); throw new Error("Twin learning scope changed"); }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    }
     if (legacyAliases) {
       const latestAliases = readLegacy(aliasFile);
       if (latestAliases.identity !== legacyAliases.identity || latestAliases.digest !== legacyAliases.digest) throw new Error("Twin aliases changed");

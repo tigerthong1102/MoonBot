@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -87,6 +88,7 @@ class PhoneTwinChatScreenTest {
             compose.onNode(hasSetTextAction()).performTextInput("token=synthetic")
             assertEquals("", store.importDraft().transcript)
             assertTrue(store.importedSources().isEmpty())
+            compose.onNode(hasSetTextAction()).performTextClearance()
             compose.onNode(hasSetTextAction()).performTextInput("Q: When?\nA: Thursday")
             compose.onNodeWithText("Question line").performClick()
             compose.onNodeWithText("Q: When?").performClick()

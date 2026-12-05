@@ -43,9 +43,13 @@ struct PhoneTwinImportView: View {
                         replace(text, name: String(url.lastPathComponent.prefix(100)))
                     } catch { failed = true }
                 }
-            TextField(text: Binding(get: { transcript }, set: { replace($0, name: "") }), axis: .vertical) { Text("Transcript", tableName: "PhoneTwin") }
-                .lineLimit(2...5)
-            if !lines.isEmpty {
+            let input = Binding(get: { transcript }, set: { replace($0, name: "") })
+            if blocked {
+                SecureField(text: input) { Text("Transcript", tableName: "PhoneTwin") }
+            } else {
+                TextField(text: input, axis: .vertical) { Text("Transcript", tableName: "PhoneTwin") }.lineLimit(2...5)
+            }
+            if !blocked && !lines.isEmpty {
                 selector("Question line", current: $question, prefixes: ["Q:", "Hỏi:"])
                 selector("Answer line", current: $answer, prefixes: ["A:", "Đáp:"])
                 Button { selected.append((question, answer)); question = ""; answer = ""; persist() } label: { Text("Add excerpt", tableName: "PhoneTwin") }
@@ -91,7 +95,7 @@ struct PhoneTwinImportView: View {
         guard value.utf8.count <= 65536 else { failed = true; return }
         blocked = PhoneTwinSensitive.blocks(name) || PhoneTwinSensitive.blocks(value)
         if blocked {
-            transcript = ""; filename = ""; selected = []; question = ""; answer = ""
+            transcript = name.isEmpty ? value : ""; filename = ""; selected = []; question = ""; answer = ""
             do { try store.saveImportDraft(PhoneTwinImportDraft()) } catch { failed = true }
             return
         }

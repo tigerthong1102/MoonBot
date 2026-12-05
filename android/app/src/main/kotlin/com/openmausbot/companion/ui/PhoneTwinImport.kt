@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.res.stringResource
 import com.openmausbot.companion.R
 import com.openmausbot.companion.storage.PhoneTwinSensitive
@@ -39,7 +41,7 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
         if (raw.length > 65536 || raw.toByteArray().size > 65536) { failed = true; return }
         blocked = PhoneTwinSensitive.blocks(raw) || PhoneTwinSensitive.blocks(name)
         if (blocked) {
-            transcript = ""; filename = ""; selected = emptyList(); question = ""; answer = ""
+            transcript = if (name.isEmpty()) raw else ""; filename = ""; selected = emptyList(); question = ""; answer = ""
             try { store.saveImportDraft(PhoneTwinChat.ImportDraft()) } catch (_: Exception) { failed = true }
             return
         }
@@ -94,9 +96,9 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
     if (expanded) Column {
         Text(stringResource(R.string.twin_import_help))
         Button(onClick = choose) { Text(stringResource(R.string.twin_import_choose)) }
-        OutlinedTextField(transcript, { replace(it, "") }, maxLines = 5, label = { Text(stringResource(R.string.twin_import_transcript)) })
+        OutlinedTextField(transcript, { replace(it, "") }, maxLines = 5, visualTransformation = if (blocked) PasswordVisualTransformation() else VisualTransformation.None, label = { Text(stringResource(R.string.twin_import_transcript)) })
         val lines = remember(transcript) { transcript.lines().map { it.trim() }.filter { it.isNotEmpty() } }
-        if (lines.isNotEmpty()) {
+        if (!blocked && lines.isNotEmpty()) {
             LineSelector(R.string.twin_import_question, lines, listOf("Q:", "Hỏi:"), question) { question = it; persist() }
             LineSelector(R.string.twin_import_answer, lines, listOf("A:", "Đáp:"), answer) { answer = it; persist() }
             Button(enabled = question.isNotEmpty() && answer.isNotEmpty() && selected.none { it.first == question } && selected.size < 128,

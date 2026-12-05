@@ -105,3 +105,19 @@ it("retains proof before a fresh start and hydrates only the new segment", () =>
   expect(result.path.map(row => row.id)).toEqual(["m2000", "m2204"]);
   expect(f.hydrate.mock.calls[0]?.[0]).toBe("m2204");
 });
+
+it.each(["activity", "options", "digest"] as const)("ignores private bot %s payloads and rejects marked or referenced payloads", kind => {
+  const f = fixture();
+  const marker = f.messages[128]!;
+  marker.kind = kind;
+  marker.text = "PRIVATE_MARKER_CONTENT";
+  expect(JSON.stringify(f.finish())).not.toContain(marker.text);
+  expect(f.step().status).toBe("ready");
+  f.restart();
+  marker.fromApp = { messageId: "external", title: "Other app" };
+  expect(f.finish().status).toBe("too_large");
+  delete marker.fromApp;
+  f.restart();
+  f.messages.at(-1)!.replyToId = marker.id;
+  expect(f.finish().status).toBe("too_large");
+});

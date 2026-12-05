@@ -1034,11 +1034,16 @@ it("checks old and new corrections on a paged desktop transcript and revokes an 
   };
   const q = await write("When do we dispatch boxes?");
   for (let i = 0; i < 2_100; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  for (const kind of ["activity", "digest", "options"] as const) {
+    f.store.appendMessage(thread, { role: "bot", kind, text: "PRIVATE_BOT_PAYLOAD" });
+  }
   const a = await write("Every Friday at noon.", q.id);
   const first = await inspect();
   expect(first).toMatchObject({ personalDiscovery: "scanning", examples: [] });
   f.host.clearPersonalEvidence();
-  const offered = (await finish()).examples.find(row => row.message === a.id)!;
+  const complete = await finish();
+  expect(JSON.stringify(complete)).not.toContain("PRIVATE_BOT_PAYLOAD");
+  const offered = complete.examples.find(row => row.message === a.id)!;
   expect(offered).toMatchObject({ question: q.text, text: a.text });
   const submitted = { ...f.version(), question: offered.question, answer: offered.text, allowProvider: true,
     saveAsLesson: true, example: { thread, message: a.id, digest: offered.digest } };

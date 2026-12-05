@@ -11,6 +11,18 @@ type Checkpoint = {
 };
 type Result = { status: "scanning" | "denied" | "too_large" } | { status: "ready"; path: Message[]; fingerprints: TwinReceiptFingerprint[] };
 
+const markerPayloads = new Map<string, string>([["activity", "tool"], ["digest", "digest"], ["options", "card"]]);
+const markerFields = new Set(["id", "at", "parentId", "kind", "role", "text", "turnId", "requestMessageId"]);
+function supportedLine(line: Message) {
+  if (line.kind === "text" || line.kind === "compaction") {
+    return !line.card && !line.peerAsk && !line.peerPost && !line.webhookPost && !line.automation && !line.routineRun &&
+      !line.roomRequest && !line.fromApp && !line.relayed && !line.via;
+  }
+  if (line.role !== "bot") return false;
+  const payload = markerPayloads.get(line.kind);
+  return payload && Object.keys(line).every(key => markerFields.has(key) || key === payload || (line.kind === "digest" && key === "turnSucceeded"));
+}
+
 export function createDesktopLinearHistory() {
   const entries = new Map<string, Checkpoint>();
   let bytes = 0;
@@ -58,7 +70,7 @@ export function createDesktopLinearHistory() {
       const users: Message[] = [];
       for (const line of page.messages) {
         if (typeof line.id !== "string" || !line.id || line.id.length > 160 || line.parentId !== state.last || !["user", "bot", "system"].includes(line.role) ||
-            !(["text", "compaction"].includes(line.kind) || (line.role === "bot" && line.kind === "activity")) || line.card || line.peerAsk || line.webhookPost || line.automation || line.routineRun) {
+            !supportedLine(line)) {
           state.status = "too_large";
           break;
         }
@@ -104,7 +116,7 @@ export function createDesktopLinearHistory() {
     if (batch && state.selected.size > batch.remainingMessages) return { status: "scanning" };
     const path = hydrate(state.last, state.selected, state.fresh);
     if (!authorized()) { forget(thread); return { status: "scanning" }; }
-    if (!path) { state.status = "too_large"; return { status: "too_large" }; }
+    if (!path || path.some(line => line.kind !== "text")) { state.status = "too_large"; return { status: "too_large" }; }
     if (batch) batch.remainingMessages -= path.length;
     return { status: "ready", path, fingerprints: state.rows };
   }

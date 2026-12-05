@@ -130,7 +130,7 @@ export function createDesktopLinearHistory() {
     return { status: "ready", path, fingerprints: state.rows };
   }
   return {
-    check, clear, forget, known: (thread: string) => entries.has(thread),
+    check, clear, forget, known: (thread: string) => entries.has(thread), ready: (thread: string) => entries.get(thread)?.status === "ready",
     retain(active: ReadonlySet<string>) { for (const thread of entries.keys()) if (!active.has(thread)) forget(thread); },
   };
 }

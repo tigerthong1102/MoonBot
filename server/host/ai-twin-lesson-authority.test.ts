@@ -1049,6 +1049,12 @@ it("checks old and new corrections on a paged desktop transcript and revokes an 
     saveAsLesson: true, example: { thread, message: a.id, digest: offered.digest } };
   expect((await f.call("/lessons", submitted)).status).toBe(200);
   expect((await f.call("/lookup", { ...f.version(), question: q.text })).data.lesson?.answer).toBe(a.text);
+  f.host.clearPersonalEvidence();
+  const coldLookup = () => f.call("/lookup", { ...f.version(), question: q.text });
+  expect((await coldLookup()).data.lesson).toBeNull();
+  let restored = false;
+  for (let i = 0; i < 32 && !restored; i++) restored = (await coldLookup()).data.lesson?.answer === a.text;
+  expect(restored).toBe(true);
   await write("Correction: Every Monday instead.", a.id);
   expect((await f.call("/lookup", { ...f.version(), question: q.text })).data.lesson).toBeNull();
   const corrected = await finish();

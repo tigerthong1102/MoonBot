@@ -20,7 +20,7 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
-type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; personal?: TwinEvidenceBatch };
+type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch };
 const MAX_TWIN_EVIDENCE_MESSAGES = MAX_TWIN_HISTORY_MESSAGES;
 const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => holdsCredential(value) || redactSecretsInText(value) !== value);
@@ -164,6 +164,7 @@ export function createAiTwinHost(deps: {
       if (!checked) {
         if (currentSnapshot?.exhausted) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
         const desktopKnown = desktopEpoch && desktopHistory.known(thread);
+        if (desktopEpoch && !desktopKnown && currentSnapshot?.savedScan && currentSnapshot.savedScan.remainingMessages < MAX_TWIN_EVIDENCE_MESSAGES) return [];
         if (batch && desktopEpoch && !desktopKnown && batch.remainingMessages < MAX_TWIN_EVIDENCE_MESSAGES) {
           batch.status = batch.redaction !== null && deps.desktopProof?.witness?.() ? "scanning" : "too_large";
           return [];
@@ -202,12 +203,13 @@ export function createAiTwinHost(deps: {
           const redaction = batch ? batch.redaction : heldSecretPolicyRevision();
           if (redaction !== null) {
             const proof = deps.desktopProof;
+            const scan = batch ?? (!desktopHistory.ready(thread) ? currentSnapshot?.savedScan : undefined);
             if (!proof.personal() || task.botApi || task.outside || !deps.ownerThread(thread)) {
               desktopHistory.forget(thread);
               currentSnapshot?.sources.set(thread, { path: [], owner: false });
               return [];
             }
-            if (batch && !desktopKnown) batch.remainingMessages -= messageLimit;
+            if (scan && !desktopKnown) scan.remainingMessages = Math.max(0, scan.remainingMessages - messageLimit);
             const result = desktopHistory.check(thread, desktopEpoch, desktopWitness, redaction,
               (cursor, limit) => store.twinOwnerHistoryPage(thread, cursor, limit),
               (last, ids, fresh) => store.desktopLinearEvidence(thread, last, ids, fresh),
@@ -215,7 +217,7 @@ export function createAiTwinHost(deps: {
               () => verifiedAutomaticLearning() && proof.personal() && deps.mayLearn() && privateStore.desktopProofEpoch() === desktopEpoch &&
                 proof.witness?.() === desktopWitness && heldSecretPolicyRevision() === redaction &&
                 eligible(deps.visible(auth), bot, task) && !task.botApi && !task.outside && proof.ownsThread(desktopEpoch, bot.id, thread) &&
-                deps.ownerThread(thread), batch);
+                deps.ownerThread(thread), scan);
             if (result.status === "ready") { path = result.path; pagedFingerprints = result.fingerprints; }
             else if (result.status === "denied") { currentSnapshot?.sources.set(thread, { path: [], owner: false }); return []; }
             else if (batch) { batch.status = result.status; return []; }
@@ -310,11 +312,12 @@ export function createAiTwinHost(deps: {
   function storeFor(auth: RequestAuth) {
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
+      const savedScan = twinEvidenceBatch();
       for (const thread of new Set(sources.map(source => source.thread))) {
-        const index = sourceIndex(auth, [thread], true);
+        const index = sourceIndex(auth, [thread], true, { sources: new Map(), bytes: 0, savedScan });
         let recovered: ReturnType<typeof twinSourceIndex> | undefined;
         const missing = sources.filter(source => source.thread === thread && !index(thread, source.message));
-        if (missing.length && desktop && deps.mayLearn() && !deps.requiresCompleteOwnerHistory?.()) {
+        if (missing.length && desktop && !automaticDesktopEpoch(thread) && deps.mayLearn() && !deps.requiresCompleteOwnerHistory?.()) {
           const bot = store.botByThread(thread), task = bot && store.taskByThread(bot.id, thread);
           if (bot && task && eligible(deps.visible(auth), bot, task) && deps.ownerThread(thread)) {
             const path = store.savedSourcePath(thread, missing.map(source => source.message));

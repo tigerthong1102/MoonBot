@@ -28,10 +28,11 @@ export function openTwinSqliteMemoryFile(path: string, guard: TwinMemoryGuard, c
   }
   const file = identity(path, false);
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  let closed = false;
   let db: DatabaseSync | undefined;
   try {
     const current = () => {
-      try { return same(parent, identity(folder, true)) && same(file, identity(path, false)) && same(file, fstatSync(fd, { bigint: true })); }
+      try { return !closed && same(parent, identity(folder, true)) && same(file, identity(path, false)) && same(file, fstatSync(fd, { bigint: true })); }
       catch { return false; }
     };
     const assertCurrent = () => { if (!current()) throw new Error("Twin memory file unavailable"); };
@@ -46,15 +47,11 @@ export function openTwinSqliteMemoryFile(path: string, guard: TwinMemoryGuard, c
       },
     });
     const memory = createTwinSqliteMemory(db, checkedGuard);
-    const checkedMemory = new Proxy(memory, {
-      get(target, property, receiver) {
-        const value: unknown = Reflect.get(target, property, receiver);
-        if (typeof value !== "function") return value;
-        return (...args: unknown[]) => { assertCurrent(); const result: unknown = Reflect.apply(value, target, args); assertCurrent(); return result; };
-      },
-    });
+    const checkedMemory = Object.freeze(Object.fromEntries(Object.entries(memory).map(([key, value]) => [key,
+      (...args: unknown[]) => { assertCurrent(); const result: unknown = Reflect.apply(value, memory, args); assertCurrent(); return result; },
+    ]))) as typeof memory;
     assertCurrent();
     const opened = db;
-    return { memory: checkedMemory, close: () => { try { opened.close(); } finally { closeSync(fd); } } };
+    return { memory: checkedMemory, close: () => { if (closed) return; closed = true; try { opened.close(); } finally { closeSync(fd); } } };
   } catch (error) { try { db?.close(); } finally { closeSync(fd); } throw error; }
 }

@@ -20,7 +20,10 @@ it("opens a private memory across restarts and refuses a replaced database", () 
     renameSync(path, path + ".old");
     renameSync(path + ".copy", path);
     expect(() => reopened.memory.profile("fixture")).toThrow("Twin memory file unavailable");
+    const reflected = Object.getOwnPropertyDescriptor(reopened.memory, "profile")?.value as typeof reopened.memory.profile;
+    expect(() => reflected("fixture")).toThrow("Twin memory file unavailable");
     reopened.close();
+    expect(() => reopened.close()).not.toThrow();
   } finally { ledger.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 

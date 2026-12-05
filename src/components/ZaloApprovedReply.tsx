@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ZaloReplyPreview, ZaloReplySource } from "../../shared/zalo-approved-send";
 import { t } from "@/lib/i18n";
-import { api } from "@/state/api";
+import { api, ApiError } from "@/state/api";
 
 const path = "/api/zalo-official/reply";
 const request = { mode: "same-origin", cache: "no-store", redirect: "error", timeoutMs: 15_000 } as const;
 const statusKeys = {
   unknown: "zaloSend.unknown", acknowledged: "zaloSend.acknowledged", changed: "zaloSend.changed",
   "identity-failed": "zaloSend.identityFailed", unavailable: "zaloSend.unavailable", empty: "zaloSend.empty",
+  "local-failure": "zaloSend.localFailure",
+  "local-busy": "zaloSend.localBusy", "local-rejected": "zaloSend.localRejected",
+  "already-replied": "zaloSend.alreadyReplied",
 } as const;
 
-export function ZaloApprovedReply() {
+export function ZaloApprovedReply({ ownerLocalReplyPilot = false }: { ownerLocalReplyPilot?: boolean }) {
   const pending = useRef<{ controller: AbortController; sending: boolean } | null>(null);
   const secret = useRef<HTMLInputElement>(null);
+  const localSecret = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState<ZaloReplySource>();
+  const [ownerLocalEligible, setOwnerLocalEligible] = useState(false);
   const [preview, setPreview] = useState<ZaloReplyPreview>();
   const [text, setText] = useState("");
   const [notice, setNotice] = useState<keyof typeof statusKeys>();
@@ -21,7 +26,8 @@ export function ZaloApprovedReply() {
   const [busy, setBusy] = useState(false);
   function clear() {
     if (secret.current) secret.current.value = "";
-    setSource(undefined); setPreview(undefined); setText(""); setReceipt(undefined);
+    if (localSecret.current) localSecret.current.value = "";
+    setSource(undefined); setOwnerLocalEligible(false); setPreview(undefined); setText(""); setReceipt(undefined);
   }
   function invalidate(notice?: "changed") {
     const active = pending.current;
@@ -59,10 +65,11 @@ export function ZaloApprovedReply() {
   function read() {
     void run(async signal => {
       clear();
-      const value = await api<{ source: ZaloReplySource | null }>(path, { ...request, signal });
+      const value = await api<{ source: ZaloReplySource | null; ownerLocalEligible?: boolean }>(path, { ...request, signal });
       if (signal.aborted) return;
       if (!value.source || value.source.sourceExpires <= Date.now()) return setNotice("empty");
-      setSource(value.source); setReceipt(value.source.receiptId); setNotice(value.source.accountHeld ? "unknown" : value.source.delivery);
+      setSource(value.source); setOwnerLocalEligible(value.ownerLocalEligible === true);
+      setReceipt(value.source.receiptId); setNotice(value.source.accountHeld ? "unknown" : value.source.delivery);
     });
   }
   function prepare(event: FormEvent) {
@@ -97,6 +104,36 @@ export function ZaloApprovedReply() {
     }, true);
   }
 
+  function sendLocal(event: FormEvent) {
+    event.preventDefault();
+    const token = localSecret.current?.value.trim();
+    if (localSecret.current) localSecret.current.value = "";
+    if (!token || !source) return;
+    if (source.sourceExpires <= Date.now()) { invalidate("changed"); return; }
+    const selected = source;
+    void run(async signal => {
+      clear();
+      let result: { status: string; receiptId?: string };
+      try {
+        result = await api("/api/zalo-official/owner-local-reply", {
+          ...request, timeoutMs: 75_000, signal, method: "POST", body: JSON.stringify({ token, approvedByOwner: true,
+            grantId: selected.grantId, sourceId: selected.sourceId }),
+        });
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof ApiError && error.status === 409 && error.body?.error === "busy") return setNotice("local-busy");
+        if (error instanceof ApiError && ["pilot-unavailable", "unconfigured", "invalid-action", "json-required"].includes(String(error.body?.error)) &&
+            [400, 403, 409, 415].includes(error.status)) return setNotice("local-rejected");
+        throw error;
+      }
+      if (signal.aborted) return;
+      const status = result.status === "unavailable" || result.status === "draft-unavailable" ? "local-failure" :
+        Object.hasOwn(statusKeys, result.status) ? result.status as keyof typeof statusKeys : "unavailable";
+      setNotice(status);
+      if (result.status === "acknowledged" || result.status === "already-replied") setReceipt(result.receiptId);
+    }, true);
+  }
+
   return <section className="mt-2 grid gap-2 border-t border-hairline pt-3 text-sm" aria-busy={busy}>
     <h5 className="font-medium">{t("zaloSend.title")}</h5>
     <button type="button" className="ui-button justify-self-start" disabled={busy} onClick={read}>{t("zaloSend.open")}</button>
@@ -112,6 +149,12 @@ export function ZaloApprovedReply() {
         <textarea className="rounded-md border border-hairline bg-card p-2" maxLength={2000} required value={text}
           disabled={busy} onChange={e => setText(e.target.value)} /></label>
       <button className="ui-button justify-self-start" type="submit" disabled={busy || !text.trim()}>{t("zaloSend.preview")}</button>
+    </form>}
+    {ownerLocalReplyPilot && ownerLocalEligible && source && !source.delivery && !source.accountHeld && !preview && !text && <form onSubmit={sendLocal} autoComplete="off" className="grid gap-2 border-t border-hairline pt-2">
+      <p>{t("zaloSend.localNotice")}</p>
+      <label className="grid gap-1">{t("zaloOfficial.token")}<input type="password" ref={localSecret} autoComplete="off" spellCheck={false}
+        maxLength={289} required disabled={busy} className="rounded-md border border-hairline bg-card px-2 py-1" /></label>
+      <button type="submit" className="ui-button justify-self-start" disabled={busy}>{t("zaloSend.localSend")}</button>
     </form>}
     {preview && <form onSubmit={send} autoComplete="off" className="grid gap-2">
       <p>{t("zaloSend.review")}</p>

@@ -19,6 +19,7 @@ export function ZaloOfficialSetup() {
   const input = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
   const [approvedSendPilot, setApprovedSendPilot] = useState(false);
+  const [ownerLocalReplyPilot, setOwnerLocalReplyPilot] = useState(false);
   const [pairingPilot, setPairingPilot] = useState(false);
   const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,11 +28,12 @@ export function ZaloOfficialSetup() {
   useEffect(() => {
     if (!localPage()) return;
     const controller = new AbortController();
-    void api<{ enabled: boolean; pairingPilot?: boolean; approvedSendPilot?: boolean }>(path, { ...request, signal: controller.signal }).then(value => {
+    void api<{ enabled: boolean; pairingPilot?: boolean; approvedSendPilot?: boolean; ownerLocalReplyPilot?: boolean }>(path, { ...request, signal: controller.signal }).then(value => {
       if (!controller.signal.aborted) {
         setAvailable(value.enabled === true);
         setPairingPilot(value.pairingPilot === true);
         setApprovedSendPilot(value.approvedSendPilot === true);
+        setOwnerLocalReplyPilot(value.ownerLocalReplyPilot === true);
       }
     }).catch(() => {});
     return () => { controller.abort(); pending.current?.abort(); };
@@ -79,6 +81,6 @@ export function ZaloOfficialSetup() {
       <p>{t("zaloOfficial.identity", { bot: result.accountName ? `${result.accountName} (${result.accountId})` : result.accountId })}</p>
       <p>{t(result.webhookConfigured === null ? "zaloOfficial.unknown" : result.webhookConfigured ? "zaloOfficial.webhook" : "zaloOfficial.empty")}</p>
     </div>}
-    {pairingPilot && <ZaloPairingSetup approvedSendPilot={approvedSendPilot} />}
+    {pairingPilot && <ZaloPairingSetup approvedSendPilot={approvedSendPilot} ownerLocalReplyPilot={ownerLocalReplyPilot} />}
   </section>;
 }

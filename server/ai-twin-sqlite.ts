@@ -425,17 +425,22 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         return { created: true, profile: next };
       }, result => result.created);
     },
-    save(workspace: string, twinId: string, expected: number, input: SqliteTwinLesson, verifySource?: TwinSourceVerifier) {
+    save(workspace: string, twinId: string, expected: number, input: SqliteTwinLesson, verifySource?: TwinSourceVerifier, authorizeProvider?: () => boolean) {
       return transaction(() => {
         assertOwner(workspace, twinId);
         assertRevision(workspace, twinId, expected);
-        if (!guard.allows(twinId, input.id)) throw new TwinMemoryRevoked("Lesson access withdrawn");
-        if (typeof input.origin === "object" && !guard.allowsSource(twinId, input.origin.thread)) throw new TwinMemoryRevoked("Source access withdrawn");
-        if (typeof input.origin === "object" && verifySource?.(input.origin) !== true) throw new TwinMemoryRevoked("Source ownership not verified");
-        const exists = db.prepare("SELECT 1 FROM twin_memory_lessons WHERE id=?").get(input.id);
-        if (!exists && Number(db.prepare("SELECT COUNT(*) AS n FROM twin_memory_lessons").get()?.n) >= SQLITE_TWIN_LESSON_CAPACITY) throw new TwinMemoryCapacityExceeded("Twin memory full");
-        insertLesson(input);
-        if (exists) removeLessonGrants(workspace, twinId, expected + 1, new Set([input.id]));
+        const lesson = validatedLesson(input);
+        if (!guard.allows(twinId, lesson.id)) throw new TwinMemoryRevoked("Lesson access withdrawn");
+        if (typeof lesson.origin === "object" && !guard.allowsSource(twinId, lesson.origin.thread)) throw new TwinMemoryRevoked("Source access withdrawn");
+        if (typeof lesson.origin === "object" && verifySource?.(lesson.origin) !== true) throw new TwinMemoryRevoked("Source ownership not verified");
+        const existingRow = db.prepare("SELECT id,source_thread,updated_at,payload FROM twin_memory_lessons WHERE id=?").get(lesson.id);
+        const existing = existingRow ? decodeLessonRow(existingRow) : undefined;
+        if (existing && JSON.stringify(existing.origin ?? null) !== JSON.stringify(lesson.origin ?? null)) throw new TwinMemoryRevisionConflict("Lesson source changed");
+        const content = (value: SqliteTwinLesson) => JSON.stringify([value.question, value.answer, value.aliases ?? [], value.origin ?? null]);
+        if (lesson.allowProvider && (!existing?.allowProvider || content(existing) !== content(lesson)) && authorizeProvider?.() !== true) throw new TwinMemoryRevoked("Provider access not authorized");
+        if (!existing && Number(db.prepare("SELECT COUNT(*) AS n FROM twin_memory_lessons").get()?.n) >= SQLITE_TWIN_LESSON_CAPACITY) throw new TwinMemoryCapacityExceeded("Twin memory full");
+        insertLesson(lesson);
+        if (existing) removeLessonGrants(workspace, twinId, expected + 1, new Set([lesson.id]));
         return expected + 1;
       });
     },

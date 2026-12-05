@@ -246,6 +246,19 @@ it("requires live source proof when saving or reading a conversation lesson", ()
   expect(memory.exact("workspace", twinId, sourced.question, () => true)?.id).toBe(sourced.id);
   expect(memory.page("workspace", twinId, 10).items).toEqual([]);
   expect(memory.page("workspace", twinId, 10, undefined, () => true).items[0]?.id).toBe(sourced.id);
+  expect(() => memory.save("workspace", twinId, 2, { ...sourced, origin: "manual" })).toThrow("Lesson source changed");
+  db.close();
+});
+
+it("requires fresh provider consent when lesson content changes", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID(), saved = lesson("When is delivery?");
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), []);
+  const shared = { ...saved, allowProvider: true as const };
+  expect(() => memory.save("workspace", twinId, 1, shared)).toThrow("Provider access not authorized");
+  expect(memory.save("workspace", twinId, 1, shared, undefined, () => true)).toBe(2);
+  expect(() => memory.save("workspace", twinId, 2, { ...shared, answer: "Monday." })).toThrow("Provider access not authorized");
+  expect(memory.exact("workspace", twinId, shared.question)?.answer).toBe(shared.answer);
+  expect(memory.save("workspace", twinId, 2, { ...shared, answer: "Monday." }, undefined, () => true)).toBe(3);
   db.close();
 });
 

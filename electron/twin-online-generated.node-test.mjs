@@ -10,7 +10,7 @@ function fixture(t, overrides = {}) {
   const origin = "https://inbox.example.test", now = 100000;
   const pair = generateKeyPairSync("ed25519");
   const key = { origin, key: pair.privateKey, id: randomUUID(), owner: randomUUID(), twin: randomUUID(), revision: 1, expires: now + 90000, deadline: 90000 };
-  const room = { id: randomUUID(), ref: randomUUID(), title:"Fixture", kind:"group" };
+  const room = { id: randomUUID(), ref: randomUUID(), title:"Fixture", kind:overrides.personalized ? "direct" : "group", ...(overrides.personalized && {recipient:randomUUID()}) };
   const job = { source:4, room:room.id, nonce:randomUUID(), expires:now + 45000 };
   const question = "Is the fixture open?", inputHash = createHash("sha256").update(question).digest("hex");
   let grant, generations = 0, elapsed = 0, central = true, proposal;
@@ -42,16 +42,16 @@ function fixture(t, overrides = {}) {
       case "dispatch": return {question,inputHash,...overrides.dispatch};
       case "check": return {active:central};
       case "finish":
-        assert(verify(null, Buffer.from(generatedPostMessage({...grant,...job,inputHash,answer:data.answer})),
+        assert(verify(null, Buffer.from(generatedPostMessage({...grant,...job,reviewed:data.reviewed,release:grant.provider.release,recipient:grant.provider.recipient,inputHash,answer:data.answer})),
           pair.publicKey, Buffer.from(data.signature,"hex")));
         return {published:true,source:job.source};
       case "revoke": return {id:data.id,revoked:true};
       default: throw Error("unexpected action");
     }
   };
-  const service = createOnlineGenerated({state:()=>key,check:async()=>{ if(elapsed>=key.deadline) throw Error("expired original pairing"); },checkOnline:async()=>{},profile:async()=>({twin:{id:key.twin,revision:key.revision,paused:false},provider}),
-    generate:async (data, signal) => { generations++; assert.deepEqual(data,{id:key.twin,revision:key.revision,key:provider.key,question,job:job.nonce,useProvider:true});
-      return overrides.generate ? overrides.generate(signal) : {answer:"Fixture open."}; }, inbox, origin, approve:overrides.approve ?? (async()=>true),
+  const service = createOnlineGenerated({state:()=>key,check:async()=>{ if(elapsed>=key.deadline) throw Error("expired original pairing"); },checkOnline:async()=>{},profile:async()=>({twin:{id:key.twin,revision:key.revision,paused:false},provider,choices:overrides.choices?.()}),
+    generate:async (data, signal) => { generations++; assert.deepEqual(data,{id:key.twin,revision:key.revision,key:provider.key,question,job:job.nonce,useProvider:true,...(overrides.personalized && {release:"a".repeat(64)})});
+      return overrides.generate ? overrides.generate(signal) : {answer:"Fixture open."}; }, inbox, origin, reviewReply: overrides.reviewReply ?? (async () => true), approve:overrides.approve ?? (async()=>true),
     journal:{add:r=>records.set(r.id,r),remove:r=>records.delete(r.id),list:()=>[...records.values()]},monotonic:()=>elapsed});
   t.after(()=>service.reset());
   return {service,provider,room,job,calls,records,generations:()=>generations,elapsed:n=>{elapsed=n;},revoke:()=>{central=false;}, offer:(limit)=>service.offer({...provider},[room.ref],limit)};
@@ -94,7 +94,7 @@ for (const reason of ["stop","revoke","model","expiry"]) test("discards an in-fl
 test("an Inbox notice cannot authorize a prior draft, another grant or another room", async () => {
   const box={hidden:true,textContent:""},draft=Object.assign(new EventTarget(),{value:""}), input=s=>{draft.value=s;draft.dispatchEvent(new Event("input"));};
   let room="one",next={id:"grant1",provider:{name:"Fixture",model:"M",destination:"https://model.example"}};
-  const notice=generatedComposerNotice({api:async()=>({notice:next}),me:()=>({id:"sender",generatedAnswer:true}),room:()=>room,el:id=>id==="draft"?draft:box,t:()=>next.provider.destination});
+  const notice=generatedComposerNotice({api:async()=>({notice:next}),me:()=>({id:"sender",generatedAnswer:true}),room:()=>room,el:id=>id==="draft"?draft:id==="generated-notice"?box:null,t:()=>next.provider.destination});
   input("already typed");await notice.refresh();assert.equal(notice.forDraft(),undefined);
   input("");input("informed");assert.equal(notice.forDraft(),"grant1");
   next={...next,id:"grant2"};await notice.refresh();assert.equal(notice.forDraft(),undefined);
@@ -231,4 +231,41 @@ test("management-only status exposes independent revocation and usage while gene
   assert.equal(state.remote.usedToday,4);
   assert.equal(state.remote.dailyLimit,7);
   assert.deepEqual(await generatedStatus(()=>{throw Error("unexpected read");},{id:"other"}),{available:false});
+});
+
+test("declining owner review leaves the generated text unpublished", async t => {
+  const f = fixture(t, { reviewReply: async () => false });
+  await f.offer();
+  await f.service.tick();
+  assert.equal(f.generations(), 1);
+  assert.equal(f.calls.filter(c => c.action === "finish").length, 0);
+});
+
+test("a personalized answer requires the released source to remain available after owner review", async t => {
+  for (const revoke of [false, true]) {
+    const release = "a".repeat(64);
+    let choices = [{digest:release}];
+    const f = fixture(t, { personalized:true, choices:() => choices, approve:async () => ({ release }),
+      reviewReply:async () => { if (revoke) choices = []; return true; } });
+    await f.offer();
+    await f.service.tick();
+    assert.equal(f.generations(), 1);
+    assert.equal(f.calls.filter(c => c.action === "finish").length, revoke ? 0 : 1);
+  }
+});
+test("personalized recipient consent resets after a send or a new grant", async () => {
+  const box = {hidden:true}, label = {hidden:true};
+  const consent = Object.assign(new EventTarget(), {checked:false});
+  const draft = Object.assign(new EventTarget(), {value:""});
+  let id = "grant-one";
+  const ui = generatedComposerNotice({api:async () => ({notice:{id,personalized:true,provider:{name:"N",model:"M",destination:"D"}}}),
+    me:() => ({id:"recipient", generatedAnswer:true}), room:() => "direct", t:key => key,
+    el:key => ({draft, "generated-notice":box, "generated-personal-consent":consent, "generated-personal-label":label})[key]});
+  await ui.refresh();
+  draft.value = "first"; draft.dispatchEvent(new Event("input"));
+  assert(!ui.forDraft());
+  consent.checked = true; consent.dispatchEvent(new Event("change")); assert.equal(ui.forDraft(), id);
+  ui.emptyDraft(); assert(!ui.forDraft());
+  consent.checked = true; consent.dispatchEvent(new Event("change"));
+  id = "grant-two"; await ui.refresh(); assert(!ui.forDraft());
 });

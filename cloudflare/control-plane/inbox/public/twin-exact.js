@@ -84,6 +84,7 @@ export function installExactReview({ api, me, t, el, generated = false }) {
         location.origin,
         me().email,
         ...(generated ? [g.provider.name, g.provider.model, g.provider.destination] : g.reviewer ? [g.question, g.answer] : []),
+        ...(g.provider?.release ? [t("personalInbox.personalizedScope")] : []),
         names,
         ongoing ? t("personalInbox.generatedLeaseAt", {time:new Date(g.expires).toLocaleString()}) : new Date(g.expires).toLocaleString(),
         ...(ongoing && Number.isSafeInteger(g.authorizedUntil) ? [t("personalInbox.generatedAuthorityUntil", {time:new Date(g.authorizedUntil).toLocaleString()})] : []),
@@ -105,7 +106,7 @@ export function installExactReview({ api, me, t, el, generated = false }) {
       const inspected = await post("inspect");
       if (!live() || inspected.id !== g.id) return;
       button(generated ? "personalInbox.generatedAllow" : "personalInbox.exactAllow", () =>
-        post("approve", { review: inspected.review, purpose: ongoing ? "generated-while-online-v3" : future ? "generated-current-and-future-inbox-v2" : generated ? "generated-inbox-answer-v1" : "one-exact-owner-lesson-v1" }),
+        post("approve", { review: inspected.review, purpose: g.provider?.release ? "generated-approved-lesson-v4" : ongoing ? "generated-while-online-v3" : future ? "generated-current-and-future-inbox-v2" : generated ? "generated-inbox-answer-v1" : "one-exact-owner-lesson-v1" }),
       );
     } catch {
       if (live()) status.textContent = t("personalInbox.exactUnavailable");

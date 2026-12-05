@@ -98,23 +98,38 @@ struct LocalChatDrafts: Hashable {
         catch CocoaError.fileNoSuchFile {}
     }
 
-    func excludeForSend(_ thread: String, scope: CompanionClient.DraftScope) throws -> UUID {
+    private func entry(_ thread: String, scope: CompanionClient.DraftScope) throws -> Entry? {
+        let data: Data
+        do { data = try Data(contentsOf: file(thread, scope)) }
+        catch CocoaError.fileReadNoSuchFile { return nil }
+        return try JSONDecoder().decode(Entry.self, from: data)
+    }
+
+    func excludeForSend(_ text: String, thread: String, scope: CompanionClient.DraftScope,
+                        now: Date = Date()) throws -> UUID? {
         guard enabled else { throw CancellationError() }
+        guard let previous = try entry(thread, scope: scope), previous.scope == scope else { return nil }
+        if previous.submission != nil {
+            try clear(thread, scope: scope)
+            return nil
+        }
+        guard previous.text.utf8.elementsEqual(text.utf8) else { return nil }
+        guard (0..<86400).contains(now.timeIntervalSince(previous.saved)) else {
+            try clear(thread, scope: scope)
+            return nil
+        }
         let submission = UUID()
-        let entry = Entry(scope: scope, text: "", saved: Date(), submission: submission)
-        try JSONEncoder().encode(entry).write(to: file(thread, scope), options: [.atomic, .completeFileProtection])
+        let marker = Entry(scope: scope, text: "", saved: previous.saved, submission: submission)
+        try JSONEncoder().encode(marker).write(to: file(thread, scope), options: [.atomic, .completeFileProtection])
         return submission
     }
 
-    func restoreUnadmitted(_ text: String, thread: String, scope: CompanionClient.DraftScope, submission: UUID) throws {
-        guard enabled else { return }
-        let data: Data
-        do { data = try Data(contentsOf: file(thread, scope)) }
-        catch CocoaError.fileReadNoSuchFile { return }
-        let entry = try JSONDecoder().decode(Entry.self, from: data)
-        guard entry.scope == scope, entry.submission == submission, entry.text.isEmpty,
-              (0..<86400).contains(Date().timeIntervalSince(entry.saved)) else { return }
-        try save(text, thread: thread, scope: scope)
+    func restoreUnadmitted(_ text: String, thread: String, scope: CompanionClient.DraftScope,
+                           submission: UUID, now: Date = Date()) throws {
+        guard enabled, let marker = try entry(thread, scope: scope), marker.scope == scope,
+              marker.submission == submission, marker.text.isEmpty,
+              (0..<86400).contains(now.timeIntervalSince(marker.saved)) else { return }
+        try save(text, thread: thread, scope: scope, now: marker.saved)
     }
 
     func save(_ text: String, thread: String, scope: CompanionClient.DraftScope, now: Date = Date()) throws {
@@ -133,11 +148,7 @@ struct LocalChatDrafts: Hashable {
     }
 
     func restore(_ thread: String, scope: CompanionClient.DraftScope, now: Date = Date()) throws -> String? {
-        guard enabled else { return nil }
-        let data: Data
-        do { data = try Data(contentsOf: file(thread, scope)) }
-        catch CocoaError.fileReadNoSuchFile { return nil }
-        let entry = try JSONDecoder().decode(Entry.self, from: data)
+        guard enabled, let entry = try entry(thread, scope: scope) else { return nil }
         guard entry.scope == scope, entry.saved <= now, now.timeIntervalSince(entry.saved) < 86400 else {
             try clear(thread, scope: scope)
             return nil

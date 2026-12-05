@@ -968,7 +968,7 @@ struct ChatView: View {
                           let scope, draftScope == scope else { return false }
                     guard let submittedDraft else { return true }
                     guard draft.utf8.elementsEqual(submittedDraft.utf8) else { return false }
-                    do { excludedSubmission = try store.excludeForSend(request.thread, scope: scope) }
+                    do { excludedSubmission = try store.excludeForSend(submittedDraft, thread: request.thread, scope: scope) }
                     catch { draftUnavailable = true; return false }
                     excludedDraft = submittedDraft
                     return true

@@ -678,6 +678,53 @@ it("waits for an explicit retry when workspace changes interrupt verification", 
   expect(profile.textContent).not.toContain("Verification paused");
 });
 
+it("shows approved lessons when an automatic cold profile check finishes", async () => {
+  vi.useFakeTimers();
+  try {
+    const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+    const base = { twin, creationEpoch: "initial", controls: { sourceIds: [], delegations: [], phone: false } };
+    apiMock.mockResolvedValueOnce({ ...base, lessons: [], savedVerification: "scanning" });
+    apiMock.mockResolvedValueOnce({ ...base, lessons: [{ id: "lesson", origin: "conversation", source: "owner", question: "When do we ship?", answer: "Friday.", allowProvider: true, updatedAt: 1 }] });
+    const profile = await mount();
+    await act(async () => button(profile, "Try a reply").click());
+    const draft = profile.querySelector("textarea")!;
+    await act(async () => fill(draft, "Keep this draft while checking approved lessons."));
+    await act(async () => { await vi.advanceTimersByTimeAsync(520); });
+    expect(profile.querySelector("textarea")?.value).toBe("Keep this draft while checking approved lessons.");
+    expect(apiMock).toHaveBeenCalledTimes(2);
+    expect(apiMock.mock.calls[1]).toMatchObject(["/api/ai-twin", { background: true }]);
+    await act(async () => button(profile, "Private lessons").click());
+    expect(profile.textContent).toContain("When do we ship?");
+    expect(profile.textContent).not.toContain("Some saved lessons still need verification");
+  } finally { vi.useRealTimers(); }
+});
+
+it("resumes a cold saved profile, limits background reads and offers an explicit retry", async () => {
+  vi.useFakeTimers();
+  try {
+    const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+    const base = { twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false } };
+    let status: string | undefined = "scanning";
+    apiMock.mockImplementation(async () => ({ ...base, ...(status && { savedVerification: status }) }));
+    const profile = await mount();
+    for (let i = 0; i < 10; i++) await act(async () => { await vi.advanceTimersByTimeAsync(520); });
+    expect(apiMock).toHaveBeenCalledTimes(9);
+    expect(profile.textContent).toContain("Verification paused");
+    status = "workspace_changed";
+    await act(async () => button(profile, "Continue checking conversations").click());
+    await act(async () => { await vi.advanceTimersByTimeAsync(25); });
+    expect(profile.textContent).toContain("saved data kept changing");
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(apiMock).toHaveBeenCalledTimes(10);
+    status = undefined;
+    await act(async () => button(profile, "Continue checking conversations").click());
+    await act(async () => { await vi.advanceTimersByTimeAsync(25); });
+    expect(apiMock).toHaveBeenCalledTimes(11);
+    expect(apiMock.mock.calls.every(([path, options]) => path === "/api/ai-twin" && !options?.method)).toBe(true);
+    expect(profile.textContent).not.toContain("Continue checking conversations");
+  } finally { vi.useRealTimers(); }
+});
+
 it("shows verification while an exact lookup warms, pauses on workspace changes and retries locally", async () => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false } });

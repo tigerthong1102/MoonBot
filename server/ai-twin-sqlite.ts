@@ -322,12 +322,13 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       finishIntent(intent);
       return true;
     },
-    initialize(workspace: string, twinId: string, revision: number, profile: unknown, lessons: readonly SqliteTwinLesson[], scope: { enabled: boolean; epoch?: string } = { enabled: false }) {
+    initialize(workspace: string, twinId: string, revision: number, profile: unknown, lessons: readonly SqliteTwinLesson[], scope: { enabled: boolean; epoch?: string; verify?: () => boolean } = { enabled: false }) {
       guard.assertWorkspace(workspace);
       if (!workspace || !twinId || !Number.isSafeInteger(revision) || revision <= 0 || revision >= Number.MAX_SAFE_INTEGER || lessons.length > SQLITE_TWIN_LESSON_CAPACITY ||
           new Set(lessons.map(lesson => lesson.id)).size !== lessons.length) throw new Error("Invalid Twin migration");
       if (!guard.allows(twinId) || lessons.some(lesson => !guard.allows(twinId, lesson.id) || (typeof lesson.origin === "object" && !guard.allowsSource(twinId, lesson.origin.thread)))) throw new TwinMemoryRevoked("Twin access withdrawn");
       if (typeof scope.enabled !== "boolean" || (scope.epoch !== undefined && (!scope.enabled || !z.uuid().safeParse(scope.epoch).success))) throw new Error("Invalid Twin learning scope");
+      if (scope.enabled && scope.verify?.() !== true) throw new TwinMemoryRevoked("Learning scope not authorized");
       const memoryId = randomUUID();
       transaction(() => {
         db.prepare("INSERT INTO twin_memory_profile(singleton,memory_id,workspace,generation,twin_id,revision,profile) VALUES(1,?,?,?,?,?,?)")

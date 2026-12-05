@@ -56,6 +56,7 @@ it("enables durable writes and deletion for an existing connection", () => {
 
 it("requires owner authorization for automatic learning and rotates consent on re-enable", () => {
   const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  expect(() => memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [], { enabled: true })).toThrow("Learning scope not authorized");
   memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), []);
   expect(() => memory.setLearningScope("workspace", twinId, 1, true, () => false)).toThrow("Learning scope not authorized");
   const enabled = memory.setLearningScope("workspace", twinId, 1, true, () => true);

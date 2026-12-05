@@ -117,7 +117,7 @@ export function stageTwinSqliteMigration(directory: string, input: {
         reservation: () => undefined,
       };
       const memory = createTwinSqliteMemory(db, stagingGuard);
-      memoryId = memory.initialize(input.workspace, input.twinId, input.revision, input.profile, input.lessons, scope);
+      memoryId = memory.initialize(input.workspace, input.twinId, input.revision, input.profile, input.lessons, { ...scope, verify: () => scope.enabled });
       if (db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok" ||
           db.prepare("SELECT count(*) AS n FROM twin_memory_lessons").get()?.n !== input.lessons.length) throw new Error("Twin migration verification failed");
     } finally { db.close(); }

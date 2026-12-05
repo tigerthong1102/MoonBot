@@ -1,0 +1,40 @@
+import { randomUUID } from "node:crypto";
+import { copyFileSync, mkdtempSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { openTwinProfileGuard } from "./ai-twin-profile-guard-file.ts";
+import { openTwinSqliteMemoryFile } from "./ai-twin-sqlite-file.ts";
+
+it("opens a private memory across restarts and refuses a replaced database", () => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-memory-file-"));
+  const path = join(dir, "memory.db"), ledger = openTwinProfileGuard(join(dir, "private"), "fixture", true);
+  try {
+    const opened = openTwinSqliteMemoryFile(path, ledger.guard, true), twinId = randomUUID();
+    const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+    opened.memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, []);
+    opened.close();
+    const reopened = openTwinSqliteMemoryFile(path, ledger.guard);
+    expect(reopened.memory.profile("fixture")?.twinId).toBe(twinId);
+    copyFileSync(path, path + ".copy");
+    renameSync(path, path + ".old");
+    renameSync(path + ".copy", path);
+    expect(() => reopened.memory.profile("fixture")).toThrow("Twin memory file unavailable");
+    reopened.close();
+  } finally { ledger.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+it.skipIf(process.platform === "win32")("rejects a symlink and preserves an existing database on create", () => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-memory-path-"));
+  const path = join(dir, "memory.db"), ledger = openTwinProfileGuard(join(dir, "private"), "fixture", true);
+  try {
+    const opened = openTwinSqliteMemoryFile(path, ledger.guard, true);
+    opened.close();
+    expect(() => openTwinSqliteMemoryFile(path, ledger.guard, true)).toThrow();
+    const link = join(dir, "link.db");
+    symlinkSync(path, link);
+    expect(() => openTwinSqliteMemoryFile(link, ledger.guard)).toThrow("Twin memory file unavailable");
+    const reopened = openTwinSqliteMemoryFile(path, ledger.guard);
+    reopened.close();
+  } finally { ledger.close(); rmSync(dir, { recursive: true, force: true }); }
+});

@@ -50,12 +50,21 @@ public struct QuickReply: Codable, Hashable, Identifiable, Sendable {
         self.icon = icon
     }
 
-    public static let defaults: [QuickReply] = [
+    private static let desktopDefaults: [QuickReply] = [
         QuickReply(id: "default.diff", title: "Show diff", prompt: "Show latest git diff", icon: "arrow.triangle.pull"),
         QuickReply(id: "default.tests", title: "Run tests", prompt: "Run all automated tests", icon: "checkmark.seal"),
+    ]
+
+    public static let defaults: [QuickReply] = desktopDefaults + [
         QuickReply(id: "default.explain", title: "Explain steps", prompt: "Explain the changes in detail", icon: "text.bubble"),
         QuickReply(id: "default.next", title: "What's next?", prompt: "What should we do next?", icon: "sparkles"),
     ]
+
+    public static func composerReplies(_ json: String, standalone: Bool) -> [QuickReply] {
+        let replies = decode(json)
+        guard standalone else { return replies }
+        return replies.filter { !desktopDefaults.contains($0) }
+    }
 
     public static let iconChoices = [
         "sparkles", "arrow.triangle.pull", "checkmark.seal", "text.bubble",

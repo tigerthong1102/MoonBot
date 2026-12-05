@@ -173,7 +173,7 @@ final class Session: ObservableObject {
 
     private struct AttachmentDraftKey: Hashable {
         let destination: MessageDestination
-        let text: String
+        let textBytes: Data
         let attachmentIDs: [UUID]
     }
 
@@ -215,11 +215,13 @@ final class Session: ObservableObject {
            ),
            let data = try? Data(contentsOf: url),
            let fleet = try? JSONDecoder().decode(Fleet.self, from: data) {
+            let standalone = arguments.contains("-standalone-threads-preview")
             let preview = Connection(
                 id: "preview-current",
-                name: "MacBook Pro",
-                host: "preview.tailnet.ts.net",
-                port: 8810
+                name: standalone ? "Fixture account" : "MacBook Pro",
+                host: standalone ? "mobile.example.invalid" : "preview.tailnet.ts.net",
+                port: standalone ? 443 : 8810,
+                serverEnvironmentId: standalone ? "startupbot-mobile:https://mobile.example.invalid" : nil
             )
             connection = preview
             if arguments.contains("-computer-switcher-preview") {
@@ -981,7 +983,9 @@ final class Session: ObservableObject {
         draftScope: CompanionClient.DraftScope? = nil,
         expectedRevision: UUID? = nil,
         prepareScopedSend: (() -> Bool)? = nil,
-        scopeRefused: (() -> Void)? = nil
+        scopeRefused: (() -> Void)? = nil,
+        scopeUnavailable: (() -> Void)? = nil,
+        sendUnadmitted: (() -> Void)? = nil
     ) async -> Bool {
         let revision = clientRevision
         let mobileSend = isMobileAccount || draftScope != nil
@@ -991,6 +995,8 @@ final class Session: ObservableObject {
             return false
         }
         let generation = runtimeGeneration
+        let attempt = UUID()
+        var pendingDraft: AttachmentDraftKey?
         actionError = nil
         do {
             try AttachmentPolicy.validate(attachments)
@@ -1029,7 +1035,7 @@ final class Session: ObservableObject {
             }
             let draftKey = AttachmentDraftKey(
                 destination: destination,
-                text: text,
+                textBytes: Data(text.utf8),
                 attachmentIDs: attachments.map(\.id)
             )
             var pairedID: String?
@@ -1097,7 +1103,8 @@ final class Session: ObservableObject {
                 case .ready: break
                 }
                 guard draftScope == nil || prepareScopedSend?() != false, revision == clientRevision,
-                      let reserved = mobileSendIDs.reserve(draftKey, scope: draftScope, revision: revision) else { return false }
+                      let reserved = mobileSendIDs.reserve(draftKey, scope: draftScope, revision: revision, attempt: attempt) else { return false }
+                pendingDraft = draftKey
                 sendID = reserved
             } else {
                 guard let pairedID else { return false }
@@ -1129,9 +1136,24 @@ final class Session: ObservableObject {
             return false
         } catch {
             guard isCurrent(client, generation: generation) else { return false }
-            if draftScope != nil, revision == clientRevision,
-               case APIError.status(let code, _) = error, code == 404 || code == 409 {
-                scopeRefused?()
+            let unadmitted = error is CompanionClient.ScopedSendRefusal
+            let needsScopeCheck: Bool
+            if case APIError.status(let code, _) = error { needsScopeCheck = code == 404 || code == 409 }
+            else { needsScopeCheck = unadmitted }
+            if let draftScope, needsScopeCheck, scopeRefused != nil || scopeUnavailable != nil || sendUnadmitted != nil {
+                do {
+                    let current = try await verifiedDraftScope(thread: chat.threadId, revision: revision)
+                    guard isCurrent(client, generation: generation), revision == clientRevision else { return false }
+                    if current != draftScope {
+                        scopeRefused?()
+                    } else if unadmitted, let pendingDraft,
+                              mobileSendIDs.confirmUnadmitted(pendingDraft, scope: draftScope, revision: revision, attempt: attempt) {
+                        sendUnadmitted?()
+                    }
+                } catch {
+                    guard isCurrent(client, generation: generation), revision == clientRevision else { return false }
+                    scopeUnavailable?()
+                }
             }
             actionError = error.localizedDescription
             return false

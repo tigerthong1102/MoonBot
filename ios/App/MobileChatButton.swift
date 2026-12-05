@@ -6,6 +6,7 @@ struct MobileChatButton: View {
     @State private var presenting = false
 
     var prominent = false
+    var title: LocalizedStringKey = "Chat without a computer"
 
     static let configuredConnection = connection(for: Bundle.main.object(forInfoDictionaryKey: "StartupBotMobileOrigin") as? String)
 
@@ -26,18 +27,19 @@ struct MobileChatButton: View {
 
     private func loginButton(_ connection: Connection) -> some View {
         Button { presenting = true } label: {
-            Label { Text("Chat without a computer", tableName: "StartupBotMobile") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
+            Label { Text(title, tableName: "StartupBotMobile") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
                 .frame(maxWidth: .infinity)
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .controlSize(.large)
-        .sheet(isPresented: $presenting) { MobileEmailLogin(connection: connection).environmentObject(session) }
+        .sheet(isPresented: $presenting) { MobileEmailLogin(connection: connection, title: title).environmentObject(session) }
     }
 }
 
 private struct MobileEmailLogin: View {
     let connection: Connection
+    let title: LocalizedStringKey
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
     @State private var email = ""
@@ -71,7 +73,7 @@ private struct MobileEmailLogin: View {
                         else { Text("Send email code", tableName: "StartupBotMobile") }
                     }.disabled(submitting || email.isEmpty || (form.acceptsCode && (form.code.isEmpty || !form.saveHistory)))
                 } header: {
-                    Text("Chat without a computer", tableName: "StartupBotMobile")
+                    Text(title, tableName: "StartupBotMobile")
                         .font(.largeTitle.bold())
                         .foregroundStyle(Color.primary)
                         .textCase(nil)

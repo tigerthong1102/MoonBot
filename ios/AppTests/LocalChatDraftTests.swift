@@ -1,8 +1,215 @@
 import XCTest
+import SwiftUI
 import CompanionCore
 @testable import StartupBot
 
 final class LocalChatDraftTests: XCTestCase {
+    @MainActor
+    func testComposerPersistsEachVerifiedEditBeforeReturning() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let id = UUID().uuidString
+        func open() -> LocalChatDrafts {
+            LocalChatDrafts(connection: id, origin: "https://qa.invalid", session: "one", root: root)
+        }
+        defer {
+            LocalChatDrafts.forget(id, root: root)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: JSONSerialization.data(
+            withJSONObject: ["account": "alice", "historyGeneration": 0, "threadInstance": UUID().uuidString]))
+        let store = open()
+        try store.setEnabled(true)
+        var text = "", lineBreak = false, current = true, submits = 0
+        let input = ChatView.composerBinding(
+            text: Binding(get: { text }, set: { text = $0 }),
+            lineBreak: Binding(get: { lineBreak }, set: { lineBreak = $0 }),
+            isCurrent: { current },
+            save: { value in
+                do { try store.save(value, thread: "qa", scope: scope) }
+                catch { XCTFail("Could not save the test draft: \(error)") }
+            },
+            submit: { submits += 1 })
+        input.wrappedValue = "ab"
+        input.wrappedValue = "abc"
+        XCTAssertEqual(try open().restore("qa", scope: scope), "abc")
+
+        current = false
+        input.wrappedValue = "late"
+        XCTAssertEqual(text, "abc")
+        XCTAssertEqual(try open().restore("qa", scope: scope), "abc")
+
+        current = true
+        input.wrappedValue = "abc\n"
+        XCTAssertEqual(submits, 1)
+        XCTAssertEqual(try open().restore("qa", scope: scope), "abc")
+        lineBreak = true
+        input.wrappedValue = "abc\n"
+        XCTAssertFalse(lineBreak)
+        XCTAssertEqual(try open().restore("qa", scope: scope), "abc\n")
+        input.wrappedValue = ""
+        XCTAssertNil(try open().restore("qa", scope: scope))
+    }
+
+    @MainActor
+    func testLateReceiptPreservesNewBytesInVisibleAndSwitchedDrafts() {
+        let submitted = "\u{00E9}", replacement = "e\u{0301}"
+        XCTAssertEqual(submitted, replacement)
+        var text = replacement
+        var council = RoomCouncilMode.off
+        var snapshots = ["thread": ChatView.ComposerSnapshot(text: replacement)]
+        ChatView.acknowledge(submitted, text: &text, council: &council)
+        snapshots["thread"]?.acknowledge(submitted)
+        XCTAssertEqual(Array(text.utf8), Array(replacement.utf8))
+        XCTAssertEqual(snapshots["thread"].map { Array($0.text.utf8) }, Array(replacement.utf8))
+
+        ChatView.acknowledge(replacement, text: &text, council: &council)
+        snapshots["thread"]?.acknowledge(replacement)
+        XCTAssertEqual(text, "")
+        XCTAssertEqual(snapshots["thread"]?.text, "")
+    }
+
+    @MainActor
+    func testManualCommandsPreserveUnsentComposerAndSelectedFiles() throws {
+        let commands = CommandSkillHUDView.defaultCommands
+        let threads = try XCTUnwrap(commands.first { $0.id == "tasks" })
+        let retryCommand = try XCTUnwrap(commands.first { $0.id == "retry" })
+        let file = PendingMessageAttachment(data: Data([1]), name: "private.txt", mime: "text/plain", kind: .file)
+        let privateText = "Unsent personal draft"
+        XCTAssertNil(ChatView.selectedCommandQuery(nil, draft: privateText, command: threads))
+        XCTAssertNil(ChatView.selectedCommandQuery(nil, draft: "/threads", command: threads))
+        XCTAssertNil(ChatView.selectedCommandQuery("/th", draft: "edited", command: threads))
+        XCTAssertEqual(ChatView.selectedCommandQuery("/th", draft: "/th", command: threads), "/th")
+        let retry = ChatView.ComposerSubmission(draft: privateText, attachments: [file],
+                                                explicitText: "Please retry the last turn", commandQuery: nil)
+        XCTAssertEqual(retry.text, "Please retry the last turn")
+        XCTAssertNil(retry.submittedDraft)
+        XCTAssertTrue(retry.attachments.isEmpty)
+        let query = ChatView.selectedCommandQuery("/re", draft: "/re", command: retryCommand)
+        let typed = ChatView.ComposerSubmission(draft: "/re", attachments: [file], explicitText: retry.text, commandQuery: query)
+        XCTAssertEqual(typed.submittedDraft, "/re")
+        XCTAssertTrue(typed.attachments.isEmpty)
+        let ordinary = ChatView.ComposerSubmission(draft: privateText, attachments: [file], explicitText: nil, commandQuery: nil)
+        XCTAssertEqual(ordinary.submittedDraft, privateText)
+        XCTAssertEqual(ordinary.attachments, [file])
+    }
+
+    @MainActor
+    func testSelectedCommandConsumesSubstringAndDescriptionQueriesOnlyForTheExactDraft() {
+        let command = CommandSkillItem(id: "tasks", title: "/threads", description: "Review café",
+                                      iconName: "folder", brandColor: .blue, command: "/threads")
+        for query in ["/read", "/CAFÉ", "/"] {
+            XCTAssertEqual(ChatView.selectedCommandQuery(query, draft: query, command: command), query)
+        }
+        XCTAssertNil(ChatView.selectedCommandQuery("/café", draft: "/cafe\u{301}", command: command))
+        XCTAssertNil(ChatView.selectedCommandQuery("/other", draft: "/other", command: command))
+    }
+
+    func testOnlyTheOriginalExcludedFileAcceptsAnUnadmittedDraft() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let id = UUID().uuidString
+        defer { LocalChatDrafts.forget(id, root: root); try? FileManager.default.removeItem(at: root) }
+        let store = LocalChatDrafts(connection: id, origin: "https://qa.invalid", session: "one", root: root)
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data("""
+        {"account":"fixture","historyGeneration":0,"threadInstance":"\(UUID().uuidString)"}
+        """.utf8))
+        try store.setEnabled(true)
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        func exclude(_ text: String, _ elapsed: TimeInterval) throws -> UUID? {
+            try store.excludeForSend(text, thread: "thread", scope: scope, now: start.addingTimeInterval(elapsed))
+        }
+        func recover(_ text: String, _ submission: UUID, _ elapsed: TimeInterval) throws {
+            try store.restoreUnadmitted(text, thread: "thread", scope: scope, submission: submission, now: start.addingTimeInterval(elapsed))
+        }
+        func read(_ elapsed: TimeInterval) throws -> String? {
+            try store.restore("thread", scope: scope, now: start.addingTimeInterval(elapsed))
+        }
+        XCTAssertNil(try exclude("original", 0))
+        try store.save("original", thread: "thread", scope: scope, now: start)
+        XCTAssertNil(try exclude("another scene", 1))
+        XCTAssertEqual(try read(1), "original")
+        let first = try XCTUnwrap(exclude("original", 86_390))
+        XCTAssertNil(try read(86_391))
+        try recover("original", first, 86_395)
+        XCTAssertEqual(try read(86_399), "original")
+        let fm = FileManager.default
+        let folder = root.appending(path: "LocalChatDrafts")
+        let owner = try XCTUnwrap(fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)
+        let active = try XCTUnwrap(fm.contentsOfDirectory(at: owner, includingPropertiesForKeys: nil).first)
+        let recovered = try XCTUnwrap(fm.contentsOfDirectory(at: active, includingPropertiesForKeys: nil).first)
+        let incomplete = active.appending(path: ".recover-" + UUID().uuidString)
+        try Data("fixture interrupted write".utf8).write(to: incomplete)
+        LocalChatDrafts.sweep(root: root, now: start.addingTimeInterval(86_399))
+        XCTAssertTrue(fm.fileExists(atPath: recovered.path))
+        LocalChatDrafts.sweep(root: root, now: start.addingTimeInterval(86_400))
+        XCTAssertFalse(fm.fileExists(atPath: recovered.path))
+        XCTAssertFalse(fm.fileExists(atPath: incomplete.path))
+        XCTAssertNil(try read(86_400))
+        try store.save("original", thread: "thread", scope: scope, now: start)
+        let expired = try XCTUnwrap(exclude("original", 86_399))
+        try recover("original", expired, 86_400)
+        XCTAssertNil(try read(86_400))
+        try store.save("A", thread: "thread", scope: scope, now: start)
+        let second = try XCTUnwrap(exclude("A", 0))
+        try store.save("B", thread: "thread", scope: scope, now: start)
+        try store.save("A", thread: "thread", scope: scope, now: start)
+        try recover("stale", second, 1)
+        XCTAssertEqual(try read(1), "A")
+        let third = try XCTUnwrap(exclude("A", 1))
+        XCTAssertNil(try exclude("A", 1))
+        try recover("stale", third, 2)
+        XCTAssertNil(try read(2))
+        try store.save("A", thread: "thread", scope: scope, now: start)
+        let fourth = try XCTUnwrap(exclude("A", 1))
+        try store.setEnabled(false)
+        try store.setEnabled(true)
+        try recover("stale", fourth, 2)
+        XCTAssertNil(try read(2))
+    }
+
+    func testUnadmittedAttemptsKeepTheirIDAndNeverCertifyAnOverlappingOrUnknownAttempt() throws {
+        var ids = MobileSendIDs<String>()
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data("""
+        {"account":"fixture","historyGeneration":0,"threadInstance":"\(UUID().uuidString)"}
+        """.utf8))
+        let revision = UUID(), a = UUID(), b = UUID(), c = UUID()
+        let first = try XCTUnwrap(ids.reserve("message", scope: scope, revision: revision, attempt: a))
+        XCTAssertTrue(ids.confirmUnadmitted("message", scope: scope, revision: revision, attempt: a))
+        XCTAssertFalse(ids.confirmUnadmitted("message", scope: scope, revision: revision, attempt: a))
+        XCTAssertEqual(ids.reserve("message", scope: scope, revision: revision, attempt: b), first)
+        XCTAssertEqual(ids.reserve("message", scope: scope, revision: revision, attempt: c), first)
+        XCTAssertFalse(ids.confirmUnadmitted("message", scope: scope, revision: revision, attempt: b))
+        XCTAssertFalse(ids.confirmUnadmitted("message", scope: scope, revision: revision, attempt: c))
+        XCTAssertEqual(ids.reserve("message", scope: scope, revision: revision), first)
+        XCTAssertTrue(ids.needsModeConfirmation)
+    }
+
+    func testCapacityReclaimsOnlyProvenUnadmittedIDs() throws {
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data("""
+        {"account":"fixture","historyGeneration":0,"threadInstance":"\(UUID().uuidString)"}
+        """.utf8))
+        let revision = UUID()
+        for recoverable in [0, 1, 20] {
+            var ids = MobileSendIDs<Int>()
+            var original: [String] = []
+            for message in 0..<20 {
+                let attempt = UUID()
+                let id = try XCTUnwrap(ids.reserve(message, scope: scope, revision: revision, attempt: attempt))
+                original.append(id)
+                if message < recoverable {
+                    XCTAssertTrue(ids.confirmUnadmitted(message, scope: scope, revision: revision, attempt: attempt))
+                } else if message.isMultiple(of: 2) {
+                    XCTAssertEqual(ids.reserve(message, scope: scope, revision: revision), id)
+                }
+            }
+            XCTAssertEqual(ids.needsModeConfirmation, recoverable < 20)
+            XCTAssertEqual(ids.canReserve(20, scope: scope, revision: revision), recoverable > 0)
+            XCTAssertEqual(ids.reserve(20, scope: scope, revision: revision) != nil, recoverable > 0)
+            for message in recoverable..<20 {
+                XCTAssertEqual(ids.reserve(message, scope: scope, revision: revision), original[message])
+            }
+        }
+    }
+
     func testForegroundSweepRemovesExpiredAndOrphanFilesWithoutOpeningThreads() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let id = UUID().uuidString

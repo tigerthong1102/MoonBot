@@ -74,7 +74,16 @@ struct SettingsView: View {
                 }
             }
 
-            MobileChatButton()
+            if session.isMobileAccount, let id = session.connection?.id {
+                Section {
+                    NavigationLink { NativeTodayView(connectionID: id) } label: {
+                        Label("Today and reminders", systemImage: "calendar")
+                    }
+                }
+            }
+            MobileChatButton(title: session.isMobileAccount
+                             ? (session.status == .live ? "Sign in to another account" : "Sign in to your account")
+                             : "Chat without a computer")
             if session.isMobileAccount, let gateway = ReviewEntry.gateway, let origin = gateway.baseURL {
                 ReviewEntry(origin: origin, revision: session.clientRevision)
                     .id(session.clientRevision)
@@ -92,9 +101,6 @@ struct SettingsView: View {
                     }
                     NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
                         Label("Scheduled AI",systemImage:"clock")
-                    }
-                    NavigationLink { NativeTodayView(connectionID: id) } label: {
-                        Label("Today and reminders", systemImage: "calendar")
                     }
                     Button(role: .destructive) {
                         erasing = true

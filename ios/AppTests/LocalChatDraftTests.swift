@@ -68,6 +68,28 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertEqual(snapshots["thread"]?.text, "")
     }
 
+    @MainActor
+    func testManualCommandsPreserveUnsentComposerAndSelectedFiles() {
+        let file = PendingMessageAttachment(data: Data([1]), name: "private.txt", mime: "text/plain", kind: .file)
+        let privateText = "Unsent personal draft"
+        XCTAssertNil(ChatView.selectedCommandQuery(nil, draft: privateText, title: "/threads"))
+        XCTAssertNil(ChatView.selectedCommandQuery(nil, draft: "/threads", title: "/threads"))
+        XCTAssertNil(ChatView.selectedCommandQuery("/th", draft: "edited", title: "/threads"))
+        XCTAssertEqual(ChatView.selectedCommandQuery("/th", draft: "/th", title: "/threads"), "/th")
+        let retry = ChatView.ComposerSubmission(draft: privateText, attachments: [file],
+                                                explicitText: "Please retry the last turn", commandQuery: nil)
+        XCTAssertEqual(retry.text, "Please retry the last turn")
+        XCTAssertNil(retry.submittedDraft)
+        XCTAssertTrue(retry.attachments.isEmpty)
+        let query = ChatView.selectedCommandQuery("/re", draft: "/re", title: "/retry")
+        let typed = ChatView.ComposerSubmission(draft: "/re", attachments: [file], explicitText: retry.text, commandQuery: query)
+        XCTAssertEqual(typed.submittedDraft, "/re")
+        XCTAssertTrue(typed.attachments.isEmpty)
+        let ordinary = ChatView.ComposerSubmission(draft: privateText, attachments: [file], explicitText: nil, commandQuery: nil)
+        XCTAssertEqual(ordinary.submittedDraft, privateText)
+        XCTAssertEqual(ordinary.attachments, [file])
+    }
+
     func testForegroundSweepRemovesExpiredAndOrphanFilesWithoutOpeningThreads() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let id = UUID().uuidString

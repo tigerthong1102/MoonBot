@@ -173,7 +173,7 @@ final class Session: ObservableObject {
 
     private struct AttachmentDraftKey: Hashable {
         let destination: MessageDestination
-        let text: String
+        let textBytes: Data
         let attachmentIDs: [UUID]
     }
 
@@ -981,7 +981,8 @@ final class Session: ObservableObject {
         draftScope: CompanionClient.DraftScope? = nil,
         expectedRevision: UUID? = nil,
         prepareScopedSend: (() -> Bool)? = nil,
-        scopeRefused: (() -> Void)? = nil
+        scopeRefused: (() -> Void)? = nil,
+        scopeUnavailable: (() -> Void)? = nil
     ) async -> Bool {
         let revision = clientRevision
         let mobileSend = isMobileAccount || draftScope != nil
@@ -1029,7 +1030,7 @@ final class Session: ObservableObject {
             }
             let draftKey = AttachmentDraftKey(
                 destination: destination,
-                text: text,
+                textBytes: Data(text.utf8),
                 attachmentIDs: attachments.map(\.id)
             )
             var pairedID: String?
@@ -1129,9 +1130,16 @@ final class Session: ObservableObject {
             return false
         } catch {
             guard isCurrent(client, generation: generation) else { return false }
-            if draftScope != nil, revision == clientRevision,
+            if let draftScope, scopeRefused != nil || scopeUnavailable != nil,
                case APIError.status(let code, _) = error, code == 404 || code == 409 {
-                scopeRefused?()
+                do {
+                    let current = try await verifiedDraftScope(thread: chat.threadId, revision: revision)
+                    guard isCurrent(client, generation: generation), revision == clientRevision else { return false }
+                    if current != draftScope { scopeRefused?() }
+                } catch {
+                    guard isCurrent(client, generation: generation), revision == clientRevision else { return false }
+                    scopeUnavailable?()
+                }
             }
             actionError = error.localizedDescription
             return false

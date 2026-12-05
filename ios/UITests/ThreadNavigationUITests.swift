@@ -95,6 +95,24 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testOpeningThreadsFromSlashButtonPreservesUnsentDraft() {
+        let app = launchPreview()
+        openGmail(in: app)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("Unsent manual command draft")
+        app.buttons["Slash commands"].tap()
+        let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
+        XCTAssertTrue(threads.waitForExistence(timeout: 5))
+        threads.tap()
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertEqual(input.value as? String, "Unsent manual command draft")
+    }
+
+    @MainActor
     func testSwitchingThreadsKeepsSeparateUnsentDrafts() {
         let app = launchPreview()
         openGmail(in: app)

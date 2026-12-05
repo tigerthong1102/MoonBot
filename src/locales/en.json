@@ -2230,6 +2230,7 @@
   "settings.aiTwin.lessonAliasesInvalid": "Use up to 8 questions, each at most 250 characters.",
   "settings.aiTwin.lessonAliasesConflict": "Alternative questions must preserve numbers, negation and whether they ask for a reason.",
   "settings.aiTwin.lessonEmpty": "Each question needs at least one letter or number.",
+  "settings.aiTwin.lessonSensitive": "Remove passwords, keys, payment card details and one-time codes before saving.",
   "settings.aiTwin.addLesson": "Teach a lesson",
   "settings.aiTwin.editLesson": "Edit lesson",
   "settings.aiTwin.forgetLesson": "Forget lesson",

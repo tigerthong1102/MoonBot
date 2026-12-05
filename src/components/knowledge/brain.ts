@@ -208,7 +208,7 @@ export function matchingReference(pages: VerifiedPage[], question: string, local
   // Questions about absence cannot be answered by finding words that are present in a source.
   const normalized = fold(question);
   const words = normalized.match(/[\p{L}\p{N}]+/gu) ?? [];
-  const originalWords = question.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const originalWords: string[] = question.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   if (originalWords.some(word => negativeWords.has(word)) || /n['’]t\b/i.test(question) ||
     (locale.split("-")[0] === "en" && originalWords.includes("no"))) return null;
   if (!words.length) return null;

@@ -4,8 +4,7 @@ import Foundation
 public enum PhoneTwinSensitive {
     private static let patterns = [
         #"(?m)^\s*(?:(?:a|dap):\s*)?[0-9]{6}\s*$"#,
-        #"\b(?:password|passwd|passphrase|passcode|(?:recovery|seed)[ _-]+phrase|ma[ _-]+dang[ _-]+nhap|mat\s*khau|senha|api[\s_-]*key|access[\s_-]*key|private[\s_-]*key|client[\s_-]*secret|secret[\s_-]*key|authorization|(?:refresh[\s_-]*|access[\s_-]*|auth[\s_-]*)?token|pin|otp|ma\s*(?:otp|xac\s*thuc)|(?:one[\s-]*time|verification|security)[\s-]*(?:passcode|code)|card\s*(?:number|no)|so\s*the|cvv|cvc)\b["']?\s*(?::|=|\bis\b|\bla\b|\be\b)"#,
-        #"\b(?:password|passwd|passphrase|passcode|(?:recovery|seed)[ _-]+phrase|ma[ _-]+dang[ _-]+nhap|mat\s*khau|senha|api[\s_-]*key|token|pin|otp|ma\s*xac\s*thuc|verification\s*code)\b(?:[^?\n]{0,48}[?？])?[ \t]*\r?\n\s*\S"#,
+        #"\b(?:password|passwd|passphrase|passcode|(?:recovery|seed)[ _-]+phrase|ma[ _-]+dang[ _-]+nhap|mat\s*khau|senha|api[\s_-]*key|access[\s_-]*key|private[\s_-]*key|client[\s_-]*secret|secret[\s_-]*key|authorization|(?:refresh[\s_-]*|access[\s_-]*|auth[\s_-]*)?token|pin|otp|ma\s*(?:otp|xac\s*thuc)|(?:one[\s-]*time|verification|security|recovery)[\s-]*(?:passcode|code)|card\s*(?:number|no)|so\s*the|cvv|cvc)\b(?:["']?\s*(?::|=|\bis\b|\bla\b|\be\b)|(?:[^?\n]{0,48}[?？])?[ \t]*\r?\n\s*\S)"#,
         #"\bbearer\s+[a-z0-9+/_.=-]{4,}|\b(?:otp|pin|cvv|cvc|ma\s*xac\s*thuc|verification\s*code)\D{0,20}\d{3,8}\b"#,
         #"(?:\bsk-(?:proj-|ant-|live-)?[a-z0-9_-]{8,}|\b(?:gh[pousr]_|github_pat_|xox[baprs]-|akia|asia|aiza|rk_live_|sk_live_|sk_test_)[a-z0-9_-]{8,}|-----begin [a-z ]*private key-----|\beyj[a-z0-9_-]{5,}\.[a-z0-9_-]{6,}\.[a-z0-9_-]{6,})"#,
     ].map { try! NSRegularExpression(pattern: $0) }

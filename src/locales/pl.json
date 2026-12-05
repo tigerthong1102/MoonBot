@@ -7374,6 +7374,8 @@
   "personalInbox.generatedEnabled": "Odpowiedzi generowane przez AI są włączone.",
   "personalInbox.reviewedTerms": "Bieżąca wiadomość może zostać wysłana do wskazanego dostawcy. Każdą proponowaną odpowiedź sprawdzasz przed publikacją. Komputer musi być online. Do pięciu prób w ciągu dziesięciu minut może wiązać się z opłatami, nawet jeśli odpowiedź nie zostanie opublikowana. Nie ma limitu wydatków.",
   "personalInbox.reviewedNotice": "Twoja wiadomość może zostać wysłana do {name} ({model}, {destination}). Właściciel konta musi sprawdzić odpowiedź Twina przed jej opublikowaniem.",
+  "personalInbox.allowGeneration": "Zezwól raz",
+  "personalInbox.confirmGeneration": "Czy Twin może wysłać to pytanie i ewentualną zatwierdzoną lekcję do wskazanego dostawcy? Odpowiedź sprawdzisz osobno.",
   "personalInbox.reviewGenerated": "Sprawdź odpowiedź Twina przed publikacją",
   "personalInbox.publishReviewed": "Opublikuj sprawdzoną odpowiedź",
   "personalInbox.personalizedNotice": "Za Twoją zgodą wiadomość, jedno pytanie z odpowiedzią zatwierdzone przez właściciela i ich format zostaną wysłane do {name} ({model}, {destination}). Odpowiedź Twina pojawi się w tej rozmowie prywatnej.",

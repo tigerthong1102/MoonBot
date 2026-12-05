@@ -6610,6 +6610,8 @@
   "personalInbox.generatedEnabled": "Las respuestas generadas por IA están activadas.",
   "personalInbox.reviewedTerms": "El mensaje actual puede enviarse al proveedor indicado. Revisas cada respuesta antes de publicarla. El ordenador debe estar conectado. Hasta cinco intentos en diez minutos pueden generar cargos aunque no se publique la respuesta. No hay un límite de gasto monetario.",
   "personalInbox.reviewedNotice": "Tu mensaje puede enviarse a {name} ({model}, {destination}). El titular debe revisar la respuesta del Twin antes de publicarla aquí.",
+  "personalInbox.allowGeneration": "Permitir una vez",
+  "personalInbox.confirmGeneration": "¿Permites que Twin envíe esta pregunta y la lección autorizada, si la hay, al proveedor indicado? Revisarás la respuesta por separado.",
   "personalInbox.reviewGenerated": "Revisar la respuesta del Twin antes de publicarla",
   "personalInbox.publishReviewed": "Publicar la respuesta revisada",
   "personalInbox.personalizedNotice": "Si aceptas, tu mensaje, una pregunta y respuesta aprobadas por el titular y su formato se enviarán a {name} ({model}, {destination}). La respuesta del Twin aparecerá en este chat directo.",

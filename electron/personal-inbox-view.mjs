@@ -1,3 +1,4 @@
+import { showInboxReview } from "./twin-inbox-review-window.mjs";
 import { confirmInboxPages } from "./twin-inbox-review.mjs";
 import { generatedStatus, recoverGenerated } from "./twin-online-generated.mjs";
 import { readExactStatus,recoverExact } from "./twin-online-exact.mjs";
@@ -256,7 +257,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         generatedProfile: choices => localView("/api/ai-twin/inbox-generated" + (choices ? "?release=choices" : "")),
         confirmGeneration: ({ room, title, question, provider, signal }) => confirmInboxPages({
           fields: [provider.name, provider.model, provider.destination, title, room, provider.recipient, question],
-          current, signal, translate, show: options => dialog.showMessageBox(win, options),
+          current, signal, translate, show: options => showInboxReview(win, options),
         }),
         generate: async (body, signal) => {
           if (!current()) throw Error("generated_reply_unavailable");
@@ -273,7 +274,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         },
         reviewGenerated: ({ room, title, question, answer, signal }) => confirmInboxPages({
           fields: [title, room, question, answer], publishing: true,
-          current, signal, translate, show: options => dialog.showMessageBox(win, options),
+          current, signal, translate, show: options => showInboxReview(win, options),
         }),
         approveGenerated: async ({ grant, chosen, kinds }) => {
           const p = grant.provider;

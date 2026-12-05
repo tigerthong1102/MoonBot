@@ -7237,6 +7237,8 @@
   "personalInbox.generatedEnabled": "Le risposte generate dall’IA sono attive.",
   "personalInbox.reviewedTerms": "Il messaggio corrente può essere inviato al fornitore indicato. Devi verificare ogni risposta prima della pubblicazione. Il computer deve essere online. Fino a cinque tentativi in dieci minuti possono comportare addebiti, anche senza pubblicazione. Non è previsto un tetto di spesa.",
   "personalInbox.reviewedNotice": "Il tuo messaggio può essere inviato a {name} ({model}, {destination}). Il titolare deve verificare la risposta del Twin prima di pubblicarla qui.",
+  "personalInbox.allowGeneration": "Consenti una volta",
+  "personalInbox.confirmGeneration": "Consentire a Twin di inviare questa domanda e l’eventuale lezione approvata al fornitore indicato? Esaminerai la risposta separatamente.",
   "personalInbox.reviewGenerated": "Verifica la risposta del Twin prima di pubblicarla",
   "personalInbox.publishReviewed": "Pubblica la risposta verificata",
   "personalInbox.personalizedNotice": "Con il tuo consenso, il tuo messaggio, una domanda e risposta approvate dal titolare e il loro formato saranno inviati a {name} ({model}, {destination}). La risposta del Twin apparirà in questa conversazione diretta.",

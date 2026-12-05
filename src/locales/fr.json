@@ -3913,6 +3913,8 @@
   "personalInbox.generatedEnabled": "Les réponses générées par IA sont activées.",
   "personalInbox.reviewedTerms": "Le message actuel peut être envoyé au fournisseur indiqué. Vous devez vérifier chaque réponse avant sa publication. Votre ordinateur doit être en ligne. Jusqu’à cinq tentatives en dix minutes peuvent être facturées, même sans publication. Aucun plafond de dépenses n’est fixé.",
   "personalInbox.reviewedNotice": "Votre message peut être envoyé à {name} ({model}, {destination}). Le titulaire du compte doit vérifier la réponse du Twin avant de la publier ici.",
+  "personalInbox.allowGeneration": "Autoriser une fois",
+  "personalInbox.confirmGeneration": "Autoriser Twin à envoyer cette question et, le cas échéant, la leçon approuvée au fournisseur indiqué ? Vous vérifierez la réponse séparément.",
   "personalInbox.reviewGenerated": "Vérifier la réponse du Twin avant publication",
   "personalInbox.publishReviewed": "Publier la réponse vérifiée",
   "personalInbox.personalizedNotice": "Avec votre accord, votre message, une question et sa réponse approuvées par le titulaire ainsi que leur format seront envoyés à {name} ({model}, {destination}). La réponse du Twin apparaîtra dans cette conversation privée.",

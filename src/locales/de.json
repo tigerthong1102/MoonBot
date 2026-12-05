@@ -4145,6 +4145,8 @@
   "personalInbox.generatedEnabled": "KI-generierte Antworten sind aktiviert.",
   "personalInbox.reviewedTerms": "Die aktuelle Nachricht kann an den angezeigten Anbieter gesendet werden. Sie prüfen jeden Antwortentwurf vor der Veröffentlichung. Ihr Computer muss online sein. Bis zu fünf Versuche in zehn Minuten können Kosten verursachen, auch ohne Veröffentlichung. Es gibt keine Ausgabenobergrenze.",
   "personalInbox.reviewedNotice": "Ihre Nachricht kann an {name} ({model}, {destination}) gesendet werden. Der Kontoinhaber muss den Antwortentwurf des Twins vor der Veröffentlichung prüfen.",
+  "personalInbox.allowGeneration": "Einmal erlauben",
+  "personalInbox.confirmGeneration": "Darf Twin diese Frage und gegebenenfalls die freigegebene Lektion an den angegebenen Anbieter senden? Sie prüfen die Antwort separat.",
   "personalInbox.reviewGenerated": "Antwort des Twins vor der Veröffentlichung prüfen",
   "personalInbox.publishReviewed": "Geprüfte Antwort veröffentlichen",
   "personalInbox.personalizedNotice": "Mit Ihrer Zustimmung werden Ihre Nachricht, ein vom Kontoinhaber freigegebenes Frage-Antwort-Paar und dessen Format an {name} ({model}, {destination}) gesendet. Die Antwort des Twins erscheint in diesem Direktchat.",

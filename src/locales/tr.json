@@ -6111,6 +6111,8 @@
   "personalInbox.generatedEnabled": "Yapay zekâ yanıtları etkin.",
   "personalInbox.reviewedTerms": "Geçerli mesaj burada gösterilen sağlayıcıya gönderilebilir. Her yanıt taslağını yayımlanmadan önce incelemeniz gerekir. Bilgisayarınız çevrimiçi olmalıdır. On dakika içinde beş denemeye kadar ücret alınabilir; yayımlanmayan yanıtlar da buna dahildir. Parasal harcama sınırı yoktur.",
   "personalInbox.reviewedNotice": "Mesajınız {name} ({model}, {destination}) sağlayıcısına gönderilebilir. Hesap sahibi Twin’in yanıtını burada yayımlamadan önce incelemelidir.",
+  "personalInbox.allowGeneration": "Bir kez izin ver",
+  "personalInbox.confirmGeneration": "Twin bu soruyu ve varsa onaylanmış dersi belirtilen sağlayıcıya göndersin mi? Yanıtı ayrıca inceleyeceksiniz.",
   "personalInbox.reviewGenerated": "Twin yanıtını yayımlamadan önce incele",
   "personalInbox.publishReviewed": "İncelenen yanıtı yayımla",
   "personalInbox.personalizedNotice": "Onay verirseniz mesajınız, hesap sahibinin onayladığı bir soru-cevap ve biçimi {name} ({model}, {destination}) sağlayıcısına gönderilir. Twin’in yanıtı bu özel sohbette görünür.",

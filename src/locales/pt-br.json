@@ -11471,6 +11471,8 @@
   "personalInbox.generatedEnabled": "As respostas de IA estão ativadas.",
   "personalInbox.reviewedTerms": "A mensagem atual pode ser enviada ao provedor indicado. Você revisa cada resposta antes da publicação. O computador precisa estar online. Até cinco tentativas em dez minutos podem gerar cobranças, inclusive sem publicação. Não há limite monetário.",
   "personalInbox.reviewedNotice": "Sua mensagem pode ser enviada a {name} ({model}, {destination}). O titular precisa revisar a resposta do Twin antes da publicação.",
+  "personalInbox.allowGeneration": "Permitir uma vez",
+  "personalInbox.confirmGeneration": "Permitir que o Twin envie esta pergunta e a lição aprovada, se houver, ao provedor indicado? Você revisará a resposta separadamente.",
   "personalInbox.reviewGenerated": "Revise a resposta do Twin antes de publicar",
   "personalInbox.publishReviewed": "Publicar resposta revisada",
   "personalInbox.personalizedNotice": "Com sua autorização, sua mensagem, uma pergunta e resposta aprovadas pelo titular e seu formato serão enviados a {name} ({model}, {destination}). A resposta do Twin aparecerá nesta conversa direta.",

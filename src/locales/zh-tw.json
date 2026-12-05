@@ -10472,6 +10472,8 @@
   "personalInbox.generatedEnabled": "已啟用 AI 自動回覆。",
   "personalInbox.reviewedTerms": "目前的訊息可能會傳送給此處顯示的服務提供者。每則回覆都須由帳號擁有者審閱後才能發布。桌面端必須連線。每十分鐘最多五次嘗試可能產生費用，即使沒有發布回覆也可能收費。沒有金額上限。",
   "personalInbox.reviewedNotice": "您的訊息可能會傳送至 {name}（{model}，{destination}）。帳號擁有者必須先審閱 Twin 的回覆，才能在此發布。",
+  "personalInbox.allowGeneration": "僅允許一次",
+  "personalInbox.confirmGeneration": "允許 Twin 將此問題和已核准的學習內容（如有）傳送給列出的服務供應商嗎？你將另外審核回覆。",
   "personalInbox.reviewGenerated": "發布前審閱 Twin 的回覆",
   "personalInbox.publishReviewed": "發布已審閱的回覆",
   "personalInbox.personalizedNotice": "若您同意，您的訊息以及擁有者核准的一組問答和相應格式將傳送至 {name}（{model}，{destination}）。Twin 的回覆會顯示在這個私人對話中。",

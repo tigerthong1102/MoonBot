@@ -7894,6 +7894,8 @@
   "personalInbox.generatedEnabled": "AI 생성 답장이 켜져 있습니다.",
   "personalInbox.reviewedTerms": "현재 메시지는 여기에 표시된 제공자에게 전송될 수 있습니다. 답변을 게시하기 전에 소유자가 매번 검토해야 합니다. 데스크톱이 온라인 상태여야 합니다. 게시되지 않은 답변을 포함해 10분 동안 최대 5회 시도에 요금이 부과될 수 있습니다. 금액 한도는 없습니다.",
   "personalInbox.reviewedNotice": "메시지가 {name}({model}, {destination})에 전송될 수 있습니다. 여기에 게시하기 전에 계정 소유자가 Twin의 답변을 검토해야 합니다.",
+  "personalInbox.allowGeneration": "한 번만 허용",
+  "personalInbox.confirmGeneration": "Twin이 이 질문과 승인된 학습 내용이 있는 경우 해당 내용을 표시된 제공업체에 보내도록 허용할까요? 답변은 별도로 검토합니다.",
   "personalInbox.reviewGenerated": "게시하기 전에 Twin 답변 검토",
   "personalInbox.publishReviewed": "검토한 답변 게시",
   "personalInbox.personalizedNotice": "동의하면 메시지와 소유자가 승인한 질문과 답변 한 쌍 및 그 형식이 {name}({model}, {destination})에 전송됩니다. Twin의 답변은 이 일대일 대화에 표시됩니다.",

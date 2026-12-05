@@ -98,7 +98,7 @@ it.each(["before-ledger", "after-ledger"])("recovers an interrupted initial migr
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-it.skipIf(process.platform === "win32")("recovers after the writer is killed between ledger and memory commits", () => {
+it.skipIf(process.platform === "win32").each(["before-ledger", "after-ledger"])("recovers after a writer is killed (%s)", point => {
   const dir = mkdtempSync(join(tmpdir(), "twin-recover-killed-"));
   const folder = join(dir, "private"), path = join(dir, "memory.db");
   try {
@@ -112,17 +112,18 @@ it.skipIf(process.platform === "win32")("recovers after the writer is killed bet
       import { DatabaseSync } from 'node:sqlite';
       import { openTwinProfileGuard } from './server/ai-twin-profile-guard-file.ts';
       import { createTwinSqliteMemory } from './server/ai-twin-sqlite.ts';
-      const [folder, path, twinId, lessonId] = process.argv.slice(1);
+      const [folder, path, twinId, lessonId, point] = process.argv.slice(1);
       const opened = openTwinProfileGuard(folder, 'fixture');
       const db = new DatabaseSync(path);
       const guard = { ...opened.guard, advanceGeneration: (old, next, withdrawals, memoryId, digest) => {
+        if (point === 'before-ledger') process.kill(process.pid, 'SIGKILL');
         opened.guard.advanceGeneration(old, next, withdrawals, memoryId, digest);
         process.kill(process.pid, 'SIGKILL');
       } };
       createTwinSqliteMemory(db, guard).save('fixture', twinId, 1,
         { id: lessonId, question: 'When is delivery?', answer: 'Monday.', source: 'owner', origin: 'manual', updatedAt: 2 });
     `;
-    const child = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", program, folder, path, twinId, lessonId], { cwd: process.cwd(), encoding: "utf8", timeout: 15_000 });
+    const child = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", program, folder, path, twinId, lessonId, point], { cwd: process.cwd(), encoding: "utf8", timeout: 15_000 });
     expect(child.signal, child.stderr).toBe("SIGKILL");
     const reopened = openTwinProfileGuard(folder, "fixture"), nextDb = new DatabaseSync(path);
     const restored = createTwinSqliteMemory(nextDb, reopened.guard);

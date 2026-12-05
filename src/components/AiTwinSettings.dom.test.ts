@@ -684,3 +684,26 @@ it("shows verification while an exact lookup warms, pauses on workspace changes 
   expect(profile.textContent).toContain("Friday at noon.");
   expect(apiMock.mock.calls.slice(1).every(([path, init]) => path === "/api/ai-twin/lookup" && !JSON.parse(String(init?.body)).useProvider)).toBe(true);
 });
+
+it("checks the local document lesson store only after an exact lookup confirms absence", async () => {
+  const source = await import("./knowledge/twin-source-lessons");
+  const local = vi.spyOn(source, "lookupSourceLesson").mockResolvedValue(null);
+  try {
+    const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+    apiMock.mockResolvedValueOnce({ twin, desktopForwardOnly: true, canReviewOwnerStyle: true, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false } });
+    const profile = await mount();
+    await act(async () => button(profile, "Try a reply").click());
+    const input = profile.querySelector("textarea")!;
+    await act(async () => fill(input, "When do packages ship?"));
+    apiMock.mockResolvedValueOnce({ lesson: null, verification: "scanning" });
+    apiMock.mockResolvedValueOnce({ lesson: null, verification: "incomplete" });
+    await act(async () => button(profile, "Look up a lesson").click());
+    expect(local).not.toHaveBeenCalled();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
+    expect(local).not.toHaveBeenCalled();
+    expect(profile.textContent).not.toContain("There’s no saved lesson");
+    apiMock.mockResolvedValueOnce({ lesson: null });
+    await act(async () => button(profile, "Continue checking the lesson").click());
+    expect(local).toHaveBeenCalledTimes(1);
+  } finally { local.mockRestore(); }
+});

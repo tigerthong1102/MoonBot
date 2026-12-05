@@ -225,7 +225,7 @@ export function createAiTwinHost(deps: {
             if (result.status === "ready") { path = result.path; pagedFingerprints = result.fingerprints; }
             else if (result.status === "denied") { currentSnapshot?.sources.set(thread, { path: [], owner: false }); return []; }
             else if (batch) { batch.status = result.status; return []; }
-            else if (scan && (result.status === "scanning" || result.status === "workspace_changed")) { scan.status ??= result.status; return []; }
+            else if (scan) { scan.status ??= result.status; return []; }
           }
         }
         if (batch && desktopEpoch && !path) { batch.status = "too_large"; return []; }
@@ -344,7 +344,7 @@ export function createAiTwinHost(deps: {
         }
         for (const source of sources) if (source.thread === thread && (index(thread, source.message) ?? recovered?.(thread, source.message))?.digest === source.digest) valid.add(source.digest);
       }
-      if (savedScan.status === "scanning" || savedScan.status === "workspace_changed") verifying?.(savedScan.status);
+      if (savedScan.status) verifying?.(savedScan.status === "too_large" ? "incomplete" : savedScan.status);
       return valid;
     }, refreshWatched);
   }

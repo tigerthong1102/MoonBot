@@ -825,7 +825,7 @@ it("rechecks a compact authority witness on a warm read without reading the tran
   expect((await f.call("/learning")).data.examples).toEqual([]);
 });
 
-it.each(["consistent", "conflict", "oversize", "fork", "guest", "unresolved"])("checks linear history across pages (%s)", async scenario => {
+it.each(["consistent", "evicted", "conflict", "oversize", "fork", "guest", "unresolved"])("checks linear history across pages (%s)", async scenario => {
   const f = await fixture(true);
   f.policy.completeHistory = true;
   f.disk.setAllPersonal({ ...f.version(), enabled: true });
@@ -843,13 +843,27 @@ it.each(["consistent", "conflict", "oversize", "fork", "guest", "unresolved"])("
     replyToId: scenario === "unresolved" ? "missing-question" : f.q.id, text: "Every Monday morning." };
   const addReply = scenario === "conflict" || scenario === "unresolved";
   f.store.importTranscript(f.thread, addReply ? [...filler, reply] : filler, addReply ? reply.id : parent, []);
+  let restarted = false;
+  if (scenario === "evicted") {
+    f.store.messagesFor(f.thread);
+    const warm = f.store.twinOwnerHistoryPage.bind(f.store);
+    const cold = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
+    vi.spyOn(f.store, "twinOwnerHistoryPage").mockImplementation((thread, cursor, limit) => {
+      if (!cursor) return warm(thread, cursor, limit);
+      const page = cold.twinOwnerHistoryPage(thread, cursor, limit);
+      if (page && "restarted" in page && page.restarted) restarted = true;
+      return page;
+    });
+  }
   const inspect = async () => (await f.call("/learning")).data as unknown as AiTwinLearningView;
   let view = await inspect();
   expect(view.personalDiscovery).toBe("scanning");
   expect(view.examples).toEqual([]);
   for (let n = 0; n < 180 && view.personalDiscovery === "scanning"; n++) view = await inspect();
   expect(view.personalDiscovery).not.toBe("scanning");
-  expect(view.examples.some(entry => entry.message === f.a.id)).toBe(scenario === "consistent");
-  expect((await f.call("/lessons", { ...f.approved, ...f.version() })).status).toBe(scenario === "consistent" ? 200 : 409);
+  const eligible = scenario === "consistent" || scenario === "evicted";
+  expect(restarted).toBe(scenario === "evicted");
+  expect(view.examples.some(entry => entry.message === f.a.id)).toBe(eligible);
+  expect((await f.call("/lessons", { ...f.approved, ...f.version() })).status).toBe(eligible ? 200 : 409);
   expect(f.store.boundedRecentTwinPath(f.thread, 256)).toBeNull();
 }, 30_000);

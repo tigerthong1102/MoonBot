@@ -1,7 +1,7 @@
 import type { Message } from "./store.ts";
 
 export interface TwinOwnerHistoryCursor { source: "memory" | "sqlite"; position: number }
-export interface TwinOwnerHistoryPage { messages: readonly Message[]; next?: TwinOwnerHistoryCursor }
+export interface TwinOwnerHistoryPage { messages: readonly Message[]; restarted?: boolean; next?: TwinOwnerHistoryCursor }
 
 interface Progress {
   actors: Set<string>;
@@ -46,6 +46,10 @@ export function createTwinOwnerHistoryCheckpoints() {
         if (limit <= 0) return "scanning";
         const page = read(progress.cursor, limit);
         if (!page) { progress.unsupported = true; return "incomplete"; }
+        if (page.restarted) {
+          progress.actors.clear();
+          progress.linear = { last: null, users: new Set() };
+        }
         if (budget) budget.remainingMessages -= page.messages.length;
         if (!collectTwinHistoryActors(page.messages, progress.actors)) { progress.unsupported = true; return "incomplete"; }
         // Keep only IDs. Every owner text is reloaded for conflict checks, including replies

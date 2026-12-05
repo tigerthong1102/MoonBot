@@ -33,7 +33,8 @@ export function createStoreThreadReads(cache: ThreadCache, messagesFile: (id: st
       return { messages: state.messages.slice(start, start + limit), next: start + limit < state.messages.length ? { source: "memory" as const, position: start + limit } : undefined };
     }
     // Eviction restarts the scan from the first persisted row; memory offsets are not SQLite rowids.
-    return mdb.readTwinOwnerPage(threadId, cursor?.source === "sqlite" ? cursor.position : 0, limit);
+    const page = mdb.readTwinOwnerPage(threadId, cursor?.source === "sqlite" ? cursor.position : 0, limit);
+    return page && cursor?.source === "memory" ? { ...page, restarted: true } : page;
   }
   function boundedRecentTwinPath(threadId: string, limit: number) {
     const rowBytes = 16_384;

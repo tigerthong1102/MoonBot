@@ -95,7 +95,9 @@ where they belong instead of adding new places.
   affected sources from Twin. Workspace backups omit these records. An
   older or interrupted conversation whose token no longer matches stays
   unavailable for suggestions and saved answers. A full-device rollback
-  of both transcript and private records cannot be detected offline.
+  of both transcript and private records cannot be detected offline. An
+  outside program can also rewind its own raw database change before the
+  app observes it. These protections begin when the source is enrolled.
 - **No new asks.** No new permission asks, approval cards, confirm dialogs,
   nags or waits that interrupt the person, and no default below Full access.
   A bot gets on with the work; a change that needs undoing gets **Undo**.

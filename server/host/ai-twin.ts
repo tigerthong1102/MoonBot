@@ -37,7 +37,7 @@ export function createAiTwinHost(deps: {
   visible: (auth: RequestAuth) => Visibility;
   assertUnattended?: (id: string) => void;
   mayLearn: () => boolean;
-  desktopProof?: { sourceCurrent?(thread: string): boolean; fileCurrent?(): boolean | undefined; personal(): boolean; retainEpoch(epoch?: string): void; ownsThread(epoch: string, bot: string, thread: string): boolean; forgetThread(thread: string): void; proves(epoch: string, thread: string, rows: readonly Message[]): boolean };
+  desktopProof?: { enrollExistingSources?(selected: readonly string[], epoch?: string): void; sourceCurrent?(thread: string): boolean; fileCurrent?(): boolean | undefined; personal(): boolean; retainEpoch(epoch?: string): void; ownsThread(epoch: string, bot: string, thread: string): boolean; forgetThread(thread: string): void; proves(epoch: string, thread: string, rows: readonly Message[]): boolean };
   verifiedAutomaticLearning?: () => boolean;
   requiresCompleteOwnerHistory?: () => boolean;
   verifiedHistoryOwners?: (thread: string, actors: ReadonlySet<string>) => boolean;
@@ -66,6 +66,15 @@ export function createAiTwinHost(deps: {
     if (desktop && verifiedAutomaticLearning()) deps.desktopProof?.retainEpoch(consent.scopeEpoch);
   };
   const privateStore = createAiTwinStore(deps.dataDir, deps.workspace, undefined, refreshWatched);
+  let legacySourcesReady = true;
+  if (deps.enabled && desktop && deps.desktopProof?.enrollExistingSources) {
+    try {
+      const consent = privateStore.reviewContext();
+      if (consent.twin && deps.desktopProof.fileCurrent?.() === true) {
+        deps.desktopProof.enrollExistingSources(consent.sourceIds, consent.allPersonal ? consent.scopeEpoch : undefined);
+      }
+    } catch { legacySourcesReady = false; }
+  }
   const boot = randomUUID();
   const revokedDevices = new Set<string>();
   const desktopOwner = (auth: RequestAuth) => auth.kind === "loopback" && auth.desktopOwner === true && !auth.companionDevice;
@@ -138,7 +147,7 @@ export function createAiTwinHost(deps: {
     return [undefined, ...actors].map(actor => deps.ownerLine(actor) ? "1" : "0").join("");
   }
 
-  const transcriptCurrent = () => !desktop || !deps.desktopProof?.fileCurrent || deps.desktopProof.fileCurrent() === true;
+  const transcriptCurrent = () => legacySourcesReady && (!desktop || !deps.desktopProof?.fileCurrent || deps.desktopProof.fileCurrent() === true);
   const sourceCurrent = (thread: string) => !desktop || deps.desktopProof?.sourceCurrent?.(thread) !== false;
   function learnedRows(auth: RequestAuth, sources: readonly string[], recent = false, evidence = false, proof = false, snapshot?: LearningSnapshot, omitBotText = false): TwinLearningRow[] {
     if (!sources.length || !mayLearn()) return [];

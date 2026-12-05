@@ -76,6 +76,9 @@ where they belong instead of adding new places.
   session can stop the permission, including while sending is disabled.
   Senders see the provider notice before composing. The provider receives the current text only,
   and the shared reply identifies itself as AI-generated.
+  In desktop Twin preview, the owner can ask a private question using up to twelve individually approved
+  Second brain pages. Each grant binds one page revision to one Twin. The answer quotes the approved
+  page and shows its source excerpt. The owner can disconnect one page or all references.
   Owners can forget older lessons whose source cannot be verified.
   Group participants and bots can read answers the Twin posts in their group. The internal
   release gate can disable availability.

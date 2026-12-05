@@ -3,14 +3,16 @@ import type { ZaloRecipe, ZaloSourceLine } from "../../shared/zalo-intelligence"
 import { AI_TWIN_LOOKUP_PATH, AI_TWIN_PREVIEW_PATH, AI_TWIN_QUESTION_MAX, type AiTwinLesson, type AiTwinPreviewProvider, type AiTwinProfile } from "../../shared/ai-twin";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
+import { TwinReferenceAnswer } from "./knowledge/TwinReferenceAnswer";
 import { SETTINGS_INPUT, SettingsField, SettingsFoldRow } from "./SettingsPrimitives";
 
-export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQuestion = "", zaloRecipe, zaloSource }: {
+export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQuestion = "", localReferences, zaloRecipe, zaloSource }: {
   twin: AiTwinProfile;
   provider: AiTwinPreviewProvider | undefined;
   allowSemantic: boolean;
   refresh: () => void;
   initialQuestion?: string;
+  localReferences?: boolean;
   zaloRecipe?: ZaloRecipe;
   zaloSource?: ZaloSourceLine;
 }) {
@@ -102,6 +104,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
             {provider && <button type="button" className="ui-button" disabled={pending !== null || !question.trim() || error === "changed"}
               onClick={() => void run("grounded")}>{t("settings.aiTwin.groundedDraft")}</button>}
           </div>
+          {localReferences && <TwinReferenceAnswer key={JSON.stringify([twin.id, twin.revision, question, pending])} twin={twin} question={question} disabled={pending !== null} />}
           {provider && zaloRecipe && zaloSource && <p className="text-[12px] text-ink-secondary">{t("zalo.sendSource", { source: zaloSource.source, line: zaloSource.line })}</p>}
           {provider && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.memoryDisclosure", { provider: provider.name, model: provider.model })}</p>}
           {provider && !allowSemantic && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.semanticNeedsLessons")}</p>}

@@ -93,8 +93,8 @@ struct PhoneTwinImportView: View {
 
     private func replace(_ value: String, name: String) {
         guard value.utf8.count <= 65536 else { failed = true; return }
-        blocked = PhoneTwinSensitive.blocks(name) || PhoneTwinSensitive.blocks(value)
-        if blocked {
+        if PhoneTwinSensitive.blocks(name) || PhoneTwinSensitive.blocks(value) {
+            blocked = true
             transcript = name.isEmpty ? value : ""; filename = ""; selected = []; question = ""; answer = ""
             do { try store.saveImportDraft(PhoneTwinImportDraft()) } catch { failed = true }
             return
@@ -103,6 +103,7 @@ struct PhoneTwinImportView: View {
         guard !normalized.utf8.contains(0), normalized.components(separatedBy: "\n").count <= 256 else {
             failed = true; return
         }
+        blocked = false
         selected = []; question = ""; answer = ""; filename = name
         transcript = normalized; failed = false; persist()
     }

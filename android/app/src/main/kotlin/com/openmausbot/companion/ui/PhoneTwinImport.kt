@@ -39,8 +39,8 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
     }
     fun replace(raw: String, name: String) {
         if (raw.length > 65536 || raw.toByteArray().size > 65536) { failed = true; return }
-        blocked = PhoneTwinSensitive.blocks(raw) || PhoneTwinSensitive.blocks(name)
-        if (blocked) {
+        if (PhoneTwinSensitive.blocks(raw) || PhoneTwinSensitive.blocks(name)) {
+            blocked = true
             transcript = if (name.isEmpty()) raw else ""; filename = ""; selected = emptyList(); question = ""; answer = ""
             try { store.saveImportDraft(PhoneTwinChat.ImportDraft()) } catch (_: Exception) { failed = true }
             return
@@ -48,6 +48,7 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
         val value = raw.replace("\r\n","\n").replace('\r','\n')
         failed = '\u0000' in value || value.count { it == '\n' } >= 256
         if (failed) return
+        blocked = false
         question = ""; answer = ""; selected = emptyList(); filename = name
         transcript = value
         persist()

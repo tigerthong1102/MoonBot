@@ -1680,15 +1680,12 @@ final class Session: ObservableObject {
         return try? currentResult(try await client.image(threadId: threadId, messageId: messageId), using: client, generation: generation)
     }
 
-    func search(_ query: String) async -> [SearchHit] {
+    func search(_ query: String) async throws -> [SearchHit] {
         let requestGeneration = runtimeGeneration
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 2, let client else { return [] }
-        do { return try currentResult(try await client.search(trimmed), using: client, generation: requestGeneration) }
-        catch {
-            if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }
-            return []
-        }
+        guard let client else { throw CancellationError() }
+        guard trimmed.count >= 2 else { return [] }
+        return try currentResult(try await client.search(trimmed), using: client, generation: requestGeneration)
     }
 
     func open(_ hit: SearchHit) async -> Chat? {

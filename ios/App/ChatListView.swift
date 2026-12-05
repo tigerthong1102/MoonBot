@@ -7,14 +7,15 @@ struct RosterSearchRequest: Equatable {
     let live: Bool
     let query: String
     let clearRevisions: [String: Int]
+    var attempt: Int = 0
 }
 
 struct RosterSearchResults {
     let request: RosterSearchRequest
-    let hits: [SearchHit]
+    let hits: [SearchHit]?
 
     func visible(for current: RosterSearchRequest) -> [SearchHit] {
-        request == current ? hits : []
+        request == current ? hits ?? [] : []
     }
 }
 
@@ -38,13 +39,16 @@ struct ChatListView: View {
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @State private var path = NavigationPath()
     @State private var results: RosterSearchResults?
-    @State private var pendingSearch: RosterSearchRequest?
+    @State private var searchAttempt = 0
     private var searchRequest: RosterSearchRequest {
         .init(revision: session.clientRevision, live: session.status == .live,
-              query: query, clearRevisions: session.state.clearRevisions)
+              query: query, clearRevisions: session.state.clearRevisions, attempt: searchAttempt)
     }
     private var searchHits: [SearchHit] { results?.visible(for: searchRequest) ?? [] }
-    private var searching: Bool { pendingSearch == searchRequest }
+    private var searching: Bool {
+        searchRequest.live && query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 && results?.request != searchRequest
+    }
+    private var searchFailed: Bool { results?.request == searchRequest && results?.hits == nil }
     @State private var searchOpen = false
     @State private var showingUpdates = false
     @State private var showingNewGroup = false
@@ -100,6 +104,13 @@ struct ChatListView: View {
                                 sectionLabel(Text("Threads"))
                                     .padding(.top, 14)
                                     .padding(.bottom, 4)
+                            } else if searchFailed {
+                                VStack(spacing: 8) {
+                                    Text("Couldn’t search messages")
+                                    Button("Retry") { searchAttempt += 1 }
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 24)
                             } else if searching {
                                 ProgressView()
                                     .controlSize(.small)
@@ -179,14 +190,11 @@ struct ChatListView: View {
                 guard !Task.isCancelled, expected == searchRequest else { return }
                 results = nil
                 guard expected.live, expected.query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else {
-                    pendingSearch = nil
                     return
                 }
-                pendingSearch = expected
-                defer { if !Task.isCancelled, pendingSearch == expected { pendingSearch = nil } }
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled, expected == searchRequest else { return }
-                let hits = await session.search(expected.query)
+                let hits = try? await session.search(expected.query)
                 guard !Task.isCancelled, expected == searchRequest else { return }
                 results = RosterSearchResults(request: expected, hits: hits)
             }
@@ -570,7 +578,7 @@ struct ChatListView: View {
         if query.isEmpty {
             return session.state.bots.allSatisfy { $0.hidden == true } && session.state.rooms.isEmpty
         }
-        return chats.isEmpty && searchHits.isEmpty && !searching
+        return chats.isEmpty && searchHits.isEmpty && !searching && !searchFailed
     }
 
     private func sectionLabel(_ text: Text) -> some View {

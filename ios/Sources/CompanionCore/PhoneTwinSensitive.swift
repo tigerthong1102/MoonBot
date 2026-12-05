@@ -10,6 +10,7 @@ public enum PhoneTwinSensitive {
         #"(?:\bsk-(?:proj-|ant-|live-)?[a-z0-9_-]{8,}|\b(?:gh[pousr]_|github_pat_|xox[baprs]-|akia|asia|aiza|rk_live_|sk_live_|sk_test_)[a-z0-9_-]{8,}|-----begin [a-z ]*private key-----|\beyj[a-z0-9_-]{5,}\.[a-z0-9_-]{6,}\.[a-z0-9_-]{6,})"#,
     ].map { try! NSRegularExpression(pattern: $0) }
     private static let policySentence = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:(?:q|a|hoi|dap):[ \t]*)?(?:(?:(?:your|the|a)[ \t]+)?password[ \t]+is[ \t]+(?:case[- ](?:in)?sensitive|required|optional)|(?:the[ \t]+)?api[ _-]+key[ \t]+is[ \t]+(?:created|generated|managed|configured)[ \t]+(?:in|under)[ \t]+(?:the[ \t]+)?(?:account[ \t]+|developer[ \t]+)?settings)\.?[ \t]*$"#)
+    private static let uuid = try! NSRegularExpression(pattern: #"(?<![a-z0-9])[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![a-z0-9])"#)
     private static let card = try! NSRegularExpression(pattern: #"(?<![0-9])(?:[0-9][\s-]?){12,18}[0-9](?![0-9])"#)
 
     public static func blocks(_ input: String) -> Bool {
@@ -26,9 +27,10 @@ public enum PhoneTwinSensitive {
         text = policySentence.stringByReplacingMatches(in: text, range: original, withTemplate: "")
         let range = NSRange(text.startIndex..., in: text)
         if patterns.contains(where: { $0.firstMatch(in: text, range: range) != nil }) { return true }
-        for match in card.matches(in: text, range: range) {
-            guard let span = Range(match.range, in: text) else { continue }
-            let digits = text[span].compactMap(\.wholeNumberValue)
+        let cardText = uuid.stringByReplacingMatches(in: text, range: range, withTemplate: "x")
+        for match in card.matches(in: cardText, range: NSRange(cardText.startIndex..., in: cardText)) {
+            guard let span = Range(match.range, in: cardText) else { continue }
+            let digits = cardText[span].compactMap(\.wholeNumberValue)
             guard !digits.allSatisfy({ $0 == digits.first }) else { continue }
             var sum = 0
             for (i,digit) in digits.reversed().enumerated() {

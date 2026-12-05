@@ -8,6 +8,7 @@ import { assertWorkBotRoutineSafe, shouldHoldWorkBotHandoff } from "./host/work-
 import { createTeamSetupResponder } from "./host/team-setup-responder.ts";
 import { createRoutineResponder } from "./host/routine-responder.ts";
 import { createProfileModelResponder } from "./host/profile-model-responder.ts";
+import { createPhoneTwinGrantRoutes } from "./routes/phone-twin-grants.ts";
 import { desktopTwinProvenance, learnedSkillUsage, workBotDataJournal, pendingWorkBotRoutes, verifiedWorkBotFollowup, workBotLinkBetween, workBotLinksForThread, recoverLegacyWorkBotLinks } from "./message-db.ts";
 import { startFailureText } from "./start-failure-text.ts";
 import { reserveGmailDrafts } from "./gmail-draft-policy.ts";
@@ -12068,6 +12069,8 @@ const aiTwin = createAiTwinHost({
   roomReady: (group) => !group.dm && !roomSetupPending(group), roomSendRefused: cloudGuestSendRefusal, sender: messageSender,
 });
 sessions.onSessionRevoked(aiTwin.clearPersonalEvidence);
+ROUTES.push(createPhoneTwinGrantRoutes(desktopTwinProvenance.phoneGrants,
+  () => workspaceMaintenance.active || moveFreeze.frozen() ? undefined : aiTwin.desktopProofEpoch(), aiTwin.clearPersonalEvidence));
 ROUTES.push(aiTwin.routes);
 ROUTES.push(createThreadRoutes({
   groupFor: personRooms.groupForAuth, ...(botOrders ? { botOrderFor: (auth: RequestAuth, bots: readonly BotRecord[]) => { const person = botOrders.personOf(auth); return person ? botOrders.ordered(person, bots) : bots; } } : {}),
@@ -12482,7 +12485,7 @@ ROUTES.push(createDataRoutes({
   exportRoots: dataExportRoots,
 }));
 ROUTES.push(createLiveRoutes({
-  calls: liveCalls, deviceRevoked: (device) => { aiTwin.revokeDevice(device); phonePush.forget(`companion:${device}`); phoneActivity.forget(`companion:${device}`); },
+  calls: liveCalls, deviceRevoked: (device) => { aiTwin.revokeDevice(device); desktopTwinProvenance.phoneGrants.forget(device); phonePush.forget(`companion:${device}`); phoneActivity.forget(`companion:${device}`); },
   resolveTarget: (botId, threadId) => {
     const bot = store.bot(botId);
     if (!bot) return null;

@@ -4,6 +4,7 @@ import { Smartphone } from "lucide-react";
 import { t } from "@/lib/i18n";
 import type { CompanionState, PhoneDevice, PhoneSetupController } from "./PhoneSetupFlow";
 import { SIMPLE_CARD, Switch } from "./SettingsPrimitives";
+import { PhoneTwinGrant } from "./PhoneTwinGrant";
 import { cn } from "@/lib/cn";
 import { relative } from "./PhoneDevicesSection";
 
@@ -82,6 +83,7 @@ export function PhoneRow({ device, connected, state, c, onRemoved, onPairAgain, 
       </div>
       {open && (
         <div className="flex flex-col gap-3 px-4 pb-3 pl-[60px]">
+          <PhoneTwinGrant key={device.id} device={device.id} name={device.name} />
           {e2eEnabled && (
             <div className="flex items-center justify-between gap-3">
               <div className="text-[13px] leading-[18px] text-ink">{t("remote.devices.connectFrom")}</div>

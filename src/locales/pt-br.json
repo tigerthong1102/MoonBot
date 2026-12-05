@@ -2016,7 +2016,7 @@
   "settings.aiTwin.lessons": "Lições privadas",
   "settings.aiTwin.continueScanning": "Continuar verificando as conversas",
   "settings.aiTwin.personalScanning": "Verificando quais conversas pessoais são elegíveis…",
-  "settings.aiTwin.sourceChanged": "A verificação foi pausada porque as conversas salvas ou as permissões do dispositivo mudaram. Confira a fonte. Depois de restaurar um backup antigo, use uma nova conversa para ensinar o Gêmeo.",
+  "settings.aiTwin.sourceChanged": "A verificação foi pausada porque as conversas salvas ou as permissões do dispositivo mudaram. Confira a fonte. Depois de restaurar um backup antigo, use uma nova conversa para ensinar o Twin.",
   "settings.aiTwin.personalTooLarge": "O aprendizado automático está pausado porque este espaço excede o limite atual de verificação. Você pode desativá-lo e selecionar conversas individuais.",
   "settings.aiTwin.enableDesktopAutomatic": "Permitir aprendizado em novas conversas no computador",
   "settings.aiTwin.desktopAutomaticDisclosure": "Depois de ativar, crie uma nova conversa no aplicativo para computador. O Twin pode sugerir lições das mensagens que você digitar ali. Mensagens anteriores, importadas, do telefone e da fila ficam de fora. O Twin verifica até 32 conversas, cada uma com até 2.000 mensagens no total e 128 suas. Conversas com mensagens não verificadas ficam de fora. Você revisa cada sugestão antes de salvar.",

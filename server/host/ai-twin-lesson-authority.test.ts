@@ -916,3 +916,33 @@ it("learns future desktop sends only while their local owner proof is valid", as
   expect(await inspect()).toEqual([]);
   expect((await f.call()).data.lessons).toEqual([]);
 });
+
+it("checks every owner receipt when an eligible conversation exceeds 128 owner messages", async () => {
+  const f = await fixture(false, undefined, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
+  const bot = f.store.createBot({ name: "Long owner conversation" });
+  const thread = bot.threadId;
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+  const write = async (text: string, replyToId?: string) => {
+    const sendId = randomUUID();
+    const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+      ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", sendId, text, replyToId }),
+    }));
+    if (!("message" in result)) throw new Error("Missing desktop row");
+    return result.message;
+  };
+  for (let n = 0; n < 130; n++) await write(`Owner note ${n}.`);
+  const question = await write("When are deliveries dispatched?");
+  const answer = await write("Every Friday at noon.", question.id);
+  const learning = async () => (await f.call("/learning")).data;
+  const offered = (await learning()).examples.find(row => row.message === answer.id);
+  expect(offered?.digest).toBeTruthy();
+  const approval = { ...f.version(), question: "When are deliveries dispatched?", answer: "Every Friday at noon.", saveAsLesson: true,
+    example: { thread, message: answer.id, digest: offered!.digest } };
+  expect((await f.call("/lessons", approval)).status).toBe(200);
+  f.store.patchMessage(thread, answer.id, { text: "Every Monday." });
+  expect((await learning()).examples.some(row => row.thread === thread)).toBe(false);
+  expect((await f.call()).data.lessons).toEqual([]);
+}, 30_000);

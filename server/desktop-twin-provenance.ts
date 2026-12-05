@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Message } from "./store.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { DirectSendReceipt } from "./direct-send.ts";
+import { MAX_TWIN_HISTORY_MESSAGES } from "./twin-evidence-limits.ts";
 
 export const DESKTOP_TWIN_PROOF_SCHEMA = `
   CREATE TABLE IF NOT EXISTS desktop_twin_threads (thread TEXT PRIMARY KEY, bot TEXT NOT NULL, epoch TEXT NOT NULL);
@@ -103,11 +104,15 @@ export function createDesktopTwinProvenance(database: () => DatabaseSync) {
       }
     },
     proves(epoch: string, thread: string, rows: readonly Message[]): boolean {
-      if (!rows.length || rows.length > 128) return false;
-      const found = database().prepare("SELECT message,digest FROM desktop_twin_sends WHERE thread=? AND epoch=? AND pending IS NULL AND message IN (SELECT value FROM json_each(?))")
-        .all(thread, epoch, JSON.stringify(rows.map(row => row.id)));
-      const receipts = new Map(found.map(row => [row.message, row.digest]));
-      return rows.every(row => receipts.has(row.id) && receipts.get(row.id) === rowDigest(row));
+      if (!rows.length || rows.length > MAX_TWIN_HISTORY_MESSAGES) return false;
+      const query = database().prepare("SELECT message,digest FROM desktop_twin_sends WHERE thread=? AND epoch=? AND pending IS NULL AND message IN (SELECT value FROM json_each(?))");
+      for (let start = 0; start < rows.length; start += 128) {
+        const batch = rows.slice(start, start + 128);
+        const found = query.all(thread, epoch, JSON.stringify(batch.map(row => row.id)));
+        const receipts = new Map(found.map(row => [row.message, row.digest]));
+        if (!batch.every(row => receipts.has(row.id) && receipts.get(row.id) === rowDigest(row))) return false;
+      }
+      return true;
     },
   };
 }

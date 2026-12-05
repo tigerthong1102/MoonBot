@@ -2,6 +2,12 @@
 package com.openmausbot.companion.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -61,6 +67,32 @@ class AndroidThreadNavigationTest {
     val compose = createAndroidComposeRule<ComponentActivity>(
         effectContext = object : MotionDurationScale { override val scaleFactor = 0f },
     )
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `narrow transfer chooser wraps every listener suffix and selects the exact machine`() {
+        val names = listOf("aaaaaaaa", "bbbbbbbb", "cccccccc").map {
+            "Accounting workstation in the shared meeting room · $it"
+        }
+        var selected: String? = null
+        compose.setContent {
+            androidx.compose.foundation.layout.Box(Modifier.width(220.dp)) {
+                TransferOptions(names, true) { selected = it }
+            }
+        }
+        val bounds = names.map { name ->
+            val node = compose.onNodeWithText(name)
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val text = layouts.single()
+            kotlin.test.assertTrue(text.lineCount > 1 && !text.hasVisualOverflow, "lines=${text.lineCount}, overflow=${text.hasVisualOverflow}, size=${text.size}")
+            assertEquals(name.length, text.getLineEnd(text.lineCount - 1, visibleEnd = true))
+            node.fetchSemanticsNode().boundsInRoot
+        }
+        kotlin.test.assertTrue(bounds.zipWithNext().all { (a, b) -> a.bottom <= b.top && a.width == b.width })
+        compose.onNodeWithText(names.last()).performClick()
+        compose.runOnIdle { assertEquals(names.last(), selected) }
+    }
 
     private lateinit var server: MockWebServer
     private lateinit var scene: WiringScene

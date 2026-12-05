@@ -92,7 +92,9 @@ private struct UpdateRow: View {
                         .multilineTextAlignment(.leading)
 
                     if update.kind == .needsYou, let card = update.card, card.isPending {
-                        if card.skillRequest != nil {
+                        if card.transferSource != nil {
+                            Label("Open chat to review", systemImage: "doc.text.magnifyingglass")
+                        } else if card.skillRequest != nil {
                             Label("Open the chat to review SKILL.md", systemImage: "doc.text.magnifyingglass")
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(Color.secondary)

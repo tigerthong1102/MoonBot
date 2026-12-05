@@ -285,7 +285,11 @@ it("requires live source proof when saving or reading a conversation lesson", ()
   expect(memory.exact("workspace", twinId, sourced.question, () => "revoked")).toBeUndefined();
   expect(memory.exact("workspace", twinId, sourced.question, (_origin, context) => context.purpose === "retrieve" && !context.paused ? "verified" : "revoked")?.id).toBe(sourced.id);
   expect(memory.page("workspace", twinId, 10, () => true)).toMatchObject({ items: [], verificationPending: true });
-  expect(memory.page("workspace", twinId, 10, () => true, undefined, (_origin, context) => context.purpose === "view" ? "verified" : "revoked").items[0]?.id).toBe(sourced.id);
+  const verify = (_origin: typeof sourced.origin, context: { purpose: string }) => context.purpose === "view" ? "verified" as const : "revoked" as const;
+  expect(memory.page("workspace", twinId, 10, () => true, undefined, verify)).toMatchObject({ items: [], verificationPending: true });
+  expect(memory.page("workspace", twinId, 10, () => true, undefined, verify, () => "a".repeat(64)).items[0]?.id).toBe(sourced.id);
+  let witnessReads = 0;
+  expect(() => memory.page("workspace", twinId, 10, () => true, undefined, verify, () => (++witnessReads === 1 ? "a" : "b").repeat(64))).toThrow("Twin source verification pending");
   expect(() => memory.save("workspace", twinId, 2, { ...sourced, origin: "manual" })).toThrow("Lesson source changed");
   db.close();
 });

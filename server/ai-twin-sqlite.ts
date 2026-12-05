@@ -747,8 +747,13 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         return { handle, question: lesson.question, answer: lesson.answer, requiresSemanticVerification: true as const, approvalRequired: true as const };
       });
     },
-    page(workspace: string, twinId: string, limit: number, authorizeOwner: () => boolean, before?: string, verifySource?: TwinSourceVerifier) {
+    page(workspace: string, twinId: string, limit: number, authorizeOwner: () => boolean, before?: string, verifySource?: TwinSourceVerifier, sourceSnapshot?: () => string | undefined) {
       if (authorizeOwner() !== true) throw new TwinMemoryRevoked("Owner access required");
+      // The host must bind this witness to every source, consent and ownership
+      // mutation relevant to the page; a per-row proof alone is not a snapshot.
+      const witness = sourceSnapshot?.();
+      const hasWitness = typeof witness === "string" && /^[a-f0-9]{64}$/u.test(witness);
+      let sourced = false;
       const result = readSnapshot(workspace, generation => {
       assertOwner(workspace, twinId);
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid Twin page");
@@ -765,12 +770,15 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         if (typeof lesson.origin !== "object") return true;
         if (!guard.allowsSource(twinId, lesson.origin.thread)) return false;
         const proof = verifySource?.(lesson.origin, { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "view" });
-        if (proof !== "verified" && proof !== "revoked") verificationPending = true;
-        return proof === "verified";
+        if (proof === "verified" && hasWitness) { sourced = true; return true; }
+        if (proof !== "revoked") verificationPending = true;
+        return false;
       });
       return { items, ...(verificationPending ? { verificationPending: true } : {}),
         ...(raw.length === limit && last ? { next: guard.sealCursor({ purpose: "page", twinId, generation, updatedAt: last.updatedAt, id: last.id, expiresAt: Date.now() + 15 * 60_000 }) } : {}) };
       });
+      if (authorizeOwner() !== true) throw new TwinMemoryRevoked("Owner access required");
+      if (sourced && sourceSnapshot?.() !== witness) throw new TwinMemoryVerificationPending("Twin source verification pending");
       if (authorizeOwner() !== true) throw new TwinMemoryRevoked("Owner access required");
       return result;
     },

@@ -1,3 +1,4 @@
+import { cachedOwnerHistory } from "./host/cloud-owner-history-cache.ts";
 // Import first: it reads a Cloud home's secrets off the launcher's pipe before any module can start a process.
 import { BOOT_CLOUD_SECRETS } from "./cloud-secrets-boot.ts";
 import { createWorkBotData } from "./work-bot-data.ts";
@@ -7,7 +8,7 @@ import { assertWorkBotRoutineSafe, shouldHoldWorkBotHandoff } from "./host/work-
 import { createTeamSetupResponder } from "./host/team-setup-responder.ts";
 import { createRoutineResponder } from "./host/routine-responder.ts";
 import { createProfileModelResponder } from "./host/profile-model-responder.ts";
-import { learnedSkillUsage, workBotDataJournal, pendingWorkBotRoutes, verifiedWorkBotFollowup, workBotLinkBetween, workBotLinksForThread, recoverLegacyWorkBotLinks } from "./message-db.ts";
+import { desktopTwinProvenance, learnedSkillUsage, workBotDataJournal, pendingWorkBotRoutes, verifiedWorkBotFollowup, workBotLinkBetween, workBotLinksForThread, recoverLegacyWorkBotLinks } from "./message-db.ts";
 import { startFailureText } from "./start-failure-text.ts";
 import { reserveGmailDrafts } from "./gmail-draft-policy.ts";
 import { createGmailDrafts } from "./host/gmail-drafts.ts";
@@ -759,9 +760,9 @@ const threadStarters = new ThreadStarters(join(DATA_DIR, "thread-starters.json")
 const commandAllowlist = new CommandAllowlistStore(join(DATA_DIR, "command-allowlist.json"));
 // Every value saved in the Vault is scrubbed from whatever a bot or a transcript can read.
 const logins = new VaultStore({ dataDir: DATA_DIR, secretChanged: (item) => mcpServersHost.keyChanged(item) });
-removeRetiredAppFiles(DATA_DIR); const emailService = createEmailService({ dataDir: DATA_DIR, publicOnly: Boolean(CLOUD_HOME), refusal: CLOUD_TEAM ? "Email isn't on a Team Cloud yet: every bot there would read the same mailbox." : null }); addHeldSecretScrubber((text) => emailService.scrub(text));
+removeRetiredAppFiles(DATA_DIR); const emailService = createEmailService({ dataDir: DATA_DIR, publicOnly: Boolean(CLOUD_HOME), refusal: CLOUD_TEAM ? "Email isn't on a Team Cloud yet: every bot there would read the same mailbox." : null }); addHeldSecretScrubber((text) => emailService.scrub(text), () => emailService.redactionRevision());
 const heldSecrets = new HeldSecrets(logins);
-addHeldSecretScrubber((text) => heldSecrets.scrub(text));
+addHeldSecretScrubber((text) => heldSecrets.scrub(text), () => heldSecrets.redactionRevision());
 const onePassword = new OnePasswordLogins({
   token: () => logins.onePasswordToken(),
   grants: () => logins.onePasswordGrants(), itemGrants: () => logins.onePasswordItemGrants(),
@@ -916,18 +917,14 @@ function sharedComputerPrincipal(capability: Pick<InternalCapability, "botId" | 
 
 /** The only conversations that may feed a bot's memory, daily log, recall or brief; dropped whenever a session is revoked. */
 const ownerOnlyCache = new Map<string, { length: number; last?: string; owner: boolean }>();
+function cloudOwnerThreadOrigin(threadId: string): boolean {
+  return !cloudBotOpened(threadId) && cloudThreadStarters(threadId).every(person => person === undefined || cloudProvenOwnerPerson(person));
+}
 function cloudOwnerOnlyThread(threadId: string, fresh = false, completeHistory?: readonly Message[]): boolean {
-  if (cloudBotOpened(threadId) || cloudThreadStarters(threadId).some((person) => person !== undefined && !cloudProvenOwnerPerson(person))) return false;
+  if (!cloudOwnerThreadOrigin(threadId)) return false;
   const thread = completeHistory ?? store.messagesFor(threadId);
-  const last = thread.at(-1);
-  const cached = ownerOnlyCache.get(threadId);
-  // A card answered later changes the answer too: key on its answerer as well.
-  const lastKey = last ? `${last.id}:${last.card?.answeredBy ? JSON.stringify(last.card.answeredBy) : ""}` : undefined;
-  if (!fresh && cached && cached.length === thread.length && cached.last === lastKey) return cached.owner;
-  const owner = ownerOnlyConversation(thread, cloudProvenOwnerPerson, cloudCardAnswerer) && !thread.some(cloudReportFromOthers);
-  if (ownerOnlyCache.size > 5_000) ownerOnlyCache.clear();
-  ownerOnlyCache.set(threadId, { length: thread.length, last: lastKey, owner });
-  return owner;
+  return cachedOwnerHistory(ownerOnlyCache, threadId, thread, fresh,
+    () => ownerOnlyConversation(thread, cloudProvenOwnerPerson, cloudCardAnswerer) && !thread.some(cloudReportFromOthers));
 }
 
 function noteForeignTurn(botId: string, threadId: string, generation: string): void {
@@ -11998,6 +11995,7 @@ ROUTES.push(createBotPresetRoutes({ presets: presetStore, orgStatuses: orgInstal
 ROUTES.push(createSharedComputerRoutes({ enabled: (auth) => lendingEnabled() || (ownerLends() && ownHome.owner(auth)), computers: sharedComputers, sessionLive: (id) => sessions.isLive(id), environmentId: ENVIRONMENT_ID,
   cloudHomeLender: CLOUD_HOME ? CLOUD_HOME_LENDER : null, principal: sessionLendingPrincipal, personKey: (session) => lendingPersonKey(session, ownHome.ownServer()), power: () => cloudPower, links: CLOUD_HOME ? deviceLinks : null, upgrades, asks: computerAsks?.asks ?? null, answerer: cardAnswererFor }));
 ROUTES.push(createBotMessageRoutes({
+  captureDesktopTwinSend: (auth, thread, sendId, text, send) => desktopTwinProvenance.capture(auth, thread, sendId, text, () => aiTwin.desktopProofEpoch(thread), send),
   knowledge: { unavailable: id => botHolds.held(id) ? BOT_HELD_CODE : starterAwake.paused().includes(id) ? BOT_PAUSED_CODE : workspaceMaintenance.active || moveFreeze.frozen() ? "source_maintenance" : null, contextChanged: markTaskContextExternallyUpdated, accessible: (auth, id, threadId) => (auth.kind === "session" ? !auth.session.token && sessions.isLive(auth.session.id) : auth.trust !== "service") && visibleTo(viewerFor(auth)).thread(threadId) && ["chat", "edit"].includes(levelOf(auth, id)) && !cloudGuestSendRefusal(auth, threadId),
     writer: (auth, bot, threadId) => sourceWriter(turnSelection(bot.id, threadId), { instance: id => registry.get(id), held: id => heldKeys?.refusal(id), allowed: selection => checkedModelSelection(selection, undefined, true).ok, refused: policyModelRefusal, write: selection => sideJobs.sourceAnswer(bot.id, selection, threadId, usageTriggerFor(auth)) }) },
   store, registry, handoffs, liveTurn: (threadId) => liveTurns.running(threadId), phoneSecretSubmissions, directTurnDispatchClaims, groupSpeakers,
@@ -12060,13 +12058,16 @@ store.onChange(change => {
 });
 ROUTES.push(instructionStudio.routes);
 const aiTwin = createAiTwinHost({
+  desktopProof: { ...desktopTwinProvenance, personal: () => !sharedSignIn(signInAllowList()) },
   enabled: AI_TWIN_ENABLED, desktop: DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, dataDir: DATA_DIR, workspace: ENVIRONMENT_ID, store,
   zaloRecipe: id => bundledSkills.find(skill => skill.manifest.id === id)?.instructions,
   preview: { selection: () => bootSelection, jobs: sideJobs }, assertUnattended: id => { assertWithinBudget(cfg, DATA_DIR); usageCapGate.assertTurn(id, false); }, blocked: () => workspaceMaintenance.active || moveFreeze.frozen(),
   liveSession: liveSignedIn, sessionRecord: (id) => sessions.record(id), visible: (auth) => visibleTo(viewerFor(auth)), mayLearn: () => CLOUD_PERSONAL || !sharedMembership(), requiresCompleteOwnerHistory: () => CLOUD_PERSONAL,
+  verifiedHistoryOwners: (thread, actors) => CLOUD_PERSONAL && cloudOwnerThreadOrigin(thread) && [...actors].every(cloudProvenOwnerPerson),
   ownerThread: (thread, history) => !CLOUD_PERSONAL || cloudOwnerOnlyThread(thread, true, history), ownerLine: (person) => CLOUD_PERSONAL ? cloudProvenOwnerPerson(person) : !person,
   roomReady: (group) => !group.dm && !roomSetupPending(group), roomSendRefused: cloudGuestSendRefusal, sender: messageSender,
 });
+sessions.onSessionRevoked(aiTwin.clearPersonalEvidence);
 ROUTES.push(aiTwin.routes);
 ROUTES.push(createThreadRoutes({
   groupFor: personRooms.groupForAuth, ...(botOrders ? { botOrderFor: (auth: RequestAuth, bots: readonly BotRecord[]) => { const person = botOrders.personOf(auth); return person ? botOrders.ordered(person, bots) : bots; } } : {}),
@@ -12213,6 +12214,7 @@ ROUTES.push(createChannelRoutes({
   rejectDeletedThreadSkillStages,
 }));
 const taskRoutes = createTaskRoutes({
+  desktopTwinThreadOpened: (auth, bot, thread) => desktopTwinProvenance.opened(auth, bot, thread, () => aiTwin.desktopProofEpoch(thread)),
   store, threadRead: teamMessages.seen,
   cloudHome: Boolean(CLOUD_HOME),
   desktopManaged: DESKTOP_MANAGED,

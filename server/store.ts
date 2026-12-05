@@ -1,3 +1,4 @@
+import { createStoreThreadReads } from "./store-thread-reads.ts";
 import { existsSync, readFileSync, mkdirSync, rmSync } from "node:fs"; import { createHash } from "node:crypto"; import { boundedActivePath, boundedCompleteEvidence } from "./bounded-active-path.ts";
 import { persistedPin, tightenRegistryFile } from "./store-persistence-helpers.ts";
 import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
@@ -212,6 +213,7 @@ export class Store {
   bots: BotRecord[] = []; standIns = new Map<string, BotRecord>();
   groups: GroupRecord[] = []; /** Told before a delete of these conversations is tried; "thread.deleted" follows only for those that went. Must not throw. */ threadsGoing: (threadIds: readonly string[]) => void = () => {};
   private threads = new ThreadCache(() => this.busyThreadIds());
+  private readonly threadReads = createStoreThreadReads(this.threads, messagesFile);
   private defaultSelection: () => ModelSelection;
   private completeNewBotSelection: (selection: ModelSelection) => ModelSelection;
   private driverKindOf: (instanceId: string) => string | undefined;
@@ -1037,26 +1039,10 @@ export class Store {
     return this.thread(threadId).messages;
   }
 
-  /** Legacy rows without a parentId chain only on a full load, so a bounded page missing that context falls back to one. */
-  messagesTail(threadId: string, limit: number): { messages: Message[]; hasMore: boolean; activeLeafId: string | null } {
-    let state = this.threads.get(threadId);
-    if (!state) {
-      const tail = mdb.readThreadTail(threadId, messagesFile(threadId), limit);
-      const legacyRows = tail.hasMore !== undefined && tail.messages.some((m) => m.parentId === undefined);
-      if (tail.hasMore !== true || legacyRows) {
-        state = this.threads.load(threadId, legacyRows ? mdb.readThread(threadId, messagesFile(threadId)) : tail);
-      } else {
-        return {
-          messages: tail.messages,
-          hasMore: tail.hasMore,
-          activeLeafId: tail.activeLeafId ?? tail.messages.at(-1)?.id ?? null,
-        };
-      }
-    }
-    const { messages, activeLeafId } = state;
-    const start = Math.max(0, messages.length - limit);
-    return { messages: messages.slice(start), hasMore: start > 0, activeLeafId };
-  }
+  messagesTail(threadId: string, limit: number) { return this.threadReads.messagesTail(threadId, limit); }
+  readonly twinOwnerHistoryPage = this.threadReads.twinOwnerHistoryPage;
+  readonly twinLinearEvidence = this.threadReads.linearEvidence;
+  readonly boundedRecentTwinPath = this.threadReads.boundedRecentTwinPath;
 
   importTranscript(threadId: string, messages: Message[], activeLeafId: string | null, relinked?: ReadonlyArray<{ id: string; parentId: string | null }>): void {
     if (!relinked && this.messagesFor(threadId).length) throw new Error("Cannot import over an existing conversation");
@@ -1084,6 +1070,7 @@ export class Store {
     return path.reverse();
   }
   readonly savedSourcePath = mdb.readSavedSourcePath;
+
   boundedActivePath(threadId: string, limit: number, maxRowBytes: number, requireComplete = false, onHistory?: (history: Message[]) => void, omitBotText = false): Message[] | null { const state = this.threads.get(threadId) ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes); if (onHistory) { const complete = requireComplete ? boundedCompleteEvidence(state, limit, maxRowBytes) : null; if (complete) onHistory(complete.history); return complete?.path ?? null; } return boundedActivePath(state, limit, maxRowBytes, requireComplete, omitBotText) ?? (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes, omitBotText) : null); }
 
   markTerminalAssistantMessage(threadId: string, turnId: string): Message | null {

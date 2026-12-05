@@ -485,9 +485,9 @@ it.each(["hidden", "refocused"])("keeps the one-shot key confirmation across foc
   }
 });
 
-it.each(["twin_source_review_needed", "twin_source_unavailable", "twin_source_incomplete"])("clears a rejected source review and refreshes its conflicting questions for %s", async code => {
+it.each([["twin_source_review_needed", false], ["twin_source_review_needed", true], ["twin_source_unavailable", false], ["twin_source_incomplete", false]] as const)("refreshes conflicting questions for %s (automatic learning=%s)", async (code, automatic) => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
-  const view = { twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: ["personal"], delegations: [], phone: false } };
+  const view = { twin, creationEpoch: "initial", lessons: [], canEnableAllPersonal: automatic, controls: { allPersonal: automatic, sourceIds: automatic ? [] : ["personal"], delegations: [], phone: false } };
   apiMock.mockResolvedValueOnce(view);
   const profile = await mount();
   apiMock.mockResolvedValueOnce({ conversations: [{ id: "personal", label: "Personal" }], rooms: [],
@@ -495,6 +495,11 @@ it.each(["twin_source_review_needed", "twin_source_unavailable", "twin_source_in
   await act(async () => button(profile, "Sources and access").click());
   await act(async () => button(profile, "Review as a lesson").click());
   expect(profile.querySelector("form")).not.toBeNull();
+  const answer = profile.querySelector("form textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(answer, "Keep my edited answer.");
+    answer.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   apiMock.mockImplementation(async (path) => {
     if (path === "/api/ai-twin/lessons") throw new ApiError(code, 409, { error: code });
     if (path === "/api/ai-twin/learning") return { conversations: [{ id: "personal", label: "Personal" }], rooms: [], examples: [], conflictingQuestions: ["Hạn thanh toán?"] };
@@ -504,6 +509,9 @@ it.each(["twin_source_review_needed", "twin_source_unavailable", "twin_source_in
   expect(profile.textContent).toContain("The source suggestion is no longer available or has conflicting answers.");
   expect(document.activeElement?.textContent).toContain("The source suggestion is no longer available or has conflicting answers.");
   expect(apiMock.mock.calls.filter(([path]) => path === "/api/ai-twin")).toHaveLength(code === "twin_source_review_needed" ? 1 : 2);
+  if (code === "twin_source_review_needed") {
+    expect(profile.querySelector<HTMLTextAreaElement>("form textarea")?.value).toBe("Keep my edited answer.");
+  }
   expect(profile.querySelector('[role="status"]')?.textContent).toContain("Hạn thanh toán?");
   expect([...profile.querySelectorAll("button")].some(node => node.textContent?.trim() === "Review as a lesson")).toBe(false);
 });
@@ -581,4 +589,58 @@ it("keeps a pending lesson save visible until its result arrives", async () => {
   expect(profile.querySelector('[role="alert"]')).not.toBeNull();
   await act(async () => button(profile, "Review as a lesson").click());
   expect([...profile.querySelectorAll("input")].some(input => input.value === "New question?")).toBe(true);
+});
+
+it.each([false, true])("honors the host capability when reviewing a broad grant (available=%s)", async available => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial", lessons: [], canEnableAllPersonal: available, controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
+  const profile = await mount();
+  apiMock.mockResolvedValueOnce({ conversations: [{ id: "personal", label: "Personal" }], rooms: [],
+    examples: [{ thread: "personal", message: "message", question: "Hạn thanh toán?", text: "Ba mươi ngày.", digest: "a".repeat(64) }] });
+  await act(async () => button(profile, "Sources and access").click());
+  expect(profile.textContent?.includes("Automatic learning from all personal conversations is currently unavailable.")).toBe(!available);
+  await act(async () => button(profile, "Review as a lesson").click());
+  expect([...profile.querySelectorAll("input")].some(input => input.value === "Hạn thanh toán?")).toBe(available);
+});
+
+it("shows the limits of future desktop conversations when the host can verify them", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial", lessons: [], canEnableAllPersonal: true, desktopForwardOnly: true,
+    controls: { sourceIds: [], delegations: [], phone: false } });
+  const profile = await mount();
+  apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [] });
+  await act(async () => button(profile, "Sources and access").click());
+  expect(button(profile, "Allow learning from new desktop conversations").disabled).toBe(false);
+  expect(profile.textContent).toContain("Earlier, imported, phone and queued messages are excluded.");
+  expect(profile.textContent).toContain("128 from you");
+});
+
+it("refreshes a scanning personal scope until the finished result arrives", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, canEnableAllPersonal: true, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
+  const profile = await mount();
+  apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], personalDiscovery: "scanning" });
+  await act(async () => button(profile, "Sources and access").click());
+  expect(profile.textContent).toContain("Checking which personal conversations are eligible");
+  apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], personalDiscovery: "too_large" });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+  expect(profile.textContent).toContain("exceeds the current verification limit");
+});
+
+it("pauses long-running checks and lets the owner continue", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, canEnableAllPersonal: true, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
+  const profile = await mount();
+  apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], personalDiscovery: "scanning" });
+  await act(async () => button(profile, "Sources and access").click());
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 46_000);
+  try {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+    const calls = apiMock.mock.calls.length;
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+    expect(apiMock.mock.calls).toHaveLength(calls);
+    apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [] });
+    await act(async () => button(profile, "Continue checking conversations").click());
+    expect(apiMock.mock.calls).toHaveLength(calls + 1);
+  } finally { now.mockRestore(); }
 });

@@ -58,6 +58,8 @@ export class EmailStore {
   private readonly file: string;
   private readonly keyFile: string;
   private cache: StoreFile | null = null;
+  private maskRevision = 0;
+  redactionRevision(): number { this.read(); return this.maskRevision; }
   private unreadableWarned = false;
 
   constructor(dataDir: string) {
@@ -93,6 +95,7 @@ export class EmailStore {
       }
     }
     this.cache = data;
+    this.maskRevision++;
     return data;
   }
 
@@ -102,6 +105,7 @@ export class EmailStore {
     mkdirSync(join(this.file, ".."), { recursive: true });
     writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
     this.cache = parsed;
+    this.maskRevision++;
   }
 
   list(): readonly EmailAccount[] {
@@ -121,7 +125,7 @@ export class EmailStore {
     const kept = this.list().filter((account) => !same(account.address, address));
     if (kept.length === this.list().length) return false;
     if (kept.length) this.write(kept);
-    else { this.cache = EMPTY; rmSync(this.file, { force: true }); }
+    else { this.cache = EMPTY; this.maskRevision++; rmSync(this.file, { force: true }); }
     return true;
   }
 

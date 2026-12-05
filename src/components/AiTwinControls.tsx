@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_PHONE_PATH, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView,
+  AI_TWIN_ALL_PERSONAL_PATH, AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_PHONE_PATH, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView,
 } from "../../shared/ai-twin";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
@@ -25,6 +25,8 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [scanPaused, setScanPaused] = useState(false);
+  const scanDeadline = useRef(0);
   const [room, setRoom] = useState("");
   const [lesson, setLesson] = useState("");
   const [source, setSource] = useState("");
@@ -39,6 +41,21 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
       .catch(() => { if (!abort.signal.aborted) { setScopes(previous => previous ? { ...previous, style: undefined, examples: [], conflictingQuestions: undefined, incompleteSources: undefined } : null); setError(true); setLoading(false); } });
     return () => abort.abort();
   }, [open, twin?.revision, attempt, learningRefresh]);
+
+  useEffect(() => {
+    if (!open || scopes?.personalDiscovery !== "scanning") {
+      scanDeadline.current = 0;
+      setScanPaused(false);
+      return;
+    }
+    if (error || scanPaused) return;
+    if (!scanDeadline.current) scanDeadline.current = Date.now() + 45_000;
+    const timer = window.setTimeout(() => {
+      if (Date.now() >= scanDeadline.current) setScanPaused(true);
+      else setAttempt(value => value + 1);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [open, scopes, error, scanPaused]);
 
   if (!twin || !controls) return null;
   const roomLabels = new Map((scopes?.rooms ?? []).map((entry) => [entry.id, entry.label]));
@@ -74,6 +91,12 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
       <section className="flex flex-col gap-2">
         <h3 className="text-[13px] font-medium">{t("settings.aiTwin.learning")}</h3>
         <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.learningDisclosure")}</p>
+        <p className="text-[12px] text-ink-secondary">{t(view.desktopForwardOnly ? "settings.aiTwin.desktopAutomaticDisclosure" : view.canEnableAllPersonal ? "settings.aiTwin.allPersonalDisclosure" : "settings.aiTwin.allPersonalUnavailable")}</p>
+        <div><button type="button" className="ui-button" disabled={pending || (!controls.allPersonal && !view.canEnableAllPersonal)}
+          onClick={() => void patch(AI_TWIN_ALL_PERSONAL_PATH, { enabled: !controls.allPersonal })}>
+          {t(controls.allPersonal ? "settings.aiTwin.disableAllPersonal" : view.desktopForwardOnly ? "settings.aiTwin.enableDesktopAutomatic" : "settings.aiTwin.enableAllPersonal")}
+        </button></div>
+        {controls.allPersonal && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.allPersonalOverlap")}</p>}
         <SettingsField label={t("settings.aiTwin.conversation")}>
           <Select value={source} onChange={(event) => setSource(event.target.value)} disabled={!scopes || pending || reviewDisabled}>
             <option value="">{t("settings.aiTwin.chooseConversation")}</option>
@@ -87,13 +110,21 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         </button></div>
         {controls.sourceIds.map((id) => <div key={id} className="flex flex-wrap items-center gap-2 text-[13px]">
           <span>{sourceLabels.get(id) ?? `${t("settings.aiTwin.unavailableSource")} (${id})`}</span>
-          <button type="button" className="ui-button" disabled={pending || reviewDisabled}
+          <button type="button" className="ui-button" disabled={pending || reviewDisabled || controls.allPersonal}
             onClick={() => void patch(AI_TWIN_LEARNING_PATH, { thread: id, enabled: false })}>{t("settings.aiTwin.removeSource")}</button>
         </div>)}
         {scopes?.style && <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.observedStyle", {
           samples: scopes.style.samples, words: scopes.style.typicalWords,
         })}</p>}
         {loading ? <><span role="status" className="sr-only">{t("settings.aiTwin.loadingSources")}</span><div aria-hidden="true" style={{ height: resultsHeight }} /></> : <div ref={results}>
+        {scopes?.personalDiscovery && <p role="status" className="text-[13px]">
+          {t(scopes.personalDiscovery === "scanning" ? "settings.aiTwin.personalScanning" : "settings.aiTwin.personalTooLarge")}
+        </p>}
+        {scanPaused && <button type="button" className="ui-button" onClick={() => {
+          scanDeadline.current = Date.now() + 45_000;
+          setScanPaused(false);
+          setAttempt(value => value + 1);
+        }}>{t("settings.aiTwin.continueScanning")}</button>}
         {!!scopes?.incompleteSources?.length && <div role="status" className="text-[13px]">
           <p>{t("settings.aiTwin.incompleteSources")}</p>
           <ul className="list-disc ps-5">{scopes.incompleteSources.map(id => <li key={id}>{sourceLabels.get(id) ?? id}</li>)}</ul>

@@ -1,11 +1,11 @@
 import type { CheckTwinSources, TwinExampleSource } from "./ai-twin-lesson-sources.ts";
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, unlinkSync } from "node:fs";
+import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { AI_TWIN_NAME_MAX, AI_TWIN_STYLE_MAX, type AiTwinControls, type AiTwinLesson, type AiTwinProfile, type AiTwinView } from "../shared/ai-twin.ts";
 import { OWNER_STYLE_TRAITS, type ApprovedOwnerStyle } from "../shared/zalo-owner-style.ts";
-import { writeFileAtomic } from "./atomic.ts";
+import { renameWithRetry, writeFileAtomic } from "./atomic.ts";
 import { MAX_TWIN_LESSONS, persistedTwinLesson, storedTwinLesson, twinLessonAliases, twinLessonFields, twinLessonKey, twinLessonKeys, twinLessonLookupFields } from "./ai-twin-lessons.ts";
 import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
 
@@ -37,6 +37,7 @@ export const forgetTwinLessonsInput = twinVersionInput.extend({
 export const lookupTwinLessonInput = twinVersionInput.extend(twinLessonLookupFields);
 
 export const twinLearningInput = twinVersionInput.extend({ thread: scopeId, enabled: z.boolean() });
+export const twinAllPersonalInput = twinVersionInput.extend({ enabled: z.boolean() });
 export const twinDelegationInput = twinVersionInput.extend({ room: scopeId, lesson: id, enabled: z.boolean() });
 export const twinPhoneInput = twinVersionInput.extend({ enabled: z.boolean() });
 const storedControls = z.strictObject({
@@ -67,7 +68,7 @@ const storedState = z.strictObject({
 export const twinDiskState = storedState;
 const aliasState = z.strictObject({ schemaVersion: z.literal(1), workspace: z.string().min(1), twinId: id.nullable(), revision: revision.nullable(),
   entries: z.array(z.strictObject({ lessonId: id, fingerprint: z.string().regex(/^[a-f0-9]{64}$/), aliases: twinLessonAliases.unwrap() })).max(MAX_TWIN_LESSONS) });
-type StoredState = z.infer<typeof storedState>;
+type StoredState = z.infer<typeof storedState> & { allPersonal?: boolean; scopeEpoch?: string };
 
 export function aliasFingerprint(lesson: z.infer<typeof persistedTwinLesson>): string {
   return createHash("sha256").update(JSON.stringify([lesson.id, lesson.question, lesson.answer, lesson.origin ?? null, lesson.allowProvider ?? false, lesson.updatedAt])).digest("hex");
@@ -84,7 +85,7 @@ export class TwinLessonConflict extends Error {
   }
 }
 
-export function readOwnedTwinFile(path: string): string | undefined {
+function withOwnedTwinFile<T>(path: string, maxBytes: number, read: (fd: number) => T): T | undefined {
   let fd: number;
   let original;
   try {
@@ -98,21 +99,26 @@ export function readOwnedTwinFile(path: string): string | undefined {
   }
   try {
     const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.nlink !== 1 || stat.dev !== original.dev || stat.ino !== original.ino || stat.size > TWIN_MAX_FILE_BYTES) {
+    if (!stat.isFile() || stat.nlink !== 1 || stat.dev !== original.dev || stat.ino !== original.ino || stat.size > maxBytes) {
       throw new Error("Invalid Twin file");
     }
     const uid = process.getuid?.();
     if (uid !== undefined && (stat.uid !== uid || (stat.mode & 0o077) !== 0)) throw new Error("Invalid Twin file permissions");
-    return readFileSync(fd, "utf8");
+    return read(fd);
   } finally {
     closeSync(fd);
   }
 }
 
+export function readOwnedTwinFile(path: string): string | undefined {
+  return withOwnedTwinFile(path, TWIN_MAX_FILE_BYTES, fd => readFileSync(fd, "utf8"));
+}
 
 export function createAiTwinStore(dataDir: string, workspace: string, checkSources?: CheckTwinSources, onWrite?: () => void) {
   const directory = join(dataDir, AI_TWIN_PRIVATE_DIR);
   const file = join(directory, "profile.json");
+  const scopeFile = join(directory, "personal-scope.json");
+  const staged = join(directory, "profile.pending");
   const aliasesFile = join(directory, "aliases.json");
 
   function directoryExists(): boolean {
@@ -128,14 +134,40 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
 
   const empty: StoredState = { schemaVersion: 1, owner: "desktop-owner", workspace, creationEpoch: "initial", twin: null };
 
-  function read(): StoredState {
+  function profileFingerprint(stat: { dev: bigint; ino: bigint; birthtimeNs: bigint }, content: string): string {
+    if (!stat.ino || !stat.birthtimeNs) throw new Error("Twin consent requires a stable file identity");
+    return createHash("sha256").update(`${stat.dev}:${stat.ino}:${stat.birthtimeNs}:`).update(content).digest("hex");
+  }
+
+  function read(rememberGrant?: (fingerprint: string, epoch?: string) => void): StoredState {
     if (!directoryExists()) return empty;
-    const content = readOwnedTwinFile(file);
-    if (content === undefined) return empty;
-    const state: StoredState = twinDiskState.parse(JSON.parse(content));
+    // The host holds the data-directory lease. A leftover staged profile never reached the commit rename.
+    rmSync(staged, { force: true });
+    const profile = withOwnedTwinFile(file, TWIN_MAX_FILE_BYTES, fd => ({
+      content: readFileSync(fd, "utf8"), identity: fstatSync(fd, { bigint: true }),
+    }));
+    if (!profile) return empty;
+    const state: StoredState = twinDiskState.parse(JSON.parse(profile.content));
     if (state.workspace !== workspace) throw new Error("Twin belongs to another workspace");
     if (state.schemaVersion === 1) {
       for (const lesson of state.twin?.lessons ?? []) delete lesson.origin;
+    }
+    if (state.twin) {
+      try {
+        const value = withOwnedTwinFile(scopeFile, 1024, fd => readFileSync(fd, "utf8"));
+        const scope: unknown = value === undefined ? undefined : JSON.parse(value);
+        const parsed = z.strictObject({ twin: id, revision, enabled: z.literal(true) }).safeParse(scope);
+        const receipts = z.strictObject({ epochs: z.record(z.string().regex(/^[0-9a-f]{64}$/u), z.uuid()).optional(), profiles: z.array(z.string().regex(/^[0-9a-f]{64}$/u)).max(2) }).safeParse(scope);
+        if (parsed.success) {
+          writeFileAtomic(scopeFile, "{}", { mode: 0o600 });
+        }
+        const fingerprint = profileFingerprint(profile.identity, profile.content);
+        state.allPersonal = receipts.success && receipts.data.profiles.includes(fingerprint);
+        if (receipts.success && state.allPersonal) {
+          state.scopeEpoch = receipts.data.epochs?.[fingerprint];
+          rememberGrant?.(fingerprint, state.scopeEpoch);
+        }
+      } catch { state.allPersonal = false; }
     }
     const savedAliases = state.schemaVersion !== 3 && state.twin ? readOwnedTwinFile(aliasesFile) : undefined;
     if (savedAliases !== undefined && state.twin) {
@@ -178,14 +210,35 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     const controls = twin.controls ?? emptyControls;
     return {
       twin: publicProfile(twin), creationEpoch, lessons,
-      controls: { ...controls, delegations: controls.delegations.filter(grant => manual.has(grant.lesson)) },
+      controls: { ...controls, ...(state.allPersonal ? { allPersonal: true } : {}), delegations: controls.delegations.filter(grant => manual.has(grant.lesson)) },
       ...(unavailableLessonIds.length ? { unavailableLessonIds } : {}),
     };
   }
 
+  function commitProfile(content: string, allPersonal: boolean, epoch?: string) {
+    const profiles: string[] = [];
+    const epochs: Record<string, string> = {};
+    const retain = (fingerprint: string, grantEpoch?: string) => { profiles.push(fingerprint); if (grantEpoch) epochs[fingerprint] = grantEpoch; };
+    read(retain);
+    if (profiles.length || allPersonal) {
+      try {
+        writeFileAtomic(staged, content, { mode: 0o600 });
+        if (allPersonal) retain(profileFingerprint(lstatSync(staged, { bigint: true }), content), epoch);
+        // Only the profile rename commits the new state. A downgraded writer creates an unrelated inode.
+        writeFileAtomic(scopeFile, JSON.stringify({ profiles, epochs }), { mode: 0o600 });
+        renameWithRetry(staged, file);
+      } finally {
+        rmSync(staged, { force: true });
+      }
+    } else {
+      writeFileAtomic(file, content, { mode: 0o600 });
+    }
+  }
+
   function save(state: StoredState): AiTwinView {
     if (!directoryExists()) mkdirSync(directory, { mode: 0o700 });
-    const content = JSON.stringify({ ...state, schemaVersion: state.schemaVersion === 3 ? 3 : 2 });
+    const { allPersonal, scopeEpoch, ...profile } = state;
+    const content = JSON.stringify({ ...profile, schemaVersion: state.schemaVersion === 3 ? 3 : 2 });
     if (Buffer.byteLength(content) > TWIN_MAX_FILE_BYTES) throw new TwinLessonConflict("twin_lessons_full");
     const legacy = readOwnedTwinFile(aliasesFile);
     if (legacy !== undefined) {
@@ -194,9 +247,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       if (current.schemaVersion !== 3 || current.migratedAliasDigest !== digest || state.migratedAliasDigest !== digest) {
         throw new TwinAliasMigrationRequired("Twin alias migration required");
       }
-      const migrated = JSON.stringify(current);
+      const { allPersonal: currentGrant, scopeEpoch: currentEpoch, ...currentProfile } = current;
+      const migrated = JSON.stringify(currentProfile);
       if (Buffer.byteLength(migrated) > TWIN_MAX_FILE_BYTES) throw new TwinAliasMigrationRequired("Twin alias migration required");
-      writeFileAtomic(file, migrated, { mode: 0o600 });
+      commitProfile(migrated, Boolean(currentGrant && current.twin), currentEpoch);
       if (process.platform !== "win32") {
         const dir = openSync(directory, constants.O_RDONLY | constants.O_DIRECTORY);
         try { fsyncSync(dir); }
@@ -204,7 +258,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       }
       unlinkSync(aliasesFile);
     }
-    writeFileAtomic(file, content, { mode: 0o600 });
+    commitProfile(content, Boolean(allPersonal && state.twin), scopeEpoch);
     onWrite?.();
     return view(state);
   }
@@ -249,9 +303,15 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       } });
     },
     setLearning(input: z.infer<typeof twinLearningInput>) {
+      if (!input.enabled && read().allPersonal) throw new TwinConflict("Disable all-personal learning before removing a source");
       return updateControls(input, (controls) => ({
         ...controls, sourceIds: [...controls.sourceIds.filter((id) => id !== input.thread), ...(input.enabled ? [input.thread] : [])],
       }));
+    },
+    setAllPersonal(input: z.infer<typeof twinAllPersonalInput>) {
+      const state = read();
+      const twin = matching(state, input);
+      return save({ ...state, allPersonal: input.enabled, scopeEpoch: input.enabled ? state.scopeEpoch ?? randomUUID() : undefined, twin: { ...twin, revision: twin.revision + 1, updatedAt: Date.now() } });
     },
     setDelegation(input: z.infer<typeof twinDelegationInput>) {
       return updateControls(input, (controls, twin) => {
@@ -274,9 +334,13 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     get(): AiTwinView {
       return view(read());
     },
+    desktopProofEpoch() {
+      const state = read();
+      return state.allPersonal && state.twin && !state.twin.paused ? state.scopeEpoch : undefined;
+    },
     reviewContext() {
-      const { twin } = read();
-      return { twin: twin && publicProfile(twin), sourceIds: twin?.controls?.sourceIds ?? [] };
+      const { twin, allPersonal, scopeEpoch } = read();
+      return { allPersonal, scopeEpoch, twin: twin && publicProfile(twin), sourceIds: twin?.controls?.sourceIds ?? [] };
     },
     create(input: z.infer<typeof createTwinInput>): { view: AiTwinView; created: boolean } {
       const state = read();

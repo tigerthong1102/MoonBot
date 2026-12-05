@@ -59,6 +59,7 @@ type CardAnswer = { botId: string; botName?: string; threadId: string; requestId
 type Behavior = "allow" | "deny" | "answer";
 
 export interface BotMessageRouteDeps {
+  captureDesktopTwinSend?(auth: RequestAuth, thread: string, sendId: string, text: string, send: () => Promise<DirectSendReceipt>): Promise<DirectSendReceipt>;
   knowledge?: Pick<KnowledgeAnswerDeps, "accessible" | "unavailable" | "writer" | "contextChanged">;
   store: Pick<Store,
     | "activeLeaf" | "activePath" | "appendMessage" | "bot" | "botByThread" | "bots" | "groupByThread" | "messagesFor"
@@ -361,11 +362,13 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       try {
         const workBotOfferOwner = !retried && !guarded && !press && !appSent && !pointing && !mentions?.length &&
           personPresent && bot.defaultBot && mayFollowUp(bot, auth) ? defaultBotPerson(bot) : undefined;
-        const receipt = await withWorkBotUploadSend(auth, threadId, sendId, text, workBotOfferOwner === undefined ? undefined : body.workBotUploadReceipts, () => acceptDirectSend({
+        const send = () => withWorkBotUploadSend(auth, threadId, sendId, text, workBotOfferOwner === undefined ? undefined : body.workBotUploadReceipts, () => acceptDirectSend({
           botId: bot.id, threadId, text, sendId, replyTo, sender, trigger, dataContext, ...(app ? { app } : {}),
           personPresent, workBotOfferOwner, admin: owners.admin(auth), ...(followUp ? { followUp } : {}),
           ...(mentions?.length && !press && !appSent ? { mentions } : {}),
         }, guardedStart));
+        const receipt = !retried && !guarded && !pressed && !app && !appSent && !relayed && !pointing && !pageOpen && !mentions?.length && !dataContext && sendId && deps.captureDesktopTwinSend
+          ? await deps.captureDesktopTwinSend(auth, threadId, sendId, text, send) : await send();
         press?.settle("queueId" in receipt ? receipt.queueId : undefined);
         appContext?.deliver();
         if (relayed && target && onBehalfOf) relayedReaction(threadId, target.id, onBehalfOf, relayed);

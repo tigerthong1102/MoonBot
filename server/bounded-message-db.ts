@@ -86,5 +86,21 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     return state?.active_leaf_id ? readBoundedActivePath(threadId, state.active_leaf_id, 32_768, 16_384, true, targets) : null;
   }
 
-  return { readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath };
+  function readTwinLinearEvidence(threadId: string, last: string | null, users: ReadonlySet<string>): Message[] | null {
+    const leaf = prepared("SELECT active_leaf_id FROM thread_state WHERE thread_id = ?").get(threadId) as { active_leaf_id: string | null } | undefined;
+    if (!last || leaf?.active_leaf_id !== last || users.size > 128) return null;
+    const messages: Message[] = [];
+    for (const id of users) {
+      const row = prepared("SELECT json FROM messages WHERE thread_id = ? AND id = ? AND octet_length(json) <= 16384").get(threadId, id) as { json: string } | undefined;
+      if (!row) return null;
+      try {
+        const message = parse(row.json);
+        if (message.id !== id || message.role !== "user" || message.kind !== "text") return null;
+        messages.push(message);
+      } catch { return null; }
+    }
+    return messages;
+  }
+
+  return { readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath };
 }

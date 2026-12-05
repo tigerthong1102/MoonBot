@@ -342,7 +342,12 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       const intent = pendingIntent();
       if (!intent) {
         const reservation = guard.reservation();
-        if (!reservation) return false;
+        if (!reservation) {
+          const row = db.prepare("SELECT workspace,memory_id,generation FROM twin_memory_profile WHERE singleton=1").get();
+          if (row && row.workspace !== workspace) throw new Error("Twin recovery state changed");
+          guard.assertGeneration(row?.generation as string | undefined, row?.memory_id as string | undefined);
+          return false;
+        }
         const restored: Intent = { workspace, ...reservation };
         if (intentDigest(restored) !== restored.digest) throw new Error("Invalid Twin mutation intent");
         const review = { ...restored, changeset: restored.changeset.slice(), withdrawals: restored.withdrawals.map(item => ({ ...item, lessons: item.lessons?.slice() })) };

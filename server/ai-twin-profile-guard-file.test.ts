@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -60,6 +60,27 @@ it("keeps a revoked source blocked after restart even when it had no lessons", (
     expect(() => restored.save("fixture", twinId, 2, lesson)).toThrow("Source access withdrawn");
     expect(restored.forgetSource("fixture", twinId, 2, "owned-source", () => true)).toEqual({ revision: 2, removed: 0 });
     nextDb.close(); reopened.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("reports a stale restored database instead of claiming recovery is complete", () => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-stale-recovery-"));
+  const folder = join(dir, "private"), path = join(dir, "memory.db"), snapshot = join(dir, "snapshot.db");
+  try {
+    const opened = openTwinProfileGuard(folder, "fixture", true), db = new DatabaseSync(path);
+    const memory = createTwinSqliteMemory(db, opened.guard), twinId = randomUUID(), lessonId = randomUUID();
+    const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+    const lesson = { id: lessonId, question: "When is delivery?", answer: "Friday.", source: "owner" as const, origin: "manual" as const, updatedAt: 1 };
+    memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, [lesson]);
+    copyFileSync(path, snapshot);
+    memory.forget("fixture", twinId, 1, lessonId);
+    db.close(); opened.close();
+    copyFileSync(snapshot, path);
+    const reopened = openTwinProfileGuard(folder, "fixture"), restoredDb = new DatabaseSync(path);
+    const restored = createTwinSqliteMemory(restoredDb, reopened.guard);
+    expect(() => restored.exact("fixture", twinId, lesson.question)).toThrow("Twin profile generation mismatch");
+    expect(() => restored.recover("fixture", () => true)).toThrow("Twin profile generation mismatch");
+    restoredDb.close(); reopened.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

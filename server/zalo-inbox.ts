@@ -9,7 +9,7 @@ import { zaloEventInput, zaloGrantInput, zaloInboxSchema } from "./zalo-inbox-sc
 const DAY = 86_400_000;
 type Scope = z.infer<typeof zaloGrantInput>;
 type Grant = Scope & { grantId: string; since: number; lastPoll: number | null };
-export type ZaloReceipt = "persisted" | "duplicate" | "conflict" | "revoked" | "expired";
+export type ZaloReceipt = "persisted" | "duplicate" | "conflict" | "revoked" | "expired" | "erased";
 
 /** The host supplies a private database dedicated to this principal, outside backup and cloud replication. */
 export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) {
@@ -30,6 +30,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
   }
   return {
     grant,
+    canAcceptDurably: () => !db.isTransaction,
     enroll(input: Scope) {
       const scope = zaloGrantInput.safeParse(input);
       if (!scope.success || (input.adapter === "official" && input.conversationType !== "direct")) throw new Error("Invalid Zalo enrollment");
@@ -61,9 +62,10 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         return Number(db.prepare("DELETE FROM zalo_events WHERE grantId=? AND timestamp BETWEEN ? AND ?").run(grantId, start, end).changes);
       });
     },
-    accept(input: ZaloEvent, grantId: string, lease?: string): ZaloReceipt {
+    accept(input: ZaloEvent, grantId: string, lease?: string, onInserted?: (event: ZaloEvent) => void, distinguishErasure = false): ZaloReceipt {
       const parsed = zaloEventInput.safeParse(input);
       if (!parsed.success) throw new Error("Invalid Zalo event");
+      if (onInserted && db.isTransaction) throw new Error("Zalo queue requires autocommit");
       const e = parsed.data;
       return write(() => {
         const time = now();
@@ -75,7 +77,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         if (lease !== undefined && !db.prepare("SELECT 1 FROM zalo_poll_leases WHERE lease=? AND grantedTo=? AND until>?").get(lease, grantId, time)) return "revoked";
         const expires = e.timestamp + scope.retentionDays * DAY;
         if (e.timestamp < scope.since || expires <= time) return "expired";
-        if (db.prepare("SELECT 1 FROM zalo_erased_ranges WHERE grantId=? AND ? BETWEEN start AND end").get(grantId, e.timestamp)) return "revoked";
+        if (db.prepare("SELECT 1 FROM zalo_erased_ranges WHERE grantId=? AND ? BETWEEN start AND end").get(grantId, e.timestamp)) return distinguishErasure ? "erased" : "revoked";
         if (e.timestamp > time + 300_000) throw new Error("Invalid Zalo event time");
         const key = [e.adapter, e.accountId, e.conversationId, e.conversationType, e.messageId];
         const existing = db.prepare("SELECT grantId,timestamp,text,direction FROM zalo_events WHERE adapter=? AND accountId=? AND conversationId=? AND conversationType=? AND messageId=?").get(...key);
@@ -85,6 +87,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         }
         db.prepare("INSERT INTO zalo_events(adapter,accountId,conversationId,conversationType,messageId,grantId,timestamp,text,direction,expires) VALUES(?,?,?,?,?,?,?,?,?,?)")
           .run(...key, grantId, e.timestamp, e.text, e.direction, expires);
+        onInserted?.(e);
         return "persisted";
       });
     },
@@ -110,12 +113,15 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         return { ...observed, ...(webhookTiming.length ? { webhookTiming } : {}), lastPoll: scope.lastPoll, recentGaps, completeHistory: false as const };
       });
     },
-    beginOfficialPoll(grantId: string) {
+    beginOfficialPoll(grantId: string, ownerNonce?: string) {
       return write(() => {
         const time = now();
         prune(time);
         const scope = grant(grantId);
         if (scope?.adapter !== "official" || db.prepare("SELECT 1 FROM zalo_webhook_endpoints WHERE accountId=?").get(scope.accountId)) return undefined;
+        const autoTable = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_owner_auto_lease'").get();
+        if (autoTable && db.prepare("SELECT 1 FROM zalo_owner_auto_lease WHERE accountId=? AND until>? AND nonce<>?")
+          .get(scope.accountId, time, ownerNonce ?? "")) return undefined;
         const existing = db.prepare("SELECT until FROM zalo_poll_leases WHERE accountId=?").get(scope.accountId);
         if (existing && Number(existing.until) > time) return undefined;
         gap(scope, scope.lastPoll ?? scope.since, time);

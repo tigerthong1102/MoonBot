@@ -1,7 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
-import { createZaloOwnerDraft } from "./zalo-owner-local-text.ts";
+import { createZaloOwnerDraft, ZALO_CONTEXT_EXCEEDED } from "./zalo-owner-local-text.ts";
 import { startZaloLocalServer } from "./zalo-owner-local-server.ts";
 import { createZaloReplyStore } from "./zalo-approved-send.ts";
+import { verifyZaloWebhookAbsent } from "./zalo-official.ts";
 
 export function createZaloOwnerLocalReply(options: {
   db: DatabaseSync;
@@ -9,13 +10,14 @@ export function createZaloOwnerLocalReply(options: {
   owner: { senderId: string; conversationId: string };
   allowed: () => boolean;
   model: string;
+  pollingGrantId?: string;
   localRequest?: typeof fetch;
   zaloRequest?: typeof fetch;
   startLocalServer?: typeof startZaloLocalServer;
   now?: () => number;
 }) {
   const now = options.now ?? Date.now;
-  const store = createZaloReplyStore(options.db, options.accountId, options.allowed, now);
+  const store = createZaloReplyStore(options.db, options.accountId, options.allowed, now, options.pollingGrantId);
   const draft = createZaloOwnerDraft(options.model, options.localRequest, options.startLocalServer);
   let busy = false;
   let used = false;
@@ -39,6 +41,7 @@ export function createZaloOwnerLocalReply(options: {
             current.sourceText === source.sourceText && current.sourceTime === source.sourceTime;
         };
         const text = await draft(source.sourceText, signal, sourceCurrent);
+        if (text === ZALO_CONTEXT_EXCEEDED) return { status: "source-too-large" } as const;
         if (!text || signal.aborted || !options.allowed()) return { status: "draft-unavailable" } as const;
         const preview = store.preview({ grantId: source.grantId, sourceId: source.sourceId }, text);
         if (!preview || preview.source.accountId !== source.accountId || preview.source.senderId !== source.senderId ||
@@ -46,8 +49,11 @@ export function createZaloOwnerLocalReply(options: {
             preview.source.sourceTime !== source.sourceTime) return { status: "changed" } as const;
         used = true;
         sending = true;
+        const beforeReserve = options.pollingGrantId ? async () => {
+          return await verifyZaloWebhookAbsent(token, signal, options.zaloRequest) && sourceCurrent();
+        } : undefined;
         return await store.send({ grantId: source.grantId, sourceId: source.sourceId, text,
-          actionId: preview.actionId, digest: preview.digest }, token, signal, options.zaloRequest);
+          actionId: preview.actionId, digest: preview.digest }, token, signal, options.zaloRequest, beforeReserve);
       } catch {
         return { status: sending ? "unknown" : "unavailable" } as const;
       } finally { busy = false; }

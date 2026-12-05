@@ -84,6 +84,12 @@ it("keeps existing webhooks and refuses unverified account or configuration", as
   }
 });
 
+it("does not poll when the provider reports a contradictory webhook response", async () => {
+  const f = fixture([identity, () => Response.json({ ok: true, error_code: 500, result: { url: "" } })]);
+  await expect(f.receive()).rejects.toMatchObject({ code: "protocol" });
+  expect(f.methods).toEqual(["getMe", "getWebhookInfo"]);
+});
+
 it("rechecks revocation and same-scope reenrollment during a long poll", async () => {
   const f = fixture([identity, noWebhook, () => {
     f.replaceGrant({ ...enrollment, grantId: "consent-2" });
@@ -123,6 +129,23 @@ it("hands ambiguous persistence to the operator without fetching or sending agai
   f.accept.mockImplementationOnce(() => { throw Error("private event"); });
   await expect(f.receive()).rejects.toMatchObject({ code: "receipt-unknown" });
   expect(f.methods).toEqual(["getMe", "getWebhookInfo", "getUpdates"]);
+});
+
+it("treats a transport failure after requesting updates as an unknown receipt", async () => {
+  const f = fixture([identity, noWebhook, () => { throw Error("connection dropped"); }]);
+  await expect(f.receive()).rejects.toMatchObject({ code: "receipt-unknown" });
+  expect(f.accept).not.toHaveBeenCalled();
+});
+
+it("reports a busy poll when an idle response arrives after permission to poll changes", async () => {
+  let canPoll = true;
+  const f = fixture([identity, noWebhook, () => {
+    canPoll = false;
+    return Response.json({ ok: false, error_code: 408 });
+  }]);
+  await expect(f.reader.receiveOnce({ grant: () => enrollment, accept: f.accept, canPoll: () => canPoll }))
+    .rejects.toMatchObject({ code: "poll-in-progress" });
+  expect(f.accept).not.toHaveBeenCalled();
 });
 
 it("flags incomplete text updates as protocol gaps without persisting or executing them", async () => {

@@ -565,6 +565,20 @@ it("withholds recognizable PINs from conversation learning examples", async () =
   expect((result.data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
 });
 
+it("does not expose a legacy credential through inbox, room or paired-phone recall", async () => {
+  const f = await fixture(), file = join(f.dir, "ai-twin", "profile.json"), raw = JSON.parse(readFileSync(file, "utf8"));
+  const id = randomUUID(), question = "When does it open?";
+  raw.twin.lessons = [{ id, question, answer: "My PIN is 1234", source: "owner", origin: "manual", updatedAt: 1 }];
+  raw.twin.controls.delegations = [{ room: "shared", lesson: id }];
+  raw.twin.controls.phone = true;
+  writeFileSync(file, JSON.stringify(raw), { mode: 0o600 });
+  expect((await f.call("/inbox-exact-lessons")).data.lessons).toEqual([]);
+  expect(f.disk.roomReply("shared", question)).toBeUndefined();
+  expect((await f.call()).data.unavailableLessonIds).toContain(id);
+  f.policy.phone = true;
+  expect((await f.call("/lookup", { ...f.version(), question })).data.lesson).toBeNull();
+});
+
 it("binds both reviewed messages independently of edited lesson text and later acquisition choices", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", { ...f.approved, example: { thread: f.thread, message: f.a.id } })).status).toBe(409);

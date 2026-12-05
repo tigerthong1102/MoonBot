@@ -17,12 +17,12 @@ export function containsTwinCredential(text: string): boolean {
   }
   const normalized = text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
   if (/\b(?:otp|ma\s*xac\s*thuc|cvv|cvc|pin)\s*[:=]?\s*\d{3,8}\b/u.test(normalized)) return true;
-  const assignment = /\b(?:password|passcode|passwd|mat\s*khau|ma\s*(?:otp|pin|cvv|cvc)|otp|cvv|cvc|api[ _-]*key|access[ _-]*token|auth[ _-]*token)\b\s*(?:cua\s+toi\s*)?(:|=|\bla\b|\bis\b)\s*["']?([^\s,;"']{3,})/gu;
+  const assignment = /\b(?:password|passcode|passwd|mat\s*khau|ma\s*(?:otp|pin|cvv|cvc)|otp|cvv|cvc|api[ _-]*key|access[ _-]*token|auth[ _-]*token)\b["']?\s*(?:cua\s+toi\s*)?(:|=|\bla\b|\bis\b)\s*(["']?)([^\s,;"']{3,})/gu;
   for (const match of normalized.matchAll(assignment)) {
-    const value = match[2]!.replace(/[.!?]+$/u, "");
-    if (/[\d_@#$%+/*]/u.test(value) || ((match[1] === ":" || match[1] === "=") && match.index! + match[0].length === normalized.trimEnd().length)) return true;
+    const value = match[3]!.replace(/[.!?]+$/u, "");
+    if (/[\d_@#$%+/*]/u.test(value) || ((match[1] === ":" || match[1] === "=") && (match[2] || match.index! + match[0].length === normalized.trimEnd().length))) return true;
   }
-  for (const match of normalized.matchAll(/(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/gu)) {
+  for (const match of normalized.matchAll(/(?<![\p{L}\p{N}_-])\d(?:[ -]?\d){12,18}(?![\p{L}\p{N}_-])/gu)) {
     if (luhn(match[0].replace(/\D/gu, ""))) return true;
   }
   return false;

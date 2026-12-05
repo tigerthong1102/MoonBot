@@ -122,9 +122,6 @@ function officialClient(token: string, request: typeof fetch, strictSuccess = fa
     const payload = await readZaloOfficialEnvelope(response, requestSignal);
     if (!payload.ok) {
       if (method === "getUpdates" && payload.error_code === 408 && (response.ok || response.status === 408)) return null;
-      if (strictSuccess && method === "getWebhookInfo" && response.status === 200 &&
-          payload.error_code === 404 && payload.result == null &&
-          typeof payload.description === "string" && payload.description.trim().toLowerCase() === "not found") return null;
       throw new ZaloOfficialError(failure(payload.error_code, method));
     }
     if (!response.ok || ((strictSuccess || strictEnvelope) && (response.status !== 200 || (payload.error_code !== undefined && payload.error_code !== 0))) || payload.result == null) throw new ZaloOfficialError("protocol");
@@ -165,7 +162,6 @@ export function createZaloOfficialWebhookClient(accountId: string, token: string
     verifyIdentity: () => client.verifyIdentity(accountId),
     async configuredUrl() {
       const result = await client.call("getWebhookInfo");
-      if (result === null) return "";
       const parsed = urlResult.safeParse(result);
       if (!parsed.success) throw new ZaloOfficialError("protocol");
       return parsed.data.url;

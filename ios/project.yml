@@ -59,6 +59,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: StartupBot
+        NSFaceIDUsageDescription: Unlock the private AI Twin chat on this phone.
         StartupBotMobileOrigin: $(STARTUPBOT_MOBILE_ORIGIN)
         StartupBotInboxOrigin: $(STARTUPBOT_INBOX_ORIGIN)
         CFBundleShortVersionString: $(MARKETING_VERSION)

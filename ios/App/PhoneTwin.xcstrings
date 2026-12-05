@@ -289,18 +289,18 @@
         }
       }
     },
-    "Choose TXT or MD": {
+    "Choose a document": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chọn tệp TXT hoặc MD"
+            "value": "Chọn tài liệu"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolher TXT ou MD"
+            "value": "Escolher documento"
           }
         }
       }
@@ -449,18 +449,18 @@
         }
       }
     },
-    "Choose TXT/MD or paste text. Limit 64 KiB and 256 lines. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.": {
+    "Paste text or choose TXT, MD or DOCX body text (up to 4 MiB). DOCX files with external links are unsupported. For PDFs, paste text you have permission to copy. Scans need separate transcription. Limit 64 KiB and 256 lines of extracted text. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chọn tệp TXT/MD hoặc dán văn bản, tối đa 64 KiB và 256 dòng. Chọn một dòng câu hỏi và một dòng trả lời, mỗi dòng tối đa 2.000 ký tự. Bản nháp riêng được lưu trên thiết bị đến khi bạn duyệt hoặc bỏ. Chỉ đoạn bạn duyệt trở thành bài học. Muốn cập nhật nguồn, hãy thu hồi rồi nhập lại."
+            "value": "Dán văn bản hoặc chọn TXT, MD hay nội dung chính của DOCX (tối đa 4 MiB). DOCX có liên kết ngoài không được hỗ trợ. Với PDF, hãy dán đoạn bạn có quyền sao chép. Bản quét cần chuyển thành văn bản trước. Văn bản tối đa 64 KiB và 256 dòng. Chọn một dòng câu hỏi và một dòng trả lời, mỗi dòng tối đa 2.000 ký tự. Bản nháp riêng được lưu trên thiết bị đến khi bạn duyệt hoặc bỏ. Chỉ đoạn bạn duyệt trở thành bài học. Muốn cập nhật nguồn, hãy thu hồi rồi nhập lại."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escolha TXT/MD ou cole texto de até 64 KiB e 256 linhas. Selecione linhas de pergunta e resposta de até 2.000 caracteres. Seu rascunho privado fica no aparelho até ser aprovado ou descartado. Apenas trechos aprovados viram lições. Para atualizar uma fonte, retire-a e importe novamente."
+            "value": "Cole texto ou escolha TXT, MD ou o corpo de um DOCX (até 4 MiB). DOCX com links externos não é aceito. Para PDF, cole o texto que você tem permissão para copiar. Digitalizações precisam ser transcritas antes. Texto de até 64 KiB e 256 linhas. Selecione linhas de pergunta e resposta de até 2.000 caracteres. Seu rascunho privado fica no aparelho até ser aprovado ou descartado. Apenas trechos aprovados viram lições. Para atualizar uma fonte, retire-a e importe novamente."
           }
         }
       }

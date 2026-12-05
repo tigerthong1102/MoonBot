@@ -150,6 +150,7 @@ export function createAiTwinHost(deps: {
     const grant = scope && deps.desktopProof?.grantFingerprint?.(scope);
     const unavailable = () => {
       if (currentSnapshot?.personal) currentSnapshot.personal.status = "too_large";
+      if (currentSnapshot?.savedScan) currentSnapshot.savedScan.status = "too_large";
       return sources.map(thread => ({ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }));
     };
     if (!transcriptCurrent()) return unavailable();

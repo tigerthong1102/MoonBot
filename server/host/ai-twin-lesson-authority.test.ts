@@ -1007,3 +1007,25 @@ it("validates selected older histories once per thread when the automatic grant 
   expect(reads).toHaveBeenCalledTimes(4);
   expect((await f.call("/learning")).data.examples.some(example => example.message === f.a.id)).toBe(true);
 });
+
+it.each([true, false])("withholds an approved answer after a direct same-source correction (selected=%s)", async selected => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  const approved = (await f.call("/lessons", confirmed)).data;
+  expect(approved.lessons).toHaveLength(1);
+  if (!selected) f.disk.setLearning({ ...f.version(), thread: f.thread, enabled: false });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+  expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
+  expect((await f.call()).data.unavailableLessonIds).toEqual([approved.lessons[0]!.id]);
+});
+
+it("recovers a confirmed desktop lesson through long bot-only continuations", async () => {
+  const f = await fixture(false, undefined, true);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  const approved = (await f.call("/lessons", confirmed)).data;
+  expect(approved.lessons).toHaveLength(1);
+  for (let i = 0; i < 2_000; i++) f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson?.id).toBe(approved.lessons[0]!.id);
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+  expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
+});

@@ -278,6 +278,12 @@ export function createAiTwinHost(deps: {
       if (!path) return new Set<string>();
       rows.push(...threadRows(thread, false, true, path));
     }
+    withholdConflictingLessons(rows, approved, valid);
+    return valid;
+  }
+
+  function withholdConflictingLessons(rows: TwinLearningRow[], approved: readonly ReviewedTwinSource[], valid: Set<string>) {
+    if (!approved.length) return;
     const reviewed = new Map<string, Set<string>>();
     for (const source of approved) {
       const id = source.thread + ":" + source.message;
@@ -287,9 +293,9 @@ export function createAiTwinHost(deps: {
     }
     const conflicts = new Set<string>();
     const view = twinLearningView([], [], rows, undefined, { keys: reviewed, conflicts });
-    if (view.incompleteSources?.length) return new Set<string>();
-    for (const source of approved) if (conflicts.has(source.thread + ":" + source.message)) valid.delete(source.digest);
-    return valid;
+    for (const source of approved) {
+      if (view.incompleteSources?.length || conflicts.has(source.thread + ":" + source.message)) valid.delete(source.digest);
+    }
   }
 
   function storeFor(auth: RequestAuth) {
@@ -307,16 +313,26 @@ export function createAiTwinHost(deps: {
           const referenced = new Set(path.flatMap(line => line.replyToId ? [line.replyToId] : []));
           if (path.some(line => unresolvedIndirectTwinEvidence(line, referenced))) continue;
         }
+        const origins = sources.filter(source => source.thread === thread);
+        const verifyOriginal = desktop && deps.desktopProof && !scope?.selected.has(thread);
+        let recoveredPath: Message[] | null = null;
         let recovered: ReturnType<typeof twinSourceIndex> | undefined;
-        const missing = sources.filter(source => source.thread === thread && !index(thread, source.message));
+        const missing = origins.filter(source => !index(thread, source.message));
         if (missing.length && desktop && mayLearn() && !deps.requiresCompleteOwnerHistory?.()) {
           const bot = store.botByThread(thread), task = bot && store.taskByThread(bot.id, thread);
           if (bot && task && eligible(deps.visible(auth), bot, task) && deps.ownerThread(thread)) {
-            const path = store.savedSourcePath(thread, missing.map(source => source.message), unresolvedIndirectTwinEvidence);
-            if (path) recovered = twinSourceIndex(twinSourceRows(threadRows(thread, false, false, path, true)));
+            const approvedRows = new Set(origins.flatMap(source => source.parent ? [source.message, source.parent] : [source.message]));
+            recoveredPath = store.savedSourcePath(thread, missing.map(source => source.message), (line, referenced) =>
+              unresolvedIndirectTwinEvidence(line, referenced) || Boolean(verifyOriginal && line.role === "user" && !approvedRows.has(line.id)));
+            if (recoveredPath) recovered = twinSourceIndex(twinSourceRows(threadRows(thread, false, false, recoveredPath, true)));
           }
         }
-        for (const source of sources) if (source.thread === thread && (index(thread, source.message) ?? recovered?.(thread, source.message))?.digest === source.digest) valid.add(source.digest);
+        for (const source of origins) if ((index(thread, source.message) ?? recovered?.(thread, source.message))?.digest === source.digest) valid.add(source.digest);
+        const evidence = path?.length ? path : recoveredPath;
+        if (verifyOriginal && evidence) {
+          const approved = origins.filter(source => valid.has(source.digest));
+          if (approved.length) withholdConflictingLessons(threadRows(thread, false, true, evidence), approved, valid);
+        }
       }
       return recheckSelectedConflicts(scope, sources, valid);
     }, refreshWatched);

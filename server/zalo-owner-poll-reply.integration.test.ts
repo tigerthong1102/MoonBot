@@ -97,7 +97,7 @@ it("runs until cancelled, serializing two incoming messages and two replies", as
   } finally { controller.abort(); db.close(); }
 }, 10_000);
 
-it.each(["draft-failure", "unknown-send"])("keeps the queued message after %s and never repeats an uncertain send", async failure => {
+it.each(["draft-failure", "unknown-send", "unknown-send-revoke"])("keeps the queued message after %s and never repeats an uncertain send", async failure => {
   vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT", "1");
   const db = new DatabaseSync(":memory:");
   const controller = new AbortController();
@@ -124,7 +124,7 @@ it.each(["draft-failure", "unknown-send"])("keeps the queued message after %s an
       }
       if (method === "sendMessage") {
         sends++;
-        if (failure === "unknown-send") throw new Error("receipt lost");
+        if (failure.startsWith("unknown-send")) throw new Error("receipt lost");
         setTimeout(() => controller.abort(), 10);
         return Response.json({ ok: true, result: { message_id: "receipt" } });
       }
@@ -140,7 +140,7 @@ it.each(["draft-failure", "unknown-send"])("keeps the queued message after %s an
     const options = { db, grantId, accountId: "bot", owner: { senderId: "owner", conversationId: "chat" },
       token: "1:fixture", model: "fixture", allowed: () => true, signal: controller.signal, now: () => now,
       localRequest, zaloRequest, startLocalServer: async () => ({ url: "http://127.0.0.1:1234/api/generate", async close() {} }) };
-    expect(await runZaloOwnerPoll(options)).toBe(failure === "unknown-send" ? "unknown" : "draft-unavailable");
+    expect(await runZaloOwnerPoll(options)).toBe(failure.startsWith("unknown-send") ? "unknown" : "draft-unavailable");
     expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(1);
     healthy = true;
     if (failure === "draft-failure") {
@@ -169,15 +169,19 @@ it.each(["draft-failure", "unknown-send"])("keeps the queued message after %s an
       expect(sends).toBe(0);
       db.exec("ROLLBACK"); identityTransaction = false; now += 180_001;
     }
-    expect(await runZaloOwnerPoll(options)).toBe(failure === "unknown-send" ? "unknown" : "disabled");
+    expect(await runZaloOwnerPoll(options)).toBe(failure.startsWith("unknown-send") ? "unknown" : "disabled");
     expect(polls).toBe(1);
     expect(sends).toBe(1);
-    expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(failure === "unknown-send" ? 1 : 0);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(failure.startsWith("unknown-send") ? 1 : 0);
     if (failure === "unknown-send") {
       now += 86_400_001;
       expect(await runZaloOwnerPoll(options)).toBe("unknown");
       expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(0);
       expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_events").get()?.n).toBe(0);
+      expect(inbox.revoke(grantId)).toBe(true);
+      expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(0);
+    }
+    if (failure === "unknown-send-revoke") {
       expect(inbox.revoke(grantId)).toBe(true);
       expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_queue").get()?.n).toBe(0);
     }

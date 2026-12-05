@@ -90,13 +90,13 @@ export function createZaloReplyStore(db: DatabaseSync, accountId: string, allowe
       if (!reserved) return { status: "changed" } as const;
       try {
         const receipt = await sendZaloPrivateText(token, reserved.chatId, input.text, signal, request);
-        return zaloWrite(db, () => {
+        const saved = zaloWrite(db, () => {
           reserved.confirm();
-          const saved = db.prepare("UPDATE zalo_reply_actions SET state='acknowledged',receiptId=? WHERE actionId=? AND state='unknown'")
-            .run(receipt, input.actionId);
-          if (saved.changes !== 1 || !source(input)) return { status: "unknown" } as const;
-          return { status: "acknowledged", receiptId: receipt } as const;
+          return db.prepare("UPDATE zalo_reply_actions SET state='acknowledged',receiptId=? WHERE actionId=? AND state='unknown'")
+            .run(receipt, input.actionId).changes === 1;
         });
+        if (!saved || !source(input)) return { status: "unknown" } as const;
+        return { status: "acknowledged", receiptId: receipt } as const;
       } catch { return { status: "unknown" } as const; }
       finally { reserved.release(); }
     },

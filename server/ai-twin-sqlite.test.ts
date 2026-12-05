@@ -271,6 +271,23 @@ it("requires live source proof when saving or reading a conversation lesson", ()
   db.close();
 });
 
+it("requires current source, provider and recipient grants for an external conversation lesson", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  const source = { ...lesson("When is delivery?"), allowProvider: true as const,
+    origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [source]);
+  const allow = () => true;
+  expect(() => memory.providerConversationLesson("workspace", twinId, 1, source.id, () => false, allow, () => "verified")).toThrow("Recipient access not authorized");
+  expect(memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, () => false, () => "verified")).toBeUndefined();
+  expect(memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, allow, () => "revoked")).toBeUndefined();
+  expect(() => memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, allow, () => "pending")).toThrow("Twin source verification pending");
+  expect(memory.providerConversationLesson("workspace", twinId, 1, source.id, allow, allow, (_origin, context) => context.purpose === "external" ? "verified" : "revoked")?.answer).toBe(source.answer);
+  expect(() => memory.providerConversationLesson("workspace", twinId, 2, source.id, allow, allow, () => "verified")).toThrow(TwinMemoryRevisionConflict);
+  memory.forgetSource("workspace", twinId, 1, "source-a", () => true);
+  expect(memory.providerConversationLesson("workspace", twinId, 2, source.id, allow, allow, () => "verified")).toBeUndefined();
+  db.close();
+});
+
 it("requires fresh provider consent when lesson content changes", () => {
   const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID(), saved = lesson("When is delivery?");
   memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), []);

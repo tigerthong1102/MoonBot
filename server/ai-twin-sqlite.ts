@@ -6,7 +6,7 @@ import { storedTwinLesson, twinLessonKey, twinLessonKeys } from "./ai-twin-lesso
 import { storedTwin, twinDiskState } from "./ai-twin-schema.ts";
 
 export type SqliteTwinLesson = z.infer<typeof storedTwinLesson>;
-export type TwinSourceVerifier = (origin: Exclude<SqliteTwinLesson["origin"], "manual" | undefined>, context: { paused: boolean; selected: boolean; automaticEpoch?: string; purpose: "store" | "retrieve" | "view" }) => "verified" | "revoked" | "pending";
+export type TwinSourceVerifier = (origin: Exclude<SqliteTwinLesson["origin"], "manual" | undefined>, context: { paused: boolean; selected: boolean; automaticEpoch?: string; purpose: "store" | "retrieve" | "view" | "external" }) => "verified" | "revoked" | "pending";
 export const SQLITE_TWIN_LESSON_CAPACITY = 10_000;
 
 export class TwinMemoryRevisionConflict extends Error {}
@@ -581,6 +581,24 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         if (proof !== "verified") throw new TwinMemoryVerificationPending("Twin source verification pending");
       }
       return lesson;
+      });
+    },
+    providerConversationLesson(workspace: string, twinId: string, expected: number, lessonId: string, authorizeAudience: () => boolean, authorizeRecipient: (lesson: SqliteTwinLesson) => boolean, verifySource: TwinSourceVerifier) {
+      if (authorizeAudience() !== true) throw new TwinMemoryRevoked("Recipient access not authorized");
+      return readSnapshot(workspace, () => {
+        assertOwner(workspace, twinId);
+        const profile = db.prepare("SELECT profile,revision FROM twin_memory_profile WHERE singleton=1").get();
+        if (!profile || typeof profile.profile !== "string" || profile.revision !== expected) throw new TwinMemoryRevisionConflict("Twin changed");
+        if (decodeProfile(JSON.parse(profile.profile), workspace, twinId, expected).twin.paused) throw new TwinMemoryRevoked("Twin paused");
+        const row = db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_lessons l WHERE l.id=? AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id)").get(lessonId);
+        if (!row) return;
+        const lesson = decodeLessonRow(row);
+        if (typeof lesson.origin !== "object" || !lesson.allowProvider || !guard.allows(twinId, lesson.id) || !guard.allowsSource(twinId, lesson.origin.thread)) return;
+        const proof = verifySource(lesson.origin, { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "external" });
+        if (proof === "revoked") return;
+        if (proof !== "verified") throw new TwinMemoryVerificationPending("Twin source verification pending");
+        if (authorizeRecipient(lesson) !== true) return;
+        return lesson;
       });
     },
     page(workspace: string, twinId: string, limit: number, authorizeOwner: () => boolean, before?: string, verifySource?: TwinSourceVerifier) {

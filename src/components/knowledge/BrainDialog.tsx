@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { localSetupImport } from "@/lib/setup-import";
+import { TwinReferenceGrant } from "./TwinReferenceGrant";
 import { ForgetBrainPages } from "./ForgetBrainPages";
 import { watchBrainPages, withCurrentBrainPage } from "./brain-erasure";
 import { ZaloPrivateKnowledge } from "./ZaloPrivateKnowledge";
@@ -349,6 +350,8 @@ export default function BrainDialog({ threadId, selection, initialQuery = "", za
                 <button className="ui-button ui-button-sm ms-2" onClick={() => void exportPage(item)}>
                   {t("brain.export")}
                 </button>
+                {item.page.owner === "local" && view.current && localSetupImport(state.config?.cloudHome === true) &&
+                  <TwinReferenceGrant key={item.page.id + ":" + item.page.version} page={item.page} quote={item.evidence.quote} signal={view.current.signal} />}
                 {forgetAction(item.page)}
               </article>
             ))}

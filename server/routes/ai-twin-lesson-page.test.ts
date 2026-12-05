@@ -6,6 +6,7 @@ import { AI_TWIN_LESSON_PAGE_PATH } from "../../shared/ai-twin.ts";
 import { bindTwinProfileGuard, createTwinProfileTombstones } from "../ai-twin-profile-tombstones.ts";
 import { createTwinSqliteMemory } from "../ai-twin-sqlite.ts";
 import { createTwinLessonPageRoute } from "./ai-twin-lesson-page.ts";
+import { createAiTwinRoutes } from "./ai-twin.ts";
 import type { RouteContext } from "./table.ts";
 
 function context(query: string, method = "GET") {
@@ -56,6 +57,15 @@ it("does not return a page when owner access is revoked during the final source 
 it("rejects a tampered cursor without reporting a server failure", async () => {
   const route = createTwinLessonPageRoute({ owner: () => true, blocked: () => false, pages: () => { throw new Error("Invalid Twin cursor"); } });
   expect(await route(context(`?twinId=${randomUUID()}&cursor=tampered`).ctx)).toMatchObject({ status: 400, body: { error: "invalid_twin_page" } });
+});
+
+it("never enables local memory pages on a non-desktop host", async () => {
+  const pages = vi.fn(() => ({ page: { items: [] }, current: () => true }));
+  const deps = { desktop: false, owner: () => true, blocked: () => false, lessonPages: pages, preview: {}, store: {} } as unknown as Parameters<typeof createAiTwinRoutes>[0];
+  const { ctx, headers } = context(`?twinId=${randomUUID()}`);
+  expect(await createAiTwinRoutes(deps)(ctx)).toMatchObject({ status: 404 });
+  expect(headers.get("cache-control")).toBe("private, no-store");
+  expect(pages).not.toHaveBeenCalled();
 });
 
 it("checks the source after constructing the response", async () => {

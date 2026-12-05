@@ -89,5 +89,10 @@ it("requires a unique complete keyword match and abstains on unsupported negativ
   for (const question of ["thanh toán", "lịch hóa đơn", "Họ", "Mai không họp?", "Mai never meets", "Mai didn’t meet", "não marca", ""]) {
     expect(matchingReference([item], question)).toBeNull();
   }
+  const portuguese = { ...item, page: { ...page, title: "Reunião no escritório" } };
+  expect(matchingReference([portuguese], "reunião no escritório", "pt-br")).toBe(portuguese);
+  expect(matchingReference([portuguese], "não", "pt-br")).toBeNull();
+  const english = { ...item, page: { ...page, title: "No meeting" } };
+  expect(matchingReference([english], "no meeting", "en")).toBeNull();
   expect(matchingReference([item, { ...item, page: { ...page, id: "other" } }], "mai")).toBeNull();
 });

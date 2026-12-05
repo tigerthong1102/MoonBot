@@ -4,7 +4,7 @@ import { createTwinPersonalSourceDiscovery } from "./ai-twin-personal-sources.ts
 import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
-import { indirectTwinMessage, hasExplicitTwinCorrection, hasInlineTwinAnswer, hasMultipleTwinAnswers, hasTwinAnswerMarker, hasTwinQuestionAncestor, hasAmbiguousTwinAnswerQuestion, hasUnlabeledTwinPair, hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
+import { indirectTwinMessage, unresolvedIndirectTwinEvidence, hasExplicitTwinCorrection, hasInlineTwinAnswer, hasMultipleTwinAnswers, hasTwinAnswerMarker, hasTwinQuestionAncestor, hasAmbiguousTwinAnswerQuestion, hasUnlabeledTwinPair, hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { heldSecretPolicyRevision, holdsCredential } from "../../shared/redact.ts";
@@ -85,8 +85,7 @@ export function createAiTwinHost(deps: {
     for (let index = lines.length - 1; index >= 0; index--) {
       const line = lines[index]!;
       if (indirectTwinMessage(line)) {
-        if (evidence && !proof && line.role === "user" && (line.replyToId || referenced.has(line.id) ||
-            (line.text && (twinHasQuestionMarker(line.text) || hasTwinAnswerMarker(line.text) || hasUnlabeledTwinPair(line.text) || hasInlineTwinAnswer(line.text))))) {
+        if (evidence && !proof && unresolvedIndirectTwinEvidence(line, referenced)) {
           rows.push({ thread, message: line.id, text: "\u0000", ts: line.at, evidenceOnly: true, incompleteEvidence: true });
         }
         continue;
@@ -237,8 +236,8 @@ export function createAiTwinHost(deps: {
     return source && epoch ? { ...source, digest: createHash("sha256").update(epoch + ":" + source.digest).digest("hex") } : source;
   }
 
-  function sourceIndex(auth: RequestAuth, threads: readonly string[], bounded = false) {
-    const index = twinSourceIndex(twinSourceRows(learnedRows(auth, threads, false, bounded, bounded, undefined, bounded)));
+  function sourceIndex(auth: RequestAuth, threads: readonly string[], bounded = false, snapshot?: LearningSnapshot) {
+    const index = twinSourceIndex(twinSourceRows(learnedRows(auth, threads, false, bounded, bounded, snapshot, bounded)));
     return (thread: string, message: string) => bindDesktopSource(index(thread, message));
   }
 
@@ -254,13 +253,19 @@ export function createAiTwinHost(deps: {
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
       for (const thread of new Set(sources.map(source => source.thread))) {
-        const index = sourceIndex(auth, [thread], true);
+        const snapshot: LearningSnapshot = { sources: new Map(), bytes: 0 };
+        const index = sourceIndex(auth, [thread], true, snapshot);
+        const path = snapshot.sources.get(thread)?.path;
+        if (path?.some(indirectTwinMessage)) {
+          const referenced = new Set(path.flatMap(line => line.replyToId ? [line.replyToId] : []));
+          if (path.some(line => unresolvedIndirectTwinEvidence(line, referenced))) continue;
+        }
         let recovered: ReturnType<typeof twinSourceIndex> | undefined;
         const missing = sources.filter(source => source.thread === thread && !index(thread, source.message));
         if (missing.length && desktop && mayLearn() && !deps.requiresCompleteOwnerHistory?.()) {
           const bot = store.botByThread(thread), task = bot && store.taskByThread(bot.id, thread);
           if (bot && task && eligible(deps.visible(auth), bot, task) && deps.ownerThread(thread)) {
-            const path = store.savedSourcePath(thread, missing.map(source => source.message));
+            const path = store.savedSourcePath(thread, missing.map(source => source.message), unresolvedIndirectTwinEvidence);
             if (path) recovered = twinSourceIndex(twinSourceRows(threadRows(thread, false, false, path, true)));
           }
         }

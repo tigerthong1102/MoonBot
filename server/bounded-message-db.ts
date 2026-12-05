@@ -44,10 +44,11 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     return { messages, activeLeafId, hasMore };
   }
 
-  function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number, omitBotText = false, targets?: readonly string[]): Message[] | null {
+  function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number, omitBotText = false, targets?: readonly string[], unresolved?: (line: Message, referenced: ReadonlySet<string>) => boolean): Message[] | null {
     const path: Message[] = [], seen = new Set<string>();
     let screenBytes = 0;
     const wanted = targets && new Map(targets.map(target => [target, 2]));
+    const referenced = new Set<string>();
     let scannedBytes = 0;
     let id: string | null = leaf;
     while (id) {
@@ -64,6 +65,8 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
       screenBytes += bounded.screenBytes;
       if (screenBytes > MAX_BOUNDED_SCREEN_TOTAL_BYTES) return null;
       const message: Message = bounded.message;
+      if (unresolved?.(message, referenced)) return null;
+      if (unresolved && message.replyToId) referenced.add(message.replyToId);
       let parent = message.parentId;
       if (parent === undefined) {
         const previous = prepared("SELECT id FROM messages WHERE thread_id = ? AND rowid < (SELECT rowid FROM messages WHERE thread_id = ? AND id = ?) ORDER BY rowid DESC LIMIT 1")
@@ -81,9 +84,9 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     return path.reverse();
   }
 
-  function readSavedSourcePath(threadId: string, targets: readonly string[]): Message[] | null {
+  function readSavedSourcePath(threadId: string, targets: readonly string[], unresolved?: (line: Message, referenced: ReadonlySet<string>) => boolean): Message[] | null {
     const state = prepared("SELECT active_leaf_id FROM thread_state WHERE thread_id = ?").get(threadId) as { active_leaf_id: string | null } | undefined;
-    return state?.active_leaf_id ? readBoundedActivePath(threadId, state.active_leaf_id, 32_768, 16_384, true, targets) : null;
+    return state?.active_leaf_id ? readBoundedActivePath(threadId, state.active_leaf_id, 32_768, 16_384, true, targets, unresolved) : null;
   }
 
   function readTwinLinearEvidence(threadId: string, last: string | null, users: ReadonlySet<string>): Message[] | null {

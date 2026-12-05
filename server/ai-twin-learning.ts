@@ -186,6 +186,12 @@ export function indirectTwinMessage(line: Message): boolean {
   return Boolean(line.queueId || line.webhookPost || line.routineRun || line.peerPost || line.card);
 }
 
+export function unresolvedIndirectTwinEvidence(line: Message, referenced: ReadonlySet<string>): boolean {
+  if (line.role !== "user" || !indirectTwinMessage(line)) return false;
+  return Boolean(line.replyToId || referenced.has(line.id) || (line.text &&
+    (twinHasQuestionMarker(line.text) || hasTwinAnswerMarker(line.text) || hasUnlabeledTwinPair(line.text) || hasInlineTwinAnswer(line.text))));
+}
+
 export function twinLearningText(line: Message, parent?: Message, allowShort = false): string | undefined {
   if (line.replyToId && (!parent || routedWorkMarker(parent))) return;
   if (line.role !== "user" || line.kind !== "text" || line.automated || line.relayed || line.via || indirectTwinMessage(line)

@@ -945,3 +945,21 @@ it("withholds a reviewed desktop answer when a queued correction arrives", async
   expect(JSON.stringify(review)).not.toContain("Monday morning");
   expect((await f.call("/lessons", approval)).data).toMatchObject({ error: "twin_source_incomplete" });
 });
+
+it.each(["active", "recovered"] as const)("suspends an approved desktop answer in lookup and preview after a queued correction (%s path)", async mode => {
+  const f = await fixture(false, undefined, true);
+  const approved = await f.call("/lessons", { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } });
+  expect(approved.status).toBe(200);
+  const lesson = approved.data.lessons[0]!;
+  if (mode === "recovered") vi.spyOn(f.store, "boundedActivePath").mockReturnValue(null);
+  expect((await f.call("/lookup", { ...f.version(), question: lesson.question })).data.lesson?.id).toBe(lesson.id);
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", replyToId: f.a.id, queueId: randomUUID(), text: "Correction: Monday morning." });
+  const profile = (await f.call()).data;
+  const lookup = (await f.call("/lookup", { ...f.version(), question: lesson.question })).data;
+  const preview = await f.call("/preview", { ...f.version(), key: profile.preview!.key, question: lesson.question, useMemory: true, useProvider: true });
+  expect(preview.status).toBe(200);
+  expect(preview.data.lesson).toBeUndefined();
+  expect(f.writer.mock.calls.flat()).not.toEqual(expect.arrayContaining([expect.stringContaining(lesson.answer)]));
+  expect(lookup.lesson).toBeNull();
+  expect(profile.unavailableLessonIds).toContain(lesson.id);
+});

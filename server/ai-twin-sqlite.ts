@@ -6,7 +6,7 @@ import { storedTwinLesson, twinLessonKey, twinLessonKeys } from "./ai-twin-lesso
 import { storedTwin, twinDiskState } from "./ai-twin-schema.ts";
 
 export type SqliteTwinLesson = z.infer<typeof storedTwinLesson>;
-export type TwinSourceVerifier = (origin: Exclude<SqliteTwinLesson["origin"], "manual" | undefined>) => boolean;
+export type TwinSourceVerifier = (origin: Exclude<SqliteTwinLesson["origin"], "manual" | undefined>, context: { paused: boolean; selected: boolean; automaticEpoch?: string; purpose: "store" | "retrieve" | "view" }) => boolean;
 export const SQLITE_TWIN_LESSON_CAPACITY = 10_000;
 
 export class TwinMemoryRevisionConflict extends Error {}
@@ -273,6 +273,15 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     if (parsed.twin && [parsed.twin.name, parsed.twin.style].some(containsTwinCredential)) throw new TwinMemorySensitiveContent("Remove sensitive content before saving");
     return content;
   }
+  function sourceContext(workspace: string, twinId: string, thread: string) {
+    const row = db.prepare("SELECT profile,revision FROM twin_memory_profile WHERE singleton=1").get();
+    const scope = db.prepare("SELECT all_personal,epoch FROM twin_memory_scope WHERE singleton=1").get();
+    if (!row || typeof row.profile !== "string" || typeof row.revision !== "number" || !scope || (scope.all_personal !== 0 && scope.all_personal !== 1) ||
+        (scope.epoch !== null && (typeof scope.epoch !== "string" || !z.uuid().safeParse(scope.epoch).success)) || (scope.all_personal === 0 && scope.epoch !== null)) throw new Error("Invalid Twin learning scope");
+    const profile = decodeProfile(JSON.parse(row.profile), workspace, twinId, row.revision);
+    return { paused: profile.twin.paused, selected: profile.twin.controls?.sourceIds.includes(thread) ?? false,
+      ...(scope.all_personal === 1 && typeof scope.epoch === "string" ? { automaticEpoch: scope.epoch } : {}) };
+  }
   function removeLessonGrants(workspace: string, twinId: string, revision: number, ids: ReadonlySet<string>, revokedSource?: string) {
     const row = db.prepare("SELECT profile FROM twin_memory_profile WHERE singleton=1 AND workspace=? AND twin_id=? AND revision=?").get(workspace, twinId, revision);
     if (!row || typeof row.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
@@ -389,15 +398,9 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     mayLearnFrom(workspace: string, twinId: string, thread: string, verifySource: (thread: string, scope: { selected: boolean; automaticEpoch?: string }) => boolean) {
       return readSnapshot(workspace, () => {
         assertOwner(workspace, twinId);
-        const row = db.prepare("SELECT profile,revision FROM twin_memory_profile WHERE singleton=1").get();
-        const scope = db.prepare("SELECT all_personal,epoch FROM twin_memory_scope WHERE singleton=1").get();
-        if (!row || typeof row.profile !== "string" || typeof row.revision !== "number" || !scope || (scope.all_personal !== 0 && scope.all_personal !== 1) ||
-            (scope.epoch !== null && (typeof scope.epoch !== "string" || !z.uuid().safeParse(scope.epoch).success)) || (scope.all_personal === 0 && scope.epoch !== null)) throw new Error("Invalid Twin learning scope");
-        const profile = decodeProfile(JSON.parse(row.profile), workspace, twinId, row.revision);
-        const selected = profile.twin.controls?.sourceIds.includes(thread) ?? false;
-        const automatic = scope.all_personal === 1 && typeof scope.epoch === "string";
-        return !profile.twin.paused && (selected || automatic) && guard.allowsSource(twinId, thread) && verifySource(thread, { selected,
-          ...(automatic ? { automaticEpoch: scope.epoch as string } : {}) }) === true;
+        const context = sourceContext(workspace, twinId, thread);
+        return !context.paused && (context.selected || context.automaticEpoch !== undefined) && guard.allowsSource(twinId, thread) && verifySource(thread, { selected: context.selected,
+          ...(context.automaticEpoch ? { automaticEpoch: context.automaticEpoch } : {}) }) === true;
       });
     },
     setLearningScope(workspace: string, twinId: string, expected: number, enabled: boolean, authorize: () => boolean) {
@@ -446,7 +449,10 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         const lesson = validatedLesson(input);
         if (!guard.allows(twinId, lesson.id)) throw new TwinMemoryRevoked("Lesson access withdrawn");
         if (typeof lesson.origin === "object" && !guard.allowsSource(twinId, lesson.origin.thread)) throw new TwinMemoryRevoked("Source access withdrawn");
-        if (typeof lesson.origin === "object" && verifySource?.(lesson.origin) !== true) throw new TwinMemoryRevoked("Source ownership not verified");
+        if (typeof lesson.origin === "object") {
+          const context = sourceContext(workspace, twinId, lesson.origin.thread);
+          if (context.paused || verifySource?.(lesson.origin, { ...context, purpose: "store" }) !== true) throw new TwinMemoryRevoked("Source ownership not verified");
+        }
         const existingRow = db.prepare("SELECT id,source_thread,updated_at,payload FROM twin_memory_lessons WHERE id=?").get(lesson.id);
         const existing = existingRow ? decodeLessonRow(existingRow) : undefined;
         if (existing && JSON.stringify(existing.origin ?? null) !== JSON.stringify(lesson.origin ?? null)) throw new TwinMemoryRevisionConflict("Lesson source changed");
@@ -546,13 +552,14 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     exact(workspace: string, twinId: string, question: string, verifySource?: TwinSourceVerifier) {
       return readSnapshot(workspace, () => {
       assertOwner(workspace, twinId);
+      if (sourceContext(workspace, twinId, "").paused) return;
       const key = twinLessonKey(question);
       if (!key || !/[\p{L}\p{N}]/u.test(key)) return;
       const rows = db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key=? AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) LIMIT 2").all(key);
       if (rows.length !== 1 || !rows[0]) return;
       const lesson = decodeLessonRow(rows[0]);
       if (!twinLessonKeys(lesson).includes(key)) throw new Error("Invalid Twin lesson index");
-      if (!guard.allows(twinId, lesson.id) || (typeof lesson.origin === "object" && (!guard.allowsSource(twinId, lesson.origin.thread) || verifySource?.(lesson.origin) !== true))) return;
+      if (!guard.allows(twinId, lesson.id) || (typeof lesson.origin === "object" && (!guard.allowsSource(twinId, lesson.origin.thread) || verifySource?.(lesson.origin, { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "retrieve" }) !== true))) return;
       return lesson;
       });
     },
@@ -566,7 +573,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         : db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) ORDER BY l.updated_at DESC, l.id LIMIT ?").all(limit);
       const raw = rows.map(decodeLessonRow);
       const last = raw.at(-1);
-      return { items: raw.filter(lesson => guard.allows(twinId, lesson.id) && (typeof lesson.origin !== "object" || (guard.allowsSource(twinId, lesson.origin.thread) && verifySource?.(lesson.origin) === true))),
+      return { items: raw.filter(lesson => guard.allows(twinId, lesson.id) && (typeof lesson.origin !== "object" || (guard.allowsSource(twinId, lesson.origin.thread) && verifySource?.(lesson.origin, { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "view" }) === true))),
         ...(raw.length === limit && last ? { next: { updatedAt: last.updatedAt, id: last.id, generation } } : {}) };
       });
     },

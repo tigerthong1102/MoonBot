@@ -256,12 +256,12 @@ it("requires live source proof when saving or reading a conversation lesson", ()
   const sourced = { ...lesson("When is delivery?"), origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
   expect(() => memory.save("workspace", twinId, 1, sourced)).toThrow("Source ownership not verified");
   expect(() => memory.save("workspace", twinId, 1, sourced, () => false)).toThrow("Source ownership not verified");
-  expect(memory.save("workspace", twinId, 1, sourced, origin => origin.digest === sourced.origin.digest)).toBe(2);
+  expect(memory.save("workspace", twinId, 1, sourced, (origin, context) => origin.digest === sourced.origin.digest && !context.selected && context.purpose === "store")).toBe(2);
   expect(memory.exact("workspace", twinId, sourced.question)).toBeUndefined();
   expect(memory.exact("workspace", twinId, sourced.question, () => false)).toBeUndefined();
-  expect(memory.exact("workspace", twinId, sourced.question, () => true)?.id).toBe(sourced.id);
+  expect(memory.exact("workspace", twinId, sourced.question, (_origin, context) => context.purpose === "retrieve" && !context.paused)?.id).toBe(sourced.id);
   expect(memory.page("workspace", twinId, 10).items).toEqual([]);
-  expect(memory.page("workspace", twinId, 10, undefined, () => true).items[0]?.id).toBe(sourced.id);
+  expect(memory.page("workspace", twinId, 10, undefined, (_origin, context) => context.purpose === "view").items[0]?.id).toBe(sourced.id);
   expect(() => memory.save("workspace", twinId, 2, { ...sourced, origin: "manual" })).toThrow("Lesson source changed");
   db.close();
 });

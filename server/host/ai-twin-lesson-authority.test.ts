@@ -15,6 +15,13 @@ import { Store } from "../store.ts";
 import * as savedConflicts from "./ai-twin-saved-conflicts.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
+function appendBotHistory(store: Store, thread: string, count: number) {
+  const at = Date.now();
+  store.appendLinkedMessages(thread, Array.from({ length: count }, (_, i) => ({
+    sourceId: String(i), message: { at: at + i, role: "bot", kind: "text", text: "Acknowledged." },
+  })));
+}
+
 async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false, closeConnections = false) {
   const dir = mkdtempSync(join(tmpdir(), "twin-sources-"));
   onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
@@ -1073,7 +1080,7 @@ it("checks old and new corrections on a paged desktop transcript and revokes an 
     return result;
   };
   const q = await write("When do we dispatch boxes?");
-  for (let i = 0; i < 2_100; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  appendBotHistory(f.store, thread, 2_100);
   for (const kind of ["activity", "digest", "options"] as const) {
     f.store.appendMessage(thread, { role: "bot", kind, text: "PRIVATE_BOT_PAYLOAD" });
   }
@@ -1338,7 +1345,7 @@ it.each(["paged", "many questions", "uncached"])("checks all authorized sources 
       }));
     };
     await write(initial);
-    if (mode === "paged") for (let i = 0; i < 2_050; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Recorded." });
+    if (mode === "paged") appendBotHistory(f.store, thread, 2_050);
     return { thread, write };
   };
   const question = "When do we ship the parcels?", answer = "Every Friday at noon.";
@@ -1399,7 +1406,7 @@ it("offers to forget only the lesson with a structurally unsupported source duri
     expect(saved.status).toBe(200);
     approved.push({ thread, id: saved.data.lessons.find(lesson => lesson.question === question)!.id });
   }
-  for (const { thread } of approved) for (let i = 0; i < 2_020; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  for (const { thread } of approved) appendBotHistory(f.store, thread, 2_020);
   const [good, bad] = approved;
   f.store.appendMessage(bad!.thread, { role: "bot", kind: "widget", text: "PRIVATE_UNSUPPORTED_PAYLOAD" });
   f.host.clearPersonalEvidence();
@@ -1440,7 +1447,7 @@ it.each([false, true])("keeps a corrected single-source desktop lesson out of re
   const lookup = () => f.call("/lookup", { ...f.version(), question });
   expect((await lookup()).data.lesson?.answer).toBe(answer);
   if (paged) {
-    for (let i = 0; i < 2_100; i++) f.store.appendMessage(thread, { role: "bot", kind: "text", text: "Acknowledged." });
+    appendBotHistory(f.store, thread, 2_100);
     await write("Correction: orders now ship on Monday.");
     let complete = false;
     for (let i = 0; i < 32; i++) {

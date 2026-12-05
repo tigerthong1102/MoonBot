@@ -113,7 +113,7 @@ it("keeps pagination cursors opaque and bound to the workspace and Twin", () => 
   expect(first.items).toEqual([]);
   expect(first.next).toBeTruthy();
   expect(first.next).not.toContain(rows[1]!.id);
-  expect(memory.page("fixture", twinId, 1, () => true, first.next, () => true).items[0]?.id).toBe(rows[0]!.id);
+  expect(memory.page("fixture", twinId, 1, () => true, first.next, () => "verified").items[0]?.id).toBe(rows[0]!.id);
   const altered = (first.next![0] === "A" ? "B" : "A") + first.next!.slice(1);
   expect(() => memory.page("fixture", twinId, 1, () => true, altered)).toThrow("Invalid Twin cursor");
   expect(() => bindTwinProfileGuard(ledger, "another-workspace").openCursor(first.next!)).toThrow("Invalid Twin cursor");

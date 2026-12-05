@@ -86,6 +86,7 @@ it("requires current source proof and a valid scope epoch before automatic scann
   expect(memory.mayLearnFrom("workspace", twinId, "automatic", () => true)).toBe(false);
   memory.updateProfile("workspace", twinId, 3, profile("workspace", twinId, 3, { controls, paused: true }));
   expect(memory.mayLearnFrom("workspace", twinId, "selected", () => true)).toBe(false);
+  expect(() => memory.exact("workspace", twinId, "Any question?")).toThrow("Twin paused");
   db.close();
 });
 
@@ -173,7 +174,7 @@ it("preserves conflicting legacy lessons while refusing an ambiguous lookup", ()
   const b = lesson("When does delivery arrive?", "Monday.");
   memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1), [a, b]);
   expect(memory.page("workspace", "00000000-0000-4000-8000-000000000002", 10, () => true).items).toHaveLength(2);
-  expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", a.question)).toBeUndefined();
+  expect(() => memory.exact("workspace", "00000000-0000-4000-8000-000000000002", a.question)).toThrow("Twin knowledge is ambiguous");
   memory.forget("workspace", "00000000-0000-4000-8000-000000000002", 1, b.id);
   expect(memory.exact("workspace", "00000000-0000-4000-8000-000000000002", a.question)?.answer).toBe("Friday.");
   db.close();
@@ -258,13 +259,14 @@ it("requires live source proof when saving or reading a conversation lesson", ()
   memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), []);
   const sourced = { ...lesson("When is delivery?"), origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
   expect(() => memory.save("workspace", twinId, 1, sourced)).toThrow("Source ownership not verified");
-  expect(() => memory.save("workspace", twinId, 1, sourced, () => false)).toThrow("Source ownership not verified");
-  expect(memory.save("workspace", twinId, 1, sourced, (origin, context) => origin.digest === sourced.origin.digest && !context.selected && context.purpose === "store")).toBe(2);
-  expect(memory.exact("workspace", twinId, sourced.question)).toBeUndefined();
-  expect(memory.exact("workspace", twinId, sourced.question, () => false)).toBeUndefined();
-  expect(memory.exact("workspace", twinId, sourced.question, (_origin, context) => context.purpose === "retrieve" && !context.paused)?.id).toBe(sourced.id);
-  expect(memory.page("workspace", twinId, 10, () => true).items).toEqual([]);
-  expect(memory.page("workspace", twinId, 10, () => true, undefined, (_origin, context) => context.purpose === "view").items[0]?.id).toBe(sourced.id);
+  expect(() => memory.save("workspace", twinId, 1, sourced, () => "revoked")).toThrow("Source ownership not verified");
+  expect(memory.save("workspace", twinId, 1, sourced, (origin, context) => origin.digest === sourced.origin.digest && !context.selected && context.purpose === "store" ? "verified" : "revoked")).toBe(2);
+  expect(() => memory.exact("workspace", twinId, sourced.question)).toThrow("Twin source verification pending");
+  expect(() => memory.exact("workspace", twinId, sourced.question, () => "pending")).toThrow("Twin source verification pending");
+  expect(memory.exact("workspace", twinId, sourced.question, () => "revoked")).toBeUndefined();
+  expect(memory.exact("workspace", twinId, sourced.question, (_origin, context) => context.purpose === "retrieve" && !context.paused ? "verified" : "revoked")?.id).toBe(sourced.id);
+  expect(memory.page("workspace", twinId, 10, () => true)).toMatchObject({ items: [], verificationPending: true });
+  expect(memory.page("workspace", twinId, 10, () => true, undefined, (_origin, context) => context.purpose === "view" ? "verified" : "revoked").items[0]?.id).toBe(sourced.id);
   expect(() => memory.save("workspace", twinId, 2, { ...sourced, origin: "manual" })).toThrow("Lesson source changed");
   db.close();
 });
@@ -289,7 +291,7 @@ it("revokes an empty source and excludes pending lessons before lookup and pagin
   const manual = lesson("When is delivery?", "Friday.");
   const controls = { sourceIds: ["source-a", "empty-source"], phone: false, delegations: [] };
   memory.initialize("workspace", id, 1, profile("workspace", id, 1, { controls }), [revoked, manual]);
-  expect(memory.exact("workspace", id, revoked.question)).toBeUndefined();
+  expect(() => memory.exact("workspace", id, revoked.question)).toThrow("Twin knowledge is ambiguous");
   expect(memory.forgetSource("workspace", id, 1, "source-a", () => true)).toEqual({ revision: 2, removed: 1 });
   expect(memory.exact("workspace", id, revoked.question)?.id).toBe(manual.id);
   expect(memory.page("workspace", id, 1, () => true).items.map(item => item.id)).toEqual([manual.id]);

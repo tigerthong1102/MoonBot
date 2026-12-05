@@ -1,7 +1,7 @@
 import { twinLessonKey } from "../ai-twin-lessons.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { holdsCredential, redactSecretsInText } from "../../shared/redact.ts";
+import { containsTwinCredential } from "../../shared/ai-twin-sensitive.ts";
 import type { AiTwinProfile } from "../../shared/ai-twin.ts";
 import { generatedOwnerReview } from "../ai-twin-generated-review.ts";
 import type { SideJobs } from "../side-jobs.ts";
@@ -18,7 +18,6 @@ const input = z.strictObject({
   useProvider: z.literal(true),
   question: z.string().trim().min(1).max(1000),
 });
-const safe = (text: string) => !holdsCredential(text) && redactSecretsInText(text) === text;
 type Profile = Pick<AiTwinProfile, "id" | "revision" | "paused">;
 
 export function generatedTwinRoute(deps: {
@@ -40,7 +39,7 @@ export function generatedTwinRoute(deps: {
     const destination = writer?.instance.isolatedTextOrigin;
     if (!writer || writer.instance.driverKind !== "openai-compat" || !destination) return null;
     const name = writer.name;
-    if (!selection.model || !safe(name) || !safe(selection.model) || name.length > 128 || selection.model.length > 128)
+    if (!selection.model || containsTwinCredential(name) || containsTwinCredential(selection.model) || name.length > 128 || selection.model.length > 128)
       return null;
     if (
       route?.instance !== writer.instance ||
@@ -80,7 +79,7 @@ export function generatedTwinRoute(deps: {
     if (!req.headers["content-type"]?.match(/^application\/json(?:;|$)/i))
       return json(res, 415, { error: "json_required" });
     const parsed = input.safeParse(await readBody(req, 8192));
-    if (!parsed.success || !safe(parsed.data.question)) return json(res, 400, { error: "invalid_generated_request" });
+    if (!parsed.success || containsTwinCredential(parsed.data.question)) return json(res, 400, { error: "invalid_generated_request" });
     const action = parsed.data;
     function valid() {
       const live = deps.getTwin();
@@ -125,14 +124,14 @@ export function generatedTwinRoute(deps: {
             timeoutMs: 20000,
             signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
             beforeRequest: () => {
-              if (sent || !stillAuthorized() || controller.signal.aborted) throw new Error("Generated request changed");
+              if (sent || containsTwinCredential(action.question) || !stillAuthorized() || controller.signal.aborted) throw new Error("Generated request changed");
               deps.assertUnattended(action.id);
               sent = true;
             },
           },
         )
       ).trim();
-      if (!sent || !stillAuthorized() || !answer || answer.length > 750 || !safe(answer))
+      if (!sent || !stillAuthorized() || !answer || answer.length > 750 || containsTwinCredential(answer))
         return json(res, 409, { error: "generated_unavailable" });
       if (choice) {
         const content = answer === "MATCH" ? choice.answer : undefined;

@@ -496,6 +496,41 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         return { revision: expected + 1, phoneConfigured: enabled };
       }, result => result.revision !== expected, check);
     },
+    // A stored room grant is not a live recipient authorization; the sender must check membership and revocation again.
+    setDelegation(workspace: string, twinId: string, expected: number, room: string, lessonId: string, enabled: boolean,
+      ownerCurrent: () => boolean, grantCurrent: (grant: { room: string; lessonId: string; digest: string }) => boolean) {
+      let granting: { room: string; lessonId: string; digest: string } | undefined;
+      const check = () => {
+        if (ownerCurrent() !== true) throw new TwinMemoryRevoked("Owner access required");
+        if (granting && grantCurrent({ ...granting }) !== true) throw new TwinMemoryRevoked("Room access not authorized");
+      };
+      return transaction(() => {
+        check();
+        assertOwner(workspace, twinId);
+        if (typeof enabled !== "boolean" || !/^[\w-]{1,128}$/u.test(room) || !z.uuid().safeParse(lessonId).success) throw new Error("Invalid Twin permission");
+        const row = db.prepare("SELECT profile FROM twin_memory_profile WHERE singleton=1 AND workspace=? AND twin_id=? AND revision=?").get(workspace, twinId, expected);
+        if (!row || typeof row.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
+        const profile = decodeProfile(JSON.parse(row.profile), workspace, twinId, expected);
+        const controls = profile.twin.controls ?? { sourceIds: [], delegations: [], phone: false };
+        const others = controls.delegations.filter(item => item.room !== room || item.lesson !== lessonId);
+        const present = others.length !== controls.delegations.length;
+        if (present === enabled) return { revision: expected, roomConfigured: enabled };
+        if (enabled) {
+          const source = db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_lessons l WHERE l.id=? AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id)").get(lessonId);
+          if (!source || !guard.allows(twinId, lessonId)) throw new TwinMemoryRevoked("Lesson access withdrawn");
+          const lesson = decodeLessonRow(source);
+          if (lesson.origin !== "manual") throw new TwinMemoryRevoked("Lesson not authorized for room access");
+          if (others.length >= 80) throw new TwinMemoryCapacityExceeded("Twin room grants full");
+          granting = { room, lessonId, digest: createHash("sha256").update(JSON.stringify([lesson.question, lesson.answer, lesson.aliases ?? [], lesson.origin])).digest("hex") };
+          check();
+        }
+        assertRevision(workspace, twinId, expected);
+        const delegations = enabled ? [...others, { room, lesson: lessonId }] : others;
+        const next = { ...profile, twin: { ...profile.twin, revision: expected + 1, updatedAt: Math.max(Date.now(), profile.twin.updatedAt), controls: { ...controls, delegations } } };
+        db.prepare("UPDATE twin_memory_profile SET profile=? WHERE singleton=1").run(encodeProfile(next, workspace, twinId, expected + 1));
+        return { revision: expected + 1, roomConfigured: enabled };
+      }, result => result.revision !== expected, check);
+    },
     createTwin(workspace: string, expectedEpoch: string, profile: unknown) {
       guard.assertWorkspace(workspace);
       return transaction(() => {

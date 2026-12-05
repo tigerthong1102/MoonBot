@@ -108,6 +108,22 @@ it("requires current owner and consent to enable phone access and rolls back a r
   db.close();
 });
 
+it("requires a current room grant for manual lessons and removes it when a lesson changes", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  const manual = lesson("When is delivery?"), conversation = { ...lesson("What is the return window?"), origin: { thread: "thread", message: "message", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [manual, conversation]);
+  expect(() => memory.setDelegation("workspace", twinId, 1, "room-a", conversation.id, true, () => true, () => true)).toThrow("Lesson not authorized for room access");
+  expect(() => memory.setDelegation("workspace", twinId, 1, "room-a", manual.id, true, () => false, () => true)).toThrow("Owner access required");
+  let checks = 0;
+  expect(() => memory.setDelegation("workspace", twinId, 1, "room-a", manual.id, true, () => true, grant => /^[a-f0-9]{64}$/u.test(grant.digest) && ++checks === 1)).toThrow("Room access not authorized");
+  expect(memory.profile("workspace")?.revision).toBe(1);
+  expect(memory.setDelegation("workspace", twinId, 1, "room-a", manual.id, true, () => true, () => true)).toEqual({ revision: 2, roomConfigured: true });
+  expect(memory.profile("workspace")?.profile.twin?.controls?.delegations).toEqual([{ room: "room-a", lesson: manual.id }]);
+  expect(memory.save("workspace", twinId, 2, { ...manual, answer: "Monday." })).toBe(3);
+  expect(memory.profile("workspace")?.profile.twin?.controls?.delegations).toEqual([]);
+  db.close();
+});
+
 it("requires current source proof and a valid scope epoch before automatic scanning", () => {
   const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
   const controls = { sourceIds: ["selected"], phone: false, delegations: [] };

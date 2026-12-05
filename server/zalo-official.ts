@@ -254,7 +254,7 @@ export function createZaloOfficialReader(accountId: string, token: string, reque
 
 export async function receiveOfficialIntoInbox(reader: ReturnType<typeof createZaloOfficialReader>,
   inbox: ReturnType<typeof createZaloInbox>, grantId: string, signal?: AbortSignal,
-  onPersisted?: (event: ZaloEvent) => void, allowed: () => boolean = () => true) {
+  onPersisted?: (event: ZaloEvent) => void, allowed: () => boolean = () => true, distinguishErasure = false) {
   requireEnabled();
   if (!allowed() || inbox.grant(grantId)?.adapter !== "official") return "revoked";
   const lease = inbox.beginOfficialPoll(grantId);
@@ -263,7 +263,7 @@ export async function receiveOfficialIntoInbox(reader: ReturnType<typeof createZ
   try {
     const result = await reader.receiveOnce({
       grant: () => allowed() ? inbox.grant(grantId) : undefined,
-      accept: (event, epoch) => allowed() ? inbox.accept(event, epoch, lease, onPersisted) : "revoked",
+      accept: (event, epoch) => allowed() ? inbox.accept(event, epoch, lease, onPersisted, distinguishErasure) : "revoked",
       signal,
     });
     observed = result === "persisted" || result === "duplicate" || result === "idle" || result === "ignored" || result === "erased" || result === "expired";

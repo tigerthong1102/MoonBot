@@ -78,7 +78,7 @@ export async function runZaloOwnerPoll(options: {
       const receipt = await receiveOfficialIntoInbox(reader, inbox, options.grantId, options.signal, event => {
         options.db.prepare("INSERT OR IGNORE INTO zalo_owner_auto_queue(grantId,sourceId) VALUES(?,?)")
           .run(options.grantId, event.messageId);
-      }, matches);
+      }, matches, true);
       if (!matches()) return "disabled" as const;
       if (receipt !== "persisted" && receipt !== "idle" && receipt !== "ignored" && receipt !== "duplicate" && receipt !== "expired" && receipt !== "erased") {
         return receipt;

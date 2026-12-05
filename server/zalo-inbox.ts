@@ -61,7 +61,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         return Number(db.prepare("DELETE FROM zalo_events WHERE grantId=? AND timestamp BETWEEN ? AND ?").run(grantId, start, end).changes);
       });
     },
-    accept(input: ZaloEvent, grantId: string, lease?: string, onInserted?: (event: ZaloEvent) => void): ZaloReceipt {
+    accept(input: ZaloEvent, grantId: string, lease?: string, onInserted?: (event: ZaloEvent) => void, distinguishErasure = false): ZaloReceipt {
       const parsed = zaloEventInput.safeParse(input);
       if (!parsed.success) throw new Error("Invalid Zalo event");
       const e = parsed.data;
@@ -75,7 +75,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         if (lease !== undefined && !db.prepare("SELECT 1 FROM zalo_poll_leases WHERE lease=? AND grantedTo=? AND until>?").get(lease, grantId, time)) return "revoked";
         const expires = e.timestamp + scope.retentionDays * DAY;
         if (e.timestamp < scope.since || expires <= time) return "expired";
-        if (db.prepare("SELECT 1 FROM zalo_erased_ranges WHERE grantId=? AND ? BETWEEN start AND end").get(grantId, e.timestamp)) return "erased";
+        if (db.prepare("SELECT 1 FROM zalo_erased_ranges WHERE grantId=? AND ? BETWEEN start AND end").get(grantId, e.timestamp)) return distinguishErasure ? "erased" : "revoked";
         if (e.timestamp > time + 300_000) throw new Error("Invalid Zalo event time");
         const key = [e.adapter, e.accountId, e.conversationId, e.conversationType, e.messageId];
         const existing = db.prepare("SELECT grantId,timestamp,text,direction FROM zalo_events WHERE adapter=? AND accountId=? AND conversationId=? AND conversationType=? AND messageId=?").get(...key);

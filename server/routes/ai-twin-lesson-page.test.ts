@@ -53,6 +53,18 @@ it("does not return a page when owner access is revoked during the final source 
   expect(await route(context(`?twinId=${randomUUID()}`).ctx)).toMatchObject({ status: 404 });
 });
 
+it("rejects a tampered cursor without reporting a server failure", async () => {
+  const route = createTwinLessonPageRoute({ owner: () => true, blocked: () => false, pages: () => { throw new Error("Invalid Twin cursor"); } });
+  expect(await route(context(`?twinId=${randomUUID()}&cursor=tampered`).ctx)).toMatchObject({ status: 400, body: { error: "invalid_twin_page" } });
+});
+
+it("checks the source after constructing the response", async () => {
+  let current = true;
+  const item = { id: randomUUID(), get question() { current = false; return "When?"; }, answer: "Friday.", source: "owner" as const, updatedAt: 1 };
+  const route = createTwinLessonPageRoute({ owner: () => true, blocked: () => false, pages: () => ({ page: { items: [item] }, current: () => current }) });
+  expect(await route(context(`?twinId=${randomUUID()}`).ctx)).toMatchObject({ status: 409, body: { error: "twin_changed" } });
+});
+
 it("returns a bounded owner page over HTTP using the SQLite memory", async () => {
   const ledgerDb = new DatabaseSync(":memory:"), memoryDb = new DatabaseSync(":memory:");
   const ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: randomUUID(), initialize: true, current: () => true });

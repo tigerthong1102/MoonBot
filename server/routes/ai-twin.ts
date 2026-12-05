@@ -79,7 +79,11 @@ export function createAiTwinRoutes(deps: {
   const ownerStyle = createOwnerStyleRoutes({ store: deps.store, owner: auth => deps.desktop === true && deps.owner(auth), blocked: deps.blocked, cancelDrafts: () => drafts.cancel() });
   const pages = deps.lessonPages && createTwinLessonPageRoute({ owner: deps.owner, blocked: deps.blocked, pages: deps.lessonPages });
   return async ctx => {
-    if (ctx.path === AI_TWIN_LESSON_PAGE_PATH) return pages ? pages(ctx) : ctx.json(ctx.res, 404, { error: "not_found" });
+    if (ctx.path === AI_TWIN_LESSON_PAGE_PATH) {
+      if (pages) return pages(ctx);
+      ctx.res.setHeader("cache-control", "private, no-store");
+      return ctx.json(ctx.res, 404, { error: "not_found" });
+    }
     if (ctx.path === generatedTwinPath) return generated && deps.owner(ctx.auth) ? generated(ctx) : ctx.json(ctx.res,404,{error:"not_found"});
     if (ctx.path === ZALO_OWNER_STYLE_PATH) return ownerStyle(ctx);
     const { req, res, path, method, auth, json, readBody } = ctx;

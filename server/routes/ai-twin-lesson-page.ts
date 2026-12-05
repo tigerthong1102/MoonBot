@@ -29,19 +29,21 @@ export function createTwinLessonPageRoute(deps: { owner: (auth: RequestAuth) => 
     try {
       const { page, current } = deps.pages(ctx.auth, { twinId: twinId.data, limit: Number(rawLimit), ...(cursor ? { cursor } : {}) });
       if (!deps.owner(ctx.auth)) return ctx.json(ctx.res, 404, { error: "not_found" });
-      if (typeof current !== "function" || current() !== true || deps.blocked()) return ctx.json(ctx.res, 409, { error: "twin_changed" });
-      if (!deps.owner(ctx.auth)) return ctx.json(ctx.res, 404, { error: "not_found" });
-      return ctx.json(ctx.res, 200, {
+      const result = {
         items: page.items.map(({ id, question, answer, aliases, source, origin, allowProvider, updatedAt }) => ({
           id, question, answer, source, updatedAt, ...(aliases ? { aliases } : {}),
           ...(origin ? { origin: typeof origin === "object" ? "conversation" : origin } : {}), ...(allowProvider ? { allowProvider } : {}),
         })),
         ...(page.next ? { next: page.next } : {}), ...(page.verificationPending ? { verificationPending: true } : {}),
-      });
+      };
+      if (typeof current !== "function" || current() !== true || deps.blocked()) return ctx.json(ctx.res, 409, { error: "twin_changed" });
+      if (!deps.owner(ctx.auth)) return ctx.json(ctx.res, 404, { error: "not_found" });
+      return ctx.json(ctx.res, 200, result);
     } catch (error) {
       if (error instanceof TwinMemoryRevoked) return ctx.json(ctx.res, 404, { error: "not_found" });
       if (error instanceof TwinMemoryRevisionConflict) return ctx.json(ctx.res, 409, { error: "twin_changed" });
       if (error instanceof TwinMemoryVerificationPending) return ctx.json(ctx.res, 409, { error: "twin_verification_pending" });
+      if (error instanceof Error && error.message === "Invalid Twin cursor") return ctx.json(ctx.res, 400, { error: "invalid_twin_page" });
       return ctx.json(ctx.res, 503, { error: "twin_page_unavailable" });
     }
   };

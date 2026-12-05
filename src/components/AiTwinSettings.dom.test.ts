@@ -485,9 +485,9 @@ it.each(["hidden", "refocused"])("keeps the one-shot key confirmation across foc
   }
 });
 
-it.each(["twin_source_review_needed", "twin_source_unavailable", "twin_source_incomplete"])("clears a rejected source review and refreshes its conflicting questions for %s", async code => {
+it.each([["twin_source_review_needed", false], ["twin_source_review_needed", true], ["twin_source_unavailable", false], ["twin_source_incomplete", false]] as const)("refreshes conflicting questions for %s (automatic learning=%s)", async (code, automatic) => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
-  const view = { twin, creationEpoch: "initial", lessons: [], controls: { sourceIds: ["personal"], delegations: [], phone: false } };
+  const view = { twin, creationEpoch: "initial", lessons: [], canEnableAllPersonal: automatic, controls: { allPersonal: automatic, sourceIds: automatic ? [] : ["personal"], delegations: [], phone: false } };
   apiMock.mockResolvedValueOnce(view);
   const profile = await mount();
   apiMock.mockResolvedValueOnce({ conversations: [{ id: "personal", label: "Personal" }], rooms: [],
@@ -495,6 +495,11 @@ it.each(["twin_source_review_needed", "twin_source_unavailable", "twin_source_in
   await act(async () => button(profile, "Sources and access").click());
   await act(async () => button(profile, "Review as a lesson").click());
   expect(profile.querySelector("form")).not.toBeNull();
+  const answer = profile.querySelector("form textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(answer, "Keep my edited answer.");
+    answer.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   apiMock.mockImplementation(async (path) => {
     if (path === "/api/ai-twin/lessons") throw new ApiError(code, 409, { error: code });
     if (path === "/api/ai-twin/learning") return { conversations: [{ id: "personal", label: "Personal" }], rooms: [], examples: [], conflictingQuestions: ["Hạn thanh toán?"] };
@@ -504,6 +509,9 @@ it.each(["twin_source_review_needed", "twin_source_unavailable", "twin_source_in
   expect(profile.textContent).toContain("The source suggestion is no longer available or has conflicting answers.");
   expect(document.activeElement?.textContent).toContain("The source suggestion is no longer available or has conflicting answers.");
   expect(apiMock.mock.calls.filter(([path]) => path === "/api/ai-twin")).toHaveLength(code === "twin_source_review_needed" ? 1 : 2);
+  if (code === "twin_source_review_needed") {
+    expect(profile.querySelector<HTMLTextAreaElement>("form textarea")?.value).toBe("Keep my edited answer.");
+  }
   expect(profile.querySelector('[role="status"]')?.textContent).toContain("Hạn thanh toán?");
   expect([...profile.querySelectorAll("button")].some(node => node.textContent?.trim() === "Review as a lesson")).toBe(false);
 });

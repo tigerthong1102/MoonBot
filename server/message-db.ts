@@ -337,7 +337,6 @@ export function readTwinOwnerPage(threadId: string, after: number, limit: number
   return { messages, next: rows.length > limit ? { source: "sqlite" as const, position: page.at(-1)!.position } : undefined };
 }
 
-/** Re-read a small proven linear path's user evidence at the current active leaf. */
 export function readTwinLinearEvidence(threadId: string, last: string | null, users: ReadonlySet<string>): Message[] | null {
   const leaf = prepared(ACTIVE_LEAF).get(threadId) as { active_leaf_id: string | null } | undefined;
   if (!last || leaf?.active_leaf_id !== last || users.size > 128) return null;

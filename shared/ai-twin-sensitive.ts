@@ -13,14 +13,27 @@ function luhn(value: string): boolean {
 
 function securityWords(text: string): string {
   return text.normalize("NFKD").replace(/[\p{M}\p{Default_Ignorable_Code_Point}]/gu, "")
-    .toLowerCase().replace(/đ/gu, "d").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    .toLowerCase().replace(/đ/gu, "d").replace(/ı/gu, "i").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
+// Keep language coverage in sync with the independent Inbox release fixtures.
+// Punctuation and spacing vary within compounds and contractions.
 const localizedCodeLabels = [
-  "Bestätigungscode", "Verifizierungscode", "Sicherheitscode", "kod weryfikacyjny", "doğrulama kodu",
-  "код подтверждения", "код підтвердження", "認証コード", "確認コード", "验证码", "驗證碼",
-  "인증 코드", "인증코드", "सत्यापन कोड",
-].map(securityWords);
+  "Bestätigungscode", "Verifizierungscode", "Sicherheitscode", "Authentifizierungscode", "Zugangscode", "Zugriffscode", "Anmeldecode", "Einmalcode", "Passwort", "Kennwort",
+  "código de verificación", "código de seguridad", "código de autenticación", "código de acceso", "código de inicio de sesión", "contraseña",
+  "code de vérification", "code de sécurité", "code d’authentification", "code de connexion", "code d’accès", "mot de passe",
+  "सत्यापन कोड", "प्रमाणीकरण कोड", "एक्सेस कोड", "प्रवेश कोड", "सुरक्षा कोड", "पासवर्ड",
+  "認証コード", "確認コード", "アクセスコード", "ログインコード", "暗証番号", "パスワード",
+  "código de verificação", "código de segurança", "código de autenticação", "código de acesso",
+  "验证码", "驗證碼", "认证码", "認證碼", "访问码", "存取碼", "存取代碼", "访问代码", "認證代碼", "登入碼", "登录码", "密码", "密碼",
+  "код підтвердження", "код автентифікації", "код аутентифікації", "код доступу", "код входу", "код безпеки", "пароль",
+  "mã truy cập", "mã đăng nhập", "mã xác thực", "mã xác minh", "mã xác nhận",
+  "doğrulama kodu", "erişim kodu", "giriş kodu", "güvenlik kodu",
+  "kod weryfikacyjny", "kod uwierzytelniający", "kod uwierzytelniania", "kod dostępu", "kod logowania", "hasło",
+  "код подтверждения", "код аутентификации", "код авторизации", "код доступа", "код входа", "код безопасности",
+  "codice di verifica", "codice di sicurezza", "codice di autenticazione", "codice di accesso", "codice d’accesso",
+  "인증 코드", "인증 번호", "액세스 코드", "접근 코드", "접속 코드", "로그인 코드", "비밀번호",
+].map(label => securityWords(label).replaceAll(" ", ""));
 
 // Withhold authentication labels even without an adjacent value. A question, alias,
 // or earlier turn may supply the label while the answer contains only the secret.
@@ -29,8 +42,9 @@ function authenticationMaterial(words: string): boolean {
   if (/\b(?:verif(?:y|ication)|auth(?:entication|orization)?|security|confirmation|access|backup|recovery|reset|unlock|login|log in|sign in|sms|email|activation|validation|challenge|device pairing) ?(?:codes?|tokens?|keys?|pins?|secrets?|numbers?)\b/u.test(words)) return true;
   if (/\b(?:client secret|secret key|api secret|session (?:cookie|token)|bearer token|personal access token|recovery words|mnemonic phrase|security answer|card verification value)\b/u.test(words)) return true;
   if (/\bma (?:xac (?:thuc|nhan|minh)|bao mat|dang nhap|khoi phuc|du phong|dung mot lan|mo khoa|kich hoat|kiem tra bao mat)\b/u.test(words)) return true;
-  if (/\b(?:codigo de (?:verificacao|verificacion|seguranca|seguridad)|code de (?:verification|securite)|codice di (?:verifica|sicurezza))\b/u.test(words)) return true;
-  return localizedCodeLabels.some(label => words.includes(label));
+  if (/\b(?:senha|sifre)\b/u.test(words)) return true;
+  const compact = words.replaceAll(" ", "");
+  return localizedCodeLabels.some(label => compact.includes(label));
 }
 
 export function containsTwinCredential(text: string): boolean {

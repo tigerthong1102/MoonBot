@@ -37,7 +37,9 @@ class PhoneTwinChatTest {
             assertFails { chat.send("example", q) }
             assertFails { chat.saveDraft("example", q) }
             chat.send("How do I change a password safely?")
-            for (policy in listOf("Your password is case-sensitive.", "The API key is generated in Settings.")) {
+            val reference = "Reference 41111111-1111-4111-8111-111111111111"
+            assertFails { chat.send(reference + " card 4111 1111 1111 1111") }
+            for (policy in listOf(reference, "Your password is case-sensitive.", "The API key is generated in Settings.")) {
                 chat.saveDraft(policy, null)
                 chat.send(policy)
                 assertFails { chat.send(policy + "\nToken=fixture") }

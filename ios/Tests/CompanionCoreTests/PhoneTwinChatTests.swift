@@ -23,7 +23,9 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertThrowsError(try chat.send("example", replyingTo: q))
         XCTAssertThrowsError(try chat.saveDraft("example", parent: q))
         _ = try chat.send("How do I change a password safely?")
-        for policy in ["Your password is case-sensitive.", "The API key is generated in Settings."] {
+        let reference = "Reference 41111111-1111-4111-8111-111111111111"
+        XCTAssertThrowsError(try chat.send(reference + " card 4111 1111 1111 1111"))
+        for policy in [reference, "Your password is case-sensitive.", "The API key is generated in Settings."] {
             try chat.saveDraft(policy, parent: nil)
             _ = try chat.send(policy)
             XCTAssertThrowsError(try chat.send(policy + "\nToken=fixture"))

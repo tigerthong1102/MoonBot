@@ -64,7 +64,7 @@ export function createAiTwinRoutes(deps: {
   phone: (auth: RequestAuth) => boolean;
   canEnablePhone: boolean;
   desktop?: boolean;
-  learning: (auth: RequestAuth, sources: readonly string[]) => AiTwinLearningView;
+  learning: (auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string; question?: string }) => AiTwinLearningView;
   learnedStyle: (auth: RequestAuth, sources: readonly string[]) => AiTwinLearningView["style"];
   blocked: () => boolean;
 }): RouteHandler {
@@ -114,8 +114,8 @@ export function createAiTwinRoutes(deps: {
       }
       if (method === "GET" && path === AI_TWIN_PATH) return replyProfile(200, store.get());
       if (method === "GET" && path === AI_TWIN_LEARNING_PATH) {
-        const view = store.get();
-        return json(res, 200, deps.learning(auth, view.twin?.paused ? [] : view.controls?.sourceIds ?? []));
+        const view = store.reviewContext();
+        return json(res, 200, deps.learning(auth, view.twin?.paused ? [] : view.sourceIds));
       }
       if (!allowed.includes(method)) {
         res.setHeader("allow", allowed.join(", "));
@@ -140,12 +140,19 @@ export function createAiTwinRoutes(deps: {
         let source: TwinExampleSource | undefined;
         if ("saveAsLesson" in next.data && next.data.example) {
           const { thread, message } = next.data.example;
-          source = deps.source(auth, thread, message);
-          const current = store.get();
-          if (!current.twin || current.twin.paused || !current.controls?.sourceIds.includes(thread) || !source || source.digest !== next.data.example.digest ||
-              !deps.learning(auth, [thread]).examples.some((example) => example.message === message)) {
+          const current = store.reviewContext();
+          if (!current.twin || current.twin.id !== next.data.id || current.twin.revision !== next.data.revision || current.twin.paused || !current.sourceIds.includes(thread)) {
             throw new TwinConflict();
           }
+          const learning = deps.learning(auth, current.sourceIds, { thread, message, question: next.data.question });
+          if (!learning.examples.some((example) => example.thread === thread && example.message === message)) {
+            if (learning.incompleteSources?.length) return json(res, 409, { error: "twin_source_incomplete" });
+            source = deps.source(auth, thread, message);
+            if (!source || source.digest !== next.data.example.digest) return json(res, 409, { error: "twin_source_unavailable" });
+            return json(res, 409, { error: "twin_source_review_needed" });
+          }
+          source = deps.source(auth, thread, message);
+          if (!source || source.digest !== next.data.example.digest) return json(res, 409, { error: "twin_source_unavailable" });
         }
         const view = "saveAsLesson" in next.data ? store.saveLesson(next.data, source) : store.forgetLesson(next.data);
         drafts.cancel();

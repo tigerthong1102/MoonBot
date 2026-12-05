@@ -16,6 +16,7 @@ import { createChatFollowupDb, type FollowupPayload } from "./chat-followup-db.t
 import { createSkillUsage, SKILL_USAGE_SCHEMA } from "./learned-skill-usage.ts";
 export type { FollowupPayload, FollowupStatus, ChatFollowup } from "./chat-followup-db.ts";
 import type { Message } from "./store.ts";
+import { createBoundedMessageReads } from "./bounded-message-db.ts";
 
 import { BOT_TEXT_MESSAGE_INDEXES_SQL } from "./message-db-bot-text-indexes.ts";
 import { ensureMemoryIndex } from "./message-db-memory-index.ts";
@@ -329,6 +330,8 @@ export function readMessage(threadId: string, messageId: string): Message | null
 export interface ThreadTailRows extends ThreadRows {
   hasMore?: boolean;
 }
+
+export const { readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath } = createBoundedMessageReads(prepared);
 
 export function readThreadTail(threadId: string, legacyFile: string, limit: number): ThreadTailRows {
   const rows = prepared("SELECT json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?").all(threadId, limit + 1) as Array<{ json: string }>;

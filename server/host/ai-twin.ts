@@ -560,7 +560,10 @@ export function createAiTwinHost(deps: {
           break;
         }
       }
-      if (!transcriptCurrent()) { verifying?.("incomplete"); return new Set<string>(); }
+      if (!transcriptCurrent() || (desktop && [...(scope?.selected ?? []), ...sources.map(source => source.thread)].some(thread => deps.desktopProof?.sourceCurrent?.(thread) === false))) {
+        verifying?.("incomplete");
+        return new Set<string>();
+      }
       if (savedScan.status) verifying?.(savedScan.status === "too_large" ? "incomplete" : savedScan.status);
       if (scope?.automatic && !scope.automatic.current()) { verifying?.("scanning"); return new Set<string>(); }
       if (scope?.rows.some(row => row.incompleteEvidence)) verifying?.("incomplete");

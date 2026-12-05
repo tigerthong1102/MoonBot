@@ -22,7 +22,7 @@ class PhoneTwinChatTest {
         val file = File(temp.root, "safe.sqlite")
         PhoneTwinChat(file).use { chat ->
             val samples = listOf("""{"password":"abc","other":"keep"}""", "ＡＰＩ＿ＫＥＹ： abcdef", "Mật khẩu là private", "Bear" + "er fixture-12345678",
-                "OTP ４２１３６９", "4111 1111 1111 1111", "sk-" + "fixture123456", "１２３４５６", "to\u200Bken=test")
+                "Basic ZGVtbzpwYXNz", "Authorization: Basic YTpi", "OTP ４２１３６９", "4111 1111 1111 1111", "sk-" + "fixture123456", "１２３４５６", "to\u200Bken=test")
             for (value in samples) {
                 chat.saveDraft("superseded-local-twin-draft", null)
                 assertFails { chat.saveDraft(value, null) }
@@ -39,7 +39,7 @@ class PhoneTwinChatTest {
             chat.send("How do I change a password safely?")
             val reference = "Reference 41111111-1111-4111-8111-111111111111"
             assertFails { chat.send(reference + " card 4111 1111 1111 1111") }
-            for (policy in listOf(reference, "Your password is case-sensitive.", "The API key is generated in Settings.")) {
+            for (policy in listOf(reference, "What are the basic rules?", "We teach basic mathematics.", "Your password is case-sensitive.", "The API key is generated in Settings.")) {
                 chat.saveDraft(policy, null)
                 chat.send(policy)
                 assertFails { chat.send(policy + "\nToken=fixture") }

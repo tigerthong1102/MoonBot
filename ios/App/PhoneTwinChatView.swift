@@ -64,11 +64,15 @@ struct PhoneTwinChatView: View {
                     else { Text("Source question was deleted.", tableName: "PhoneTwin") }
                     Button { setDraft(draft, replyingTo: nil, prompt: nil) } label: { Text("Cancel reply", tableName: "PhoneTwin") }
                 }
-                TextField(text: Binding(get: { draft }, set: { if $0.utf16.count <= 2000 { setDraft($0, replyingTo: replyTo, prompt: prompt) } }), axis: .vertical) { Text("Message", tableName: "PhoneTwin") }
+                if sensitive {
+                    SecureField(text: draftBinding) { Text("Message", tableName: "PhoneTwin") }
+                } else {
+                    TextField(text: draftBinding, axis: .vertical) { Text("Message", tableName: "PhoneTwin") }
+                }
                 Button {
                     if mutate(latest: true, { _ = try $0.send(draft, replyingTo: replyTo) }) { draft = ""; replyTo = nil; prompt = nil }
                 } label: { Text("Send", tableName: "PhoneTwin") }
-                .disabled(paused || (replyTo != nil && prompt == nil) || draft.utf16.count > 2000 || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(paused || sensitive || (replyTo != nil && prompt == nil) || draft.utf16.count > 2000 || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .opacity(phase == .active ? 1 : 0)
@@ -102,6 +106,10 @@ struct PhoneTwinChatView: View {
             load([])
         }
         catch { failed = true }
+    }
+
+    private var draftBinding: Binding<String> {
+        Binding(get: { draft }, set: { if $0.utf16.count <= 2000 { setDraft($0, replyingTo: replyTo, prompt: prompt) } })
     }
 
     private func setDraft(_ body: String, replyingTo id: Int64?, prompt: String?) {

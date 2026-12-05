@@ -9,6 +9,7 @@ public enum PhoneTwinSensitive {
         #"\b(?:bearer|basic)\s+[a-z0-9+/_.=-]{4,}|\b(?:otp|pin|cvv|cvc|ma\s*xac\s*thuc|verification\s*code)\D{0,20}\d{3,8}\b"#,
         #"(?:\bsk-(?:proj-|ant-|live-)?[a-z0-9_-]{8,}|\b(?:gh[pousr]_|github_pat_|xox[baprs]-|akia|asia|aiza|rk_live_|sk_live_|sk_test_)[a-z0-9_-]{8,}|-----begin [a-z ]*private key-----|\beyj[a-z0-9_-]{5,}\.[a-z0-9_-]{6,}\.[a-z0-9_-]{6,})"#,
     ].map { try! NSRegularExpression(pattern: $0) }
+    private static let policySentence = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(?:(?:q|a|hoi|dap):[ \t]*)?(?:(?:(?:your|the|a)[ \t]+)?password[ \t]+is[ \t]+(?:case[- ](?:in)?sensitive|required|optional)|(?:the[ \t]+)?api[ _-]+key[ \t]+is[ \t]+(?:created|generated|managed|configured)[ \t]+(?:in|under)[ \t]+(?:the[ \t]+)?(?:account[ \t]+|developer[ \t]+)?settings)\.?[ \t]*$"#)
     private static let card = try! NSRegularExpression(pattern: #"(?<![0-9])(?:[0-9][\s-]?){12,18}[0-9](?![0-9])"#)
 
     public static func blocks(_ input: String) -> Bool {
@@ -21,6 +22,8 @@ public enum PhoneTwinSensitive {
             } else if scalar == "đ" { text += "d" }
             else { text.unicodeScalars.append(scalar) }
         }
+        let original = NSRange(text.startIndex..., in: text)
+        text = policySentence.stringByReplacingMatches(in: text, range: original, withTemplate: "")
         let range = NSRange(text.startIndex..., in: text)
         if patterns.contains(where: { $0.firstMatch(in: text, range: range) != nil }) { return true }
         for match in card.matches(in: text, range: range) {

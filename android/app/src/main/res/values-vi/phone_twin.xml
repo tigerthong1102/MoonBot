@@ -15,4 +15,5 @@
     <string name="phone_twin_older">Tin nhắn cũ hơn</string>
     <string name="phone_twin_newer">Tin nhắn mới hơn</string>
     <string name="phone_twin_deleted_source">Câu hỏi nguồn đã bị xóa.</string>
+    <string name="phone_twin_sensitive">Hãy bỏ thông tin đăng nhập hoặc thanh toán trước khi lưu. Nội dung bị chặn chưa được lưu.</string>
 </resources>

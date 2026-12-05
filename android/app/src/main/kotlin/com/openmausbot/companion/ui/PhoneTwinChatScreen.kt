@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
+import com.openmausbot.companion.storage.PhoneTwinSensitiveContent
 import com.openmausbot.companion.storage.PhoneTwinChat
 import java.io.File
 
@@ -50,6 +51,7 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
     var draft by remember { mutableStateOf("") }
     var replyTo by remember { mutableStateOf<Long?>(null) }
     var prompt by remember { mutableStateOf<String?>(null) }
+    var sensitive by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableStateOf(0) }
     var unlocked by remember { mutableStateOf(false) }
@@ -61,6 +63,7 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
     LifecycleResumeEffect(Unit) {
         onPauseOrDispose {
             unlocked = false
+            sensitive = false
             try { chat?.saveDraft(draft, replyTo) } catch (_: Exception) { failed = true }
             chat?.close()
             chat = null
@@ -75,7 +78,7 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
         draft = body
         replyTo = parent
         prompt = question
-        try { chat?.saveDraft(body, parent) } catch (_: Exception) { failed = true }
+        try { chat?.saveDraft(body, parent); sensitive = false } catch (_: PhoneTwinSensitiveContent) { sensitive = true } catch (_: Exception) { failed = true }
     }
     fun load(pages: List<Long>) {
         val store = chat ?: return
@@ -105,7 +108,8 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
             change(store)
             load(if (latest) emptyList() else cursors)
             true
-        } catch (_: Exception) { failed = true; false }
+        } catch (_: PhoneTwinSensitiveContent) { sensitive = true; false }
+        catch (_: Exception) { failed = true; false }
     }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -123,6 +127,7 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
             }) { Text(title) }
             if (unlockFailed) Text(stringResource(R.string.phone_twin_credentials))
         }
+        if (unlocked && sensitive) item { Text(stringResource(R.string.phone_twin_sensitive)) }
         if (unlocked && failed) item {
             Text(stringResource(R.string.phone_twin_failed))
             TextButton(onClick = { retry++ }) { Text(stringResource(R.string.phone_twin_retry)) }

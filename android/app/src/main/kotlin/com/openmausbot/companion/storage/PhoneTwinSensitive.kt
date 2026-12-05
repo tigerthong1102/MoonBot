@@ -1,0 +1,36 @@
+package com.openmausbot.companion.storage
+
+import java.text.Normalizer
+
+/** A local safeguard for recognized credential formats. Never put input in an error or log. */
+internal object PhoneTwinSensitive {
+    private val patterns = listOf(
+        Regex("""(?m)^\s*(?:(?:a|dap):\s*)?[0-9]{6}\s*$"""),
+        Regex("""\b(?:password|passwd|passphrase|mat\s*khau|senha|api[\s_-]*key|access[\s_-]*key|private[\s_-]*key|client[\s_-]*secret|secret[\s_-]*key|authorization|(?:refresh[\s_-]*|access[\s_-]*|auth[\s_-]*)?token|pin|otp|ma\s*(?:otp|xac\s*thuc)|(?:one[\s-]*time|verification|security)[\s-]*(?:passcode|code)|card\s*(?:number|no)|so\s*the|cvv|cvc)\b["']?\s*(?::|=|\bis\b|\bla\b|\be\b)"""),
+        Regex("""\b(?:password|passwd|passphrase|mat\s*khau|senha|api[\s_-]*key|token|pin|otp|ma\s*xac\s*thuc|verification\s*code)\b[^?\n]{0,48}[?？]\s*\n\s*(?:a|dap):"""),
+        Regex("""\b(?:bearer|basic)\s+[a-z0-9+/_.=-]{4,}|\b(?:otp|pin|cvv|cvc|ma\s*xac\s*thuc|verification\s*code)\D{0,20}\d{3,8}\b"""),
+        Regex("""(?:\bsk-(?:proj-|ant-|live-)?[a-z0-9_-]{8,}|\b(?:gh[pousr]_|github_pat_|xox[baprs]-|akia|asia|aiza|rk_live_|sk_live_|sk_test_)[a-z0-9_-]{8,}|-----begin [a-z ]*private key-----|\beyj[a-z0-9_-]{5,}\.[a-z0-9_-]{6,}\.[a-z0-9_-]{6,})"""),
+    )
+    private val card = Regex("""(?<![0-9])(?:[0-9][\s-]?){12,18}[0-9](?![0-9])""")
+
+    fun blocks(input: String): Boolean {
+        val text = buildString {
+            val folded = Normalizer.normalize(input, Normalizer.Form.NFKD).lowercase()
+            folded.codePoints().forEach { code ->
+                when (Character.getType(code)) {
+                    Character.FORMAT.toInt(), Character.NON_SPACING_MARK.toInt() -> Unit
+                    Character.DECIMAL_DIGIT_NUMBER.toInt() -> append(Character.digit(code, 10))
+                    else -> appendCodePoint(if (code == 'đ'.code) 'd'.code else code)
+                }
+            }
+        }
+        if (patterns.any { it.containsMatchIn(text) }) return true
+        return card.findAll(text).any { match ->
+            val digits = match.value.filter { it in '0'..'9' }
+            digits.any { it != digits.first() } && digits.reversed().mapIndexed { index, digit ->
+                val value = digit.digitToInt() * if (index % 2 == 0) 1 else 2
+                if (value > 9) value - 9 else value
+            }.sum() % 10 == 0
+        }
+    }
+}

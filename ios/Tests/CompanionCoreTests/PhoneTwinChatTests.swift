@@ -2,6 +2,30 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testSensitiveContentIsRejectedBeforeSavingAndClearsPartialDraft() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let chat = try PhoneTwinChat(path: path)
+        let samples = ["ＡＰＩ＿ＫＥＹ： abcdef", "Mật khẩu là private", "Bear" + "er fixture-12345678",
+            "OTP ４２１３６９", "4111 1111 1111 1111", "sk-" + "fixture123456", "１２３４５６", "to\u{200B}ken=test"]
+        for sample in samples {
+            try chat.saveDraft("superseded-local-twin-draft", parent: nil)
+            XCTAssertThrowsError(try chat.saveDraft(sample, parent: nil))
+            XCTAssertTrue(try chat.draft().body.isEmpty)
+            XCTAssertThrowsError(try chat.send(sample))
+        }
+        XCTAssertTrue(try chat.page().entries.isEmpty)
+        let disk = try Data(contentsOf: URL(fileURLWithPath: path))
+        XCTAssertNil(disk.range(of: Data("superseded-local-twin-draft".utf8)))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path + "-wal"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path + "-journal"))
+        let q = try chat.send("What is the password?")
+        XCTAssertThrowsError(try chat.send("example", replyingTo: q))
+        XCTAssertThrowsError(try chat.saveDraft("example", parent: q))
+        _ = try chat.send("How do I change a password safely?")
+        _ = try chat.send("4432 1098 7654 3210")
+    }
+
     func testReplyTracksApprovalAmbiguityAndSourceAcrossRestart() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

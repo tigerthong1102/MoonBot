@@ -11,6 +11,8 @@ public struct PhoneTwinEntry: Identifiable {
     public let recalled: String?
 }
 
+public enum PhoneTwinContentError: Error { case sensitive }
+
 private enum ChatError: Error { case storage, invalidMessage, missingQuestion }
 
 public final class PhoneTwinChat {
@@ -25,6 +27,7 @@ public final class PhoneTwinChat {
         }
         do {
             for command in [
+                "PRAGMA journal_mode=DELETE",
                 "PRAGMA secure_delete=ON",
                 "CREATE TABLE IF NOT EXISTS chat(id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT NOT NULL, parent INTEGER, question TEXT, answer TEXT, approved INTEGER NOT NULL DEFAULT 0)",
                 "CREATE TABLE IF NOT EXISTS draft(slot INTEGER PRIMARY KEY CHECK(slot=1),body TEXT NOT NULL,parent INTEGER)",
@@ -76,8 +79,23 @@ public final class PhoneTwinChat {
         return nil
     }
 
+    private func checkChatContent(_ body: String, parent: Int64?) throws {
+        var content = body
+        if let parent {
+            try statement("SELECT body FROM chat WHERE id=?") { query in
+                sqlite3_bind_int64(query, 1, parent)
+                if try step(query), let prompt = text(query, 0) { content = prompt + "\nA: " + body }
+            }
+        }
+        if PhoneTwinSensitive.blocks(content) {
+            try statement("DELETE FROM draft") { _ = try step($0) }
+            throw PhoneTwinContentError.sensitive
+        }
+    }
+
     @discardableResult public func send(_ text: String, replyingTo: Int64? = nil) throws -> Int64 {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        try checkChatContent(body, parent: replyingTo)
         guard !body.isEmpty, body.utf16.count <= 2000, !body.utf8.contains(0) else { throw ChatError.invalidMessage }
         if let parent = replyingTo {
             try statement("""
@@ -104,6 +122,7 @@ public final class PhoneTwinChat {
     }
 
     public func saveDraft(_ body: String, parent: Int64?) throws {
+        try checkChatContent(body, parent: parent)
         guard body.utf16.count <= 2000, !body.utf8.contains(0) else { throw ChatError.invalidMessage }
         try statement("INSERT OR REPLACE INTO draft(slot,body,parent) VALUES(1,?,?)") { query in
             try bind(body, to: query, at: 1)
@@ -113,13 +132,24 @@ public final class PhoneTwinChat {
     }
 
     public func draft() throws -> (body: String, parent: Int64?, prompt: String?) {
-        try statement("SELECT d.body,d.parent,c.body FROM draft d LEFT JOIN chat c ON c.id=d.parent WHERE d.slot=1") { query in
+        let saved: (String, Int64?, String?) = try statement("SELECT d.body,d.parent,c.body FROM draft d LEFT JOIN chat c ON c.id=d.parent WHERE d.slot=1") { query in
             guard try step(query) else { return ("", nil, nil) }
             return (text(query, 0) ?? "", sqlite3_column_type(query, 1) == SQLITE_NULL ? nil : sqlite3_column_int64(query, 1), text(query, 2))
         }
+        if PhoneTwinSensitive.blocks((saved.2.map { $0 + "\nA: " } ?? "") + saved.0) {
+            try statement("DELETE FROM draft") { _ = try step($0) }
+            return ("", nil, nil)
+        }
+        return saved
     }
 
     public func approve(_ id: Int64, enabled: Bool) throws {
+        if enabled {
+            try statement("SELECT question,answer FROM chat WHERE id=?") { query in
+                sqlite3_bind_int64(query, 1, id)
+                if try step(query), PhoneTwinSensitive.blocks((text(query, 0) ?? "") + "\nA: " + (text(query, 1) ?? "")) { throw PhoneTwinContentError.sensitive }
+            }
+        }
         try statement("UPDATE chat SET approved=? WHERE id=? AND question IS NOT NULL") { query in
             sqlite3_bind_int(query, 1, enabled ? 1 : 0)
             sqlite3_bind_int64(query, 2, id)
@@ -139,6 +169,7 @@ public final class PhoneTwinChat {
             try bind(question, to: query, at: 1)
             guard try step(query), sqlite3_column_int64(query, 0) < id, sqlite3_column_int(query, 2) == 1 else { return nil }
             let answer = text(query, 1)
+            if PhoneTwinSensitive.blocks(question + "\nA: " + (answer ?? "")) { return nil }
             return try step(query) ? nil : answer
         }
     }

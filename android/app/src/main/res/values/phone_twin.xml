@@ -15,4 +15,5 @@
     <string name="phone_twin_older">Older messages</string>
     <string name="phone_twin_newer">Newer messages</string>
     <string name="phone_twin_deleted_source">Source question was deleted.</string>
+    <string name="phone_twin_sensitive">Remove credentials or payment details before saving. The blocked content was not saved.</string>
 </resources>

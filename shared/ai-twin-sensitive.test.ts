@@ -9,13 +9,14 @@ it.each([
   "OTP: 123456",
   "ma xac thuc 123456",
   "Bearer abcdefghijklmnop",
+  "Basic dXNlcjpwYXNz",
   "Card 4111 1111 1111 1111",
   "sk-test-abcdefghijklmnopqrstuvwxyz",
 ])("rejects a recognized credential in a Twin lesson", (text) => {
   expect(containsTwinCredential(text)).toBe(true);
 });
 
-it.each(["What is your password policy?", "Your password is case-sensitive.", "The API key is generated in Settings.", "The invoice is 1250000 VND.", "Delivery is every Friday."])("does not reject ordinary business text", (text) => {
+it.each(["What is your password policy?", "Your password is case-sensitive.", "The API key is generated in Settings.", "The invoice is 1250000 VND.", "Delivery is every Friday.", "basic rules", "basic mathematics"])("does not reject ordinary business text", (text) => {
   expect(containsTwinCredential(text)).toBe(false);
 });
 

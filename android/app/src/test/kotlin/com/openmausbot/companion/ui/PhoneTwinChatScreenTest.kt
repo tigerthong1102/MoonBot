@@ -47,6 +47,35 @@ class PhoneTwinChatScreenTest {
         }
     }
 
+    @Test fun exportRequiresApprovalAndDeleteRequiresConfirmation() {
+        val ctx = compose.activity
+        val file = File(ctx.noBackupFilesDir, "profile-ui.sqlite")
+        val output = File(ctx.cacheDir, "approved-test-export.json")
+        PhoneTwinChat(file).use { store ->
+            val lesson = store.send("Q: When?\nA: Friday")
+            store.approve(lesson, true)
+            store.send("Q: Draft?\nA: Private")
+            val pending = androidx.compose.runtime.mutableStateOf<android.net.Uri?>(android.net.Uri.fromFile(output))
+            compose.setContent {
+                androidx.compose.foundation.layout.Column {
+                    PhoneTwinProfile(store, pending.value, {}, { pending.value = null }, {}, {})
+                }
+            }
+            compose.onNodeWithText("Twin name").performTextInput("Local")
+            compose.onNodeWithText("Create named Twin").performClick()
+            compose.onNodeWithText("Save approved lessons to selected file").performClick()
+            val result = org.json.JSONObject(output.readText())
+            assertEquals("Local", result.getString("name"))
+            assertEquals(1, result.getJSONArray("lessons").length())
+            compose.onNodeWithText("Pause learning and recall").performClick()
+            assertTrue(store.profile().paused)
+            compose.onNodeWithText("Delete local Twin").performClick()
+            compose.onNodeWithText("Cancel").performClick()
+            assertTrue(store.profile().paused)
+            output.delete()
+        }
+    }
+
     @Test fun pasteSelectApproveAndWithdrawImportedExcerpts() {
         val file = File(compose.activity.noBackupFilesDir, "excerpt-ui.sqlite")
         PhoneTwinChat(file).use { store ->

@@ -27,4 +27,21 @@
     <string name="twin_import_pasted">Pasted transcript</string>
     <string name="twin_import_withdraw">Withdraw imported source</string>
     <string name="twin_import_error">Could not import this text. Check the format and limits.</string>
+    <string name="twin_profile_title">Twin profile and permissions</string>
+    <string name="twin_profile_offline">Offline Twin looks up your approved answers by exact question. It uses no AI model, provider, network or paired computer.</string>
+    <string name="twin_profile_name">Twin name</string>
+    <string name="twin_profile_create">Create named Twin</string>
+    <string name="twin_profile_save">Save name</string>
+    <string name="twin_profile_pause">Pause learning and recall</string>
+    <string name="twin_profile_resume">Resume learning and recall</string>
+    <string name="twin_profile_paused">Learning and recall are paused.</string>
+    <string name="twin_profile_export_help">Export saves approved, unambiguous question and answer pairs as readable JSON. Anyone with the file can read them.</string>
+    <string name="twin_profile_export">Export approved lessons</string>
+    <string name="twin_profile_write">Save approved lessons to selected file</string>
+    <string name="twin_profile_delete">Delete local Twin</string>
+    <string name="twin_profile_delete_question">Delete the Twin, all messages, drafts and imported lessons from this phone?</string>
+    <string name="twin_profile_cancel">Cancel</string>
+    <string name="twin_profile_edit">Edit answer</string>
+    <string name="twin_profile_revised">Revised answer</string>
+    <string name="twin_profile_review">Save for review</string>
 </resources>

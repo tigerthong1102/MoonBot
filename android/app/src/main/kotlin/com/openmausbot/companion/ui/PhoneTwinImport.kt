@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 
 @Composable
-internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Unit, consumed: () -> Unit, changed: () -> Unit) {
+internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Unit, consumed: () -> Unit, changed: () -> Unit, paused: Boolean = false) {
     val resolver = LocalContext.current.contentResolver
     var expanded by remember { mutableStateOf(false) }
     var transcript by remember { mutableStateOf("") }
@@ -93,7 +93,7 @@ internal fun PhoneTwinImport(store: PhoneTwinChat, file: Uri?, choose: () -> Uni
         }
         if (transcript.isNotEmpty()) TextButton(onClick = { replace("", "") }) { Text(stringResource(R.string.twin_import_discard)) }
         selected.forEach { Text(it.first + "\n" + it.second) }
-        if (selected.isNotEmpty()) Button(onClick = {
+        if (selected.isNotEmpty()) Button(enabled = !paused, onClick = {
             try { store.importLessons(filename.ifBlank { pasted }, selected); replace("", ""); reload(); changed() }
             catch (_: Exception) { failed = true }
         }) { Text(stringResource(R.string.twin_import_approve)) }

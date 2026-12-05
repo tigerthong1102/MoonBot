@@ -54,6 +54,9 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
     var retry by remember { mutableStateOf(0) }
     var unlocked by remember { mutableStateOf(false) }
     var unlockFailed by remember { mutableStateOf(false) }
+    var paused by remember { mutableStateOf(false) }
+    var pendingExport by remember { mutableStateOf<android.net.Uri?>(null) }
+    val exportDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { pendingExport = it }
     var pendingFile by remember { mutableStateOf<android.net.Uri?>(null) }
     val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pendingFile = it }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -82,6 +85,7 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
     fun load(pages: List<Long>) {
         val store = chat ?: return
         try {
+            paused = store.profile().paused
             page = store.page(pages.lastOrNull())
             cursors = pages
             failed = false
@@ -130,7 +134,16 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
             TextButton(onClick = { retry++ }) { Text(stringResource(R.string.phone_twin_retry)) }
         }
         if (unlocked && chat != null) {
-            item { chat?.let { store -> PhoneTwinImport(store, pendingFile, { document.launch(arrayOf("text/*", "text/markdown", "application/octet-stream")) }, { pendingFile = null }, { load(cursors) }) } }
+            item { chat?.let { store ->
+                Column {
+                    PhoneTwinProfile(store, pendingExport, { exportDocument.launch("startupbot-twin.json") }, { pendingExport = null }, { load(cursors) }) {
+                        chat = null; store.close(); unlocked = false; draft = ""; prompt = null; replyTo = null; cursors = emptyList()
+                        page = PhoneTwinChat.Page(emptyList(), false); pendingExport = null; pendingFile = null
+                    }
+                    if (paused) Text(stringResource(R.string.twin_profile_paused))
+                }
+            } }
+            item { chat?.let { store -> PhoneTwinImport(store, pendingFile, { document.launch(arrayOf("text/*", "text/markdown", "application/octet-stream")) }, { pendingFile = null }, { load(cursors) }, paused) } }
             item {
                 if (page.hasOlder) TextButton(onClick = { page.entries.firstOrNull()?.let { load(cursors + it.id) } }) {
                     Text(stringResource(R.string.phone_twin_older))
@@ -147,7 +160,8 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
                         TextButton(onClick = { setDraft(draft, entry.id, entry.text) }) { Text(stringResource(R.string.phone_twin_answer)) }
                     }
                     if (entry.candidate) {
-                        TextButton(onClick = { update { it.approve(entry.id, !entry.approved) } }) {
+                        if (!paused) entry.answer?.let { initial -> PhoneTwinEditAnswer(initial) { value -> update { it.editAnswer(entry.id, value) } } }
+                        TextButton(enabled = !paused || entry.approved, onClick = { update { it.approve(entry.id, !entry.approved) } }) {
                             Text(stringResource(if (entry.approved) R.string.phone_twin_withdraw else R.string.phone_twin_approve))
                         }
                     } else entry.recalled?.let { answer ->
@@ -164,7 +178,7 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
                     TextButton(onClick = { setDraft(draft, null, null) }) { Text(stringResource(R.string.phone_twin_cancel_reply)) }
                 }
                 OutlinedTextField(draft, { if (it.length <= 2000) setDraft(it, replyTo, prompt) }, label = { Text(stringResource(R.string.phone_twin_message)) })
-                Button(enabled = draft.isNotBlank() && (target == null || prompt != null), onClick = {
+                Button(enabled = !paused && draft.isNotBlank() && (target == null || prompt != null), onClick = {
                     if (update(latest = true) { it.send(draft, target) }) { draft = ""; replyTo = null; prompt = null }
                 }) { Text(stringResource(R.string.phone_twin_send)) }
             }

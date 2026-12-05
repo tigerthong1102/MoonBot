@@ -18,6 +18,42 @@ import org.robolectric.annotation.SQLiteMode
 @Config(sdk = [34])
 @SQLiteMode(SQLiteMode.Mode.NATIVE)
 class PhoneTwinChatTest {
+    @Test fun privateProfileEditingExportPauseAndDeleteAfterReopening() {
+        val file = File(temp.root, "profile.sqlite")
+        PhoneTwinChat(file).use { chat ->
+            val id = chat.send("Q: Who?\nA: Ana")
+            chat.saveProfile("Home", false)
+            chat.approve(id, true)
+            chat.send("Who?")
+            chat.editAnswer(id, "Binh")
+            assertNull(chat.page().entries.last().recalled)
+            chat.approve(id, true)
+            chat.importLessons("note.txt", listOf("When?" to "Tomorrow"))
+            chat.send("Q: Hidden?\nA: Private")
+            val exported = org.json.JSONObject(chat.exportLessons())
+            assertEquals("Home",exported.getString("name"))
+            val lessons = exported.getJSONArray("lessons")
+            assertEquals(listOf("Binh","Tomorrow"), List(lessons.length()) { lessons.getJSONObject(it).getString("answer") }.sorted())
+            chat.saveProfile("Home", true)
+        }
+        PhoneTwinChat(file).use { chat ->
+            assertTrue(chat.profile().paused)
+            assertNull(chat.page().entries.first { it.text == "Who?" }.recalled)
+            assertFails { chat.exportLessons() }
+            assertFails { chat.send("Who?") }
+            assertFails { chat.approve(1, true) }
+            assertFails { chat.importLessons("later", listOf("Q" to "A")) }
+            chat.saveDraft("draft", null)
+            chat.deleteTwin()
+        }
+        PhoneTwinChat(file).use { chat ->
+            assertTrue(chat.page().entries.isEmpty())
+            assertTrue(chat.importedSources().isEmpty())
+            assertEquals("", chat.profile().name)
+            assertEquals("", chat.draft().body)
+        }
+    }
+
     @Test fun importDraftSurvivesRestartAndConflictingSourcesWithdrawIndependently() {
         val file = File(temp.root, "draft.sqlite")
         val draft = PhoneTwinChat.ImportDraft("Where?\nNorth", "file.md", "Where?", "North", listOf("Where?" to "North"))

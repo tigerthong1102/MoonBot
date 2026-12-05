@@ -5,6 +5,7 @@ public struct PhoneTwinEntry: Identifiable {
     public let id: Int64
     public let text: String
     public let prompt: String?
+    public let answer: String?
     public let candidate: Bool
     public let approved: Bool
     public let canAnswer: Bool
@@ -35,6 +36,7 @@ public final class PhoneTwinChat {
         do {
             for command in [
                 "PRAGMA secure_delete=ON",
+                "CREATE TABLE IF NOT EXISTS twin_profile(slot INTEGER PRIMARY KEY CHECK(slot=1),name TEXT NOT NULL,paused INTEGER NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS import_draft(slot INTEGER PRIMARY KEY CHECK(slot=1),payload TEXT NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS import_lessons(source TEXT NOT NULL,name TEXT NOT NULL,question TEXT NOT NULL,answer TEXT NOT NULL,after_id INTEGER NOT NULL,PRIMARY KEY(source,question))",
                 "CREATE INDEX IF NOT EXISTS import_questions ON import_lessons(question)",
@@ -89,6 +91,7 @@ public final class PhoneTwinChat {
     }
 
     @discardableResult public func send(_ text: String, replyingTo: Int64? = nil) throws -> Int64 {
+        guard !(try profile().paused) else { throw ChatError.invalidMessage }
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty, body.utf16.count <= 2000, !body.utf8.contains(0) else { throw ChatError.invalidMessage }
         if let parent = replyingTo {
@@ -132,6 +135,7 @@ public final class PhoneTwinChat {
     }
 
     public func approve(_ id: Int64, enabled: Bool) throws {
+        if enabled, try profile().paused { throw ChatError.invalidMessage }
         try statement("UPDATE chat SET approved=? WHERE id=? AND question IS NOT NULL") { query in
             sqlite3_bind_int(query, 1, enabled ? 1 : 0)
             sqlite3_bind_int64(query, 2, id)
@@ -144,6 +148,55 @@ public final class PhoneTwinChat {
             sqlite3_bind_int64(query, 1, id)
             _ = try step(query)
         }
+    }
+
+    public func profile() throws -> (name: String, paused: Bool) {
+        try statement("SELECT name,paused FROM twin_profile WHERE slot=1") { query in
+            guard try step(query) else { return ("", false) }
+            return (text(query, 0) ?? "", sqlite3_column_int(query, 1) != 0)
+        }
+    }
+
+    public func saveProfile(name: String, paused: Bool) throws {
+        guard name.utf16.count <= 100, !name.utf8.contains(0) else { throw ChatError.invalidMessage }
+        try statement("INSERT OR REPLACE INTO twin_profile VALUES(1,?,?)") { query in
+            try bind(name.trimmingCharacters(in: .whitespacesAndNewlines), to: query, at: 1)
+            sqlite3_bind_int(query, 2, paused ? 1 : 0)
+            _ = try step(query)
+        }
+    }
+
+    public func deleteTwin() throws {
+        let sql = "BEGIN IMMEDIATE; DELETE FROM import_lessons; DELETE FROM import_draft; DELETE FROM chat; DELETE FROM draft; DELETE FROM twin_profile; COMMIT;"
+        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else {
+            sqlite3_exec(db, "ROLLBACK", nil, nil, nil)
+            throw ChatError.storage
+        }
+    }
+
+    public func editAnswer(_ id: Int64, answer: String) throws {
+        let value = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !(try profile().paused), !value.isEmpty, value.utf16.count <= 2000, !value.utf8.contains(0) else { throw ChatError.invalidMessage }
+        try statement("UPDATE chat SET answer=?1,body=CASE WHEN parent IS NULL THEN 'Q: '||question||char(10)||'A: '||?1 ELSE ?1 END,approved=0 WHERE id=?2 AND question IS NOT NULL") { query in
+            try bind(value, to: query, at: 1)
+            sqlite3_bind_int64(query, 2, id)
+            _ = try step(query)
+            guard sqlite3_changes(db) == 1 else { throw ChatError.missingQuestion }
+        }
+    }
+
+    public func exportLessons() throws -> Data {
+        let current = try profile()
+        guard !current.paused else { throw ChatError.invalidMessage }
+        let pairs = try statement("""
+            SELECT question,answer FROM (SELECT question,answer,approved FROM chat WHERE question IS NOT NULL
+            UNION ALL SELECT question,answer,1 FROM import_lessons) GROUP BY question HAVING COUNT(*)=1 AND MAX(approved)=1 ORDER BY question
+            """) { query in
+                var pairs = [[String:String]]()
+                while try step(query) { pairs.append(["question": text(query,0) ?? "", "answer": text(query,1) ?? ""]) }
+                return pairs
+            }
+        return try JSONSerialization.data(withJSONObject: ["version": 1, "name": current.name, "lessons": pairs], options: [.prettyPrinted, .sortedKeys])
     }
 
     public func importDraft() throws -> PhoneTwinImportDraft {
@@ -167,7 +220,7 @@ public final class PhoneTwinChat {
     }
 
     public func importLessons(name: String, pairs: [(String,String)]) throws {
-        guard !name.isEmpty, name.utf16.count <= 200, !name.utf8.contains(0), !pairs.isEmpty, pairs.count <= 128 else { throw ChatError.invalidMessage }
+        guard !(try profile().paused), !name.isEmpty, name.utf16.count <= 200, !name.utf8.contains(0), !pairs.isEmpty, pairs.count <= 128 else { throw ChatError.invalidMessage }
         let source = UUID().uuidString
         guard sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK else { throw ChatError.storage }
         do {
@@ -217,8 +270,9 @@ public final class PhoneTwinChat {
     }
 
     public func page(before: Int64? = nil) throws -> (entries: [PhoneTwinEntry], hasOlder: Bool) {
-        try statement("""
-            SELECT m.id,m.body,m.parent,p.body,m.question IS NOT NULL,m.approved
+        let canRecall = try !profile().paused
+        return try statement("""
+            SELECT m.id,m.body,m.parent,p.body,m.question IS NOT NULL,m.approved,m.answer
             FROM chat m LEFT JOIN chat p ON p.id=m.parent WHERE m.id < ? ORDER BY m.id DESC LIMIT ?
             """) { query in
             sqlite3_bind_int64(query, 1, before ?? Int64.max)
@@ -229,9 +283,9 @@ public final class PhoneTwinChat {
                 let id = sqlite3_column_int64(query, 0), body = text(query, 1) ?? ""
                 let candidate = sqlite3_column_int(query, 4) != 0
                 let root = sqlite3_column_type(query, 2) == SQLITE_NULL
-                entries.append(PhoneTwinEntry(id: id, text: body, prompt: text(query, 3), candidate: candidate,
+                entries.append(PhoneTwinEntry(id: id, text: body, prompt: text(query, 3), answer: text(query, 6), candidate: candidate,
                     approved: sqlite3_column_int(query, 5) != 0, canAnswer: root && !candidate && Self.question(body),
-                    recalled: root && !candidate ? try recall(body, before: id) : nil))
+                    recalled: canRecall && root && !candidate ? try recall(body, before: id) : nil))
             }
             return (entries.reversed(), false)
         }

@@ -464,6 +464,278 @@
           }
         }
       }
+    },
+    "Twin profile and permissions": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hồ sơ và quyền của Twin"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfil e permissões do Twin"
+          }
+        }
+      }
+    },
+    "Offline Twin looks up your approved answers by exact question. It uses no AI model, provider, network or paired computer.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twin ngoại tuyến tra câu trả lời đã duyệt khi câu hỏi khớp chính xác. Chế độ này không dùng model AI, nhà cung cấp, mạng hay máy tính ghép nối."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Twin offline consulta suas respostas aprovadas para perguntas idênticas. Não usa modelo de IA, provedor, rede nem computador emparelhado."
+          }
+        }
+      }
+    },
+    "Twin name": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tên Twin"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome do Twin"
+          }
+        }
+      }
+    },
+    "Create named Twin": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạo hồ sơ Twin"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criar Twin com nome"
+          }
+        }
+      }
+    },
+    "Save name": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu tên"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar nome"
+          }
+        }
+      }
+    },
+    "Pause learning and recall": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạm dừng học và tra cứu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausar aprendizado e consulta"
+          }
+        }
+      }
+    },
+    "Resume learning and recall": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiếp tục học và tra cứu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retomar aprendizado e consulta"
+          }
+        }
+      }
+    },
+    "Learning and recall are paused.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang tạm dừng học và tra cứu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O aprendizado e a consulta estão pausados."
+          }
+        }
+      }
+    },
+    "Export saves approved, unambiguous question and answer pairs as readable JSON. Anyone with the file can read them.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tệp JSON xuất ra chứa các cặp hỏi đáp đã duyệt và có đáp án duy nhất. Bất kỳ ai có tệp đều có thể đọc."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A exportação salva perguntas e respostas aprovadas e sem ambiguidade em JSON legível. Quem tiver o arquivo poderá ler seu conteúdo."
+          }
+        }
+      }
+    },
+    "Export approved lessons": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xuất bài đã duyệt"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar lições aprovadas"
+          }
+        }
+      }
+    },
+    "Save approved lessons to selected file": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu bài đã duyệt vào tệp đã chọn"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar lições aprovadas no arquivo escolhido"
+          }
+        }
+      }
+    },
+    "Delete local Twin": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa Twin trên máy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir Twin local"
+          }
+        }
+      }
+    },
+    "Delete the Twin, all messages, drafts and imported lessons from this phone?": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa Twin, toàn bộ tin nhắn, bản nháp và bài đã nhập khỏi điện thoại này?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir o Twin, todas as mensagens, rascunhos e lições importadas deste aparelho?"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hủy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "Edit answer": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sửa câu trả lời"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar resposta"
+          }
+        }
+      }
+    },
+    "Revised answer": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Câu trả lời đã sửa"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resposta revisada"
+          }
+        }
+      }
+    },
+    "Save for review": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu để duyệt lại"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar para revisão"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

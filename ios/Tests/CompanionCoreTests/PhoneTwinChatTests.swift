@@ -2,6 +2,39 @@ import XCTest
 @testable import CompanionCore
 
 final class PhoneTwinChatTests: XCTestCase {
+    func testPrivateProfileEditingExportPauseAndDeleteAfterReopening() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var chat = try PhoneTwinChat(path: path)
+        let id = try chat.send("Q: Who?\nA: Ana")
+        try chat.saveProfile(name: "Home", paused: false)
+        try chat.approve(id, enabled: true)
+        _ = try chat.send("Who?")
+        try chat.editAnswer(id, answer: "Binh")
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        try chat.approve(id, enabled: true)
+        try chat.importLessons(name: "note.txt", pairs: [("When?", "Tomorrow")])
+        _ = try chat.send("Q: Hidden?\nA: Private")
+        let dump = try XCTUnwrap(JSONSerialization.jsonObject(with: chat.exportLessons()) as? [String:Any])
+        XCTAssertEqual(dump["name"] as? String, "Home")
+        XCTAssertEqual((dump["lessons"] as? [[String:String]])?.compactMap { $0["answer"] }.sorted(), ["Binh","Tomorrow"])
+        try chat.saveProfile(name: "Home", paused: true)
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertTrue(try chat.profile().paused)
+        XCTAssertNil(try chat.page().entries.first { $0.text == "Who?" }?.recalled)
+        XCTAssertThrowsError(try chat.exportLessons())
+        XCTAssertThrowsError(try chat.send("Who?"))
+        XCTAssertThrowsError(try chat.approve(id, enabled: true))
+        XCTAssertThrowsError(try chat.importLessons(name: "later", pairs: [("Q","A")]))
+        try chat.saveDraft("draft", parent: nil)
+        try chat.deleteTwin()
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertTrue(try chat.page().entries.isEmpty)
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        XCTAssertTrue(try chat.profile().name.isEmpty)
+        XCTAssertTrue(try chat.draft().body.isEmpty)
+    }
+
     func testImportDraftSurvivesRestartAndConflictingSourcesWithdrawIndependently() throws {
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
         defer { try? FileManager.default.removeItem(atPath: path) }

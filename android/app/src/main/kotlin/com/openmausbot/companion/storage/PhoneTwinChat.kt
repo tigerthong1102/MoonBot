@@ -6,7 +6,7 @@ import java.io.File
 
 internal data class PhoneTwinEntry(
     val id: Long, val text: String, val prompt: String?, val candidate: Boolean,
-    val approved: Boolean, val canAnswer: Boolean, val recalled: String?,
+    val approved: Boolean, val canAnswer: Boolean, val recalled: String?, val answer: String?,
 )
 
 internal class PhoneTwinChat(file: File) : Closeable {
@@ -16,6 +16,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
     init {
         try {
             db.rawQuery("PRAGMA secure_delete=ON", null).use { check(it.moveToFirst() && it.getInt(0) == 1) }
+            db.execSQL("CREATE TABLE IF NOT EXISTS twin_profile(slot INTEGER PRIMARY KEY CHECK(slot=1),name TEXT NOT NULL,paused INTEGER NOT NULL)")
             db.execSQL("CREATE TABLE IF NOT EXISTS import_draft(slot INTEGER PRIMARY KEY CHECK(slot=1),payload TEXT NOT NULL)")
             db.execSQL("CREATE TABLE IF NOT EXISTS import_lessons(source TEXT NOT NULL,name TEXT NOT NULL,question TEXT NOT NULL,answer TEXT NOT NULL,after_id INTEGER NOT NULL,PRIMARY KEY(source,question))")
             db.execSQL("CREATE INDEX IF NOT EXISTS import_questions ON import_lessons(question)")
@@ -30,6 +31,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
     override fun close() = db.close()
 
     fun send(text: String, replyingTo: Long? = null): Long {
+        check(!profile().paused)
         val body = text.trim()
         require(body.isNotEmpty() && body.length <= 2000 && '\u0000' !in body)
         if (replyingTo != null) {
@@ -68,10 +70,55 @@ internal class PhoneTwinChat(file: File) : Closeable {
         if (it.moveToFirst()) Draft(it.getString(0), if (it.isNull(1)) null else it.getLong(1), it.getString(2)) else Draft()
     }
 
-    fun approve(id: Long, enabled: Boolean) = db.execSQL(
-        "UPDATE chat SET approved=? WHERE id=? AND question IS NOT NULL", arrayOf(if (enabled) 1 else 0, id),
-    )
+    fun approve(id: Long, enabled: Boolean) {
+        check(!enabled || !profile().paused)
+        db.execSQL(
+            "UPDATE chat SET approved=? WHERE id=? AND question IS NOT NULL", arrayOf(if (enabled) 1 else 0, id),
+        )
+    }
     fun remove(id: Long) = db.execSQL("DELETE FROM chat WHERE id=?", arrayOf(id))
+
+    data class Profile(val name: String = "", val paused: Boolean = false)
+
+    fun profile(): Profile = db.rawQuery("SELECT name,paused FROM twin_profile WHERE slot=1", null).use {
+        if (it.moveToFirst()) Profile(it.getString(0), it.getInt(1) != 0) else Profile()
+    }
+
+    fun saveProfile(name: String, paused: Boolean) {
+        require(name.length <= 100 && '\u0000' !in name)
+        db.execSQL("INSERT OR REPLACE INTO twin_profile VALUES(1,?,?)", arrayOf(name.trim(), if (paused) 1 else 0))
+    }
+
+    fun deleteTwin() {
+        db.beginTransaction()
+        try {
+            for (table in listOf("import_lessons","import_draft","chat","draft","twin_profile")) db.delete(table, null, null)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun editAnswer(id: Long, answer: String) {
+        val value = answer.trim()
+        require(!profile().paused && value.isNotEmpty() && value.length <= 2000 && '\u0000' !in value)
+        db.compileStatement("UPDATE chat SET answer=?1,body=CASE WHEN parent IS NULL THEN 'Q: '||question||char(10)||'A: '||?1 ELSE ?1 END,approved=0 WHERE id=?2 AND question IS NOT NULL").use {
+            it.bindString(1,value)
+            it.bindLong(2,id)
+            check(it.executeUpdateDelete() == 1)
+        }
+    }
+
+    fun exportLessons(): String {
+        val current = profile()
+        check(!current.paused)
+        val pairs = org.json.JSONArray()
+        db.rawQuery("""
+            SELECT question,answer FROM (SELECT question,answer,approved FROM chat WHERE question IS NOT NULL
+            UNION ALL SELECT question,answer,1 FROM import_lessons) GROUP BY question HAVING COUNT(*)=1 AND MAX(approved)=1 ORDER BY question
+        """.trimIndent(), null).use { rows ->
+            while (rows.moveToNext()) pairs.put(org.json.JSONObject().put("question", rows.getString(0)).put("answer", rows.getString(1)))
+        }
+        return org.json.JSONObject().put("version",1).put("name",current.name).put("lessons",pairs).toString(2)
+    }
 
     data class ImportDraft(val transcript: String = "", val name: String = "", val question: String = "",
         val answer: String = "", val selected: List<Pair<String, String>> = emptyList())
@@ -101,7 +148,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
     }
 
     fun importLessons(name: String, pairs: List<Pair<String, String>>) {
-        require(name.isNotBlank() && name.length <= 200 && '\u0000' !in name && pairs.size in 1..128)
+        require(!profile().paused && name.isNotBlank() && name.length <= 200 && '\u0000' !in name && pairs.size in 1..128)
         val source = java.util.UUID.randomUUID().toString()
         db.beginTransaction()
         try {
@@ -126,17 +173,20 @@ internal class PhoneTwinChat(file: File) : Closeable {
 
     fun withdrawImport(source: String) = db.execSQL("DELETE FROM import_lessons WHERE source=?", arrayOf(source))
 
-    private fun recall(question: String, before: Long): String? =
-        db.rawQuery("SELECT id,answer,approved FROM chat WHERE question=?1 UNION ALL SELECT after_id,answer,1 FROM import_lessons WHERE question=?1 LIMIT 2", arrayOf(question)).use {
+    private fun recall(question: String, before: Long): String? {
+        return db.rawQuery("SELECT id,answer,approved FROM chat WHERE question=?1 UNION ALL SELECT after_id,answer,1 FROM import_lessons WHERE question=?1 LIMIT 2", arrayOf(question)).use {
             if (!it.moveToFirst() || it.getLong(0) >= before || it.getInt(2) != 1) return null
             val answer = it.getString(1)
             if (it.moveToNext()) null else answer
         }
 
+    }
+
     fun page(before: Long? = null): Page {
         val entries = mutableListOf<PhoneTwinEntry>()
+        val canRecall = !profile().paused
         db.rawQuery("""
-            SELECT m.id,m.body,m.parent,p.body,m.question IS NOT NULL,m.approved
+            SELECT m.id,m.body,m.parent,p.body,m.question IS NOT NULL,m.approved,m.answer
             FROM chat m LEFT JOIN chat p ON p.id=m.parent WHERE m.id < ? ORDER BY m.id DESC LIMIT ?
         """.trimIndent(), arrayOf((before ?: Long.MAX_VALUE).toString(), (PAGE_SIZE + 1).toString())).use {
             while (it.moveToNext()) {
@@ -147,7 +197,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
                 val root = it.isNull(2)
                 entries += PhoneTwinEntry(id, body, it.getString(3), candidate, it.getInt(5) != 0,
                     root && !candidate && (body.endsWith("?") || body.endsWith("？")),
-                    if (root && !candidate) recall(body, id) else null)
+                    if (canRecall && root && !candidate) recall(body, id) else null, it.getString(6))
             }
         }
         return Page(entries.asReversed(), false)

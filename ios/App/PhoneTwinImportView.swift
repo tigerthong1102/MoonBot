@@ -4,6 +4,7 @@ import CompanionCore
 
 struct PhoneTwinImportView: View {
     let store: PhoneTwinChat
+    var paused = false
     let changed: () -> Void
     @State private var expanded = false
     @State private var picking = false
@@ -55,7 +56,7 @@ struct PhoneTwinImportView: View {
                 Button { do {
                     try store.importLessons(name: filename.isEmpty ? AppLanguage.message(LocalizedStringResource("Pasted transcript", table: "PhoneTwin")) : filename, pairs: selected)
                     replace("", name: ""); reload(); changed()
-                } catch { failed = true } } label: { Text("Approve selected excerpts", tableName: "PhoneTwin") }
+                } catch { failed = true } } label: { Text("Approve selected excerpts", tableName: "PhoneTwin") }.disabled(paused)
             }
             ForEach(sources, id: \.id) { source in
                 Button {

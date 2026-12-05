@@ -27,4 +27,21 @@
     <string name="twin_import_pasted">Hội thoại đã dán</string>
     <string name="twin_import_withdraw">Thu hồi nguồn đã nhập</string>
     <string name="twin_import_error">Không thể nhập văn bản này. Hãy kiểm tra định dạng và giới hạn.</string>
+    <string name="twin_profile_title">Hồ sơ và quyền của Twin</string>
+    <string name="twin_profile_offline">Twin ngoại tuyến tra câu trả lời đã duyệt khi câu hỏi khớp chính xác. Chế độ này không dùng model AI, nhà cung cấp, mạng hay máy tính ghép nối.</string>
+    <string name="twin_profile_name">Tên Twin</string>
+    <string name="twin_profile_create">Tạo hồ sơ Twin</string>
+    <string name="twin_profile_save">Lưu tên</string>
+    <string name="twin_profile_pause">Tạm dừng học và tra cứu</string>
+    <string name="twin_profile_resume">Tiếp tục học và tra cứu</string>
+    <string name="twin_profile_paused">Đang tạm dừng học và tra cứu.</string>
+    <string name="twin_profile_export_help">Tệp JSON xuất ra chứa các cặp hỏi đáp đã duyệt và có đáp án duy nhất. Bất kỳ ai có tệp đều có thể đọc.</string>
+    <string name="twin_profile_export">Xuất bài đã duyệt</string>
+    <string name="twin_profile_write">Lưu bài đã duyệt vào tệp đã chọn</string>
+    <string name="twin_profile_delete">Xóa Twin trên máy</string>
+    <string name="twin_profile_delete_question">Xóa Twin, toàn bộ tin nhắn, bản nháp và bài đã nhập khỏi điện thoại này?</string>
+    <string name="twin_profile_cancel">Hủy</string>
+    <string name="twin_profile_edit">Sửa câu trả lời</string>
+    <string name="twin_profile_revised">Câu trả lời đã sửa</string>
+    <string name="twin_profile_review">Lưu để duyệt lại</string>
 </resources>

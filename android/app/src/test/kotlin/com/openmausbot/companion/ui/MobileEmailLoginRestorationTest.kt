@@ -225,6 +225,9 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Email").performTextInput("user@example.invalid")
         compose.onNodeWithText("Send email code").performClick()
         restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("Change email or resend").assertIsNotEnabled()
+        assertEquals(1, requests)
+        compose.runOnIdle { response.cancel() }
         compose.onNodeWithText("Change email or resend").performClick()
         compose.onNodeWithText("Send email code").performClick()
         compose.onNodeWithText("I already have a code").performClick()

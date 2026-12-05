@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -155,3 +155,46 @@ it.skipIf(process.platform === "win32").each(["after-reserve", "before-ledger", 
     nextDb.close(); reopened.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+it("serializes concurrent writers without losing either owner's lesson", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-writers-"));
+  const folder = join(dir, "private"), path = join(dir, "memory.db"), twinId = randomUUID();
+  try {
+    const opened = openTwinProfileGuard(folder, "fixture", true), db = new DatabaseSync(path);
+    const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+    createTwinSqliteMemory(db, opened.guard).initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, []);
+    db.close(); opened.close();
+    const program = `
+      import { DatabaseSync } from 'node:sqlite';
+      import { randomUUID } from 'node:crypto';
+      import { openTwinProfileGuard } from './server/ai-twin-profile-guard-file.ts';
+      import { createTwinSqliteMemory } from './server/ai-twin-sqlite.ts';
+      const [folder,path,twinId,name] = process.argv.slice(1);
+      try {
+        const opened = openTwinProfileGuard(folder,'fixture'), db = new DatabaseSync(path);
+        createTwinSqliteMemory(db,opened.guard).save('fixture',twinId,1,
+          { id:randomUUID(), question:'Question '+name+'?', answer:'Fixture answer.', source:'owner', origin:'manual', updatedAt:1 });
+        db.close(); opened.close(); process.stdout.write('committed');
+      } catch (error) {
+        if (/locked|Twin changed|requires recovery|generation mismatch|reservation changed/i.test(String(error))) process.stdout.write('retry');
+        else { process.stderr.write(String(error)); process.exitCode=1; }
+      }
+    `;
+    const run = (name: string) => new Promise<{ name: string; result: string }>((resolve, reject) => {
+      const child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", program, folder, path, twinId, name], { cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe"], timeout: 12_000 });
+      let output = "", error = "";
+      child.stdout.on("data", chunk => { output += String(chunk); });
+      child.stderr.on("data", chunk => { error += String(chunk); });
+      child.on("error", reject);
+      child.on("exit", code => code === 0 ? resolve({ name, result: output }) : reject(new Error(error)));
+    });
+    const result = await Promise.all([run("A"), run("B")]);
+    expect(result.map(item => item.result).sort()).toEqual(["committed", "retry"]);
+    const retried = result.find(item => item.result === "retry")!.name;
+    const reopened = openTwinProfileGuard(folder, "fixture"), finalDb = new DatabaseSync(path), memory = createTwinSqliteMemory(finalDb, reopened.guard);
+    expect(memory.profile("fixture")?.revision).toBe(2);
+    expect(memory.save("fixture", twinId, 2, { id: randomUUID(), question: `Question ${retried}?`, answer: "Fixture answer.", source: "owner", origin: "manual", updatedAt: 1 })).toBe(3);
+    expect(memory.page("fixture", twinId, 10, () => true).items).toHaveLength(2);
+    finalDb.close(); reopened.close();
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 15_000);

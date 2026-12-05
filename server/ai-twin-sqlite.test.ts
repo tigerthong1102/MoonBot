@@ -67,6 +67,14 @@ it("does not report a quiet recovery state when a reservation appears during the
   db.close();
 });
 
+it("does not return a lesson page if owner access is revoked while it is prepared", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [lesson("When is delivery?")]);
+  let checks = 0;
+  expect(() => memory.page("workspace", twinId, 10, () => ++checks === 1)).toThrow("Owner access required");
+  db.close();
+});
+
 it("requires owner authorization for automatic learning and rotates consent on re-enable", () => {
   const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
   expect(() => memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [], { enabled: true })).toThrow("Learning scope not authorized");

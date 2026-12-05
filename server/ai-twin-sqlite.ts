@@ -749,7 +749,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     },
     page(workspace: string, twinId: string, limit: number, authorizeOwner: () => boolean, before?: string, verifySource?: TwinSourceVerifier) {
       if (authorizeOwner() !== true) throw new TwinMemoryRevoked("Owner access required");
-      return readSnapshot(workspace, generation => {
+      const result = readSnapshot(workspace, generation => {
       assertOwner(workspace, twinId);
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid Twin page");
       const cursor = before === undefined ? undefined : guard.openCursor(before);
@@ -771,6 +771,8 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       return { items, ...(verificationPending ? { verificationPending: true } : {}),
         ...(raw.length === limit && last ? { next: guard.sealCursor({ purpose: "page", twinId, generation, updatedAt: last.updatedAt, id: last.id, expiresAt: Date.now() + 15 * 60_000 }) } : {}) };
       });
+      if (authorizeOwner() !== true) throw new TwinMemoryRevoked("Owner access required");
+      return result;
     },
   };
 }

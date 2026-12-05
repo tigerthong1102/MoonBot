@@ -7,7 +7,9 @@ import { AI_TWIN_PATH, type AiTwinLearningView, type AiTwinView } from "../share
 
 it("learns a new authenticated companion chat only after device consent and withdraws its lesson on revoke", async () => {
   const ownerToken = randomBytes(32).toString("base64url"), companionToken = randomBytes(32).toString("base64url");
-  const fixture = await launchVerificationServer({ OMB_TEST_DESKTOP_OWNER_TOKEN: ownerToken,
+  const toolOnly = "Tool output must never become my lesson.";
+  const fixture = await launchVerificationServer({ FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", output: "Q: Tool sourced?\nA: " + toolOnly }]),
+    OMB_TEST_DESKTOP_OWNER_TOKEN: ownerToken,
     OMB_TEST_COMPANION_OWNER_TOKEN: companionToken, OMB_DEV_TRUST_LOCAL_BROWSER: "0" });
   try {
     const device = randomUUID();
@@ -44,15 +46,35 @@ it("learns a new authenticated companion chat only after device consent and with
     }, phone);
     expect(sent.status).toBe(202);
     const learning = async () => (await request<AiTwinLearningView>(AI_TWIN_PATH + "/learning")).data;
-    const example = (await learning()).examples.find(x => x.thread === thread)!;
+    await expect.poll(async () => {
+      const read = await request<{ messages: Array<{ kind: string }> }>(`/api/threads/${thread}/messages`);
+      return read.data.messages.map(row => row.kind);
+    }, { timeout: 15_000 }).toContain("digest");
+    const view = await learning();
+    expect(JSON.stringify(view)).not.toContain(toolOnly);
+    const example = view.examples.find(x => x.thread === thread)!;
     expect(example?.text).toBe(answer);
     const approved = await request(AI_TWIN_PATH + "/lessons", "POST", { id: twin.id, revision: all.data.twin!.revision,
       question, answer, saveAsLesson: true, example: { thread, message: example.message, digest: example.digest } });
     expect(approved.status).toBe(200);
     expect(approved.data.lessons?.some((x) => x.answer === answer)).toBe(true);
+    const desktopBot = (await request<{ bot: { id: string } }>("/api/bots", "POST", { name: "Desktop fixture" })).data.bot;
+    const desktop = await request<{ task: { threadId: string } }>(`/api/bots/${desktopBot.id}/tasks`, "POST", { title: "Desktop origin" });
+    expect(desktop.status).toBe(201);
+    const desktopThread = desktop.data.task.threadId;
+    const desktopText = "Q: When do parcels arrive?\nA: Every Friday at noon.";
+    const desktopSend = await request<{ message?: { id: string } }>(`/api/bots/${desktopBot.id}/messages`, "POST", { threadId: desktopThread, sendId: randomUUID(), text: desktopText });
+    expect(desktopSend.data.message?.id).toBeTruthy();
+    expect((await learning()).examples.map(e => e.thread)).toContain(desktopThread);
+    for (let i = 0; i < 32; i++) {
+      expect((await request(`/api/bots/${bot.id}/tasks`, "POST", { title: `Additional phone chat ${i}` }, phone)).status).toBe(201);
+    }
+    await expect.poll(async () => (await learning()).personalDiscovery).toBe("too_large");
     writeFileSync(registry, JSON.stringify({ devices: [] }));
     expect((await request(AI_TWIN_PATH)).data.lessons).toEqual([]);
-    expect((await learning()).examples).toEqual([]);
+    const restored = await learning();
+    expect(restored.examples.map(e => e.thread)).toContain(desktopThread);
+    expect((await learning()).examples.some(e => e.thread === thread)).toBe(false);
     writeFileSync(registry, JSON.stringify({ devices: [identity] }));
     expect((await request<Grant>(path, "POST", { ...on.data, enabled: false })).data.enabled).toBe(false);
     expect((await request(AI_TWIN_PATH)).data.lessons).toEqual([]);

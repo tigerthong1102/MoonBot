@@ -1,3 +1,4 @@
+import { isTwinTurnMetadata } from "../twin-turn-metadata.ts";
 import { collectTwinHistoryActors, createTwinOwnerHistoryCheckpoints } from "../ai-twin-owner-history.ts";
 import { createTwinEvidenceCheckpoints, twinEvidenceBatch, type TwinEvidenceBatch, type TwinEvidenceAuthority } from "./ai-twin-evidence-checkpoints.ts";
 import { createTwinPersonalSourceDiscovery } from "./ai-twin-personal-sources.ts";
@@ -37,7 +38,7 @@ export function createAiTwinHost(deps: {
   visible: (auth: RequestAuth) => Visibility;
   assertUnattended?: (id: string) => void;
   mayLearn: () => boolean;
-  desktopProof?: { personal(): boolean; retainEpoch(epoch?: string): void; ownsThread(epoch: string, bot: string, thread: string): boolean; forgetThread(thread: string): void; proves(epoch: string, thread: string, rows: readonly Message[]): boolean };
+  desktopProof?: { grantFingerprint?(epoch: string): string; personal(): boolean; retainEpoch(epoch?: string): void; ownsThread(epoch: string, bot: string, thread: string): boolean; forgetThread(thread: string): void; proves(epoch: string, thread: string, rows: readonly Message[]): boolean };
   verifiedAutomaticLearning?: () => boolean;
   requiresCompleteOwnerHistory?: () => boolean;
   verifiedHistoryOwners?: (thread: string, actors: ReadonlySet<string>) => boolean;
@@ -53,6 +54,7 @@ export function createAiTwinHost(deps: {
   const longHistory = createTwinOwnerHistoryCheckpoints();
   const checkpoints = createTwinEvidenceCheckpoints();
   const discovery = createTwinPersonalSourceDiscovery();
+  let lastPhoneGrants: string | undefined;
   const refreshWatched = () => {
     watched = undefined;
     discovery.reset();
@@ -182,15 +184,20 @@ export function createAiTwinHost(deps: {
           batch.remainingMessages -= count;
         }
         const desktopUsers = desktopEpoch && history ? history.filter(row => row.role === "user") : undefined;
+        const userIds = new Set(desktopUsers?.map(row => row.id));
         const verified = !desktopEpoch || (history && desktopUsers && history.every(row =>
-          (row.role === "user" || row.role === "bot" || row.role === "system") && (row.kind === "text" || row.kind === "compaction") &&
-          !row.card && !row.peerAsk && !row.automation && !row.webhookPost && !row.routineRun) && deps.desktopProof!.proves(desktopEpoch, thread, desktopUsers));
+          isTwinTurnMetadata(row, userIds, bot.id, thread) || ((row.role === "user" || row.role === "bot" || row.role === "system") &&
+          (row.kind === "text" || row.kind === "compaction") && !row.card && !row.peerAsk && !row.automation && !row.webhookPost && !row.routineRun)) &&
+          deps.desktopProof!.proves(desktopEpoch, thread, desktopUsers));
         if (path && (!verified || (!archiveOwner && !deps.ownerThread(thread, history)))) {
           if (batch) checkpoints.forget(thread);
           currentSnapshot?.sources.set(thread, { path: [], owner: false });
           return [];
         }
-        if (path) path = sinceFreshStart(path);
+        if (path) {
+          path = sinceFreshStart(path);
+          if (desktopEpoch) path = path.filter(row => row.kind !== "activity" && row.kind !== "digest");
+        }
         let bytes = 0;
         const hash = batch ? createHash("sha256") : undefined;
         if (path && currentSnapshot) for (const message of path) {
@@ -288,6 +295,11 @@ export function createAiTwinHost(deps: {
     if (!allPersonal) return { sources };
     const desktopEpoch = desktop && deps.desktopProof ? privateStore.desktopProofEpoch() : undefined;
     const owns = desktop && deps.desktopProof ? (bot: string, thread: string) => Boolean(desktopEpoch && deps.desktopProof!.ownsThread(desktopEpoch, bot, thread)) : undefined;
+    const phoneGrants = desktopEpoch && deps.desktopProof?.grantFingerprint?.(desktopEpoch);
+    if (phoneGrants !== lastPhoneGrants) {
+      discovery.reset();
+      lastPhoneGrants = phoneGrants;
+    }
     const page = discovery.advance(store.bots, owns);
     if (page.status) return { sources: [], status: page.status };
     const visible = deps.visible(auth);

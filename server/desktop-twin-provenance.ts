@@ -65,6 +65,7 @@ export function createDesktopTwinProvenance(database: () => DatabaseSync, fleet 
   }
   return {
     phoneGrants,
+    grantFingerprint(scope: string) { return JSON.stringify([...phoneGrants.active(scope).values()].sort()); },
     opened(auth: RequestAuth, bot: string, thread: string, currentEpoch: () => string | undefined) {
       try {
         const scope = currentEpoch();

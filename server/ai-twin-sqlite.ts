@@ -386,6 +386,20 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         return { enabled: row.all_personal === 1, ...(row.epoch === null ? {} : { epoch: row.epoch as string }) };
       });
     },
+    mayLearnFrom(workspace: string, twinId: string, thread: string, verifySource: (thread: string, scope: { selected: boolean; automaticEpoch?: string }) => boolean) {
+      return readSnapshot(workspace, () => {
+        assertOwner(workspace, twinId);
+        const row = db.prepare("SELECT profile,revision FROM twin_memory_profile WHERE singleton=1").get();
+        const scope = db.prepare("SELECT all_personal,epoch FROM twin_memory_scope WHERE singleton=1").get();
+        if (!row || typeof row.profile !== "string" || typeof row.revision !== "number" || !scope || (scope.all_personal !== 0 && scope.all_personal !== 1) ||
+            (scope.epoch !== null && (typeof scope.epoch !== "string" || !z.uuid().safeParse(scope.epoch).success)) || (scope.all_personal === 0 && scope.epoch !== null)) throw new Error("Invalid Twin learning scope");
+        const profile = decodeProfile(JSON.parse(row.profile), workspace, twinId, row.revision);
+        const selected = profile.twin.controls?.sourceIds.includes(thread) ?? false;
+        const automatic = scope.all_personal === 1 && typeof scope.epoch === "string";
+        return !profile.twin.paused && (selected || automatic) && guard.allowsSource(twinId, thread) && verifySource(thread, { selected,
+          ...(automatic ? { automaticEpoch: scope.epoch as string } : {}) }) === true;
+      });
+    },
     setLearningScope(workspace: string, twinId: string, expected: number, enabled: boolean, authorize: () => boolean) {
       return transaction(() => {
         assertOwner(workspace, twinId);

@@ -70,6 +70,22 @@ it("requires owner authorization for automatic learning and rotates consent on r
   db.close();
 });
 
+it("requires current source proof and a valid scope epoch before automatic scanning", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  const controls = { sourceIds: ["selected"], phone: false, delegations: [] };
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1, { controls }), [], { enabled: true, verify: () => true });
+  expect(memory.mayLearnFrom("workspace", twinId, "selected", (_source, scope) => scope.selected)).toBe(true);
+  expect(memory.mayLearnFrom("workspace", twinId, "automatic", () => true)).toBe(false);
+  const enabled = memory.setLearningScope("workspace", twinId, 1, true, () => true);
+  expect(memory.mayLearnFrom("workspace", twinId, "automatic", (_source, scope) => scope.automaticEpoch === enabled.epoch)).toBe(true);
+  expect(memory.mayLearnFrom("workspace", twinId, "automatic", () => false)).toBe(false);
+  expect(memory.forgetSource("workspace", twinId, 2, "automatic", () => true)).toEqual({ revision: 3, removed: 0 });
+  expect(memory.mayLearnFrom("workspace", twinId, "automatic", () => true)).toBe(false);
+  memory.updateProfile("workspace", twinId, 3, profile("workspace", twinId, 3, { controls, paused: true }));
+  expect(memory.mayLearnFrom("workspace", twinId, "selected", () => true)).toBe(false);
+  db.close();
+});
+
 it("does not let an ordinary profile edit grant external access or learning sources", () => {
   const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID(), saved = lesson("When is delivery?");
   const controls = { sourceIds: [], phone: false, delegations: [] };

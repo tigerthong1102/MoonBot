@@ -1,4 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { createZaloInbox } from "./zalo-inbox.ts";
 import { createZaloOfficialReader, receiveOfficialIntoInbox } from "./zalo-official.ts";
@@ -107,7 +110,7 @@ it.each(["draft-failure", "unknown-send"])("keeps the queued message after %s an
       const method = new URL(String(input)).pathname.split("/").pop();
       if (method === "getMe") {
         identityCalls++;
-        if (identityTakeover && identityCalls === 2) webhook = true;
+        if (identityTakeover && identityCalls === 3) webhook = true;
         return Response.json({ ok: true, result: { id: "bot" } });
       }
       if (method === "getWebhookInfo") return Response.json({ ok: true, result: { url: webhook ? "https://example.test/hook" : "" } });
@@ -252,4 +255,29 @@ it("honors a database lease held by another process and reclaims it after expiry
     expect(requests).toBe(1);
     expect(db.prepare("SELECT COUNT(*) AS n FROM zalo_owner_auto_lease").get()?.n).toBe(0);
   } finally { controller.abort(); db.close(); }
+});
+
+it("releases the process guard when a concurrent writer blocks lease cleanup", async () => {
+  vi.stubEnv("STARTUPBOT_ZALO_OFFICIAL_PILOT", "1");
+  const dir = mkdtempSync(join(tmpdir(), "zalo-owner-lock-"));
+  const db = new DatabaseSync(join(dir, "inbox.sqlite")), other = new DatabaseSync(join(dir, "inbox.sqlite"));
+  const controller = new AbortController();
+  let now = Date.now(), locked = false;
+  try {
+    const inbox = createZaloInbox(db, () => now);
+    const grantId = inbox.enroll({ adapter: "official", accountId: "bot", conversationType: "direct",
+      conversationId: "chat", senderId: "owner", retentionDays: 1 });
+    const zaloRequest: typeof fetch = async () => {
+      other.exec("BEGIN IMMEDIATE"); locked = true; controller.abort();
+      return Response.json({ ok: true, result: { id: "bot" } });
+    };
+    const options = { db, grantId, accountId: "bot", owner: { senderId: "owner", conversationId: "chat" },
+      token: "1:fixture", model: "fixture", allowed: () => true, signal: controller.signal, now: () => now, zaloRequest };
+    expect(await runZaloOwnerPoll(options)).toBe("disabled");
+    other.exec("ROLLBACK"); locked = false; now += 180_001;
+    expect(await runZaloOwnerPoll({ ...options, signal: new AbortController().signal, allowed: () => false })).toBe("disabled");
+  } finally {
+    if (locked) other.exec("ROLLBACK");
+    controller.abort(); other.close(); db.close(); rmSync(dir, { recursive: true, force: true });
+  }
 });

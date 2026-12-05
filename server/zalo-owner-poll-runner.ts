@@ -6,6 +6,7 @@ import { createZaloOfficialReader, receiveOfficialIntoInbox, ZaloOfficialError }
 import { createZaloOwnerLocalReply } from "./zalo-owner-local-reply.ts";
 import { startZaloLocalServer } from "./zalo-owner-local-server.ts";
 import { zaloSendLedger } from "./zalo-send-receipts.ts";
+import { zaloWrite } from "./zalo-write.ts";
 
 const active = new Set<string>();
 
@@ -41,12 +42,19 @@ export async function runZaloOwnerPoll(options: {
       grant.accountId === options.accountId && grant.senderId === options.owner.senderId &&
       grant.conversationId === options.owner.conversationId && grant.conversationType === "direct";
   };
-  if (!scopeAllowed()) return "disabled" as const;
-  const nonce = randomUUID(), time = now();
-  const lease = options.db.prepare(`INSERT INTO zalo_owner_auto_lease VALUES(?,?,?,?) ON CONFLICT(accountId)
-    DO UPDATE SET grantId=excluded.grantId,nonce=excluded.nonce,until=excluded.until WHERE zalo_owner_auto_lease.until<=?`)
-    .run(options.accountId, options.grantId, nonce, time + 180_000, time);
-  if (lease.changes !== 1) return "busy" as const;
+  const nonce = randomUUID();
+  let claimed: "disabled" | "busy" | "claimed";
+  try {
+    claimed = zaloWrite(options.db, () => {
+      if (!scopeAllowed()) return "disabled";
+      const time = now();
+      const lease = options.db.prepare(`INSERT INTO zalo_owner_auto_lease VALUES(?,?,?,?) ON CONFLICT(accountId)
+        DO UPDATE SET grantId=excluded.grantId,nonce=excluded.nonce,until=excluded.until WHERE zalo_owner_auto_lease.until<=?`)
+        .run(options.accountId, options.grantId, nonce, time + 180_000, time);
+      return lease.changes === 1 ? "claimed" : "busy";
+    });
+  } catch { return "unavailable" as const; }
+  if (claimed !== "claimed") return claimed;
   const matches = () => scopeAllowed() && !!options.db.prepare(
     "SELECT 1 FROM zalo_owner_auto_lease WHERE accountId=? AND nonce=? AND until>?"
   ).get(options.accountId, nonce, now());
@@ -90,7 +98,8 @@ export async function runZaloOwnerPoll(options: {
     if (error instanceof ZaloOfficialError && error.code === "receipt-unknown") return "receipt-unknown" as const;
     return options.signal.aborted || !options.allowed() ? "disabled" as const : "unavailable" as const;
   } finally {
-    options.db.prepare("DELETE FROM zalo_owner_auto_lease WHERE accountId=? AND nonce=?").run(options.accountId, nonce);
-    active.delete(options.accountId);
+    try { options.db.prepare("DELETE FROM zalo_owner_auto_lease WHERE accountId=? AND nonce=?").run(options.accountId, nonce); }
+    catch {}
+    finally { active.delete(options.accountId); }
   }
 }

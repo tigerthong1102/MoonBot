@@ -8,18 +8,26 @@ const table = "twin_source_generations";
 const oldThread = "SELECT OLD.thread_id AS id";
 const newThread = "SELECT NEW.thread_id AS id";
 const receiptThread = "SELECT OLD.thread AS id";
+const changedReceiptThread = receiptThread + " UNION SELECT NEW.thread AS id";
+const inserted = (name: string, column: string) => `SELECT NEW.${column} AS id UNION SELECT ${column} FROM ${name} WHERE NEW.rowid!=-1 AND rowid=NEW.rowid`;
 const events = [
   ["removed", "BEFORE DELETE ON messages", oldThread],
   ["changed", "BEFORE UPDATE ON messages", oldThread + " UNION " + newThread],
-  ["replaced", "BEFORE INSERT ON messages", newThread + " UNION SELECT thread_id FROM messages WHERE NEW.rowid!=-1 AND rowid=NEW.rowid"],
-  ["leaf_added", "BEFORE INSERT ON thread_state", newThread],
+  ["replaced", "BEFORE INSERT ON messages", inserted("messages", "thread_id")],
+  ["leaf_added", "BEFORE INSERT ON thread_state", inserted("thread_state", "thread_id")],
   ["leaf_changed", "BEFORE UPDATE ON thread_state WHEN NEW.active_leaf_id IS NOT OLD.active_leaf_id", oldThread + " UNION " + newThread],
   ["leaf_removed", "BEFORE DELETE ON thread_state", oldThread],
+  ["receipt_inserted", "BEFORE INSERT ON desktop_twin_sends", inserted("desktop_twin_sends", "thread")],
+  ["owner_inserted", "BEFORE INSERT ON desktop_twin_threads", inserted("desktop_twin_threads", "thread")],
   ["receipt_removed", "BEFORE DELETE ON desktop_twin_sends WHEN OLD.pending IS NULL", receiptThread],
-  ["receipt_changed", "BEFORE UPDATE ON desktop_twin_sends WHEN OLD.pending IS NULL", receiptThread],
+  ["receipt_changed", "BEFORE UPDATE ON desktop_twin_sends", changedReceiptThread],
   ["owner_removed", "BEFORE DELETE ON desktop_twin_threads", receiptThread],
-  ["owner_changed", "BEFORE UPDATE ON desktop_twin_threads", receiptThread],
+  ["owner_changed", "BEFORE UPDATE ON desktop_twin_threads", changedReceiptThread],
 ] as const;
+
+function triggerDefinition(name: string, event: string, threads: string) {
+  return `CREATE TRIGGER twin_source_${name} ${event} BEGIN UPDATE ${table} SET dirty=1 WHERE thread IN (${threads}); END`;
+}
 
 export function stripTwinSourceGenerations(db: DatabaseSync) {
   for (const [name] of events) db.exec(`DROP TRIGGER IF EXISTS twin_source_${name}`);
@@ -86,6 +94,8 @@ export function createTwinSourceGenerations(folder: string, transactionToken: ()
       return 1;
     });
     for (const [name, event, threads] of events) db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS twin_unbound_${name} ${event} BEGIN
+      UPDATE ${table} SET dirty=1 WHERE thread IN (${threads}) AND NOT EXISTS
+        (SELECT 1 FROM sqlite_master WHERE name='twin_source_${name}' AND sql='${triggerDefinition(name, event, threads)}');
       SELECT twin_check_unbound_write(affected.id) FROM (${threads}) AS affected WHERE NOT EXISTS
       (SELECT 1 FROM ${table} WHERE thread=affected.id);
     END`);
@@ -93,9 +103,15 @@ export function createTwinSourceGenerations(folder: string, transactionToken: ()
   }
   function install(db: DatabaseSync) {
     db.exec(`CREATE TABLE IF NOT EXISTS ${table}(thread TEXT PRIMARY KEY, token TEXT NOT NULL, dirty INTEGER NOT NULL DEFAULT 0)`);
-    for (const [name, event, threads] of events) db.exec(`CREATE TRIGGER IF NOT EXISTS twin_source_${name} ${event} BEGIN
-      UPDATE ${table} SET dirty=1 WHERE thread IN (${threads});
-    END`);
+    const triggers = new Map(db.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name LIKE 'twin_source_%'").all().map(row => [row.name, row.sql]));
+    db.exec("SAVEPOINT twin_source_schema");
+    try {
+      for (const [name, event, threads] of events) {
+        const sql = triggerDefinition(name, event, threads);
+        if (triggers.get("twin_source_" + name) !== sql) db.exec(`DROP TRIGGER IF EXISTS twin_source_${name}; ${sql}`);
+      }
+      db.exec("RELEASE twin_source_schema");
+    } catch (cause) { db.exec("ROLLBACK TO twin_source_schema; RELEASE twin_source_schema"); throw cause; }
     if (existsSync(marker)) {
       try { registry(false); } catch {}
       watchUnbound(db);
@@ -139,7 +155,28 @@ export function createTwinSourceGenerations(folder: string, transactionToken: ()
       return true;
     } catch { return false; }
   }
-  return { install, current, close() {
+  function enrollExisting(db: DatabaseSync, selected: readonly string[], epoch?: string) {
+    const enrolled = db.prepare(`SELECT 1 FROM ${table} WHERE thread=?`);
+    const manual = selected.filter(thread => !enrolled.get(thread));
+    const missing = `SELECT thread FROM desktop_twin_threads t WHERE epoch=? AND NOT EXISTS (SELECT 1 FROM ${table} g WHERE g.thread=t.thread)`;
+    if (!manual.length && (!epoch || !db.prepare(missing + " LIMIT 1").get(epoch))) return;
+    const primaryDb = registry(true);
+    watchUnbound(db);
+    const enroll = (thread: string) => { if (!current(db, thread)) withdraw(key(thread)); };
+    db.exec("SAVEPOINT twin_enrollment");
+    try {
+      primaryDb.exec("BEGIN IMMEDIATE");
+      for (const thread of manual) enroll(thread);
+      if (epoch) for (const row of db.prepare(missing).iterate(epoch)) if (typeof row.thread === "string") enroll(row.thread);
+      primaryDb.exec("COMMIT");
+      db.exec("RELEASE twin_enrollment");
+    } catch (cause) {
+      if (primaryDb.isTransaction) primaryDb.exec("ROLLBACK");
+      db.exec("ROLLBACK TO twin_enrollment; RELEASE twin_enrollment");
+      throw cause;
+    }
+  }
+  return { install, current, enrollExisting, close() {
     for (const store of [primary, quarantine]) { store.handle?.close(); store.handle = undefined; }
   } };
 }

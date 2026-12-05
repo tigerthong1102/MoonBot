@@ -52,8 +52,7 @@ function open(): DatabaseSync {
     chmodSync(file, 0o600);
   } catch {}
   const db = transcriptFile.open(file);
-  db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA synchronous = NORMAL");
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL");
   db.exec(`
     CREATE TABLE IF NOT EXISTS messages (
       thread_id TEXT NOT NULL,
@@ -157,6 +156,7 @@ export const desktopTwinProvenance = {
   ...createDesktopTwinProvenance(db, thread => transcriptFile.current() === true && sourceGenerations.current(db(), thread)),
   sourceCurrent(thread: string) { return sourceGenerations.current(db(), thread); },
   fileCurrent: transcriptFile.current,
+  enrollExistingSources: (selected: readonly string[], epoch?: string) => sourceGenerations.enrollExisting(db(), selected, epoch),
 };
 export const learnedSkillUsage = createSkillUsage(prepared);
 export const workBotDataJournal = createWorkBotDataJournal(db, writeFollowups);

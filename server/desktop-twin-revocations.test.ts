@@ -11,15 +11,15 @@ function setup() {
   const file = join(root, "messages.db"), folder = join(root, "ai-twin");
   const registry = createTwinSourceGenerations(folder, () => undefined);
   let db = new DatabaseSync(file);
-  db.exec("CREATE TABLE messages(thread_id TEXT,id TEXT,PRIMARY KEY(thread_id,id)); CREATE TABLE desktop_twin_sends(thread TEXT,message TEXT,pending TEXT); CREATE TABLE desktop_twin_threads(thread TEXT); CREATE TABLE thread_state(thread_id TEXT PRIMARY KEY,active_leaf_id TEXT)");
+  db.exec("CREATE TABLE messages(thread_id TEXT,id TEXT,PRIMARY KEY(thread_id,id)); CREATE TABLE desktop_twin_sends(thread TEXT,message TEXT,pending TEXT, PRIMARY KEY(thread,message)); CREATE TABLE desktop_twin_threads(thread TEXT PRIMARY KEY,epoch TEXT DEFAULT 'epoch'); CREATE TABLE thread_state(thread_id TEXT PRIMARY KEY,active_leaf_id TEXT)");
   registry.install(db);
-  db.exec("INSERT INTO messages VALUES('a','a1'),('b','b1'); INSERT INTO desktop_twin_sends VALUES('a','a1',NULL); INSERT INTO desktop_twin_threads VALUES('a'); INSERT INTO thread_state VALUES('a','a1')");
+  db.exec("INSERT INTO messages VALUES('a','a1'),('b','b1'); INSERT INTO desktop_twin_sends VALUES('a','a1',NULL); INSERT INTO desktop_twin_threads(thread) VALUES('a'); INSERT INTO thread_state VALUES('a','a1')");
   expect(registry.current(db, "a")).toBe(true);
   expect(registry.current(db, "b")).toBe(true);
   const snapshot = readFileSync(file);
-  const reopen = (inPlace = false) => {
+  const reopen = (inPlace: boolean | Buffer = false) => {
     db.close(); registry.close();
-    if (inPlace) writeFileSync(file, snapshot);
+    if (inPlace) writeFileSync(file, Buffer.isBuffer(inPlace) ? inPlace : snapshot);
     db = new DatabaseSync(file); registry.install(db);
   };
   onTestFinished(() => { db.close(); registry.close(); rmSync(root, { force: true, recursive: true }); });
@@ -28,10 +28,14 @@ function setup() {
 
 it.each([
   "DELETE FROM messages WHERE thread_id='a'",
+  "DROP TRIGGER twin_source_removed; DELETE FROM messages WHERE thread_id='a'",
   "INSERT INTO messages VALUES('a','later-correction')",
   "UPDATE thread_state SET active_leaf_id=NULL WHERE thread_id='a'",
   "UPDATE messages SET id='a2' WHERE thread_id='a'",
   "INSERT OR REPLACE INTO messages(rowid,thread_id,id) VALUES(1,'c','c1')",
+  "INSERT OR REPLACE INTO desktop_twin_sends VALUES('a','a1','pending')",
+  "INSERT OR REPLACE INTO desktop_twin_threads(rowid,thread) VALUES(1,'c')",
+  "INSERT OR REPLACE INTO thread_state(rowid,thread_id,active_leaf_id) VALUES(1,'c','c1')",
   "DELETE FROM desktop_twin_sends WHERE thread='a'",
   "DELETE FROM desktop_twin_threads WHERE thread='a'",
 ])("withholds an older in-place snapshot after %s and leaves other sources available", sql => {
@@ -105,4 +109,16 @@ it("adds a quarantine registry to an older valid ledger and withholds if the mig
   f.registry.close();
   rmSync(second);
   expect(f.registry.current(f.db, "a")).toBe(false);
+});
+
+it("enrolls existing selections and same-epoch desktop receipts before any review after upgrading", () => {
+  const f = setup();
+  f.db.exec("INSERT INTO messages VALUES('manual','m'),('verified','v'),('other','o'); INSERT INTO desktop_twin_threads VALUES('verified','active'),('other','inactive')");
+  f.registry.enrollExisting(f.db, ["manual"], "active");
+  expect(f.db.prepare("SELECT thread FROM twin_source_generations WHERE thread IN ('manual','verified','other') ORDER BY thread").all().map(row => row.thread)).toEqual(["manual", "verified"]);
+  const earlier = readFileSync(f.file);
+  f.db.exec("DELETE FROM messages WHERE thread_id IN ('manual','verified')");
+  f.reopen(earlier);
+  expect(f.registry.current(f.db, "manual")).toBe(false);
+  expect(f.registry.current(f.db, "verified")).toBe(false);
 });

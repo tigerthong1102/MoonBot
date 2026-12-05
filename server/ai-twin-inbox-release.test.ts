@@ -36,3 +36,34 @@ it.each(["What is my verification code?", "Authentication code?", "2FA?", "What 
     expect(inboxLessonChoices({ twin, lessons: [lesson], creationEpoch: "fixture" })).toEqual([]);
   }
 });
+
+it("keeps authentication and access questions out of Inbox releases in every app language", async () => {
+  const { readFileSync } = await import("node:fs");
+  const languages = JSON.parse(readFileSync(new URL("../shared/app-language-names.json", import.meta.url), "utf8"));
+  const prompts = {
+    en: ["Authentication code?", "Access code?"],
+    de: ["Mein Authentifizierungscode?", "Zugangscode?"],
+    es: ["¿Cuál es mi código de autenticación?", "Código de acceso"],
+    fr: ["Quel est mon code d'authentification ?", "Code d’accès"],
+    hi: ["मेरा प्रमाणीकरण कोड?", "एक्सेस कोड"],
+    ja: ["認証コードは？", "アクセスコード"],
+    "pt-br": ["Código de autenticação?", "Código de acesso"],
+    zh: ["我的认证码是什么？", "访问码"],
+    "zh-tw": ["我的認證碼是什麼？", "存取碼"],
+    uk: ["Код автентифікації?", "Код доступу"],
+    vi: ["Mã xác thực là gì?", "Mã truy cập"],
+    tr: ["Kimlik doğrulama kodu?", "Erişim kodu"],
+    pl: ["Kod uwierzytelniający?", "Kod dostępu"],
+    ru: ["Код аутентификации?", "Код доступа"],
+    it: ["Qual è il mio codice di autenticazione?", "Codice di accesso"],
+    ko: ["인증 번호?", "액세스 코드"],
+  };
+  expect(Object.keys(prompts).sort()).toEqual(Object.keys(languages).sort());
+  const twin = { id: "twin", name: "Twin", revision: 1, style: "", paused: false, createdAt: 1, updatedAt: 1 };
+  for (const label of Object.values(prompts).flat()) {
+    const base: AiTwinLesson = { id: "lesson", origin: "manual", question: label, answer: "482913", source: "owner", allowProvider: true, updatedAt: 1 };
+    for (const lesson of [base, { ...base, question: "Reminder?", aliases: [label], answer: "orchid" }]) {
+      expect(inboxLessonChoices({ twin, lessons: [lesson], creationEpoch: "fixture" }), label).toEqual([]);
+    }
+  }
+});

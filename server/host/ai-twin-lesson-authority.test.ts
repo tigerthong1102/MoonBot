@@ -1038,6 +1038,7 @@ it("checks old and new corrections on a paged desktop transcript and revokes an 
     f.store.appendMessage(thread, { role: "bot", kind, text: "PRIVATE_BOT_PAYLOAD" });
   }
   const a = await write("Every Friday at noon.", q.id);
+  expect(f.store.desktopLinearEvidence(thread, a.id, new Set([q.id, a.id]), undefined, 32)).toBe("budget");
   const first = await inspect();
   expect(first).toMatchObject({ personalDiscovery: "scanning", examples: [] });
   f.host.clearPersonalEvidence();

@@ -340,7 +340,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     },
     reviewContext() {
       const { twin, allPersonal, scopeEpoch } = read();
-      return { allPersonal, scopeEpoch, twin: twin && publicProfile(twin), sourceIds: twin?.controls?.sourceIds ?? [] };
+      return { allPersonal, scopeEpoch, phoneEnabled: twin?.controls?.phone === true, twin: twin && publicProfile(twin), sourceIds: twin?.controls?.sourceIds ?? [] };
     },
     create(input: z.infer<typeof createTwinInput>): { view: AiTwinView; created: boolean } {
       const state = read();
@@ -424,7 +424,9 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       if (twin.paused) throw new TwinConflict("Twin paused");
       const key = twinLessonKey(input.question);
       if (!key) return null;
-      const matches = view(state).lessons?.filter(entry => twinLessonKeys(entry).includes(key));
+      const candidates = twin.lessons?.filter(entry => twinLessonKeys(entry).includes(key));
+      if (!candidates?.length) return null;
+      const matches = view({ ...state, twin: { ...twin, lessons: candidates } }).lessons;
       return matches?.length === 1 ? matches[0]! : null;
     },
     delete(input: z.infer<typeof twinVersionInput>): AiTwinView {

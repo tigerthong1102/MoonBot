@@ -233,6 +233,7 @@ export function AiTwinSettings() {
             }}
           />}
           {sourceUnavailable === twin.id && <p ref={sourceNotice} role="alert" tabIndex={-1} className="text-[12px] text-danger">{t("settings.aiTwin.sourceReviewNeeded")}</p>}
+          {view?.savedVerification && <p role="status" className="text-[13px] text-ink-secondary">{t("settings.aiTwin.limitedLessonView")}</p>}
           <AiTwinLessons key={"lessons:" + twin.id + ":" + visibleLessons} twin={twin} lessons={view?.lessons ?? []} unavailable={view?.unavailableLessonIds} allowedSources={automaticLearning ? undefined : view?.controls?.sourceIds} onSourceUnavailable={() => { if (current() && reviewSerial.current === reviewGeneration) setSourceUnavailable(twin.id); }} onPendingChange={value => { if (current()) setLessonPending(value); }}
             changed={accept} refresh={() => { if (!current()) return; if (reviewSerial.current === reviewGeneration) { reviewSerial.current++; setExample(null); } setLearningRefresh(value => value + 1); void reload(); }}
             refreshLearning={() => { if (!current()) return; if (reviewSerial.current === reviewGeneration) { reviewSerial.current++; setExample(null); } setLearningRefresh(value => value + 1); }} example={reviewableExample} />

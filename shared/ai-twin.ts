@@ -48,6 +48,7 @@ export interface AiTwinView {
   preview?: AiTwinPreviewProvider;
   lessons?: AiTwinLesson[];
   unavailableLessonIds?: string[];
+  savedVerification?: TwinLookupVerification;
   controls?: AiTwinControls;
   canEnablePhone?: boolean;
   canReviewOwnerStyle?: true;

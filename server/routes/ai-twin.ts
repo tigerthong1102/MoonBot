@@ -89,7 +89,7 @@ export function createAiTwinRoutes(deps: {
     if (!owner && !phone) return json(res, 404, { error: "not_found" });
     let verification: TwinLookupVerification | undefined;
     const store = deps.storeFor(auth, status => { verification = status; });
-    const authorized = () => deps.owner(auth) || (phone && store.get().controls?.phone === true && deps.phone(auth));
+    const authorized = () => deps.owner(auth) || (phone && store.reviewContext().phoneEnabled && deps.phone(auth));
     function visibleLesson(lesson: NonNullable<AiTwinView["lessons"]>[number] | null) {
       if (!lesson || owner) return lesson;
       const visible = { ...lesson };
@@ -104,7 +104,7 @@ export function createAiTwinRoutes(deps: {
         ...(provider ? { preview: provider } : {}),
       });
       return json(res, status, {
-        ...view, ...(provider ? { preview: provider } : {}),
+        ...view, ...(verification ? { savedVerification: verification, unavailableLessonIds: undefined } : {}), ...(provider ? { preview: provider } : {}),
         ...(deps.canEnablePhone ? { canEnablePhone: true } : {}),
         ...(deps.verifiedAutomaticLearning() ? { canEnableAllPersonal: true as const, ...(deps.desktopForwardOnly ? { desktopForwardOnly: true as const } : {}) } : {}),
         ...(deps.desktop && ownerStyleAllowed(auth) ? { canReviewOwnerStyle: true } : {}),

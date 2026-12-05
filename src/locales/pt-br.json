@@ -2027,6 +2027,7 @@
   "settings.aiTwin.lookupLesson": "Consultar lição",
   "settings.aiTwin.lookupVerification": "Verificando a origem da lição salva antes de mostrar a resposta.",
   "settings.aiTwin.retryLookup": "Continuar verificando a lição",
+  "settings.aiTwin.limitedLessonView": "Algumas lições salvas ainda precisam de verificação. Use a prévia de resposta para conferir uma pergunta específica.",
   "settings.aiTwin.lessonMissing": "Nenhuma lição foi salva para essa pergunta.",
   "settings.aiTwin.lessonSource": "Resposta que você aprovou",
   "settings.advancedMode.title": "Modo avançado",

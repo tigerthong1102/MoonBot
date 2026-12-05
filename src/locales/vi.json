@@ -1359,6 +1359,7 @@
   "settings.aiTwin.lookupLesson": "Tra bài học",
   "settings.aiTwin.lookupVerification": "Đang xác minh nguồn của bài học đã lưu trước khi hiển thị câu trả lời.",
   "settings.aiTwin.retryLookup": "Tiếp tục kiểm tra bài học",
+  "settings.aiTwin.limitedLessonView": "Một số bài học đã lưu vẫn cần xác minh. Mở mục thử trả lời để kiểm tra từng câu hỏi.",
   "settings.aiTwin.lessonMissing": "Chưa có bài học cho câu hỏi này.",
   "settings.aiTwin.lessonSource": "Câu trả lời bạn đã xác nhận",
   "settings.profile.aboutMe": "Giới thiệu về tôi",

@@ -216,7 +216,7 @@ export function createAiTwinHost(deps: {
             if (scan && !desktopKnown) scan.remainingMessages = Math.max(0, scan.remainingMessages - messageLimit);
             const result = desktopHistory.check(thread, desktopEpoch, desktopWitness, redaction,
               (cursor, limit) => store.twinOwnerHistoryPage(thread, cursor, limit),
-              (last, ids, fresh) => store.desktopLinearEvidence(thread, last, ids, fresh),
+              (last, ids, fresh) => store.desktopLinearEvidence(thread, last, ids, fresh, MAX_TWIN_SNAPSHOT_BYTES - (currentSnapshot?.bytes ?? 0)),
               rows => proof.provesFingerprints!(desktopEpoch, thread, rows),
               () => verifiedAutomaticLearning() && proof.personal() && deps.mayLearn() && privateStore.desktopProofEpoch() === desktopEpoch &&
                 proof.witness?.() === desktopWitness && heldSecretPolicyRevision() === redaction &&
@@ -235,6 +235,15 @@ export function createAiTwinHost(deps: {
           batch.remainingMessages -= count;
         }
         const desktopUsers = desktopEpoch && history ? history.filter(row => row.role === "user") : undefined;
+        if (currentSnapshot?.savedScan && history && desktopUsers) {
+          const cost = history.length + desktopUsers.length;
+          if (cost > currentSnapshot.savedScan.remainingMessages) {
+            currentSnapshot.savedScan.remainingMessages = 0;
+            currentSnapshot.savedScan.status ??= "scanning";
+            return [];
+          }
+          currentSnapshot.savedScan.remainingMessages -= cost;
+        }
         const verified = !desktopEpoch || pagedFingerprints || (history && desktopUsers && history.every(row =>
           (row.role === "user" || row.role === "bot" || row.role === "system") && (row.kind === "text" || row.kind === "compaction") &&
           !row.card && !row.peerAsk && !row.automation && !row.webhookPost && !row.routineRun) && deps.desktopProof!.proves(desktopEpoch, thread, desktopUsers));
@@ -316,10 +325,14 @@ export function createAiTwinHost(deps: {
 
   function storeFor(auth: RequestAuth, verifying?: (status: TwinLookupVerification) => void) {
     const savedScan = twinEvidenceBatch();
+    let savedBytes = 0;
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
+      const snapshot: LearningSnapshot = { sources: new Map(), bytes: savedBytes, savedScan };
       for (const thread of new Set(sources.map(source => source.thread))) {
-        const index = sourceIndex(auth, [thread], true, { sources: new Map(), bytes: 0, savedScan });
+        const index = sourceIndex(auth, [thread], true, snapshot);
+        savedBytes = snapshot.bytes;
+        if (snapshot.exhausted) savedScan.status ??= "scanning";
         let recovered: ReturnType<typeof twinSourceIndex> | undefined;
         const missing = sources.filter(source => source.thread === thread && !index(thread, source.message));
         if (missing.length && desktop && !automaticDesktopEpoch(thread) && deps.mayLearn() && !deps.requiresCompleteOwnerHistory?.()) {

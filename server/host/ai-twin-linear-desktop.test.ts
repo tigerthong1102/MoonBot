@@ -23,11 +23,11 @@ function fixture(count = 2_205) {
   let scan = createDesktopLinearHistory();
   const policy = { epoch: "epoch", version: "version", redaction: "policy", valid: true };
   const hydrate = vi.fn((leaf: string, ids: ReadonlySet<string>) => leaf === last.id ? messages.filter(row => ids.has(row.id)) : null);
-  function step(size = 160) {
-    const batch = { ...twinEvidenceBatch(), remainingMessages: size };
+  const prove = vi.fn((rows: readonly { id: string }[]) => rows.every(row => receipts.has(row.id)));
+  function step(size = 160, batch = { ...twinEvidenceBatch(), remainingMessages: size }, saved = false) {
     const version = policy.version;
     const result = scan.check("thread", policy.epoch, version, policy.redaction, read, hydrate,
-      rows => rows.every(row => receipts.has(row.id)), () => policy.valid && version === policy.version, batch);
+      prove, () => policy.valid && version === policy.version, batch, saved);
     expect(batch.remainingMessages).toBeGreaterThanOrEqual(0);
     return result;
   }
@@ -40,7 +40,7 @@ function fixture(count = 2_205) {
     scan.clear();
     scan = createDesktopLinearHistory();
   }
-  return { messages, receipts, positions, policy, hydrate, step, finish, restart };
+  return { messages, receipts, positions, policy, hydrate, prove, step, finish, restart };
 }
 
 it("checks every page within the supplied budget before hydrating a cross-page reply", () => {
@@ -132,4 +132,21 @@ it("pauses after two workspace writes interrupt progress and resumes only with a
   expect(f.hydrate).not.toHaveBeenCalled();
   expect(f.finish().status).toBe("ready");
   expect(f.positions.filter(position => position === 0)).toHaveLength(3);
+});
+
+it("caps the combined receipt and hydration work of ready saved sources on one request", () => {
+  const sources = Array.from({ length: 3 }, () => fixture(2_205));
+  for (const source of sources) {
+    for (const row of source.messages.slice(1, 1_000)) { row.role = "user"; source.receipts.add(row.id); }
+    let result = source.step(4_000);
+    for (let i = 0; i < 32 && result.status === "scanning"; i++) result = source.step(4_000);
+    expect(result.status).toBe("ready");
+    source.prove.mockClear();
+    source.hydrate.mockClear();
+  }
+  const batch = twinEvidenceBatch();
+  expect(sources.map(source => source.step(4_000, batch, true).status)).toEqual(["ready", "scanning", "scanning"]);
+  expect(batch.remainingMessages).toBe(4_000 - 2 * 1_001);
+  expect(sources.map(source => source.prove.mock.calls.length)).toEqual([1, 0, 0]);
+  expect(sources.map(source => source.hydrate.mock.calls.length)).toEqual([1, 0, 0]);
 });

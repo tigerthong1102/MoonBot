@@ -44,9 +44,9 @@ export function createDesktopLinearHistory() {
   }
   function check(thread: string, epoch: string, witness: string, redaction: string,
     read: (cursor: TwinOwnerHistoryCursor, limit: number) => TwinOwnerHistoryPage | null,
-    hydrate: (last: string, ids: ReadonlySet<string>, fresh?: string) => Message[] | null,
+    hydrate: (last: string, ids: ReadonlySet<string>, fresh?: string) => Message[] | null | "budget",
     prove: (rows: readonly TwinReceiptFingerprint[]) => boolean,
-    authorized: () => boolean, batch?: TwinEvidenceBatch, resumeOnly = false): Result {
+    authorized: () => boolean, batch?: TwinEvidenceBatch, saved = false): Result {
     if (!generation || generation.epoch !== epoch || generation.witness !== witness || generation.redaction !== redaction) {
       const interrupted = generation?.epoch === epoch && generation.redaction === redaction && generation.witness !== witness &&
         (interruptedDuringRead || [...entries.values()].some(entry => entry.status === "scanning" && entry.position > 0));
@@ -66,10 +66,10 @@ export function createDesktopLinearHistory() {
     clearTimeout(expiry);
     expiry = setTimeout(clear, 60_000).unref();
     if (!authorized()) { interruptedDuringRead ||= Boolean(batch); forget(thread); return { status: "scanning" }; }
-    const chargeHydration = batch && (!resumeOnly || state.status !== "ready");
     const deadline = performance.now() + 8;
     for (let pages = 0; batch && state.status === "scanning" && pages < 4 && batch.remainingMessages > 0; pages++) {
-      const limit = Math.min(128, batch.remainingMessages);
+      const limit = Math.min(128, saved ? Math.floor(batch.remainingMessages / 2) : batch.remainingMessages);
+      if (!limit) break;
       const page = read({ source: "sqlite", position: state.position }, limit);
       if (!page || page.restarted || !page.messages.length || page.messages.length > limit ||
           (page.next && (page.next.source !== "sqlite" || page.next.position <= state.position))) {
@@ -99,6 +99,7 @@ export function createDesktopLinearHistory() {
         if (state.rows.length + users.length > MAX_TWIN_HISTORY_MESSAGES || state.selected.size > MAX_TWIN_HISTORY_MESSAGES) {
           state.status = "too_large"; break;
         }
+        if (saved) batch.remainingMessages -= users.length;
         const fingerprints = fingerprintDesktopTwinRows(users);
         if (!fingerprints || !prove(fingerprints)) { state.status = "denied"; break; }
         const added = users.reduce((n, row) => n + 192 + Buffer.byteLength(row.id) + Buffer.byteLength(row.replyToId ?? ""), 0);
@@ -122,12 +123,14 @@ export function createDesktopLinearHistory() {
       }
       return { status: state.status };
     }
+    const required = state.selected.size + (saved ? state.rows.length : 0);
+    if (batch && required > batch.remainingMessages) return { status: "scanning" };
+    if (batch) batch.remainingMessages -= required;
     if (!state.last || !prove(state.rows)) { forget(thread); return { status: "denied" }; }
-    if (chargeHydration && state.selected.size > batch.remainingMessages) return { status: "scanning" };
     const path = hydrate(state.last, state.selected, state.fresh);
     if (!authorized()) { interruptedDuringRead ||= Boolean(batch); forget(thread); return { status: "scanning" }; }
+    if (path === "budget") return { status: "scanning" };
     if (!path || path.some(line => line.kind !== "text")) { state.status = "too_large"; return { status: "too_large" }; }
-    if (chargeHydration) batch.remainingMessages -= path.length;
     return { status: "ready", path, fingerprints: state.rows };
   }
   return {

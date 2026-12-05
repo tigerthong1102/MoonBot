@@ -1997,7 +1997,7 @@
   "settings.aiTwin.continueScanning": "Continuar verificando as conversas",
   "settings.aiTwin.personalScanning": "Verificando quais conversas pessoais são elegíveis…",
   "settings.aiTwin.scanPaused": "A verificação foi pausada. Continue quando quiser.",
-  "settings.aiTwin.scanChanged": "A verificação foi pausada porque o espaço de trabalho continuou mudando. Continue quando a atividade diminuir.",
+  "settings.aiTwin.scanChanged": "A verificação foi pausada porque os dados salvos continuaram mudando. Continue quando a atividade diminuir.",
   "settings.aiTwin.personalTooLarge": "O aprendizado automático está pausado porque este espaço excede o limite atual de verificação. Você pode desativá-lo e selecionar conversas individuais.",
   "settings.aiTwin.enableDesktopAutomatic": "Permitir aprendizado em novas conversas no computador",
   "settings.aiTwin.desktopAutomaticDisclosure": "Após ativar o aprendizado automático, abra uma nova conversa no aplicativo para computador. O Twin verifica até 32 conversas em lotes e confirma a autoria de cada mensagem elegível. Uma conversa longa sem ramificações pode ser usada se suas mensagens e aquelas a que elas respondem couberem no limite de 2.000 mensagens e de memória. Cada lote verifica até 4.000 mensagens. Você pode continuar uma verificação pausada. Revise cada sugestão antes de salvar.",

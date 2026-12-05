@@ -1329,7 +1329,7 @@
   "settings.aiTwin.continueScanning": "Tiếp tục kiểm tra hội thoại",
   "settings.aiTwin.personalScanning": "Đang kiểm tra những hội thoại cá nhân đủ điều kiện…",
   "settings.aiTwin.scanPaused": "Đã tạm dừng xác minh. Bạn có thể tiếp tục khi đã sẵn sàng.",
-  "settings.aiTwin.scanChanged": "Đã tạm dừng xác minh vì dữ liệu trong không gian làm việc liên tục thay đổi. Bạn có thể tiếp tục khi hoạt động lắng xuống.",
+  "settings.aiTwin.scanChanged": "Đã tạm dừng xác minh vì dữ liệu đã lưu liên tục thay đổi. Bạn có thể tiếp tục khi hoạt động lắng xuống.",
   "settings.aiTwin.personalTooLarge": "Đã tạm dừng học tự động vì không gian làm việc vượt giới hạn xác minh hiện tại. Bạn có thể tắt học tự động và chọn từng hội thoại.",
   "settings.aiTwin.enableDesktopAutomatic": "Cho phép học từ hội thoại mới trên máy tính",
   "settings.aiTwin.desktopAutomaticDisclosure": "Sau khi bật học tự động, hãy mở hội thoại mới trong ứng dụng máy tính. Twin kiểm tra tối đa 32 hội thoại theo từng đợt và xác minh người gửi từng tin đủ điều kiện. Hội thoại dài không phân nhánh có thể dùng được nếu các tin của bạn cùng những tin được trả lời nằm trong giới hạn 2.000 tin và giới hạn bộ nhớ. Mỗi đợt kiểm tra tối đa 4.000 tin. Bạn có thể tiếp tục khi quá trình kiểm tra tạm dừng. Bạn duyệt từng gợi ý trước khi lưu.",

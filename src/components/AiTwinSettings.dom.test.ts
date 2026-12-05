@@ -652,7 +652,7 @@ it("waits for an explicit retry when workspace changes interrupt verification", 
   const profile = await mount();
   apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], personalDiscovery: "workspace_changed" });
   await act(async () => button(profile, "Sources and access").click());
-  expect(profile.textContent).toContain("Verification paused because the workspace kept changing");
+  expect(profile.textContent).toContain("Verification paused because saved data kept changing");
   const calls = apiMock.mock.calls.length;
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
   expect(apiMock.mock.calls).toHaveLength(calls);
@@ -675,7 +675,7 @@ it("shows verification while an exact lookup warms, pauses on workspace changes 
   expect(profile.textContent).toContain("Checking the saved lesson’s source");
   expect(profile.textContent).not.toContain("There’s no saved lesson");
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
-  expect(profile.textContent).toContain("Verification paused because the workspace kept changing");
+  expect(profile.textContent).toContain("Verification paused because saved data kept changing");
   const requests = apiMock.mock.calls.length;
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
   expect(apiMock.mock.calls).toHaveLength(requests);

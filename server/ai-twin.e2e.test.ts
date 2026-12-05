@@ -515,9 +515,12 @@ it("learns writing habits only from selected private chat rows and revokes by re
     const scopeFile = join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "personal-scope.json");
     writeFileSync(scopeFile, JSON.stringify({ twin: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: true }), { mode: 0o600 });
     expect((await learning()).examples).toEqual([]);
-    const allRevoke = await request(allPath, "PATCH", { id: disabled.twin!.id, revision: disabled.twin!.revision, enabled: false });
-    expect(allRevoke.status).toBe(200);
     expect((await request(`/api/bots/${selected.id}`, "DELETE")).status).toBe(200);
+    const afterSourceRemoval = await (await call()).json() as AiTwinView;
+    expect(afterSourceRemoval.lessons).toEqual([]);
+    expect(afterSourceRemoval.twin!.revision).toBeGreaterThanOrEqual(disabled.twin!.revision);
+    const allRevoke = await request(allPath, "PATCH", { id: afterSourceRemoval.twin!.id, revision: afterSourceRemoval.twin!.revision, enabled: false });
+    expect(allRevoke.status, await allRevoke.clone().text()).toBe(200);
     const afterDelete = await (await call()).json() as AiTwinView;
     expect(afterDelete.lessons).toEqual([]);
     expect(JSON.stringify(afterDelete)).not.toContain(faq.answer);

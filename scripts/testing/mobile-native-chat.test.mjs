@@ -1050,9 +1050,9 @@ it("rechecks a draft in the admission transaction after a second gateway replace
   const threadId = bot.threadId;
   const {account,historyGeneration,threadInstance} = await (await request(alice,"/api/threads/"+threadId+"/messages")).json();
   const other = new Ledger(fixture.file);
-  const claim = fixture.ledger.claimMobileTrial.bind(fixture.ledger);
-  const hook = vi.spyOn(fixture.ledger,"claimMobileTrial").mockImplementationOnce((...args) => {
-    const result = claim(...args);
+  const check = fixture.ledger.assertRequestPayer.bind(fixture.ledger);
+  const hook = vi.spyOn(fixture.ledger,"assertRequestPayer").mockImplementationOnce((...args) => {
+    const result = check(...args);
     other.tx(() => {
       other.db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(account,threadId);
       other.db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(account,threadId,"Replacement",Date.now());

@@ -279,3 +279,93 @@ it.each([
     peer.db.close();
   }
 });
+
+async function withReopenedGateway(work) {
+  const ledger = new Ledger(f.file);
+  const server = pilotServer(ledger,f.settings,f.http);
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    await work(body => fetch("http://127.0.0.1:"+server.address().port+"/mobile/send",{
+      method:"POST",headers:{cookie,origin:f.settings.mobileOrigin,"content-type":"application/json"},
+      body:JSON.stringify({account,...body}),
+    }),ledger);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    ledger.db.close();
+  }
+}
+
+it.each(["managed","openrouter"])("keeps a %s charge exclusive across delete, erase, UUID aliases and reopen", async provider => {
+  f.grant(account);
+  f.settings.openRouterOAuth = true;
+  await complete(await begin());
+  const id = "aBcd1234-1234-4123-8123-123456789abc";
+  const body = {thread,id,prompt:"hello",save:true,provider};
+  const other = {...body,provider:provider==="managed"?"openrouter":"managed"};
+  expect(await (await post("/send",body)).text()).toContain('"state":"complete"');
+  expect((await post("/send",{...other,thread:randomUUID(),id:id.toLowerCase()})).status).toBe(409);
+  expect((await post("/delete",{thread})).status).toBe(200);
+  expect((await post("/send",other)).status).toBe(409);
+  expect((await post("/history/erase",{confirm:"erase-standalone-history",historyGeneration:0})).status).toBe(200);
+  await withReopenedGateway(async (submit,ledger) => {
+    for (const key of [id,id.toLowerCase(),id.toUpperCase()]) {
+      expect((await submit({...other,id:key,historyGeneration:1})).status).toBe(409);
+    }
+    expect(ledger.db.prepare("SELECT count(*) n FROM mobile_threads WHERE owner=?").get(account).n).toBe(0);
+    expect(ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(provider==="managed"?1:0);
+    expect(ledger.db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(provider==="managed"?0:1);
+    expect(() => ledger.assertRequestPayer("another",id.toLowerCase(),other.provider)).not.toThrow();
+  });
+  expect(f.generations).toHaveLength(1);
+});
+
+it("admits only one payer across two gateways racing UUID spellings", async () => {
+  f.grant(account);
+  f.settings.openRouterOAuth = true;
+  await complete(await begin());
+  const body = {thread,id:randomUUID(),prompt:"hello",save:true,provider:"managed"};
+  await withReopenedGateway(async submit => {
+    const responses = await Promise.all([post("/send",body),submit({...body,thread:randomUUID(),id:body.id.toUpperCase(),provider:"openrouter"})]);
+    expect(responses.map(r => r.status).sort()).toEqual([200,409]);
+    expect(await responses.find(r => r.ok).text()).toContain('"state":"complete"');
+  });
+  expect(f.generations).toHaveLength(1);
+});
+
+it("rechecks legacy personal evidence under the admission lock before granting a trial", async () => {
+  f.config.mobileTrial = {creditMicros:30000,days:2,maxAccounts:1};
+  f.save();
+  const id = randomUUID();
+  const peer = new Ledger(f.file);
+  const check = f.ledger.assertRequestPayer.bind(f.ledger);
+  const hook = vi.spyOn(f.ledger,"assertRequestPayer").mockImplementationOnce((...args) => {
+    check(...args);
+    peer.db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES (?,?,0,'fixture','fixture',100)").run(account,id.toUpperCase());
+  });
+  try {
+    expect((await post("/send",{thread,id,prompt:"hello",save:true,provider:"managed"})).status).toBe(409);
+    expect(hook).toHaveBeenCalledTimes(2);
+    for (const table of ["grants","requests","mobile_turns","mobile_threads"])
+      expect(peer.db.prepare("SELECT count(*) n FROM "+table).get().n).toBe(0);
+    expect(() => peer.reserve(account,id,"fixture",100)).toThrow("request_conflict");
+    expect(f.generations).toHaveLength(0);
+  } finally {
+    hook.mockRestore();
+    peer.db.close();
+  }
+});
+
+it("does not switch a rejected personal attempt to a wallet and keeps opaque IDs case sensitive", async () => {
+  f.grant(account);
+  f.settings.openRouterOAuth = true;
+  await complete(await begin());
+  f.behavior.chatRejection = 429;
+  const id = randomUUID();
+  expect((await post("/send",{thread,id,prompt:"hello",save:true,provider:"openrouter"})).status).toBe(429);
+  for (const key of [id,id.toUpperCase()])
+    expect(() => f.ledger.reserve(account,key,"fixture",100)).toThrow("request_conflict");
+  f.ledger.reserve(account,"opaque-A","fixture",100);
+  f.ledger.reserve(account,"opaque-a","fixture",100);
+  expect(f.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(2);
+});

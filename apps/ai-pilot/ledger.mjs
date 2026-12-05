@@ -158,21 +158,19 @@ export class Ledger {
     this.requireOpen(row.id);
     return row.id;
   }
-  claimMobileTrial(owner, config, authorize) {
+  claimMobileTrialInTransaction(owner, config) {
+    if (!this.db.isTransaction) throw new Error("Trial admission requires a transaction");
     if (!config.mobileTrial || !config.managedLimits?.enabled || config.managedLimits.trialPaused) return;
     const { creditMicros, days, maxAccounts } = config.mobileTrial;
-    this.tx(() => {
-      authorize();
-      if (this.db.prepare("SELECT 1 FROM grants WHERE owner=? LIMIT 1").get(owner) ||
-          this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) return;
-      if (this.db.prepare("SELECT count(*) n FROM orders WHERE sku='mobile_trial'").get().n >= maxAccounts) return;
-      if (!this.db.prepare("SELECT id FROM users WHERE id=?").get(owner)) this.issue(owner);
-      const id = "mobile-trial-" + digest(owner), now = Date.now();
-      this.db.prepare(`INSERT INTO orders(id,owner,sku,version,amount,currency,credits,created,state)
-        VALUES (?,?,'mobile_trial',?,0,?,?,?,'granted')`).run(id, owner, config.version, config.currency, creditMicros, now);
-      this.db.prepare("INSERT INTO grants(id,payment,owner,orderId,start,end,credits) VALUES (?,?,?,?,?,?,?)")
-        .run(id, id, owner, id, now, now + days * 86400000, creditMicros);
-    });
+    if (this.db.prepare("SELECT 1 FROM grants WHERE owner=? LIMIT 1").get(owner) ||
+        this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) return;
+    if (this.db.prepare("SELECT count(*) n FROM orders WHERE sku='mobile_trial'").get().n >= maxAccounts) return;
+    if (!this.db.prepare("SELECT id FROM users WHERE id=?").get(owner)) this.issue(owner);
+    const id = "mobile-trial-" + digest(owner), now = Date.now();
+    this.db.prepare(`INSERT INTO orders(id,owner,sku,version,amount,currency,credits,created,state)
+      VALUES (?,?,'mobile_trial',?,0,?,?,?,'granted')`).run(id, owner, config.version, config.currency, creditMicros, now);
+    this.db.prepare("INSERT INTO grants(id,payment,owner,orderId,start,end,credits) VALUES (?,?,?,?,?,?,?)")
+      .run(id, id, owner, id, now, now + days * 86400000, creditMicros);
   }
   recurringOrder(owner) {
     return this.db.prepare(`SELECT o.*,s.stripeId FROM orders o LEFT JOIN subscriptions s ON s.orderId=o.id
@@ -284,10 +282,29 @@ export class Ledger {
       orders,
     };
   }
+  assertRequestPayer(owner,id,provider) {
+    const exists = this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+    if (typeof id === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
+      for (const table of ["requests","mobile_byok_usage","mobile_byok_rejections","mobile_turns"]) {
+        if (exists.get(table) && this.db.prepare(`SELECT 1 FROM ${table} WHERE owner=? AND id=? COLLATE NOCASE AND id<>? COLLATE BINARY LIMIT 1`)
+          .get(owner,id,id)) throw new Fault(409,"request_conflict");
+      }
+    }
+    if (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=?").get(owner,id))
+      throw new Fault(409,"request_conflict");
+    if (exists.get("mobile_byok_usage") && this.db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(owner,id))
+      throw new Fault(409,"request_exists");
+    if (provider === "managed" && exists.get("mobile_byok_rejections") &&
+      this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=?").get(owner,id))
+      throw new Fault(409,"request_conflict");
+  }
   reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
     this.tx(() => {
       this.requireOpen(owner);
+      this.assertRequestPayer(owner,id,"managed");
+      if (!attempt?.mobileThread && this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_turns'").get() &&
+        this.db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get(owner,id)) throw new Fault(409,"request_conflict");
       attempt?.authorize?.(amount);
       const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
       if (old) {

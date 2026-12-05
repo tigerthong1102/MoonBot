@@ -1,0 +1,1 @@
+export const MAX_TWIN_HISTORY_MESSAGES = 2_000;

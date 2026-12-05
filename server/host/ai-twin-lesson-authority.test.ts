@@ -1019,6 +1019,7 @@ it.each([true, false])("withholds an approved answer after a direct same-source 
   expect((await f.call()).data.unavailableLessonIds).toEqual([approved.lessons[0]!.id]);
 });
 
+// This fixture commits 2,000 real transcript writes. Windows CI took 57 seconds for this case.
 it.each([false, true])("recovers a confirmed desktop lesson through long bot-only continuations (second source=%s)", async secondSource => {
   const f = await fixture(false, undefined, true);
   const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
@@ -1036,7 +1037,7 @@ it.each([false, true])("recovers a confirmed desktop lesson through long bot-onl
   }
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
   expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
-});
+}, 180_000);
 
 it("allows individual review of an ordinary queued follow-up without treating the queue as owner proof", async () => {
   const f = await fixture(false, undefined, true);

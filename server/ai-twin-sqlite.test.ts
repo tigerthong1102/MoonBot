@@ -12,7 +12,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 function fixtureGuard() {
   const withdrawn = new Set<string>();
-  return { assertWorkspace: () => {}, assertGeneration: () => {}, advanceGeneration: (_old: string | undefined, _next: string, changes: readonly { twinId: string; lessons?: readonly string[] }[]) => {
+  return { assertWorkspace: () => {}, assertGeneration: () => {}, reserveGeneration: () => {}, assertReservation: () => {}, reservation: () => undefined, advanceGeneration: (_old: string | undefined, _next: string, changes: readonly { twinId: string; lessons?: readonly string[] }[]) => {
     for (const change of changes) { if (change.lessons) for (const lesson of change.lessons) withdrawn.add(`${change.twinId}:${lesson}`); else withdrawn.add(change.twinId); }
   }, allows: (twin: string, lesson?: string) => !withdrawn.has(twin) && (!lesson || !withdrawn.has(`${twin}:${lesson}`)) };
 }

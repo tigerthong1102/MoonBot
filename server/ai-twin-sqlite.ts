@@ -17,6 +17,9 @@ export type TwinMemoryWithdrawal = { twinId: string; lessons?: readonly string[]
 export interface TwinMemoryGuard {
   assertWorkspace(workspace: string): void;
   assertGeneration(generation: string | undefined, memoryId?: string, intentDigest?: string): void;
+  reserveGeneration(expected: string | undefined, next: string, memoryId: string, intentDigest: string, withdrawals: readonly TwinMemoryWithdrawal[], changeset: Uint8Array): void;
+  assertReservation(expected: string | undefined, next: string, memoryId: string, intentDigest: string): void;
+  reservation(): { previous: string | undefined; next: string; memoryId: string; digest: string; withdrawals: TwinMemoryWithdrawal[]; changeset: Uint8Array } | undefined;
   advanceGeneration(expected: string | undefined, next: string, withdrawals: readonly TwinMemoryWithdrawal[], memoryId: string, intentDigest: string): void;
   allows(twinId: string, lessonId?: string): boolean;
 }
@@ -165,6 +168,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       db.exec("ROLLBACK TO twin_mutation_stage; RELEASE twin_mutation_stage");
       db.prepare("INSERT INTO twin_memory_intent(singleton,workspace,memory_id,previous,next,withdrawals,changeset,digest) VALUES(1,?,?,?,?,?,?,?)")
         .run(intent.workspace, intent.memoryId, intent.previous ?? null, intent.next, JSON.stringify(intent.withdrawals), intent.changeset, intent.digest);
+      guard.reserveGeneration(generation, next, current.memory_id, intent.digest, intent.withdrawals, intent.changeset);
       db.exec("COMMIT");
       guard.advanceGeneration(generation, next, withdrawals, current.memory_id, intent.digest);
       finishIntent(intent);
@@ -275,13 +279,34 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       assertSchema();
       guard.assertWorkspace(workspace);
       const intent = pendingIntent();
-      if (!intent) return false;
+      if (!intent) {
+        const reservation = guard.reservation();
+        if (!reservation) return false;
+        const restored: Intent = { workspace, ...reservation };
+        if (intentDigest(restored) !== restored.digest) throw new Error("Invalid Twin mutation intent");
+        const review = { ...restored, changeset: restored.changeset.slice(), withdrawals: restored.withdrawals.map(item => ({ ...item, lessons: item.lessons?.slice() })) };
+        if (authorize(review) !== true) throw new Error("Twin recovery requires authorization");
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          assertSchema();
+          assertNoIntent();
+          const row = db.prepare("SELECT workspace,memory_id,generation FROM twin_memory_profile WHERE singleton=1").get();
+          if (reservation.previous === undefined ? Boolean(row) : !row || row.workspace !== workspace || row.memory_id !== reservation.memoryId || row.generation !== reservation.previous) throw new Error("Twin recovery state changed");
+          guard.assertReservation(reservation.previous, reservation.next, reservation.memoryId, reservation.digest);
+          db.prepare("INSERT INTO twin_memory_intent(singleton,workspace,memory_id,previous,next,withdrawals,changeset,digest) VALUES(1,?,?,?,?,?,?,?)")
+            .run(workspace, restored.memoryId, restored.previous ?? null, restored.next, JSON.stringify(restored.withdrawals), restored.changeset, restored.digest);
+          db.exec("COMMIT");
+          guard.advanceGeneration(restored.previous, restored.next, restored.withdrawals, restored.memoryId, restored.digest);
+          finishIntent(restored);
+          return true;
+        } catch (error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
+      }
       const review = { ...intent, changeset: intent.changeset.slice(), withdrawals: intent.withdrawals.map(item => ({ ...item, lessons: item.lessons?.slice() })) };
       if (intent.workspace !== workspace || authorize(review) !== true) throw new Error("Twin recovery requires authorization");
       let advanced = true;
       try { guard.assertGeneration(intent.next, intent.memoryId, intent.digest); } catch { advanced = false; }
       if (!advanced) {
-        guard.assertGeneration(intent.previous, intent.previous === undefined ? undefined : intent.memoryId);
+        guard.assertReservation(intent.previous, intent.next, intent.memoryId, intent.digest);
         guard.advanceGeneration(intent.previous, intent.next, intent.withdrawals, intent.memoryId, intent.digest);
       }
       finishIntent(intent);

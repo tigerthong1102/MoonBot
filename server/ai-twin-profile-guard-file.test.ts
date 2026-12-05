@@ -98,7 +98,7 @@ it.each(["before-ledger", "after-ledger"])("recovers an interrupted initial migr
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-it.skipIf(process.platform === "win32").each(["before-ledger", "after-ledger"])("recovers after a writer is killed (%s)", point => {
+it.skipIf(process.platform === "win32").each(["after-reserve", "before-ledger", "after-ledger"])("recovers after a writer is killed (%s)", point => {
   const dir = mkdtempSync(join(tmpdir(), "twin-recover-killed-"));
   const folder = join(dir, "private"), path = join(dir, "memory.db");
   try {
@@ -115,7 +115,10 @@ it.skipIf(process.platform === "win32").each(["before-ledger", "after-ledger"])(
       const [folder, path, twinId, lessonId, point] = process.argv.slice(1);
       const opened = openTwinProfileGuard(folder, 'fixture');
       const db = new DatabaseSync(path);
-      const guard = { ...opened.guard, advanceGeneration: (old, next, withdrawals, memoryId, digest) => {
+      const guard = { ...opened.guard, reserveGeneration: (old, next, memoryId, digest, withdrawals, changeset) => {
+        opened.guard.reserveGeneration(old, next, memoryId, digest, withdrawals, changeset);
+        if (point === 'after-reserve') process.kill(process.pid, 'SIGKILL');
+      }, advanceGeneration: (old, next, withdrawals, memoryId, digest) => {
         if (point === 'before-ledger') process.kill(process.pid, 'SIGKILL');
         opened.guard.advanceGeneration(old, next, withdrawals, memoryId, digest);
         process.kill(process.pid, 'SIGKILL');
@@ -127,7 +130,7 @@ it.skipIf(process.platform === "win32").each(["before-ledger", "after-ledger"])(
     expect(child.signal, child.stderr).toBe("SIGKILL");
     const reopened = openTwinProfileGuard(folder, "fixture"), nextDb = new DatabaseSync(path);
     const restored = createTwinSqliteMemory(nextDb, reopened.guard);
-    expect(() => restored.profile("fixture")).toThrow("Twin mutation requires recovery");
+    expect(() => restored.profile("fixture")).toThrow(point === "after-reserve" ? "Twin profile generation mismatch" : "Twin mutation requires recovery");
     expect(restored.recover("fixture", () => true)).toBe(true);
     expect(restored.exact("fixture", twinId, lesson.question)?.answer).toBe("Monday.");
     nextDb.close(); reopened.close();

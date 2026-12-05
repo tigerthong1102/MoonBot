@@ -8,7 +8,7 @@ import { createTwinSqliteMemory, type SqliteTwinLesson } from "./ai-twin-sqlite.
 import { stageTwinSqliteMigration } from "./ai-twin-sqlite-stage.ts";
 import { aliasFingerprint } from "./ai-twin-alias-fingerprint.ts";
 import { bindTwinProfileGuard, createTwinProfileTombstones } from "./ai-twin-profile-tombstones.ts";
-const guard = { assertWorkspace: () => {}, assertGeneration: () => {}, advanceGeneration: () => {}, allows: () => true, withdraw: () => {}, withdrawTwin: () => {} };
+const guard = { assertWorkspace: () => {}, assertGeneration: () => {}, reserveGeneration: () => {}, assertReservation: () => {}, reservation: () => undefined, advanceGeneration: () => {}, allows: () => true };
 
 it("does not advance the live generation while staging", () => {
   const dir = mkdtempSync(join(tmpdir(), "twin-stage-generation-"));
@@ -16,7 +16,10 @@ it("does not advance the live generation while staging", () => {
   try {
     const ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
     const current = randomUUID();
-    ledger.advanceVersion("fixture", undefined, current, [], randomUUID(), "a".repeat(64));
+    const memoryId = randomUUID();
+    const changeset = Buffer.from("fixture"), digest = createHash("sha256").update(JSON.stringify(["fixture", memoryId, null, current, []])).update(changeset).digest("hex");
+    ledger.reserveVersion("fixture", undefined, current, memoryId, digest, [], changeset);
+    ledger.advanceVersion("fixture", undefined, current, [], memoryId, digest);
     const lesson: SqliteTwinLesson = { id: randomUUID(), question: "When?", answer: "Friday.", source: "owner", origin: "manual", updatedAt: 1 };
     const twin = { id: randomUUID(), revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1, lessons: [lesson] };
     const state = { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin };

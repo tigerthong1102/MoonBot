@@ -99,6 +99,9 @@ export function stageTwinSqliteMigration(directory: string, input: {
         ...input.guard,
         assertGeneration: () => {},
         advanceGeneration: () => {},
+        reserveGeneration: () => {},
+        assertReservation: () => {},
+        reservation: () => undefined,
       };
       const memory = createTwinSqliteMemory(db, stagingGuard);
       memoryId = memory.initialize(input.workspace, input.twinId, input.revision, input.profile, input.lessons);

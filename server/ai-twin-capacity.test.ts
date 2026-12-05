@@ -13,6 +13,10 @@ it("does not save recognized credentials in owner-taught lessons", () => {
     const store = createAiTwinStore(directory, "test-workspace");
     const { view } = store.create({ name: "Twin fixture", createConsent: true, creationEpoch: "initial", creationId: randomUUID() });
     const { id, revision } = view.twin!;
+    for (const question of ["What is my password?", "Mật khẩu của tôi là gì?", "API key", "Mã xác thực?", "My PIN?"]) {
+      expect(() => store.saveLesson({ id, revision, saveAsLesson: true, question, answer: "swordfish" })).toThrow("twin_lesson_sensitive");
+      expect(() => store.saveLesson({ id, revision, saveAsLesson: true, question: "What should I remember?", aliases: [question], answer: "swordfish" })).toThrow("twin_lesson_sensitive");
+    }
     for (const answer of ["Mật khẩu của tôi: sample123", "Card 4111 1111 1111 1111", "OTP: 123456"]) {
       expect(() => store.saveLesson({ id, revision, saveAsLesson: true, question: "What should I remember?", answer })).toThrow("twin_lesson_sensitive");
       expect(store.get().lessons).toEqual([]);

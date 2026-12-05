@@ -1,7 +1,7 @@
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, type AiTwinLearnedStyle, type AiTwinLearningExample, type AiTwinLearningView,
 } from "../shared/ai-twin.ts";
-import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
+import { containsTwinCredential, sensitiveTwinLesson } from "../shared/ai-twin-sensitive.ts";
 import { createHash } from "node:crypto";
 import { routedWorkMarker } from "./delta-context.ts";
 import { twinLessonKey } from "./ai-twin-lessons.ts";
@@ -120,6 +120,22 @@ export function hasUnlabeledTwinPair(value: string): boolean {
   }
   return false;
 }
+export function hasUnboundTwinAnswer(value: string, repliesToQuestion: boolean): boolean {
+  let previous = "";
+  for (const raw of normalizeLearningText(value).split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (hasAnswerLabel(line) || hasCorrectionLabel(line)) {
+      const conversational = !previous && /^actually\s*[,，]/iu.test(line) &&
+        /[?？]$/u.test(line) && !hasAmbiguousTwinAnswerQuestion(line);
+      const linked = previous ? hasQuestionLabel(previous) && hasAnswerLabel(line) : repliesToQuestion;
+      if (!conversational && !linked) return true;
+    }
+    previous = line;
+  }
+  return false;
+}
+
 export function hasMultipleTwinAnswers(value: string): boolean {
   let answered = false;
   for (const line of normalizeLearningText(value).split("\n")) {
@@ -334,6 +350,7 @@ export function twinLearningView(
     if (hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text) && row.replyToId && byMessage.get(row.thread + ":" + row.replyToId)?.replyToId) return true;
     const correctionParent = row.replyToId ? byMessage.get(row.thread + ":" + row.replyToId) : undefined;
     const mayCorrectQuestion = hasTwinQuestionAncestor(correctionParent, id => byMessage.get(row.thread + ":" + id), questionAncestors);
+    if (hasUnboundTwinAnswer(row.text, mayCorrectQuestion)) return true;
     if (mayCorrectQuestion && hasCorrectionLabel(row.text) && /[?？]$/u.test(row.text)) return true;
     if (mayCorrectQuestion && (hasCorrectionLabel(row.text) || hasAnswerLabel(row.text)) && correctionParent?.replyToId && !isIndependentTwinQuestion(correctionParent.text)) {
       const previous = byMessage.get(row.thread + ":" + correctionParent.replyToId);
@@ -434,7 +451,7 @@ export function twinLearningView(
   }
   for (const entry of candidates.values()) {
     const candidate = target ? entry.target : entry.candidate;
-    if (entry.conflict || !candidate) continue;
+    if (entry.conflict || !candidate || sensitiveTwinLesson({ question: entry.question, answer: candidate.text })) continue;
     if (!candidate.question) {
       const key = candidate.text.normalize("NFC").trim();
       if (suggestedText.has(key)) continue;
@@ -449,6 +466,8 @@ export function twinLearningView(
     const messageKey = thread + ":" + message, fallbackKey = fallbackKeys.get(messageKey);
     const available = !supplementalByParent.has(messageKey) && (!paired.has(messageKey) || Boolean(fallbackKey && !candidates.get(fallbackKey)?.conflict));
     if (!evidenceOnly && sourceEligible && (!/[?？]$/u.test(text) || hasAnswerLabel(text)) && !hasQuestionLabel(text) && text.length <= AI_TWIN_LESSON_ANSWER_MAX && available) {
+      const question = fallbackKey ? candidates.get(fallbackKey)?.question : undefined;
+      if (sensitiveTwinLesson({ question: question ?? "", answer: text })) continue;
       const key = text.normalize("NFC").trim();
       if (suggestedText.has(key)) continue;
       suggestedText.add(key);

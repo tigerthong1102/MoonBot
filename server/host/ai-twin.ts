@@ -5,7 +5,7 @@ import { twinSourceIndex, type TwinExampleSource } from "../ai-twin-lesson-sourc
 import { createHash, randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { hasExplicitTwinCorrection, hasInlineTwinAnswer, hasMultipleTwinAnswers, hasTwinAnswerMarker, hasTwinQuestionAncestor, hasAmbiguousTwinAnswerQuestion, hasUnlabeledTwinPair, hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
-import { isFreshStart, sinceFreshStart } from "../fresh-start.ts";
+import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { heldSecretPolicyRevision, holdsCredential } from "../../shared/redact.ts";
 import type { ChannelQueueItem, QueuedTwinReply } from "../channel-queue.ts";
@@ -158,7 +158,8 @@ export function createAiTwinHost(deps: {
           path = null;
           if (longOwner) {
             const recent = store.boundedRecentTwinPath(thread, Math.min(256, messageLimit));
-            if (recent?.some(isFreshStart)) {
+            // The bounded walk reaches a root or a fresh marker, or returns null.
+            if (recent) {
               const result = longHistory.check(thread, (cursor, limit) => store.twinOwnerHistoryPage(thread, cursor, limit), actors => longOwner(thread, actors), batch);
               if (result === "scanning" && batch) { batch.status = "scanning"; return []; }
               if (result === "denied") { checkpoints.forget(thread); return []; }

@@ -750,7 +750,7 @@ it("processes source evidence in batches and withdraws cached evidence after edi
   expect(JSON.stringify(result.examples)).not.toContain("third Tuesday");
 });
 
-it("verifies historical authors in pages before learning the active segment after Start fresh", async () => {
+it.each([true, false])("verifies historical authors before learning a complete recent path (fresh marker=%s)", async fresh => {
   const f = await fixture(true);
   f.policy.completeHistory = true;
   f.disk.setAllPersonal({ ...f.version(), enabled: true });
@@ -763,8 +763,8 @@ it("verifies historical authors in pages before learning the active segment afte
     return line;
   });
   f.store.importTranscript(bot.threadId, old, old.at(-1)!.id, []);
-  startFresh(f.store, bot.id, bot.threadId);
-  const question = f.store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "When do parcels arrive?", sender: f.q.sender });
+  if (fresh) startFresh(f.store, bot.id, bot.threadId);
+  const question = f.store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "When do parcels arrive?", sender: f.q.sender, ...(!fresh && { parentId: null }) });
   const answer = f.store.appendMessage(bot.threadId, { role: "user", kind: "text", replyToId: question.id, text: "Every Friday at noon.", sender: f.q.sender });
   const cold = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
   let coldPage = cold.twinOwnerHistoryPage(bot.threadId, undefined, 128);
@@ -775,7 +775,7 @@ it("verifies historical authors in pages before learning the active segment afte
     coldCount += coldPage?.messages.length ?? 0;
   }
   expect(coldCount).toBe(f.store.messagesFor(bot.threadId).length);
-  expect(coldCount).toBeGreaterThanOrEqual(old.length + 3);
+  expect(coldCount).toBeGreaterThanOrEqual(old.length + (fresh ? 3 : 2));
   expect(cold.boundedRecentTwinPath(bot.threadId, 256)?.at(-1)?.id).toBe(answer.id);
   const page = vi.spyOn(f.store, "twinOwnerHistoryPage");
   const full = vi.spyOn(f.store, "activePath");

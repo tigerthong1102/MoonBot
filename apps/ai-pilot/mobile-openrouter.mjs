@@ -66,20 +66,49 @@ export function mobileOpenRouter(ledger, settings, http) {
     db.prepare("DELETE FROM mobile_provider_keys WHERE session=?").run(session.hash);
     return info(session);
   }
-  async function run(session, id, body, config, stream, expectedKeyHash) {
+  const providerColumn = db.prepare("SELECT 1 FROM pragma_table_xinfo(?) WHERE name='provider' COLLATE NOCASE");
+  function requireLegacyWriter() {
+    for (const table of ["mobile_byok_usage","mobile_byok_threads","mobile_provider_keys","mobile_byok_rejections"]) {
+      if (providerColumn.get(table)) throw new Fault(503,"account_unavailable");
+    }
+  }
+  function keyHash(session) {
+    requireLegacyWriter();
+    return personal.get(session.hash)?.keyHash;
+  }
+  function personalUsage(owner,now) {
+    const start = Math.floor(now / 86400000) * 86400000;
+    const hasProvider = providerColumn.get("mobile_byok_usage");
+    if (hasProvider && db.prepare(`SELECT 1 FROM mobile_byok_usage WHERE owner=?
+      AND (provider IS NULL OR provider COLLATE BINARY NOT IN ('openrouter','openai-direct')) LIMIT 1`).get(owner))
+      throw new Fault(503,"account_unavailable");
+    const providerFilter = hasProvider ? "AND provider COLLATE BINARY='openrouter'" : "";
+    const {settled,pending,carried} = db.prepare(`SELECT
+      coalesce(sum(cost) FILTER (WHERE created>=:start),0) AS settled,
+      coalesce(sum(reserved) FILTER (WHERE created>=:start AND cost IS NULL),0) AS pending,
+      coalesce(sum(reserved) FILTER (WHERE created<:start AND cost IS NULL),0) AS carried
+      FROM mobile_byok_usage WHERE owner=:owner AND (created>=:start OR cost IS NULL) ${providerFilter}`).get({owner,start});
+    if (![settled,pending,carried].every(n => Number.isSafeInteger(n) && n>=0))
+      throw new Fault(503,"account_unavailable");
+    return {settled,pending,carried};
+  }
+  async function run(session, id, body, config, stream, expectedKeyHash, requireCurrentSession) {
     const request = boundedRequest(body, config, session.owner), reserve = maximumCost(request, config);
     const fingerprint = digest(JSON.stringify(request));
-    const now = Date.now(), day = new Date(now);
-    day.setUTCHours(0,0,0,0);
     stream.signal.throwIfAborted();
-    const bearer = ledger.tx(() => {
+    const {bearer,now} = ledger.tx(() => {
+      const now = Date.now();
       ledger.requireOpen(session.owner);
+      requireCurrentSession();
+      requireLegacyWriter();
       const key = settings.openRouterOAuth && personal.get(session.hash);
       if (!key) throw new Fault(409,"provider_disconnected");
-      if (key.keyHash !== expectedKeyHash) throw new Fault(409,"provider_conflict");
+      const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(session.owner,stream.mobileThread);
+      if (key.keyHash !== expectedKeyHash || pin?.keyHash !== expectedKeyHash) throw new Fault(409,"provider_conflict");
       if (db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(session.owner, id))
         throw new Fault(409, "request_exists");
-      const exposure = db.prepare("SELECT coalesce(sum(coalesce(cost,reserved)),0) n FROM mobile_byok_usage WHERE owner=? AND created>=?").get(session.owner, +day).n;
+      const {settled,pending,carried} = personalUsage(session.owner,now);
+      const exposure = settled + pending + carried;
       const prior = db.prepare("SELECT keyHash,fingerprint FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(session.owner,id);
       if (prior && (prior.fingerprint !== fingerprint || prior.keyHash !== key.keyHash)) throw new Fault(409, "request_conflict");
       const recent = db.prepare(`SELECT (SELECT count(*) FROM mobile_byok_usage WHERE owner=:owner AND created>=:since)
@@ -88,7 +117,7 @@ export function mobileOpenRouter(ledger, settings, http) {
       if (exposure + reserve > 250000) throw new Fault(429, "provider_daily_limit");
       db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES (?,?,?,?,?,?)")
         .run(session.owner, id, now, config.model, key.keyHash, reserve);
-      return session.open("openrouter-key",key.sealed);
+      return {bearer:session.open("openrouter-key",key.sealed),now};
     });
     const response = await http(base + "chat/completions", { method:"POST", redirect:"error",
       signal:AbortSignal.any([stream.signal, AbortSignal.timeout(90000)]),
@@ -118,5 +147,5 @@ export function mobileOpenRouter(ledger, settings, http) {
     }
     return result;
   }
-  return { info, start, complete, disconnect, run, keyHash:session => personal.get(session.hash)?.keyHash };
+  return { info, start, complete, disconnect, run, keyHash, usage:personalUsage };
 }

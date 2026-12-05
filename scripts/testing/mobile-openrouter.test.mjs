@@ -1,5 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { once } from "node:events";
+import { join } from "node:path";
+import { pilotServer } from "../../apps/ai-pilot/server.mjs";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
@@ -85,7 +88,7 @@ it("does not restore credentials when disconnect races an in-flight exchange", a
 });
 
 
-it("protects history from a different session's payer and releases yesterday's personal daily allowance", async () => {
+it("keeps yesterday's uncertain exposure until settlement and preserves the original thread payer", async () => {
   f.settings.openRouterOAuth = true;
   await complete(await begin());
   f.behavior.disconnect = true;
@@ -94,6 +97,9 @@ it("protects history from a different session's payer and releases yesterday's p
   expect((await send()).status).toBe(429);
   f.ledger.db.prepare("UPDATE mobile_byok_usage SET created=created-86400000").run();
   f.behavior.disconnect = false;
+  expect((await send()).status).toBe(429);
+  expect(f.generations).toHaveLength(1);
+  f.ledger.db.prepare("UPDATE mobile_byok_usage SET cost=100").run();
   expect(await (await send()).text()).toContain("complete");
   cookie = await f.login(account);
   await complete(await begin());
@@ -175,5 +181,101 @@ it("rejects a different payer installed by a second DB connection after the turn
   } finally {
     f.ledger.tx = originalTx;
     other.db.close();
+  }
+});
+
+it("admits exactly one remaining reservation across gateways and retains it on reopen", async () => {
+  f.settings.openRouterOAuth = true;
+  await complete(await begin());
+  f.behavior.disconnect = true;
+  expect(await (await send()).text()).toContain("interrupted");
+  const db = f.ledger.db;
+  const {reserved} = db.prepare("SELECT reserved FROM mobile_byok_usage").get();
+  db.prepare("UPDATE mobile_byok_usage SET created=0,reserved=?").run(250000-reserved);
+  db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES ('bob',?,0,'fixture','fixture',250000)").run(randomUUID());
+  const request = url => fetch(url+"/mobile/send",{
+    method:"POST",headers:{cookie,origin:f.settings.mobileOrigin,"content-type":"application/json"},
+    body:JSON.stringify({account,thread:randomUUID(),id:randomUUID(),prompt:"translate hello",save:true,provider:"openrouter"}),
+  });
+  async function withGateway(file,work) {
+    const ledger = new Ledger(file);
+    const server = pilotServer(ledger,f.settings,f.http);
+    try {
+      server.listen(0,"127.0.0.1");
+      await once(server,"listening");
+      await work("http://127.0.0.1:"+server.address().port);
+    } finally {
+      await new Promise(resolve => server.close(resolve));
+      ledger.db.close();
+    }
+  }
+  await withGateway(f.file,async url => {
+    const responses = await Promise.all([request(f.url),request(url)]);
+    await Promise.all(responses.map(r => r.text()));
+    expect(responses.map(r => r.status).sort()).toEqual([200,429]);
+  });
+  expect(db.prepare("SELECT sum(reserved) AS total FROM mobile_byok_usage WHERE owner=? AND cost IS NULL").get(account).total).toBe(250000);
+  const file = join(f.dir,"reopened.sqlite");
+  db.prepare("VACUUM INTO ?").run(file);
+  await withGateway(file,async url => {
+    const rejected = await request(url);
+    expect(rejected.status).toBe(429);
+    expect((await rejected.json()).error.code).toBe("provider_daily_limit");
+  });
+  expect(f.generations).toHaveLength(2);
+});
+
+it("samples the UTC day after taking the reservation write lock", async ({onTestFinished}) => {
+  const midnight = Math.ceil(Date.now()/86400000)*86400000;
+  const clock = vi.spyOn(Date,"now").mockReturnValue(midnight-1);
+  onTestFinished(() => clock.mockRestore());
+  cookie = await f.login(account);
+  f.settings.openRouterOAuth = true;
+  await complete(await begin());
+  const db = f.ledger.db;
+  const tx = f.ledger.tx.bind(f.ledger);
+  f.ledger.tx = work => tx(() => {
+    if (db.prepare("SELECT 1 FROM mobile_turns WHERE state='running'").get()) clock.mockReturnValue(midnight);
+    return work();
+  });
+  expect(await (await send()).text()).toContain("complete");
+  expect(db.prepare("SELECT created FROM mobile_byok_usage").get().created).toBe(midnight);
+});
+
+it("refuses personal dispatch on a partially migrated provider ledger", async () => {
+  f.settings.openRouterOAuth = true;
+  await complete(await begin());
+  f.ledger.db.exec("ALTER TABLE mobile_byok_usage ADD COLUMN provider TEXT NOT NULL DEFAULT 'openrouter'");
+  expect((await send()).status).toBe(503);
+  expect(f.generations).toHaveLength(0);
+  expect(f.ledger.db.prepare("SELECT count(*) AS n FROM mobile_byok_usage").get().n).toBe(0);
+});
+
+it.each([
+  ["thread payer changes", "UPDATE mobile_byok_threads SET keyHash='replaced'",409],
+  ["session is revoked", "DELETE FROM mobile_sessions",401],
+  ["provider migration starts", "ALTER TABLE mobile_byok_usage ADD COLUMN provider TEXT",503],
+])("blocks dispatch when %s between turn creation and reservation", async (_,change,status) => {
+  f.settings.openRouterOAuth = true;
+  await complete(await begin());
+  const peer = new Ledger(f.file);
+  const tx = f.ledger.tx.bind(f.ledger);
+  let changed = false;
+  f.ledger.tx = work => {
+    const result = tx(work);
+    if (!changed && peer.db.prepare("SELECT 1 FROM mobile_turns WHERE state='running'").get()) {
+      peer.db.exec(change);
+      changed = true;
+    }
+    return result;
+  };
+  try {
+    expect((await send()).status).toBe(status);
+    expect(changed).toBe(true);
+    expect(f.generations).toHaveLength(0);
+    expect(peer.db.prepare("SELECT count(*) AS n FROM mobile_byok_usage").get().n).toBe(0);
+  } finally {
+    f.ledger.tx = tx;
+    peer.db.close();
   }
 });

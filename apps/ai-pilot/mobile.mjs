@@ -119,19 +119,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
     const buckets = ledger.balances(owner,now,policy.managedLimits?.trialPaused)
       .filter(b => b.end || extras || b.available < 0);
-    const start = Math.floor(now / 86400000) * 86400000;
-    const hasProvider = db.prepare("SELECT 1 FROM pragma_table_xinfo('mobile_byok_usage') WHERE name='provider' COLLATE NOCASE").get();
-    if (hasProvider && db.prepare(`SELECT 1 FROM mobile_byok_usage WHERE owner=?
-      AND (provider IS NULL OR provider COLLATE BINARY NOT IN ('openrouter','openai-direct')) LIMIT 1`).get(owner))
-      throw new Fault(503,"account_unavailable");
-    const providerFilter = hasProvider ? "AND provider COLLATE BINARY='openrouter'" : "";
-    const {settled,pending,carried} = db.prepare(`SELECT
-      coalesce(sum(cost) FILTER (WHERE created>=:start),0) AS settled,
-      coalesce(sum(reserved) FILTER (WHERE created>=:start AND cost IS NULL),0) AS pending,
-      coalesce(sum(reserved) FILTER (WHERE created<:start AND cost IS NULL),0) AS carried
-      FROM mobile_byok_usage WHERE owner=:owner AND (created>=:start OR cost IS NULL) ${providerFilter}`).get({owner,start});
-    if (![settled,pending,carried].every(n => Number.isSafeInteger(n) && n>=0))
-      throw new Fault(503,"account_unavailable");
+    const {settled,pending,carried} = personalAI.usage(owner,now);
     return {unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
       expires:buckets.find(b => b.end && b.available > 0)?.end ?? null,
       byokTodayUTC:{settled,pending},byokPendingBeforeTodayUTC:carried};
@@ -660,7 +648,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }),
       };
       const request = { model:policy.model, messages };
-      const result = ownKey ? await personalAI.run(session, body.id, request, policy, stream, expectedKeyHash)
+      const result = ownKey ? await personalAI.run(session, body.id, request, policy, stream, expectedKeyHash, requireCurrentSession)
         : await gateway.run(owner, body.id, request, policy, stream);
       // Accounting may complete even if the supplier answers after acknowledging Stop locally.
       if (companion) controller.signal.throwIfAborted();

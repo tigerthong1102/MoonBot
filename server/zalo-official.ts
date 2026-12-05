@@ -94,7 +94,7 @@ function failure(code: number, method: Method): Failure {
   return "protocol";
 }
 
-function officialClient(token: string, request: typeof fetch, strictSuccess = false) {
+function officialClient(token: string, request: typeof fetch, strictSuccess = false, strictEnvelope = false) {
   if (!/^\d{1,32}:[A-Za-z0-9_-]{1,256}$/.test(token)) {
     throw new ZaloOfficialError("configuration");
   }
@@ -127,7 +127,7 @@ function officialClient(token: string, request: typeof fetch, strictSuccess = fa
           typeof payload.description === "string" && payload.description.trim().toLowerCase() === "not found") return null;
       throw new ZaloOfficialError(failure(payload.error_code, method));
     }
-    if (!response.ok || (strictSuccess && (response.status !== 200 || (payload.error_code !== undefined && payload.error_code !== 0))) || payload.result == null) throw new ZaloOfficialError("protocol");
+    if (!response.ok || ((strictSuccess || strictEnvelope) && (response.status !== 200 || (payload.error_code !== undefined && payload.error_code !== 0))) || payload.result == null) throw new ZaloOfficialError("protocol");
     return payload.result;
   }
 
@@ -207,7 +207,7 @@ export const probeZaloOfficialToken = (token: string, signal?: AbortSignal, requ
 
 export function createZaloOfficialReader(accountId: string, token: string, request: typeof fetch = fetch) {
   if (!id.safeParse(accountId).success) throw new ZaloOfficialError("configuration");
-  const client = officialClient(token, request);
+  const client = officialClient(token, request, false, true);
   const probe = (signal?: AbortSignal) => client.probe(accountId, signal);
   return {
     probe,
@@ -215,6 +215,7 @@ export function createZaloOfficialReader(accountId: string, token: string, reque
       grant: () => Readonly<ZaloOfficialGrant> | undefined;
       /** Recheck grantId and persist or deduplicate the event atomically before returning. */
       accept: (event: ZaloEvent, grantId: string) => ZaloReceipt;
+      canPoll?: () => boolean;
       signal?: AbortSignal;
     }) {
       requireEnabled();
@@ -234,9 +235,17 @@ export function createZaloOfficialReader(accountId: string, token: string, reque
         if (status.webhookConfigured === null) throw new ZaloOfficialError(status.webhookError);
         if (status.webhookConfigured) throw new ZaloOfficialError("webhook-configured");
         if (!isCurrent() || options.signal?.aborted) return "revoked";
-        const payload = await client.call("getUpdates", options.signal);
+        if (options.canPoll && !options.canPoll()) throw new ZaloOfficialError("poll-in-progress");
+        let payload: unknown;
+        try { payload = await client.call("getUpdates", options.signal); }
+        catch (error) {
+          if (error instanceof ZaloOfficialError && ["network", "timeout", "cancelled"].includes(error.code)) throw new ZaloOfficialError("receipt-unknown");
+          throw error;
+        }
+        if (options.canPoll && !options.canPoll()) throw new ZaloOfficialError(payload === null ? "poll-in-progress" : "receipt-unknown");
         requireEnabled();
-        if (!isCurrent() || options.signal?.aborted) return "revoked";
+        try { if (!isCurrent() || options.signal?.aborted) return "revoked"; }
+        catch (error) { if (payload !== null) throw new ZaloOfficialError("receipt-unknown"); throw error; }
         if (payload === null) return "idle";
         const event = normalizedOfficialText(accountId, payload);
         if (!event || event.conversationId !== initial.conversationId || event.senderId !== initial.senderId) return "ignored";
@@ -252,22 +261,37 @@ export function createZaloOfficialReader(accountId: string, token: string, reque
   };
 }
 
+export async function verifyZaloWebhookAbsent(token: string, signal: AbortSignal, request: typeof fetch = fetch) {
+  const value = await officialClient(token, request, false, true).call("getWebhookInfo", signal);
+  const webhook = z.object({ url: z.string() }).safeParse(value);
+  return webhook.success && webhook.data.url === "";
+}
+
 export async function receiveOfficialIntoInbox(reader: ReturnType<typeof createZaloOfficialReader>,
-  inbox: ReturnType<typeof createZaloInbox>, grantId: string, signal?: AbortSignal) {
+  inbox: ReturnType<typeof createZaloInbox>, grantId: string, signal?: AbortSignal,
+  onPersisted?: (event: ZaloEvent) => void, allowed: () => boolean = () => true, distinguishErasure = false, ownerNonce?: string) {
   requireEnabled();
-  if (inbox.grant(grantId)?.adapter !== "official") return "revoked";
-  const lease = inbox.beginOfficialPoll(grantId);
+  if (!allowed() || inbox.grant(grantId)?.adapter !== "official") return "revoked";
+  const lease = inbox.beginOfficialPoll(grantId, ownerNonce);
   if (!lease) return inbox.grant(grantId) ? "poll-in-progress" : "revoked";
   let observed = false;
+  let failed = false;
+  let failure: unknown;
+  let result: Awaited<ReturnType<typeof reader.receiveOnce>> | undefined;
   try {
-    const result = await reader.receiveOnce({
-      grant: () => inbox.grant(grantId),
-      accept: (event, epoch) => inbox.accept(event, epoch, lease),
+    result = await reader.receiveOnce({
+      grant: () => allowed() ? inbox.grant(grantId) : undefined,
+      accept: (event, epoch) => allowed() ? inbox.accept(event, epoch, lease, onPersisted, distinguishErasure) : "revoked",
+      canPoll: () => !onPersisted || inbox.canAcceptDurably(),
       signal,
     });
-    observed = result === "persisted" || result === "duplicate" || result === "idle" || result === "ignored";
-    return result;
-  } finally {
-    inbox.finishOfficialPoll(lease, observed);
+    observed = result === "persisted" || result === "duplicate" || result === "idle" || result === "ignored" || result === "erased" || result === "expired";
+  } catch (error) {
+    failed = true;
+    failure = error;
   }
+  try { inbox.finishOfficialPoll(lease, observed); }
+  catch { if (!failed) { failed = true; failure = new ZaloOfficialError("receipt-unknown"); } }
+  if (failed) throw failure;
+  return result!;
 }

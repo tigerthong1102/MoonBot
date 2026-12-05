@@ -4,7 +4,7 @@ Bộ thu thử nghiệm ghép một Zalo Bot với một chat cá nhân và mộ
 
 ## Quy trình
 
-1. Sử dụng bot thử riêng. Lệnh `configure` đối chiếu ID bot qua `getMe` rồi kiểm tra trạng thái webhook của Zalo.
+1. Sử dụng bot thử riêng. Lệnh `configure` đối chiếu ID bot qua `getMe` rồi kiểm tra trạng thái webhook của Zalo. Chỉ phản hồi thành công có URL rỗng cho phép cấu hình; lỗi 404 không chứng minh webhook vắng mặt và chặn thay đổi.
 2. `configure` cấp đường dẫn ngẫu nhiên và secret webhook 256 bit, chuyển secret trực tiếp tới API Zalo. DB giữ SHA-256 của secret. Bot token dùng gọi API và secret webhook dùng xác thực callback. Mỗi bot có tối đa một endpoint. Lượt polling đang chạy hoặc grant trước đó sẽ chặn đăng ký. Khi endpoint còn đăng ký, lease mới cho polling cùng bot bị chặn.
 3. Người vận hành gọi `invite(endpoint)` và trao mã riêng cho người dự kiến ghép. Người đó gửi `/pair <mã>` vào chat riêng của bot. Mã có 128 bit ngẫu nhiên, hết hạn sau 5 phút. Năm lần sai với các message ID khác nhau khóa mã đó. Gửi lại cùng một sự kiện sai chỉ tính một lần. Việc cấp mã mới thay mã cũ.
 4. Qua kênh tin cậy, người vận hành đối chiếu ID người gửi và ID chat do `candidate(endpoint)` trả về với người đang được ghép. Gọi `approve(endpoint, candidate, retentionDays)` để chấp thuận đúng cặp. Một gói tin có secret hợp lệ hoặc một người biết mã chưa đủ để tạo grant. Mã đã dùng không chuyển grant sang người khác.

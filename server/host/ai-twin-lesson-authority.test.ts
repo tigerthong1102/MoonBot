@@ -16,7 +16,7 @@ import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
-async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false, closeConnections = false,
+async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false,
   inboxWriter?: (prompt: string, options?: { beforeRequest?(): void }) => Promise<string>) {
   const dir = mkdtempSync(join(tmpdir(), "twin-sources-"));
   onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
@@ -64,7 +64,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
     const secret = "b".repeat(43);
     if (inboxWriter) desktopInboxAuthority.receive({ type: "openmausbot:twin-inbox-key", key: secret });
     const response = await fetch(origin + AI_TWIN_PATH + path, {
-      method, headers: { "content-type": "application/json", ...(inboxWriter && { "x-openmausbot-desktop-owner": "fixture", "x-twin-inbox-proof": fixtureProof(secret, method, AI_TWIN_PATH + path, body ?? null) }), ...(closeConnections ? { connection: "close" } : {}) }, ...(body && { body: JSON.stringify(body) }),
+      method, headers: { "content-type": "application/json", ...(inboxWriter && { "x-openmausbot-desktop-owner": "fixture", "x-twin-inbox-proof": fixtureProof(secret, method, AI_TWIN_PATH + path, body ?? null) }), connection: "close" }, ...(body && { body: JSON.stringify(body) }),
     });
     return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null; verification?: TwinLookupVerification } };
   }
@@ -1021,7 +1021,7 @@ it("checks every owner receipt when an eligible conversation exceeds 128 owner m
 }, 30_000);
 
 it("resumes desktop evidence across batches and rechecks a cached source after receipt loss", async () => {
-  const f = await fixture(false, undefined, true, true);
+  const f = await fixture(false, undefined, true);
   await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
   const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
@@ -1158,7 +1158,7 @@ it("checks old and new corrections on a paged desktop transcript and revokes an 
 }, 30_000);
 
 it("resumes a bounded saved profile and rechecks its proof during a grounded request", async () => {
-  const f = await fixture(false, undefined, true, true);
+  const f = await fixture(false, undefined, true);
   await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
   const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
@@ -1318,7 +1318,7 @@ it.each([true, false])("withholds an approved answer after a direct same-source 
 });
 
 it.each([false, true])("recovers a confirmed desktop lesson through long bot-only continuations (second source=%s)", async secondSource => {
-  const f = await fixture(false, undefined, true, true);
+  const f = await fixture(false, undefined, true);
   const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
   const approved = (await f.call("/lessons", confirmed)).data;
   expect(approved.lessons).toHaveLength(1);
@@ -1355,7 +1355,7 @@ it("allows individual review of an ordinary queued follow-up without treating th
 });
 
 it("checks every authorized long source for conflicts and blocks grounded calls while verification is incomplete", async () => {
-  const f = await fixture(false, undefined, true, true);
+  const f = await fixture(false, undefined, true);
   await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
   const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
@@ -1408,7 +1408,7 @@ it("checks every authorized long source for conflicts and blocks grounded calls 
 }, 45_000);
 
 it("offers to forget only the lesson with a structurally unsupported source during an incomplete profile scan", async () => {
-  const f = await fixture(false, undefined, true, true);
+  const f = await fixture(false, undefined, true);
   await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
   const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
@@ -1447,7 +1447,7 @@ it("offers to forget only the lesson with a structurally unsupported source duri
 it("rechecks a first-party conversation release at provider dispatch, response and final signing lookup", async () => {
   const sent: string[] = [];
   let beforeDispatch = () => {}, afterDispatch = () => {};
-  const f = await fixture(false, undefined, true, true, async (prompt, options) => {
+  const f = await fixture(false, undefined, true, async (prompt, options) => {
     beforeDispatch();
     options?.beforeRequest?.();
     sent.push(prompt);

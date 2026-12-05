@@ -85,7 +85,7 @@ export function generatedTwinRoute(deps: {
     const choice = action.release ? deps.choices(auth).find(row => row.digest === action.release) : undefined;
     if (action.release && !choice) return json(res, 409, { error: "generated_unavailable" });
     function stillAuthorized() {
-      return valid() && (!choice || deps.choices(auth).some(row => row.digest === choice.digest));
+      return !containsTwinCredential(action.question) && valid() && (!choice || deps.choices(auth).some(row => row.digest === choice.digest));
     }
     const now = Date.now();
     for (const [job, expires] of admitted) if (expires <= now) admitted.delete(job);
@@ -121,7 +121,7 @@ export function generatedTwinRoute(deps: {
             timeoutMs: 20000,
             signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
             beforeRequest: () => {
-              if (sent || containsTwinCredential(action.question) || !stillAuthorized() || controller.signal.aborted) throw new Error("Generated request changed");
+              if (sent || !stillAuthorized() || controller.signal.aborted) throw new Error("Generated request changed");
               deps.assertUnattended(action.id);
               sent = true;
             },

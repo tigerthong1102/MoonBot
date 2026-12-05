@@ -304,7 +304,10 @@ public final class PhoneTwinChat {
         try statement("SELECT question,answer FROM import_lessons WHERE source=? ORDER BY rowid") { query in
             try bind(source, to: query, at: 1)
             var pairs = [(String,String)]()
-            while try step(query) { pairs.append((text(query, 0) ?? "", text(query, 1) ?? "")) }
+            while try step(query) {
+                let question = text(query, 0) ?? "", answer = text(query, 1) ?? ""
+                if !PhoneTwinSensitive.blocks(question + "\nA: " + answer) { pairs.append((question, answer)) }
+            }
             return pairs
         }
     }
@@ -338,9 +341,15 @@ public final class PhoneTwinChat {
             while try step(query) {
                 if entries.count == Self.pageSize { return (entries.reversed(), true) }
                 let id = sqlite3_column_int64(query, 0), body = text(query, 1) ?? ""
+                let prompt = text(query, 3)
+                if PhoneTwinSensitive.blocks((prompt.map { $0 + "\nA: " } ?? "") + body) {
+                    entries.append(PhoneTwinEntry(id: id, text: "••••", prompt: nil, answer: nil, candidate: false,
+                        approved: false, canAnswer: false, recalled: nil))
+                    continue
+                }
                 let candidate = sqlite3_column_int(query, 4) != 0
                 let root = sqlite3_column_type(query, 2) == SQLITE_NULL
-                entries.append(PhoneTwinEntry(id: id, text: body, prompt: text(query, 3), answer: text(query, 6), candidate: candidate,
+                entries.append(PhoneTwinEntry(id: id, text: body, prompt: prompt, answer: text(query, 6), candidate: candidate,
                     approved: sqlite3_column_int(query, 5) != 0, canAnswer: root && !candidate && Self.question(body),
                     recalled: canRecall && root && !candidate ? try recall(body, before: id) : nil))
             }

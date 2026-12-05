@@ -36,6 +36,12 @@ final class PhoneTwinChatTests: XCTestCase {
     func testImportRejectsSensitiveDraftPairsSourceNamesAndEdits() throws {
         let chat = try PhoneTwinChat(path: ":memory:")
         var draft = PhoneTwinImportDraft()
+        for question in ["What is the passcode?", "Mã đăng nhập là gì?", "Password", "What is the recovery phrase?"] {
+            draft.transcript = question + "\nA: synthetic"
+            XCTAssertThrowsError(try chat.saveImportDraft(draft))
+            XCTAssertTrue(try chat.importDraft().transcript.isEmpty)
+            XCTAssertThrowsError(try chat.importLessons(name: "safe.md", pairs: [(question, "synthetic")]))
+        }
         draft.transcript = "safe fragment"
         try chat.saveImportDraft(draft)
         draft.transcript += "\nOTP: 123456"

@@ -50,6 +50,11 @@ class PhoneTwinChatTest {
 
     @Test fun importRejectsSensitiveDraftPairsSourceNamesAndEdits() {
         PhoneTwinChat(File(temp.root, "sensitive-import.sqlite")).use { chat ->
+            for (question in listOf("What is the passcode?", "Mã đăng nhập là gì?", "Password", "What is the recovery phrase?")) {
+                assertFails { chat.saveImportDraft(PhoneTwinChat.ImportDraft(transcript = question + "\nA: synthetic")) }
+                assertEquals("", chat.importDraft().transcript)
+                assertFails { chat.importLessons("safe.md", listOf(question to "synthetic")) }
+            }
             val draft = PhoneTwinChat.ImportDraft(transcript = "safe fragment")
             chat.saveImportDraft(draft)
             assertFails { chat.saveImportDraft(draft.copy(transcript = "OTP: 123456")) }

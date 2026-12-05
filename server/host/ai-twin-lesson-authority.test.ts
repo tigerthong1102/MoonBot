@@ -555,6 +555,16 @@ it("withholds credential fragments and identifies their source until learning is
   expect((await f.call("/learning")).data.examples).toEqual([]);
 });
 
+it("withholds recognizable PINs from conversation learning examples", async () => {
+  const f = await fixture();
+  const question = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "What is the code for the fixture?" });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "My PIN is 1234", replyToId: question.id });
+  const result = await f.call("/learning");
+  expect(result.status).toBe(200);
+  expect(JSON.stringify(result.data)).not.toContain("1234");
+  expect((result.data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
+});
+
 it("binds both reviewed messages independently of edited lesson text and later acquisition choices", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", { ...f.approved, example: { thread: f.thread, message: f.a.id } })).status).toBe(409);

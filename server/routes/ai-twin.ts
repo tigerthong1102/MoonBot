@@ -117,6 +117,7 @@ export function createAiTwinRoutes(deps: {
       }
       if (method === "GET" && path === AI_TWIN_PATH) return replyProfile(200, store.get());
       if (method === "GET" && path === AI_TWIN_LEARNING_PATH) {
+        if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
         const view = store.reviewContext();
         return json(res, 200, deps.learning(auth, view.twin?.paused ? [] : view.sourceIds, undefined, !view.twin?.paused && view.allPersonal));
       }

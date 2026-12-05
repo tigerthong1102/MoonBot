@@ -606,3 +606,21 @@ it("refreshes a scanning personal scope until the finished result arrives", asyn
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
   expect(profile.textContent).toContain("exceeds the current verification limit");
 });
+
+it("pauses long-running checks and lets the owner continue", async () => {
+  const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, canEnableAllPersonal: true, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
+  const profile = await mount();
+  apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], personalDiscovery: "scanning" });
+  await act(async () => button(profile, "Sources and access").click());
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 46_000);
+  try {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+    const calls = apiMock.mock.calls.length;
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+    expect(apiMock.mock.calls).toHaveLength(calls);
+    apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [] });
+    await act(async () => button(profile, "Continue checking conversations").click());
+    expect(apiMock.mock.calls).toHaveLength(calls + 1);
+  } finally { now.mockRestore(); }
+});

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { AI_TWIN_PATH, type AiTwinLesson, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView } from "../../shared/ai-twin.ts";
 import { addHeldSecretScrubber } from "../../shared/redact.ts";
+import { startFresh } from "../fresh-start.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { twinSourceIndex } from "../ai-twin-lesson-sources.ts";
 import { json, readBody } from "../harness/http.ts";
@@ -36,6 +37,7 @@ async function fixture(verified = false, visibleBots?: Set<string>) {
     ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
     ...(verified && { verifiedAutomaticLearning: () => policy.verified }),
     requiresCompleteOwnerHistory: () => policy.completeHistory,
+    verifiedHistoryOwners: (_thread, actors) => policy.source && [...actors].every(actor => actor === "fixture-owner"),
     roomReady: () => true, roomSendRefused: () => null, sender: () => undefined,
   });
   const server = createServer((req, res) => {
@@ -746,4 +748,79 @@ it("processes source evidence in batches and withdraws cached evidence after edi
   for (let i = 0; i < 20 && result.personalDiscovery === "scanning"; i++) result = await inspect();
   expect(result.examples.find(example => example.message === f.a.id)?.text).toContain("First Wednesday");
   expect(JSON.stringify(result.examples)).not.toContain("third Tuesday");
+});
+
+it("verifies historical authors in pages before learning the active segment after Start fresh", async () => {
+  const f = await fixture(true);
+  f.policy.completeHistory = true;
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  const bot = f.store.createBot({ name: "Archive" });
+  let parent: string | null = null;
+  const old = Array.from({ length: 2_100 }, () => {
+    const id = randomUUID();
+    const line = { ...f.q, id, parentId: parent, text: "Earlier private context." };
+    parent = id;
+    return line;
+  });
+  f.store.importTranscript(bot.threadId, old, old.at(-1)!.id, []);
+  startFresh(f.store, bot.id, bot.threadId);
+  const question = f.store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "When do parcels arrive?", sender: f.q.sender });
+  const answer = f.store.appendMessage(bot.threadId, { role: "user", kind: "text", replyToId: question.id, text: "Every Friday at noon.", sender: f.q.sender });
+  const cold = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
+  let coldPage = cold.twinOwnerHistoryPage(bot.threadId, undefined, 128);
+  expect(coldPage?.next?.source).toBe("sqlite");
+  let coldCount = coldPage?.messages.length ?? 0;
+  while (coldPage?.next) {
+    coldPage = cold.twinOwnerHistoryPage(bot.threadId, coldPage.next, 128);
+    coldCount += coldPage?.messages.length ?? 0;
+  }
+  expect(coldCount).toBe(f.store.messagesFor(bot.threadId).length);
+  expect(coldCount).toBeGreaterThanOrEqual(old.length + 3);
+  expect(cold.boundedRecentTwinPath(bot.threadId, 256)?.at(-1)?.id).toBe(answer.id);
+  const page = vi.spyOn(f.store, "twinOwnerHistoryPage");
+  const full = vi.spyOn(f.store, "activePath");
+  const inspect = async () => (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  let result = await inspect();
+  expect(result).toMatchObject({ personalDiscovery: "scanning", examples: [] });
+  for (let i = 0; i < 40 && result.personalDiscovery === "scanning"; i++) result = await inspect();
+  expect(page.mock.calls.length).toBeGreaterThan(10);
+  const example = result.examples.find(entry => entry.message === answer.id);
+  expect(example?.digest).toBeTruthy();
+  expect(JSON.stringify(result.examples)).not.toContain("Earlier private context.");
+  expect(full).not.toHaveBeenCalled();
+  const saved = await f.call("/lessons", { ...f.approved, ...f.version(), question: "When do parcels arrive?", answer: "Every Friday at noon.",
+    example: { thread: bot.threadId, message: answer.id, digest: example!.digest } });
+  expect(saved.status).toBe(200);
+  expect(saved.data.lessons.some(lesson => lesson.answer === "Every Friday at noon.")).toBe(true);
+  f.store.patchMessage(bot.threadId, old[0]!.id, { sender: { id: "former-guest", name: "Guest" } });
+  result = await inspect();
+  for (let i = 0; i < 40 && result.personalDiscovery === "scanning"; i++) result = await inspect();
+  expect(result.examples.some(entry => entry.thread === bot.threadId)).toBe(false);
+  expect((await f.call()).data.lessons.some(lesson => lesson.answer === "Every Friday at noon.")).toBe(false);
+}, 30_000);
+
+it.each([false, true])("withdraws a warmed answer when a mutable redaction policy starts masking it (versioned=%s)", async versioned => {
+  const f = await fixture(true);
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  let masked = false;
+  const release = addHeldSecretScrubber(text => masked ? text.replaceAll("third Tuesday", "••••••") : text,
+    versioned ? () => Number(masked) : undefined);
+  try {
+    expect(JSON.stringify((await f.call("/learning")).data.examples)).toContain("third Tuesday");
+    masked = true;
+    expect(JSON.stringify((await f.call("/learning")).data.examples)).not.toContain("third Tuesday");
+    const result = await f.call("/lessons", { ...f.approved, ...f.version() });
+    expect(result.status).toBe(409);
+  } finally { release(); }
+});
+
+it("rechecks a compact authority witness on a warm read without reading the transcript again", async () => {
+  const f = await fixture(true);
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  expect((await f.call("/learning")).data.examples.some(e => e.message === f.a.id)).toBe(true);
+  const path = vi.spyOn(f.store, "boundedActivePath");
+  expect((await f.call("/learning")).data.examples.some(e => e.message === f.a.id)).toBe(true);
+  expect(path).not.toHaveBeenCalled();
+  f.policy.source = false;
+  expect((await f.call("/learning")).data.examples).toEqual([]);
 });

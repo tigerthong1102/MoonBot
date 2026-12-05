@@ -25,6 +25,8 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [scanPaused, setScanPaused] = useState(false);
+  const scanDeadline = useRef(0);
   const [room, setRoom] = useState("");
   const [lesson, setLesson] = useState("");
   const [source, setSource] = useState("");
@@ -41,10 +43,19 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   }, [open, twin?.revision, attempt, learningRefresh]);
 
   useEffect(() => {
-    if (!open || scopes?.personalDiscovery !== "scanning" || error) return;
-    const timer = window.setTimeout(() => setAttempt(value => value + 1), 500);
+    if (!open || scopes?.personalDiscovery !== "scanning") {
+      scanDeadline.current = 0;
+      setScanPaused(false);
+      return;
+    }
+    if (error || scanPaused) return;
+    if (!scanDeadline.current) scanDeadline.current = Date.now() + 45_000;
+    const timer = window.setTimeout(() => {
+      if (Date.now() >= scanDeadline.current) setScanPaused(true);
+      else setAttempt(value => value + 1);
+    }, 500);
     return () => window.clearTimeout(timer);
-  }, [open, scopes, error]);
+  }, [open, scopes, error, scanPaused]);
 
   if (!twin || !controls) return null;
   const roomLabels = new Map((scopes?.rooms ?? []).map((entry) => [entry.id, entry.label]));
@@ -109,6 +120,11 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         {scopes?.personalDiscovery && <p role="status" className="text-[13px]">
           {t(scopes.personalDiscovery === "scanning" ? "settings.aiTwin.personalScanning" : "settings.aiTwin.personalTooLarge")}
         </p>}
+        {scanPaused && <button type="button" className="ui-button" onClick={() => {
+          scanDeadline.current = Date.now() + 45_000;
+          setScanPaused(false);
+          setAttempt(value => value + 1);
+        }}>{t("settings.aiTwin.continueScanning")}</button>}
         {!!scopes?.incompleteSources?.length && <div role="status" className="text-[13px]">
           <p>{t("settings.aiTwin.incompleteSources")}</p>
           <ul className="list-disc ps-5">{scopes.incompleteSources.map(id => <li key={id}>{sourceLabels.get(id) ?? id}</li>)}</ul>

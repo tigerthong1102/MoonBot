@@ -322,6 +322,21 @@ export function readThread(threadId: string, legacyFile: string): ThreadRows {
   return importLegacy(threadId, legacyFile);
 }
 
+export function readTwinOwnerPage(threadId: string, after: number, limit: number) {
+  const rows = prepared("SELECT id, kind, role, rowid AS position, CASE WHEN octet_length(json) <= 16384 THEN json END AS json FROM messages WHERE thread_id = ? AND rowid > ? ORDER BY rowid LIMIT ?")
+    .all(threadId, after, limit + 1) as { id: string; kind: string; role: string; position: number; json: string | null }[];
+  if ((!after && !rows.length) || rows.slice(0, limit).some(row => !row.json)) return null;
+  const page = rows.slice(0, limit);
+  const messages: Message[] = [];
+  for (const row of page) {
+    let message: Message;
+    try { message = rowToMessage({ json: row.json! }); } catch { return null; }
+    if (!message || message.id !== row.id || message.kind !== row.kind || message.role !== row.role) return null;
+    messages.push(message);
+  }
+  return { messages, next: rows.length > limit ? { source: "sqlite" as const, position: page.at(-1)!.position } : undefined };
+}
+
 export function readMessage(threadId: string, messageId: string): Message | null {
   const row = db().prepare("SELECT json FROM messages WHERE thread_id = ? AND id = ?").get(threadId, messageId);
   return row ? rowToMessage(row as { json: string }) : null;

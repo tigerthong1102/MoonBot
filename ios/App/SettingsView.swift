@@ -98,7 +98,11 @@ struct SettingsView: View {
                     .accessibilityHint(notificationAccessibilityHint)
                 }
             } footer: {
-                Text("Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.")
+                if session.isMobileAccount {
+                    Text("AI routine reminders and results are unavailable in standalone chat.", tableName: "StartupBotMobile")
+                } else {
+                    Text("Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.")
+                }
             }
 
             Section {

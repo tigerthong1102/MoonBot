@@ -12,6 +12,25 @@ struct TasksRoutinesView: View {
     @State private var loading = true
 
     var body: some View {
+        Group {
+            if session.isMobileAccount {
+                ContentUnavailableView {
+                    Label {
+                        Text("AI Routines need a connected workspace", tableName: "StartupBotMobile")
+                    } icon: {
+                        Image(systemName: "calendar.badge.clock")
+                    }
+                } description: {
+                    Text("In Settings, connect to StartupBot Desktop or a StartupBot Cloud workspace you can access, then select that connection.", tableName: "StartupBotMobile")
+                }
+            } else {
+                routineList
+            }
+        }
+        .navigationTitle("Threads & Routines")
+    }
+
+    private var routineList: some View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
@@ -76,7 +95,6 @@ struct TasksRoutinesView: View {
                 Text("Creating or rotating a webhook changes an internet-reachable trigger and signing secret, so webhook management remains on the paired computer. Webhook run receipts still appear above.")
             }
         }
-        .navigationTitle("Threads & Routines")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("New routine", systemImage: "plus") { editor = .new }

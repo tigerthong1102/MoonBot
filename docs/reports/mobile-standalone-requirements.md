@@ -323,6 +323,8 @@ Cần chứng cứ trên thiết bị, provider thật, sự đồng ý thu anal
 
 Đã có web chat chung mở bằng HTTPS. Local AI/handoff nâng cao/push cho chat độc lập chưa bật.
 
+Mục Lịch tự động trong app native giải thích rằng Lịch AI của workspace cần kết nối StartupBot Desktop hoặc không gian StartupBot Cloud được cấp quyền. Khả năng hiển thị lời nhắc cá nhân trong Today là luồng riêng. Màn hình này chưa bổ sung scheduler Lịch AI hay thông báo đẩy cho chat độc lập.
+
 | Điều kiện | Kết quả |
 |---|---|
 | Mobile Local AI nếu đủ khả năng | DEFERRED |

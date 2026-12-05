@@ -266,7 +266,7 @@ export function createAiTwinHost(deps: {
     const snapshot = learningSnapshot(selection.automatic, consent.sourceIds);
     const rows = learnedRows(auth, selection.sources, false, true, false, snapshot);
     if (snapshot.personal && (snapshot.personal.status || snapshot.personal.redaction !== heldSecretPolicyRevision())) return null;
-    return { selected, snapshot, rows };
+    return { selected, explicit: new Set(consent.sourceIds), snapshot, rows };
   }
 
   function recheckSelectedConflicts(scope: ReturnType<typeof savedScope>, saved: readonly ReviewedTwinSource[], valid: Set<string>) {
@@ -314,6 +314,8 @@ export function createAiTwinHost(deps: {
           if (path.some(line => unresolvedIndirectTwinEvidence(line, referenced))) continue;
         }
         const origins = sources.filter(source => source.thread === thread);
+        const recoverLimit = scope?.explicit.has(thread) && !scope.snapshot.exhausted && checked?.path === null &&
+          scope.rows.some(row => row.thread === thread && row.message === "#limit" && row.incompleteEvidence);
         const verifyOriginal = desktop && deps.desktopProof && !scope?.selected.has(thread);
         let recoveredPath: Message[] | null = null;
         let recovered: ReturnType<typeof twinSourceIndex> | undefined;
@@ -322,12 +324,20 @@ export function createAiTwinHost(deps: {
           const bot = store.botByThread(thread), task = bot && store.taskByThread(bot.id, thread);
           if (bot && task && eligible(deps.visible(auth), bot, task) && deps.ownerThread(thread)) {
             const approvedRows = new Set(origins.flatMap(source => source.parent ? [source.message, source.parent] : [source.message]));
-            recoveredPath = store.savedSourcePath(thread, missing.map(source => source.message), (line, referenced) =>
-              unresolvedIndirectTwinEvidence(line, referenced) || Boolean(verifyOriginal && line.role === "user" && !approvedRows.has(line.id)));
+            const targets = recoverLimit ? [...approvedRows] : missing.map(source => source.message);
+            recoveredPath = store.savedSourcePath(thread, targets, (line, referenced) =>
+              unresolvedIndirectTwinEvidence(line, referenced) || Boolean((verifyOriginal || recoverLimit) && line.role === "user" && !approvedRows.has(line.id)));
             if (recoveredPath) recovered = twinSourceIndex(twinSourceRows(threadRows(thread, false, false, recoveredPath, true)));
           }
         }
         for (const source of origins) if ((index(thread, source.message) ?? recovered?.(thread, source.message))?.digest === source.digest) valid.add(source.digest);
+        if (recoverLimit && scope && recoveredPath) {
+          scope.snapshot.bytes += Buffer.byteLength(JSON.stringify(recoveredPath));
+          if (scope.snapshot.bytes <= MAX_TWIN_SNAPSHOT_BYTES) {
+            scope.rows = scope.rows.filter(row => row.thread !== thread);
+            scope.rows.push(...threadRows(thread, false, true, recoveredPath));
+          }
+        }
         const evidence = path?.length ? path : recoveredPath;
         if (verifyOriginal && evidence) {
           const approved = origins.filter(source => valid.has(source.digest));

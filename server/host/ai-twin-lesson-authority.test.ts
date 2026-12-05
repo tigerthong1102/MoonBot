@@ -1019,13 +1019,21 @@ it.each([true, false])("withholds an approved answer after a direct same-source 
   expect((await f.call()).data.unavailableLessonIds).toEqual([approved.lessons[0]!.id]);
 });
 
-it("recovers a confirmed desktop lesson through long bot-only continuations", async () => {
+it.each([false, true])("recovers a confirmed desktop lesson through long bot-only continuations (second source=%s)", async secondSource => {
   const f = await fixture(false, undefined, true);
   const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
   const approved = (await f.call("/lessons", confirmed)).data;
   expect(approved.lessons).toHaveLength(1);
+  const other = secondSource ? f.store.createBot({ name: "Another private history" }) : undefined;
+  if (other) f.disk.setLearning({ ...f.version(), thread: other.threadId, enabled: true });
   for (let i = 0; i < 2_000; i++) f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Acknowledged." });
   expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson?.id).toBe(approved.lessons[0]!.id);
+  if (other) {
+    f.store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
+    expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
+    f.store.clearTaskMessages(other.id, other.threadId);
+    expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson?.id).toBe(approved.lessons[0]!.id);
+  }
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
   expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
 });

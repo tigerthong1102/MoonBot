@@ -16,7 +16,7 @@ it("does not advance the live generation while staging", () => {
   try {
     const ledger = createTwinProfileTombstones(ledgerDb, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
     const current = randomUUID();
-    ledger.advanceVersion("fixture", undefined, current);
+    ledger.advanceVersion("fixture", undefined, current, [], randomUUID(), "a".repeat(64));
     const lesson: SqliteTwinLesson = { id: randomUUID(), question: "When?", answer: "Friday.", source: "owner", origin: "manual", updatedAt: 1 };
     const twin = { id: randomUUID(), revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1, lessons: [lesson] };
     const state = { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin };

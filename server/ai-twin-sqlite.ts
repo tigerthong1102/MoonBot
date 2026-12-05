@@ -96,12 +96,13 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     return createHash("sha256").update(JSON.stringify([intent.workspace, intent.memoryId, intent.previous ?? null, intent.next, intent.withdrawals])).update(intent.changeset).digest("hex");
   }
   function pendingIntent(): Intent | undefined {
-    const size = db.prepare("SELECT length(changeset) AS n,length(withdrawals) AS w,length(workspace) AS s,length(memory_id) AS m,length(previous) AS p,length(next) AS x,length(digest) AS d FROM twin_memory_intent WHERE singleton=1").get();
-    if (!size) return;
-    if (typeof size.n !== "number" || size.n < 1 || size.n > 64 * 1024 * 1024 || typeof size.w !== "number" || size.w > 2_000_000 ||
-        typeof size.s !== "number" || size.s > 1_024 || size.m !== 36 || (size.p !== null && size.p !== 36) || size.x !== 36 || size.d !== 64) throw new Error("Invalid Twin mutation intent");
-    const row = db.prepare("SELECT workspace,memory_id,previous,next,withdrawals,changeset,digest FROM twin_memory_intent WHERE singleton=1").get();
-    if (!row) throw new Error("Twin mutation changed");
+    const row = db.prepare(`SELECT workspace,memory_id,previous,next,withdrawals,changeset,digest FROM twin_memory_intent WHERE singleton=1
+      AND length(changeset) BETWEEN 1 AND 67108864 AND length(withdrawals)<=2000000 AND length(workspace) BETWEEN 1 AND 1024
+      AND length(memory_id)=36 AND (previous IS NULL OR length(previous)=36) AND length(next)=36 AND length(digest)=64`).get();
+    if (!row) {
+      if (db.prepare("SELECT 1 FROM twin_memory_intent WHERE singleton=1").get()) throw new Error("Invalid Twin mutation intent");
+      return;
+    }
     const fields = z.object({ workspace: z.string().min(1).max(1_024), memory_id: z.uuid(), previous: z.uuid().nullable(), next: z.uuid(), withdrawals: z.string().max(2_000_000), digest: z.string().regex(/^[a-f0-9]{64}$/) }).parse(row);
     if (!(row.changeset instanceof Uint8Array) || row.changeset.byteLength === 0 || row.changeset.byteLength > 64 * 1024 * 1024) throw new Error("Invalid Twin mutation intent");
     const intent = { workspace: fields.workspace, memoryId: fields.memory_id, previous: fields.previous ?? undefined, next: fields.next,

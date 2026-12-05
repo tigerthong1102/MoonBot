@@ -96,7 +96,7 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
       if (value === undefined) return undefined;
       return z.string().regex(/^[a-f0-9]{64}$/).parse(value);
     },
-    advanceVersion(workspace: string, expected: string | undefined, next: string, withdrawals: readonly { twinId: string; lessons?: readonly string[] }[] = [], memoryId = "00000000-0000-4000-8000-000000000000", digest = "0".repeat(64)) {
+    advanceVersion(workspace: string, expected: string | undefined, next: string, withdrawals: readonly { twinId: string; lessons?: readonly string[] }[], memoryId: string, digest: string) {
       assertCurrent();
       if (expected !== undefined) uuid.parse(expected);
       uuid.parse(next);

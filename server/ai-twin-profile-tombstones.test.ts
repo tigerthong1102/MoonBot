@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
 import { bindTwinProfileGuard, createTwinProfileTombstones } from "./ai-twin-profile-tombstones.ts";
 import { createTwinSqliteMemory } from "./ai-twin-sqlite.ts";
+const fixtureMemoryId = "00000000-0000-4000-8000-000000000000", fixtureDigest = "a".repeat(64);
 
 it("keeps lesson and Twin deletions blocked when an older memory database is restored", () => {
   const dir = mkdtempSync(join(tmpdir(), "twin-delete-ledger-"));
@@ -41,7 +42,7 @@ it("keeps lesson and Twin deletions blocked when an older memory database is res
     expect(() => memory.profile("fixture")).toThrow("Twin profile generation mismatch");
     expect(ledger.blocked("fixture", twinId, lessonId)).toBe(true);
     expect(ledger.blocked("fixture", twinId, randomUUID())).toBe(false);
-    ledger.advanceVersion("fixture", ledger.version("fixture"), randomUUID(), [{ twinId }], ledger.memoryId("fixture"));
+    ledger.advanceVersion("fixture", ledger.version("fixture"), randomUUID(), [{ twinId }], ledger.memoryId("fixture")!, fixtureDigest);
     expect(ledger.blocked("fixture", twinId, randomUUID())).toBe(true);
     expect(ledger.blocked("fixture", randomUUID(), lessonId)).toBe(false);
     db.close(); ledgerDb.close();
@@ -56,7 +57,7 @@ it("fails closed when a required ledger is missing or belongs to another store",
   expect(() => createTwinProfileTombstones(db, { expectedStoreId: id, current: () => true })).toThrow("Twin deletion ledger unavailable");
   const ledger = createTwinProfileTombstones(db, { expectedStoreId: id, initialize: true, current: () => true });
   const twin = randomUUID(), lesson = randomUUID();
-  expect(() => ledger.advanceVersion("fixture", undefined, randomUUID(), [{ twinId: twin, lessons: [lesson, "invalid"] }])).toThrow();
+  expect(() => ledger.advanceVersion("fixture", undefined, randomUUID(), [{ twinId: twin, lessons: [lesson, "invalid"] }], fixtureMemoryId, fixtureDigest)).toThrow();
   expect(ledger.blocked("fixture", twin, lesson)).toBe(false);
   expect(() => createTwinProfileTombstones(db, { expectedStoreId: randomUUID(), current: () => true })).toThrow("Twin deletion ledger unavailable");
   db.close();
@@ -67,16 +68,16 @@ it("records profile generations independently and rejects stale or duplicate adv
   const ledger = createTwinProfileTombstones(db, { expectedStoreId: randomUUID(), initialize: true, current: () => true });
   const first = randomUUID(), second = randomUUID();
   expect(ledger.version("fixture")).toBeUndefined();
-  ledger.advanceVersion("fixture", undefined, first);
+  ledger.advanceVersion("fixture", undefined, first, [], fixtureMemoryId, fixtureDigest);
   expect(ledger.version("fixture")).toBe(first);
   expect(ledger.version("other")).toBeUndefined();
-  expect(() => ledger.advanceVersion("fixture", undefined, second)).toThrow("Twin profile version changed");
-  ledger.advanceVersion("fixture", first, second);
-  expect(() => ledger.advanceVersion("fixture", first, randomUUID())).toThrow("Twin profile version changed");
+  expect(() => ledger.advanceVersion("fixture", undefined, second, [], fixtureMemoryId, fixtureDigest)).toThrow("Twin profile version changed");
+  ledger.advanceVersion("fixture", first, second, [], fixtureMemoryId, fixtureDigest);
+  expect(() => ledger.advanceVersion("fixture", first, randomUUID(), [], fixtureMemoryId, fixtureDigest)).toThrow("Twin profile version changed");
   const twin = randomUUID(), lesson = randomUUID();
-  expect(() => ledger.advanceVersion("fixture", first, randomUUID(), [{ twinId: twin, lessons: [lesson] }])).toThrow("Twin profile version changed");
+  expect(() => ledger.advanceVersion("fixture", first, randomUUID(), [{ twinId: twin, lessons: [lesson] }], fixtureMemoryId, fixtureDigest)).toThrow("Twin profile version changed");
   expect(ledger.blocked("fixture", twin, lesson)).toBe(false);
-  expect(() => ledger.advanceVersion("fixture", first, randomUUID(), [{ twinId: twin }])).toThrow("Twin profile version changed");
+  expect(() => ledger.advanceVersion("fixture", first, randomUUID(), [{ twinId: twin }], fixtureMemoryId, fixtureDigest)).toThrow("Twin profile version changed");
   expect(ledger.blocked("fixture", twin)).toBe(false);
   expect(ledger.version("fixture")).toBe(second);
   db.close();
@@ -156,7 +157,7 @@ it("does not return an answer if another writer changes the ledger during lookup
     const allowed = guard.allows(twin, lesson);
     if (interrupt && lesson) {
       interrupt = false;
-      ledger.advanceVersion("fixture", ledger.version("fixture"), randomUUID(), [{ twinId: twin, lessons: [lesson] }], ledger.memoryId("fixture"));
+      ledger.advanceVersion("fixture", ledger.version("fixture"), randomUUID(), [{ twinId: twin, lessons: [lesson] }], ledger.memoryId("fixture")!, fixtureDigest);
     }
     return allowed;
   } });

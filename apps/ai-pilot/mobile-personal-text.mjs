@@ -3,7 +3,7 @@ import { digest, Fault } from "./ledger.mjs";
 import { usageSession } from "./mobile-byok-reconcile.mjs";
 import { checkOpenAIExposure, dispatchOpenAI, quoteOpenAI } from "./mobile-openai-admission.mjs";
 
-export async function personalText({ledger,profile,session,scope,body,send,http,native,check,verifyIssuer}) {
+export async function personalText({ledger,profile,session,scope,body,send,http,native,check,verifyIssuer,recordCompletion}) {
   const {db}=ledger, owner=session.owner, thread=scope.threadId;
   const {provider,payer,model,id,key,prompt,confirmation}=body;
   const {policy,project,contextTokens}=profile ?? {};
@@ -71,6 +71,7 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
     ledger.tx(()=>{
       check();
       if (finish.get(state,answer,owner,id,owner,id,instance)?.state!==state) throw new Fault(409,"turn_interrupted");
+      if (state==="complete") recordCompletion(owner,id,Date.now());
     });
     return {ok:true,threadId:thread,id,provider,payer,model,billing:"unverified"};
   } catch(error) {

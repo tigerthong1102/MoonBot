@@ -220,6 +220,7 @@ fun SettingsScreen(
                     text = if (alwaysOnEnabled) stringResource(R.string.ui_turn_off) else stringResource(R.string.ui_turn_on),
                     onClick = environment.onToggleAlwaysOn,
                 )
+                if (isStandalone) Footnote(stringResource(R.string.today_open_receipts))
                 Footnote(
                     if (isStandalone) {
                         stringResource(R.string.mobile_routines_background_limits)
@@ -242,7 +243,12 @@ fun SettingsScreen(
                 Footnote(activityDetail.caption)
                 MobileChatButton()
                 if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
-                    key(connection?.id) { EraseMobileHistoryButton(session) }
+                    connection?.id?.let { id ->
+                        key(id) {
+                            NativeTodayButton(session, id)
+                            EraseMobileHistoryButton(session)
+                        }
+                    }
                 }
             }
 
@@ -520,7 +526,7 @@ private fun AddressRow(
 }
 
 @Composable
-private fun SettingsButton(
+internal fun SettingsButton(
     text: String,
     enabled: Boolean = true,
     destructive: Boolean = false,

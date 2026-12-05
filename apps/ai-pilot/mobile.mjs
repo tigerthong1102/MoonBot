@@ -27,6 +27,7 @@ const assets = new Map([
   ["/mobile/inbox.css", [inboxPublic + "inbox.css", "text/css"]],
   ["/mobile/callback", ["./mobile.html", "text/html"]],
   ["/mobile", ["./mobile.html", "text/html"]],
+  ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
   ["/mobile/app.js", ["./mobile-ui.js", "application/javascript"]],
   ["/mobile/inbox-select.js", [inboxPublic + "inbox-select.js", "application/javascript"]],
   ["/mobile/inbox-select-template.js", [inboxPublic + "inbox-select-template.js", "application/javascript"]],
@@ -34,7 +35,7 @@ const assets = new Map([
 ]);
 const instructions = "You are StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. If a request needs them, explain that it needs a connected computer. Never state that an external action was performed.";
 
-export function mobileService(ledger, settings, gateway, http, readObject) {
+export function mobileService(ledger, settings, gateway, http, readObject, reminders) {
   if (!settings.mobileOrigin) return null;
   const origin = new URL(settings.mobileOrigin);
   if (origin.origin !== settings.mobileOrigin || origin.protocol !== "https:") throw new Error("Invalid mobile HTTPS origin");
@@ -212,10 +213,11 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       res.writeHead(200, { "content-type": type + "; charset=utf-8" });
       return res.end(source);
     }
+    const nativeReminderEdit = path === "/api/reminders/create" || path === "/api/reminders/remove";
     const personal = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/personal-(quote|messages)$/.exec(path);
     const scopedSend = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/scoped-messages$/.exec(path);
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
-    const hasBody = method === "PATCH" || (method === "POST" && (personal || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (personal || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
@@ -343,6 +345,23 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
         return providerRegistry(owner,engine,chatPaused);
       }));
     }
+    const today = since => admitHistory(() => {
+      native.roster(owner);
+      return reminders.today(owner,since);
+    });
+    if (method === "GET" && path === "/api/today")
+      return json(200,today(new URL(req.url,origin).searchParams.get("since")));
+    if (method === "GET" && path === "/api/reminders") return json(200,{account:owner,...withSession(() => reminders.listing(owner))});
+    if (method === "POST" && (path === "/mobile/today" || path === "/mobile/reminders")) {
+      if (body.account !== owner) throw new Fault(409,"account_changed");
+      return json(200,path.endsWith("/today") ? today(body.since) : withSession(() => reminders.listing(owner)));
+    }
+    if (method === "POST" && (nativeReminderEdit || path === "/mobile/reminders/create" || path === "/mobile/reminders/remove")) {
+      if (body.account !== owner) throw new Fault(409,"account_changed");
+      const result = reminders.edit(owner,body,path.endsWith("/remove"),requireCurrentSession);
+      return json(200,nativeReminderEdit ? {account:owner,...result} : result);
+    }
+    if (path === "/api/routines" || path.startsWith("/api/routines/")) throw new Fault(501,"ai_routines_unavailable");
     if (method === "GET" && path === "/api/mobile-history") return json(200,{account:owner,historyGeneration:historyGeneration(owner)});
     if (method === "POST" && (path === "/mobile/history/erase" || path === "/api/mobile-history/erase")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
@@ -366,7 +385,7 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
     if (personal) {
       if (catalog(settings.catalog).disabledMobileSkills?.includes("chat")) throw new Fault(409,"skill_paused");
       return json(200,await personalText({ledger,profile:settings.openAITextPolicy,session,scope,body,
-        send:personal[2]==="messages",http,native,verifyIssuer,
+        send:personal[2]==="messages",http,native,verifyIssuer,recordCompletion:reminders.recordCompletion,
         check() { requireCurrentSession(); requireThreadScope(); }}));
     }
     if (path === "/mobile/send" || path === "/mobile/desktop-draft" || (companion && method === "POST" && /\/(messages|respond)$/.test(path))) {
@@ -709,8 +728,10 @@ export function mobileService(ledger, settings, gateway, http, readObject) {
       const choice = result.choices[0];
       const state = choice.finish_reason === "stop" ? "complete" : "limited";
       writeHistory(() => {
-        if (finish.run(state,choice.message.content,owner,body.id).changes)
+        if (finish.run(state,choice.message.content,owner,body.id).changes) {
           models.save.run(owner,thread,policy.model);
+          if (state === "complete") reminders.recordCompletion(owner,body.id,Date.now());
+        }
       });
       if (ownKey) request.afterCompletion = () => reconciliation.afterCompletion(session,body.id,withSession,verifyIssuer);
       native.changed(owner);

@@ -1228,6 +1228,8 @@ it("quotes and dispatches personal OpenAI once without a wallet, key persistence
   expect(page.messages).toHaveLength(2);
   for (const message of page.messages)
     expect(message).toMatchObject({provider:input.provider,payer:"personal",model:input.model});
+  const today=await (await request(token,"/api/today?since=0")).json();
+  expect(today.lines.map(({id,threadId,botId})=>({id,threadId,botId}))).toEqual([{id:input.id,threadId,botId:bot.id}]);
   const patch=await fetch(fixture.url+"/api/bots/"+bot.id+"/tasks/"+threadId,{method:"PATCH",
     headers:{authorization:"Bearer "+token,"content-type":"application/json"},
     body:JSON.stringify({modelSelection:bot.modelSelection,requireAvailableModel:true})});
@@ -1266,6 +1268,7 @@ it.each(["stop","logout"])("retains personal exposure but discards late OpenAI o
   expect((await running).ok).toBe(false);
   const db=fixture.ledger.db;
   expect(db.prepare("SELECT state,answer FROM mobile_turns").get()).toEqual({state:action==="stop"?"stopped":"interrupted",answer:""});
+  expect(db.prepare("SELECT id FROM mobile_chat_completions").all()).toEqual([]);
   expect(db.prepare("SELECT reserved,cost FROM mobile_byok_usage").get()).toEqual({reserved:100064,cost:null});
 });
 

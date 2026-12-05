@@ -419,5 +419,5 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     });
     changed(owner);
   }
-  return { environment, route, requireThreadScope, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
+  return { environment, route, roster, requireThreadScope, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
 }

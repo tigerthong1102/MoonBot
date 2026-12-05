@@ -52,8 +52,6 @@ export function createTwinOwnerHistoryCheckpoints() {
         }
         if (budget) budget.remainingMessages -= page.messages.length;
         if (!collectTwinHistoryActors(page.messages, progress.actors)) { progress.unsupported = true; return "incomplete"; }
-        // Keep only IDs. Every owner text is reloaded for conflict checks, including replies
-        // to earlier pages. A fork or an unresolved reply needs the full active-path reader.
         for (const line of page.messages) {
           const linear = progress.linear;
           if (!linear) break;

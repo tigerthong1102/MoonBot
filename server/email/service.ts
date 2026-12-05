@@ -196,7 +196,7 @@ export function createEmailService(deps: EmailServiceDeps) {
     store,
     guard,
     status,
-    scrub,
+    scrub, redactionRevision: () => store.redactionRevision(),
     mounted: () => !deps.refusal && store.list().length > 0,
     slug: EMAIL_SLUG,
     /** Why this mailbox can't send, or nothing while it can. */

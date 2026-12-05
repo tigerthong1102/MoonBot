@@ -186,3 +186,13 @@ posix("secret files", () => {
     expect(readFileSync(join(keep, "important"), "utf8")).toBe("x");
   });
 });
+
+it("changes the redaction revision when a held secret is added or expires", () => {
+  const vault = new SecretVault(clock);
+  const first = vault.redactionRevision();
+  vault.saveRef(ATLAS, "card-revision", "Fixture", "fixture-held-phrase");
+  const held = vault.redactionRevision();
+  expect(held).not.toBe(first);
+  now += SECRET_FILE_TTL_MS + 1;
+  expect(vault.redactionRevision()).not.toBe(held);
+});

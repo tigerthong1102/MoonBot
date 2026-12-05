@@ -1,9 +1,14 @@
 import { expect, it } from "vitest";
-import { hasAmbiguousTwinAnswerQuestion, hasInlineTwinAnswer, recentTwinStyle, twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
+import { hasAmbiguousTwinAnswerQuestion, hasInlineTwinAnswer, recentTwinStyle, twinEvidenceHash, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
 import { addHeldSecretScrubber } from "../shared/redact.ts";
 import { twinSourceIndex } from "./ai-twin-lesson-sources.ts";
 
 const sample = (message: string, text: string, ts: number, thread = "private"): TwinLearningRow => ({ thread, message, text, ts });
+
+it("excludes recognizable PIN and Basic credentials from learning samples", () => {
+  for (const text of ["My PIN is 1234", '{"pin":"1234"}', "Basic dXNlcjpwYXNz"]) expect(twinLearningSample(text, true)).toBeUndefined();
+  expect(twinLearningSample("Pin this document for later.", true)).toBe("Pin this document for later.");
+});
 
 it("checks long whitespace-heavy questions without matching an answer", () => {
   expect(hasInlineTwinAnswer(`Q: ${" ".repeat(100_000)}unfinished`)).toBe(false);

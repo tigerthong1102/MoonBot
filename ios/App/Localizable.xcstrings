@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "No thread matches “%@”.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không có hội thoại nào khớp với “%@”."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhuma conversa corresponde a “%@”."}}}},
     "%@ · connected" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "%@ · đã kết nối"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · conectado"}}}},
     "%@ · connecting…" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "%@ · đang kết nối…"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · conectando…"}}}},
     "%@ · offline" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "%@ · ngoại tuyến"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · offline"}}}},
@@ -3326,16 +3327,7 @@
         }
       }
     },
-    "Lost the connection.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đã mất kết nối."
-          }
-        }
-      }
-    },
+    "Lost the connection.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã mất kết nối."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A conexão foi perdida."}}}},
     "Make sure this is the computer you expect before connecting.": {
       "localizations": {
         "pt-BR": {
@@ -3942,22 +3934,7 @@
         }
       }
     },
-    "Nothing matches": {
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada corresponde"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không khớp"
-          }
-        }
-      }
-    },
+    "Nothing matches": {"localizations": {"pt-BR": {"stringUnit": {"state": "translated", "value": "Nada corresponde"}}, "vi": {"stringUnit": {"state": "translated", "value": "Không khớp"}}}},
     "Nothing needs you": {
       "localizations": {
         "pt-BR": {

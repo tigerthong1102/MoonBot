@@ -2,6 +2,13 @@
 import SwiftUI
 import CompanionCore
 
+struct RosterSearchInput {
+    let revision: UUID
+    let text: String
+
+    func query(for current: UUID) -> String { revision == current ? text : "" }
+}
+
 struct RosterSearchRequest: Equatable {
     let revision: UUID
     let live: Bool
@@ -35,7 +42,17 @@ enum RosterPlaceholder: Equatable {
 
 struct ChatListView: View {
     @EnvironmentObject private var session: Session
-    @State private var query = ""
+    @State private var input: RosterSearchInput?
+    private var query: String { input?.query(for: session.clientRevision) ?? "" }
+    private var queryBinding: Binding<String> {
+        let origin = session.clientRevision
+        return Binding {
+            input?.query(for: session.clientRevision) ?? ""
+        } set: { value in
+            guard session.clientRevision == origin else { return }
+            input = RosterSearchInput(revision: origin, text: value)
+        }
+    }
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @State private var path = NavigationPath()
     @State private var results: RosterSearchResults?
@@ -185,6 +202,9 @@ struct ChatListView: View {
                     managingThreads = nil
                     path.append(Chat.bot(bot))
                 }
+            }
+            .onChange(of: session.clientRevision) { _, current in
+                if input?.revision != current { input = nil }
             }
             .task(id: searchRequest) { [expected = searchRequest] in
                 guard !Task.isCancelled, expected == searchRequest else { return }
@@ -357,7 +377,7 @@ struct ChatListView: View {
                 .buttonStyle(.plain)
                 if case let .bot(bot) = summary.chat {
                     BotThreadTree(
-                        botID: bot.id, query: $query,
+                        botID: bot.id, query: queryBinding,
                         expanded: Binding(
                             get: { expandedBots.contains(bot.id) },
                             set: { value in
@@ -390,14 +410,14 @@ struct ChatListView: View {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.secondary)
-                        TextField("Search threads", text: $query)
+                        TextField("Search threads", text: queryBinding)
                             .font(.system(size: 17))
                             .submitLabel(.search)
                             .autocorrectionDisabled()
                             .focused($searchFocused)
                         if !query.isEmpty {
                             Button {
-                                query = ""
+                                input = nil
                             } label: {
                                 Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary)
                             }
@@ -409,7 +429,7 @@ struct ChatListView: View {
                     .glassCapsule()
 
                     Button("Cancel") {
-                        query = ""
+                        input = nil
                         searchOpen = false
                         searchFocused = false
                     }

@@ -92,6 +92,33 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    func testAccountSwitchSendsNoPreviousSearchBeforeTypingInTheNewSession() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        let connection = Connection(id: "shared", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let session = Session(fixtureClient: CompanionClient(connection: connection, token: "first", session: transport))
+        let input = RosterSearchInput(revision: session.clientRevision, text: "only-A")
+        XCTAssertEqual(input.query(for: session.clientRevision), "only-A")
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: "second", session: transport), restartRuntime: false)
+        DeferredResponseProtocol.resetRequests()
+        let old = try await session.search(input.query(for: session.clientRevision))
+        XCTAssertTrue(old.isEmpty)
+        XCTAssertTrue(DeferredResponseProtocol.requests().isEmpty)
+        let arrival = expectation(description: "New account's explicit query")
+        DeferredResponseProtocol.started = { arrival.fulfill() }
+        let new = RosterSearchInput(revision: session.clientRevision, text: "only-B")
+        let pending = Task { try await session.search(new.query(for: session.clientRevision)) }
+        await fulfillment(of: [arrival], timeout: 5)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 1)
+        let url = try XCTUnwrap(DeferredResponseProtocol.requests().last?.url)
+        XCTAssertEqual(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value, "only-B")
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"hits":[]}"#)
+        _ = try await pending.value
+    }
+
+    @MainActor
     func testRosterSearchCannotDisplayThePreviousClientsSnippetDuringAnOutage() throws {
         let hit = try JSONDecoder().decode(SearchHit.self, from: Data(#"""
         {"threadId":"shared","messageId":"m","at":1,"role":"bot","kind":"text","snippet":"Only account A",

@@ -2017,7 +2017,7 @@
   "settings.aiTwin.continueScanning": "Continuar verificando as conversas",
   "settings.aiTwin.personalScanning": "Verificando quais conversas pessoais são elegíveis…",
   "settings.aiTwin.scanPaused": "A verificação foi pausada. Continue quando quiser.",
-  "settings.aiTwin.sourceChanged": "A verificação foi pausada porque as conversas salvas ou as permissões do dispositivo mudaram. Confira a fonte e tente novamente.",
+  "settings.aiTwin.sourceChanged": "A verificação foi pausada porque as conversas salvas ou as permissões do dispositivo mudaram. Confira a fonte. Depois de restaurar um backup antigo, use uma nova conversa para ensinar o Gêmeo.",
   "settings.aiTwin.scanChanged": "A verificação foi pausada porque os dados salvos continuaram mudando. Continue quando a atividade diminuir.",
   "settings.aiTwin.personalTooLarge": "O aprendizado automático está pausado porque este espaço excede o limite atual de verificação. Você pode desativá-lo e selecionar conversas individuais.",
   "settings.aiTwin.enableDesktopAutomatic": "Permitir aprendizado em novas conversas no computador",

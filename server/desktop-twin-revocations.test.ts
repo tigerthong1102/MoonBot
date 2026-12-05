@@ -1,0 +1,81 @@
+import { spawnSync } from "node:child_process";
+import { expect, it, onTestFinished } from "vitest";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { DatabaseSync } from "node:sqlite";
+import { createTwinSourceGenerations } from "./desktop-twin-revocations.ts";
+
+function setup() {
+  const root = mkdtempSync(join(tmpdir(), "twin-revocation-"));
+  const file = join(root, "messages.db"), folder = join(root, "ai-twin");
+  const registry = createTwinSourceGenerations(folder, () => undefined);
+  let db = new DatabaseSync(file);
+  db.exec("CREATE TABLE messages(thread_id TEXT,id TEXT,PRIMARY KEY(thread_id,id)); CREATE TABLE desktop_twin_sends(thread TEXT,message TEXT,pending TEXT); CREATE TABLE desktop_twin_threads(thread TEXT); CREATE TABLE thread_state(thread_id TEXT PRIMARY KEY,active_leaf_id TEXT)");
+  registry.install(db);
+  db.exec("INSERT INTO messages VALUES('a','a1'),('b','b1'); INSERT INTO desktop_twin_sends VALUES('a','a1',NULL); INSERT INTO desktop_twin_threads VALUES('a'); INSERT INTO thread_state VALUES('a','a1')");
+  expect(registry.current(db, "a")).toBe(true);
+  expect(registry.current(db, "b")).toBe(true);
+  const snapshot = readFileSync(file);
+  const reopen = (inPlace = false) => {
+    db.close(); registry.close();
+    if (inPlace) writeFileSync(file, snapshot);
+    db = new DatabaseSync(file); registry.install(db);
+  };
+  onTestFinished(() => { db.close(); registry.close(); rmSync(root, { force: true, recursive: true }); });
+  return { file, folder, registry, reopen, get db() { return db; } };
+}
+
+it.each([
+  "DELETE FROM messages WHERE thread_id='a'",
+  "INSERT INTO messages VALUES('a','later-correction')",
+  "UPDATE thread_state SET active_leaf_id=NULL WHERE thread_id='a'",
+  "UPDATE messages SET id='a2' WHERE thread_id='a'",
+  "INSERT OR REPLACE INTO messages(rowid,thread_id,id) VALUES(1,'c','c1')",
+  "DELETE FROM desktop_twin_sends WHERE thread='a'",
+  "DELETE FROM desktop_twin_threads WHERE thread='a'",
+])("withholds an older in-place snapshot after %s and leaves other sources available", sql => {
+  const f = setup();
+  f.db.exec(sql);
+  f.reopen(true);
+  expect(f.registry.current(f.db, "a")).toBe(false);
+  expect(f.registry.current(f.db, "b")).toBe(true);
+  f.db.exec("UPDATE messages SET id='a3' WHERE thread_id='a'");
+  expect(f.registry.current(f.db, "a")).toBe(false);
+});
+
+it("retains revocation after a primary rollback and after an external receipt removal was observed", () => {
+  const f = setup();
+  f.db.exec("BEGIN; DELETE FROM messages WHERE thread_id='b'; ROLLBACK");
+  expect(f.registry.current(f.db, "b")).toBe(false);
+  const external = new DatabaseSync(f.file);
+  external.exec("DELETE FROM desktop_twin_sends WHERE thread='a'"); external.close();
+  expect(f.registry.current(f.db, "a")).toBe(true);
+  f.reopen(true);
+  expect(f.registry.current(f.db, "a")).toBe(false);
+  expect(f.registry.current(f.db, "b")).toBe(false);
+});
+
+it("holds evidence if its revocation registry is replaced or removed", () => {
+  const f = setup();
+  f.registry.close();
+  const file = join(f.folder, "revocations.sqlite");
+  renameSync(file, file + ".old");
+  expect(f.registry.current(f.db, "a")).toBe(false);
+  expect(f.registry.current(f.db, "new")).toBe(false);
+});
+
+it("keeps the source unavailable when the writing process exits before committing its primary transaction", () => {
+  const f = setup();
+  const child = spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", `
+    import { DatabaseSync } from "node:sqlite";
+    import { createTwinSourceGenerations } from ${JSON.stringify(new URL("./desktop-twin-revocations.ts", import.meta.url).href)};
+    const db = new DatabaseSync(process.argv[1]);
+    createTwinSourceGenerations(process.argv[2], () => undefined).install(db);
+    db.exec("BEGIN; DELETE FROM messages WHERE thread_id='a'");
+    process.exit(42);
+  `, f.file, f.folder]);
+  expect(child.status, child.stderr.toString()).toBe(42);
+  expect(f.db.prepare("SELECT id FROM messages WHERE thread_id='a'").get()?.id).toBe("a1");
+  expect(f.registry.current(f.db, "a")).toBe(false);
+});

@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { AI_TWIN_PATH, type AiTwinLesson, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView } from "../../shared/ai-twin.ts";
+import { AI_TWIN_PATH, type AiTwinLesson, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView, type TwinLookupVerification } from "../../shared/ai-twin.ts";
 import { addHeldSecretScrubber } from "../../shared/redact.ts";
 import { startFresh } from "../fresh-start.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
@@ -57,7 +57,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
     const response = await fetch(origin + AI_TWIN_PATH + path, {
       method, headers: { "content-type": "application/json", ...(closeConnections ? { connection: "close" } : {}) }, ...(body && { body: JSON.stringify(body) }),
     });
-    return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null } };
+    return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null; verification?: TwinLookupVerification } };
   }
   const version = () => ({ id: twin.id, revision: disk.get().twin!.revision });
   const candidate = (await call("/learning")).data.examples[0]!;

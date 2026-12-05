@@ -807,7 +807,7 @@ it("reads only the bearer owner's account usage without issuing credit or recove
   const empty = await request(bob,path + "?account=alice");
   expect(empty.status).toBe(200);
   expect(empty.headers.get("cache-control")).toBe("no-store");
-  expect(await empty.json()).toEqual({account:"bob",unit:"microUSD",available:0,expires:null,byokTodayUTC:{settled:0,pending:0}});
+  expect(await empty.json()).toEqual({account:"bob",unit:"microUSD",available:0,expires:null,byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:0});
   expect(db.prepare("SELECT id FROM grants WHERE owner='bob'").all()).toEqual([]);
 
   const id = randomUUID(), now = Date.now(), day = Math.floor(now / 86400000) * 86400000;
@@ -823,7 +823,7 @@ it("reads only the bearer owner's account usage without issuing credit or recove
   usage.run("alice",randomUUID(),now,507,0);
   usage.run("alice",randomUUID(),now,509,null);
   usage.run("bob",randomUUID(),now,601,307);
-  const snapshot = {unit:"microUSD",available:1234567-7654,expires:null,byokTodayUTC:{settled:207,pending:509}};
+  const snapshot = {unit:"microUSD",available:1234567-7654,expires:null,byokTodayUTC:{settled:207,pending:509},byokPendingBeforeTodayUTC:502};
   const balances = f.ledger.balances.bind(f.ledger);
   f.ledger.balances = (...args) => {
     expect(db.isTransaction).toBe(true);
@@ -831,13 +831,75 @@ it("reads only the bearer owner's account usage without issuing credit or recove
   };
   expect(await (await request(alice,path)).json()).toEqual({account:"alice",...snapshot});
   expect(await (await request(bob,path)).json()).toEqual({
-    account:"bob",unit:"microUSD",available:0,expires:null,byokTodayUTC:{settled:307,pending:0},
+    account:"bob",unit:"microUSD",available:0,expires:null,byokTodayUTC:{settled:307,pending:0},byokPendingBeforeTodayUTC:0,
   });
   expect(db.prepare("SELECT state FROM requests WHERE id=?").get(id).state).toBe("held");
   expect(f.generations).toHaveLength(0);
   expect(f.behavior.keyCalls).toBe(0);
   db.prepare("UPDATE inference_attempts SET expires=? WHERE id=?").run(now+60000,id);
   expect(await (await f.call("/account-usage",cookie,{account:"alice"})).json()).toEqual(snapshot);
+});
+
+it("carries only unresolved reservations across UTC midnight and a gateway reopen", async ({onTestFinished}) => {
+  const midnight = Math.ceil(Date.now()/86400000)*86400000;
+  const clock = vi.spyOn(Date,"now").mockReturnValue(midnight-1);
+  onTestFinished(() => clock.mockRestore());
+  const token = await signIn("alice");
+  const db = fixture.ledger.db;
+  const id = randomUUID();
+  db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES ('alice',?,?,'fixture','fixture',250000)")
+    .run(id,midnight-1);
+  const path = "/api/account-usage";
+  expect(await (await request(token,path)).json()).toMatchObject({
+    byokTodayUTC:{settled:0,pending:250000},byokPendingBeforeTodayUTC:0,
+  });
+  clock.mockReturnValue(midnight);
+  const file = join(fixture.dir,"usage.sqlite");
+  db.prepare("VACUUM INTO ?").run(file);
+  const reopened = new Ledger(file);
+  const server = pilotServer(reopened,fixture.settings,fixture.http);
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    const read = async () => (await fetch("http://127.0.0.1:"+server.address().port+path,{
+      headers:{authorization:"Bearer "+token},
+    })).json();
+    expect(await read()).toMatchObject({byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:250000});
+    reopened.db.prepare("UPDATE mobile_byok_usage SET cost=100 WHERE owner='alice' AND id=?").run(id);
+    expect(await read()).toMatchObject({byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:0});
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    reopened.db.close();
+  }
+});
+
+it("isolates OpenRouter usage after a provider migration and refuses ambiguous attribution", async ({onTestFinished}) => {
+  const token = await signIn("alice");
+  const db = fixture.ledger.db;
+  const now = Date.now();
+  const clock = vi.spyOn(Date,"now").mockReturnValue(now);
+  onTestFinished(() => clock.mockRestore());
+  const path = "/api/account-usage";
+  expect((await request(token,path)).status).toBe(200);
+  db.exec("ALTER TABLE mobile_byok_usage ADD COLUMN provider TEXT");
+  const add = db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,cost,provider) VALUES (?,?,?,'fixture','fixture',?,?,?)");
+  add.run("alice",randomUUID(),0,51,null,"openrouter");
+  add.run("alice",randomUUID(),now,52,null,"openrouter");
+  add.run("alice",randomUUID(),now,53,31,"openrouter");
+  add.run("alice",randomUUID(),0,61,null,"openai-direct");
+  add.run("alice",randomUUID(),now,62,null,"openai-direct");
+  add.run("alice",randomUUID(),now,63,32,"openai-direct");
+  add.run("bob",randomUUID(),0,71,null,null);
+  expect(await (await request(token,path)).json()).toMatchObject({
+    byokTodayUTC:{settled:31,pending:52},byokPendingBeforeTodayUTC:51,
+  });
+  const id = randomUUID();
+  add.run("alice",id,0,81,null,null);
+  expect((await request(token,path)).status).toBe(503);
+  db.prepare("UPDATE mobile_byok_usage SET provider='unknown' WHERE id=?").run(id);
+  expect((await request(token,path)).status).toBe(503);
+  db.prepare("UPDATE mobile_byok_usage SET provider='openrouter',reserved=? WHERE id=?").run(Number.MAX_SAFE_INTEGER,id);
+  expect((await request(token,path)).status).toBe(503);
 });
 
 it("applies expiry, disabled extra spending, negative balances and paused trials to native usage", async () => {

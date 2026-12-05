@@ -120,11 +120,21 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const buckets = ledger.balances(owner,now,policy.managedLimits?.trialPaused)
       .filter(b => b.end || extras || b.available < 0);
     const start = Math.floor(now / 86400000) * 86400000;
-    const byokTodayUTC = db.prepare(`SELECT coalesce(sum(cost),0) AS settled,
-      coalesce(sum(CASE WHEN cost IS NULL THEN reserved ELSE 0 END),0) AS pending
-      FROM mobile_byok_usage WHERE owner=? AND created>=?`).get(owner,start);
+    const hasProvider = db.prepare("SELECT 1 FROM pragma_table_xinfo('mobile_byok_usage') WHERE name='provider' COLLATE NOCASE").get();
+    if (hasProvider && db.prepare(`SELECT 1 FROM mobile_byok_usage WHERE owner=?
+      AND (provider IS NULL OR provider COLLATE BINARY NOT IN ('openrouter','openai-direct')) LIMIT 1`).get(owner))
+      throw new Fault(503,"account_unavailable");
+    const providerFilter = hasProvider ? "AND provider COLLATE BINARY='openrouter'" : "";
+    const {settled,pending,carried} = db.prepare(`SELECT
+      coalesce(sum(cost) FILTER (WHERE created>=:start),0) AS settled,
+      coalesce(sum(reserved) FILTER (WHERE created>=:start AND cost IS NULL),0) AS pending,
+      coalesce(sum(reserved) FILTER (WHERE created<:start AND cost IS NULL),0) AS carried
+      FROM mobile_byok_usage WHERE owner=:owner AND (created>=:start OR cost IS NULL) ${providerFilter}`).get({owner,start});
+    if (![settled,pending,carried].every(n => Number.isSafeInteger(n) && n>=0))
+      throw new Fault(503,"account_unavailable");
     return {unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
-      expires:buckets.find(b => b.end && b.available > 0)?.end ?? null,byokTodayUTC};
+      expires:buckets.find(b => b.end && b.available > 0)?.end ?? null,
+      byokTodayUTC:{settled,pending},byokPendingBeforeTodayUTC:carried};
   }
   function recover(owner) {
     ledger.recoverPreparing(owner);

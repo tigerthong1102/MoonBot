@@ -53,6 +53,7 @@ export function createAiTwinPreview(deps: {
         signal.throwIfAborted();
       } });
       if (signal.aborted || target(twin.id)?.provider.key !== key) throw new TwinPreviewError("twin_preview_changed");
+      beforeRequest?.();
       if (containsTwinCredential(text)) throw new TwinPreviewError("twin_preview_unavailable");
       const clean = redactSecretsInText(text).trim().slice(0, 2_400);
       if (!clean) throw new TwinPreviewError("twin_preview_unavailable");

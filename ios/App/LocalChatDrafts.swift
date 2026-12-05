@@ -12,6 +12,7 @@ struct LocalChatDrafts: Hashable {
 
     private let directory: URL
     private let preference: String
+    private static let recoveryPrefix = ".recover-"
 
     private static func digest(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -47,6 +48,10 @@ struct LocalChatDrafts: Hashable {
                 }
                 guard let files = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else { continue }
                 for file in files {
+                    if file.lastPathComponent.hasPrefix(recoveryPrefix) {
+                        try? fm.removeItem(at: file)
+                        continue
+                    }
                     if let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
                        now.timeIntervalSince(date) >= 86400 {
                         try? fm.removeItem(at: file)
@@ -129,7 +134,14 @@ struct LocalChatDrafts: Hashable {
         guard enabled, let marker = try entry(thread, scope: scope), marker.scope == scope,
               marker.submission == submission, marker.text.isEmpty,
               (0..<86400).contains(now.timeIntervalSince(marker.saved)) else { return }
-        try save(text, thread: thread, scope: scope, now: marker.saved)
+        guard !text.isEmpty, text.utf8.count <= 32768 else { return }
+        let fm = FileManager.default
+        let staged = directory.appending(path: Self.recoveryPrefix + UUID().uuidString)
+        defer { try? fm.removeItem(at: staged) }
+        let recovered = Entry(scope: scope, text: text, saved: marker.saved)
+        try JSONEncoder().encode(recovered).write(to: staged, options: [.withoutOverwriting, .completeFileProtection])
+        try fm.setAttributes([.modificationDate: marker.saved], ofItemAtPath: staged.path)
+        _ = try fm.replaceItemAt(file(thread, scope), withItemAt: staged, options: .usingNewMetadataOnly)
     }
 
     func save(_ text: String, thread: String, scope: CompanionClient.DraftScope, now: Date = Date()) throws {

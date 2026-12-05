@@ -7,6 +7,7 @@ struct LocalChatDrafts: Hashable {
         let scope: CompanionClient.DraftScope
         let text: String
         let saved: Date
+        var submission: UUID?
     }
 
     private let directory: URL
@@ -97,6 +98,25 @@ struct LocalChatDrafts: Hashable {
         catch CocoaError.fileNoSuchFile {}
     }
 
+    func excludeForSend(_ thread: String, scope: CompanionClient.DraftScope) throws -> UUID {
+        guard enabled else { throw CancellationError() }
+        let submission = UUID()
+        let entry = Entry(scope: scope, text: "", saved: Date(), submission: submission)
+        try JSONEncoder().encode(entry).write(to: file(thread, scope), options: [.atomic, .completeFileProtection])
+        return submission
+    }
+
+    func restoreUnadmitted(_ text: String, thread: String, scope: CompanionClient.DraftScope, submission: UUID) throws {
+        guard enabled else { return }
+        let data: Data
+        do { data = try Data(contentsOf: file(thread, scope)) }
+        catch CocoaError.fileReadNoSuchFile { return }
+        let entry = try JSONDecoder().decode(Entry.self, from: data)
+        guard entry.scope == scope, entry.submission == submission, entry.text.isEmpty,
+              (0..<86400).contains(Date().timeIntervalSince(entry.saved)) else { return }
+        try save(text, thread: thread, scope: scope)
+    }
+
     func save(_ text: String, thread: String, scope: CompanionClient.DraftScope, now: Date = Date()) throws {
         guard enabled else { throw CancellationError() }
         guard !text.isEmpty else { return try clear(thread, scope: scope) }
@@ -122,7 +142,7 @@ struct LocalChatDrafts: Hashable {
             try clear(thread, scope: scope)
             return nil
         }
-        return entry.text
+        return entry.submission == nil ? entry.text : nil
     }
 }
 
@@ -191,7 +211,17 @@ struct MobileSendIDs<Message: Hashable> {
         let message: Message
     }
 
-    private var pending: [Key: String] = [:]
+    private struct Pending {
+        let id: String
+        var state: State
+        enum State: Equatable {
+            case unadmitted
+            case attempting(UUID)
+            case uncertain
+        }
+    }
+
+    private var pending: [Key: Pending] = [:]
 
     var needsModeConfirmation: Bool {
         !pending.isEmpty
@@ -208,17 +238,26 @@ struct MobileSendIDs<Message: Hashable> {
         pending.count < 20 || pending[Key(revision: revision, scope: scope, message: message)] != nil
     }
 
-    mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID) -> String? {
+    mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID,
+                          attempt: UUID = UUID()) -> String? {
         let key = Key(revision: revision, scope: scope, message: message)
-        if let existing = pending[key] { return existing }
-        guard pending.count < 20 else { return nil }
-        let id = UUID().uuidString
-        pending[key] = id
-        return id
+        guard canReserve(message, scope: scope, revision: revision) else { return nil }
+        var entry = pending[key] ?? Pending(id: UUID().uuidString, state: .unadmitted)
+        entry.state = entry.state == .unadmitted ? .attempting(attempt) : .uncertain
+        pending[key] = entry
+        return entry.id
+    }
+
+    mutating func confirmUnadmitted(_ message: Message, scope: CompanionClient.DraftScope, revision: UUID,
+                                    attempt: UUID) -> Bool {
+        let key = Key(revision: revision, scope: scope, message: message)
+        guard pending[key]?.state == .attempting(attempt) else { return false }
+        pending[key]?.state = .unadmitted
+        return true
     }
 
     mutating func acknowledge(_ id: String, message: Message, scope: CompanionClient.DraftScope?, revision: UUID) {
         let key = Key(revision: revision, scope: scope, message: message)
-        if pending[key] == id { pending[key] = nil }
+        if pending[key]?.id == id { pending[key] = nil }
     }
 }

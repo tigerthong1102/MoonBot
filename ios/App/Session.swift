@@ -982,7 +982,8 @@ final class Session: ObservableObject {
         expectedRevision: UUID? = nil,
         prepareScopedSend: (() -> Bool)? = nil,
         scopeRefused: (() -> Void)? = nil,
-        scopeUnavailable: (() -> Void)? = nil
+        scopeUnavailable: (() -> Void)? = nil,
+        sendUnadmitted: (() -> Void)? = nil
     ) async -> Bool {
         let revision = clientRevision
         let mobileSend = isMobileAccount || draftScope != nil
@@ -992,6 +993,8 @@ final class Session: ObservableObject {
             return false
         }
         let generation = runtimeGeneration
+        let attempt = UUID()
+        var pendingDraft: AttachmentDraftKey?
         actionError = nil
         do {
             try AttachmentPolicy.validate(attachments)
@@ -1098,7 +1101,8 @@ final class Session: ObservableObject {
                 case .ready: break
                 }
                 guard draftScope == nil || prepareScopedSend?() != false, revision == clientRevision,
-                      let reserved = mobileSendIDs.reserve(draftKey, scope: draftScope, revision: revision) else { return false }
+                      let reserved = mobileSendIDs.reserve(draftKey, scope: draftScope, revision: revision, attempt: attempt) else { return false }
+                pendingDraft = draftKey
                 sendID = reserved
             } else {
                 guard let pairedID else { return false }
@@ -1130,12 +1134,20 @@ final class Session: ObservableObject {
             return false
         } catch {
             guard isCurrent(client, generation: generation) else { return false }
-            if let draftScope, scopeRefused != nil || scopeUnavailable != nil,
-               case APIError.status(let code, _) = error, code == 404 || code == 409 {
+            let unadmitted = error is CompanionClient.ScopedSendRefusal
+            let needsScopeCheck: Bool
+            if case APIError.status(let code, _) = error { needsScopeCheck = code == 404 || code == 409 }
+            else { needsScopeCheck = unadmitted }
+            if let draftScope, needsScopeCheck, scopeRefused != nil || scopeUnavailable != nil || sendUnadmitted != nil {
                 do {
                     let current = try await verifiedDraftScope(thread: chat.threadId, revision: revision)
                     guard isCurrent(client, generation: generation), revision == clientRevision else { return false }
-                    if current != draftScope { scopeRefused?() }
+                    if current != draftScope {
+                        scopeRefused?()
+                    } else if unadmitted, let pendingDraft,
+                              mobileSendIDs.confirmUnadmitted(pendingDraft, scope: draftScope, revision: revision, attempt: attempt) {
+                        sendUnadmitted?()
+                    }
                 } catch {
                     guard isCurrent(client, generation: generation), revision == clientRevision else { return false }
                     scopeUnavailable?()

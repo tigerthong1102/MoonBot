@@ -168,17 +168,17 @@ final class SessionRequestTests: XCTestCase {
         let identityBody = """
         {"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}
         """
-        let texts = ["\u{00e9}", "e\u{0301}", "\u{00e9}"]
+        let texts = ["\u{00e9}", "e\u{0301}", "\u{00e9}", "\u{00e9}", "safe refusal", "safe refusal", "wrong ID"]
         var ids: [String] = []
         for (index, text) in texts.enumerated() {
             DeferredResponseProtocol.resetRequests()
             let identity = expectation(description: "Initial identity")
             DeferredResponseProtocol.started = { identity.fulfill() }
-            var refused = false, unavailable = false
+            var refused = false, unavailable = false, unadmitted = false
             let sending = Task {
                 await session.send(text: text, attachments: [], to: .bot(target), draftScope: scope,
                                    prepareScopedSend: { true }, scopeRefused: { refused = true },
-                                   scopeUnavailable: { unavailable = true })
+                                   scopeUnavailable: { unavailable = true }, sendUnadmitted: { unadmitted = true })
             }
             await fulfillment(of: [identity], timeout: 5)
             let post = expectation(description: "Scoped post")
@@ -191,21 +191,28 @@ final class SessionRequestTests: XCTestCase {
             ids.append(try XCTUnwrap(json["sendId"] as? String))
             let recheck = expectation(description: "Readback identity")
             DeferredResponseProtocol.started = { recheck.fulfill() }
-            try DeferredResponseProtocol.finish(status: 409, body: #"{"error":"Conflict"}"#)
+            let echoedID = index == 6 ? UUID().uuidString : ids[index]
+            let evidence = """
+            {"error":"Conflict","unadmitted":{"sendId":"\(echoedID)","threadId":"thread","scope":\(page(0))}}
+            """
+            try DeferredResponseProtocol.finish(status: 409, body: index == 0 ? #"{"error":"Conflict"}"# : evidence)
             await fulfillment(of: [recheck], timeout: 5)
             let read = expectation(description: "Readback scope")
             DeferredResponseProtocol.started = { read.fulfill() }
             try DeferredResponseProtocol.finish(status: 200, body: identityBody)
             await fulfillment(of: [read], timeout: 5)
             XCTAssertEqual(DeferredResponseProtocol.requests().last?.url?.path, "/api/threads/thread/messages")
-            try DeferredResponseProtocol.finish(status: index == 2 ? 503 : 200, body: page(index))
+            try DeferredResponseProtocol.finish(status: index == 2 ? 503 : 200, body: page(index == 1 ? 1 : 0))
             let sent = await sending.value
             XCTAssertFalse(sent)
             XCTAssertEqual(refused, index == 1)
             XCTAssertEqual(unavailable, index == 2)
+            XCTAssertEqual(unadmitted, index == 4 || index == 5)
         }
         XCTAssertNotEqual(ids[0], ids[1])
         XCTAssertEqual(ids[0], ids[2])
+        XCTAssertEqual(ids[0], ids[3])
+        XCTAssertEqual(ids[4], ids[5])
     }
 
     @MainActor

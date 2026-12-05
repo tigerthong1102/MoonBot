@@ -1031,6 +1031,10 @@ public struct CompanionClient: Sendable {
         return (fleet, waitingThreads)
     }
 
+    public struct ScopedSendRefusal: LocalizedError, Sendable {
+        public let errorDescription: String?
+    }
+
     public struct DraftScope: Codable, Hashable, Sendable {
         public let account: String
         public let historyGeneration: Int
@@ -1597,6 +1601,22 @@ public struct CompanionClient: Sendable {
             let threadId: String
         }
         let (data, response) = try await perform(request)
+        if let draftScope, (response as? HTTPURLResponse)?.statusCode == 409 {
+            struct Refusal: Decodable {
+                struct Evidence: Decodable {
+                    let sendId: String
+                    let threadId: String
+                    let scope: DraftScope
+                }
+                let error: String
+                let unadmitted: Evidence
+            }
+            if let refusal = try? JSONDecoder().decode(Refusal.self, from: data),
+               refusal.unadmitted.sendId == sendId, refusal.unadmitted.threadId == threadId,
+               refusal.unadmitted.scope == draftScope {
+                throw ScopedSendRefusal(errorDescription: refusal.error)
+            }
+        }
         try Self.check(response, data)
         guard (response as? HTTPURLResponse)?.statusCode == 200,
               let ack = try? JSONDecoder().decode(Acknowledgement.self, from: data),

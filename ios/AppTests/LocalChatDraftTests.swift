@@ -90,6 +90,51 @@ final class LocalChatDraftTests: XCTestCase {
         XCTAssertEqual(ordinary.attachments, [file])
     }
 
+    func testOnlyTheOriginalExcludedFileAcceptsAnUnadmittedDraft() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let id = UUID().uuidString
+        defer { LocalChatDrafts.forget(id, root: root); try? FileManager.default.removeItem(at: root) }
+        let store = LocalChatDrafts(connection: id, origin: "https://qa.invalid", session: "one", root: root)
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data("""
+        {"account":"fixture","historyGeneration":0,"threadInstance":"\(UUID().uuidString)"}
+        """.utf8))
+        try store.setEnabled(true)
+        let first = try store.excludeForSend("thread", scope: scope)
+        XCTAssertNil(try store.restore("thread", scope: scope))
+        try store.restoreUnadmitted("original", thread: "thread", scope: scope, submission: first)
+        XCTAssertEqual(try store.restore("thread", scope: scope), "original")
+        let second = try store.excludeForSend("thread", scope: scope)
+        try store.save("B", thread: "thread", scope: scope)
+        try store.save("A", thread: "thread", scope: scope)
+        try store.restoreUnadmitted("stale", thread: "thread", scope: scope, submission: second)
+        XCTAssertEqual(try store.restore("thread", scope: scope), "A")
+        let third = try store.excludeForSend("thread", scope: scope)
+        let fourth = try store.excludeForSend("thread", scope: scope)
+        try store.restoreUnadmitted("stale", thread: "thread", scope: scope, submission: third)
+        XCTAssertNil(try store.restore("thread", scope: scope))
+        try store.setEnabled(false)
+        try store.setEnabled(true)
+        try store.restoreUnadmitted("stale", thread: "thread", scope: scope, submission: fourth)
+        XCTAssertNil(try store.restore("thread", scope: scope))
+    }
+
+    func testUnadmittedAttemptsKeepTheirIDAndNeverCertifyAnOverlappingOrUnknownAttempt() throws {
+        var ids = MobileSendIDs<String>()
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data("""
+        {"account":"fixture","historyGeneration":0,"threadInstance":"\(UUID().uuidString)"}
+        """.utf8))
+        let revision = UUID(), a = UUID(), b = UUID(), c = UUID()
+        let first = try XCTUnwrap(ids.reserve("message", scope: scope, revision: revision, attempt: a))
+        XCTAssertTrue(ids.confirmUnadmitted("message", scope: scope, revision: revision, attempt: a))
+        XCTAssertFalse(ids.confirmUnadmitted("message", scope: scope, revision: revision, attempt: a))
+        XCTAssertEqual(ids.reserve("message", scope: scope, revision: revision, attempt: b), first)
+        XCTAssertEqual(ids.reserve("message", scope: scope, revision: revision, attempt: c), first)
+        XCTAssertFalse(ids.confirmUnadmitted("message", scope: scope, revision: revision, attempt: b))
+        XCTAssertFalse(ids.confirmUnadmitted("message", scope: scope, revision: revision, attempt: c))
+        XCTAssertEqual(ids.reserve("message", scope: scope, revision: revision), first)
+        XCTAssertTrue(ids.needsModeConfirmation)
+    }
+
     func testForegroundSweepRemovesExpiredAndOrphanFilesWithoutOpeningThreads() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let id = UUID().uuidString

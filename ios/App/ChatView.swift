@@ -958,6 +958,7 @@ struct ChatView: View {
         showCommandHUD = false
         showingPlus = false
         Task {
+            var excludedSubmission: UUID?
             let sent = await session.send(
                 text: modeAtSend.message(text),
                 attachments: outgoingAttachments,
@@ -967,7 +968,7 @@ struct ChatView: View {
                           let scope, draftScope == scope else { return false }
                     guard let submittedDraft else { return true }
                     guard draft.utf8.elementsEqual(submittedDraft.utf8) else { return false }
-                    do { try store.clear(request.thread, scope: scope) }
+                    do { excludedSubmission = try store.excludeForSend(request.thread, scope: scope) }
                     catch { draftUnavailable = true; return false }
                     excludedDraft = submittedDraft
                     return true
@@ -977,6 +978,15 @@ struct ChatView: View {
                     guard request == verifiedDraft, request == draftRequest, scope == draftScope else { return }
                     verifiedDraft = nil
                     draftUnavailable = true
+                },
+                sendUnadmitted: {
+                    guard let submittedDraft, let excludedSubmission, let scope, let store = request.store,
+                          session.clientRevision == request.revision, session.localDrafts == store else { return }
+                    do {
+                        try store.restoreUnadmitted(submittedDraft, thread: request.thread, scope: scope, submission: excludedSubmission)
+                    } catch {
+                        if request == draftRequest { draftUnavailable = true }
+                    }
                 }
             )
             sendingMessage = false

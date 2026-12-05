@@ -53,6 +53,13 @@ private struct UsageSnapshot: View {
                         Text(verbatim: usageAmount(usage.byokTodayUTC.pending, locale: locale))
                     } label: { Text("Pending reservation", tableName: "StartupBotMobile") }
                 } header: { Text("Your own API key today (UTC)", tableName: "StartupBotMobile") }
+                LabeledContent {
+                    if let prior = usage.byokPendingBeforeTodayUTC {
+                        Text(verbatim: usageAmount(prior, locale: locale))
+                    } else {
+                        Text("Data unavailable", tableName: "StartupBotMobile")
+                    }
+                } label: { Text("Earlier OpenRouter reservations still pending (before today, UTC)", tableName: "StartupBotMobile") }
             } else if loading {
                 ProgressView { Text("Loading balance and usage", tableName: "StartupBotMobile") }
             } else {

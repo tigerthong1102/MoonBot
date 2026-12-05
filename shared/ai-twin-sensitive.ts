@@ -15,6 +15,9 @@ export function containsTwinCredential(text: string): boolean {
   for (const candidate of [text, text.normalize("NFKC"), text.normalize("NFD")]) {
     if (holdsCredential(candidate) || redactSecretsInText(candidate) !== candidate) return true;
   }
+  for (const match of text.normalize("NFKC").matchAll(/\bbasic\s+([A-Za-z0-9+/]{4,2048}={0,2})(?![A-Za-z0-9+/=])/giu)) {
+    try { const decoded = atob(match[1]!); if (decoded.length > 1 && decoded.includes(":")) return true; } catch {}
+  }
   const normalized = text.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
   if (/\b(?:otp|ma\s*xac\s*thuc|cvv|cvc|pin)\s*[:=]?\s*\d{3,8}\b/u.test(normalized)) return true;
   const assignment = /\b(?:password|passcode|passwd|mat\s*khau|ma\s*(?:otp|pin|cvv|cvc)|otp|cvv|cvc|api[ _-]*key|access[ _-]*token|auth[ _-]*token)\b["']?\s*(?:cua\s+toi\s*)?(:|=|\bla\b|\bis\b)\s*(["']?)([^\s,;"']{3,})/gu;

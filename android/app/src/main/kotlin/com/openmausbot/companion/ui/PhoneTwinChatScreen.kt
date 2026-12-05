@@ -28,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.storage.PhoneTwinSensitiveContent
@@ -165,8 +167,8 @@ internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
                     Text(prompt ?: stringResource(R.string.phone_twin_deleted_source))
                     TextButton(onClick = { setDraft(draft, null, null) }) { Text(stringResource(R.string.phone_twin_cancel_reply)) }
                 }
-                OutlinedTextField(draft, { if (it.length <= 2000) setDraft(it, replyTo, prompt) }, label = { Text(stringResource(R.string.phone_twin_message)) })
-                Button(enabled = draft.isNotBlank() && (target == null || prompt != null), onClick = {
+                OutlinedTextField(draft, { if (it.length <= 2000) setDraft(it, replyTo, prompt) }, visualTransformation = if (sensitive) PasswordVisualTransformation() else VisualTransformation.None, label = { Text(stringResource(R.string.phone_twin_message)) })
+                Button(enabled = !sensitive && draft.isNotBlank() && (target == null || prompt != null), onClick = {
                     if (update(latest = true) { it.send(draft, target) }) { draft = ""; replyTo = null; prompt = null }
                 }) { Text(stringResource(R.string.phone_twin_send)) }
             }

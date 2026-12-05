@@ -21,7 +21,7 @@ class PhoneTwinChatTest {
     @Test fun sensitiveContentIsRejectedBeforeSavingAndClearsPartialDraft() {
         val file = File(temp.root, "safe.sqlite")
         PhoneTwinChat(file).use { chat ->
-            val samples = listOf("ＡＰＩ＿ＫＥＹ： abcdef", "Mật khẩu là private", "Bear" + "er fixture-12345678",
+            val samples = listOf("""{"password":"abc","other":"keep"}""", "ＡＰＩ＿ＫＥＹ： abcdef", "Mật khẩu là private", "Bear" + "er fixture-12345678",
                 "OTP ４２１３６９", "4111 1111 1111 1111", "sk-" + "fixture123456", "１２３４５６", "to\u200Bken=test")
             for (value in samples) {
                 chat.saveDraft("superseded-local-twin-draft", null)

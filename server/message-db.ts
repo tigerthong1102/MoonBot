@@ -1,7 +1,8 @@
+import { messageFileIdentity } from "./desktop-twin-database-identity.ts";
 import { createDesktopTwinProvenance, DESKTOP_TWIN_PROOF_SCHEMA, stageDesktopTwinRow } from "./desktop-twin-provenance.ts";
 import { clearTranscriptRows, deleteTranscriptRows, referencingThreads, TRANSCRIPT_RETENTION_SCHEMA } from "./transcript-rows.ts";
 import { randomUUID } from "node:crypto";
-import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { bindWorkBotMessageUploads, moveQueuedUploads, portableUpload, queuedUploadMessage, workBotUploadGuard } from "./work-bot-upload-context.ts";
@@ -31,12 +32,6 @@ export type { SearchHit } from "./message-search-query.ts";
 const DB_FILE = () => join(DATA_DIR, "messages.db");
 let handle: DatabaseSync | null = null;
 let openedIdentity: string | undefined;
-function messageFileIdentity(file: string) {
-  try {
-    const stat = statSync(file, { bigint: true });
-    return stat.isFile() && stat.ino && stat.birthtimeNs ? `${stat.dev}:${stat.ino}:${stat.birthtimeNs}` : undefined;
-  } catch { return; }
-}
 let handlePath: string | null = null;
 let handleCheckedAt = 0;
 let statements = new Map<string, StatementSync>();

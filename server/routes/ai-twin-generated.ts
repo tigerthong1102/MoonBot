@@ -76,7 +76,7 @@ export function generatedTwinRoute(deps: {
     if (!req.headers["content-type"]?.match(/^application\/json(?:;|$)/i))
       return json(res, 415, { error: "json_required" });
     const parsed = input.safeParse(await readBody(req, 8192));
-    if (!parsed.success || containsTwinCredential(parsed.data.question)) return json(res, 400, { error: "invalid_generated_request" });
+    if (!parsed.success) return json(res, 400, { error: "invalid_generated_request" });
     const action = parsed.data;
     function valid() {
       const live = deps.getTwin();
@@ -92,6 +92,7 @@ export function generatedTwinRoute(deps: {
     if (!target || !valid() || busy || admitted.has(action.job) || admitted.size >= 256)
       return json(res, 409, { error: "generated_unavailable" });
     admitted.set(action.job, now + 600000);
+    if (containsTwinCredential(action.question)) return json(res, 409, { error: "generated_unavailable" });
     busy = true;
     const controller = new AbortController(),
       close = () => controller.abort();

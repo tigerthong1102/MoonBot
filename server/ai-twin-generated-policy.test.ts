@@ -35,6 +35,18 @@ it("withholds a generated reply when the question becomes protected after dispat
   }
   try {
     const current = await invoke("GET");
+    let inspected = false;
+    const clear = addHeldSecretScrubber(text => {
+      if (text.includes(question)) inspected = true;
+      return text.replaceAll(question, "[held]");
+    });
+    try {
+      expect(await invoke("POST", randomUUID())).toEqual({ status: 409, body: { error: "generated_unavailable" } });
+      expect(inspected).toBe(false);
+      expect(await invoke("POST", current!.body.provider!.key)).toEqual({ status: 409, body: { error: "generated_unavailable" } });
+      expect(inspected).toBe(true);
+      expect(sent).toBe(false);
+    } finally { clear(); }
     const reply = await invoke("POST", current!.body.provider!.key);
     expect(sent).toBe(true);
     expect(reply).toEqual({ status: 409, body: { error: "generated_unavailable" } });

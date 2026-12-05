@@ -134,7 +134,7 @@ it("checks the owner-approved provider release and source on dispatch and before
     expect(calls).toHaveLength(0);
     for (const value of ["My PIN is 1234", '{"pin":"1234"}', "Basic dXNlcjpwYXNz", '{"password":"fixture123"}', "Card 4111 1111 1111 1111"]) {
       const denied = await call(path, { ...fields, question: "CURRENT_QUESTION " + value, job: randomUUID() });
-      expect(denied.status).toBe(400);
+      expect(denied.status).toBe(409);
       expect(calls).toHaveLength(0);
     }
     const protectedOutput = await call(path, { ...fields, question: "SENSITIVE_OUTPUT", job: randomUUID() });

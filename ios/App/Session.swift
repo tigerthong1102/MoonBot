@@ -775,15 +775,37 @@ final class Session: ObservableObject {
         lingerTask = .invalid
     }
 
+    private func rosterDeadline(revision: UUID) -> Task<Void, Never>? {
+        guard isMobileAccount else { return nil }
+        let generation = streamGeneration
+        return Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            guard let self, self.streamGeneration == generation, self.clientRevision == revision,
+                  self.status == .connecting, let stalled = self.streamTask else { return }
+            self.streamGeneration += 1
+            let recoveryGeneration = self.streamGeneration
+            stalled.cancel()
+            self.status = .offline(AppLanguage.message("Check your internet connection and try again."))
+            self.streamTask = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                guard let self, self.streamGeneration == recoveryGeneration, self.clientRevision == revision else { return }
+                self.streamTask = nil
+                self.connect()
+            }
+        }
+    }
+
     private func run() async {
         while !Task.isCancelled {
             guard let client else { return }
             let revision = clientRevision
             status = .connecting
+            let deadline = rosterDeadline(revision: revision)
+            defer { deadline?.cancel() }
             // A replacement server must not receive a saved bearer credential.
             if let expected = client.connection.serverEnvironmentId {
                 let live = try? await client.environment()
-                if Task.isCancelled { return }
+                guard !Task.isCancelled, clientRevision == revision else { return }
                 if let live, live.environmentId != expected {
                     log.error("server identity changed: \(expected, privacy: .public) is now \(live.environmentId, privacy: .public)")
                     status = .unauthorized
@@ -793,16 +815,18 @@ final class Session: ObservableObject {
             log.info("opening stream, cursor=\(self.state.cursor ?? "none", privacy: .public)")
             do {
                 for try await frame in try client.events(since: state.cursor, screens: screenWatchers > 0) {
-                    if Task.isCancelled { return }
+                    guard !Task.isCancelled, clientRevision == revision else { return }
                     reconnectDelay = 0
 
                     if case let .hello(cursor, resumed) = frame.frame {
                         log.info("stream live, resumed=\(resumed, privacy: .public)")
                         if !resumed {
                             try await hydrate(using: client)
+                            guard !Task.isCancelled, clientRevision == revision else { return }
                             state.resetCursor(cursor, replayMobileText: isMobileAccount)
                         }
                         guard !Task.isCancelled, clientRevision == revision else { return }
+                        deadline?.cancel()
                         status = .live
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
@@ -827,7 +851,7 @@ final class Session: ObservableObject {
                 rejectCurrentSession(revision)
                 return
             } catch {
-                if Task.isCancelled || error is CancellationError {
+                if Task.isCancelled || clientRevision != revision || error is CancellationError {
                     log.info("stream closed by us")
                     return
                 }
@@ -843,11 +867,12 @@ final class Session: ObservableObject {
 
     private func hydrate(using client: CompanionClient) async throws {
         let generation = streamGeneration
+        let revision = clientRevision
         for _ in 0..<2 {
             let expectedCursor = state.cursor
             let snapshot = try await client.fleetForHydration(messages: 50)
             try Task.checkCancellation()
-            guard streamGeneration == generation, self.client?.connection.id == client.connection.id else {
+            guard streamGeneration == generation, clientRevision == revision, self.client?.connection.id == client.connection.id else {
                 throw CancellationError()
             }
             guard state.hydrate(snapshot.fleet, waitingThreads: snapshot.waitingThreads,

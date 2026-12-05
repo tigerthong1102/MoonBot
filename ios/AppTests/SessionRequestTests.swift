@@ -185,6 +185,34 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    func testSilentStandaloneRosterDeadlineAndSingleRetry() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        let endpoint = try XCTUnwrap(CompanionEndpoint(url: "https://roster.example.invalid", kind: .hosted, priority: 1))
+        let connection = Connection(id: "roster", name: "Account", host: endpoint.host, port: 443, activeEndpoint: endpoint,
+                                    serverEnvironmentId: "startupbot-mobile:" + endpoint.url)
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client)
+        defer { session.disconnect(); DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        DeferredResponseProtocol.resetRequests()
+        let first = expectation(description: "Initial environment check")
+        DeferredResponseProtocol.started = { first.fulfill() }
+        session.connect()
+        await fulfillment(of: [first], timeout: 5)
+        let offline = expectation(description: "Silent connection reaches an actionable deadline")
+        let observation = session.$status.sink { if case .offline = $0 { offline.fulfill() } }
+        await fulfillment(of: [offline], timeout: 13)
+        observation.cancel()
+        let retry = expectation(description: "One fresh request after two taps")
+        DeferredResponseProtocol.started = { retry.fulfill() }
+        session.retryOfflineRoster()
+        session.retryOfflineRoster()
+        await fulfillment(of: [retry], timeout: 5)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 2)
+    }
+
+    @MainActor
     func testAccountUsageDiscardsPendingResultAfterAddressChangeWithSameID() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]

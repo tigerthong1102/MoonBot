@@ -42,3 +42,17 @@ it("checks credentials across question and answer boundaries without confusing o
   expect(sensitiveTwinLesson({ question: "Why wait?", answer: "So the order can arrive." })).toBe(false);
   expect(sensitiveTwinLesson({ question: "What next?", answer: "Pin this document to the notice board." })).toBe(false);
 });
+
+it.each([
+  "verification code", "authentication code", "2FA", "MFA token", "one-time code", "backup codes",
+  "sign-in code", "login code", "security code", "password reset code", "recovery key", "access code",
+  "authenticator app code", "two factor code", "TOTP", "email confirmation code", "SMS code",
+  "mã xác nhận", "ma xac minh", "mã khôi phục", "mã dùng một lần", "mã đăng nhập",
+  "código de verificación", "code de vérification", "Bestätigungscode", "認証コード", "验证码", "驗證碼", "인증 코드", "सत्यापन कोड",
+  "код подтверждения", "код підтвердження", "kod weryfikacyjny", "doğrulama kodu", "codice di verifica", "código de verificação",
+])("withholds authentication material labelled %s", label => {
+  const question = "What is my " + label + "?";
+  expect(sensitiveTwinLesson({ question, answer: "482913" })).toBe(true);
+  expect(sensitiveTwinLesson({ question: "Reminder?", aliases: [question], answer: "orchid" })).toBe(true);
+  expect(containsTwinCredential(label + ": 482913")).toBe(true);
+});

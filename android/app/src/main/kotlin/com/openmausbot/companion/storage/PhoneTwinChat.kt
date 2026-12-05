@@ -140,6 +140,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
     fun exportLessons(): String {
         val current = profile()
         check(!current.paused)
+        if (PhoneTwinSensitive.blocks(current.name)) throw PhoneTwinSensitiveContent()
         val pairs = org.json.JSONArray()
         db.rawQuery("""
             SELECT question,answer FROM (SELECT question,answer,approved FROM chat WHERE question IS NOT NULL
@@ -157,7 +158,8 @@ internal class PhoneTwinChat(file: File) : Closeable {
     data class ImportDraft(val transcript: String = "", val name: String = "", val question: String = "",
         val answer: String = "", val selected: List<Pair<String, String>> = emptyList())
 
-    fun importDraft(): ImportDraft = db.rawQuery("SELECT payload FROM import_draft WHERE slot=1", null).use { rows ->
+    fun importDraft(): ImportDraft {
+        val draft = db.rawQuery("SELECT payload FROM import_draft WHERE slot=1", null).use { rows ->
         if (!rows.moveToFirst()) return@use ImportDraft()
         val record = org.json.JSONObject(rows.getString(0))
         val pairs = record.getJSONArray("selected")
@@ -168,9 +170,19 @@ internal class PhoneTwinChat(file: File) : Closeable {
             })
     }
 
-    fun saveImportDraft(draft: ImportDraft) {
-        val blocked = listOf(draft.name, draft.transcript, draft.question + "\nA: " + draft.answer).any(PhoneTwinSensitive::blocks)
+        if (blockedImport(draft)) {
+            saveImportDraft(ImportDraft())
+            return ImportDraft()
+        }
+        return draft
+    }
+
+    private fun blockedImport(draft: ImportDraft): Boolean =
+         listOf(draft.name, draft.transcript, draft.question + "\nA: " + draft.answer).any(PhoneTwinSensitive::blocks)
             || draft.selected.any { (q,a) -> PhoneTwinSensitive.blocks(q + "\nA: " + a) }
+
+    fun saveImportDraft(draft: ImportDraft) {
+        val blocked = blockedImport(draft)
         if (blocked || draft.transcript.isEmpty()) {
             db.execSQL("DELETE FROM import_draft")
             if (blocked) throw PhoneTwinSensitiveContent()

@@ -84,6 +84,9 @@ class PhoneTwinChatScreenTest {
                 if (shown.value) androidx.compose.foundation.layout.Column { PhoneTwinImport(store, null, {}, {}, {}) }
             }
             compose.onNodeWithText("Import excerpts").performClick()
+            compose.onNode(hasSetTextAction()).performTextInput("token=synthetic")
+            assertEquals("", store.importDraft().transcript)
+            assertTrue(store.importedSources().isEmpty())
             compose.onNode(hasSetTextAction()).performTextInput("Q: When?\nA: Thursday")
             compose.onNodeWithText("Question line").performClick()
             compose.onNodeWithText("Q: When?").performClick()

@@ -224,6 +224,7 @@ public final class PhoneTwinChat {
     public func exportLessons() throws -> Data {
         let current = try profile()
         guard !current.paused else { throw ChatError.invalidMessage }
+        if PhoneTwinSensitive.blocks(current.name) { throw PhoneTwinContentError.sensitive }
         let pairs = try statement("""
             SELECT question,answer FROM (SELECT question,answer,approved FROM chat WHERE question IS NOT NULL
             UNION ALL SELECT question,answer,1 FROM import_lessons) GROUP BY question HAVING COUNT(*)=1 AND MAX(approved)=1 ORDER BY question
@@ -239,15 +240,24 @@ public final class PhoneTwinChat {
     }
 
     public func importDraft() throws -> PhoneTwinImportDraft {
-        try statement("SELECT payload FROM import_draft WHERE slot=1") { query in
+        let draft = try statement("SELECT payload FROM import_draft WHERE slot=1") { query in
             guard try step(query), let payload = text(query, 0) else { return PhoneTwinImportDraft() }
             return try JSONDecoder().decode(PhoneTwinImportDraft.self, from: Data(payload.utf8))
         }
+        if blockedImport(draft) {
+            try saveImportDraft(PhoneTwinImportDraft())
+            return PhoneTwinImportDraft()
+        }
+        return draft
+    }
+
+    private func blockedImport(_ draft: PhoneTwinImportDraft) -> Bool {
+         [draft.name, draft.transcript, draft.question + "\nA: " + draft.answer].contains(where: PhoneTwinSensitive.blocks)
+            || draft.selected.contains { PhoneTwinSensitive.blocks($0.joined(separator: "\nA: ")) }
     }
 
     public func saveImportDraft(_ draft: PhoneTwinImportDraft) throws {
-        let blocked = [draft.name, draft.transcript, draft.question + "\nA: " + draft.answer].contains(where: PhoneTwinSensitive.blocks)
-            || draft.selected.contains { PhoneTwinSensitive.blocks($0.joined(separator: "\nA: ")) }
+        let blocked = blockedImport(draft)
         if blocked || draft.transcript.isEmpty {
             try statement("DELETE FROM import_draft") { _ = try step($0) }
             if blocked { throw PhoneTwinContentError.sensitive }

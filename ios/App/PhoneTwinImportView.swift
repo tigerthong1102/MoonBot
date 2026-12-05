@@ -88,6 +88,7 @@ struct PhoneTwinImportView: View {
     }
 
     private func replace(_ value: String, name: String) {
+        guard value.utf8.count <= 65536 else { failed = true; return }
         blocked = PhoneTwinSensitive.blocks(name) || PhoneTwinSensitive.blocks(value)
         if blocked {
             transcript = ""; filename = ""; selected = []; question = ""; answer = ""
@@ -95,7 +96,7 @@ struct PhoneTwinImportView: View {
             return
         }
         let normalized = value.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
-        guard value.utf8.count <= 65536, !normalized.utf8.contains(0), normalized.components(separatedBy: "\n").count <= 256 else {
+        guard !normalized.utf8.contains(0), normalized.components(separatedBy: "\n").count <= 256 else {
             failed = true; return
         }
         selected = []; question = ""; answer = ""; filename = name

@@ -59,6 +59,7 @@ function uniqueLessons(lessons: NonNullable<AiTwinView["lessons"]>) {
 export function createAiTwinRoutes(deps: {
   store: ReturnType<typeof createAiTwinStore>;
   assertUnattended?: (id: string) => void;
+  conversationReleaseWitness?: (auth: RequestAuth, input: { id: string; revision: number; lessonId: string }) => string | undefined;
   storeFor: (auth: RequestAuth) => ReturnType<typeof createAiTwinStore>;
   source: (auth: RequestAuth, thread: string, message: string) => TwinExampleSource | undefined;
   preview: Parameters<typeof createAiTwinPreview>[0];
@@ -76,7 +77,10 @@ export function createAiTwinRoutes(deps: {
   const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, choices(auth) {
     const view = deps.storeFor(auth).get();
     const style = deps.learnedStyle(auth, view.controls?.sourceIds ?? [], view.controls?.allPersonal);
-    return inboxLessonChoices(view, style);
+    const twin = view.twin;
+    return inboxLessonChoices(view, style, lesson => twin ? deps.conversationReleaseWitness?.(auth, {
+      id: twin.id, revision: twin.revision, lessonId: lesson.id,
+    }) : undefined);
   }, getTwin: () => deps.store.get().twin, blocked: deps.blocked, assertUnattended: deps.assertUnattended }) : null;
   const drafts = createAiTwinPreview(deps.preview);
   const ownerStyle = createOwnerStyleRoutes({ store: deps.store, owner: auth => deps.desktop === true && deps.owner(auth), blocked: deps.blocked, cancelDrafts: () => drafts.cancel() });

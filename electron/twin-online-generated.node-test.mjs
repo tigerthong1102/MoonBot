@@ -242,15 +242,19 @@ test("declining owner review leaves the generated text unpublished", async t => 
 });
 
 test("a personalized answer requires the released source to remain available after owner review", async t => {
-  for (const revoke of [false, true]) {
+  for (const source of ["current", "removed", "new grant"]) {
     const release = "a".repeat(64);
     let choices = [{digest:release}];
     const f = fixture(t, { personalized:true, choices:() => choices, approve:async () => ({ release }),
-      reviewReply:async () => { if (revoke) choices = []; return true; } });
+      reviewReply:async () => {
+        if (source === "removed") choices = [];
+        if (source === "new grant") choices = [{ digest: "b".repeat(64) }];
+        return true;
+      } });
     await f.offer();
     await f.service.tick();
     assert.equal(f.generations(), 1);
-    assert.equal(f.calls.filter(c => c.action === "finish").length, revoke ? 0 : 1);
+    assert.equal(f.calls.filter(c => c.action === "finish").length, source === "current" ? 1 : 0);
   }
 });
 test("personalized recipient consent resets after a send or a new grant", async () => {

@@ -6,6 +6,7 @@ import { storedTwinLesson, twinLessonKey, twinLessonKeys } from "./ai-twin-lesso
 import { storedTwin, twinDiskState } from "./ai-twin-schema.ts";
 
 export type SqliteTwinLesson = z.infer<typeof storedTwinLesson>;
+export type TwinSourceVerifier = (origin: Exclude<SqliteTwinLesson["origin"], "manual" | undefined>) => boolean;
 export const SQLITE_TWIN_LESSON_CAPACITY = 10_000;
 
 export class TwinMemoryRevisionConflict extends Error {}
@@ -424,12 +425,13 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         return { created: true, profile: next };
       }, result => result.created);
     },
-    save(workspace: string, twinId: string, expected: number, input: SqliteTwinLesson) {
+    save(workspace: string, twinId: string, expected: number, input: SqliteTwinLesson, verifySource?: TwinSourceVerifier) {
       return transaction(() => {
         assertOwner(workspace, twinId);
         assertRevision(workspace, twinId, expected);
         if (!guard.allows(twinId, input.id)) throw new TwinMemoryRevoked("Lesson access withdrawn");
         if (typeof input.origin === "object" && !guard.allowsSource(twinId, input.origin.thread)) throw new TwinMemoryRevoked("Source access withdrawn");
+        if (typeof input.origin === "object" && verifySource?.(input.origin) !== true) throw new TwinMemoryRevoked("Source ownership not verified");
         const exists = db.prepare("SELECT 1 FROM twin_memory_lessons WHERE id=?").get(input.id);
         if (!exists && Number(db.prepare("SELECT COUNT(*) AS n FROM twin_memory_lessons").get()?.n) >= SQLITE_TWIN_LESSON_CAPACITY) throw new TwinMemoryCapacityExceeded("Twin memory full");
         insertLesson(input);
@@ -522,7 +524,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         return pending.length;
       }, count => count > 0);
     },
-    exact(workspace: string, twinId: string, question: string) {
+    exact(workspace: string, twinId: string, question: string, verifySource?: TwinSourceVerifier) {
       return readSnapshot(workspace, () => {
       assertOwner(workspace, twinId);
       const key = twinLessonKey(question);
@@ -531,11 +533,11 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       if (rows.length !== 1 || !rows[0]) return;
       const lesson = decodeLessonRow(rows[0]);
       if (!twinLessonKeys(lesson).includes(key)) throw new Error("Invalid Twin lesson index");
-      if (!guard.allows(twinId, lesson.id) || (typeof lesson.origin === "object" && !guard.allowsSource(twinId, lesson.origin.thread))) return;
+      if (!guard.allows(twinId, lesson.id) || (typeof lesson.origin === "object" && (!guard.allowsSource(twinId, lesson.origin.thread) || verifySource?.(lesson.origin) !== true))) return;
       return lesson;
       });
     },
-    page(workspace: string, twinId: string, limit: number, before?: { updatedAt: number; id: string; generation: string }) {
+    page(workspace: string, twinId: string, limit: number, before?: { updatedAt: number; id: string; generation: string }, verifySource?: TwinSourceVerifier) {
       return readSnapshot(workspace, generation => {
       assertOwner(workspace, twinId);
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid Twin page");
@@ -545,7 +547,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         : db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) ORDER BY l.updated_at DESC, l.id LIMIT ?").all(limit);
       const raw = rows.map(decodeLessonRow);
       const last = raw.at(-1);
-      return { items: raw.filter(lesson => guard.allows(twinId, lesson.id) && (typeof lesson.origin !== "object" || guard.allowsSource(twinId, lesson.origin.thread))),
+      return { items: raw.filter(lesson => guard.allows(twinId, lesson.id) && (typeof lesson.origin !== "object" || (guard.allowsSource(twinId, lesson.origin.thread) && verifySource?.(lesson.origin) === true))),
         ...(raw.length === limit && last ? { next: { updatedAt: last.updatedAt, id: last.id, generation } } : {}) };
       });
     },

@@ -234,6 +234,21 @@ it("withdraws every indexed alias of a source in one revision", () => {
   db.close();
 });
 
+it("requires live source proof when saving or reading a conversation lesson", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), []);
+  const sourced = { ...lesson("When is delivery?"), origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  expect(() => memory.save("workspace", twinId, 1, sourced)).toThrow("Source ownership not verified");
+  expect(() => memory.save("workspace", twinId, 1, sourced, () => false)).toThrow("Source ownership not verified");
+  expect(memory.save("workspace", twinId, 1, sourced, origin => origin.digest === sourced.origin.digest)).toBe(2);
+  expect(memory.exact("workspace", twinId, sourced.question)).toBeUndefined();
+  expect(memory.exact("workspace", twinId, sourced.question, () => false)).toBeUndefined();
+  expect(memory.exact("workspace", twinId, sourced.question, () => true)?.id).toBe(sourced.id);
+  expect(memory.page("workspace", twinId, 10).items).toEqual([]);
+  expect(memory.page("workspace", twinId, 10, undefined, () => true).items[0]?.id).toBe(sourced.id);
+  db.close();
+});
+
 it("revokes an empty source and excludes pending lessons before lookup and pagination", () => {
   const { db } = open(), guard = fixtureGuard(), id = randomUUID();
   const memory = createTwinSqliteMemory(db, guard);

@@ -37,6 +37,11 @@ class PhoneTwinChatTest {
             assertFails { chat.send("example", q) }
             assertFails { chat.saveDraft("example", q) }
             chat.send("How do I change a password safely?")
+            for (policy in listOf("Your password is case-sensitive.", "The API key is generated in Settings.")) {
+                chat.saveDraft(policy, null)
+                chat.send(policy)
+                assertFails { chat.send(policy + "\nToken=fixture") }
+            }
             chat.send("4432 1098 7654 3210")
         }
     }

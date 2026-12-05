@@ -11,6 +11,7 @@ internal object PhoneTwinSensitive {
         Regex("""\b(?:bearer|basic)\s+[a-z0-9+/_.=-]{4,}|\b(?:otp|pin|cvv|cvc|ma\s*xac\s*thuc|verification\s*code)\D{0,20}\d{3,8}\b"""),
         Regex("""(?:\bsk-(?:proj-|ant-|live-)?[a-z0-9_-]{8,}|\b(?:gh[pousr]_|github_pat_|xox[baprs]-|akia|asia|aiza|rk_live_|sk_live_|sk_test_)[a-z0-9_-]{8,}|-----begin [a-z ]*private key-----|\beyj[a-z0-9_-]{5,}\.[a-z0-9_-]{6,}\.[a-z0-9_-]{6,})"""),
     )
+    private val policySentence = Regex("""(?m)^[ \t]*(?:(?:q|a|hoi|dap):[ \t]*)?(?:(?:(?:your|the|a)[ \t]+)?password[ \t]+is[ \t]+(?:case[- ](?:in)?sensitive|required|optional)|(?:the[ \t]+)?api[ _-]+key[ \t]+is[ \t]+(?:created|generated|managed|configured)[ \t]+(?:in|under)[ \t]+(?:the[ \t]+)?(?:account[ \t]+|developer[ \t]+)?settings)\.?[ \t]*$""")
     private val card = Regex("""(?<![0-9])(?:[0-9][\s-]?){12,18}[0-9](?![0-9])""")
 
     fun blocks(input: String): Boolean {
@@ -24,8 +25,9 @@ internal object PhoneTwinSensitive {
                 }
             }
         }
-        if (patterns.any { it.containsMatchIn(text) }) return true
-        return card.findAll(text).any { match ->
+        val remaining = policySentence.replace(text, "")
+        if (patterns.any { it.containsMatchIn(remaining) }) return true
+        return card.findAll(remaining).any { match ->
             val digits = match.value.filter { it in '0'..'9' }
             digits.any { it != digits.first() } && digits.reversed().mapIndexed { index, digit ->
                 val value = digit.digitToInt() * if (index % 2 == 0) 1 else 2

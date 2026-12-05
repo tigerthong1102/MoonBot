@@ -23,6 +23,11 @@ final class PhoneTwinChatTests: XCTestCase {
         XCTAssertThrowsError(try chat.send("example", replyingTo: q))
         XCTAssertThrowsError(try chat.saveDraft("example", parent: q))
         _ = try chat.send("How do I change a password safely?")
+        for policy in ["Your password is case-sensitive.", "The API key is generated in Settings."] {
+            try chat.saveDraft(policy, parent: nil)
+            _ = try chat.send(policy)
+            XCTAssertThrowsError(try chat.send(policy + "\nToken=fixture"))
+        }
         _ = try chat.send("4432 1098 7654 3210")
     }
 

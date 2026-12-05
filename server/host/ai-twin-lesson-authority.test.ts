@@ -1110,6 +1110,19 @@ it("resumes a bounded saved profile and rechecks its proof during a grounded req
   expect((await preview()).status).toBe(200);
   expect(f.writer.mock.calls.flat().join(" ")).toContain(source.answer);
   f.writer.mockClear();
+  const other = sources[1]!, target = sources[2]!, sendId = randomUUID();
+  const correction = `Q: ${target.question}\nA: Every Monday instead.`;
+  await desktopTwinProvenance.capture(owner, other.thread, sendId, correction, f.host.desktopProofEpoch,
+    async () => ({ ok: true, threadId: other.thread, message: f.store.appendMessage(other.thread, { role: "user", kind: "text", text: correction, sendId }) }));
+  let conflict = await f.call("/lookup", { ...f.version(), question: target.question });
+  expect(conflict.data.lesson).toBeNull();
+  for (let i = 0; i < 15 && conflict.data.verification === "scanning"; i++) {
+    conflict = await f.call("/lookup", { ...f.version(), question: target.question });
+    expect(conflict.data.lesson).toBeNull();
+  }
+  expect(conflict.data.verification).toBeUndefined();
+  await f.call("/preview", { ...f.version(), key: view.preview!.key, question: target.question, useMemory: true, useProvider: true });
+  expect(f.writer.mock.calls.flat().join(" ")).not.toContain(target.answer);
   prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(source.thread, source.anchor);
   const lookup = await f.call("/lookup", { ...f.version(), question: source.question });
   expect(lookup.data.lesson).toBeNull();

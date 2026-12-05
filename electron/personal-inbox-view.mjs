@@ -1,3 +1,4 @@
+import { confirmInboxPages } from "./twin-inbox-review.mjs";
 import { generatedStatus, recoverGenerated } from "./twin-online-generated.mjs";
 import { readExactStatus,recoverExact } from "./twin-online-exact.mjs";
 import { exactReplyJournal } from "./twin-exact-journal.mjs";
@@ -253,15 +254,10 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       const instance = createTwinInboxPairing({
         exactJournal, generatedJournal,
         generatedProfile: choices => localView("/api/ai-twin/inbox-generated" + (choices ? "?release=choices" : "")),
-        confirmGeneration: async ({ room, title, question, provider, signal }) => {
-          if (!current() || signal.aborted) return false;
-          const detail = [provider.name, provider.model, provider.destination, title, room, provider.recipient, question]
-            .filter(Boolean).map(value => JSON.stringify(value).replace(/[\u202a-\u202e\u2066-\u2069]/gu, "")).join("\n\n");
-          const review = await dialog.showMessageBox(win, { type: "question", message: translate("personalInbox.confirmGeneration"),
-            detail, signal, noLink: true, buttons: [translate("native.common.cancel"), translate("personalInbox.allowGeneration")],
-            defaultId: 0, cancelId: 0 });
-          return review.response === 1 && current() && !signal.aborted;
-        },
+        confirmGeneration: ({ room, title, question, provider, signal }) => confirmInboxPages({
+          fields: [provider.name, provider.model, provider.destination, title, room, provider.recipient, question],
+          current, signal, translate, show: options => dialog.showMessageBox(win, options),
+        }),
         generate: async (body, signal) => {
           if (!current()) throw Error("generated_reply_unavailable");
           const res = await localRequest("/api/ai-twin/inbox-generated", { method: "POST", cache: "no-store", signal,
@@ -275,13 +271,10 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
           }
           return result;
         },
-        reviewGenerated: async ({ room, title, question, answer, signal }) => {
-          if (!current() || signal.aborted) return false;
-          const review = await dialog.showMessageBox(win, { type: "question", title: translate("personalInbox.reviewGenerated"), message: answer,
-            detail: [translate("personalInbox.reviewGenerated"), title + " (" + room + ")", question].join("\n\n"), signal,
-            buttons: [translate("native.common.cancel"), translate("personalInbox.publishReviewed")], defaultId: 0, cancelId: 0 });
-          return review.response === 1 && current() && !signal.aborted;
-        },
+        reviewGenerated: ({ room, title, question, answer, signal }) => confirmInboxPages({
+          fields: [title, room, question, answer], publishing: true,
+          current, signal, translate, show: options => dialog.showMessageBox(win, options),
+        }),
         approveGenerated: async ({ grant, chosen, kinds }) => {
           const p = grant.provider;
           const consent = await dialog.showMessageBox(win, {

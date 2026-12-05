@@ -59,6 +59,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
   const reference = new DatabaseSync(":memory:");
   let expectedSchema: string;
   try { reference.exec(schema); expectedSchema = schemaRows(reference); } finally { reference.close(); }
+  let schemaVersion: unknown, tempSchemaVersion: unknown;
   try {
     db.exec("PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON; PRAGMA trusted_schema=OFF; BEGIN IMMEDIATE");
     const lockedIdentity = db.prepare("PRAGMA application_id").get()?.application_id;
@@ -68,15 +69,16 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       if (db.prepare("SELECT 1 FROM sqlite_master WHERE substr(name,1,7) <> 'sqlite_' LIMIT 1").get()) throw new Error("Invalid Twin memory database");
       db.exec(`PRAGMA application_id=${applicationId}; PRAGMA user_version=1;` + schema);
     }
-    if (schemaRows(db) !== expectedSchema || db.prepare("PRAGMA quick_check(1)").get()?.quick_check !== "ok") throw new Error("Invalid Twin memory schema");
+    if (schemaRows(db) !== expectedSchema || db.prepare("SELECT 1 FROM sqlite_temp_master LIMIT 1").get() || db.prepare("PRAGMA quick_check(1)").get()?.quick_check !== "ok") throw new Error("Invalid Twin memory schema");
+    schemaVersion = db.prepare("PRAGMA main.schema_version").get()?.schema_version;
+    tempSchemaVersion = db.prepare("PRAGMA temp.schema_version").get()?.schema_version;
     db.exec("COMMIT");
   } catch (error) {
     try { db.exec("ROLLBACK"); } catch {}
     throw error;
   }
-  const schemaVersion = db.prepare("PRAGMA schema_version").get()?.schema_version;
   function assertSchema() {
-    if (db.prepare("PRAGMA schema_version").get()?.schema_version !== schemaVersion) throw new Error("Twin memory schema changed");
+    if (db.prepare("PRAGMA main.schema_version").get()?.schema_version !== schemaVersion || db.prepare("PRAGMA temp.schema_version").get()?.schema_version !== tempSchemaVersion) throw new Error("Twin memory schema changed");
   }
 
   let withdrawals: TwinMemoryWithdrawal[] | undefined;

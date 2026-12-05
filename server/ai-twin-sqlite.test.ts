@@ -45,8 +45,13 @@ it("rejects changed schema instead of repairing a missing index or accepting tri
   const memory = createTwinSqliteMemory(db, fixtureGuard());
   const id = randomUUID();
   memory.initialize("workspace", id, 1, profile("workspace", id, 1), []);
-  db.exec("CREATE TRIGGER sqliteXrogue AFTER INSERT ON twin_memory_lessons BEGIN DELETE FROM twin_memory_lessons; END");
+  db.exec("CREATE TEMP TABLE twin_memory_profile (singleton INTEGER)");
   expect(() => memory.profile("workspace")).toThrow("Twin memory schema changed");
+  db.exec("DROP TABLE temp.twin_memory_profile");
+  expect(() => createTwinSqliteMemory(db, fixtureGuard())).not.toThrow();
+  const protectedMemory = createTwinSqliteMemory(db, fixtureGuard());
+  db.exec("CREATE TRIGGER sqliteXrogue AFTER INSERT ON twin_memory_lessons BEGIN DELETE FROM twin_memory_lessons; END");
+  expect(() => protectedMemory.profile("workspace")).toThrow("Twin memory schema changed");
   db.close();
   const reopened = new DatabaseSync(path);
   expect(() => createTwinSqliteMemory(reopened, fixtureGuard())).toThrow("Invalid Twin memory schema");

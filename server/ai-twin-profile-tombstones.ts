@@ -23,8 +23,8 @@ export function bindTwinProfileGuard(ledger: ReturnType<typeof createTwinProfile
 }
 
 export function createTwinProfileTombstones(db: DatabaseSync, options: { expectedStoreId: string; initialize?: boolean; current: () => boolean }) {
-  let schemaVersion: unknown;
-  const assertCurrent = () => { if (!options.current() || (schemaVersion !== undefined && db.prepare("PRAGMA schema_version").get()?.schema_version !== schemaVersion)) throw new Error("Twin deletion ledger unavailable"); };
+  let schemaVersion: unknown, tempSchemaVersion: unknown;
+  const assertCurrent = () => { if (!options.current() || (schemaVersion !== undefined && (db.prepare("PRAGMA main.schema_version").get()?.schema_version !== schemaVersion || db.prepare("PRAGMA temp.schema_version").get()?.schema_version !== tempSchemaVersion))) throw new Error("Twin deletion ledger unavailable"); };
   assertCurrent();
   const expectedStoreId = uuid.parse(options.expectedStoreId);
   const id = db.prepare("PRAGMA application_id").get()?.application_id;
@@ -51,8 +51,9 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
   let store: string;
   db.exec("BEGIN IMMEDIATE");
   try {
-    if (schemaRows(db) !== expectedSchema) throw new Error("Twin deletion ledger unavailable");
-    schemaVersion = db.prepare("PRAGMA schema_version").get()?.schema_version;
+    if (schemaRows(db) !== expectedSchema || db.prepare("SELECT 1 FROM sqlite_temp_master LIMIT 1").get()) throw new Error("Twin deletion ledger unavailable");
+    schemaVersion = db.prepare("PRAGMA main.schema_version").get()?.schema_version;
+    tempSchemaVersion = db.prepare("PRAGMA temp.schema_version").get()?.schema_version;
     const found = db.prepare("SELECT store_id FROM twin_deletion_store WHERE singleton=1").get()?.store_id;
     if (typeof found !== "string" || !uuid.safeParse(found).success || expectedStoreId !== found ||
         db.prepare("PRAGMA quick_check(1)").get()?.quick_check !== "ok") throw new Error("Twin deletion ledger unavailable");

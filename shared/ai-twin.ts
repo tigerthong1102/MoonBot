@@ -72,6 +72,7 @@ export interface AiTwinControls {
 }
 
 export interface AiTwinLearningExample {
+  needsOwnerConfirmation?: true;
   thread: string;
   message: string;
   digest?: string;

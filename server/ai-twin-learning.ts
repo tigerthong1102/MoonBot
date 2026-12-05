@@ -184,7 +184,8 @@ export const twinSourceRows = (rows: readonly TwinLearningRow[]) => rows.filter(
 
 export function twinLearningText(line: Message, parent?: Message, allowShort = false): string | undefined {
   if (line.replyToId && (!parent || routedWorkMarker(parent))) return;
-  if (line.role !== "user" || line.kind !== "text" || line.automated || line.relayed || line.via
+  if (line.role !== "user" || line.kind !== "text" || line.automated || line.relayed || line.via || line.queueId
+      || line.webhookPost || line.routineRun || line.peerPost || line.card
       || routedWorkMarker(line) || line.fromApp || line.aside || line.peerAsk || line.automation || line.dataContext || line.attachments?.length || line.pointed?.length) return;
   const sample = twinLearningSample(line.text, allowShort);
   if (sample !== undefined || !allowShort || !line.text?.trim()) return sample;

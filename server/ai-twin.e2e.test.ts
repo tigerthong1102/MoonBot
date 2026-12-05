@@ -383,7 +383,7 @@ it("recalls a Vietnamese paraphrase on request, abstains on different amounts, a
   }
 }, 90_000);
 
-it("learns writing habits only from selected private chat rows and revokes by revision", async () => {
+it("reviews older private chat answers by revision and learns style only from proven desktop sends", async () => {
   const { fixture, url, owner, phone, call } = await launchTwin();
   try {
     const request = async (path: string, method = "GET", body?: unknown) => fetch(url + path, {
@@ -415,7 +415,7 @@ it("learns writing habits only from selected private chat rows and revokes by re
     const enabled = await request(AI_TWIN_LEARNING_PATH, "PATCH", { ...version, thread: selected.threadId, enabled: true });
     expect(enabled.status).toBe(200);
     let learned = await enabled.json() as AiTwinView;
-    await expect.poll(async () => (await learning()).style?.samples, { timeout: 20_000 }).toBe(4);
+    expect((await learning()).style).toBeUndefined();
     const learnedStyles = await learning();
     expect(learnedStyles.examples.map(entry => entry.text)).toEqual([
       faq.answer, "Báo cáo nội bộ được gửi vào thứ Sáu.", "Mình thường gửi báo giá sau cuộc họp.",
@@ -429,7 +429,7 @@ it("learns writing habits only from selected private chat rows and revokes by re
     expect(stored).not.toContain(faq.answer);
     const lessonFromExample = {
       ...faq,
-      example: { thread: candidate.thread, message: candidate.message, digest: candidate.digest },
+      example: { thread: candidate.thread, message: candidate.message, digest: candidate.digest, confirmMyAnswer: true },
       saveAsLesson: true,
     };
     const addSecond = await request(AI_TWIN_LEARNING_PATH, "PATCH", { ...version, revision: learned.twin!.revision, thread: excluded.threadId, enabled: true });
@@ -503,7 +503,7 @@ it("learns writing habits only from selected private chat rows and revokes by re
       const shared = await (await call()).json() as AiTwinView;
       expect(shared.canEnableAllPersonal).toBeFalsy();
       expect(shared.desktopForwardOnly).toBeFalsy();
-      expect(shared.lessons?.some(lesson => lesson.answer === future.answer)).toBe(false);
+      expect(shared.lessons).toEqual([]);
       expect((await learning()).examples).toEqual([]);
       expect((await request(allPath, "PATCH", { id: shared.twin!.id, revision: shared.twin!.revision, enabled: true })).status).toBe(403);
     }

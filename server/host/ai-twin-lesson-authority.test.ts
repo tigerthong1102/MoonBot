@@ -916,3 +916,21 @@ it("learns future desktop sends only while their local owner proof is valid", as
   expect(await inspect()).toEqual([]);
   expect((await f.call()).data.lessons).toEqual([]);
 });
+
+it("requires individual confirmation for older desktop answers and withdraws them when the source becomes external", async () => {
+  const f = await fixture(false, undefined, true);
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", queueId: randomUUID(), text: "Queued delivery from elsewhere." });
+  const review = await f.call("/learning");
+  expect(review.data.examples).toHaveLength(1);
+  expect(review.data.examples[0]).toMatchObject({ thread: f.thread, needsOwnerConfirmation: true });
+  expect(review.data).not.toHaveProperty("style");
+  expect((await f.call("/lessons", f.approved)).status).toBe(409);
+  const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  expect((await f.call("/lessons", confirmed)).status).toBe(200);
+  await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
+  expect((await f.call("/learning")).data.examples[0]).toMatchObject({ needsOwnerConfirmation: true });
+  f.store.patchTask(f.bot.id, f.thread, { outside: true });
+  expect((await f.call("/learning")).data.examples).toEqual([]);
+  expect((await f.call()).data.lessons).toEqual([]);
+  expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: true }, "PATCH")).status).toBe(400);
+});

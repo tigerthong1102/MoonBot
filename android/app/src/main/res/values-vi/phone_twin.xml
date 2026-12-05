@@ -17,8 +17,8 @@
     <string name="phone_twin_deleted_source">Câu hỏi nguồn đã bị xóa.</string>
     <string name="twin_import_discard">Bỏ bản nháp nhập</string>
     <string name="twin_import_title">Nhập đoạn trích</string>
-    <string name="twin_import_help">Chọn tệp TXT/MD hoặc dán văn bản, tối đa 64 KiB và 256 dòng. Chọn một dòng câu hỏi và một dòng trả lời, mỗi dòng tối đa 2.000 ký tự. Bản nháp riêng được lưu trên thiết bị đến khi bạn duyệt hoặc bỏ. Chỉ đoạn bạn duyệt trở thành bài học. Muốn cập nhật nguồn, hãy thu hồi rồi nhập lại.</string>
-    <string name="twin_import_choose">Chọn tệp TXT hoặc MD</string>
+    <string name="twin_import_help">Dán văn bản hoặc chọn TXT, MD, nội dung chính của DOCX hay PDF có chữ trên từng trang (Android 15 trở lên, tối đa 32 trang). Tệp tối đa 4 MiB. Không hỗ trợ bản quét thiếu lớp chữ hoặc DOCX có liên kết ngoài. Văn bản tối đa 64 KiB và 256 dòng. Chọn một dòng câu hỏi và một dòng trả lời, mỗi dòng tối đa 2.000 ký tự. Bản nháp riêng được lưu trên thiết bị đến khi bạn duyệt hoặc bỏ. Chỉ đoạn bạn duyệt trở thành bài học. Muốn cập nhật nguồn, hãy thu hồi rồi nhập lại.</string>
+    <string name="twin_import_choose">Chọn tài liệu</string>
     <string name="twin_import_transcript">Nội dung hội thoại</string>
     <string name="twin_import_question">Dòng câu hỏi</string>
     <string name="twin_import_answer">Dòng trả lời</string>

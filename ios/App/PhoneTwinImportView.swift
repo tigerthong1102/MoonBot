@@ -8,6 +8,7 @@ struct PhoneTwinImportView: View {
     let changed: () -> Void
     @State private var expanded = false
     @State private var picking = false
+    @State private var document: URL?
     @State private var transcript = ""
     @State private var filename = ""
     @State private var question = ""
@@ -25,24 +26,15 @@ struct PhoneTwinImportView: View {
 
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
-            Text("Choose TXT/MD or paste text. Limit 64 KiB and 256 lines. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.", tableName: "PhoneTwin")
-            Button { picking = true } label: { Text("Choose TXT or MD", tableName: "PhoneTwin") }
-                .fileImporter(isPresented: $picking, allowedContentTypes: [.plainText, UTType(filenameExtension: "md") ?? .text]) { result in
-                    do {
-                        let url = try result.get()
-                        guard ["txt","md","markdown"].contains(url.pathExtension.lowercased()) else { failed = true; return }
-                        let scoped = url.startAccessingSecurityScopedResource()
-                        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                        let handle = try FileHandle(forReadingFrom: url)
-                        defer { try? handle.close() }
-                        var data = Data()
-                        while data.count <= 65536, let chunk = try handle.read(upToCount: min(8192, 65537 - data.count)), !chunk.isEmpty {
-                            data.append(chunk)
-                        }
-                        guard data.count <= 65536, let text = String(data: data, encoding: .utf8) else { failed = true; return }
-                        replace(text, name: String(url.lastPathComponent.prefix(100)))
-                    } catch { failed = true }
+            Text("Paste text or choose TXT, MD, DOCX body text or a searchable PDF (up to 32 pages). Files up to 4 MiB. Every PDF page needs selectable text. Scans without text and DOCX files with external links are unsupported. Limit 64 KiB and 256 lines of extracted text. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.", tableName: "PhoneTwin")
+            Button { picking = true } label: { Text("Choose a document", tableName: "PhoneTwin") }
+                .fileImporter(isPresented: $picking, allowedContentTypes: [.plainText, .pdf, UTType(filenameExtension: "md") ?? .text, UTType(filenameExtension: "docx") ?? .data]) { result in
+                    switch result {
+                    case .success(let url): document = url
+                    case .failure: failed = true
+                    }
                 }
+            if document != nil { ProgressView() }
             let input = Binding(get: { transcript }, set: { replace($0, name: "") })
             if blocked {
                 SecureField(text: input) { Text("Transcript", tableName: "PhoneTwin") }
@@ -78,7 +70,34 @@ struct PhoneTwinImportView: View {
             if blocked { Text("Remove credentials or payment details before saving. The blocked content was not saved.", tableName: "PhoneTwin") }
             if failed { Text("Could not import this text. Check the format and limits.", tableName: "PhoneTwin") }
         } label: { Text("Import excerpts", tableName: "PhoneTwin") }
+        .disabled(document != nil)
+        .task(id: document) {
+            guard let url = document else { return }
+            do {
+                let text = try await Task.detached(priority: .userInitiated) { try Self.read(url) }.value
+                guard !Task.isCancelled else { return }
+                replace(text, name: String(url.lastPathComponent.prefix(100)))
+            } catch {
+                guard !Task.isCancelled else { return }
+                failed = true
+            }
+            document = nil
+        }
         .onAppear { restore(); reload() }
+    }
+
+    nonisolated private static func read(_ url: URL) throws -> String {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var data = Data()
+        while data.count <= PhoneTwinDocument.maxFile {
+            let remaining = PhoneTwinDocument.maxFile + 1 - data.count
+            guard let chunk = try handle.read(upToCount: min(8192, remaining)), !chunk.isEmpty else { break }
+            data.append(chunk)
+        }
+        return try PhoneTwinDocument.read(data, extension: url.pathExtension.lowercased())
     }
 
     private func selector(_ label: LocalizedStringKey, current: Binding<String>, prefixes: [String]) -> some View {

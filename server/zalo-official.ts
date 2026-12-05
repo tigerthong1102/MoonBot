@@ -215,6 +215,7 @@ export function createZaloOfficialReader(accountId: string, token: string, reque
       grant: () => Readonly<ZaloOfficialGrant> | undefined;
       /** Recheck grantId and persist or deduplicate the event atomically before returning. */
       accept: (event: ZaloEvent, grantId: string) => ZaloReceipt;
+      canPoll?: () => boolean;
       signal?: AbortSignal;
     }) {
       requireEnabled();
@@ -234,7 +235,9 @@ export function createZaloOfficialReader(accountId: string, token: string, reque
         if (status.webhookConfigured === null) throw new ZaloOfficialError(status.webhookError);
         if (status.webhookConfigured) throw new ZaloOfficialError("webhook-configured");
         if (!isCurrent() || options.signal?.aborted) return "revoked";
+        if (options.canPoll && !options.canPoll()) throw new ZaloOfficialError("poll-in-progress");
         const payload = await client.call("getUpdates", options.signal);
+        if (options.canPoll && !options.canPoll()) throw new ZaloOfficialError("receipt-unknown");
         requireEnabled();
         if (!isCurrent() || options.signal?.aborted) return "revoked";
         if (payload === null) return "idle";
@@ -273,6 +276,7 @@ export async function receiveOfficialIntoInbox(reader: ReturnType<typeof createZ
     result = await reader.receiveOnce({
       grant: () => allowed() ? inbox.grant(grantId) : undefined,
       accept: (event, epoch) => allowed() ? inbox.accept(event, epoch, lease, onPersisted, distinguishErasure) : "revoked",
+      canPoll: () => !onPersisted || inbox.canAcceptDurably(),
       signal,
     });
     observed = result === "persisted" || result === "duplicate" || result === "idle" || result === "ignored" || result === "erased" || result === "expired";

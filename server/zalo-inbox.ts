@@ -30,6 +30,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
   }
   return {
     grant,
+    canAcceptDurably: () => !db.isTransaction,
     enroll(input: Scope) {
       const scope = zaloGrantInput.safeParse(input);
       if (!scope.success || (input.adapter === "official" && input.conversationType !== "direct")) throw new Error("Invalid Zalo enrollment");

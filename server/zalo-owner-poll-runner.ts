@@ -49,6 +49,8 @@ async function runZaloOwnerPollInner(options: {
     claimed = zaloWrite(options.db, () => {
       if (!scopeAllowed()) return "disabled";
       const time = now();
+      if (options.db.prepare("SELECT 1 FROM zalo_poll_leases WHERE accountId=? AND until>?")
+        .get(options.accountId, time)) return "busy";
       const lease = options.db.prepare(`INSERT INTO zalo_owner_auto_lease VALUES(?,?,?,?) ON CONFLICT(accountId)
         DO UPDATE SET grantId=excluded.grantId,nonce=excluded.nonce,until=excluded.until WHERE zalo_owner_auto_lease.until<=?`)
         .run(options.accountId, options.grantId, nonce, time + 180_000, time);
@@ -97,7 +99,8 @@ async function runZaloOwnerPollInner(options: {
     return "disabled" as const;
   } catch (error) {
     if (error instanceof ZaloOfficialError && error.code === "receipt-unknown") return "receipt-unknown" as const;
-    return options.signal.aborted || !options.allowed() ? "disabled" as const : "unavailable" as const;
+    if (error instanceof ZaloOfficialError && error.code === "poll-in-progress") return "busy" as const;
+    return options.signal.aborted ? "disabled" as const : "unavailable" as const;
   } finally {
     try { if (!options.db.isTransaction) options.db.prepare("DELETE FROM zalo_owner_auto_lease WHERE accountId=? AND nonce=?").run(options.accountId, nonce); }
     catch {}
@@ -107,5 +110,5 @@ async function runZaloOwnerPollInner(options: {
 
 export async function runZaloOwnerPoll(options: Parameters<typeof runZaloOwnerPollInner>[0]) {
   try { return await runZaloOwnerPollInner(options); }
-  catch { return options.signal.aborted || !options.allowed() ? "disabled" as const : "unavailable" as const; }
+  catch { return options.signal.aborted ? "disabled" as const : "unavailable" as const; }
 }

@@ -934,3 +934,14 @@ it("requires individual confirmation for older desktop answers and withdraws the
   expect((await f.call()).data.lessons).toEqual([]);
   expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: true }, "PATCH")).status).toBe(400);
 });
+
+it("withholds a reviewed desktop answer when a queued correction arrives", async () => {
+  const f = await fixture(false, undefined, true);
+  const approval = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", replyToId: f.a.id, queueId: randomUUID(), text: "Correction: Monday morning." });
+  const review = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(review.incompleteSources).toContain(f.thread);
+  expect(review.examples).toEqual([]);
+  expect(JSON.stringify(review)).not.toContain("Monday morning");
+  expect((await f.call("/lessons", approval)).data).toMatchObject({ error: "twin_source_incomplete" });
+});

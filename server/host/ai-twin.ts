@@ -158,12 +158,14 @@ export function createAiTwinHost(deps: {
           path = null;
           if (longOwner) {
             const recent = store.boundedRecentTwinPath(thread, Math.min(256, messageLimit));
-            // The bounded walk reaches a root or a fresh marker, or returns null.
-            if (recent) {
-              const result = longHistory.check(thread, (cursor, limit) => store.twinOwnerHistoryPage(thread, cursor, limit), actors => longOwner(thread, actors), batch);
-              if (result === "scanning" && batch) { batch.status = "scanning"; return []; }
-              if (result === "denied") { checkpoints.forget(thread); return []; }
-              if (result === "ready") { path = recent; archiveOwner = true; }
+            const result = longHistory.check(thread, (cursor, limit) => store.twinOwnerHistoryPage(thread, cursor, limit), actors => longOwner(thread, actors), batch);
+            if (result === "scanning" && batch) { batch.status = "scanning"; return []; }
+            if (result === "denied") { checkpoints.forget(thread); return []; }
+            if (result === "ready") {
+              const linear = longHistory.linear(thread);
+              if (!recent && linear && batch && linear.users.size > batch.remainingMessages) { batch.status = "scanning"; return []; }
+              path = recent ?? (linear ? store.twinLinearEvidence(thread, linear.last, linear.users) : null);
+              archiveOwner = Boolean(path);
             }
           }
         }

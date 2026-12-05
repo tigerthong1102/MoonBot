@@ -40,5 +40,5 @@ export function createStoreThreadReads(cache: ThreadCache, messagesFile: (id: st
     const state = cache.get(threadId) ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, rowBytes);
     return boundedActivePath(state, limit, rowBytes);
   }
-  return { messagesTail, twinOwnerHistoryPage, boundedRecentTwinPath };
+  return { messagesTail, twinOwnerHistoryPage, boundedRecentTwinPath, linearEvidence: mdb.readTwinLinearEvidence };
 }

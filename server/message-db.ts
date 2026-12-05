@@ -337,6 +337,23 @@ export function readTwinOwnerPage(threadId: string, after: number, limit: number
   return { messages, next: rows.length > limit ? { source: "sqlite" as const, position: page.at(-1)!.position } : undefined };
 }
 
+/** Re-read a small proven linear path's user evidence at the current active leaf. */
+export function readTwinLinearEvidence(threadId: string, last: string | null, users: ReadonlySet<string>): Message[] | null {
+  const leaf = prepared(ACTIVE_LEAF).get(threadId) as { active_leaf_id: string | null } | undefined;
+  if (!last || leaf?.active_leaf_id !== last || users.size > 128) return null;
+  const messages: Message[] = [];
+  for (const id of users) {
+    const row = prepared("SELECT json FROM messages WHERE thread_id = ? AND id = ? AND octet_length(json) <= 16384").get(threadId, id) as { json: string } | undefined;
+    if (!row) return null;
+    try {
+      const message = rowToMessage(row);
+      if (message.id !== id || message.role !== "user" || message.kind !== "text") return null;
+      messages.push(message);
+    } catch { return null; }
+  }
+  return messages;
+}
+
 export function readMessage(threadId: string, messageId: string): Message | null {
   const row = db().prepare("SELECT json FROM messages WHERE thread_id = ? AND id = ?").get(threadId, messageId);
   return row ? rowToMessage(row as { json: string }) : null;

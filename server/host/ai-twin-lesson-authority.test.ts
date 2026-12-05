@@ -824,3 +824,32 @@ it("rechecks a compact authority witness on a warm read without reading the tran
   f.policy.source = false;
   expect((await f.call("/learning")).data.examples).toEqual([]);
 });
+
+it.each(["consistent", "conflict", "oversize", "fork", "guest", "unresolved"])("checks linear history across pages (%s)", async scenario => {
+  const f = await fixture(true);
+  f.policy.completeHistory = true;
+  f.disk.setAllPersonal({ ...f.version(), enabled: true });
+  let parent = f.a.id;
+  const filler = Array.from({ length: scenario === "consistent" ? 20_000 : 2_100 }, (_, i) => {
+    const id = randomUUID();
+    const user = (scenario === "oversize" && i < 128) || (scenario === "guest" && i === 100);
+    const row = { id, parentId: scenario === "fork" && i === 155 ? f.q.id : parent, at: i,
+      role: user ? "user" as const : "bot" as const, kind: "text" as const, text: "Background.",
+      ...(user && { sender: scenario === "guest" ? { id: "former-guest", name: "Guest" } : f.q.sender }) };
+    parent = id;
+    return row;
+  });
+  const reply = { ...f.a, id: randomUUID(), parentId: parent,
+    replyToId: scenario === "unresolved" ? "missing-question" : f.q.id, text: "Every Monday morning." };
+  const addReply = scenario === "conflict" || scenario === "unresolved";
+  f.store.importTranscript(f.thread, addReply ? [...filler, reply] : filler, addReply ? reply.id : parent, []);
+  const inspect = async () => (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  let view = await inspect();
+  expect(view.personalDiscovery).toBe("scanning");
+  expect(view.examples).toEqual([]);
+  for (let n = 0; n < 180 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).not.toBe("scanning");
+  expect(view.examples.some(entry => entry.message === f.a.id)).toBe(scenario === "consistent");
+  expect((await f.call("/lessons", { ...f.approved, ...f.version() })).status).toBe(scenario === "consistent" ? 200 : 409);
+  expect(f.store.boundedRecentTwinPath(f.thread, 256)).toBeNull();
+}, 30_000);

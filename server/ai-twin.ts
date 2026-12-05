@@ -198,7 +198,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     const { twin, creationEpoch } = state;
     if (!twin) return { twin: null, creationEpoch };
     const saved = twin.lessons ?? [];
-    const sources = saved.flatMap(({ origin }) => typeof origin === "object" ? [origin] : []);
+    const sources = saved.flatMap(({ id, origin }) => typeof origin === "object" ? [{ ...origin, lessonId: id }] : []);
     const live = sources.length ? checkSources?.(sources) : undefined;
     const lessons = saved.flatMap<AiTwinLesson>(({ origin, ...lesson }) => {
       if (origin === "manual") return [{ ...lesson, origin: "manual" }];

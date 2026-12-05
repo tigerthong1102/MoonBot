@@ -59,7 +59,7 @@ function uniqueLessons(lessons: NonNullable<AiTwinView["lessons"]>) {
 export function createAiTwinRoutes(deps: {
   store: ReturnType<typeof createAiTwinStore>;
   assertUnattended?: (id: string) => void;
-  storeFor: (auth: RequestAuth, verifying?: (status: TwinLookupVerification) => void) => ReturnType<typeof createAiTwinStore>;
+  storeFor: (auth: RequestAuth, verifying?: (status: TwinLookupVerification, unavailable?: string[]) => void) => ReturnType<typeof createAiTwinStore>;
   source: (auth: RequestAuth, thread: string, message: string) => TwinExampleSource | undefined;
   preview: Parameters<typeof createAiTwinPreview>[0];
   zaloRecipe?: (id: ZaloRecipe) => string | undefined;
@@ -88,7 +88,8 @@ export function createAiTwinRoutes(deps: {
     const owner = deps.owner(auth);
     if (!owner && !phone) return json(res, 404, { error: "not_found" });
     let verification: TwinLookupVerification | undefined;
-    const store = deps.storeFor(auth, status => { verification = status; });
+    let confirmedUnavailable = new Set<string>();
+    const store = deps.storeFor(auth, (status, unavailable) => { verification = status; confirmedUnavailable = new Set(unavailable); });
     const authorized = () => deps.owner(auth) || (phone && store.reviewContext().phoneEnabled && deps.phone(auth));
     function visibleLesson(lesson: NonNullable<AiTwinView["lessons"]>[number] | null) {
       if (!lesson || owner) return lesson;
@@ -103,8 +104,13 @@ export function createAiTwinRoutes(deps: {
         twin: view.twin && { ...view.twin, style: "" }, creationEpoch: view.creationEpoch,
         ...(provider ? { preview: provider } : {}),
       });
+      const unavailableLessonIds = verification === "incomplete" && confirmedUnavailable.size
+        ? view.unavailableLessonIds?.filter(id => confirmedUnavailable.has(id))
+        : undefined;
       return json(res, status, {
-        ...view, ...(verification ? { savedVerification: verification, unavailableLessonIds: undefined } : {}), ...(provider ? { preview: provider } : {}),
+        ...view,
+        ...(verification ? { savedVerification: verification, unavailableLessonIds } : {}),
+        ...(provider ? { preview: provider } : {}),
         ...(deps.canEnablePhone ? { canEnablePhone: true } : {}),
         ...(deps.verifiedAutomaticLearning() ? { canEnableAllPersonal: true as const, ...(deps.desktopForwardOnly ? { desktopForwardOnly: true as const } : {}) } : {}),
         ...(deps.desktop && ownerStyleAllowed(auth) ? { canReviewOwnerStyle: true } : {}),

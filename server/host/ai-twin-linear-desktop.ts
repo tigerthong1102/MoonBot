@@ -7,7 +7,7 @@ import type { TwinEvidenceBatch } from "./ai-twin-evidence-checkpoints.ts";
 
 type Checkpoint = {
   position: number; last: string | null; fresh?: string;
-  rows: TwinReceiptFingerprint[]; selected: Set<string>; bytes: number; status: "scanning" | "ready" | "denied" | "too_large";
+  rows: TwinReceiptFingerprint[]; selected: Set<string>; bytes: number; status: "scanning" | "ready" | "denied" | "too_large" | "unsupported";
 };
 type Result = { status: "scanning" | "denied" | "too_large" | "workspace_changed" } | { status: "ready"; path: Message[]; fingerprints: TwinReceiptFingerprint[] };
 
@@ -81,7 +81,7 @@ export function createDesktopLinearHistory() {
       for (const line of page.messages) {
         if (typeof line.id !== "string" || !line.id || line.id.length > 160 || line.parentId !== state.last || !["user", "bot", "system"].includes(line.role) ||
             !supportedLine(line)) {
-          state.status = "too_large";
+          state.status = "unsupported";
           break;
         }
         state.last = line.id;
@@ -90,14 +90,14 @@ export function createDesktopLinearHistory() {
         users.push(line);
         state.selected.add(line.id);
         if (line.replyToId) {
-          if (typeof line.replyToId !== "string" || line.replyToId.length > 160) { state.status = "too_large"; break; }
+          if (typeof line.replyToId !== "string" || line.replyToId.length > 160) { state.status = "unsupported"; break; }
           state.selected.add(line.replyToId);
         }
       }
       if (state.status !== "scanning") break;
       if (users.length) {
         if (state.rows.length + users.length > MAX_TWIN_HISTORY_MESSAGES || state.selected.size > MAX_TWIN_HISTORY_MESSAGES) {
-          state.status = "too_large"; break;
+          state.status = "unsupported"; break;
         }
         if (saved) batch.remainingMessages -= users.length;
         const fingerprints = fingerprintDesktopTwinRows(users);
@@ -121,7 +121,7 @@ export function createDesktopLinearHistory() {
         state.selected.clear();
         state.rows = [];
       }
-      return { status: state.status };
+      return { status: state.status === "unsupported" ? "too_large" : state.status };
     }
     const required = state.selected.size + (saved ? state.rows.length : 0);
     if (batch && required > batch.remainingMessages) return { status: "scanning" };
@@ -130,11 +130,11 @@ export function createDesktopLinearHistory() {
     const path = hydrate(state.last, state.selected, state.fresh);
     if (!authorized()) { interruptedDuringRead ||= Boolean(batch); forget(thread); return { status: "scanning" }; }
     if (path === "budget") return { status: "scanning" };
-    if (!path || path.some(line => line.kind !== "text")) { state.status = "too_large"; return { status: "too_large" }; }
+    if (!path || path.some(line => line.kind !== "text")) { state.status = path ? "unsupported" : "too_large"; return { status: "too_large" }; }
     return { status: "ready", path, fingerprints: state.rows };
   }
   return {
-    check, clear, forget, known: (thread: string) => entries.has(thread),
+    check, clear, forget, unsupported: (thread: string) => entries.get(thread)?.status === "unsupported", known: (thread: string) => entries.has(thread),
     retain(active: ReadonlySet<string>) { for (const thread of entries.keys()) if (!active.has(thread)) forget(thread); },
   };
 }

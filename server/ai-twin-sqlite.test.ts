@@ -70,6 +70,16 @@ it("requires owner authorization for automatic learning and rotates consent on r
   db.close();
 });
 
+it("does not let an ordinary profile edit grant external access or learning sources", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID(), saved = lesson("When is delivery?");
+  const controls = { sourceIds: [], phone: false, delegations: [] };
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1, { controls }), [saved]);
+  const widened = { ...controls, sourceIds: ["source-a"], delegations: [{ room: "external-room", lesson: saved.id }] };
+  expect(() => memory.updateProfile("workspace", twinId, 1, profile("workspace", twinId, 1, { controls: widened }))).toThrow("Twin permissions require separate authorization");
+  expect(memory.profile("workspace")?.profile.twin?.controls).toEqual(controls);
+  db.close();
+});
+
 it("rejects changed schema instead of repairing a missing index or accepting triggers", () => {
   const { db, path } = open();
   const memory = createTwinSqliteMemory(db, fixtureGuard());

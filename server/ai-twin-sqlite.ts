@@ -370,6 +370,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         const parsed = decodeProfile(profile, workspace, twinId, expected);
         if (parsed.schemaVersion !== current.schemaVersion || parsed.owner !== current.owner || parsed.creationEpoch !== current.creationEpoch ||
             parsed.twin.creationId !== current.twin.creationId || parsed.twin.createdAt !== current.twin.createdAt) throw new TwinMemoryRevisionConflict("Twin identity changed");
+        if (JSON.stringify(parsed.twin.controls ?? null) !== JSON.stringify(current.twin.controls ?? null)) throw new TwinMemoryRevoked("Twin permissions require separate authorization");
         if (parsed.twin.controls?.sourceIds.some(source => !guard.allowsSource(twinId, source))) throw new TwinMemoryRevoked("Source access withdrawn");
         const next = { ...parsed, twin: { ...parsed.twin, revision: expected + 1, updatedAt: current.twin.updatedAt } };
         db.prepare("UPDATE twin_memory_profile SET profile=? WHERE singleton=1").run(encodeProfile(next, workspace, twinId, expected + 1));

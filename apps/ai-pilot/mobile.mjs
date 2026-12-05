@@ -382,7 +382,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (personal) {
       if (catalog(settings.catalog).disabledMobileSkills?.includes("chat")) throw new Fault(409,"skill_paused");
       return json(200,await personalText({ledger,profile:settings.openAITextPolicy,session,scope,body,
-        send:personal[2]==="messages",http,native,verifyIssuer,
+        send:personal[2]==="messages",http,native,verifyIssuer,recordCompletion:reminders.recordCompletion,
         check() { requireCurrentSession(); requireThreadScope(); }}));
     }
     if (path === "/mobile/send" || (companion && method === "POST" && /\/(messages|respond)$/.test(path))) {

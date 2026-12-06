@@ -1,6 +1,12 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Add to draft" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm vào bản nháp"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicionar ao rascunho"}}}},
+    "Choose a nonempty UTF-8 .txt or .md file." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn tệp .txt hoặc .md dùng UTF-8 và có nội dung."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolha um arquivo .txt ou .md em UTF-8 com conteúdo."}}}},
+    "Choose text file" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn tệp văn bản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolher arquivo de texto"}}}},
+    "Import text" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Nhập văn bản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Importar texto"}}}},
+    "Preview a .txt or .md file" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xem trước tệp .txt hoặc .md"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Pré-visualizar um arquivo .txt ou .md"}}}},
+    "The file and draft together must fit within 8 KiB." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tổng dung lượng tệp và bản nháp phải từ 8 KiB trở xuống."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O arquivo e o rascunho juntos devem ter até 8 KiB."}}}},
     "Worked for %@" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã xử lý trong %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Trabalhou por %@"}}}},
     "Tool calls: %lld" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lượt gọi công cụ: %lld"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Chamadas de ferramenta: %lld"}}}},
     "Turn activity" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hoạt động của lượt chat"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Atividade da interação"}}}},

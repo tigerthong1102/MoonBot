@@ -67,6 +67,7 @@ jobs:
         working-directory: ios
         run: |
           swift test --filter BotModelClientTests
+          swift test --filter MobileTextDraftTests
           swift test --filter testNativeToday
           swift test --filter ApprovalClientTests
           swift test --filter BotActivityContentTests

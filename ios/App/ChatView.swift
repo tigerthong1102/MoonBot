@@ -109,6 +109,14 @@ struct ChatView: View {
     @State private var typedCommandQuery: String?
     @State private var shareFile: ShareFile?
     @State private var showingPhotoPicker = false
+    private struct TextImportTarget: Identifiable {
+        let id = UUID()
+        let connectionID: String
+        let revision: UUID
+        let threadID: String
+    }
+
+    @State private var textImport: TextImportTarget?
     @State private var showingFileImporter = false
     @State private var selectedPhotos: [PhotosPickerItem] = []
     @State private var attachments: [PendingMessageAttachment] = []
@@ -409,6 +417,7 @@ struct ChatView: View {
             if unread { Task { await session.markRead(readChat) } }
         }
         .onChange(of: threadId) { previous, next in
+            textImport = nil
             dictation.stop()
             threadDrafts[previous] = ComposerSnapshot(text: draft, scope: draftScope, excluded: excludedDraft, council: council, attachments: attachments, error: attachmentError)
             let restored = threadDrafts.removeValue(forKey: next) ?? ComposerSnapshot()
@@ -428,9 +437,11 @@ struct ChatView: View {
             cancelThreadOpen()
         }
         .onChange(of: session.clientRevision) { _, _ in
+            textImport = nil
             cancelThreadOpen()
         }
         .onDisappear {
+            textImport = nil
             dictation.stop()
             resetFilePreview()
             cancelThreadOpen()
@@ -484,6 +495,15 @@ struct ChatView: View {
         }
         .sheet(isPresented: $showingProfile) {
             if case let .bot(bot) = current { AgentProfileView(bot: bot) }
+        }
+        .sheet(item: $textImport) { target in
+            MobileTextImportSheet { text in
+                guard textImport?.id == target.id, scenePhase == .active, session.isMobileAccount, session.clientRevision == target.revision,
+                      session.connection?.id == target.connectionID, threadId == target.threadID,
+                      !sendingMessage, !dictation.isListening, !dictation.isStarting else { return }
+                replaceComposerText(try MobileTextDraft.appending(text, to: draft))
+                textImport = nil
+            }
         }
         .sheet(item: $shareFile) { file in
             ActivityShareSheet(items: [file.url])
@@ -689,7 +709,13 @@ struct ChatView: View {
                 id: "photos", systemImage: "photo.on.rectangle", title: "Photo Library",
                 subtitle: "Add a photo to this message", disabled: !canAddAttachment
             ) { showingPhotoPicker = true },
-            PlusAction(
+            session.isMobileAccount ? PlusAction(
+                id: "import-text", systemImage: "doc.text", title: "Import text",
+                subtitle: "Preview a .txt or .md file", disabled: sendingMessage || dictation.isListening || dictation.isStarting
+            ) {
+                guard let connectionID = session.connection?.id else { return }
+                textImport = TextImportTarget(connectionID: connectionID, revision: session.clientRevision, threadID: threadId)
+            } : PlusAction(
                 id: "files", systemImage: "paperclip", title: "Choose File",
                 subtitle: "Add a document from Files", disabled: !canAddAttachment
             ) { showingFileImporter = true },

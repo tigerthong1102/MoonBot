@@ -48,6 +48,12 @@ struct AiTwinView: View {
                         } header: {
                             Text(answer.match == "semantic" ? LocalizedStringKey("Possible lesson match") : "Approved lesson")
                         }
+                    } else if let verification = answer.verification {
+                        switch verification {
+                        case "scanning": Text("Checking saved lessons. Try lookup again.")
+                        case "workspace_changed": Text("The workspace changed. Refresh and try again.")
+                        default: Text("Saved lessons could not be fully verified.")
+                        }
                     } else if answer.draft == nil {
                         Text("No matching lesson.")
                     }

@@ -1325,7 +1325,7 @@ it("allows individual review of an ordinary queued follow-up without treating th
   expect(review).not.toHaveProperty("style");
 });
 
-it.each(["paged", "many questions", "uncached", "mixed sources"])("checks all authorized sources before grounded calls (%s)", async mode => {
+it.each(["paged", "many questions", "uncached", "mixed sources", "unverified history"])("checks all authorized sources before grounded calls (%s)", async mode => {
   if (mode === "uncached") {
     const cache = savedConflicts.createSavedConflictFacts();
     const factory = vi.spyOn(savedConflicts, "createSavedConflictFacts").mockReturnValue({ ...cache, put: () => {} });
@@ -1350,6 +1350,7 @@ it.each(["paged", "many questions", "uncached", "mixed sources"])("checks all au
     return { thread, write };
   };
   const question = "When do we ship the parcels?", answer = "Every Friday at noon.";
+  const unverified = mode === "unverified history" ? await source("Unverified history", "A signed introduction") : undefined;
   const a = await source("Shipping", "Q: " + question + "\nA: " + answer);
   const b = await source("Operations", "We prepare the packing slips at the warehouse.");
   const ready = async () => {
@@ -1367,6 +1368,12 @@ it.each(["paged", "many questions", "uncached", "mixed sources"])("checks all au
   const grounded = () => f.call("/preview", { ...version, question, key, useProvider: true, useMemory: true });
   expect((await lookup()).data.lesson?.answer).toBe(answer);
   if (mode !== "paged") {
+    if (unverified) {
+      for (let i = 1; i < 1999; i++) f.store.appendMessage(unverified.thread, { role: "user", kind: "text", text: "Imported note " + i });
+      let result = await lookup();
+      for (let i = 0; i < 4 && !result.data.lesson; i++) result = await lookup();
+      expect(result.data.lesson?.answer).toBe(answer);
+    }
     if (mode === "mixed sources") for (let i = 0; i < 800; i++) await b.write("Preparing workshop item " + i);
     if (mode === "many questions") for (let i = 0; i < 769; i++) await b.write("Q: Where is parcel " + i + "?\nA: At the warehouse.");
     expect((await lookup()).data.lesson?.answer).toBe(answer);

@@ -26,7 +26,7 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
-type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch & { unsupported: Set<string> } };
+type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; deniedReceipts?: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch & { unsupported: Set<string> } };
 const MAX_TWIN_EVIDENCE_MESSAGES = MAX_TWIN_HISTORY_MESSAGES;
 const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => containsTwinCredential(value) || holdsCredential(value) || redactSecretsInText(value) !== value);
@@ -306,7 +306,7 @@ export function createAiTwinHost(deps: {
           (row.kind === "text" || row.kind === "compaction") && !row.card && !row.peerAsk && !row.automation && !row.webhookPost && !row.routineRun)) &&
           deps.desktopProof!.proves(desktopEpoch, thread, desktopUsers));
         if (path && (!verified || (!archiveOwner && !deps.ownerThread(thread, history)))) {
-          currentSnapshot?.sources.set(thread, { path: [], owner: false });
+          currentSnapshot?.sources.set(thread, { path: [], owner: false, deniedReceipts: Boolean(desktopUsers?.length && !verified) });
           if (batch && desktopEpoch && desktopWitness && desktopWitness === evidenceWitness(desktopEpoch)) {
             return checkpoints.rows(thread, desktopWitness, mode, batch,
               { kind: "desktop-denied", epoch: desktopEpoch, witness: desktopWitness, linePolicy: linePolicy(new Set()) }, () => []);
@@ -412,7 +412,9 @@ export function createAiTwinHost(deps: {
       const cached = conflictFacts.get(thread, stamp);
       if (cached && batch.remainingMessages > 0) {
         batch.remainingMessages--;
-        if (deps.desktopProof!.provesFingerprints!(epoch, thread, [cached.anchor]) && stamp === savedProofStamp(auth, thread, epoch)) {
+        const unchanged = "deniedAtChange" in cached.anchor ? cached.anchor.deniedAtChange === evidenceChanges
+          : deps.desktopProof!.provesFingerprints!(epoch, thread, [cached.anchor]);
+        if (unchanged && stamp === savedProofStamp(auth, thread, epoch)) {
           facts.set(thread, cached.facts);
           continue;
         }
@@ -426,6 +428,9 @@ export function createAiTwinHost(deps: {
       const anchor = checked?.path?.find(line => line.role === "user");
       const fingerprint = anchor && fingerprintDesktopTwinRows([anchor])?.[0];
       if (fingerprint) conflictFacts.put(thread, stamp, summary, fingerprint);
+      // The stamp covers the live receipt database and grant policy. The store
+      // generation also catches in-memory edits before reusing an empty result.
+      else if (checked?.deniedReceipts) conflictFacts.put(thread, stamp, summary, { deniedAtChange: evidenceChanges });
       facts.set(thread, summary);
     }
     const conflicts = savedTwinConflicts(facts, saved);

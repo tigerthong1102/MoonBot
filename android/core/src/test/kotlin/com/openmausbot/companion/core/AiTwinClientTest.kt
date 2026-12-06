@@ -36,7 +36,8 @@ class AiTwinClientTest {
                 assertEquals(JsonPrimitive("provider"), json["key"])
                 assertEquals(JsonPrimitive(true), json["useProvider"])
                 assertEquals(JsonPrimitive(true).takeIf { request.url.encodedPath.endsWith("/preview") }, json["useMemory"])
-                """{"draft":"A private response"}"""
+                if (request.url.encodedPath.endsWith("/lookup")) """{"lesson":null,"verification":"scanning"}"""
+                else """{"draft":"A private response"}"""
             }
             Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
                 .body(response.toResponseBody("application/json".toMediaType())).build()
@@ -46,7 +47,7 @@ class AiTwinClientTest {
         val status = client.aiTwin()
         val profile = requireNotNull(status.twin)
         val provider = requireNotNull(status.preview)
-        client.askAiTwin(profile, "Can I learn?", AiTwinAction.Semantic, provider)
+        assertEquals("scanning", client.askAiTwin(profile, "Can I learn?", AiTwinAction.Semantic, provider).verification)
         client.askAiTwin(profile, "Can I learn?", AiTwinAction.Draft, provider)
         assertEquals(listOf("/api/ai-twin" to 20_000, "/api/ai-twin/lookup" to 45_000, "/api/ai-twin/preview" to 65_000), requests)
     }

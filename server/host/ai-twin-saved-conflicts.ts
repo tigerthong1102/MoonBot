@@ -33,7 +33,7 @@ export function savedTwinConflicts(entries: ReadonlyMap<string, Facts>, saved: r
     return keys.some(key => answers.get(key) === null);
   }).map(source => source.digest));
 }
-type Entry = { stamp: string; facts: Facts; anchor: TwinReceiptFingerprint; expires: number; size: number };
+type Entry = { stamp: string; facts: Facts; anchor: TwinReceiptFingerprint | { deniedAtChange: number }; expires: number; size: number };
 export function createSavedConflictFacts() {
   const entries = new Map<string, Entry>();
   return {
@@ -43,7 +43,7 @@ export function createSavedConflictFacts() {
       if (!entry || entry.stamp !== stamp || entry.expires <= Date.now()) return;
       return entry;
     },
-    put(thread: string, stamp: string, facts: Facts, anchor: TwinReceiptFingerprint) {
+    put(thread: string, stamp: string, facts: Facts, anchor: Entry["anchor"]) {
       const now = Date.now();
       const size = Math.max(facts.answers.size, [...facts.questions.values()].reduce((sum, keys) => sum + keys.length, 0));
       let retained = 0;

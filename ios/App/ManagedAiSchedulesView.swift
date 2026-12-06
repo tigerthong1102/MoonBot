@@ -131,6 +131,7 @@ struct ManagedAiSchedulesView: View {
                 try? await Task.sleep(for:.seconds(15))
             }
         }
+        .onChange(of:session.clientRevision) { _,_ in clear() }
         .onChange(of:session.credentialEntryResetGeneration) { _,_ in clear() }
         .onDisappear { clear() }
         .onChange(of:phase) { _,_ in clear() }

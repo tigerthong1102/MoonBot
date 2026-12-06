@@ -140,9 +140,10 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
           const active=db.prepare("SELECT count(*) n FROM active_requests WHERE owner=? AND expires>?").get(owner,Date.now()).n;
           const rate=db.prepare("SELECT count FROM managed_rate WHERE owner=? AND start>?").get(owner,Date.now()-60000)?.count ?? 0;
           if (active>limits.concurrent || rate>limits.requestsPerMinute) return false;
-          const disallowed=db.prepare(`SELECT 1 FROM allocations a JOIN grants g ON a.grantId=g.id JOIN users u ON u.id=a.owner
-            WHERE a.owner=? AND a.request=? AND (g.reversed>0 OR (g.end IS NOT NULL AND g.end<=?) OR
-            (g.end IS NULL AND u.spendExtras=0) OR (?=1 AND g.sku='mobile_trial'))`).get(owner,run,Date.now(),Number(Boolean(limits.trialPaused)));
+          const disallowed=db.prepare(`SELECT 1 FROM allocations a JOIN grants g ON a.grantId=g.id JOIN users u ON u.id=a.owner JOIN orders o ON o.id=g.orderId
+            WHERE a.owner=? AND a.request=? AND (EXISTS(SELECT 1 FROM reversals WHERE payment=g.payment AND amount>0) OR
+            EXISTS(SELECT 1 FROM disputes WHERE payment=g.payment AND held>0) OR (g.end IS NOT NULL AND g.end<=?) OR
+            (g.end IS NULL AND u.spendExtras=0) OR (?=1 AND o.sku='mobile_trial'))`).get(owner,run,Date.now(),Number(Boolean(limits.trialPaused)));
           if (disallowed) return false;
           const exposure=budgetExposure(db);
           return exposure.day<=limits.dailyMicros && exposure.month<=limits.monthlyMicros && transition("reserved","dispatched");

@@ -56,6 +56,9 @@ struct SettingsView: View {
             MobileChatButton()
             if session.isMobileAccount, let id = session.connection?.id {
                 Section {
+                    NavigationLink { AccountUsageView(connectionID: id) } label: {
+                        Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
+                    }
                     NavigationLink { NativeTodayView(connectionID: id) } label: {
                         Label("Today and reminders", systemImage: "calendar")
                     }

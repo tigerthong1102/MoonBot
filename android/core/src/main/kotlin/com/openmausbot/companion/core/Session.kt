@@ -111,7 +111,15 @@ class Session(
     val pairingRequested: StateFlow<Boolean> = _pairingRequested.asStateFlow()
 
     private var registry = ConnectionRegistry()
+    private val _clientEpoch = MutableStateFlow(0L)
+    val clientEpoch = _clientEpoch.asStateFlow()
     private var client: CompanionClient? = null
+        set(value) {
+            if (field !== value) {
+                field = value
+                _clientEpoch.value++
+            }
+        }
     private var token: String? = null
     private var rotation = CandidateRotation(emptyList())
     private var streamJob: Job? = null
@@ -742,6 +750,11 @@ class Session(
         val list: CompanionClient.ReminderList,
         val remove: suspend (String) -> Boolean,
     )
+
+    suspend fun <T> mobileAccountRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
+        val origin = mobileClient(connectionId) ?: return null
+        return requestCurrent(origin, quietly = true, request = operation)
+    }
 
     suspend fun mobileToday(connectionId: String, since: Long): TodaySnapshot? {
         val origin = mobileClient(connectionId) ?: return null

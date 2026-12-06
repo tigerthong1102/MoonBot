@@ -1,6 +1,128 @@
 {
   "sourceLanguage": "en",
   "strings": {
+      "Available for AI": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Có thể dùng cho AI"
+            }
+          }
+        }
+      },
+      "Balance and usage": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Số dư và mức sử dụng"
+            }
+          }
+        }
+      },
+      "Balance and usage are unavailable. Try refreshing.": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Chưa xem được số dư và mức sử dụng. Hãy thử làm mới."
+            }
+          }
+        }
+      },
+      "Data unavailable": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Chưa có số liệu"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Dados indisponíveis"
+            }
+          }
+        }
+      },
+      "Earlier OpenRouter reservations still pending (before today, UTC)": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Khoản OpenRouter tạm giữ từ trước hôm nay (UTC) vẫn đang chờ"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Reservas pendentes do OpenRouter anteriores a hoje (UTC)"
+            }
+          }
+        }
+      },
+      "Loading balance and usage": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Đang tải số dư và mức sử dụng"
+            }
+          }
+        }
+      },
+      "Next credit expires": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Khoản tín dụng tiếp theo hết hạn"
+            }
+          }
+        }
+      },
+      "Pending reservation": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Khoản tạm giữ đang chờ"
+            }
+          }
+        }
+      },
+      "Refresh balance and usage": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Làm mới số dư và mức sử dụng"
+            }
+          }
+        }
+      },
+      "Settled usage": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Đã quyết toán"
+            }
+          }
+        }
+      },
+      "Your own API key today (UTC)": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Khóa API riêng hôm nay (UTC)"
+            }
+          }
+        }
+      },
     "AI Routines need a connected workspace": {
       "localizations": {
         "vi": {

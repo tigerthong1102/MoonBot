@@ -251,6 +251,7 @@ fun SettingsScreen(
                 if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
                     connection?.id?.let { id ->
                         key(id) {
+                            AccountUsageButton(session, id)
                             NativeTodayButton(session, id)
                             EraseMobileHistoryButton(session)
                         }

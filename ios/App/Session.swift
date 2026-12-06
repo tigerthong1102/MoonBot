@@ -552,6 +552,19 @@ final class Session: ObservableObject {
         }
     }
 
+    func accountUsage(connectionID: String, revision: UUID) async throws -> CompanionClient.AccountUsage {
+        guard isMobileAccount, connection?.id == connectionID, revision == clientRevision, let client else {
+            throw CancellationError()
+        }
+        let account = try await client.mobileHistoryScope().account
+        try Task.checkCancellation()
+        guard revision == clientRevision else { throw CancellationError() }
+        let result = try await client.accountUsage(account)
+        try Task.checkCancellation()
+        guard revision == clientRevision else { throw CancellationError() }
+        return result
+    }
+
     func mobileToday(connectionID: String, since: Int64) async throws -> (CompanionClient.TodayActivity, CompanionClient.ReminderList) {
         guard isMobileAccount, connection?.id == connectionID, let client else { throw CancellationError() }
         let generation = runtimeGeneration

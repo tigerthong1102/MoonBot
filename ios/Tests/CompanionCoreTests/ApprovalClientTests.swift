@@ -63,6 +63,41 @@ final class ApprovalClientTests: XCTestCase {
         )
     }
 
+    func testAccountUsageRequiresOwnerUnitsAndCompleteAmounts() async throws {
+        let body = #"{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"#
+        ApprovalRequestStub.responseBody = Data(body.utf8)
+        let result = try await client.accountUsage("alice")
+        XCTAssertEqual(result.available, -1)
+        XCTAssertNil(result.expires)
+        XCTAssertEqual(result.byokTodayUTC.pending, 1234567)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.httpMethod, "GET")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/account-usage")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "Authorization"), "Bearer paired-token")
+        XCTAssertNil(result.byokPendingBeforeTodayUTC)
+        func withPrior(_ value: String) -> Data {
+            Data((body.dropLast() + #","byokPendingBeforeTodayUTC":"# + value + "}").utf8)
+        }
+        for amount: Int64 in [0, 1, .max] {
+            ApprovalRequestStub.responseBody = withPrior(String(amount))
+            let usage = try await client.accountUsage("alice")
+            XCTAssertEqual(usage.byokPendingBeforeTodayUTC, amount)
+        }
+        for value in ["null", "-1", "1.5", "9223372036854775808", #""1""#] {
+            ApprovalRequestStub.responseBody = withPrior(value)
+            do {
+                _ = try await client.accountUsage("alice")
+                XCTFail("Invalid earlier reservation accepted")
+            } catch {}
+        }
+        for (key, replacement) in [("alice","bob"),("microUSD","USD"),("expires","missing"),("1234567","null"),("-1","0.5")] {
+            ApprovalRequestStub.responseBody = Data(body.replacingOccurrences(of: key, with: replacement).utf8)
+            do {
+                _ = try await client.accountUsage("alice")
+                XCTFail("Unexpected usage accepted for \(key)")
+            } catch {}
+        }
+    }
+
     override func tearDown() {
         session?.invalidateAndCancel()
         session = nil

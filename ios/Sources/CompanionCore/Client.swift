@@ -715,6 +715,39 @@ public struct CompanionClient: Sendable {
         public let historyGeneration: Int
     }
 
+    public struct AccountUsage: Decodable, Sendable {
+        public struct Usage: Decodable, Sendable {
+            public let settled, pending: Int64
+        }
+        let account, unit: String
+        public let available: Int64
+        public let expires: Int64?
+        public let byokTodayUTC: Usage
+        public let byokPendingBeforeTodayUTC: Int64?
+
+        private enum Keys: String, CodingKey { case account, unit, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC }
+
+        public init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Keys.self)
+            account = try fields.decode(String.self, forKey: .account)
+            unit = try fields.decode(String.self, forKey: .unit)
+            available = try fields.decode(Int64.self, forKey: .available)
+            expires = try fields.decode(Int64?.self, forKey: .expires)
+            byokTodayUTC = try fields.decode(Usage.self, forKey: .byokTodayUTC)
+            byokPendingBeforeTodayUTC = fields.contains(.byokPendingBeforeTodayUTC)
+                ? try fields.decode(Int64.self, forKey: .byokPendingBeforeTodayUTC) : nil
+            guard (byokPendingBeforeTodayUTC ?? 0) >= 0 else { throw URLError(.cannotParseResponse) }
+        }
+    }
+
+    public func accountUsage(_ account: String) async throws -> AccountUsage {
+        let result = try await send(makeRequest("GET", "/api/account-usage"), as: AccountUsage.self)
+        guard !account.isEmpty, result.account == account, result.unit == "microUSD" else {
+            throw URLError(.cannotParseResponse)
+        }
+        return result
+    }
+
     public func mobileHistoryScope() async throws -> MobileHistoryScope {
         try await send(makeRequest("GET", "/api/mobile-history"), as: MobileHistoryScope.self)
     }

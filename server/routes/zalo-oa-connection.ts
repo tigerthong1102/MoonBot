@@ -13,6 +13,8 @@ const input = z.discriminatedUnion("action", [
     appSecret: z.string().min(1).max(4096), webhookSecret: z.string().min(1).max(4096), redirectUri: z.string().min(1).max(2048) }).strict(),
   z.object({ action: z.literal("prepare"), callback: z.string().min(1).max(8192) }).strict(),
   z.object({ action: z.literal("approve"), id: z.uuid(), accountId: z.string().regex(/^[0-9]{1,32}$/) }).strict(),
+  z.object({ action: z.literal("refresh"), appId: z.string().regex(/^[0-9]{1,32}$/), accountId: z.string().regex(/^[0-9]{1,32}$/) }).strict(),
+  z.object({ action: z.literal("disconnect"), appId: z.string().regex(/^[0-9]{1,32}$/), accountId: z.string().regex(/^[0-9]{1,32}$/), confirmed: z.literal(true) }).strict(),
   z.object({ action: z.literal("cancel") }).strict(),
 ]);
 
@@ -35,10 +37,17 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
     if (path !== "/api/zalo-oa/connection") return PASS;
     res.setHeader("Cache-Control", "no-store");
     if (!isZaloDesktopOwner(local, auth) || !enabled() || !credentials) return json(res, 403, { error: "pilot-unavailable" });
-    if (method === "GET") return json(res, 200, { available: true });
+    if (method === "GET") {
+      try {
+        const result = await credentials.request("list", "0", "0");
+        if (!enabled() || !result.connections) return json(res, 503, { error: "pilot-unavailable" });
+        return json(res, 200, { available: true, connections: result.connections });
+      } catch { return json(res, 503, { error: "pilot-unavailable" }); }
+    }
     if (method !== "POST") return json(res, 405, { error: "method-not-allowed" });
     if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return json(res, 415, { error: "json-required" });
-    const cancel = () => manager?.cancel("desktop-owner");
+    const controller = new AbortController();
+    const cancel = () => { controller.abort(); manager?.cancel("desktop-owner"); };
     res.once("close", cancel);
     try {
       const body: unknown = await readBody(req, 16_384), parsed = input.safeParse(body);
@@ -47,6 +56,16 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
       if (!enabled() || res.destroyed) return;
       const sessions = getManager(), action = parsed.data, owner = "desktop-owner";
       if (action.action === "cancel") { sessions.cancel(owner); return json(res, 200, { state: "cancelled" }); }
+      if (action.action === "refresh") {
+        const state = await sessions.refresh(owner, action.appId, action.accountId, controller.signal);
+        if (!res.destroyed) return json(res, 200, { state });
+        return;
+      }
+      if (action.action === "disconnect") {
+        const state = await sessions.disconnect(owner, action.appId, action.accountId);
+        if (!res.destroyed) return json(res, 200, { state });
+        return;
+      }
       if (action.action === "start") {
         const redirect = URL.parse(action.redirectUri);
         if (!redirect || redirect.protocol !== "https:" || redirect.username || redirect.password || redirect.hash || redirect.search ||

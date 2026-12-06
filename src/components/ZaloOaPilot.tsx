@@ -5,20 +5,29 @@ import { api } from "@/state/api";
 const path = "/api/zalo-oa/connection";
 const localRequest = { mode: "same-origin", redirect: "error", cache: "no-store" } as const;
 type Review = { id: string; identity: { accountId: string; name: string } };
+type Connection = { appId: string; accountId: string };
 
 /** A local owner-only experiment; it never enables message sending. */
 export function ZaloOaPilot() {
   const appId = useRef<HTMLInputElement>(null), appSecret = useRef<HTMLInputElement>(null);
   const webhookSecret = useRef<HTMLInputElement>(null), redirectUri = useRef<HTMLInputElement>(null), callback = useRef<HTMLInputElement>(null);
-  const pending = useRef<AbortController | null>(null), started = useRef(false), expectedRedirect = useRef("");
+  const pending = useRef<AbortController | null>(null), started = useRef(false), expectedRedirect = useRef(""), selectedApp = useRef("");
   const [available, setAvailable] = useState(false), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
-  const [link, setLink] = useState(""), [review, setReview] = useState<Review>(), [confirmed, setConfirmed] = useState(false), [saved, setSaved] = useState(false);
+  const [link, setLink] = useState(""), [review, setReview] = useState<Review>(), [confirmed, setConfirmed] = useState(false);
+  const [saved, setSaved] = useState<Connection>(), [connections, setConnections] = useState<Connection[]>([]), [removeConfirmed, setRemoveConfirmed] = useState(false);
+  const [refreshed, setRefreshed] = useState(false), [removed, setRemoved] = useState(false);
   useEffect(() => {
     if (!["127.0.0.1", "localhost", "[::1]"].includes(window.location.hostname)) return;
     const controller = new AbortController();
     // A disabled pilot returns 403; use fetch here so that does not invalidate the owner's session.
-    void fetch(path, { ...localRequest, signal: controller.signal }).then(res => {
-      if (!controller.signal.aborted && res.ok) setAvailable(true);
+    void fetch(path, { ...localRequest, signal: controller.signal }).then(async res => {
+      if (!res.ok) return;
+      const data: unknown = await res.json();
+      if (!data || typeof data !== "object" || !("connections" in data) || !Array.isArray(data.connections) || data.connections.length > 32 ||
+        data.connections.some((row: Connection) => !row || typeof row.appId !== "string" || typeof row.accountId !== "string" ||
+          !/^[0-9]{1,32}$/.test(row.appId) || !/^[0-9]{1,32}$/.test(row.accountId))) return;
+      const list = data.connections.map((row: Connection) => ({ appId: row.appId, accountId: row.accountId }));
+      if (!controller.signal.aborted) { setConnections(list); setSaved(list[0]); setAvailable(true); }
     }).catch(() => {});
     return () => {
       controller.abort(); pending.current?.abort();
@@ -45,7 +54,7 @@ export function ZaloOaPilot() {
       if (url.origin !== "https://oauth.zaloapp.com" || url.pathname !== "/v4/oa/permission" ||
         url.searchParams.get("redirect_uri") !== redirect || url.searchParams.get("app_id") !== body.appId ||
         !url.searchParams.get("state") || !url.searchParams.get("code_challenge")) throw Error("invalid-provider");
-      expectedRedirect.current = redirect; setLink(url.href);
+      expectedRedirect.current = redirect; selectedApp.current = body.appId; setRemoved(false); setLink(url.href);
     } catch {
       if (started.current) { try { await send({ action: "cancel" }); started.current = false; } catch {} }
       setFailed(true);
@@ -68,12 +77,30 @@ export function ZaloOaPilot() {
     try {
       const result = await send<{ accountId: string }>({ action: "approve", id: review.id, accountId: review.identity.accountId });
       if (result.accountId !== review.identity.accountId) throw Error("invalid-account");
-      started.current = false; setReview(undefined); setSaved(true);
+      const connection = { appId: selectedApp.current, accountId: result.accountId };
+      started.current = false; setConnections(current => [...current, connection]); setSaved(connection); setReview(undefined);
     } catch { setFailed(true); }
   }
   async function cancel() {
     try { await send({ action: "cancel" }); } catch { setFailed(true); return; }
-    started.current = false; setLink(""); setReview(undefined); setConfirmed(false); setSaved(false);
+    started.current = false; setLink(""); setReview(undefined); setConfirmed(false); setSaved(undefined);
+  }
+  async function refresh() {
+    if (!saved) return;
+    try {
+      const result = await send<{ state: string }>({ action: "refresh", ...saved });
+      if (result.state !== "rotated") throw Error("refresh-unavailable");
+      setRefreshed(true);
+    } catch { setFailed(true); }
+  }
+  async function remove() {
+    if (!saved || !removeConfirmed) return;
+    try {
+      const result = await send<{ state: string }>({ action: "disconnect", ...saved, confirmed: true });
+      if (result.state !== "removed") throw Error("remove-unavailable");
+      const remaining = connections.filter(row => row.appId !== saved.appId || row.accountId !== saved.accountId);
+      setConnections(remaining); setSaved(remaining[0]); setRemoveConfirmed(false); setRefreshed(false); setRemoved(true);
+    } catch { setFailed(true); }
   }
   if (!available) return null;
   const field = "w-full min-w-0 rounded-md border border-hairline bg-card px-2 py-1 text-ink";
@@ -96,7 +123,18 @@ export function ZaloOaPilot() {
       <label><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> {t("zaloOaPilot.confirm")}</label>
       <button type="button" className="ui-button" disabled={busy || !confirmed} onClick={() => void approve()}>{t("zaloOaPilot.save")}</button>
     </div>}
-    {saved && <p role="status">{t("zaloOaPilot.saved")}</p>}
+    {saved && <div className="grid gap-2"><p role="status">{t("zaloOaPilot.saved")}</p>
+      <label>{t("zaloOaPilot.account")}<select className={field} value={JSON.stringify([saved.appId, saved.accountId])} onChange={event => {
+        const selection = connections.find(row => JSON.stringify([row.appId, row.accountId]) === event.target.value);
+        setSaved(selection); setRemoveConfirmed(false); setRefreshed(false);
+      }}>{connections.map(row => <option key={JSON.stringify([row.appId, row.accountId])} value={JSON.stringify([row.appId, row.accountId])}>
+        {row.accountId} ({row.appId})</option>)}</select></label>
+      <button type="button" className="ui-button" disabled={busy} onClick={() => void refresh()}>{t("zaloOaPilot.refresh")}</button>
+      {refreshed && <p role="status">{t("zaloOaPilot.refreshed")}</p>}
+      <label><input type="checkbox" checked={removeConfirmed} onChange={event => setRemoveConfirmed(event.target.checked)} /> {t("zaloOaPilot.removeConfirm")}</label>
+      <button type="button" className="ui-button" disabled={busy || !removeConfirmed} onClick={() => void remove()}>{t("zaloOaPilot.remove")}</button>
+    </div>}
+    {removed && <p role="status">{t("zaloOaPilot.removed")}</p>}
     {failed && <p role="alert">{t("zaloOaPilot.failed")}</p>}
     {(link || review) && <button type="button" className="ui-button" disabled={busy} onClick={() => void cancel()}>{t("zaloOaPilot.cancel")}</button>}
   </section>;

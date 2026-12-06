@@ -8,11 +8,12 @@ const refresh = z.string().min(1).max(4096).regex(/^[^\p{Cc}\p{Cf}\p{Cs}\s]+$/u)
 const value = z.object({ accessToken: secret, refreshToken: refresh, appSecret: secret, webhookSecret: secret,
   expiresAt: z.number().int().positive().safe() }).strict();
 const credential = z.object({ appId: id, accountId: id, revision, value }).strict();
+const connections = z.array(z.object({ appId: id, accountId: id, expiresAt: z.number().int().positive().safe() }).strict()).max(32);
 type Value = z.infer<typeof value>;
 export type ZaloOaCredentialRequest = { type: "openmausbot:zalo-oa-credential"; requestId: string;
-  action: "get" | "put" | "delete"; appId: string; accountId: string; expectedRevision?: string | null; value?: Value };
-type Result = { credential?: z.infer<typeof credential>; revision?: string };
-type Pending = { action: "get" | "put" | "delete"; appId: string; accountId: string; timer: ReturnType<typeof setTimeout>;
+  action: "get" | "put" | "delete" | "list"; appId: string; accountId: string; expectedRevision?: string | null; value?: Value };
+type Result = { credential?: z.infer<typeof credential>; revision?: string; connections?: z.infer<typeof connections> };
+type Pending = { action: "get" | "put" | "delete" | "list"; appId: string; accountId: string; timer: ReturnType<typeof setTimeout>;
   resolve: (result: Result) => void; reject: () => void };
 
 /** OA secrets travel only through the desktop utility process port, never the renderer or HTTP. */
@@ -21,10 +22,10 @@ export class ZaloOaDesktopCredentials {
   private readonly send: (message: ZaloOaCredentialRequest) => boolean;
   private readonly timeoutMs: number;
   constructor(send: (message: ZaloOaCredentialRequest) => boolean, timeoutMs = 15_000) { this.send = send; this.timeoutMs = timeoutMs; }
-  async request(action: "get" | "put" | "delete", appId: string, accountId: string,
+  async request(action: "get" | "put" | "delete" | "list", appId: string, accountId: string,
     expectedRevision?: string | null, replacement?: Value): Promise<Result> {
     if (!id.safeParse(appId).success || !id.safeParse(accountId).success || this.pending.size >= 8 ||
-      (action === "get" ? expectedRevision !== undefined || replacement !== undefined :
+      (action === "get" || action === "list" ? expectedRevision !== undefined || replacement !== undefined || (action === "list" && (appId !== "0" || accountId !== "0")) :
         (expectedRevision !== null && !revision.safeParse(expectedRevision).success) ||
           (action === "put" ? !value.safeParse(replacement).success : replacement !== undefined))) throw Error("credential store unavailable");
     const requestId = randomUUID();
@@ -34,7 +35,7 @@ export class ZaloOaDesktopCredentials {
       this.pending.set(requestId, { action, appId, accountId, timer, resolve, reject: () => reject(Error("credential store unavailable")) });
       let sent = false;
       try { sent = this.send({ type: "openmausbot:zalo-oa-credential", requestId, action, appId, accountId,
-        ...(action === "get" ? {} : { expectedRevision }), ...(replacement ? { value: replacement } : {}) }); } catch {}
+        ...(action === "get" || action === "list" ? {} : { expectedRevision }), ...(replacement ? { value: replacement } : {}) }); } catch {}
       if (!sent) { clearTimeout(timer); this.pending.delete(requestId); reject(Error("credential store unavailable")); }
     });
   }
@@ -45,11 +46,13 @@ export class ZaloOaDesktopCredentials {
     const pending = typeof msg.requestId === "string" ? this.pending.get(msg.requestId) : undefined;
     if (!pending) return true;
     this.pending.delete(msg.requestId as string); clearTimeout(pending.timer);
-    const stored = credential.safeParse(msg.credential), version = revision.safeParse(msg.revision);
+    const stored = credential.safeParse(msg.credential), version = revision.safeParse(msg.revision), listed = connections.safeParse(msg.connections);
     if (msg.ok !== true || (msg.credential !== undefined && (pending.action !== "get" || !stored.success ||
       stored.data.appId !== pending.appId || stored.data.accountId !== pending.accountId)) ||
-      (pending.action === "put" ? !version.success : msg.revision !== undefined)) { pending.reject(); return true; }
-    pending.resolve({ ...(stored.success ? { credential: stored.data } : {}), ...(version.success ? { revision: version.data } : {}) });
+      (pending.action === "put" ? !version.success : msg.revision !== undefined) ||
+      (pending.action === "list" ? !listed.success : msg.connections !== undefined)) { pending.reject(); return true; }
+    pending.resolve({ ...(stored.success ? { credential: stored.data } : {}), ...(version.success ? { revision: version.data } : {}),
+      ...(listed.success ? { connections: listed.data } : {}) });
     return true;
   }
 }

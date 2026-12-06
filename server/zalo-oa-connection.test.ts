@@ -14,10 +14,12 @@ it("requires explicit OA approval before persisting the verified tokens", async 
       if (action === "get") return { credential: stored };
       stored = undefined; return {};
     } } as unknown as ZaloOaDesktopCredentials;
+    let exchanges = 0;
     const request: typeof fetch = async url => new Response(JSON.stringify(String(url).includes("oauth.zaloapp.com")
-      ? { access_token: "access", refresh_token: "refresh", expires_in: 3600 }
+      ? { access_token: ++exchanges === 1 ? "access" : "access2", refresh_token: exchanges === 1 ? "refresh" : "refresh2", expires_in: 3600 }
       : { error: 0, data: { oaid: "2", name: "Example OA" } }));
-    const manager = createZaloOaConnectionManager({ ledger: createZaloOaRotationLedger(db), credentials, now: () => now, request });
+    const ledger = createZaloOaRotationLedger(db);
+    const manager = createZaloOaConnectionManager({ ledger, credentials, now: () => now, request });
     const start = manager.start("owner", "1", "app-secret", "webhook-secret");
     const preview = await manager.prepare("owner", new URLSearchParams({ code: "code", state: start.state, oa_id: "2" }));
     expect(preview.identity.accountId).toBe("2");
@@ -26,17 +28,26 @@ it("requires explicit OA approval before persisting the verified tokens", async 
     await expect(manager.approve("owner", preview.id, "3")).rejects.toThrow("oa-connection-unavailable");
     expect((await manager.approve("owner", preview.id, "2")).accountId).toBe("2");
     expect(stored).toMatchObject({ appId: "1", accountId: "2", value: { accessToken: "access", refreshToken: "refresh" } });
+    expect(ledger.currentGeneration("1", "2")).toMatch(/^[a-f0-9]{64}$/);
+    expect(await manager.disconnect("owner", "1", "2")).toBe("removed");
+    expect(stored).toBeUndefined();
+    const again = manager.start("owner", "1", "app-secret", "webhook-secret");
+    const previewAgain = await manager.prepare("owner", new URLSearchParams({ code: "new-code", state: again.state, oa_id: "2" }));
+    expect((await manager.approve("owner", previewAgain.id, "2")).accountId).toBe("2");
+    expect(stored).toMatchObject({ value: { refreshToken: "refresh2" } });
   } finally { db.close(); }
 });
 
 it("removes newly stored credentials if the owner cancels while saving", async () => {
   const db = new DatabaseSync(":memory:");
   try {
-    let release!: () => void, deleted = false;
+    let release!: () => void, began!: () => void, deleted = false;
     const gate = new Promise<void>(resolve => { release = resolve; });
+    const saving = new Promise<void>(resolve => { began = resolve; });
     const revision = "6a084fce-214e-454f-843a-19aed7e7e870";
     const credentials = { request: async (action: string) => {
-      if (action === "put") { await gate; return { revision }; }
+      if (action === "get") return {};
+      if (action === "put") { began(); await gate; return { revision }; }
       if (action === "delete") { deleted = true; return {}; }
       throw Error("unexpected read");
     } } as unknown as ZaloOaDesktopCredentials;
@@ -47,7 +58,7 @@ it("removes newly stored credentials if the owner cancels while saving", async (
     const start = manager.start("owner", "1", "app-secret", "webhook-secret");
     const preview = await manager.prepare("owner", new URLSearchParams({ code: "code", state: start.state, oa_id: "2" }));
     const approval = manager.approve("owner", preview.id, "2");
-    manager.cancel("owner"); release();
+    await saving; manager.cancel("owner"); release();
     await expect(approval).rejects.toThrow("oa-connection-outcome-unknown");
     expect(deleted).toBe(true);
   } finally { db.close(); }

@@ -18,6 +18,9 @@ test("OA credentials are scoped and updates are fenced by revision", async () =>
   assert.equal(saved.ok, true);
   const stored = await send({ action: "get" });
   assert.deepEqual(stored.credential.value, value);
+  const listed = await send({ action: "list", appId: "0", accountId: "0" });
+  assert.deepEqual(listed.connections, [{ appId: "1", accountId: "2", expiresAt: value.expiresAt }]);
+  assert.equal(JSON.stringify(listed).includes("refresh"), false);
   assert.equal((await send({ action: "put", expectedRevision: null, value })).ok, false);
   assert.equal((await send({ action: "delete", expectedRevision: randomUUID() })).ok, false);
   assert.equal((await send({ action: "delete", expectedRevision: saved.revision })).ok, true);

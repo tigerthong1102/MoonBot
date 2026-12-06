@@ -12,11 +12,12 @@ it("clears secrets and requires an explicit OA confirmation before saving", asyn
   setLocale("vi");
   const actions: string[] = [];
   vi.stubGlobal("fetch", async (_path: string, init: RequestInit = {}) => {
-    if (init.method !== "POST") return Response.json({ available: true });
+    if (init.method !== "POST") return Response.json({ available: true, connections: [] });
     const body = JSON.parse(String(init.body)) as { action: string };
     actions.push(body.action);
     if (body.action === "start") return Response.json({ authorizationUrl: "https://oauth.zaloapp.com/v4/oa/permission?state=fixture&app_id=1&redirect_uri=https%3A%2F%2Fexample.test%2Fcallback&code_challenge=fixture" });
     if (body.action === "prepare") return Response.json({ id: "fixture", identity: { accountId: "2", name: "Fixture OA" } });
+    if (body.action === "disconnect") return Response.json({ state: "removed" });
     return Response.json({ accountId: "2" });
   });
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
@@ -40,5 +41,12 @@ it("clears secrets and requires an explicit OA confirmation before saving", asyn
     approve.click();
     await vi.waitFor(() => expect(host.textContent).toContain("Tính năng nhận và gửi tin chưa được bật"));
     expect(actions).toEqual(["start", "prepare", "approve"]);
+    const remove = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Xóa quyền trên thiết bị"))!;
+    expect(remove.disabled).toBe(true);
+    (host.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    await vi.waitFor(() => expect(remove.disabled).toBe(false));
+    remove.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Đã xóa quyền trên thiết bị"));
+    expect(actions).toEqual(["start", "prepare", "approve", "disconnect"]);
   } finally { flushSync(() => root.unmount()); host.remove(); }
 });

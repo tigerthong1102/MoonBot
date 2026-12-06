@@ -4,6 +4,7 @@ import { createZaloOaCodeExchange } from "./zalo-oa-token.ts";
 import type { createZaloOaRotationLedger } from "./zalo-oa-rotation-ledger.ts";
 import type { ZaloOaDesktopCredentials } from "./zalo-oa-desktop-credentials.ts";
 import { verifyZaloOaIdentity } from "./zalo-oa-identity.ts";
+import { refreshZaloOaCredential } from "./zalo-oa-refresh.ts";
 
 type Identity = Awaited<ReturnType<typeof verifyZaloOaIdentity>>;
 type Tokens = { accessToken: string; refreshToken: string; expiresIn: number };
@@ -15,7 +16,7 @@ type Session = { appId: string; appSecret: string; webhookSecret: string; expire
 export function createZaloOaConnectionManager(options: { ledger: ReturnType<typeof createZaloOaRotationLedger>;
   credentials: ZaloOaDesktopCredentials; now?: () => number; request?: typeof fetch }) {
   const now = options.now ?? Date.now, request = options.request ?? fetch;
-  const attempts = createZaloOaAuthorizationAttempts(now), sessions = new Map<string, Session>();
+  const attempts = createZaloOaAuthorizationAttempts(now), sessions = new Map<string, Session>(), operating = new Set<string>();
   const discard = (owner: string, session: Session) => {
     if (sessions.get(owner) !== session) return;
     clearTimeout(session.timer); attempts.cancel(owner); session.controller.abort(); sessions.delete(owner);
@@ -31,7 +32,7 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
     start(owner: string, appId: string, appSecret: string, webhookSecret: string) {
       if (!owner || owner.length > 256 || !/^[0-9]{1,32}$/.test(appId) ||
         !/^[\x21-\x7e]{1,4096}$/.test(appSecret) || !/^[\x21-\x7e]{1,4096}$/.test(webhookSecret) ||
-        sessions.has(owner) || sessions.size >= 64) throw Error("oa-connection-unavailable");
+        sessions.has(owner) || sessions.size >= 64 || operating.size > 0) throw Error("oa-connection-unavailable");
       const attempt = attempts.start(owner), controller = new AbortController();
       const session: Session = { appId, appSecret, webhookSecret, expires: attempt.expires, controller,
         phase: "authorizing", cancelled: false, timer: setTimeout(() => cancel(owner), 600_000) };
@@ -66,6 +67,12 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
       session.phase = "saving";
       let storedRevision: string | undefined;
       try {
+        const previous = await options.credentials.request("get", session.appId, accountId);
+        if (session.cancelled || now() >= expiresAt || previous.credential) throw Error();
+        const generation = options.ledger.currentGeneration(session.appId, accountId);
+        const receipt = generation ? options.ledger.beginReauthorizationAfterLoss(session.appId, accountId, generation, session.tokens.refreshToken) :
+          options.ledger.beginReauthorization(session.appId, accountId, undefined, session.tokens.refreshToken);
+        if (!receipt) throw Error();
         const saved = await options.credentials.request("put", session.appId, accountId, null, {
           accessToken: session.tokens.accessToken, refreshToken: session.tokens.refreshToken,
           appSecret: session.appSecret, webhookSecret: session.webhookSecret, expiresAt,
@@ -85,12 +92,34 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
         if (readback.credential?.revision !== storedRevision || !value || value.refreshToken !== session.tokens.refreshToken ||
           value.accessToken !== session.tokens.accessToken || value.appSecret !== session.appSecret ||
           value.webhookSecret !== session.webhookSecret || value.expiresAt !== expiresAt) throw Error();
+        if (!options.ledger.completeReauthorization(session.appId, accountId, receipt, value.refreshToken)) throw Error();
         const identity = session.identity; discard(owner, session);
         return identity;
       } catch {
         if (sessions.get(owner) === session) { session.phase = "uncertain"; session.tokens = undefined; session.appSecret = ""; session.webhookSecret = ""; }
         throw Error("oa-connection-outcome-unknown");
       }
+    },
+    async refresh(owner: string, appId: string, accountId: string, signal: AbortSignal) {
+      const scope = JSON.stringify([appId, accountId]);
+      if (!owner || sessions.has(owner) || operating.has(scope)) return "unavailable" as const;
+      operating.add(scope);
+      try { return await refreshZaloOaCredential({ appId, accountId, signal, credentials: options.credentials,
+        ledger: options.ledger, request, now }); }
+      finally { operating.delete(scope); }
+    },
+    async disconnect(owner: string, appId: string, accountId: string) {
+      const scope = JSON.stringify([appId, accountId]);
+      if (!owner || sessions.has(owner) || operating.has(scope)) return "unavailable" as const;
+      operating.add(scope);
+      try {
+        const stored = (await options.credentials.request("get", appId, accountId)).credential;
+        if (!stored) return "removed" as const;
+        await options.credentials.request("delete", appId, accountId, stored.revision);
+        if ((await options.credentials.request("get", appId, accountId)).credential) return "unavailable" as const;
+        return "removed" as const;
+      } catch { return "unavailable" as const; }
+      finally { operating.delete(scope); }
     },
     cancel,
   };

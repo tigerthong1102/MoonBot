@@ -15,7 +15,7 @@ private final class AiTwinRequestStub: URLProtocol {
         )!
         let body = request.httpMethod == "GET"
             ? #"{"twin":{"id":"twin","name":"Owner","revision":2,"paused":false},"preview":{"key":"provider","name":"Fixture","model":"test"}}"#
-            : #"{"draft":"A private response"}"#
+            : request.url?.path.hasSuffix("/lookup") == true ? #"{"lesson":null,"verification":"scanning"}"# : #"{"draft":"A private response"}"#
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -39,9 +39,10 @@ final class AiTwinClientTests: XCTestCase {
         let status = try await client.aiTwin()
         let profile = try XCTUnwrap(status.twin)
         let provider = try XCTUnwrap(status.preview)
-        _ = try await client.askAiTwin(profile, question: "Private", action: .semantic, provider: provider)
+        let lookup = try await client.askAiTwin(profile, question: "Private", action: .semantic, provider: provider)
         let draft = try await client.askAiTwin(profile, question: "Private", action: .draft, provider: provider)
 
+        XCTAssertEqual(lookup.verification, "scanning")
         XCTAssertEqual(draft.draft, "A private response")
         XCTAssertEqual(AiTwinRequestStub.requests.map { $0.url?.host }, Array(repeating: "paired.example", count: 3))
         XCTAssertEqual(AiTwinRequestStub.requests.map { $0.value(forHTTPHeaderField: "Authorization") }, Array(repeating: "Bearer paired-token", count: 3))

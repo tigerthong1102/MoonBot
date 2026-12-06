@@ -689,6 +689,7 @@ public struct CompanionClient: Sendable {
         public let account: String?
         public let revision: Int
         public let reminders: [Schedule]
+        public let canEdit: Bool?
     }
 
     public func mobileToday(since: Int64) async throws -> TodayActivity {
@@ -699,7 +700,8 @@ public struct CompanionClient: Sendable {
         try await send(makeRequest("GET", "/api/reminders"), as: ReminderList.self)
     }
 
-    public func editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String) async throws -> ReminderList {
+    public func editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String, updating: Bool = false) async throws -> ReminderList {
+        if updating && (scope.canEdit != true || title == nil || !scope.reminders.contains(where: { $0.id == id })) { throw APIError.badURL }
         guard let account = scope.account else { throw APIError.badURL }
         var body: [String: Any] = ["account": account, "revision": scope.revision, "id": id]
         if let title {
@@ -707,7 +709,7 @@ public struct CompanionClient: Sendable {
             body["time"] = time
             body["timeZone"] = timeZone
         }
-        let path = title == nil ? "/api/reminders/remove" : "/api/reminders/create"
+        let path = updating ? "/api/reminders/update" : (title == nil ? "/api/reminders/remove" : "/api/reminders/create")
         return try await send(makeRequest("POST", path, body: body), as: ReminderList.self)
     }
 

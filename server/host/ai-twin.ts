@@ -402,7 +402,7 @@ export function createAiTwinHost(deps: {
     return { sources: new Map(), bytes: 0, personal: needsBatch ? twinEvidenceBatch() : undefined };
   }
 
-  function automaticConflicts(auth: RequestAuth, threads: Set<string>, saved: readonly ReviewedTwinSource[], snapshot: LearningSnapshot, epoch: string) {
+  function automaticConflicts(auth: RequestAuth, threads: Set<string>, snapshot: LearningSnapshot, epoch: string) {
     const batch = snapshot.savedScan!;
     const facts = new Map<string, ReturnType<typeof summarizeTwinConflicts>>();
     const stamps = new Map<string, string>();
@@ -434,69 +434,50 @@ export function createAiTwinHost(deps: {
       else if (checked?.deniedReceipts) conflictFacts.put(thread, stamp, summary, { deniedAtChange: evidenceChanges });
       facts.set(thread, summary);
     }
-    const conflicts = savedTwinConflicts(facts, saved);
-    if (!conflicts) { batch.status = "too_large"; return; }
-    return { conflicts, current: () => [...stamps].every(([thread, stamp]) => savedProofStamp(auth, thread, epoch) === stamp) };
+    return { facts, current: () => [...stamps].every(([thread, stamp]) => savedProofStamp(auth, thread, epoch) === stamp) };
   }
 
   let evidenceChanges = 0;
-  type ScopedPath = { stamp: string; changes: number; path: Message[]; anchor: TwinReceiptFingerprint };
-  function savedScope(auth: RequestAuth, saved: readonly ReviewedTwinSource[], snapshot: LearningSnapshot, paths: Map<string, ScopedPath>) {
+  function savedScope(auth: RequestAuth, saved: readonly ReviewedTwinSource[], snapshot: LearningSnapshot) {
     if (!desktop) return;
     const consent = privateStore.reviewContext();
     if (consent.twin?.paused) return null;
     const selection = learningSources(auth, consent.sourceIds, consent.allPersonal);
     if (selection.status) { if (snapshot.savedScan) snapshot.savedScan.status = selection.status; return null; }
-    const selected = new Set(selection.sources);
+    const selected = new Set(selection.sources), explicit = new Set(consent.sourceIds);
     if (!selected.size || new Set([...selected, ...saved.map(source => source.thread)]).size < 2) return;
-    if (consent.allPersonal && consent.scopeEpoch && !consent.sourceIds.length && saved.every(source => selected.has(source.thread))) {
-      const automatic = automaticConflicts(auth, selected, saved, snapshot, consent.scopeEpoch);
-      if (!automatic) return null;
-      return { selected, explicit: new Set<string>(), snapshot, rows: [] as TwinLearningRow[], automatic };
-    }
-    const stamps = new Map<string, string>();
-    const explicit = new Set(consent.sourceIds);
-    const scan = snapshot.savedScan;
-    if (scan && consent.allPersonal && consent.scopeEpoch && explicit.size) {
-      for (const thread of selected) {
-        if (explicit.has(thread)) continue;
-        const stamp = savedProofStamp(auth, thread, consent.scopeEpoch);
-        if (!stamp) continue;
-        stamps.set(thread, stamp);
-        const cached = paths.get(thread);
-        if (cached && cached.stamp === stamp && cached.changes === evidenceChanges && scan.remainingMessages > 0) {
-          scan.remainingMessages--;
-          if (deps.desktopProof!.provesFingerprints!(consent.scopeEpoch, thread, [cached.anchor]) &&
-              savedProofStamp(auth, thread, consent.scopeEpoch) === stamp) {
-            snapshot.sources.set(thread, { path: cached.path, owner: true });
-          }
-        }
-      }
-    }
-    const rows = learnedRows(auth, selection.sources, false, true, false, snapshot);
+    const receiptThreads = new Set([...selected].filter(thread => !explicit.has(thread) &&
+      Boolean(savedProofStamp(auth, thread, consent.scopeEpoch))));
+    const automatic = consent.allPersonal && consent.scopeEpoch && receiptThreads.size
+      ? automaticConflicts(auth, receiptThreads, snapshot, consent.scopeEpoch) : undefined;
+    if (snapshot.savedScan?.status) return null;
+    const fresh = automatic ? [...selected].filter(thread => !automatic.facts.has(thread)) : selection.sources;
+    const rows = learnedRows(auth, fresh, false, true, false, snapshot);
     if (snapshot.savedScan?.status || snapshot.savedScan?.redaction !== heldSecretPolicyRevision()) return null;
-    for (const [thread, stamp] of stamps) {
-      const checked = snapshot.sources.get(thread);
-      if (!checked?.owner || !checked.path || snapshot.exhausted || savedProofStamp(auth, thread, consent.scopeEpoch) !== stamp) continue;
-      const first = checked.path.find(line => line.role === "user");
-      const anchor = first && fingerprintDesktopTwinRows([first])?.[0];
-      if (anchor) paths.set(thread, { stamp, changes: evidenceChanges, path: checked.path, anchor });
-    }
-    return { selected, explicit, snapshot, rows };
+    return { selected, explicit, snapshot, rows, automatic };
   }
 
   function recheckSelectedConflicts(scope: ReturnType<typeof savedScope>, saved: readonly ReviewedTwinSource[], valid: Set<string>) {
     if (!scope || !valid.size) return valid;
-    if (scope.automatic) {
-      for (const digest of scope.automatic.conflicts) valid.delete(digest);
-      return valid;
-    }
     const { selected, rows } = scope;
     const approved = saved.filter(source => valid.has(source.digest));
     for (const thread of new Set(approved.map(source => source.thread).filter(thread => !selected.has(thread)))) {
       const path = store.savedSourcePath(thread, approved.filter(source => source.thread === thread).map(source => source.message), unresolvedIndirectTwinEvidence);
       if (!path) return new Set<string>();
       rows.push(...threadRows(thread, false, true, path));
+    }
+    if (scope.automatic) {
+      const facts = new Map(scope.automatic.facts);
+      for (const thread of new Set(rows.map(row => row.thread))) {
+        facts.set(thread, summarizeTwinConflicts(thread, rows.filter(row => row.thread === thread)));
+      }
+      const conflicts = savedTwinConflicts(facts, approved);
+      if (!conflicts) {
+        if (scope.snapshot.savedScan) scope.snapshot.savedScan.status = "too_large";
+        return new Set<string>();
+      }
+      for (const digest of conflicts) valid.delete(digest);
+      return valid;
     }
     withholdConflictingLessons(rows, approved, valid);
     return valid;
@@ -532,7 +513,6 @@ export function createAiTwinHost(deps: {
 
   function storeFor(auth: RequestAuth, releaseDetails: () => boolean, verifying?: (status: TwinLookupVerification, unavailable?: string[]) => void) {
     const savedScan = Object.assign(twinEvidenceBatch(), { unsupported: new Set<string>() });
-    const scopedPaths = new Map<string, ScopedPath>();
     let savedBytes = 0;
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
@@ -545,7 +525,7 @@ export function createAiTwinHost(deps: {
       const checkedStamps = new Map<string, { epoch: string; stamp: string }>();
       const pendingProofs: Array<{ source: ReviewedTwinSource; stamp: string; anchors: TwinReceiptFingerprint[] }> = [];
       const snapshot: LearningSnapshot = { sources: new Map(), bytes: savedBytes, savedScan };
-      const scope = savedScope(auth, sources, snapshot, scopedPaths);
+      const scope = savedScope(auth, sources, snapshot);
       savedBytes = snapshot.bytes;
       if (scope === null) {
         reportVerification();
@@ -628,10 +608,10 @@ export function createAiTwinHost(deps: {
         verifying?.("incomplete");
         return new Set<string>();
       }
-      reportVerification();
       if (scope?.automatic && !scope.automatic.current()) { verifying?.("scanning"); return new Set<string>(); }
       if (scope?.rows.some(row => row.incompleteEvidence)) verifying?.("incomplete");
       const current = recheckSelectedConflicts(scope, sources, valid);
+      reportVerification();
       for (const { source, stamp, anchors } of pendingProofs) {
         if (current.has(source.digest)) savedProofs.remember(source, stamp, anchors);
       }

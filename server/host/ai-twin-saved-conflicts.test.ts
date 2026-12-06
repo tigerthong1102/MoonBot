@@ -20,10 +20,10 @@ it("shares the bounded question cache across sources and releases expired capaci
     for (let i = 0; i < 1_536; i++) facts.answers.set(String(i), "hash");
     for (let i = 0; i < 16; i++) cache.put(String(i), "stamp", facts, anchor);
     expect(cache.get("15", "stamp")).toBeDefined();
-    cache.put("next", "stamp", facts, anchor);
+    expect(cache.put("next", "stamp", facts, anchor)).toBe(false);
     expect(cache.get("next", "stamp")).toBeUndefined();
     clock.mockReturnValue(60_001);
-    cache.put("next", "stamp", facts, anchor);
+    expect(cache.put("next", "stamp", facts, anchor)).toBe(true);
     expect(cache.get("next", "stamp")).toBeDefined();
     expect(cache.get("15", "stamp")).toBeUndefined();
   } finally { clock.mockRestore(); }

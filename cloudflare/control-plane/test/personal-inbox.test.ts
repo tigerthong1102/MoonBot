@@ -1441,7 +1441,7 @@ it.each(["selected", "all", "membership-race", "revoke-race", "expired-lease"] a
   15000,
 );
 
-async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number) {
+async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number, personalized = false) {
   const { generatedGrantMessage, generatedPostMessage } = await import("../../../electron/twin-generated-message.mjs");
   const enabled = { INBOX_GENERATED_ANSWER: "1" };
   const db = env.INBOX_DB,
@@ -1495,7 +1495,7 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
     await api(desktop.cookie, undefined, "?rooms=1")
   ).json<{ rooms: { ref: string; id: string }[] }>();
   const roomRef = choices.rooms.find((r) => r.id === room)!.ref;
-  const provider = { key: uuid(), name: "Fixture", model: "fixture-model", destination: "https://model.example.test" };
+  const provider = { key: uuid(), name: "Fixture", model: "fixture-model", destination: "https://model.example.test", ...(personalized && { release: "a".repeat(64), recipient: peer.id }) };
   const expires = Date.now() + 540000,
     fields = { origin, owner, id, twin, revision: 1, pairing, provider, expires, rooms: broad ?? [roomRef],dailyLimit };
   const grant = await api(desktop.cookie, {
@@ -1532,8 +1532,8 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
     inputHash: string,
     answer: string,
   ) => {
-    const signature = await sign(generatedPostMessage({ ...fields, ...job, inputHash, answer }));
-    return { action: "finish", source: job.source, nonce: job.nonce, answer, signature };
+    const signature = await sign(generatedPostMessage({ ...fields, ...job, reviewed:true, release: provider.release, recipient: provider.recipient, inputHash, answer }));
+    return { action: "finish", source: job.source, nonce: job.nonce, answer, reviewed:true, signature };
   };
   return {
     room,
@@ -1554,6 +1554,17 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
     enabled,sign,fields,
   };
 }
+
+it.each([["", 60_000], ["?ownerReview=1", 300_000]] as const)("bounds the claim lifetime for review capability %s", async (query, limit) => {
+  const f = await generatedFixture();
+  expect((await f.approve()).ok).toBe(true);
+  expect((await f.post("When are you open?")).ok).toBe(true);
+  const res = await f.api(f.desktop.cookie, { action: "claim" }, query);
+  const { now, challenge } = await res.json<{ now: number; challenge: { expires: number } }>();
+  expect(challenge.expires - now).toBeGreaterThan(limit - 5_000);
+  expect(challenge.expires - now).toBeLessThanOrEqual(limit + 1_000);
+  expect(challenge.expires).toBeLessThanOrEqual(f.fields.expires);
+});
 
 it.each([false, true])(
   "requires a noticed ordinary text, a single paid attempt and a signed generated answer (group %s)",
@@ -2112,4 +2123,25 @@ it("preserves owner Stop while rollout is disabled and never renews after it is 
   expect(await stopped.json()).toMatchObject({ revoked: true, id: f.id });
   expect((await f.api(f.desktop.cookie, { action: "lease" })).status).toBe(409);
   expect(await generatedNotice(f, f.room)).toBeUndefined();
+});
+
+it("requires a named direct recipient and separate approval to post a personalized generated reply", async () => {
+  const f = await generatedFixture(false, false, undefined, undefined, true);
+  expect((await f.approve()).status).toBe(409);
+  expect((await f.approve("generated-approved-lesson-v4")).status).toBe(200);
+  const notice = async (params: string) => (await call("twin-generated?notice=" + f.room + params, f.peer.cookie, undefined, { INBOX_GENERATED_ANSWER: "1" })).json<{ notice: { id: string; personalized: boolean } | null }>();
+  expect((await notice("")).notice).toBeNull();
+  const consent = (await notice("&personalized=1")).notice!;
+  expect(consent.personalized).toBe(true);
+  expect(consent.id).not.toBe(f.id);
+  await f.post("No consent", f.id);
+  expect(await f.claim()).toBeNull();
+  await f.post("Use the approved information?", consent.id);
+  const job = (await f.claim())!;
+  const input = await (await f.dispatch(job)).json<{ inputHash: string }>();
+  const signed = await f.finish(job, input.inputHash, "Owner-approved answer");
+  const { reviewed: removed, ...unreviewed } = signed;
+  expect(removed).toBe(true);
+  expect((await f.api(f.desktop.cookie, unreviewed)).status).toBe(409);
+  expect((await f.api(f.desktop.cookie, signed)).ok).toBe(true);
 });

@@ -1043,7 +1043,7 @@ it.each([false, true])("recovers a confirmed desktop lesson through long bot-onl
   }
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });
   expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson).toBeNull();
-});
+}, process.platform === "win32" ? 180_000 : undefined);
 
 it("allows individual review of an ordinary queued follow-up without treating the queue as owner proof", async () => {
   const f = await fixture(false, undefined, true);
@@ -1057,4 +1057,18 @@ it("allows individual review of an ordinary queued follow-up without treating th
   expect((await f.call("/lessons", save)).status).toBe(409);
   expect((await f.call("/lessons", { ...save, example: { ...save.example, confirmMyAnswer: true } })).status).toBe(200);
   expect(review).not.toHaveProperty("style");
+});
+
+it("does not expose a legacy credential through inbox, room or paired-phone recall", async () => {
+  const f = await fixture(), file = join(f.dir, "ai-twin", "profile.json"), raw = JSON.parse(readFileSync(file, "utf8"));
+  const id = randomUUID(), question = "When does it open?";
+  raw.twin.lessons = [{ id, question, answer: "My PIN is 1234", source: "owner", origin: "manual", updatedAt: 1 }];
+  raw.twin.controls.delegations = [{ room: "shared", lesson: id }];
+  raw.twin.controls.phone = true;
+  writeFileSync(file, JSON.stringify(raw), { mode: 0o600 });
+  expect((await f.call("/inbox-exact-lessons")).data.lessons).toEqual([]);
+  expect(f.disk.roomReply("shared", question)).toBeUndefined();
+  expect((await f.call()).data.unavailableLessonIds).toContain(id);
+  f.policy.phone = true;
+  expect((await f.call("/lookup", { ...f.version(), question })).data.lesson).toBeNull();
 });

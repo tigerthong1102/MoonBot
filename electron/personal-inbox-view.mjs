@@ -1,3 +1,5 @@
+import { showInboxReview } from "./twin-inbox-review-window.mjs";
+import { confirmInboxPages } from "./twin-inbox-review.mjs";
 import { generatedStatus, recoverGenerated } from "./twin-online-generated.mjs";
 import { readExactStatus,recoverExact } from "./twin-online-exact.mjs";
 import { exactReplyJournal } from "./twin-exact-journal.mjs";
@@ -152,7 +154,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   }
 }
 
-export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, localRuntime, translate }) {
+export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, inboxProof, localRuntime, translate }) {
   const metadata = createRequire(import.meta.url)("../package.json");
   function origin() {
     return configuredInboxOrigin(process.env.STARTUPBOT_INBOX_ORIGIN, metadata.startupbotInboxOrigin,
@@ -246,29 +248,66 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         throw Error("pairing_unavailable");
       const current = () => !win.isDestroyed() && isLocal(win) && origin() === base && localRuntime() === runtime;
       const localView = async (route) => {
-        const response = await localRequest(route, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+        const response = await localRequest(route, { headers: route.startsWith("/api/ai-twin/inbox-generated") ? inboxProof(route) : {}, cache: "no-store", signal: AbortSignal.timeout(10000) });
         if (!response.ok) throw Error("pairing_unavailable");
         return response.json();
       };
       const instance = createTwinInboxPairing({
         exactJournal, generatedJournal,
-        generatedProfile: () => localView("/api/ai-twin/inbox-generated"),
+        generatedProfile: choices => localView("/api/ai-twin/inbox-generated" + (choices ? "?release=choices" : "")),
+        confirmGeneration: ({ room, title, question, provider, signal }) => confirmInboxPages({
+          fields: [provider.name, provider.model, provider.destination, title, room, provider.recipient, question],
+          current, signal, translate, show: options => showInboxReview(win, options, skins.get(win)),
+        }),
         generate: async (body, signal) => {
           if (!current()) throw Error("generated_reply_unavailable");
           const res = await localRequest("/api/ai-twin/inbox-generated", { method: "POST", cache: "no-store", signal,
-            headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+            headers: { "content-type": "application/json", ...inboxProof("/api/ai-twin/inbox-generated", body) }, body: JSON.stringify(body) });
           if (!res.ok || !current()) throw Error("generated_reply_unavailable");
-          return res.json();
+          const result = await res.json();
+          if (body.release && typeof result.reviewedLesson === "boolean") {
+            if (!result.reviewedLesson) return { answer: translate("personalInbox.ownerReview") };
+            const answer = result.format === "list" ? "\n• " + result.answer : result.format === "short" ? result.answer : "\n" + result.answer;
+            return { answer: translate("personalInbox.releasedAnswer", { answer }) };
+          }
+          return result;
         },
+        reviewGenerated: ({ room, title, question, answer, signal }) => confirmInboxPages({
+          fields: [title, room, question, answer], purpose: "publish",
+          current, signal, translate, show: options => showInboxReview(win, options, skins.get(win)),
+        }),
         approveGenerated: async ({ grant, chosen, kinds }) => {
           const p = grant.provider;
           const consent = await dialog.showMessageBox(win, {
             type: "question", message: translate("personalInbox.generatedTitle"),
-            detail: [translate("personalInbox.generatedTerms"), p.name, p.model, p.destination,
+            detail: [translate("personalInbox.reviewedTerms"), p.name, p.model, p.destination,
               grant.origin, grant.owner, ...kinds.map(kind => translate(kind === "direct" ? "personalInbox.generatedAllDirect" : "personalInbox.generatedAllGroups")), ...chosen.map(r => r.title + " (" + r.id + ")"), ...(grant.dailyLimit !== undefined ? [translate("personalInbox.generatedOngoingTerms", {count: grant.dailyLimit})] : []), new Date(grant.expires).toLocaleString()].join("\n\n"),
             buttons: [translate("native.common.cancel"), translate("personalInbox.generatedOffer")], defaultId: 0, cancelId: 0,
           });
-          return consent.response === 1;
+          if (consent.response !== 1) return false;
+          if (grant.dailyLimit !== undefined || kinds.length || chosen.length !== 1 || chosen[0].kind !== "direct" || !chosen[0].recipient) return true;
+          const view = await localView("/api/ai-twin/inbox-generated?release=choices");
+          for (const lesson of view.choices ?? []) {
+            const review = await dialog.showMessageBox(win, {
+              type: "question", message: translate("personalInbox.personalizedScope"),
+              detail: [chosen[0].title, p.name, p.model, p.destination, lesson.question, lesson.answer,
+                translate("personalInbox.format" + lesson.format)].join("\n\n"),
+              buttons: [translate("native.common.cancel"), translate("personalInbox.currentOnly"), translate("personalInbox.shareLesson"), translate("personalInbox.nextLesson")],
+              cancelId: 0, defaultId: 1,
+            });
+            if (review.response === 0) return false;
+            if (review.response === 1) return true;
+            if (review.response === 2) {
+              const confirmed = await confirmInboxPages({
+                purpose: "release", current, translate, signal: AbortSignal.timeout(Math.max(1, grant.expires - Date.now())),
+                fields: [p.name, p.model, p.destination, chosen[0].title, chosen[0].id, chosen[0].recipient,
+                  lesson.question, lesson.answer, translate("personalInbox.format" + lesson.format)],
+                show: options => showInboxReview(win, options, skins.get(win)),
+              });
+              return confirmed ? { release: lesson.digest } : false;
+            }
+          }
+          return true;
         },
         approveExact: async ({ grant, all, chosen }) => {
           const roomNames = all

@@ -1,6 +1,7 @@
 import {
   AI_TWIN_LESSON_ANSWER_MAX, AI_TWIN_LESSON_QUESTION_MAX, type AiTwinLearnedStyle, type AiTwinLearningExample, type AiTwinLearningView,
 } from "../shared/ai-twin.ts";
+import { sensitiveTwinLesson } from "../shared/ai-twin-sensitive.ts";
 import { holdsCredential, redactSecretsInText } from "../shared/redact.ts";
 import { createHash } from "node:crypto";
 import { routedWorkMarker } from "./delta-context.ts";
@@ -434,7 +435,7 @@ export function twinLearningView(
   }
   for (const entry of candidates.values()) {
     const candidate = target ? entry.target : entry.candidate;
-    if (entry.conflict || !candidate) continue;
+    if (entry.conflict || !candidate || sensitiveTwinLesson({ question: entry.question, answer: candidate.text })) continue;
     if (!candidate.question) {
       const key = candidate.text.normalize("NFC").trim();
       if (suggestedText.has(key)) continue;
@@ -449,6 +450,8 @@ export function twinLearningView(
     const messageKey = thread + ":" + message, fallbackKey = fallbackKeys.get(messageKey);
     const available = !supplementalByParent.has(messageKey) && (!paired.has(messageKey) || Boolean(fallbackKey && !candidates.get(fallbackKey)?.conflict));
     if (!evidenceOnly && sourceEligible && (!/[?？]$/u.test(text) || hasAnswerLabel(text)) && !hasQuestionLabel(text) && text.length <= AI_TWIN_LESSON_ANSWER_MAX && available) {
+      const question = fallbackKey ? candidates.get(fallbackKey)?.question : undefined;
+      if (sensitiveTwinLesson({ question: question ?? "", answer: text })) continue;
       const key = text.normalize("NFC").trim();
       if (suggestedText.has(key)) continue;
       suggestedText.add(key);

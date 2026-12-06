@@ -10,12 +10,12 @@ import { PASS, type RouteHandler } from "./table.ts";
 
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("start"), appId: z.string().regex(/^[0-9]{1,32}$/),
-    appSecret: z.string().min(1).max(4096), webhookSecret: z.string().min(1).max(4096), redirectUri: z.string().min(1).max(2048) }).strict(),
+    appSecret: z.string().min(1).max(4096), webhookSecret: z.string().min(1).max(4096), redirectUri: z.string().min(1).max(2048), startId: z.uuid().optional() }).strict(),
   z.object({ action: z.literal("prepare"), callback: z.string().min(1).max(8192) }).strict(),
   z.object({ action: z.literal("approve"), id: z.uuid(), accountId: z.string().regex(/^[0-9]{1,32}$/) }).strict(),
   z.object({ action: z.literal("refresh"), appId: z.string().regex(/^[0-9]{1,32}$/), accountId: z.string().regex(/^[0-9]{1,32}$/) }).strict(),
   z.object({ action: z.literal("disconnect"), appId: z.string().regex(/^[0-9]{1,32}$/), accountId: z.string().regex(/^[0-9]{1,32}$/), confirmed: z.literal(true) }).strict(),
-  z.object({ action: z.literal("cancel") }).strict(),
+  z.object({ action: z.literal("cancel"), startId: z.uuid().optional() }).strict(),
 ]);
 
 /** Experimental local-only connection; no OA event processing or sending is enabled here. */
@@ -47,7 +47,8 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
     if (method !== "POST") return json(res, 405, { error: "method-not-allowed" });
     if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return json(res, 415, { error: "json-required" });
     const controller = new AbortController();
-    const cancel = () => { controller.abort(); manager?.cancel("desktop-owner"); };
+    let startId: string | undefined;
+    const cancel = () => { controller.abort(); manager?.cancel("desktop-owner", startId); };
     res.once("close", cancel);
     try {
       const body: unknown = await readBody(req, 16_384), parsed = input.safeParse(body);
@@ -55,7 +56,7 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
       if (!parsed.success) return json(res, 400, { error: "invalid-action" });
       if (!enabled() || res.destroyed) return;
       const sessions = getManager(), action = parsed.data, owner = "desktop-owner";
-      if (action.action === "cancel") { sessions.cancel(owner); return json(res, 200, { state: "cancelled" }); }
+      if (action.action === "cancel") { sessions.cancel(owner, action.startId); return json(res, 200, { state: "cancelled" }); }
       if (action.action === "refresh") {
         const state = await sessions.refresh(owner, action.appId, action.accountId, controller.signal);
         if (!res.destroyed) return json(res, 200, { state });
@@ -71,12 +72,13 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
         return;
       }
       if (action.action === "start") {
+        startId = action.startId;
         const redirect = URL.parse(action.redirectUri);
         if (!redirect || redirect.protocol !== "https:" || redirect.username || redirect.password || redirect.hash || redirect.search ||
           isIP(redirect.hostname) || !redirect.hostname.includes(".") || /\.(localhost|local|internal)\.?$/i.test(redirect.hostname)) {
           return json(res, 400, { error: "invalid-callback" });
         }
-        const attempt = sessions.start(owner, action.appId, action.appSecret, action.webhookSecret);
+        const attempt = sessions.start(owner, action.appId, action.appSecret, action.webhookSecret, startId);
         const authorization = new URL("https://oauth.zaloapp.com/v4/oa/permission");
         authorization.search = new URLSearchParams({ app_id: action.appId, redirect_uri: redirect.href,
           state: attempt.state, code_challenge: attempt.challenge }).toString();

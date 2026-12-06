@@ -7,8 +7,9 @@ import type { createZaloOaRuntimeHost } from "../zalo-oa-runtime-host.ts";
 import { createZaloOaRuntimeRoutes } from "./zalo-oa-runtime.ts";
 
 it("requires the desktop owner and explicit consent before OA receiver activation", async () => {
-  let starts = 0;
-  const runtime = { activate: async () => { starts++; return { url: "https://example.test/hooks/zalo-oa/fixture" }; } } as unknown as ReturnType<typeof createZaloOaRuntimeHost>;
+  let starts = 0, cursor: unknown;
+  const runtime = { activate: async () => { starts++; return { url: "https://example.test/hooks/zalo-oa/fixture" }; },
+    read: (_app: string, _account: string, _grant: string, after: unknown) => { cursor = after; return []; } } as unknown as ReturnType<typeof createZaloOaRuntimeHost>;
   const route = createZaloOaRuntimeRoutes(true, runtime, () => true);
   const owner: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
   let auth: RequestAuth = { ...owner, trust: "service" };
@@ -29,5 +30,8 @@ it("requires the desktop owner and explicit consent before OA receiver activatio
     const response = await call(input);
     expect(response.status).toBe(200); expect(response.headers.get("cache-control")).toBe("no-store");
     expect(starts).toBe(1);
+    const after = { timestamp: 100, messageId: "m100" };
+    expect((await call({ action: "read", appId: "1", accountId: "2", grantId: "09973775-cfe2-41dd-991a-7f364776b435", after })).status).toBe(200);
+    expect(cursor).toEqual(after);
   } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
 });

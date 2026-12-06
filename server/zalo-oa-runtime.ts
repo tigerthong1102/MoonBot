@@ -82,11 +82,11 @@ export function createZaloOaRuntime(options: { db: DatabaseSync; credentials: Za
         .all(accountId) as { grantId: string; senderId: string; retentionDays: number }[];
       return { path: `/hooks/zalo-oa/${binding.endpoint}`, candidates: [...binding.candidates.keys()], grants };
     },
-    read(appId: string, accountId: string, grantId: string) {
+    read(appId: string, accountId: string, grantId: string, after?: { timestamp: number; messageId: string }) {
       const binding = [...bindings.values()].find(row => row.appId === appId && row.accountId === accountId);
       const grant = inbox.grant(grantId);
       if (!enabled() || !binding || binding.expiresAt <= now() || !grant || grant.adapter !== "oa" || grant.accountId !== accountId) return;
-      return inbox.read(grantId);
+      return inbox.read(grantId, 100, after);
     },
     revoke(appId: string, accountId: string, grantId: string) {
       const binding = [...bindings.values()].find(row => row.appId === appId && row.accountId === accountId);

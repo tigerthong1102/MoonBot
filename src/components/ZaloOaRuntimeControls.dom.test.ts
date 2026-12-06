@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement } from "react";
+import { createElement, StrictMode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -18,8 +18,8 @@ it("requires consent to receive and separately approve a sender", async () => {
   });
   const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
   try {
-    flushSync(() => root.render(createElement(ZaloOaRuntimeControls, { appId: "1", accountId: "2" })));
-    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    flushSync(() => root.render(createElement(StrictMode, null, createElement(ZaloOaRuntimeControls, { appId: "1", accountId: "2" }))));
+    await vi.waitFor(() => expect(calls.length).toBeGreaterThanOrEqual(2));
     const start = [...host.querySelectorAll("button")].find(b => b.textContent === "Bắt đầu nhận")!;
     expect(start.disabled).toBe(true);
     const checks = host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
@@ -33,5 +33,28 @@ it("requires consent to receive and separately approve a sender", async () => {
     (host.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
     await vi.waitFor(() => expect(approve.disabled).toBe(false)); approve.click();
     await vi.waitFor(() => expect(calls.some(call => call.action === "approve" && call.senderId === "123" && call.retentionDays === 7 && call.confirmed === true)).toBe(true));
+  } finally { flushSync(() => root.unmount()); host.remove(); }
+});
+
+it("requests later retained messages using the last message cursor", async () => {
+  setLocale("vi"); const calls: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>; calls.push(body);
+    if (body.action === "status") return Response.json({ url: "https://example.test/hook", candidates: [], grants: [{ grantId: "grant", senderId: "123", retentionDays: 7 }] });
+    if (body.action === "read") return Response.json({ events: body.after ? [{ timestamp: 101, messageId: "m101", text: "later" }] :
+      Array.from({ length: 100 }, (_, index) => ({ timestamp: index + 1, messageId: `m${index + 1}`, text: `text${index + 1}` })) });
+    return Response.json({});
+  });
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloOaRuntimeControls, { appId: "1", accountId: "2" })));
+    await vi.waitFor(() => expect(host.textContent).toContain("123"));
+    (host.querySelector('input[type="radio"]') as HTMLInputElement).click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Xem tin nhắn"));
+    [...host.querySelectorAll("button")].find(b => b.textContent === "Xem tin nhắn")!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("100 tin tiếp theo"));
+    [...host.querySelectorAll("button")].find(b => b.textContent === "100 tin tiếp theo")!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("later"));
+    expect(calls.at(-1)?.after).toEqual({ timestamp: 100, messageId: "m100" });
   } finally { flushSync(() => root.unmount()); host.remove(); }
 });

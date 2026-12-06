@@ -9,7 +9,7 @@ const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("activate"), ...scope, consent: z.literal(true), acceptFirstMessageLoss: z.literal(true) }).strict(),
   z.object({ action: z.literal("status"), ...scope }).strict(),
   z.object({ action: z.literal("approve"), ...scope, senderId: id, retentionDays: z.number().int().min(1).max(365), confirmed: z.literal(true) }).strict(),
-  z.object({ action: z.literal("read"), ...scope, grantId: z.uuid() }).strict(),
+  z.object({ action: z.literal("read"), ...scope, grantId: z.uuid(), after: z.object({ timestamp: z.number().int().nonnegative().safe(), messageId: z.string().min(1).max(256) }).strict().optional() }).strict(),
   z.object({ action: z.literal("revoke"), ...scope, grantId: z.uuid(), confirmed: z.literal(true) }).strict(),
   z.object({ action: z.literal("stop"), ...scope }).strict(),
 ]);
@@ -44,7 +44,7 @@ export function createZaloOaRuntimeRoutes(local: boolean, runtime: ReturnType<ty
         return json(res, grantId ? 200 : 409, grantId ? { grantId } : { error: "approval-unavailable" });
       }
       if (action.action === "revoke") return json(res, runtime.revoke(appId, accountId, action.grantId) ? 200 : 409, {});
-      const events = runtime.read(appId, accountId, action.grantId);
+      const events = runtime.read(appId, accountId, action.grantId, action.after);
       return json(res, events ? 200 : 409, events ? { events } : { error: "conversation-unavailable" });
     } catch { if (!res.destroyed) return json(res, 503, { error: "runtime-unavailable" }); }
     finally { res.off("close", cancel); }

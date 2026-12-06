@@ -1,5 +1,6 @@
 {
   "zaloOaRuntime.days": "days",
+  "zaloOaRuntime.next": "Next 100 messages",
   "zaloOaRuntime.title": "Receive OA messages (test)",
   "zaloOaRuntime.intro": "The desktop must stay online and have a public HTTPS webhook address. StartupBot does not change your Zalo webhook; configure it yourself in Zalo Developers.",
   "zaloOaRuntime.consent": "Allow this device to receive events for this OA.",

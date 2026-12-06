@@ -19,15 +19,16 @@ export function ZaloOaRuntimeControls({ appId, accountId }: { appId: string; acc
     const controller = new AbortController(); pending.current = controller; setBusy(true); setFailed(false);
     try { return await api<T>("/api/zalo-oa/runtime", { method: "POST", mode: "same-origin", redirect: "error", cache: "no-store",
       body: JSON.stringify({ action, appId, accountId, ...extra }), signal: controller.signal, timeoutMs: 30000 }); }
-    finally { pending.current = null; if (!controller.signal.aborted) setBusy(false); }
+    finally { if (pending.current === controller) { pending.current = null; if (!controller.signal.aborted) setBusy(false); } }
   }
   async function check() {
     const result = await send<Status | { state: string }>("status");
     setStatus("url" in result ? result : undefined);
   }
   useEffect(() => {
-    void check().catch(() => setFailed(true));
-    return () => { pending.current?.abort(); };
+    let active = true;
+    void check().catch(() => { if (active) setFailed(true); });
+    return () => { active = false; pending.current?.abort(); pending.current = null; setBusy(false); };
     // Scope changes remount this component.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -38,8 +39,9 @@ export function ZaloOaRuntimeControls({ appId, accountId }: { appId: string; acc
       else { await check(); if (action === "approve") { setCandidate(""); setApproved(false); } }
     } catch { setFailed(true); }
   }
-  async function read() {
-    try { const result = await send<{ events: Event[] }>("read", { grantId }); setEvents(result.events); }
+  async function read(next = false) {
+    const last = next ? events?.at(-1) : undefined;
+    try { const result = await send<{ events: Event[] }>("read", { grantId, ...(last ? { after: { timestamp: last.timestamp, messageId: last.messageId } } : {}) }); setEvents(result.events); }
     catch { setFailed(true); }
   }
   return <section className="grid gap-2 rounded-md border border-hairline p-3">
@@ -61,6 +63,7 @@ export function ZaloOaRuntimeControls({ appId, accountId }: { appId: string; acc
       {status.grants.map(grant => <label key={grant.grantId}><input type="radio" name={`oa-grant-${appId}`} checked={grantId === grant.grantId} onChange={() => { setGrantId(grant.grantId); setEvents(undefined); setRevoke(false); }} /> {grant.senderId} ({grant.retentionDays} {t("zaloOaRuntime.days")})</label>)}
       {grantId && <><button type="button" className="ui-button" disabled={busy} onClick={() => void read()}>{t("zaloOaRuntime.read")}</button>
         {events && <ul>{events.map(event => <li className="whitespace-pre-wrap break-words" key={event.messageId}>{event.text}</li>)}</ul>}
+        {events?.length === 100 && <button type="button" className="ui-button" disabled={busy} onClick={() => void read(true)}>{t("zaloOaRuntime.next")}</button>}
         <label><input type="checkbox" checked={revoke} onChange={e => setRevoke(e.target.checked)} /> {t("zaloOaRuntime.revokeConfirm")}</label>
         <button type="button" className="ui-button" disabled={busy || !revoke} onClick={() => { void act("revoke", { grantId, confirmed: true }); setGrantId(""); setEvents(undefined); setRevoke(false); }}>{t("zaloOaRuntime.revoke")}</button></>}
       <button type="button" className="ui-button" disabled={busy} onClick={() => void act("stop")}>{t("zaloOaRuntime.stop")}</button>

@@ -1,5 +1,6 @@
 {
   "zaloOaRuntime.days": "ngày",
+  "zaloOaRuntime.next": "100 tin tiếp theo",
   "zaloOaRuntime.title": "Nhận tin OA (thử nghiệm)",
   "zaloOaRuntime.intro": "Máy tính phải hoạt động; cần HTTPS công khai chuyển tiếp tới cổng webhook nội bộ của StartupBot. StartupBot không tự sửa webhook Zalo; bạn cấu hình địa chỉ trong Zalo Developers.",
   "zaloOaRuntime.consent": "Cho phép thiết bị này nhận sự kiện của OA.",

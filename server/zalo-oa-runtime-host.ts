@@ -49,7 +49,7 @@ export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCre
       return status && origin ? { ...status, url: origin + status.path } : undefined;
     },
     approve: (appId: string, accountId: string, senderId: string, days: number) => runtime?.approve(appId, accountId, senderId, days),
-    read: (appId: string, accountId: string, grantId: string) => runtime?.read(appId, accountId, grantId),
+    read: (appId: string, accountId: string, grantId: string, after?: { timestamp: number; messageId: string }) => runtime?.read(appId, accountId, grantId, after),
     revoke: (appId: string, accountId: string, grantId: string) => runtime?.revoke(appId, accountId, grantId) ?? false,
     stop: (appId: string) => { runtime?.stop(appId); },
     beginRemoval(appId: string, accountId: string) {

@@ -105,8 +105,7 @@ export function mobileOpenRouter(ledger, settings, http) {
       if (!key) throw new Fault(409,"provider_disconnected");
       const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(session.owner,stream.mobileThread);
       if (key.keyHash !== expectedKeyHash || pin?.keyHash !== expectedKeyHash) throw new Fault(409,"provider_conflict");
-      if (db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(session.owner, id))
-        throw new Fault(409, "request_exists");
+      ledger.assertRequestPayer(session.owner,id,"openrouter");
       const {settled,pending,carried} = personalUsage(session.owner,now);
       const exposure = settled + pending + carried;
       const prior = db.prepare("SELECT keyHash,fingerprint FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(session.owner,id);
@@ -119,6 +118,13 @@ export function mobileOpenRouter(ledger, settings, http) {
         .run(session.owner, id, now, config.model, key.keyHash, reserve);
       return {bearer:session.open("openrouter-key",key.sealed),now};
     });
+    try {
+      requireCurrentSession();
+    } catch (error) {
+      db.prepare(`DELETE FROM mobile_byok_usage WHERE owner=? AND id=? AND created=? AND keyHash=?
+        AND cost IS NULL AND generation IS NULL`).run(session.owner,id,now,expectedKeyHash);
+      throw error;
+    }
     const response = await http(base + "chat/completions", { method:"POST", redirect:"error",
       signal:AbortSignal.any([stream.signal, AbortSignal.timeout(90000)]),
       headers:{ authorization:"Bearer " + bearer, "content-type":"application/json" },

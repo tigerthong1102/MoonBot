@@ -242,3 +242,13 @@ Gateway thử nghiệm trả `account`, `historyGeneration` và `threadInstance`
 Ứng dụng phải gắn bản nháp với kết nối, tài khoản, ID hội thoại và phạm vi gốc. Chỉ hiện lại sau khi xác nhận đủ các trường và đúng phiên đang dùng. Khi gửi bản nháp, gọi `POST /api/bots/:id/scoped-messages` với ba trường gốc bên cạnh `threadId`, `sendId`, `text` và tùy chọn model. Không gắn phạm vi mới cho nội dung cũ. Khi thiếu thông tin, mất kết nối, đổi phiên hoặc gateway từ chối, không tự chuyển sang tuyến gửi cũ. Tuyến cũ vẫn dùng được cho ứng dụng cũ và không bảo vệ bản nháp đã lưu. Tuyến mới từ chối chuyển tự động sang desktop kiểu cũ.
 
 Trước phát hành cần ghép và kiểm lại trên nhánh có xóa lịch sử, chọn model và đối soát. Dừng nhận lượt, chờ xử lý xong và thay toàn bộ worker trước khi bật phía ứng dụng. Không dùng lẫn phiên bản. Khi quay lui hoặc khôi phục bản sao lưu, vô hiệu hóa bản nháp đã lưu trước khi cho phép khôi phục nội dung. Bản sao SQLite có thể chứa định danh cũ.
+
+### Mobile request IDs across payers
+
+Drain all older writers before switching. The gateway checks existing owner-scoped wallet requests, personal usage and rejected attempts under the admission and reservation locks. Alternate UUID spellings conflict, including legacy mixed-case records. Other request IDs retain exact matching. A retry still needs the original payer and the existing retry checks. Deleting chat history does not release accounting IDs.
+
+No billing rows are rewritten. Investigate any pre-existing collisions separately and retain the accounting evidence. A snapshot missing those rows cannot enforce this history. Keep personal access disabled pending reconciliation and restore checks. This guard does not authorize mixed-version writers or a rollout.
+
+Native wallet confirmations use a fresh request ID for each offer. Refresh outstanding cards after upgrading. Older wallet confirmations without a nonce expire and cannot authorize a switch. The gateway consumes the exact offer inside admission, including its pinned personal key and model price limits. The switch applies to the conversation once admitted, even if dispatch subsequently fails.
+
+Mobile sends recheck the local gateway session at reservation and immediately before provider dispatch. Managed key provisioning may already have started. Revocation after the final check can race the network call. An already submitted request can finish and incur cost. These checks do not establish synchronous revocation at an external identity provider.

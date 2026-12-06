@@ -33,7 +33,8 @@ export function createZaloPersonalCredentialHandler({ read, update, current = ()
       }
       if (action === "get") {
         const rows = read()?.[KEY];
-        const item = Array.isArray(rows) ? rows.find(row => row?.accountId === accountId && uuid(row.revision) && validSecret(row.credential)) : undefined;
+        if (rows !== undefined && (!Array.isArray(rows) || rows.length > 32 || rows.some(row => !row || !id(row.accountId) || !uuid(row.revision) || !validSecret(row.credential)) || new Set(rows.map(row => row.accountId)).size !== rows.length)) throw Error("invalid credential store");
+        const item = rows?.find(row => row.accountId === accountId);
         return { ...result, ok: true, ...(item ? { revision: item.revision, credential: item.credential } : {}) };
       }
       let revision;

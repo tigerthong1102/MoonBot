@@ -137,6 +137,7 @@ export function router(ledger, settings, http = fetch) {
       stream?.signal.throwIfAborted();
       stream?.requireCurrentSession?.();
       key = await keyFor(owner, config);
+      await routine?.verifyIssuer?.();
       stream?.requireCurrentSession?.();
       stream?.signal.throwIfAborted();
     } catch (e) {

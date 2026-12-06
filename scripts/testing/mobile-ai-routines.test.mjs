@@ -2,6 +2,7 @@ import {randomUUID} from "node:crypto";
 import {beforeEach,afterEach,it,expect,vi} from "vitest";
 import {Ledger} from "../../apps/ai-pilot/ledger.mjs";
 import {mobileAiRoutines} from "../../apps/ai-pilot/mobile-ai-routines.mjs";
+import {mobileScheduleIssuer} from "../../apps/ai-pilot/mobile-schedule-issuer.mjs";
 import {drainAiRoutines} from "../../apps/ai-pilot/mobile-ai-routine-drain.mjs";
 import {router} from "../../apps/ai-pilot/router.mjs";
 import {startMobileFixture} from "./mobile-chat-fixture.mjs";
@@ -17,7 +18,7 @@ beforeEach(async()=>{
     expect(JSON.parse(init.body).messages).toEqual([{role:"user",content:"fixture prompt"}]);
     return Response.json({id:"gen-"+randomUUID(),choices:[{finish_reason:"stop",message:{content:"fixture result"}}],usage:{cost:supplierMicros/1e6}});
   };
-  [worker,other]=[f.ledger,peer].map(db=>mobileAiRoutines(db,router(db,f.settings,http),()=>f.config));
+  [worker,other]=[f.ledger,peer].map(db=>mobileAiRoutines(db,router(db,f.settings,http),()=>f.config,mobileScheduleIssuer(f.settings.accountOrigin,f.http)));
   body={account:"alice",id:randomUUID(),prompt:"fixture prompt",time:"09:00",timeZone:"Asia/Ho_Chi_Minh",runs:1};
 });
 afterEach(async()=>{peer.db.close();await f.close();});
@@ -125,6 +126,46 @@ it("stops scheduled spending when the owner signs out or revokes sessions",async
   expect(calls).toBe(0);
   expect(other.listing("alice").schedules[0].active).toBe(0);
 });
+it("does not dispatch when the issuer session is revoked outside the gateway",async()=>{
+  await enable();
+  f.tokens.clear();
+  await worker.tick();
+  expect(calls).toBe(0);
+  expect(other.listing("alice").runs[0].status).toBe("skipped");
+  expect(peer.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+});
+it("rechecks issuer revocation after key provisioning and releases the hold",async()=>{
+  await enable();
+  beforeKey=()=>f.tokens.clear();
+  await worker.tick();
+  expect(calls).toBe(0);
+  expect(peer.db.prepare("SELECT state,cost FROM requests").get()).toMatchObject({state:"retryable",cost:0});
+});
+it("fences an older scheduler that tries to dispatch without issuer verification",async()=>{
+  await enable();
+  const id=randomUUID();
+  peer.db.prepare("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,'reserved',NULL,NULL,NULL)").run("alice",id,body.id,1,Date.now(),Date.now());
+  expect(()=>peer.db.prepare("UPDATE ai_schedule_runs SET status='dispatched' WHERE owner=? AND id=?").run("alice",id)).toThrow("issuer verification required");
+  expect(peer.db.prepare("SELECT status FROM ai_schedule_runs WHERE owner=? AND id=?").get("alice",id).status).toBe("reserved");
+});
+it("fails closed if the issuer is unavailable or a legacy grant has no proof",async()=>{
+  await enable();
+  f.behavior.authOffline=true;
+  await worker.tick();
+  expect(calls).toBe(0);
+  f.behavior.authOffline=false;
+  peer.db.prepare("UPDATE ai_schedules SET issuerProof=NULL,remaining=1,nextAt=?").run(Date.now()-100);
+  await worker.tick();
+  expect(calls).toBe(0);
+});
+it("discloses the issuer session expiry in the quote and rejects a shorter replacement session",async()=>{
+  f.behavior.scheduleExpiry=Date.now()+2*86400000;
+  const quote=await (await f.call("/ai-routines/quote",alice,body)).json();
+  expect(quote.expires).toBe(f.behavior.scheduleExpiry);
+  f.behavior.scheduleExpiry-=86400000;
+  expect((await f.call("/ai-routines/enable",alice,{...body,...quote,consent:"schedule-managed-ai"})).status).toBe(503);
+  expect(other.listing("alice").schedules).toHaveLength(0);
+});
 it("stops active schedules when another account session is revoked",async()=>{
   const otherSession=await f.login("alice");
   const sessions=(await (await f.call("/sessions",otherSession,{account:"alice"})).json()).sessions;
@@ -185,7 +226,7 @@ it("withholds staged output until reconciliation and reads it after a process re
       expect(url).toContain("/generation?id=");
       return Response.json({data:{id:new URL(url).searchParams.get("id"),total_cost:0.0001}});
     };
-    const after=mobileAiRoutines(restarted,router(restarted,f.settings,transport),()=>f.config);
+    const after=mobileAiRoutines(restarted,router(restarted,f.settings,transport),()=>f.config,mobileScheduleIssuer(f.settings.accountOrigin,f.http));
     await after.tick();expect(after.listing("alice").runs).toMatchObject([{status:"completed",output:"fixture result"}]);
     expect(calls).toBe(1);
   } finally {restarted.db.close();}

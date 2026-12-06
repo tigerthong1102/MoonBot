@@ -8,6 +8,7 @@ import { Ledger, Fault, catalog, digest } from "./ledger.mjs";
 import { budgetExposure } from "./managed-budget.mjs";
 import { nativePath } from "./native-chat.mjs";
 import { mobileAiRoutines } from "./mobile-ai-routines.mjs";
+import { mobileScheduleIssuer } from "./mobile-schedule-issuer.mjs";
 import { drainAiRoutines } from "./mobile-ai-routine-drain.mjs";
 import { mobileReminders } from "./mobile-reminders.mjs";
 import { mobileService } from "./mobile.mjs";
@@ -45,7 +46,8 @@ export function pilotServer(ledger, settings, http = fetch) {
   const gateway = router(ledger, settings, http),
     pay = payments(ledger, settings, http);
   const reminders = settings.mobileOrigin && mobileReminders(ledger);
-  const routines = settings.mobileOrigin && mobileAiRoutines(ledger,gateway,() => catalog(settings.catalog));
+  const scheduleIssuer = settings.mobileOrigin && mobileScheduleIssuer(settings.accountOrigin,http);
+  const routines = settings.mobileOrigin && mobileAiRoutines(ledger,gateway,() => catalog(settings.catalog),scheduleIssuer);
   const mobile = mobileService(ledger, settings, gateway, http, readObject, reminders,routines);
   const server = createServer(async (req, res) => {
     const json = (status, value) => {

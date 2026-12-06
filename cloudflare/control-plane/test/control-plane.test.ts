@@ -129,6 +129,25 @@ async function signIn(email: string) {
   return { token, rawToken: result.token, userId: result.user.id };
 }
 
+describe("mobile schedule session proof", () => {
+  it("binds a non-login proof to the issuing session and rejects revocation and tampering", async () => {
+    const account = await signIn("schedule-proof@example.test");
+    const issued = await call("/v1/mobile-schedule-proof", { method:"POST", token:account.token, body:{} });
+    expect(issued.status).toBe(200);
+    const {proof} = await issued.json<{proof:string}>();
+    const check = (value:string) => call("/v1/mobile-schedule-proof/check", {method:"POST",body:{proof:value}});
+    expect(await (await check(proof)).json()).toEqual({active:true,owner:account.userId});
+    const [payload, signature] = proof.split(".");
+    const altered = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
+    expect((await check(altered)).status).toBe(401);
+    expect((await call("/v1/me",{token:proof})).status).toBe(401);
+    await env.DB.prepare('UPDATE "session" SET "expiresAt"=? WHERE "userId"=?').bind(Date.now()-1000,account.userId).run();
+    expect(await (await check(proof)).json()).toEqual({active:false,owner:account.userId});
+    await env.DB.prepare('DELETE FROM "session" WHERE "userId"=?').bind(account.userId).run();
+    expect(await (await check(proof)).json()).toEqual({active:false,owner:account.userId});
+  });
+});
+
 async function createInstall(
   token: string,
   clientInstanceId: string = crypto.randomUUID(),

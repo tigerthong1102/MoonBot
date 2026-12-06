@@ -69,8 +69,10 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
           const oversized = exists ? db.prepare(`SELECT e.adapter,e.accountId,e.conversationId,g.conversationType,e.messageId,g.senderId,e.timestamp,e.text,e.direction
             FROM zalo_personal_oversized o JOIN zalo_events e ON e.grantId=o.grantId AND e.messageId=o.sourceId JOIN zalo_grants g ON g.grantId=e.grantId
             WHERE o.grantId=? AND NOT EXISTS (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)
-            ORDER BY e.timestamp,e.messageId LIMIT 100`).all(input.grantId, input.accountId) : [];
-          return json(res, 200, { events: oversized.length ? oversized.map(event => ({ ...event, needsManualReply: true })) : events.map(event => ({ ...event, needsManualReply: false })) });
+            ORDER BY e.timestamp,e.messageId LIMIT 99`).all(input.grantId, input.accountId) : [];
+          const sources = new Set(oversized.map(event => event.messageId));
+          return json(res, 200, { events: [...oversized.map(event => ({ ...event, needsManualReply: true })),
+            ...events.filter(event => !sources.has(event.messageId)).slice(0, 100 - oversized.length).map(event => ({ ...event, needsManualReply: false }))] });
         }
         return json(res, 200, { removed: inbox.revoke(input.grantId) });
       } finally { try { db?.close(); } finally { try { release?.(); } finally { unblock?.(); } } }

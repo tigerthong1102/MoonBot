@@ -101,6 +101,16 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
           .all(grantId, after?.timestamp ?? 0, after?.messageId ?? "", limit) as unknown as ZaloEvent[];
       });
     },
+    readLatest(grantId: string, limit = 100): ZaloEvent[] {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error("Invalid Zalo page size");
+      return write(() => {
+        prune(now());
+        const rows = db.prepare(`SELECT e.adapter,e.accountId,e.conversationId,g.conversationType,e.messageId,g.senderId,e.timestamp,e.text,e.direction
+          FROM zalo_events e JOIN zalo_grants g USING(grantId) WHERE e.grantId=? ORDER BY e.timestamp DESC,e.messageId DESC LIMIT ?`)
+          .all(grantId, limit) as unknown as ZaloEvent[];
+        return rows.reverse();
+      });
+    },
     coverage(grantId: string) {
       return write(() => {
         prune(now());

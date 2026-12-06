@@ -17,7 +17,7 @@ it("requires an owner-authorized account and restricts each scope to its account
   const login = { list: async () => accounts } as unknown as ReturnType<typeof createZaloPersonalLogin>;
   const unblock = vi.fn(), start = vi.fn(async () => true), directory = vi.fn(async () => ({ friends: [{ id: "321", name: "Fixture" }], hasMore: false }));
   const selfConversation = vi.fn(async () => "456"), unblockIdle = vi.fn();
-  const runtime = { stop: vi.fn(), status: () => "stopped", start, directory, selfConversation, autoStatus: () => "idle", autoAvailable: () => true,
+  const runtime = { stop: vi.fn(), status: () => "stopped", start, directory, selfConversation, autoStatus: () => "idle", autoAvailable: () => true, sendHeld: () => false,
     blockAccount: () => unblock, blockIdleAccount: () => unblockIdle } as unknown as ReturnType<typeof createZaloPersonalRuntime>;
   let auth: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
   const open = () => new DatabaseSync(join(home, "inbox.sqlite"));

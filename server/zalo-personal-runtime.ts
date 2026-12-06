@@ -243,6 +243,11 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)`).get(session.grantId, now(), accountId) as { count: number }).count;
   }
   function activeScope(accountId: string) { return active?.accountId === accountId ? { grantId: active.grantId, automatic: !!active.auto } : undefined; }
+  function sendHeld(accountId: string) {
+    const session = active;
+    return !!session && session.accountId === accountId && !session.sending && !!session.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get() &&
+      !!session.db.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND state='unknown' LIMIT 1").get(accountId);
+  }
   function autoAvailable() { return options.enabled() && !!options.autoConfig?.(); }
-  return { start, stop, status, blockAccount, blockIdleAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, directory, selfConversation };
+  return { start, stop, status, blockAccount, blockIdleAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, sendHeld, directory, selfConversation };
 }

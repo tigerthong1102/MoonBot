@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_routines_unavailable">As rotinas do espaço de trabalho precisam de uma conexão com esse espaço</string>
+    <string name="mobile_routines_connect_host">Em Ajustes, conecte-se ao StartupBot Desktop ou a um espaço do StartupBot Cloud ao qual você tenha acesso e selecione essa conexão.</string>
+    <string name="mobile_routines_notifications_unavailable">Veja os resultados pessoais em IA agendada. As notificações push dessas execuções não estão disponíveis.</string>
+    <string name="mobile_routines_background_limits">Esta opção pode manter a conexão do chat ativa. As agendas pessoais de IA são executadas no servidor quando o telefone está offline.</string>
+</resources>

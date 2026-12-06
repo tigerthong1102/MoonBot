@@ -1039,6 +1039,39 @@ it.each(["interrupted","stopped"])("does not infer a legacy preference from a ne
   expect(fixture.generations.map(g => g.model)).toEqual([alternate.model,fixture.config.model]);
 });
 
+it("proves busy and full scoped sends were not admitted without certifying a lost acknowledgement", async () => {
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const threadId = bot.threadId, path = "/api/bots/"+bot.id+"/scoped-messages";
+  const page = await (await request(alice,"/api/threads/"+threadId+"/messages?limit=1")).json();
+  const scope = {account:page.account,historyGeneration:page.historyGeneration,threadInstance:page.threadInstance};
+  const body = {...scope,threadId,sendId:randomUUID(),text:"Fixture draft"};
+  const seed = fixture.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,?,?)");
+  const clear = fixture.ledger.db.prepare("DELETE FROM mobile_turns WHERE owner=? AND thread=?");
+  const turn = fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?");
+  for (const [state,count] of [["running",1],["complete",80]]) {
+    for (let i=0;i<count;i++) seed.run("alice",threadId,randomUUID(),"Fixture",state,Date.now());
+    const response = await request(alice,path,body);
+    expect(response.status).toBe(409);
+    expect((await response.json()).unadmitted).toEqual({sendId:body.sendId,threadId,scope});
+    expect(turn.get("alice",body.sendId)).toBeUndefined();
+    expect(fixture.generations).toHaveLength(0);
+    clear.run("alice",threadId);
+  }
+  const controller = new AbortController();
+  fixture.behavior.onProviderStream = () => controller.abort();
+  await expect(fetch(fixture.url+path,{method:"POST",headers:{authorization:"Bearer "+alice,"content-type":"application/json"},
+    body:JSON.stringify(body),signal:controller.signal})).rejects.toMatchObject({name:"AbortError"});
+  await vi.waitFor(() => expect(turn.get("alice",body.sendId)?.state).toBe("complete"));
+  const conflict = await request(alice,path,{...body,text:"Different fixture"});
+  expect(conflict.status).toBe(409);
+  expect(await conflict.json()).not.toHaveProperty("unadmitted");
+  const replay = await request(alice,path,body);
+  expect(await replay.json()).toEqual({ok:true,threadId});
+  expect(fixture.generations).toHaveLength(1);
+});
+
 it("binds a scoped draft to the thread lifetime even when the public ID is reused", async () => {
   const alice = await signIn("alice");
   const cookie = await fixture.login("alice");

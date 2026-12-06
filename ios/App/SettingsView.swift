@@ -53,7 +53,7 @@ struct SettingsView: View {
                 }
             }
 
-            MobileChatButton()
+            MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Chat without a computer")
             if session.isMobileAccount, let id = session.connection?.id {
                 if let drafts = session.localDrafts { LocalDraftPreference(store: drafts, revision: session.clientRevision).id(session.clientRevision) }
                 Section {

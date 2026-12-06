@@ -31,6 +31,22 @@ final class DeferredResponseProtocol: URLProtocol {
         notify?()
     }
 
+    static func readBody(from request: URLRequest) -> Data? {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 1_024)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count >= 0 else { return nil }
+            if count == 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
+
     override func stopLoading() {}
 
     static func finish(status: Int, body: String) throws {
@@ -94,6 +110,79 @@ final class SessionRequestTests: XCTestCase {
         let sent = await pending.value
         XCTAssertTrue(sent)
         XCTAssertFalse(session.needsDraftModeConfirmation)
+    }
+
+    @MainActor
+    func testScopedSendConflictRereadsAuthorityAndKeepsByteExactRetryIDs() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.id = UUID().uuidString
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        defer { LocalChatDrafts.forget(connection.id) }
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture")
+        let store = try XCTUnwrap(session.localDrafts)
+        try store.setEnabled(true)
+        let instance = UUID().uuidString
+        func page(_ generation: Int) -> String {
+            """
+            {"account":"alice","historyGeneration":\(generation),"threadInstance":"\(instance)"}
+            """
+        }
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data(page(0).utf8))
+        let target = try bot()
+        let identityBody = """
+        {"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}
+        """
+        let texts = ["\u{00e9}", "e\u{0301}", "\u{00e9}", "\u{00e9}", "safe refusal", "safe refusal", "wrong ID"]
+        var ids: [String] = []
+        for (index, text) in texts.enumerated() {
+            DeferredResponseProtocol.resetRequests()
+            let identity = expectation(description: "Initial identity")
+            DeferredResponseProtocol.started = { identity.fulfill() }
+            var refused = false, unavailable = false, unadmitted = false
+            let sending = Task {
+                await session.send(text: text, attachments: [], to: .bot(target), draftScope: scope,
+                                   prepareScopedSend: { true }, scopeRefused: { refused = true },
+                                   scopeUnavailable: { unavailable = true }, sendUnadmitted: { unadmitted = true })
+            }
+            await fulfillment(of: [identity], timeout: 5)
+            let post = expectation(description: "Scoped post")
+            DeferredResponseProtocol.started = { post.fulfill() }
+            try DeferredResponseProtocol.finish(status: 200, body: identityBody)
+            await fulfillment(of: [post], timeout: 5)
+            let request = try XCTUnwrap(DeferredResponseProtocol.requests().last)
+            XCTAssertEqual(request.url?.path, "/api/bots/bot/scoped-messages")
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(DeferredResponseProtocol.readBody(from: request))) as? [String: Any])
+            ids.append(try XCTUnwrap(json["sendId"] as? String))
+            let recheck = expectation(description: "Readback identity")
+            DeferredResponseProtocol.started = { recheck.fulfill() }
+            let echoedID = index == 6 ? UUID().uuidString : ids[index]
+            let evidence = """
+            {"error":"Conflict","unadmitted":{"sendId":"\(echoedID)","threadId":"thread","scope":\(page(0))}}
+            """
+            try DeferredResponseProtocol.finish(status: 409, body: index == 0 ? #"{"error":"Conflict"}"# : evidence)
+            await fulfillment(of: [recheck], timeout: 5)
+            let read = expectation(description: "Readback scope")
+            DeferredResponseProtocol.started = { read.fulfill() }
+            try DeferredResponseProtocol.finish(status: 200, body: identityBody)
+            await fulfillment(of: [read], timeout: 5)
+            XCTAssertEqual(DeferredResponseProtocol.requests().last?.url?.path, "/api/threads/thread/messages")
+            try DeferredResponseProtocol.finish(status: index == 2 ? 503 : 200, body: page(index == 1 ? 1 : 0))
+            let sent = await sending.value
+            XCTAssertFalse(sent)
+            XCTAssertEqual(refused, index == 1)
+            XCTAssertEqual(unavailable, index == 2)
+            XCTAssertEqual(unadmitted, index == 4 || index == 5)
+        }
+        XCTAssertNotEqual(ids[0], ids[1])
+        XCTAssertEqual(ids[0], ids[2])
+        XCTAssertEqual(ids[0], ids[3])
+        XCTAssertEqual(ids[4], ids[5])
     }
 
     @MainActor

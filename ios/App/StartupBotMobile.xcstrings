@@ -1,6 +1,8 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Sign in to another account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng tài khoản khác"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar com outra conta"}}}},
+    "Sign in to your account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập vào tài khoản của bạn"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar na sua conta"}}}},
     "Change anyway" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Vẫn thay đổi"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar mesmo assim"}}}},
     "Change draft saving with unconfirmed messages?" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đổi chế độ lưu nháp khi còn tin chưa xác nhận?"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar o salvamento de rascunhos com mensagens sem confirmação?"}}}},
     "Check history before resending after a restart or settings change. A new send may cost extra." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Sau khi khởi động lại hoặc đổi cài đặt, hãy kiểm tra lịch sử trước khi gửi lại để tránh phát sinh phí."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Após reiniciar ou alterar as configurações, confira o histórico antes de reenviar. Um novo envio pode gerar outra cobrança."}}}},

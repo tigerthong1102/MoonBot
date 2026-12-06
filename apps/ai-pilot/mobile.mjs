@@ -237,6 +237,13 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       const current = await accounts.me(session.token,{requireVerifiedEmail:true});
       if (current.id !== owner) throw new Fault(401,"signed_out");
     }
+    function unadmitted(code) {
+      const error = new Fault(409, code);
+      if (scope) error.unadmitted = {sendId:body.id,threadId:scope.threadId,scope:{
+        account:scope.account,historyGeneration:scope.historyGeneration,threadInstance:scope.threadInstance,
+      }};
+      return error;
+    }
     function requireThreadScope() {
       if (scope) native.requireThreadScope(owner,scope);
     }
@@ -665,10 +672,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (ownKey) pinOpenRouter.run(owner, thread, expectedKeyHash);
       }
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner, thread))
-        throw new Fault(409, "turn_in_progress");
+        throw unadmitted("turn_in_progress");
       const policy = models.resolve(config,body.model === undefined ? models.selected(owner,thread,config) : body.model);
       const count = db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND thread=?").get(owner, thread).n;
-      if (count >= 80) throw new Fault(409, "thread_full");
+      if (count >= 80) throw unadmitted("thread_full");
       const previous = db.prepare("SELECT prompt,answer FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('complete','limited') ORDER BY created DESC,rowid DESC LIMIT 8").all(owner, thread);
       const context = [];
       let size = Buffer.byteLength(body.prompt);
@@ -793,7 +800,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     } catch (error) {
       if (!(error instanceof Fault) || !(nativePath(path) || req.headers["x-startupbot-client"] === "companion")) throw error;
       const messages = mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages;
-      json(error.status, {error:messages[error.message] ?? error.message});
+      json(error.status, {error:messages[error.message] ?? error.message,unadmitted:error.unadmitted});
     } finally {
       if (request.writer) releaseWriter.run(request.writer);
       if (request.afterCompletion) void request.afterCompletion().catch(() => {});

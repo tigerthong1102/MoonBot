@@ -29,6 +29,19 @@ public struct CommandSkillHUDView: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
+    static func commands(standalone: Bool, bot: Bool, supportsTasks: Bool) -> [CommandSkillItem] {
+        if standalone {
+            return supportsTasks ? defaultCommands.filter { $0.id == "tasks" } : []
+        }
+        return defaultCommands.filter { item in
+            switch item.id {
+            case "computer": return bot
+            case "tasks": return bot || supportsTasks
+            default: return true
+            }
+        }
+    }
+
     public static var defaultCommands: [CommandSkillItem] {
         [
             CommandSkillItem(
@@ -90,7 +103,7 @@ public struct CommandSkillHUDView: View {
         self.onSelectCommand = onSelectCommand
     }
 
-    private var filteredCommands: [CommandSkillItem] {
+    static func matching(_ commands: [CommandSkillItem], text: String) -> [CommandSkillItem] {
         if text.hasPrefix("/") && text.count > 1 {
             let query = String(text.dropFirst()).lowercased()
             return commands.filter {
@@ -108,7 +121,7 @@ public struct CommandSkillHUDView: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(filteredCommands) { cmd in
+                    ForEach(Self.matching(commands, text: text)) { cmd in
                         CommandCardView(cmd: cmd, isDark: isDark) {
                             onSelectCommand(cmd)
                             withAnimation { isVisible = false }

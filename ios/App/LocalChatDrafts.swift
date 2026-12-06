@@ -7,10 +7,12 @@ struct LocalChatDrafts: Hashable {
         let scope: CompanionClient.DraftScope
         let text: String
         let saved: Date
+        var submission: UUID?
     }
 
     private let directory: URL
     private let preference: String
+    private static let recoveryPrefix = ".recover-"
 
     private static func digest(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -46,6 +48,10 @@ struct LocalChatDrafts: Hashable {
                 }
                 guard let files = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]) else { continue }
                 for file in files {
+                    if file.lastPathComponent.hasPrefix(recoveryPrefix) {
+                        try? fm.removeItem(at: file)
+                        continue
+                    }
                     if let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
                        now.timeIntervalSince(date) >= 86400 {
                         try? fm.removeItem(at: file)
@@ -97,6 +103,47 @@ struct LocalChatDrafts: Hashable {
         catch CocoaError.fileNoSuchFile {}
     }
 
+    private func entry(_ thread: String, scope: CompanionClient.DraftScope) throws -> Entry? {
+        let data: Data
+        do { data = try Data(contentsOf: file(thread, scope)) }
+        catch CocoaError.fileReadNoSuchFile { return nil }
+        return try JSONDecoder().decode(Entry.self, from: data)
+    }
+
+    func excludeForSend(_ text: String, thread: String, scope: CompanionClient.DraftScope,
+                        now: Date = Date()) throws -> UUID? {
+        guard enabled else { throw CancellationError() }
+        guard let previous = try entry(thread, scope: scope), previous.scope == scope else { return nil }
+        if previous.submission != nil {
+            try clear(thread, scope: scope)
+            return nil
+        }
+        guard previous.text.utf8.elementsEqual(text.utf8) else { return nil }
+        guard (0..<86400).contains(now.timeIntervalSince(previous.saved)) else {
+            try clear(thread, scope: scope)
+            return nil
+        }
+        let submission = UUID()
+        let marker = Entry(scope: scope, text: "", saved: previous.saved, submission: submission)
+        try JSONEncoder().encode(marker).write(to: file(thread, scope), options: [.atomic, .completeFileProtection])
+        return submission
+    }
+
+    func restoreUnadmitted(_ text: String, thread: String, scope: CompanionClient.DraftScope,
+                           submission: UUID, now: Date = Date()) throws {
+        guard enabled, let marker = try entry(thread, scope: scope), marker.scope == scope,
+              marker.submission == submission, marker.text.isEmpty,
+              (0..<86400).contains(now.timeIntervalSince(marker.saved)) else { return }
+        guard !text.isEmpty, text.utf8.count <= 32768 else { return }
+        let fm = FileManager.default
+        let staged = directory.appending(path: Self.recoveryPrefix + UUID().uuidString)
+        defer { try? fm.removeItem(at: staged) }
+        let recovered = Entry(scope: scope, text: text, saved: marker.saved)
+        try JSONEncoder().encode(recovered).write(to: staged, options: [.withoutOverwriting, .completeFileProtection])
+        try fm.setAttributes([.modificationDate: marker.saved], ofItemAtPath: staged.path)
+        _ = try fm.replaceItemAt(file(thread, scope), withItemAt: staged, options: .usingNewMetadataOnly)
+    }
+
     func save(_ text: String, thread: String, scope: CompanionClient.DraftScope, now: Date = Date()) throws {
         guard enabled else { throw CancellationError() }
         guard !text.isEmpty else { return try clear(thread, scope: scope) }
@@ -113,16 +160,12 @@ struct LocalChatDrafts: Hashable {
     }
 
     func restore(_ thread: String, scope: CompanionClient.DraftScope, now: Date = Date()) throws -> String? {
-        guard enabled else { return nil }
-        let data: Data
-        do { data = try Data(contentsOf: file(thread, scope)) }
-        catch CocoaError.fileReadNoSuchFile { return nil }
-        let entry = try JSONDecoder().decode(Entry.self, from: data)
+        guard enabled, let entry = try entry(thread, scope: scope) else { return nil }
         guard entry.scope == scope, entry.saved <= now, now.timeIntervalSince(entry.saved) < 86400 else {
             try clear(thread, scope: scope)
             return nil
         }
-        return entry.text
+        return entry.submission == nil ? entry.text : nil
     }
 }
 
@@ -191,10 +234,20 @@ struct MobileSendIDs<Message: Hashable> {
         let message: Message
     }
 
-    private var pending: [Key: String] = [:]
+    private struct Pending {
+        let id: String
+        var state: State
+        enum State: Equatable {
+            case unadmitted
+            case attempting(UUID)
+            case uncertain
+        }
+    }
+
+    private var pending: [Key: Pending] = [:]
 
     var needsModeConfirmation: Bool {
-        !pending.isEmpty
+        pending.values.contains { $0.state != .unadmitted }
     }
 
     enum Admission { case oversized, full, ready }
@@ -206,19 +259,32 @@ struct MobileSendIDs<Message: Hashable> {
 
     func canReserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID) -> Bool {
         pending.count < 20 || pending[Key(revision: revision, scope: scope, message: message)] != nil
+            || pending.values.contains { $0.state == .unadmitted }
     }
 
-    mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID) -> String? {
+    mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID,
+                          attempt: UUID = UUID()) -> String? {
         let key = Key(revision: revision, scope: scope, message: message)
-        if let existing = pending[key] { return existing }
-        guard pending.count < 20 else { return nil }
-        let id = UUID().uuidString
-        pending[key] = id
-        return id
+        if pending[key] == nil, pending.count >= 20 {
+            guard let available = pending.first(where: { $0.value.state == .unadmitted }) else { return nil }
+            pending.removeValue(forKey: available.key)
+        }
+        var entry = pending[key] ?? Pending(id: UUID().uuidString, state: .unadmitted)
+        entry.state = entry.state == .unadmitted ? .attempting(attempt) : .uncertain
+        pending[key] = entry
+        return entry.id
+    }
+
+    mutating func confirmUnadmitted(_ message: Message, scope: CompanionClient.DraftScope, revision: UUID,
+                                    attempt: UUID) -> Bool {
+        let key = Key(revision: revision, scope: scope, message: message)
+        guard pending[key]?.state == .attempting(attempt) else { return false }
+        pending[key]?.state = .unadmitted
+        return true
     }
 
     mutating func acknowledge(_ id: String, message: Message, scope: CompanionClient.DraftScope?, revision: UUID) {
         let key = Key(revision: revision, scope: scope, message: message)
-        if pending[key] == id { pending[key] = nil }
+        if pending[key]?.id == id { pending[key] = nil }
     }
 }

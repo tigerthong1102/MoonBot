@@ -4,6 +4,7 @@ import SwiftUI
 struct MobileChatButton: View {
     @EnvironmentObject private var session: Session
     @State private var presenting = false
+    var title: LocalizedStringKey = "Chat without a computer"
 
     static var origin: URLComponents? {
         guard let setting = Bundle.main.object(forInfoDictionaryKey: "StartupBotMobileOrigin") as? String,
@@ -16,18 +17,19 @@ struct MobileChatButton: View {
     var body: some View {
         if let address = Self.origin?.string, let connection = Connection.parse(address) {
             Button { presenting = true } label: {
-                Label { Text("Chat without a computer", tableName: "StartupBotMobile") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
+                Label { Text(title, tableName: "StartupBotMobile") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
             .controlSize(.large)
-            .sheet(isPresented: $presenting) { MobileEmailLogin(connection: connection).environmentObject(session) }
+            .sheet(isPresented: $presenting) { MobileEmailLogin(connection: connection, title: title).environmentObject(session) }
         }
     }
 }
 
 private struct MobileEmailLogin: View {
     let connection: Connection
+    let title: LocalizedStringKey
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
     @State private var email = ""
@@ -66,7 +68,7 @@ private struct MobileEmailLogin: View {
                     else { Text("Send email code", tableName: "StartupBotMobile") }
                 }.disabled(submitting || email.isEmpty || (form.acceptsCode && (form.code.isEmpty || !form.saveHistory)))
             }
-            .navigationTitle(Text("Chat without a computer", tableName: "StartupBotMobile"))
+            .navigationTitle(Text(title, tableName: "StartupBotMobile"))
             .toolbar { Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel") }
             .task(id: submitting) {
                 guard submitting else { return }

@@ -145,11 +145,13 @@ export function router(ledger, settings, http = fetch) {
       throw e;
     }
     const claimed = ledger.tx(() => {
-      if (routine && !routine.dispatch()) return false;
+      const now=Date.now();
+      if (routine && (!db.prepare("SELECT 1 FROM inference_attempts WHERE owner=? AND id=? AND token=? AND preparing=1 AND expires>?")
+        .get(owner,id,token,now) || !routine.dispatch())) return false;
       if (stream?.mobileThread && !db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state='running'")
         .get(owner,stream.mobileThread,id)) return false;
       return db.prepare(`UPDATE inference_attempts SET preparing=0
-        WHERE owner=? AND id=? AND token=? AND preparing=1 AND expires>?`).run(owner,id,token,Date.now()).changes;
+        WHERE owner=? AND id=? AND token=? AND preparing=1 AND expires>?`).run(owner,id,token,now).changes;
     });
     if (!claimed) {
       ledger.tx(() => ledger.releasePreparing(owner,id,token));

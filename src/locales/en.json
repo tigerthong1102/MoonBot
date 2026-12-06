@@ -1,4 +1,13 @@
 {
+  "mobileChat.aiRemaining": "Runs remaining",
+  "mobileChat.aiState_completed": "Completed",
+  "mobileChat.aiState_dispatched": "Sent to provider",
+  "mobileChat.aiState_incomplete": "Incomplete",
+  "mobileChat.aiState_planned": "Scheduled",
+  "mobileChat.aiState_received": "Awaiting settlement",
+  "mobileChat.aiState_reserved": "Funds reserved",
+  "mobileChat.aiState_skipped": "Skipped",
+  "mobileChat.aiState_unconfirmed": "Outcome unconfirmed",
   "mobileChat.aiConsent": "Allow StartupBot to send this instruction to the managed AI provider and charge your wallet once per scheduled day, even when your phone is offline? You can stop future runs here.",
   "mobileChat.aiPerRun": "Maximum per run",
   "mobileChat.aiPrompt": "Instruction for the AI",

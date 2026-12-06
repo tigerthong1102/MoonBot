@@ -333,3 +333,37 @@ it("offers a desktop draft from a synced notice only after its receiver is chose
   expect(el("transcript").textContent).toContain("Draft opened");
   expect(document.querySelector("[data-transfer]")).toBeNull();
 });
+it("shows the managed schedule quote before sending consent, and allows cancellation",async()=>{
+  vi.stubGlobal("crypto",(await import("node:crypto")).webcrypto);
+  const store=new Map();
+  vi.stubGlobal("localStorage",{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)});
+  const enabled=[];
+  vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+    if(path==="/mobile/threads") return Response.json({account:"alice",threads:[]});
+    if(path.endsWith("/ai-routines/list")) return Response.json({schedules:[],runs:[]});
+    if(path.endsWith("/ai-routines/quote")) return Response.json({model:"fixture-model",totalMicros:90000,perRunMicros:30000});
+    if(path.endsWith("/ai-routines/enable")) {enabled.push(JSON.parse(init.body));if(enabled.length===1) throw TypeError("lost response");return Response.json({});}
+    return Response.json({});
+  }));
+  const confirm=vi.fn().mockReturnValue(false);
+  vi.stubGlobal("confirm",confirm);
+  try {
+    await import("../../apps/ai-pilot/mobile-ui.js");await idle();
+    el("tools").open=true;el("aiRoutinePanel").open=true;
+    await new Promise(resolve=>setTimeout(resolve,25));
+    el("aiPrompt").value="fixture prompt";el("aiTime").value="09:00";el("aiRuns").value="3";
+    const submit=()=>el("aiRoutineForm").dispatchEvent(new Event("submit",{cancelable:true}));
+    submit();await vi.waitFor(()=>expect(confirm).toHaveBeenCalled());await idle();
+    expect(confirm.mock.calls[0][0]).toContain("fixture-model");
+    expect(confirm.mock.calls[0][0]).toContain("$0.09");expect(enabled).toEqual([]);
+    confirm.mockReturnValue(true);submit();await vi.waitFor(()=>expect(enabled).toHaveLength(1));
+    await idle();expect(store.size).toBe(1);
+    window.dispatchEvent(new Event("pagehide"));
+    el("aiRoutinePanel").open=true;
+    await new Promise(resolve=>setTimeout(resolve,25));
+    el("aiPrompt").value="fixture prompt";el("aiTime").value="09:00";el("aiRuns").value="3";
+    submit();await vi.waitFor(()=>expect(enabled).toHaveLength(2));
+    expect(enabled[0].id).toBe(enabled[1].id);expect(store.size).toBe(0);
+    expect(enabled[0]).toMatchObject({account:"alice",consent:"schedule-managed-ai",prompt:"fixture prompt",runs:3,totalMicros:90000});
+  } finally {vi.unstubAllGlobals();}
+});

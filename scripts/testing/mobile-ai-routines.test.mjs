@@ -4,16 +4,17 @@ import {Ledger} from "../../apps/ai-pilot/ledger.mjs";
 import {mobileAiRoutines} from "../../apps/ai-pilot/mobile-ai-routines.mjs";
 import {router} from "../../apps/ai-pilot/router.mjs";
 import {startMobileFixture} from "./mobile-chat-fixture.mjs";
-let f,peer,alice,body,calls,worker,other,beforeKey,fail;
+let f,peer,alice,body,calls,worker,other,beforeKey,fail,supplierMicros;
 beforeEach(async()=>{
   f=await startMobileFixture(); alice=await f.login("alice"); f.grant("alice");
-  peer=new Ledger(f.file); calls=0;beforeKey=null;fail=false;
+  peer=new Ledger(f.file); calls=0;beforeKey=null;fail=false;supplierMicros=100;
   const http=async(url,init)=>{
     if(url.endsWith("/keys")) {await beforeKey?.();return Response.json({key:"fake",data:{hash:"fixture"}});}
+    if(url.includes("/generation?id=")) return Response.json({data:{id:new URL(url).searchParams.get("id"),total_cost:0.0001}});
     expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");calls++;
     if(fail) throw Error("lost reply");
     expect(JSON.parse(init.body).messages).toEqual([{role:"user",content:"fixture prompt"}]);
-    return Response.json({id:"gen-"+randomUUID(),choices:[{finish_reason:"stop",message:{content:"fixture result"}}],usage:{cost:0.0001}});
+    return Response.json({id:"gen-"+randomUUID(),choices:[{finish_reason:"stop",message:{content:"fixture result"}}],usage:{cost:supplierMicros/1e6}});
   };
   [worker,other]=[f.ledger,peer].map(db=>mobileAiRoutines(db,router(db,f.settings,http),()=>f.config));
   body={account:"alice",id:randomUUID(),prompt:"fixture prompt",time:"09:00",timeZone:"Asia/Ho_Chi_Minh",runs:1};
@@ -52,7 +53,7 @@ it("honors the shared managed ceiling before either of two owners can overcommit
   const next={...body,account:"bob",id:randomUUID()};
   const quote=await (await f.call("/ai-routines/quote",bob,next)).json();
   await f.call("/ai-routines/enable",bob,{...next,...quote,consent:"schedule-managed-ai"});
-  f.ledger.db.exec("UPDATE ai_schedules SET nextAt=1");
+  f.ledger.db.prepare("UPDATE ai_schedules SET nextAt=?").run(Date.now()-100);
   f.config.managedLimits.dailyMicros=quote.perRunMicros;
   let release,entered;
   const started=new Promise(resolve=>{entered=resolve;});
@@ -67,15 +68,48 @@ it("expires permission before dispatch and releases the hold",async()=>{
 });
 it("withholds staged output until reconciliation and reads it after a process restart",async()=>{
   await enable();
-  const original=f.ledger.settle.bind(f.ledger);
   f.ledger.settle=()=>{throw Error("simulated crash after recording provider generation and output");};
   await worker.tick();expect(other.listing("alice").runs[0].output).toBeNull();
-  const request=peer.db.prepare("SELECT id,generation FROM requests").get();
-  original("alice",request.id,request.generation,100);
+  peer.db.exec("UPDATE ai_schedule_runs SET reconcileAt=0");
   const restarted=new Ledger(f.file);
   try {
-    const after=mobileAiRoutines(restarted,router(restarted,f.settings,()=>{throw Error("unexpected re-dispatch");}),()=>f.config);
+    const transport=async(url)=>{
+      expect(url).toContain("/generation?id=");
+      return Response.json({data:{id:new URL(url).searchParams.get("id"),total_cost:0.0001}});
+    };
+    const after=mobileAiRoutines(restarted,router(restarted,f.settings,transport),()=>f.config);
     await after.tick();expect(after.listing("alice").runs).toMatchObject([{status:"completed",output:"fixture result"}]);
     expect(calls).toBe(1);
   } finally {restarted.db.close();}
+});
+it("caps wallet debits while recording full supplier overage against the global budget",async()=>{
+  await enable();const cap=worker.listing("alice").schedules[0].cap;
+  supplierMicros=cap+10000;const before=f.ledger.summary("alice").purchased;await worker.tick();
+  expect(f.ledger.summary("alice")).toMatchObject({purchased:before-cap,usage:{cost:cap},recent:[{cost:cap}]});
+  expect(peer.db.prepare("SELECT cap,supplierCost FROM managed_routine_charges").get()).toMatchObject({cap,supplierCost:supplierMicros});
+  expect(peer.db.prepare("SELECT cost FROM requests").get().cost).toBe(supplierMicros);
+  expect(peer.db.prepare("SELECT micros FROM managed_daily_cost").get().micros).toBe(supplierMicros);
+});
+it("uses the persisted wallet cap for reconciliation after reopening the ledger",async()=>{
+  await enable();const cap=worker.listing("alice").schedules[0].cap, before=f.ledger.summary("alice").purchased;
+  f.ledger.settle=()=>{throw Error("fixture crash");};await worker.tick();
+  const request=peer.db.prepare("SELECT id,generation FROM requests").get();
+  const restarted=new Ledger(f.file);
+  try {
+    const settlement=router(restarted,f.settings,async()=>Response.json({data:{id:request.generation,total_cost:(cap+10000)/1e6}}));
+    await settlement.reconcile("alice",request.id);await settlement.reconcile("alice",request.id);
+    expect(restarted.summary("alice").purchased).toBe(before-cap);
+    expect(restarted.db.prepare("SELECT micros FROM managed_daily_cost").get().micros).toBeGreaterThan(cap);
+  } finally {restarted.db.close();}
+});
+it("records an expired preparation as skipped without marking a dispatch",async()=>{
+  await enable();beforeKey=()=>{
+    peer.db.exec("UPDATE inference_attempts SET expires=1");peer.recoverPreparing();
+  };
+  await worker.tick();expect(calls).toBe(0);expect(other.listing("alice").runs[0].status).toBe("skipped");
+});
+it("skips a previous local day when resuming and preserves the next run allowance",async()=>{
+  await enable();peer.db.exec("UPDATE ai_schedules SET nextAt=1");
+  await worker.tick();const state=other.listing("alice");expect(calls).toBe(0);
+  expect(state.runs).toEqual([]);expect(state.schedules[0].remaining).toBe(1);
 });

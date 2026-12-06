@@ -3,19 +3,20 @@ export function installAiRoutines({el,t,api,action,owner,locale,status}) {
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const money=micros=>new Intl.NumberFormat(locale,{style:"currency",currency:"USD",maximumFractionDigits:6}).format(micros/1e6);
   const call=async(op,body)=>(await api("ai-routines/"+op,body)).json();
-  let generation=0, pending;
+  let generation=0;
   const visible=()=>panel.open && el("tools").open && !document.hidden;
-  function clear() { generation++; pending=undefined; list.replaceChildren(); form.reset();panel.open=false; }
+  function clear() { generation++; list.replaceChildren(); form.reset();panel.open=false; }
   async function refresh() {
     const version=++generation,account=owner();
     list.replaceChildren();
     if (!visible() || !account) return;
-    const {schedules}=await call("list",{});
+    const {schedules,runs}=await call("list",{});
     if (!visible() || owner()!==account || generation!==version) return;
     for (const schedule of schedules) {
       const li=document.createElement("li");
-      li.textContent=[schedule.prompt,schedule.time,schedule.timeZone,schedule.model].join(" · ");
-      if (schedule.active && schedule.expires>Date.now()) {
+      li.textContent=[schedule.prompt,schedule.time,schedule.timeZone,schedule.model,t("aiRemaining")+" "+schedule.remaining].join(" · ");
+      const busy=runs.some(run=>run.routine===schedule.id && ["planned","reserved"].includes(run.status));
+      if (schedule.active && (schedule.remaining>0 || busy) && schedule.expires>Date.now()) {
         const stop=document.createElement("button");
         stop.type="button";stop.className="ui-button";stop.textContent=t("stop");
         stop.onclick=()=>action(async()=>{
@@ -24,6 +25,11 @@ export function installAiRoutines({el,t,api,action,owner,locale,status}) {
         });
         li.append(" ",stop);
       } else li.append(" · ",t("aiScheduleEnded"));
+      for (const run of runs.filter(run=>run.routine===schedule.id)) {
+        const result=document.createElement("p");
+        result.textContent=[new Date(run.due).toLocaleString(locale),t("aiState_"+run.status),run.output].filter(Boolean).join(" · ");
+        li.append(result);
+      }
       list.append(li);
     }
   }
@@ -39,10 +45,15 @@ export function installAiRoutines({el,t,api,action,owner,locale,status}) {
         t("aiPerRun")+" "+money(quote.perRunMicros),t("aiTotal")+" "+money(quote.totalMicros)].join("\n");
       if (!window.confirm(message)) return;
       const fingerprint=JSON.stringify([input,quote.model,quote.perRunMicros,quote.totalMicros]);
-      if (pending?.fingerprint!==fingerprint) pending={fingerprint,id:crypto.randomUUID()};
-      await call("enable",{...input,...quote,id:pending.id,consent:"schedule-managed-ai"});
+      const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([account,fingerprint])));
+      if (account!==owner() || generation!==version || !visible()) return;
+      const key="startupbot-routine-"+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+      const id=localStorage.getItem(key) || crypto.randomUUID();
+      localStorage.setItem(key,id);
+      await call("enable",{...input,...quote,id,consent:"schedule-managed-ai"});
+      localStorage.removeItem(key);
       if (account!==owner() || generation!==version) return;
-      pending=undefined;form.reset();await refresh();
+      form.reset();await refresh();
     });
   };
   panel.ontoggle=()=>{if (visible()) refresh().catch(e=>status(e.message));else {generation++;list.replaceChildren();}};

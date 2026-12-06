@@ -38,6 +38,7 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew "-PstartupbotMobileOrigin=$MOBILE_ORIGIN" :app:assemblePreview :core:test :app:testDebugUnitTest --tests '*OnboardingRoutingTest' --tests '*Notification*Test' --tests '*MobileEmailLoginRestorationTest'
+          python3 verify_pdfium_apks.py app/build/outputs/apk/preview
       - name: Test standalone mobile session restoration
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"

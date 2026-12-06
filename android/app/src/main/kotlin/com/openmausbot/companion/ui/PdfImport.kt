@@ -24,7 +24,7 @@ import com.openmausbot.companion.R
 import com.openmausbot.companion.pdf.PdfPagePreview
 import com.openmausbot.companion.pdf.PdfPreviewClient
 
-@TargetApi(35)
+@TargetApi(26)
 @Composable
 internal fun rememberPdfImport(guard: () -> (() -> Boolean)?, append: (String) -> Unit): () -> Unit {
     val context = LocalContext.current.applicationContext

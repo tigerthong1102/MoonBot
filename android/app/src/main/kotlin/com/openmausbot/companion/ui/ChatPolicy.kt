@@ -152,7 +152,7 @@ object ChatActions {
             subtitle = if (desktopControls) R.string.chat_add_a_document_from_files else R.string.mobile_import_text_description,
             enabled = if (desktopControls) canAddAttachment else canImportText,
         )
-        if (!desktopControls && android.os.Build.VERSION.SDK_INT >= 35)
+        if (!desktopControls)
             out += ChatAction(ChatActionId.PDF, R.string.pdf_preview, R.string.pdf_description, enabled = canImportText)
         if (bot != null) {
             out += ChatAction(

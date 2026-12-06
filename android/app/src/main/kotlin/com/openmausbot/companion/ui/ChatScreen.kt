@@ -585,7 +585,7 @@ private fun LoadedChat(
 
     val bot = (chat as? Chat.BotChat)?.bot
     val commands = if (desktopControls) SlashCommands.forChat(chat) else SlashCommands.IN_ROOM
-    val pickPdf = if (!desktopControls && android.os.Build.VERSION.SDK_INT >= 35 && connection != null) {
+    val pickPdf = if (!desktopControls && connection != null) {
         val clientEpoch by session.clientEpoch.collectAsState()
         key(connection?.id, clientEpoch, threadId, composer) {
             rememberPdfImport(

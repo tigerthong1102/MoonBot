@@ -58,6 +58,10 @@ android {
     namespace = "com.openmausbot.companion"
     compileSdk = 37
 
+    // Prefer the pinned, security-updated PDFium binary bundled by this app
+    // over the older copy carried transitively by the JNI wrapper.
+    packaging { jniLibs.pickFirsts += "**/libpdfium.so" }
+
     defaultConfig {
         applicationId = "ai.startupbot.android"
         testInstrumentationRunner = "com.openmausbot.companion.pdf.PdfPreviewInstrumentation"
@@ -144,6 +148,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation("io.legere:pdfiumandroid:2.0.3")
 
     val composeBom = platform("androidx.compose:compose-bom:2025.10.01")
     implementation(composeBom)

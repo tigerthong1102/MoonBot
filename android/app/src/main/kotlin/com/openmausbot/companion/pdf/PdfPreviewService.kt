@@ -9,7 +9,6 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.os.Process
-import android.os.SharedMemory
 import android.system.Os
 import android.system.OsConstants
 import java.util.concurrent.Executors
@@ -17,6 +16,12 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadPoolExecutor
+import java.io.ByteArrayOutputStream
+import io.legere.pdfiumandroid.PdfDocument
+import io.legere.pdfiumandroid.PdfiumCore
+import android.os.Build
+import android.os.IBinder
+import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 internal const val PDF_SIDE = 640
@@ -24,15 +29,17 @@ internal const val PDF_PAGES = 64
 internal const val PDF_TEXT = 8192
 private const val MAX_FILE = 4 * 1024 * 1024
 
-@TargetApi(35)
+@TargetApi(26)
 class PdfPreviewService : Service() {
     private val executor = ThreadPoolExecutor(1,1,0,TimeUnit.SECONDS,ArrayBlockingQueue(1))
     private val watchdog = Executors.newSingleThreadScheduledExecutor()
     private var renderer: PdfRenderer? = null
+    private var legacyRenderer: PdfDocument? = null
     private var client: IPdfPage? = null
+    @Volatile private var owner: IBinder? = null
 
     private fun terminate() {
-        if (Process.isIsolated()) Process.killProcess(Process.myPid())
+        if (isPdfSandboxProcess(this)) Process.killProcess(Process.myPid())
     }
 
     private fun runOperation(work: () -> Unit) {
@@ -70,6 +77,67 @@ class PdfPreviewService : Service() {
         } finally { Os.close(memory) }
     }
 
+    // The legacy renderer takes immutable in-memory bytes; never let a provider
+    // change the document after the size check.
+    private fun snapshotBytes(source: ParcelFileDescriptor): ByteArray {
+        return ParcelFileDescriptor.AutoCloseInputStream(source).use { input ->
+            val result = ByteArrayOutputStream()
+            val chunk = ByteArray(32768)
+            while (true) {
+                val count = input.read(chunk)
+                if (count == -1) break
+                require(count > 0 && result.size() + count <= MAX_FILE)
+                result.write(chunk, 0, count)
+            }
+            require(result.size() > 0)
+            result.toByteArray()
+        }
+    }
+
+    private fun sendBitmap(index: Int, count: Int, bitmap: Bitmap, text: PdfTextSlice) {
+        val target = requireNotNull(client)
+        val buffer = ByteBuffer.allocate(bitmap.byteCount)
+        bitmap.copyPixelsToBuffer(buffer)
+        val pipe = ParcelFileDescriptor.createPipe()
+        try {
+            // The receiver reads off the UI thread; the watchdog also bounds a
+            // receiver that fails to drain the pipe.
+            pipe[0].use { target.ready(index, count, bitmap.width, bitmap.height, it, text.text, text.clipped) }
+            ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { it.write(buffer.array()) }
+        } finally {
+            try { pipe[1].close() } catch (_: Exception) { }
+        }
+    }
+
+    private fun renderLegacy(index: Int, zoom: Int = 1, column: Int = 0, row: Int = 0) {
+        val pdf = requireNotNull(legacyRenderer)
+        val count = pdf.getPageCount()
+        require(count in 1..PDF_PAGES && index in 0 until count)
+        require(zoom in listOf(1, 2, 4) && column in 0 until zoom && row in 0 until zoom)
+        requireNotNull(pdf.openPage(index)).use { page ->
+            val width = page.getPageWidthPoint()
+            val height = page.getPageHeightPoint()
+            require(width > 0 && height > 0)
+            val scale = PDF_SIDE.toDouble() / maxOf(width, height)
+            val w = (width * scale).roundToInt().coerceIn(1, PDF_SIDE)
+            val h = (height * scale).roundToInt().coerceIn(1, PDF_SIDE)
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            try {
+                bitmap.eraseColor(Color.WHITE)
+                page.renderPageBitmap(bitmap, -w * column, -h * row, w * zoom, h * zoom)
+                val text = requireNotNull(page.openTextPage()).use { textPage ->
+                    val characters = textPage.textPageCountChars()
+                    require(characters >= 0)
+                    val content = textPage.textPageGetText(0, minOf(characters, PDF_TEXT + 1)).orEmpty()
+                    clipPdfText(listOf(content), PDF_TEXT).let {
+                        PdfTextSlice(it.text, it.clipped || characters > PDF_TEXT)
+                    }
+                }
+                sendBitmap(index, count, bitmap, text)
+            } finally { bitmap.recycle() }
+        }
+    }
+
     private fun render(index: Int, zoom: Int = 1, column: Int = 0, row: Int = 0) {
         val pdf = requireNotNull(renderer)
         val count = pdf.pageCount
@@ -89,29 +157,37 @@ class PdfPreviewService : Service() {
                 }
                 page.render(bitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                 val text = clipPdfText(page.textContents.asSequence().map { it.text }.asIterable(), PDF_TEXT)
-                SharedMemory.create("pdf-page", bitmap.byteCount).use { pixels ->
-                    val buffer = pixels.mapReadWrite()
-                    try { bitmap.copyPixelsToBuffer(buffer) } finally { SharedMemory.unmap(buffer) }
-                    check(pixels.setProtect(OsConstants.PROT_READ))
-                    client?.ready(index,count,w,h,pixels,text.text,text.clipped)
-                }
+                sendBitmap(index, count, bitmap, text)
             } finally { bitmap.recycle() }
         }
     }
 
     private val api = object : IPdfWorker.Stub() {
-        override fun open(source: ParcelFileDescriptor, listener: IPdfPage) = runOperation {
-            require(renderer == null)
+        override fun open(source: ParcelFileDescriptor, token: IBinder, listener: IPdfPage) = runOperation {
+            if (owner != null) {
+                source.close()
+                listener.failed()
+                return@runOperation
+            }
+            owner = token
+            token.linkToDeath({ terminate() }, 0)
             client = listener
-            renderer = PdfRenderer(snapshot(source))
-            render(0)
+            if (Build.VERSION.SDK_INT >= 35) {
+                renderer = PdfRenderer(snapshot(source))
+                render(0)
+            } else {
+                legacyRenderer = PdfiumCore(this@PdfPreviewService).newDocument(snapshotBytes(source))
+                renderLegacy(0)
+            }
         }
-        override fun page(index: Int,zoom: Int,column: Int,row: Int,listener: IPdfPage) = runOperation {
+        override fun page(index: Int,zoom: Int,column: Int,row: Int,token: IBinder,listener: IPdfPage) = runOperation {
+            if (owner != token) { listener.failed(); return@runOperation }
             client = listener
-            render(index,zoom,column,row)
+            if (Build.VERSION.SDK_INT >= 35) render(index,zoom,column,row)
+            else renderLegacy(index,zoom,column,row)
         }
-        override fun cancel() = terminate()
+        override fun cancel(token: IBinder) { if (owner == token) terminate() }
     }
-    override fun onBind(intent: Intent) = if (Process.isIsolated()) api else null
+    override fun onBind(intent: Intent) = if (isPdfSandboxProcess(this)) api else null
     override fun onUnbind(intent: Intent): Boolean { terminate(); return false }
 }

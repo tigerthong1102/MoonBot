@@ -29,6 +29,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
+internal fun mobileScheduleTimeZone(zone: String): String = if (zone == "GMT") "UTC" else zone
+
 internal data class DailyReminderDraft(
     val zone: String,
     val title: String = "",
@@ -64,7 +66,7 @@ private fun TodaySheet(session: Session, connectionId: String) {
     var removal by remember(connectionId) { mutableStateOf<Removal?>(null) }
     var updating by remember { mutableStateOf<CompanionClient.ReminderSchedule?>(null) }
     val drafts = remember { mutableStateMapOf<Pair<String?, String>, ReminderDraft>() }
-    var draft by remember { mutableStateOf(DailyReminderDraft(ZoneId.systemDefault().id)) }
+    var draft by remember { mutableStateOf(DailyReminderDraft(mobileScheduleTimeZone(ZoneId.systemDefault().id))) }
     val (zone, title, time) = draft
     var saving by remember { mutableStateOf(false) }
     var review by remember { mutableStateOf(false) }

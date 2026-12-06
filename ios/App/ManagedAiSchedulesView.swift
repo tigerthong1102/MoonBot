@@ -53,7 +53,7 @@ struct ManagedAiSchedulesView: View {
     @State private var busy = false
     @State private var generation = UUID()
     @State private var operation: Task<Void,Never>?
-    private let zone = TimeZone.current.identifier
+    private let zone = DailyReminderDraft(zone: TimeZone.current.identifier).zone
 
     var body: some View {
         Form {

@@ -44,7 +44,7 @@ internal fun ManagedAiScheduleButton(session: Session, connectionId: String) {
 private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> Unit) {
     val prefs=LocalContext.current.getSharedPreferences("ai-routine-receipts",Context.MODE_PRIVATE)
     val scope=rememberCoroutineScope()
-    val zone=remember { ZoneId.systemDefault().id }
+    val zone=remember { mobileScheduleTimeZone(ZoneId.systemDefault().id) }
     var account by remember { mutableStateOf<String?>(null) }
     var list by remember { mutableStateOf<CompanionClient.AiScheduleList?>(null) }
     var prompt by remember { mutableStateOf("") }

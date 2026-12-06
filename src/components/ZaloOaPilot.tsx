@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
 import { ZaloOaRuntimeControls } from "./ZaloOaRuntimeControls";
+import { Select } from "./Select";
 
 const path = "/api/zalo-oa/connection";
 const localRequest = { mode: "same-origin", redirect: "error", cache: "no-store" } as const;
@@ -125,11 +126,11 @@ export function ZaloOaPilot() {
       <button type="button" className="ui-button" disabled={busy || !confirmed} onClick={() => void approve()}>{t("zaloOaPilot.save")}</button>
     </div>}
     {saved && <div className="grid gap-2"><p role="status">{t("zaloOaPilot.saved")}</p>
-      <label>{t("zaloOaPilot.account")}<select className={field} value={JSON.stringify([saved.appId, saved.accountId])} onChange={event => {
+      <label>{t("zaloOaPilot.account")}<Select className="w-full min-w-0" value={JSON.stringify([saved.appId, saved.accountId])} onChange={event => {
         const selection = connections.find(row => JSON.stringify([row.appId, row.accountId]) === event.target.value);
         setSaved(selection); setRemoveConfirmed(false); setRefreshed(false);
       }}>{connections.map(row => <option key={JSON.stringify([row.appId, row.accountId])} value={JSON.stringify([row.appId, row.accountId])}>
-        {row.accountId} ({row.appId})</option>)}</select></label>
+        {row.accountId} ({row.appId})</option>)}</Select></label>
       <ZaloOaRuntimeControls key={`${saved.appId}:${saved.accountId}`} {...saved} />
       <button type="button" className="ui-button" disabled={busy} onClick={() => void refresh()}>{t("zaloOaPilot.refresh")}</button>
       {refreshed && <p role="status">{t("zaloOaPilot.refreshed")}</p>}

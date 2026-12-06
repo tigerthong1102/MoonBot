@@ -19,6 +19,10 @@ export const zaloOwnerLocalReplyEnabled = () => process.platform === "darwin" &&
 export const zaloOwnerQrEnabled = () => zaloOwnerLocalReplyEnabled() && process.env.STARTUPBOT_ZALO_OWNER_QR_PILOT === "1";
 export const zaloOwnerDiscoveryEnabled = () => process.platform === "darwin" &&
   process.env.STARTUPBOT_ZALO_OFFICIAL_PILOT === "1" && process.env.STARTUPBOT_ZALO_OWNER_DISCOVERY === "1";
+// A verified, owner-approved direct-chat grant replaces manually entered account and conversation IDs.
+export const zaloOwnerRuntimeEnabled = () => zaloOwnerDiscoveryEnabled() && zaloApprovedSendEnabled() &&
+  process.env.STARTUPBOT_ZALO_OWNER_LOCAL_REPLY === "1" && process.env.STARTUPBOT_ZALO_OWNER_ZERO_COST_CONFIRMED === "1" &&
+  isZaloLocalModel(process.env.STARTUPBOT_ZALO_OWNER_LOCAL_MODEL);
 
 export function createZaloOfficialRoutes(localDesktop: boolean, probe = probeZaloOfficialToken): RouteHandler {
   let busy = false;
@@ -29,7 +33,7 @@ export function createZaloOfficialRoutes(localDesktop: boolean, probe = probeZal
       return json(res, 403, { error: "desktop-owner-required" });
     }
     const enabled = process.env.STARTUPBOT_ZALO_OFFICIAL_PILOT === "1";
-    if (method === "GET") return json(res, 200, { enabled, ...(zaloPairingEnabled() ? { pairingPilot: true } : {}), ...(zaloApprovedSendEnabled() ? { approvedSendPilot: true } : {}), ...(zaloOwnerLocalReplyEnabled() ? { ownerLocalReplyPilot: true } : {}), ...(zaloOwnerQrEnabled() ? { ownerQrPilot: true } : {}), ...(zaloOwnerDiscoveryEnabled() ? { ownerDiscoveryPilot: true } : {}) });
+    if (method === "GET") return json(res, 200, { enabled, ...(zaloPairingEnabled() ? { pairingPilot: true } : {}), ...(zaloApprovedSendEnabled() ? { approvedSendPilot: true } : {}), ...(zaloOwnerLocalReplyEnabled() ? { ownerLocalReplyPilot: true } : {}), ...(zaloOwnerQrEnabled() ? { ownerQrPilot: true } : {}), ...(zaloOwnerDiscoveryEnabled() ? { ownerDiscoveryPilot: true } : {}), ...(zaloOwnerRuntimeEnabled() ? { ownerRuntimePilot: true } : {}) });
     if (method !== "POST") return json(res, 405, { error: "method-not-allowed" });
     if (!enabled) return json(res, 403, { error: "disabled" });
     if (req.headers["content-type"]?.split(";")[0].toLowerCase().trim() !== "application/json") {

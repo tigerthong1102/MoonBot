@@ -291,12 +291,13 @@ it("cancels a QR request if the window is hidden before its response", async () 
   } finally { flushSync(() => root.unmount()); }
 });
 
-it.each(["lost", "malformed"])("binds erasure confirmation to one bot and reconciles a %s delete response", async mode => {
+it.each(["lost", "malformed"])("keeps erasure pending after a %s response until cleanup is confirmed", async mode => {
   setLocale("vi");
   const grants = [
     { accountId: "bot-a", grantId: "71ab96cd-b118-4055-9f3f-d8d1b66ee901", senderId: "owner-a", conversationId: "chat-a" },
     { accountId: "bot-b", grantId: "71ab96cd-b118-4055-9f3f-d8d1b66ee902", senderId: "owner-b", conversationId: "chat-b" },
   ];
+  let attempts = 0;
   vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
     const input = JSON.parse(String(init.body));
     if (input.action === "list") return Response.json({ state: "list", items: grants });
@@ -304,6 +305,7 @@ it.each(["lost", "malformed"])("binds erasure confirmation to one bot and reconc
     if (input.action === "revoke") {
       const index = grants.findIndex(item => item.grantId === input.grantId);
       if (index >= 0) grants.splice(index, 1);
+      if (attempts++) return Response.json({ state: "unconfigured" });
       if (mode === "malformed") return new Response("{", { status: 200 });
       throw Error("response lost");
     }
@@ -320,6 +322,9 @@ it.each(["lost", "malformed"])("binds erasure confirmation to one bot and reconc
     await act(async () => { button("bot-b")!.click(); });
     expect(button("Xác nhận ngắt và xóa")).toBeUndefined();
     await act(async () => { button("Ngắt ghép chat")!.click(); });
+    await act(async () => { button("Xác nhận ngắt và xóa")!.click(); });
+    expect(host.textContent).toContain("chat-b");
+    expect(host.textContent).toContain("Không hoàn tất được bước này");
     await act(async () => { button("Xác nhận ngắt và xóa")!.click(); });
     expect(host.textContent).toContain("chat-a");
     expect(host.textContent).not.toContain("chat-b");

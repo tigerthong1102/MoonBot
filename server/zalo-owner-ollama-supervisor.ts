@@ -5,7 +5,8 @@ const runner = process.env.ZALO_LOCAL_RUNNER, model = process.env.ZALO_LOCAL_MOD
 const socket = process.env.ZALO_LOCAL_SOCKET, dir = process.env.ZALO_LOCAL_DIR;
 if (!runner || !model || !socket || !dir) process.exit(1);
 const cleanupDir = dir;
-const child = spawn(runner, ["--model", model, "--host", socket, "--ctx-size", "4096", "--no-context-shift", "--no-webui"],
+const child = spawn(runner, ["--model", model, "--host", socket, "--ctx-size", "4096", "--no-context-shift", "--no-webui",
+  ...(process.env.ZALO_LOCAL_TEMPLATE ? ["--jinja", "--chat-template", process.env.ZALO_LOCAL_TEMPLATE] : [])],
   { env: { PATH: "/usr/bin:/bin", HOME: process.env.HOME }, stdio: "ignore" });
 let stopping = false;
 let childClosed = false;

@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-
 const KEY = "zaloPersonalCredentials";
 const id = value => typeof value === "string" && /^[1-9][0-9]{0,31}$/.test(value);
 const uuid = value => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -17,15 +15,16 @@ const validSecret = value => {
   } catch { return false; }
 };
 
-export function createZaloPersonalCredentialHandler({ read, update }) {
+export function createZaloPersonalCredentialHandler({ read, update, current = () => true, now = Date.now }) {
   return async raw => {
     const message = raw?.data ?? raw;
     if (!message || typeof message !== "object" || message.type !== "openmausbot:zalo-personal-credential") return null;
-    const { requestId, action, accountId, expectedRevision, credential } = message;
+    const { requestId, action, accountId, expectedRevision, credential, expiresAt, newRevision } = message;
     const result = { type: "openmausbot:zalo-personal-credential-result", requestId, ok: false };
     if (!uuid(requestId) || (action === "list" ? accountId !== "0" : !id(accountId)) || !["get", "put", "delete", "list"].includes(action) ||
-      (action === "get" || action === "list" ? expectedRevision !== undefined || credential !== undefined :
-        (expectedRevision !== null && !uuid(expectedRevision)) || (action === "put" ? !validSecret(credential) : credential !== undefined))) return result;
+      (action === "get" || action === "list" ? expectedRevision !== undefined || credential !== undefined || expiresAt !== undefined || newRevision !== undefined :
+        !Number.isSafeInteger(expiresAt) || expiresAt <= now() || expiresAt > now() + 16000 || (expectedRevision !== null && !uuid(expectedRevision)) ||
+        (action === "put" ? !validSecret(credential) || !uuid(newRevision) : credential !== undefined || newRevision !== undefined))) return result;
     try {
       if (action === "list") {
         const rows = read()?.[KEY];
@@ -38,7 +37,9 @@ export function createZaloPersonalCredentialHandler({ read, update }) {
         return { ...result, ok: true, ...(item ? { revision: item.revision, credential: item.credential } : {}) };
       }
       let revision;
+      const valid = () => { if (!current() || now() >= expiresAt) throw Error("credential request expired"); };
       await update(document => {
+        valid();
         const rows = document[KEY];
         if (rows !== undefined && (!Array.isArray(rows) || rows.length > 32 || rows.some(row => !row || !id(row.accountId) || !uuid(row.revision) || !validSecret(row.credential)) || new Set(rows.map(row => row.accountId)).size !== rows.length)) throw Error("invalid credential store");
         const existing = (rows ?? []).find(row => row.accountId === accountId);
@@ -46,10 +47,10 @@ export function createZaloPersonalCredentialHandler({ read, update }) {
         const remaining = (rows ?? []).filter(row => row.accountId !== accountId);
         if (action === "put") {
           if (remaining.length >= 32) throw Error("credential store full");
-          revision = randomUUID(); remaining.push({ accountId, revision, credential });
+          revision = newRevision; remaining.push({ accountId, revision, credential });
         }
         return { ...document, [KEY]: remaining };
-      });
+      }, () => { valid(); });
       return { ...result, ok: true, ...(revision ? { revision } : {}) };
     } catch { return result; }
   };
@@ -58,13 +59,14 @@ export function createZaloPersonalCredentialHandler({ read, update }) {
 export function createZaloPersonalCredentialReceiver({ read, update, available, safeStorage, current, platform = process.platform }) {
   const usable = () => available() && (platform !== "linux" || (typeof safeStorage.getSelectedStorageBackend === "function" &&
     !["basic_text", "unknown"].includes(safeStorage.getSelectedStorageBackend())));
-  const handle = createZaloPersonalCredentialHandler({
+  const handle = (proc) => createZaloPersonalCredentialHandler({
     read: () => { if (!usable()) throw Error("credential store unavailable"); return read(); },
-    update: derive => { if (!usable()) throw Error("credential store unavailable"); return update(derive); },
+    update: (derive, afterPersist) => { if (!usable()) throw Error("credential store unavailable"); return update(derive, afterPersist); },
+    current: () => current(proc) && usable(),
   });
   return (proc, raw) => {
     if ((raw?.data ?? raw)?.type !== "openmausbot:zalo-personal-credential") return false;
-    void handle(raw).then(result => { if (result && current(proc)) try { proc.postMessage(result); } catch {} });
+    void handle(proc)(raw).then(result => { if (result && current(proc)) try { proc.postMessage(result); } catch {} });
     return true;
   };
 }

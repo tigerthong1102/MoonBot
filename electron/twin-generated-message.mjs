@@ -1,3 +1,4 @@
+export const generatedReviewWindowMs = 5 * 60_000;
 export const generatedRoomLimit = 8;
 
 export function generatedGrantMessage({ origin, owner, pairing, id, twin, revision, rooms, expires, provider, dailyLimit }) {

@@ -1,3 +1,4 @@
+export const generatedReviewWindowMs: number;
 export const generatedRoomLimit: 8;
 
 type Identity = { origin: string; owner: string; pairing: string; id: string };

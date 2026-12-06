@@ -1,5 +1,5 @@
 import { createHash, randomUUID, sign } from "node:crypto";
-import { generatedGrantMessage, generatedPostMessage, generatedRenewalMessage, generatedRoomLimit, generatedRoomKinds } from "./twin-generated-message.mjs";
+import { generatedGrantMessage, generatedPostMessage, generatedRenewalMessage, generatedRoomLimit, generatedRoomKinds, generatedReviewWindowMs } from "./twin-generated-message.mjs";
 
 const unavailable = () => Error("generated_reply_unavailable");
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -119,7 +119,7 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
     if (!active || busy) return;
     const session = active, { grant, key, abort, used } = session;
     busy = true;
-    const post = (action, extra = {}) => inbox("twin-generated", { action, id: grant.id, owner: grant.owner, ...extra });
+    const post = (action, extra = {}) => inbox(action === "claim" ? "twin-generated?ownerReview=1" : "twin-generated", { action, id: grant.id, owner: grant.owner, ...extra });
     const renew = grant.dailyLimit !== undefined;
     function assertCurrent() {
       if (active !== session || state() !== key || abort.signal.aborted) throw unavailable();
@@ -148,7 +148,7 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (!job) return;
       if (!Number.isSafeInteger(result.now) || !Number.isSafeInteger(job.expires) || !Number.isSafeInteger(job.source) ||
           job.source <= 0 || !uuid.test(job.nonce) || (!uuid.test(job.room) || !(session.kinds.length ? session.kinds.includes(job.kind) : session.roomIds.has(job.room))) || job.expires > session.expires ||
-          job.expires - result.now > 60000 || used.has(job.source) || (!renew && used.size >= 5)) throw unavailable();
+          job.expires - result.now > generatedReviewWindowMs || used.has(job.source) || (!renew && used.size >= 5)) throw unavailable();
       const deadline = Math.min(session.deadline, started + job.expires - result.now);
       const ref = { source: job.source, nonce: job.nonce };
       if (!sameProvider(grant.provider, await provider(key, renew))) throw unavailable();

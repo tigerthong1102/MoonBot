@@ -7,16 +7,19 @@ private final class ApprovalRequestStub: URLProtocol {
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
     static var responseBody = Data()
+    static var status = 200
+    static var paths: [String] = []
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        Self.paths.append(request.url!.path)
         Self.capturedRequest = request
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
             url: request.url!,
-            statusCode: 200,
+            statusCode: Self.status,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
@@ -50,6 +53,8 @@ final class ApprovalClientTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        ApprovalRequestStub.status = 200
+        ApprovalRequestStub.paths = []
         ApprovalRequestStub.capturedRequest = nil
         ApprovalRequestStub.capturedBody = nil
         ApprovalRequestStub.responseBody = Data()
@@ -61,6 +66,76 @@ final class ApprovalClientTests: XCTestCase {
             token: "paired-token",
             session: session
         )
+    }
+
+    func testScopedMobileSendKeepsTheChatDeadline() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.responseBody = Data("""
+        {"ok":true,"threadId":"thread","environmentId":"startupbot-mobile:\(origin)","label":"Fixture"}
+        """.utf8)
+        let scope = CompanionClient.DraftScope(account: "alice", historyGeneration: 1, threadInstance: UUID())
+        _ = try await mobile.send(text: "sample", to: .bot(id: "bot", threadId: "thread"),
+                                  sendId: UUID().uuidString, draftScope: scope)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.timeoutInterval, 120)
+    }
+
+    func testDraftScopeRequiresFreshThreadIdentityAndUsesDedicatedRoute() async throws {
+        ApprovalRequestStub.responseBody = Data(#"{"account":"alice","historyGeneration":3}"#.utf8)
+        do {
+            _ = try await client.draftScope(threadId: "thread")
+            XCTFail("Legacy metadata must not restore drafts")
+        } catch {}
+        let instance = UUID().uuidString.lowercased()
+        ApprovalRequestStub.responseBody = Data("""
+        {"account":"alice","historyGeneration":3,"threadInstance":"\(instance)"}
+        """.utf8)
+        let scope = try await client.draftScope(threadId: "thread")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/threads/thread/messages")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.query, "limit=1")
+        let id = UUID().uuidString
+        let valid = #"{"ok":true,"threadId":"thread"}"#
+        for (status, body) in [(200, ""), (200, "<html>"), (204, valid),
+                               (200, #"{"ok":false,"threadId":"thread"}"#),
+                               (200, #"{"ok":true,"threadId":"other"}"#), (200, "{}")] {
+            ApprovalRequestStub.status = status
+            ApprovalRequestStub.responseBody = Data(body.utf8)
+            ApprovalRequestStub.paths = []
+            do {
+                _ = try await client.send(text: "sample", to: .bot(id: "bot", threadId: "thread"), sendId: id, draftScope: scope)
+                XCTFail("Invalid scoped acknowledgement")
+            } catch APIError.transport {}
+            XCTAssertEqual(ApprovalRequestStub.paths, ["/api/bots/bot/scoped-messages"])
+        }
+        ApprovalRequestStub.status = 200
+        ApprovalRequestStub.responseBody = Data(valid.utf8)
+        _ = try await client.send(text: "sample", to: .bot(id: "bot", threadId: "thread"), sendId: id, draftScope: scope)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/scoped-messages")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String:Any])
+        XCTAssertEqual(body["threadInstance"] as? String, instance)
+        XCTAssertEqual(body["account"] as? String, "alice")
+        XCTAssertEqual(body["historyGeneration"] as? Int, 3)
+        XCTAssertEqual(body["sendId"] as? String, id)
+        for status in [404, 409] {
+            ApprovalRequestStub.status = status
+            ApprovalRequestStub.paths = []
+            do {
+                _ = try await client.send(text: "sample", to: .bot(id: "bot", threadId: "thread"), sendId: id, draftScope: scope)
+                XCTFail("A missing or stale scope must not be accepted")
+            } catch {}
+            XCTAssertEqual(ApprovalRequestStub.paths, ["/api/bots/bot/scoped-messages"])
+        }
+        ApprovalRequestStub.status = 200
+        ApprovalRequestStub.responseBody = Data()
+        do {
+            _ = try await client.send(text: "mobile off", to: .bot(id: "bot", threadId: "thread"), sendId: id, requireAcknowledgement: true)
+            XCTFail("Mobile without saved drafts still needs a matching acknowledgement")
+        } catch APIError.transport {}
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
+        _ = try await client.send(text: "ordinary", to: .bot(id: "bot", threadId: "thread"), sendId: UUID().uuidString)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
     }
 
     func testAccountUsageRequiresOwnerUnitsAndCompleteAmounts() async throws {

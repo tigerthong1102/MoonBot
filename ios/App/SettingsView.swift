@@ -55,6 +55,7 @@ struct SettingsView: View {
 
             MobileChatButton()
             if session.isMobileAccount, let id = session.connection?.id {
+                if let drafts = session.localDrafts { LocalDraftPreference(store: drafts, revision: session.clientRevision).id(session.clientRevision) }
                 Section {
                     NavigationLink { AccountUsageView(connectionID: id) } label: {
                         Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
@@ -559,6 +560,54 @@ private extension Session.Status {
         case .unpaired: return Text("Not paired")
         case .unauthorized: return Text("Needs pairing")
         case .offline: return Text("Offline")
+        }
+    }
+}
+
+private struct LocalDraftPreference: View {
+    @EnvironmentObject private var session: Session
+    let store: LocalChatDrafts
+    let revision: UUID
+    @State private var pendingChange: Bool?
+    @State private var confirming = false
+
+    private func apply(_ value: Bool) {
+        guard session.clientRevision == revision, session.localDrafts == store, store.enabled != value else { return }
+        do { try store.setEnabled(value); failed = false }
+        catch { failed = true }
+        enabled = store.enabled
+        session.objectWillChange.send()
+    }
+
+    @State private var enabled = false
+    @State private var failed = false
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { enabled }, set: { value in
+                if session.needsDraftModeConfirmation {
+                    pendingChange = value
+                    confirming = true
+                } else {
+                    apply(value)
+                }
+            })) { Text("Keep unsent text on this device", tableName: "StartupBotMobile") }
+            if failed { Text("Could not update local drafts.", tableName: "StartupBotMobile") }
+        } footer: {
+            VStack(alignment: .leading) {
+                Text("Check history before resending after a restart or settings change. A new send may cost extra.", tableName: "StartupBotMobile")
+                Text("Includes imported and dictated text, up to 32 KiB per chat. Reconnect to restore within 24 hours of editing. The app cleans up expired copies when opened or resumed. Attachments are excluded. Sending clears the saved copy before delivery. Turning this off removes local drafts.", tableName: "StartupBotMobile")
+            }
+        }
+        .onAppear { enabled = store.enabled }
+        .alert(Text("Change draft saving with unconfirmed messages?", tableName: "StartupBotMobile"), isPresented: $confirming) {
+            Button(role: .cancel) { pendingChange = nil } label: { Text("Cancel") }
+            Button(role: .destructive) {
+                if let pendingChange { apply(pendingChange) }
+                pendingChange = nil
+            } label: { Text("Change anyway", tableName: "StartupBotMobile") }
+        } message: {
+            Text("Messages may already have been processed. Changing this setting or restarting can give a retry a new ID and charge you twice. Check history before resending. Turning saving off also removes local drafts.", tableName: "StartupBotMobile")
         }
     }
 }

@@ -62,12 +62,43 @@ final class Session: ObservableObject {
 
     @Published private(set) var clientRevision = UUID()
     private var client: CompanionClient? {
-        didSet { clientRevision = UUID() }
+        didSet {
+            mobileSendIDs = .init()
+            clientRevision = UUID()
+        }
+    }
+    private func rejectCurrentSession(_ revision: UUID) {
+        guard revision == clientRevision else { return }
+        if isMobileAccount, let id = connection?.id { LocalChatDrafts.forget(id) }
+        status = .unauthorized
+    }
+
+    func verifiedDraftScope(thread: String, revision: UUID) async throws -> CompanionClient.DraftScope {
+        let client = try reviewClient(revision)
+        do {
+            let scope = try await client.draftScope(threadId: thread)
+            guard revision == clientRevision else { throw CancellationError() }
+            return scope
+        } catch let error as APIError where error.isUnauthorized {
+            rejectCurrentSession(revision)
+            throw error
+        }
+    }
+
+    func reviewClient(_ revision: UUID) throws -> CompanionClient {
+        guard !Task.isCancelled, clientRevision == revision, isMobileAccount, let client,
+              client.connection.id == connection?.id else { throw CancellationError() }
+        return client
     }
     /// Ciphertext-only operations survive navigation and transient
     /// disconnects so a retry cannot accidentally reseal the same value with
     /// a different HPKE operation id. Nothing here is persisted to disk.
     private var preparedPhoneCredentials: [String: PreparedPhoneCredential] = [:]
+    var localDrafts: LocalChatDrafts? {
+        guard isMobileAccount, let connection, let origin = connection.baseURL, let token, !token.isEmpty else { return nil }
+        return LocalChatDrafts(connection: connection.id, origin: origin.absoluteString, session: token)
+    }
+
     /// The device token, kept in memory so the client can be rebuilt when the
     /// dial moves to another stored host. The keychain remains the only place
     /// it is persisted.
@@ -98,6 +129,12 @@ final class Session: ObservableObject {
         return cache
     }()
     private var attachmentCacheGeneration = 0
+    private static var oversizedMessage: String { AppLanguage.message(LocalizedStringResource("Shorten this message to 8,192 UTF-8 bytes or less. Accented letters and emoji can use several bytes. The message was not sent.", table: "StartupBotMobile")) }
+    private var mobileSendIDs = MobileSendIDs<AttachmentDraftKey>()
+    var needsDraftModeConfirmation: Bool {
+        mobileSendIDs.needsModeConfirmation
+    }
+
     private var attachmentSendIDs: [AttachmentDraftKey: String] = [:]
     /// A saved connection exists, but its token could not be read yet. Keeps
     /// "the keychain is locked" from being mistaken for "not paired".
@@ -121,15 +158,16 @@ final class Session: ObservableObject {
     private var registry = CompanionConnectionRegistry()
 
 #if DEBUG && targetEnvironment(simulator)
-    init(fixtureClient: CompanionClient, fleet: Fleet? = nil) {
+    init(fixtureClient: CompanionClient, fleet: Fleet? = nil, fixtureToken: String? = nil) {
+        token = fixtureToken
         client = fixtureClient
         connection = fixtureClient.connection
         status = .live
         if let fleet { state.hydrate(fleet) }
     }
 
-    func replaceFixtureClient(_ replacement: CompanionClient) {
-        stopActiveRuntime()
+    func replaceFixtureClient(_ replacement: CompanionClient, restartRuntime: Bool = true) {
+        if restartRuntime { stopActiveRuntime() }
         client = replacement
         connection = replacement.connection
         status = .live
@@ -218,6 +256,7 @@ final class Session: ObservableObject {
             return
         }
         guard let stored else {
+            LocalChatDrafts.forget(saved.id)
             registry.remove(id: saved.id)
             persistRegistry()
             connections = registry.connections
@@ -310,6 +349,7 @@ final class Session: ObservableObject {
     /// Device tokens must remain in Keychain, separate from backed-up connection metadata.
     private func commitPairing(_ stored: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
         try Keychain.save(token, for: stored.id)
+        LocalChatDrafts.forget(stored.id)
         let firstPairing = registry.connections.isEmpty
         var updatedRegistry = registry
         updatedRegistry.upsert(stored)
@@ -429,6 +469,7 @@ final class Session: ObservableObject {
         }
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
+        LocalChatDrafts.forget(id)
         Keychain.remove(id)
         registry.remove(id: id)
         persistRegistry()
@@ -589,14 +630,18 @@ final class Session: ObservableObject {
     func prepareMobileHistoryErasure(language: String) async -> (() async -> Void)? {
         guard isMobileAccount, let client else { return nil }
         let generation = runtimeGeneration
+        let revision = clientRevision
         do {
             let scope = try await client.mobileHistoryScope()
             try requireCurrent(client, generation: generation)
+            guard revision == clientRevision else { return nil }
             return { [weak self] in
-                guard let self, self.isCurrent(client, generation: generation) else { return }
+                guard let self, revision == self.clientRevision, self.isCurrent(client, generation: generation) else { return }
                 await self.perform { active in
                     try await active.eraseMobileHistory(scope, language: language)
                     try self.requireCurrent(client, generation: generation)
+                    guard revision == self.clientRevision else { return }
+                    self.localDrafts?.removeHistory(account: scope.account, generation: scope.historyGeneration)
                     await self.refresh()
                 }
             }
@@ -678,6 +723,7 @@ final class Session: ObservableObject {
     private func run() async {
         while !Task.isCancelled {
             guard let client else { return }
+            let revision = clientRevision
             status = .connecting
             // A replacement server must not receive a saved bearer credential.
             if let expected = client.connection.serverEnvironmentId {
@@ -720,7 +766,7 @@ final class Session: ObservableObject {
                 status = .offline(AppLanguage.message("Lost the connection."))
             } catch let error as APIError where error.isUnauthorized {
                 log.error("stream refused: unauthorized")
-                status = .unauthorized
+                rejectCurrentSession(revision)
                 return
             } catch {
                 if Task.isCancelled || error is CancellationError {
@@ -885,8 +931,15 @@ final class Session: ObservableObject {
     func send(
         text: String,
         attachments: [PendingMessageAttachment],
-        to chat: Chat
+        to chat: Chat,
+        draftScope: CompanionClient.DraftScope? = nil,
+        expectedRevision: UUID? = nil,
+        prepareScopedSend: (() -> Bool)? = nil,
+        scopeRefused: (() -> Void)? = nil
     ) async -> Bool {
+        let revision = clientRevision
+        let mobileSend = isMobileAccount || draftScope != nil
+        guard expectedRevision == nil || expectedRevision == clientRevision else { return false }
         guard let client else {
             actionError = AppLanguage.message("This computer is offline.")
             return false
@@ -901,6 +954,10 @@ final class Session: ObservableObject {
                 return false
             }
 
+            if mobileSend, trimmed.utf8.count > 8192 {
+                actionError = Self.oversizedMessage
+                return false
+            }
             if attachments.contains(where: { $0.kind == .image }) {
                 let capable: Set<String>
                 do {
@@ -929,12 +986,15 @@ final class Session: ObservableObject {
                 text: text,
                 attachmentIDs: attachments.map(\.id)
             )
-            if attachmentSendIDs.count >= 20, attachmentSendIDs[draftKey] == nil {
-                attachmentSendIDs.removeAll(keepingCapacity: true)
+            var pairedID: String?
+            if !mobileSend {
+                if attachmentSendIDs.count >= 20, attachmentSendIDs[draftKey] == nil {
+                    attachmentSendIDs.removeAll(keepingCapacity: true)
+                }
+                let sendID = attachmentSendIDs[draftKey] ?? UUID().uuidString
+                attachmentSendIDs[draftKey] = sendID
+                pairedID = sendID
             }
-            let sendID = attachmentSendIDs[draftKey] ?? UUID().uuidString
-            attachmentSendIDs[draftKey] = sendID
-
             var uploaded: [SharedAttachmentReference] = []
             uploaded.reserveCapacity(attachments.count)
             for attachment in attachments {
@@ -975,8 +1035,31 @@ final class Session: ObservableObject {
                 urls: [],
                 attachments: uploaded
             )
+            if prepareScopedSend != nil {
+                guard revision == clientRevision, (localDrafts?.enabled == true) == (draftScope != nil) else { return false }
+            }
+            let sendID: String
+            if mobileSend {
+                guard revision == clientRevision else { return false }
+                switch mobileSendIDs.admission(text: message, message: draftKey, scope: draftScope, revision: revision) {
+                case .oversized:
+                    actionError = Self.oversizedMessage
+                    return false
+                case .full:
+                    actionError = AppLanguage.message(LocalizedStringResource("New messages are paused because 20 sends are unconfirmed. Check chat history and usage. If you still need to send one, retry it unchanged in the same chat and saving mode. A server acknowledgement frees a slot. If unsure, contact support before resending. Restarting loses retry IDs and can lead to duplicate charges.", table: "StartupBotMobile"))
+                    return false
+                case .ready: break
+                }
+                guard draftScope == nil || prepareScopedSend?() != false, revision == clientRevision,
+                      let reserved = mobileSendIDs.reserve(draftKey, scope: draftScope, revision: revision) else { return false }
+                sendID = reserved
+            } else {
+                guard let pairedID else { return false }
+                sendID = pairedID
+            }
             let queueRevision = chat.isBot ? state.botQueueRevision : nil
-            let receipt = try await client.send(text: message, to: destination, sendId: sendID)
+            if mobileSend, revision != clientRevision { return false }
+            let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope, requireAcknowledgement: mobileSend)
             try requireCurrent(client, generation: generation)
             record(
                 receipt,
@@ -984,18 +1067,26 @@ final class Session: ObservableObject {
                 fallbackThreadId: chat.threadId,
                 botQueueRevision: queueRevision
             )
-            attachmentSendIDs.removeValue(forKey: draftKey)
+            if mobileSend {
+                mobileSendIDs.acknowledge(sendID, message: draftKey, scope: draftScope, revision: revision)
+            } else if attachmentSendIDs[draftKey] == sendID {
+                attachmentSendIDs.removeValue(forKey: draftKey)
+            }
             actionError = nil
             return true
         } catch is CancellationError {
             return false
         } catch let error as APIError where error.isUnauthorized {
             guard isCurrent(client, generation: generation) else { return false }
-            status = .unauthorized
+            rejectCurrentSession(revision)
             actionError = error.localizedDescription
             return false
         } catch {
             guard isCurrent(client, generation: generation) else { return false }
+            if draftScope != nil, revision == clientRevision,
+               case APIError.status(let code, _) = error, code == 404 || code == 409 {
+                scopeRefused?()
+            }
             actionError = error.localizedDescription
             return false
         }
@@ -1618,9 +1709,13 @@ final class Session: ObservableObject {
     @discardableResult
     func deleteTask(_ task: BotTask, for bot: Bot) async -> Bot? {
         let requestGeneration = runtimeGeneration
+        let revision = clientRevision
         guard let client else { return nil }
+        let removeDrafts = localDrafts?.pendingThreadRemoval(task.threadId)
         do {
             let updated = try currentResult(try await client.deleteTask(botId: bot.id, threadId: task.threadId), using: client, generation: requestGeneration)
+            guard revision == clientRevision else { return nil }
+            removeDrafts?()
             state.apply(.bot(updated))
             return updated
         } catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return nil }

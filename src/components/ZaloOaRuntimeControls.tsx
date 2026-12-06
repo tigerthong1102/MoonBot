@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
 
@@ -14,24 +14,22 @@ export function ZaloOaRuntimeControls({ appId, accountId }: { appId: string; acc
   const [candidate, setCandidate] = useState(""), [approved, setApproved] = useState(false);
   const [grantId, setGrantId] = useState(""), [revoke, setRevoke] = useState(false);
   const [events, setEvents] = useState<Event[]>(), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
-  async function send<T>(action: string, extra: object = {}): Promise<T> {
+  const send = useCallback(async <T,>(action: string, extra: object = {}): Promise<T> => {
     if (pending.current) throw Error("busy");
     const controller = new AbortController(); pending.current = controller; setBusy(true); setFailed(false);
     try { return await api<T>("/api/zalo-oa/runtime", { method: "POST", mode: "same-origin", redirect: "error", cache: "no-store",
       body: JSON.stringify({ action, appId, accountId, ...extra }), signal: controller.signal, timeoutMs: 30000 }); }
     finally { if (pending.current === controller) { pending.current = null; if (!controller.signal.aborted) setBusy(false); } }
-  }
-  async function check() {
+  }, [appId, accountId]);
+  const check = useCallback(async () => {
     const result = await send<Status | { state: string }>("status");
     setStatus("url" in result ? result : undefined);
-  }
+  }, [send]);
   useEffect(() => {
     let active = true;
     void check().catch(() => { if (active) setFailed(true); });
     return () => { active = false; pending.current?.abort(); pending.current = null; setBusy(false); };
-    // Scope changes remount this component.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [check]);
   async function act(action: string, extra: object = {}) {
     try {
       await send(action, extra);

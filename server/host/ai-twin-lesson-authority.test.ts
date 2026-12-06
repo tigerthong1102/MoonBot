@@ -1325,14 +1325,14 @@ it("allows individual review of an ordinary queued follow-up without treating th
   expect(review).not.toHaveProperty("style");
 });
 
-it.each(["paged", "many questions", "uncached", "mixed sources", "unverified history"])("checks all authorized sources before grounded calls (%s)", async mode => {
+it.each(["paged", "many questions", "uncached", "mixed sources", "mixed retries", "unverified history"])("checks all authorized sources before grounded calls (%s)", async mode => {
   if (mode === "uncached") {
     const cache = savedConflicts.createSavedConflictFacts();
     const factory = vi.spyOn(savedConflicts, "createSavedConflictFacts").mockReturnValue({ ...cache, put: () => {} });
     onTestFinished(() => { factory.mockRestore(); });
   }
   const f = await fixture(false, undefined, true, true);
-  if (mode !== "mixed sources") await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  if (!mode.startsWith("mixed")) await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
   const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
   const source = async (name: string, initial: string) => {
@@ -1372,6 +1372,15 @@ it.each(["paged", "many questions", "uncached", "mixed sources", "unverified his
       for (let i = 1; i < 1999; i++) f.store.appendMessage(unverified.thread, { role: "user", kind: "text", text: "Imported note " + i });
       let result = await lookup();
       for (let i = 0; i < 4 && !result.data.lesson; i++) result = await lookup();
+      expect(result.data.lesson?.answer).toBe(answer);
+    }
+    if (mode === "mixed retries") {
+      for (let i = 0; i < 1100; i++) {
+        await a.write("Shipping note " + i);
+        await b.write("Workshop note " + i);
+      }
+      let result = await lookup();
+      for (let i = 0; i < 5 && !result.data.lesson; i++) result = await lookup();
       expect(result.data.lesson?.answer).toBe(answer);
     }
     if (mode === "mixed sources") for (let i = 0; i < 800; i++) await b.write("Preparing workshop item " + i);

@@ -434,7 +434,9 @@ export function createAiTwinHost(deps: {
     return { conflicts, current: () => [...stamps].every(([thread, stamp]) => savedProofStamp(auth, thread, epoch) === stamp) };
   }
 
-  function savedScope(auth: RequestAuth, saved: readonly ReviewedTwinSource[], snapshot: LearningSnapshot) {
+  let evidenceChanges = 0;
+  type ScopedPath = { stamp: string; changes: number; path: Message[]; anchor: TwinReceiptFingerprint };
+  function savedScope(auth: RequestAuth, saved: readonly ReviewedTwinSource[], snapshot: LearningSnapshot, paths: Map<string, ScopedPath>) {
     if (!desktop) return;
     const consent = privateStore.reviewContext();
     if (consent.twin?.paused) return null;
@@ -447,9 +449,35 @@ export function createAiTwinHost(deps: {
       if (!automatic) return null;
       return { selected, explicit: new Set<string>(), snapshot, rows: [] as TwinLearningRow[], automatic };
     }
+    const stamps = new Map<string, string>();
+    const explicit = new Set(consent.sourceIds);
+    const scan = snapshot.savedScan;
+    if (scan && consent.allPersonal && consent.scopeEpoch && explicit.size) {
+      for (const thread of selected) {
+        if (explicit.has(thread)) continue;
+        const stamp = savedProofStamp(auth, thread, consent.scopeEpoch);
+        if (!stamp) continue;
+        stamps.set(thread, stamp);
+        const cached = paths.get(thread);
+        if (cached && cached.stamp === stamp && cached.changes === evidenceChanges && scan.remainingMessages > 0) {
+          scan.remainingMessages--;
+          if (deps.desktopProof!.provesFingerprints!(consent.scopeEpoch, thread, [cached.anchor]) &&
+              savedProofStamp(auth, thread, consent.scopeEpoch) === stamp) {
+            snapshot.sources.set(thread, { path: cached.path, owner: true });
+          }
+        }
+      }
+    }
     const rows = learnedRows(auth, selection.sources, false, true, false, snapshot);
     if (snapshot.savedScan?.status || snapshot.savedScan?.redaction !== heldSecretPolicyRevision()) return null;
-    return { selected, explicit: new Set(consent.sourceIds), snapshot, rows };
+    for (const [thread, stamp] of stamps) {
+      const checked = snapshot.sources.get(thread);
+      if (!checked?.owner || !checked.path || snapshot.exhausted || savedProofStamp(auth, thread, consent.scopeEpoch) !== stamp) continue;
+      const first = checked.path.find(line => line.role === "user");
+      const anchor = first && fingerprintDesktopTwinRows([first])?.[0];
+      if (anchor) paths.set(thread, { stamp, changes: evidenceChanges, path: checked.path, anchor });
+    }
+    return { selected, explicit, snapshot, rows };
   }
 
   function recheckSelectedConflicts(scope: ReturnType<typeof savedScope>, saved: readonly ReviewedTwinSource[], valid: Set<string>) {
@@ -499,6 +527,7 @@ export function createAiTwinHost(deps: {
 
   function storeFor(auth: RequestAuth, releaseDetails: () => boolean, verifying?: (status: TwinLookupVerification, unavailable?: string[]) => void) {
     const savedScan = Object.assign(twinEvidenceBatch(), { unsupported: new Set<string>() });
+    const scopedPaths = new Map<string, ScopedPath>();
     let savedBytes = 0;
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
@@ -511,7 +540,7 @@ export function createAiTwinHost(deps: {
       const checkedStamps = new Map<string, { epoch: string; stamp: string }>();
       const pendingProofs: Array<{ source: ReviewedTwinSource; stamp: string; anchors: TwinReceiptFingerprint[] }> = [];
       const snapshot: LearningSnapshot = { sources: new Map(), bytes: savedBytes, savedScan };
-      const scope = savedScope(auth, sources, snapshot);
+      const scope = savedScope(auth, sources, snapshot, scopedPaths);
       savedBytes = snapshot.bytes;
       if (scope === null) {
         reportVerification();
@@ -606,6 +635,7 @@ export function createAiTwinHost(deps: {
   }
 
   if (deps.enabled) store.onChange(change => {
+    evidenceChanges++;
     if ("threadId" in change && change.threadId) { checkpoints.forget(change.threadId); longHistory.forget(change.threadId); desktopHistory.forget(change.threadId); savedProofs.forget(change.threadId); conflictFacts.forget(change.threadId); }
     else if (change.type === "bot" || change.type === "bot.deleted") { checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); savedProofs.clear(); conflictFacts.clear(); }
     if (change.type === "bot" || change.type === "bot.deleted" || change.type === "bots.order" || change.type === "thread.deleted") discovery.reset();

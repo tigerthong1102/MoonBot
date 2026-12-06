@@ -576,7 +576,9 @@ it("withholds recognizable PINs from conversation learning examples", async () =
   f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "My PIN is 1234", replyToId: question.id });
   const result = await f.call("/learning");
   expect(result.status).toBe(200);
-  expect(JSON.stringify(result.data)).not.toContain("1234");
+  // A random conversation UUID may contain the four fixture digits.
+  const visible = JSON.stringify(result.data, (_key, value) => value === f.thread ? "<conversation>" : value);
+  expect(visible).not.toContain("1234");
   expect((result.data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
 });
 

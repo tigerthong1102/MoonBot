@@ -13,16 +13,16 @@ interface Listener {
   stop(): void;
 }
 interface PersonalApi { getOwnId(): string; listener: Listener; sendMessage?: (text: string, threadId: string, type: number) => Promise<unknown>;
-  getAllFriends?: (count: number, page: number) => Promise<unknown> }
+  getAllFriends?: (count: number, page: number) => Promise<unknown>; getContext?: () => { loginInfo?: { send2me_id?: unknown } } }
 type Client = { login(credentials: unknown): Promise<PersonalApi> };
 type State = "starting" | "connecting" | "listening" | "coverage-unknown" | "stopped";
 type Active = { accountId: string; grantId: string; state: State; db: DatabaseSync; release: () => void; listener?: Listener; api?: PersonalApi;
-  auto?: ReturnType<typeof createZaloPersonalAuto>; sending?: boolean; sendingDone?: Promise<void>; pendingStop?: State; handlers: Map<string, (...args: never[]) => void> };
+  auto?: ReturnType<typeof createZaloPersonalAuto>; selfScope?: boolean; sending?: boolean; sendingDone?: Promise<void>; pendingStop?: State; handlers: Map<string, (...args: never[]) => void> };
 const id = /^[1-9][0-9]{0,31}$/;
 const ignoreError = () => {};
 
 export function createZaloPersonalRuntime(options: { enabled: () => boolean; credentials: ZaloPersonalDesktopCredentials;
-  openDatabase: () => DatabaseSync; acquireLease: (accountId: string) => () => void; client?: () => Client; now?: () => number; sendTimeoutMs?: number;
+  openDatabase: () => DatabaseSync; acquireLease: (accountId: string) => () => void; client?: (selfListen: boolean) => Client; now?: () => number; sendTimeoutMs?: number;
   autoConfig?: () => string | undefined; createDraft?: typeof createZaloOwnerDraft }) {
   let active: Active | undefined, last: { accountId: string; state: State } | undefined;
   const blocked = new Set<string>();
@@ -55,23 +55,28 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       if (!grant || grant.adapter !== "personal" || grant.accountId !== accountId) throw Error("unavailable");
       if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get())
         db.exec("CREATE INDEX IF NOT EXISTS zalo_personal_unknown_receipts ON zalo_personal_send_receipts(accountId) WHERE state='unknown'");
-      session = { accountId, grantId, state: "starting", db, release, handlers: new Map() }; active = session; last = { accountId, state: "starting" };
+      const selfScope = grant.conversationType === "direct" && grant.senderId === accountId;
+      session = { accountId, grantId, selfScope, state: "starting", db, release, handlers: new Map() }; active = session; last = { accountId, state: "starting" };
       const current = () => active === session && options.enabled() && !blocked.has(accountId) && !session?.pendingStop;
-      if (model) session.auto = createZaloPersonalAuto({ db, accountId, grantId, now,
+      const draft = model ? (options.createDraft ?? createZaloOwnerDraft)(model) : undefined;
+      if (model && draft) session.auto = createZaloPersonalAuto({ db, accountId, grantId, now,
         allowed: () => {
           if (!current() || session?.state !== "listening" || options.autoConfig?.() !== model) return false;
           const scope = inbox.grant(grantId);
           return !!scope && scope.adapter === "personal" && scope.accountId === accountId && scope.senderId === grant.senderId &&
             scope.conversationId === grant.conversationId && scope.conversationType === grant.conversationType;
         },
-        draft: (options.createDraft ?? createZaloOwnerDraft)(model), pendingSend: () => session?.sendingDone,
-        send: (sourceId, text) => send(accountId, grantId, sourceId, text) });
+        draft: async (...args) => {
+          const result = await draft(...args);
+          if (!selfScope || typeof result !== "string" || result.length <= 1988) return result;
+          return `${result.slice(0, 1987).replace(/[\uD800-\uDBFF]$/, "")}…`;
+        }, pendingSend: () => session?.sendingDone, send: (sourceId, text) => send(accountId, grantId, sourceId, text) });
       const saved = await options.credentials.request("get", accountId);
       if (!current() || !saved.credential) throw Error("unavailable");
       const credentials: unknown = JSON.parse(saved.credential);
-      const client = options.client?.() ?? new Zalo({ logging: false, selfListen: false }) as unknown as Client;
+      const client = options.client?.(selfScope) ?? new Zalo({ logging: false, selfListen: selfScope }) as unknown as Client;
       const api = await client.login(credentials);
-      if (!current() || api.getOwnId() !== accountId) throw Error("unavailable");
+      if (!current() || api.getOwnId() !== accountId || (selfScope && api.getContext?.().loginInfo?.send2me_id !== grant.conversationId)) throw Error("unavailable");
       const listener = api.listener; session.listener = listener; session.api = api;
       const on = (event: string, handler: (...args: never[]) => void) => { session!.handlers.set(event, handler); listener.on(event, handler); };
       on("connected", () => { if (current()) { session!.state = "listening"; last = { accountId, state: "listening" }; session!.auto?.kick(); } });
@@ -80,12 +85,14 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       on("message", ((message: unknown) => {
         if (!current() || session!.state !== "listening" || !message || typeof message !== "object") return;
         const incoming = message as { type?: unknown; threadId?: unknown; isSelf?: unknown; data?: unknown };
-        if (incoming.isSelf !== false || incoming.threadId !== grant.conversationId ||
+        if (incoming.isSelf !== selfScope || incoming.threadId !== grant.conversationId ||
           incoming.type !== (grant.conversationType === "direct" ? 0 : 1) || !incoming.data || typeof incoming.data !== "object") return;
         const data = incoming.data as Record<string, unknown>;
         if (data.uidFrom !== grant.senderId || data.msgType !== "webchat" || typeof data.msgId !== "string" || !id.test(data.msgId) ||
-          (grant.conversationType === "direct" ? data.uidFrom !== incoming.threadId || data.idTo !== accountId : data.idTo !== incoming.threadId) ||
+          (selfScope ? data.idTo !== grant.conversationId : grant.conversationType === "direct" ? data.uidFrom !== incoming.threadId || data.idTo !== accountId : data.idTo !== incoming.threadId) ||
           typeof data.ts !== "string" || !/^\d{13}$/.test(data.ts) || typeof data.content !== "string" || !data.content.trim() || data.content.length > 8000) return;
+        if (selfScope && (!data.content.startsWith("/startupbot ") || !data.content.slice(12).trim())) return;
+        const text = selfScope ? data.content.slice(12).trim() : data.content;
         try {
           const accepted = zaloWrite(db, () => {
             inbox.purgeExpired();
@@ -96,10 +103,10 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
               .get(grantId) as { count: number; bytes: number };
             const global = db.prepare("SELECT COUNT(*) AS count, COALESCE(SUM(length(CAST(text AS BLOB))), 0) AS bytes FROM zalo_events WHERE adapter='personal'")
               .get() as { count: number; bytes: number };
-            const bytes = Buffer.byteLength(data.content as string, "utf8");
+            const bytes = Buffer.byteLength(text, "utf8");
             if (total.count >= 2000 || total.bytes + bytes > 10_000_000 || global.count >= 10000 || global.bytes + bytes > 50_000_000) return false;
             const receipt = inbox.accept({ adapter: "personal", accountId, conversationId: grant.conversationId, conversationType: grant.conversationType,
-              senderId: grant.senderId, messageId: data.msgId as string, timestamp: Number(data.ts), text: data.content as string, direction: "incoming" }, grantId);
+              senderId: grant.senderId, messageId: data.msgId as string, timestamp: Number(data.ts), text, direction: "incoming" }, grantId);
             if (receipt === "persisted" && session?.auto && !session.auto.enqueue(data.msgId as string)) throw Error("queue-unavailable");
             return true;
           });
@@ -125,6 +132,11 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     blocked.add(accountId); stop(accountId);
     return () => blocked.delete(accountId);
   }
+  function blockIdleAccount(accountId: string) {
+    if (active || blocked.has(accountId)) throw Error("unavailable");
+    blocked.add(accountId);
+    return () => blocked.delete(accountId);
+  }
   async function send(accountId: string, grantId: string, sourceId: string, text: string) {
     const session = active;
     if (!session || session.accountId !== accountId || session.grantId !== grantId || session.state !== "listening" || session.sending ||
@@ -132,6 +144,8 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       !text.trim() || text.length > 2000 || !session.api?.sendMessage) throw Error("unavailable");
     const { db } = session, inbox = createZaloInbox(db, now), grant = inbox.grant(grantId);
     if (!grant || grant.adapter !== "personal" || grant.accountId !== accountId) throw Error("unavailable");
+    const outgoing = session.selfScope ? `StartupBot: ${text}` : text;
+    if (outgoing.length > 2000) throw Error("unavailable");
     db.exec(`CREATE TABLE IF NOT EXISTS zalo_personal_send_receipts (
       accountId TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE,
       sourceId TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL,
@@ -155,7 +169,7 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error("timeout")), options.sendTimeoutMs ?? 30000); timer.unref(); });
-      const response = await Promise.race([session.api.sendMessage(text, grant.conversationId, grant.conversationType === "direct" ? 0 : 1), timeout]);
+      const response = await Promise.race([session.api.sendMessage(outgoing, grant.conversationId, grant.conversationType === "direct" ? 0 : 1), timeout]);
       const row = response && typeof response === "object" ? response as { msgId?: unknown; message?: { msgId?: unknown } } : undefined;
       const messageId = row?.msgId ?? row?.message?.msgId;
       if ((typeof messageId !== "string" && typeof messageId !== "number") || !/^[1-9][0-9]{0,31}$/.test(String(messageId))) return "unknown";
@@ -172,8 +186,8 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     }
   }
   function shutdown() { for (const controller of directories) controller.abort(); stop(undefined, "stopped", true); }
-  async function directory(accountId: string, page: number, signal: AbortSignal) {
-    if (!options.enabled() || active || blocked.has(accountId) || !id.test(accountId) || !Number.isInteger(page) || page < 1 || page > 200 || signal.aborted) throw Error("unavailable");
+  async function inspect<T>(accountId: string, signal: AbortSignal, inspectApi: (api: PersonalApi, signal: AbortSignal) => Promise<T>) {
+    if (!options.enabled() || active || blocked.has(accountId) || !id.test(accountId) || signal.aborted) throw Error("unavailable");
     blocked.add(accountId);
     let release: (() => void) | undefined, timer: ReturnType<typeof setTimeout> | undefined;
     const controller = new AbortController(), cancel = () => controller.abort();
@@ -186,11 +200,33 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       const work = (async () => {
         const saved = await options.credentials.request("get", accountId);
         if (controller.signal.aborted || !options.enabled() || !saved.credential) throw Error("unavailable");
-        const client = options.client?.() ?? new Zalo({ logging: false, selfListen: false }) as unknown as Client;
+        const client = options.client?.(false) ?? new Zalo({ logging: false, selfListen: false }) as unknown as Client;
         const api = await client.login(JSON.parse(saved.credential) as unknown);
-        if (controller.signal.aborted || !options.enabled() || api.getOwnId() !== accountId || !api.getAllFriends) throw Error("unavailable");
+        if (controller.signal.aborted || !options.enabled() || api.getOwnId() !== accountId) throw Error("unavailable");
+        const result = await inspectApi(api, controller.signal);
+        if (controller.signal.aborted || !options.enabled()) throw Error("unavailable");
+        return result;
+      })();
+      return await Promise.race([work, wait]);
+    } finally {
+      controller.abort(); if (timer) clearTimeout(timer); signal.removeEventListener("abort", cancel);
+      directories.delete(controller);
+      try { release?.(); } finally { blocked.delete(accountId); }
+    }
+  }
+  async function selfConversation(accountId: string, signal: AbortSignal) {
+    return inspect(accountId, signal, async api => {
+      const value = api.getContext?.().loginInfo?.send2me_id;
+      if (typeof value !== "string" || !id.test(value)) throw Error("unavailable");
+      return value;
+    });
+  }
+  async function directory(accountId: string, page: number, signal: AbortSignal) {
+    if (!Number.isInteger(page) || page < 1 || page > 200) throw Error("unavailable");
+    return inspect(accountId, signal, async (api, signal) => {
+        if (!api.getAllFriends) throw Error("unavailable");
         const raw = await api.getAllFriends(100, page);
-        if (controller.signal.aborted || !options.enabled() || !Array.isArray(raw) || raw.length > 100) throw Error("unavailable");
+        if (signal.aborted || !options.enabled() || !Array.isArray(raw) || raw.length > 100) throw Error("unavailable");
         const friends: { id: string; name: string }[] = [], seen = new Set<string>();
         for (const value of raw) {
           if (!value || typeof value !== "object") continue;
@@ -201,13 +237,7 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
           friends.push({ id: friendId, name: name || friendId }); seen.add(friendId);
         }
         return { friends, hasMore: raw.length === 100 };
-      })();
-      return await Promise.race([work, wait]);
-    } finally {
-      controller.abort(); if (timer) clearTimeout(timer); signal.removeEventListener("abort", cancel);
-      directories.delete(controller);
-      try { release?.(); } finally { blocked.delete(accountId); }
-    }
+    });
   }
   function autoStatus(accountId: string) { return active?.accountId === accountId ? active.auto?.status() : undefined; }
   function oversizedCount(accountId: string) {
@@ -232,5 +262,5 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
   }
   function autoAvailable() { return options.enabled() && !!options.autoConfig?.(); }
   function activeGrantId(accountId: string) { return active?.accountId === accountId ? active.grantId : undefined; }
-  return { start, stop, status, blockAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, sendHeld, activeGrantId, directory };
+  return { start, stop, status, blockAccount, blockIdleAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, sendHeld, activeGrantId, directory, selfConversation };
 }

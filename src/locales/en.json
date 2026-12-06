@@ -1,4 +1,8 @@
 {
+  "zaloPersonalRuntime.selfConsent": "I agree to use My Documents to receive commands starting with /startupbot and send replies there.",
+  "zaloPersonalRuntime.selfEnroll": "Use My Documents",
+  "zaloPersonalRuntime.selfLabel": "My Documents",
+  "zaloPersonalRuntime.selfNotice": "Send /startupbot followed by your question to My Documents. Replies start with StartupBot: to prevent loops.",
   "zaloPersonalRuntime.directoryNotice": "Load a page of your Zalo contacts to select a direct conversation. Names and IDs are shown locally and are not stored.",
   "zaloPersonalRuntime.directoryConsent": "I allow this device to load my Zalo contact list.",
   "zaloPersonalRuntime.directoryLoad": "Load contacts",

@@ -1041,6 +1041,7 @@ export class Store {
 
   messagesTail(threadId: string, limit: number) { return this.threadReads.messagesTail(threadId, limit); }
   readonly twinOwnerHistoryPage = this.threadReads.twinOwnerHistoryPage;
+  readonly desktopLinearEvidence = mdb.readDesktopLinearEvidence;
   readonly twinLinearEvidence = this.threadReads.linearEvidence;
   readonly boundedRecentTwinPath = this.threadReads.boundedRecentTwinPath;
 

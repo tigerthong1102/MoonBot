@@ -1,6 +1,6 @@
 /** Only fields admitted from a scoped text source. Adapter and account come from the connection. */
 export interface ZaloEvent {
-  adapter: "official" | "personal" | "manual";
+  adapter: "official" | "oa" | "personal" | "manual";
   accountId: string;
   conversationId: string;
   conversationType: "direct" | "group";

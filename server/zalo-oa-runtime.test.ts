@@ -123,3 +123,25 @@ it("does not revive a receiver stopped during credential refresh", async () => {
     await pending; expect(runtime.status("1", "2")).toBeUndefined();
   } finally { db.close(); }
 });
+
+it("reconciles a rotation that finishes while receiver activation is pending", async () => {
+  const db = new DatabaseSync(":memory:"); let now = 1800000000000;
+  let expiresAt = now + 1000, release!: (value: unknown) => void, began!: () => void, first = true;
+  const started = new Promise<void>(resolve => { began = resolve; });
+  const credentials = { request: async (action: string) => {
+    if (action !== "get") return {};
+    const value = { credential: { value: { accessToken: "token", webhookSecret: "secret", expiresAt } } };
+    if (first) { first = false; return await new Promise(resolve => { release = resolve; began(); }); }
+    return value;
+  } } as unknown as ZaloOaDesktopCredentials;
+  const request: typeof fetch = async () => Response.json({ error: 0, data: { oaid: "2", name: "fixture" } });
+  const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true, now: () => now, request });
+  try {
+    const starting = runtime.activate("1", "2", new AbortController().signal); await started;
+    expiresAt = now + 60000;
+    const refreshing = runtime.refreshActive("1", "2", new AbortController().signal);
+    release({ credential: { value: { accessToken: "old", webhookSecret: "secret", expiresAt: now + 1000 } } });
+    expect(await starting).toBeDefined(); await refreshing;
+    now += 2000; expect(runtime.status("1", "2")).toBeDefined();
+  } finally { db.close(); }
+});

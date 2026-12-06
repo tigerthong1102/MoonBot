@@ -365,6 +365,12 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun `GMT device zone is normalized for schedules`() {
+        assertEquals("UTC", mobileScheduleTimeZone("GMT"))
+        assertEquals("Asia/Ho_Chi_Minh", mobileScheduleTimeZone("Asia/Ho_Chi_Minh"))
+    }
+
+    @Test
     fun `native Today releases a cancelled save after the client changes under the same connection ID`() {
         val replacing = CompletableDeferred<Unit>()
         val resume = CompletableDeferred<Unit>()

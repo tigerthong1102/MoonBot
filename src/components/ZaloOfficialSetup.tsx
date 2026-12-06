@@ -89,7 +89,7 @@ export function ZaloOfficialSetup() {
       <p>{t(result.webhookConfigured === null ? "zaloOfficial.unknown" : result.webhookConfigured ? "zaloOfficial.webhook" : "zaloOfficial.empty")}</p>
     </div>}
     {ownerQrPilot && <ZaloOwnerQr onConnection={setConnectionId} />}
-    {ownerDiscoveryPilot && <ZaloOwnerDiscovery />}
+    {ownerDiscoveryPilot && <ZaloOwnerDiscovery ownerLocalReplyPilot={ownerLocalReplyPilot} />}
     {pairingPilot && <ZaloPairingSetup approvedSendPilot={approvedSendPilot} ownerLocalReplyPilot={ownerLocalReplyPilot} connectionId={connectionId} />}
   </section>;
 }

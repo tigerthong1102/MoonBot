@@ -403,7 +403,7 @@ it("lists learning with saved lessons without loading unbounded history", async 
 });
 
 it("releases an explicitly selected history that fits each fresh preview snapshot", async () => {
-  const f = await fixture(false, undefined, false, true);
+  const f = await fixture(false, undefined, false, { closeConnections: true });
   expect((await f.call("/lessons", f.approved)).status).toBe(200);
   const at = Date.now(), text = "x".repeat(9_000);
   f.store.appendLinkedMessages(f.thread, Array.from({ length: 450 }, (_, i) => ({

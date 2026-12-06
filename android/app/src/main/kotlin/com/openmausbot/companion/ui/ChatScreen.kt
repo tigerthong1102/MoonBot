@@ -65,6 +65,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -584,8 +585,21 @@ private fun LoadedChat(
 
     val bot = (chat as? Chat.BotChat)?.bot
     val commands = if (desktopControls) SlashCommands.forChat(chat) else SlashCommands.IN_ROOM
+    val pickPdf = if (!desktopControls && android.os.Build.VERSION.SDK_INT >= 35 && connection != null) {
+        val clientEpoch by session.clientEpoch.collectAsState()
+        key(connection?.id, clientEpoch, threadId, composer) {
+            rememberPdfImport(
+                guard = { connection?.id?.let(session::mobileDraftGuard) },
+                append = { text ->
+                    composer.onTypedChange(MobileTextImport.append(composer.text, text))
+                    publishFrom(composer)
+                },
+            )
+        }
+    } else null
     val onAction: (ChatActionId) -> Unit = { action ->
         when (action) {
+            ChatActionId.PDF -> if (canImportText) pickPdf?.invoke() else Unit
             ChatActionId.PHOTOS -> {
                 pickerDraft = attachmentDraft
                 pickPhotos.launch(
@@ -1314,7 +1328,7 @@ private fun ChatActionIcon(id: ChatActionId, tint: Color) {
     when (id) {
         ChatActionId.PHOTOS ->
             Icon(painterResource(R.drawable.ic_photo), null, tint = tint, modifier = modifier)
-        ChatActionId.FILES ->
+        ChatActionId.FILES, ChatActionId.PDF ->
             Icon(painterResource(R.drawable.ic_attach_file), null, tint = tint, modifier = modifier)
         ChatActionId.NEW_TASK ->
             Icon(Icons.Filled.Add, null, tint = tint, modifier = modifier)

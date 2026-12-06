@@ -767,6 +767,11 @@ class Session(
         }
     }
 
+    fun mobileDraftGuard(connectionId: String): (() -> Boolean)? {
+        val origin = mobileClient(connectionId) ?: return null
+        return { _connection.value?.id == connectionId && origin === mobileClient(connectionId) }
+    }
+
     private fun mobileClient(connectionId: String): CompanionClient? = client?.takeIf {
         it.connection.id == connectionId && it.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     }

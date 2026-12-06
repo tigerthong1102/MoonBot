@@ -58,6 +58,7 @@ class OpenMausApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (android.os.Build.VERSION.SDK_INT >= 35 && android.os.Process.isIsolated()) return
         shareInbox = ShareInbox()
         ShareInbox.cleanStale(cacheDir)
         FilePreviews.startStaleCleanup(this, appScope)

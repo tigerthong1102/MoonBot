@@ -5,6 +5,7 @@ import { AI_TWIN_NAME_MAX, AI_TWIN_PATH, AI_TWIN_STYLE_MAX, type AiTwinLearningE
 import { t } from "@/lib/i18n";
 import { randomUuid } from "@/lib/random-uuid";
 import { api, ApiError } from "@/state/api";
+import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { AiTwinControls } from "./AiTwinControls";
 import { AiTwinLessons } from "./AiTwinLessons";
 import { AiTwinPreview } from "./AiTwinPreview";
@@ -13,6 +14,8 @@ import { Card, SETTINGS_INPUT, SettingsField } from "./SettingsPrimitives";
 
 export function AiTwinSettings() {
   const [view, setView] = useState<AiTwinView | null>(null);
+  const lastView = useRef(view);
+  lastView.current = view;
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [learningRefresh, setLearningRefresh] = useState(0);
   const [example, setExample] = useState<AiTwinLearningExample | null>(null);
@@ -25,7 +28,7 @@ export function AiTwinSettings() {
   const [pairing, setPairing] = useState<{ version: string; panel: TwinPairingPanelState }>();
   const [deleteVersion, setDeleteVersion] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"load" | "save" | "conflict" | "migration" | null>(null);
+  const [error, setError] = useState<"load" | "save" | "conflict" | "migration" | "review" | null>(null);
   const requestKey = useRef<string | null>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -36,7 +39,13 @@ export function AiTwinSettings() {
   const generation = authority.current;
   const reviewGeneration = reviewSerial.current;
   const current = () => alive.current && authority.current === generation;
-  const accept = (next: AiTwinView) => { if (current()) setView(next); };
+  const accept = (next: AiTwinView) => {
+    if (!current()) return;
+    if (next.statusOnly) {
+      setView(null);
+      setLoadAttempt(attempt => attempt + 1);
+    } else setView(next);
+  };
   const visibleLessons = (view?.lessons ?? []).map(lesson => lesson.id).join(",");
   const twin = view?.twin;
   const version = view && (twin ? `profile:${twin.id}:${twin.revision}` : `creation:${view.creationEpoch}`);
@@ -66,13 +75,20 @@ export function AiTwinSettings() {
       backgroundRead.current = true;
       setLoadAttempt(attempt => attempt + 1);
     };
-    window.addEventListener("focus", refreshAuthority);
+    function onFocus() {
+      if (!window.ogb?.isReturningFromTwinReview?.() || !lastView.current || document.visibilityState === "hidden") return refreshAuthority();
+      const before = lastView.current;
+      void api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS, background: true }).then(fresh => {
+        if (!abort.signal.aborted && lastView.current === before && JSON.stringify(before) !== JSON.stringify(fresh)) refreshAuthority();
+      }, () => { if (!abort.signal.aborted) refreshAuthority(); });
+    }
+    window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", refreshAuthority);
     async function loadProfile() {
       await profileWrite.current?.catch(() => undefined);
       if (abort.signal.aborted) return;
       try {
-        const result = await api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: 8_000, background: backgroundRead.current });
+        const result = await api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS, background: backgroundRead.current });
         if (abort.signal.aborted) return;
         setView(result);
         setError(null);
@@ -88,7 +104,7 @@ export function AiTwinSettings() {
     void loadProfile();
     return () => {
       alive.current = false;
-      window.removeEventListener("focus", refreshAuthority);
+      window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", refreshAuthority);
       abort.abort();
     };
@@ -112,7 +128,7 @@ export function AiTwinSettings() {
 
   async function reload() {
     try {
-      const result = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: 8_000 });
+      const result = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: TWIN_REVIEW_TIMEOUT_MS });
       if (current()) { setView(result); setError(null); }
     } catch {
       if (current()) setError("load");
@@ -134,13 +150,13 @@ export function AiTwinSettings() {
     if (!current() || pending || profileWrite.current) return;
     setPending(true);
     setError(null);
-    const request = api<AiTwinView>(AI_TWIN_PATH, { method, body: JSON.stringify(body), timeoutMs: 8_000 })
+    const request = api<AiTwinView>(AI_TWIN_PATH, { method, body: JSON.stringify(body), timeoutMs: method === "POST" || (method === "PATCH" && "name" in body) ? TWIN_REVIEW_TIMEOUT_MS : 8_000 })
       .finally(() => { profileWrite.current = null; });
     profileWrite.current = request;
     try {
       const result = await request;
       if (!current()) return;
-      setView(result);
+      accept(result);
       if (!result.twin) setExample(null);
       closeDraft();
       setDeleteVersion(null);
@@ -148,12 +164,14 @@ export function AiTwinSettings() {
       if (!current()) return;
       if (reason instanceof ApiError && reason.body?.error === "twin_changed") {
         setError("conflict");
-        const fresh = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: 8_000 }).catch(() => null);
+        const fresh = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: TWIN_REVIEW_TIMEOUT_MS }).catch(() => null);
         if (current() && fresh) {
           setView(fresh);
           closeDraft();
           setDeleteVersion(null);
         }
+      } else if (reason instanceof ApiError && reason.body?.error === "twin_review_declined") {
+        setError("review");
       } else if (reason instanceof ApiError && reason.body?.error === "twin_alias_migration_required") {
         setError("migration");
       } else {
@@ -177,7 +195,7 @@ export function AiTwinSettings() {
   }
 
   if (!view && error !== "load") return null;
-  const writeError = error === "conflict" ? t("settings.aiTwin.conflict") :
+  const writeError = error === "review" ? t("settings.aiTwin.reviewDeclined") : error === "conflict" ? t("settings.aiTwin.conflict") :
     error === "save" ? t("settings.aiTwin.saveError") : error === "migration" ? t("settings.aiTwin.migrationRequired") : null;
   return (
     <Card title={t("settings.aiTwin.title")} subtitle={t("settings.aiTwin.subtitle")}>
@@ -212,7 +230,7 @@ export function AiTwinSettings() {
           <div className="flex flex-wrap gap-2">
             <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={begin}>{t("settings.aiTwin.edit")}</button>
             <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={() => void write("PATCH", {
-              id: twin.id, revision: twin.revision, name: twin.name, style: twin.style, paused: !twin.paused,
+              id: twin.id, revision: twin.revision, ...(twin.paused && { name: twin.name, style: twin.style }), paused: !twin.paused,
             })}>{t(twin.paused ? "settings.aiTwin.resume" : "settings.aiTwin.pause")}</button>
             <button type="button" className="ui-button" disabled={pending || lessonPending} onClick={() => { setError(null); setDeleteVersion(version); }}>
               {t("settings.aiTwin.delete")}

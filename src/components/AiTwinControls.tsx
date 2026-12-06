@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   AI_TWIN_ALL_PERSONAL_PATH, AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_PHONE_PATH, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView,
 } from "../../shared/ai-twin";
+import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { Select } from "./Select";
@@ -36,7 +37,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
     const abort = new AbortController();
     if (results.current) setResultsHeight(results.current.getBoundingClientRect().height);
     setLoading(true);
-    void api<AiTwinLearningView>(AI_TWIN_LEARNING_PATH, { signal: abort.signal, timeoutMs: 8_000 })
+    void api<AiTwinLearningView>(AI_TWIN_LEARNING_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS })
       .then((result) => { if (!abort.signal.aborted) { setScopes(result); setLoading(false); } })
       .catch(() => { if (!abort.signal.aborted) { setScopes(previous => previous ? { ...previous, style: undefined, examples: [], conflictingQuestions: undefined, incompleteSources: undefined } : null); setError(true); setLoading(false); } });
     return () => abort.abort();
@@ -48,6 +49,8 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
       setScanPaused(false);
       return;
     }
+    // A desktop scan can open an owner review. Only continue it on demand.
+    if (canEnablePhone) { setScanPaused(true); return; }
     if (error || scanPaused) return;
     if (!scanDeadline.current) scanDeadline.current = Date.now() + 45_000;
     const timer = window.setTimeout(() => {
@@ -55,7 +58,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
       else setAttempt(value => value + 1);
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [open, scopes, error, scanPaused]);
+  }, [open, scopes, error, scanPaused, canEnablePhone]);
 
   if (!twin || !controls) return null;
   const roomLabels = new Map((scopes?.rooms ?? []).map((entry) => [entry.id, entry.label]));
@@ -69,7 +72,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
     setError(false);
     try {
       changed(await api<AiTwinView>(path, {
-        method: "PATCH", timeoutMs: 8_000, body: JSON.stringify({ id: twin.id, revision: twin.revision, ...body }),
+        method: "PATCH", timeoutMs: "enabled" in body && body.enabled ? TWIN_REVIEW_TIMEOUT_MS : 8_000, body: JSON.stringify({ id: twin.id, revision: twin.revision, ...body }),
       }));
       setScopes(null);
     } catch (problem) {

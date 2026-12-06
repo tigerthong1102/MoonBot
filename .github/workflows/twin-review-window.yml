@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04]
+        os: [windows-latest, ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -27,8 +27,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Prepare the Electron runtime
         run: node --input-type=commonjs -e "require('electron')"
-      - name: Verify clipping, focused approval and cancellation on Windows
-        if: runner.os == 'Windows'
+      - name: Verify clipping, focused approval and cancellation on the native desktop
+        if: runner.os != 'Linux'
         run: pnpm exec electron scripts/testing/twin-review-window.cjs
       - name: Verify clipping, focused approval and cancellation on X11
         if: runner.os == 'Linux'

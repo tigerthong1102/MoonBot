@@ -1,4 +1,7 @@
 {
+  "native.twin.review": "Chỉ duyệt yêu cầu Twin do bạn tạo. Xem trước và tìm theo nghĩa có thể gửi nội dung đến nhà cung cấp đã chọn.",
+  "native.twin.next": "Tiếp tục",
+  "native.twin.once": "Cho phép một lần",
   "twinRef.teach": "Dạy Twin một câu hỏi từ trang này",
   "twinRef.highlight": "Bôi chọn nguyên văn câu trả lời của bạn trong đoạn nguồn (tối đa 750 ký tự)",
   "twinRef.author": "Tôi xác nhận chính tôi là tác giả của phần đã chọn và cho Twin dùng nguyên văn để trả lời riêng trên thiết bị. Trong các bài học từ nguồn, câu hỏi trùng dùng bài học mới nhất.",
@@ -1301,6 +1304,7 @@
   "settings.aiTwin.saving": "Đang lưu…",
   "settings.aiTwin.conflict": "AI Twin đã thay đổi ở cửa sổ khác. Hãy xem hồ sơ mới nhất rồi thử lại.",
   "settings.aiTwin.loadError": "Không tải được AI Twin.",
+  "settings.aiTwin.reviewDeclined": "Đã đóng xác nhận. Bản nháp của bạn vẫn còn.",
   "settings.aiTwin.saveError": "Không lưu được thay đổi. Hãy thử lại.",
   "settings.aiTwin.migrationRequired": "Dữ liệu AI Twin hiện có cần được cập nhật trước khi lưu thay đổi. Dữ liệu của bạn vẫn được giữ.",
   "settings.aiTwin.preview": "Thử câu trả lời",

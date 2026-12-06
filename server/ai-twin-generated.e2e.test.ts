@@ -56,7 +56,7 @@ it("sends only the current message to the selected isolated HTTP provider, once 
   const origin = `http://127.0.0.1:${address.port}`,
     inboxKey = randomBytes(32).toString("base64url"), token = randomBytes(32).toString("base64url");
   const fixture = await launchVerificationServer(
-    { OMB_TEST_INBOX_KEY: inboxKey, OMB_TEST_DESKTOP_OWNER_TOKEN: token, OMB_DEV_TRUST_LOCAL_BROWSER: "0", OMB_AI_TWIN: "1" },
+    { OMB_TEST_TWIN_REVIEW: "approve", OMB_TEST_INBOX_KEY: inboxKey, OMB_TEST_DESKTOP_OWNER_TOKEN: token, OMB_DEV_TRUST_LOCAL_BROWSER: "0", OMB_AI_TWIN: "1" },
     undefined,
     undefined,
     undefined,

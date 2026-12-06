@@ -1,4 +1,8 @@
 {
+  "settings.aiTwin.reviewDeclined": "A revisão foi encerrada. Seu rascunho continua aqui.",
+  "native.twin.once": "Permitir uma vez",
+  "native.twin.next": "Avançar",
+  "native.twin.review": "Aprove apenas solicitações do Twin feitas por você. A prévia e a busca semântica podem enviar texto ao provedor selecionado.",
   "twinRef.teach": "Ensinar uma pergunta desta página",
   "twinRef.highlight": "Selecione sua resposta exata na fonte (até 750 caracteres)",
   "twinRef.author": "Confirmo que escrevi as palavras selecionadas e autorizo o Twin a usá-las em respostas privadas neste dispositivo. A lição de fonte mais recente substitui outra com a mesma pergunta.",

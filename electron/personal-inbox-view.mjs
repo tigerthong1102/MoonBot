@@ -248,7 +248,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         throw Error("pairing_unavailable");
       const current = () => !win.isDestroyed() && isLocal(win) && origin() === base && localRuntime() === runtime;
       const localView = async (route) => {
-        const response = await localRequest(route, { headers: route === "/api/ai-twin/inbox-generated" ? inboxProof(route) : {}, cache: "no-store", signal: AbortSignal.timeout(10000) });
+        const response = await localRequest(route, { headers: inboxProof(route), cache: "no-store", signal: AbortSignal.timeout(10000) });
         if (!response.ok) throw Error("pairing_unavailable");
         return response.json();
       };
@@ -520,5 +520,5 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       void page.executeJavaScript('window.dispatchEvent(new CustomEvent("inbox-language", { detail: ' + tag + ' }))').catch(() => {});
     }
   }
-  return { open, origin, install, applySkin, applyLanguage, watchIdentities };
+  return { skin: win => skins.get(win), open, origin, install, applySkin, applyLanguage, watchIdentities };
 }

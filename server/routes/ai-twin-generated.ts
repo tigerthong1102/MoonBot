@@ -20,7 +20,7 @@ const safe = (text: string) => !holdsCredential(text) && redactSecretsInText(tex
 type Profile = Pick<AiTwinProfile, "id" | "revision" | "paused">;
 
 export function generatedTwinRoute(deps: {
-  getTwin: () => AiTwinProfile | null;
+  getTwin: () => Profile | null;
   blocked: () => boolean;
   assertUnattended: (id: string) => void;
   selection: () => { instanceId: string; model: string };

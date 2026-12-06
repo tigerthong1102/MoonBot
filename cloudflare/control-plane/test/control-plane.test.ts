@@ -141,6 +141,9 @@ describe("mobile schedule session proof", () => {
     const altered = `${payload}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
     expect((await check(altered)).status).toBe(401);
     expect((await call("/v1/me",{token:proof})).status).toBe(401);
+    await env.DB.prepare("UPDATE control_action_rate_limits SET attempts=120 WHERE user_id=? AND action='schedule_proof_check'").bind(account.userId).run();
+    expect((await check(proof)).status).toBe(429);
+    await env.DB.prepare("DELETE FROM control_action_rate_limits WHERE user_id=? AND action='schedule_proof_check'").bind(account.userId).run();
     await env.DB.prepare('UPDATE "session" SET "expiresAt"=? WHERE "userId"=?').bind(Date.now()-1000,account.userId).run();
     expect(await (await check(proof)).json()).toEqual({active:false,owner:account.userId});
     await env.DB.prepare('DELETE FROM "session" WHERE "userId"=?').bind(account.userId).run();

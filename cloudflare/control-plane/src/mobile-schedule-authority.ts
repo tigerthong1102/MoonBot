@@ -12,11 +12,24 @@ function decode(value: string): Uint8Array<ArrayBuffer> {
 async function key(secret: string) {
   return crypto.subtle.importKey("raw", encoder.encode(secret), { name:"HMAC", hash:"SHA-256" }, false, ["sign", "verify"]);
 }
+async function limit(env: Env, owner: string, action: string): Promise<void> {
+  const now = Date.now(), cutoff = now - 60_000;
+  const result = await env.DB.prepare(`INSERT INTO control_action_rate_limits
+    (user_id,action,window_started_at,attempts,updated_at)
+    SELECT id,?,?,1,? FROM "user" WHERE id=?
+    ON CONFLICT(user_id,action) DO UPDATE SET
+      attempts=CASE WHEN window_started_at<=? THEN 1 ELSE attempts+1 END,
+      window_started_at=CASE WHEN window_started_at<=? THEN excluded.window_started_at ELSE window_started_at END,
+      updated_at=excluded.updated_at WHERE window_started_at<=? OR attempts<120`)
+    .bind(action,now,now,owner,cutoff,cutoff,cutoff).run();
+  if (!result.meta.changes) throw new HTTPError(429,"rate_limited");
+}
 
 /** An issuer-bound proof authorizes only a session-liveness query, never account access. */
 export async function issueScheduleProof(request: Request, env: Env, auth: ControlPlaneAuth): Promise<Response> {
   const account = await accountSession(request, auth);
   if (!account?.user.emailVerified) throw new HTTPError(401, "unauthorized");
+  await limit(env,account.user.id,"schedule_proof_issue");
   const payload = encode(encoder.encode(JSON.stringify({ v:1, owner:account.user.id, session:account.session.id })));
   const signature = await crypto.subtle.sign("HMAC", await key(env.BETTER_AUTH_SECRET), encoder.encode(`mobile-schedule:${payload}`));
   return json({ proof:`${payload}.${encode(new Uint8Array(signature))}`, expiresAt:account.session.expiresAt.getTime() });
@@ -30,6 +43,7 @@ export async function checkScheduleProof(request: Request, env: Env): Promise<Re
   let proof: { v?: unknown; owner?: unknown; session?: unknown };
   try { proof = JSON.parse(decoder.decode(decode(parts[0]))); } catch { throw new HTTPError(401, "unauthorized"); }
   if (proof.v !== 1 || typeof proof.owner !== "string" || typeof proof.session !== "string" || proof.owner.length > 256 || proof.session.length > 256) throw new HTTPError(401, "unauthorized");
+  await limit(env,proof.owner,"schedule_proof_check");
   const row = await env.DB.prepare('SELECT s."expiresAt" FROM "session" s JOIN "user" u ON u.id=s."userId" WHERE s.id=? AND s."userId"=? AND u."emailVerified"=1').bind(proof.session, proof.owner).first<{ expiresAt: number | string }>();
   const expiry = row && (typeof row.expiresAt === "number" ? row.expiresAt : Date.parse(row.expiresAt));
   return json({ active: typeof expiry === "number" && Number.isFinite(expiry) && expiry > Date.now(), owner:proof.owner });

@@ -13,7 +13,7 @@ export function createTwinInboxPairing({
   generatedProfile,
   generate,
   generatedJournal,
-  approveGenerated,
+  approveGenerated, confirmGeneration, reviewGenerated,
   inbox,
   origin,
   exactJournal,
@@ -69,7 +69,7 @@ export function createTwinInboxPairing({
     monotonic,
   });
   const generated = createOnlineGenerated({ state: () => pending, check, checkOnline: state => checkIdentity(state, true), profile: generatedProfile, generate, inbox,
-    approve: approveGenerated, journal: generatedJournal, origin, monotonic });
+    approve: approveGenerated, confirmGeneration, reviewReply: reviewGenerated, journal: generatedJournal, origin, monotonic });
   return {
     exact, generated,
     reset,

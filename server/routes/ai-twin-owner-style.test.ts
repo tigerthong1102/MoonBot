@@ -13,7 +13,7 @@ import { createOwnerStyleRoutes } from "./ai-twin-owner-style.ts";
 
 const cleanup: (() => Promise<void> | void)[] = [];
 afterEach(async () => { while (cleanup.length) await cleanup.pop()!(); });
-async function fixture() {
+async function fixture(review = async () => true) {
   const dir = mkdtempSync(join(tmpdir(), "twin-style-"));
   cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
   const store = createAiTwinStore(dir, "local-fixture");
@@ -21,7 +21,7 @@ async function fixture() {
   let clock = Date.now(), blocked = false, hostOwner = true;
   const owner: RequestAuth = { kind: "loopback", desktopOwner: true, scopes: ["admin"] };
   let auth: RequestAuth = owner;
-  const route = createOwnerStyleRoutes({ store, now: () => clock, owner: () => hostOwner, blocked: () => blocked, cancelDrafts: () => {} });
+  const route = createOwnerStyleRoutes({ review, store, now: () => clock, owner: () => hostOwner, blocked: () => blocked, cancelDrafts: () => {} });
   const bodies: unknown[] = [];
   const app = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost");
@@ -66,7 +66,7 @@ it("keeps only the edited descriptors, reads them back after restart, and keeps 
   expect(JSON.stringify(f.bodies)).not.toContain(f.sample);
   expect(() => createAiTwinStore(f.dir, "different").get()).toThrow();
   const value = copy.get().twin!;
-  copy.update({ ...value, name: value.name, style: value.style, paused: true });
+  copy.pause(value);
   expect((await f.call(f.propose)).status).toBe(409);
   expect((await f.call({ action: "forget" })).status).toBe(200);
   expect(await (await f.call()).json()).toMatchObject({ paused: true, approved: null });
@@ -106,4 +106,18 @@ it("invalidates declined, replaced, expired and stale-revision proposals and del
   f.store.delete(f.store.get().twin!);
   expect((await f.call()).status).toBe(409);
   expect(readFileSync(join(f.dir, AI_TWIN_PRIVATE_DIR, "profile.json"), "utf8")).not.toContain("owner-desktop-editor");
+});
+
+it("requires local review for a sample and rechecks the owner, while forget remains available", async () => {
+  let requests = 0;
+  const f = await fixture(async () => {
+    if (++requests === 1) return false;
+    f.allow(false);
+    return true;
+  });
+  expect((await f.call(f.propose)).status).toBe(409);
+  expect((await f.call(f.propose)).status).toBe(409);
+  f.allow(true);
+  expect((await f.call({ action: "forget" })).status).toBe(200);
+  expect(requests).toBe(2);
 });

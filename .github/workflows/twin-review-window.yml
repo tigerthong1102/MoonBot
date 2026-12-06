@@ -1,0 +1,48 @@
+name: Twin owner review window
+on:
+  pull_request:
+    paths:
+      - 'electron/twin-inbox-review*.mjs'
+      - 'scripts/testing/twin-review-window.cjs'
+      - '.github/workflows/twin-review-window.yml'
+permissions:
+  contents: read
+jobs:
+  review-window:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare the Electron runtime
+        run: node --input-type=commonjs -e "require('electron')"
+      - name: Verify clipping, focused approval and cancellation on the native desktop
+        if: runner.os != 'Linux'
+        run: pnpm exec electron scripts/testing/twin-review-window.cjs
+      - name: Verify clipping, focused approval and cancellation on X11
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update
+          sudo apt-get -o Acquire::Retries=2 install -y dbus-x11 openbox x11-utils xdotool xvfb
+          helper="$(dirname "$(node -p "require('electron')")")/chrome-sandbox"
+          sudo chown root:root "$helper"
+          sudo chmod 4755 "$helper"
+          TWIN_REVIEW_X11_SMOKE=1 dbus-run-session -- xvfb-run -a -s '-screen 0 1280x1024x24' sh -se <<'X11'
+            openbox &
+            for i in $(seq 1 50); do
+              xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id" && break
+              sleep 0.1
+            done
+            exec pnpm exec electron scripts/testing/twin-review-window.cjs
+          X11

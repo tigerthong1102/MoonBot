@@ -16,6 +16,7 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
     CREATE INDEX IF NOT EXISTS zalo_personal_unknown_receipts ON zalo_personal_send_receipts(accountId) WHERE state='unknown';
     CREATE TABLE IF NOT EXISTS zalo_personal_oversized (
       grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE, sourceId TEXT NOT NULL, PRIMARY KEY(grantId,sourceId));
+    CREATE TABLE IF NOT EXISTS zalo_personal_account_holds(accountId TEXT PRIMARY KEY);
     CREATE TRIGGER IF NOT EXISTS zalo_personal_forget_queue AFTER DELETE ON zalo_events BEGIN
       DELETE FROM zalo_personal_auto_queue WHERE grantId=OLD.grantId AND sourceId=OLD.messageId; END;
     CREATE TRIGGER IF NOT EXISTS zalo_personal_forget_oversized AFTER DELETE ON zalo_events BEGIN
@@ -43,7 +44,8 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
         let pending: Promise<void> | undefined;
         while ((pending = options.pendingSend?.())) await pending;
         if (!allowed()) return;
-        if (db.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND state='unknown' LIMIT 1").get(accountId)) { state = "unknown"; return; }
+        if (db.prepare("SELECT 1 FROM zalo_personal_account_holds WHERE accountId=?").get(accountId) ||
+          db.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND state='unknown' LIMIT 1").get(accountId)) { state = "unknown"; return; }
         const next = db.prepare("SELECT sourceId FROM zalo_personal_auto_queue WHERE grantId=? ORDER BY rowid LIMIT 1").get(grantId) as { sourceId: string } | undefined;
         if (!next) { state = "idle"; return; }
         if (db.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND grantId=? AND sourceId=? AND state='sent'").get(accountId, grantId, next.sourceId)) {

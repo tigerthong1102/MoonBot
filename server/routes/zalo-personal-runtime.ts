@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
 import { createZaloInbox } from "../zalo-inbox.ts";
+import { zaloWrite } from "../zalo-write.ts";
 import type { createZaloPersonalRuntime } from "../zalo-personal-runtime.ts";
 import type { createZaloPersonalLogin } from "../zalo-personal-login.ts";
 import { isZaloDesktopOwner } from "./zalo-official.ts";
@@ -70,7 +71,7 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         const grant = inbox.grant(input.grantId);
         if (!grant || grant.adapter !== "personal" || grant.accountId !== input.accountId) return json(res, 404, { error: "scope-unavailable" });
         if (input.action === "read") {
-          const events = inbox.read(input.grantId, 100);
+          const events = inbox.readLatest(input.grantId, 100);
           const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_oversized'").get();
           const oversized = exists ? db.prepare(`SELECT e.adapter,e.accountId,e.conversationId,g.conversationType,e.messageId,g.senderId,e.timestamp,e.text,e.direction
             FROM zalo_personal_oversized o JOIN zalo_events e ON e.grantId=o.grantId AND e.messageId=o.sourceId JOIN zalo_grants g ON g.grantId=e.grantId
@@ -82,9 +83,17 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
           return json(res, 200, { events: [...oversized.map(event => ({ ...event, needsManualReply: true })),
             ...events.filter(event => !sources.has(event.messageId)).slice(0, 100 - oversized.length).map(event => ({ ...event, needsManualReply: !!pending?.get(input.grantId, event.messageId, input.accountId) }))] });
         }
-        const removed = inbox.revoke(input.grantId);
-        const receipts = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get();
-        const held = !!receipts && !!db.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND state='unknown' LIMIT 1").get(input.accountId);
+        db.exec("CREATE TABLE IF NOT EXISTS zalo_personal_account_holds(accountId TEXT PRIMARY KEY)");
+        const store = db;
+        const removed = zaloWrite(store, () => {
+          const receipts = store.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get();
+          if (receipts && store.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND grantId=? AND state='unknown' LIMIT 1").get(input.accountId, input.grantId))
+            store.prepare("INSERT OR IGNORE INTO zalo_personal_account_holds VALUES(?)").run(input.accountId);
+          return inbox.revoke(input.grantId);
+        });
+        const receiptsExist = store.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get();
+        const held = !!store.prepare("SELECT 1 FROM zalo_personal_account_holds WHERE accountId=?").get(input.accountId) ||
+          (!!receiptsExist && !!store.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND state='unknown' LIMIT 1").get(input.accountId));
         return json(res, 200, { removed, ...(held ? { sendHeld: true } : {}) });
       } finally { try { db?.close(); } finally { try { release?.(); } finally { unblock?.(); } } }
     } catch { if (!res.destroyed) return json(res, 503, { error: "runtime-unavailable" }); }

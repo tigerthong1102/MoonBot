@@ -10,7 +10,7 @@ type Status = { state: "waiting" | "scanned" | "review" | "saving" | "saved" | "
 export function ZaloPersonalLogin() {
   const [available, setAvailable] = useState(false), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState<string>(), [status, setStatus] = useState<Status>(), [confirmed, setConfirmed] = useState(false);
-  const [accounts, setAccounts] = useState<string[]>([]), [removeConfirmed, setRemoveConfirmed] = useState(false);
+  const [accounts, setAccounts] = useState<string[]>([]), [removeTarget, setRemoveTarget] = useState<string>();
   const id = useRef<string | undefined>(undefined), active = useRef<AbortController | undefined>(undefined);
   useEffect(() => {
     if (!["127.0.0.1", "localhost", "[::1]"].includes(window.location.hostname)) return;
@@ -61,8 +61,21 @@ export function ZaloPersonalLogin() {
     const controller = new AbortController(); active.current = controller; setBusy(true); setFailed(false);
     try {
       await api(path, { ...request, signal: controller.signal, method: "POST", body: JSON.stringify({ action: "save", id: attempt, accountId: status.accountId }) });
-      if (!controller.signal.aborted) { setAccounts(current => [...new Set([...current, status.accountId!])]); setStatus({ state: "saved" }); }
-    } catch { if (!controller.signal.aborted) setFailed(true); }
+      if (!controller.signal.aborted) { setAccounts(current => [...new Set([...current, status.accountId!])]); setStatus({ state: "saved", accountId: status.accountId }); }
+    } catch {
+      if (!controller.signal.aborted) {
+        try {
+          const next = await api<Status>(path, { ...request, signal: controller.signal, method: "POST", body: JSON.stringify({ action: "status", id: attempt }) });
+          if (controller.signal.aborted) return;
+          if (next.state === "saved" && next.accountId === status.accountId) setAccounts(current => [...new Set([...current, status.accountId!])]);
+          if ((next.state === "review" || next.state === "saved") && next.accountId === status.accountId) setStatus(next);
+          else if (next.state === "failed" || next.state === "expired") setStatus(next);
+          else setStatus({ state: "failed" });
+          setFailed(next.state !== "saved" || next.accountId !== status.accountId);
+        } catch { if (!controller.signal.aborted) { setStatus({ state: "failed" }); setFailed(true); } }
+        if (!controller.signal.aborted) setConfirmed(false);
+      }
+    }
     finally { if (active.current === controller) active.current = undefined; if (!controller.signal.aborted) setBusy(false); }
   }
   function cancel() {
@@ -71,11 +84,11 @@ export function ZaloPersonalLogin() {
     if (previous) void api(path, { ...request, method: "POST", body: JSON.stringify({ action: "cancel", id: previous }) }).catch(() => {});
   }
   async function remove(accountId: string) {
-    if (!removeConfirmed || busy) return;
+    if (removeTarget !== accountId || busy) return;
     setBusy(true); setFailed(false);
     try {
       await api(path, { ...request, method: "POST", body: JSON.stringify({ action: "remove", accountId, confirmed: true }) });
-      setAccounts(current => current.filter(row => row !== accountId)); setRemoveConfirmed(false);
+      setAccounts(current => current.filter(row => row !== accountId)); setRemoveTarget(undefined);
       if (status?.accountId === accountId) { id.current = undefined; setAttempt(undefined); setStatus(undefined); setConfirmed(false); }
     } catch { setFailed(true); } finally { setBusy(false); }
   }
@@ -83,9 +96,9 @@ export function ZaloPersonalLogin() {
   return <section className="mt-3 grid gap-2 border-t border-hairline pt-3 text-sm" aria-busy={busy}>
     <h4 className="font-medium">{t("zaloPersonal.title")}</h4><p>{t("zaloPersonal.notice")}</p>
     {accounts.length > 0 && <><p>{t("zaloPersonal.savedAccounts")}</p><p>{t("zaloPersonal.removeNotice")}</p>
-      <label><input type="checkbox" checked={removeConfirmed} onChange={event => setRemoveConfirmed(event.target.checked)} /> {t("zaloPersonal.removeConfirm")}</label>
       {accounts.map(accountId => <div key={accountId} className="flex flex-wrap items-center gap-2"><span>{accountId}</span>
-        <button type="button" className="ui-button" disabled={busy || !removeConfirmed} onClick={() => void remove(accountId)}>{t("zaloPersonal.remove")}</button></div>)}</>}
+        <label><input type="checkbox" checked={removeTarget === accountId} onChange={event => setRemoveTarget(event.target.checked ? accountId : undefined)} /> {t("zaloPersonal.removeConfirm")} {accountId}</label>
+        <button type="button" className="ui-button" disabled={busy || removeTarget !== accountId} onClick={() => void remove(accountId)} aria-label={`${t("zaloPersonal.remove")} ${accountId}`}>{t("zaloPersonal.remove")}</button></div>)}</>}
     {failed && <p role="alert">{t("zaloPersonal.failed")}</p>}
     {!attempt && <button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => void begin()}>{t("zaloPersonal.begin")}</button>}
     {status?.qr && <img className="w-48 rounded-lg bg-white p-2" src={status.qr} alt={t("zaloPersonal.qr")} />}
@@ -94,7 +107,7 @@ export function ZaloPersonalLogin() {
       <label><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> {t("zaloPersonal.confirm")}</label>
       <button type="button" className="ui-button justify-self-start" disabled={busy || !confirmed} onClick={() => void save()}>{t("zaloPersonal.save")}</button></>}
     {status?.state === "saved" && <p role="status">{t("zaloPersonal.saved")}</p>}
-    {(status?.state === "failed" || status?.state === "expired") && <p role="alert">{t("zaloPersonal.failed")}</p>}
+    {!failed && (status?.state === "failed" || status?.state === "expired") && <p role="alert">{t("zaloPersonal.failed")}</p>}
     {attempt && <button type="button" className="ui-button justify-self-start" disabled={busy} onClick={cancel}>{t("zaloPersonal.close")}</button>}
     {accounts.length > 0 && <ZaloPersonalRuntime accounts={accounts} />}
   </section>;

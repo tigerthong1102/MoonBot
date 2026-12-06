@@ -72,9 +72,13 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
         if (!allowed() || session.cancelled || now() >= expiresAt || previous.credential) throw Error();
         const generation = options.ledger.currentGeneration(session.appId, accountId);
         const pending = options.ledger.pendingReauthorization(session.appId, accountId);
-        const receipt = pending ? options.ledger.supersedeReauthorization(session.appId, accountId, pending, undefined, session.tokens.refreshToken) :
-          generation ? options.ledger.beginReauthorizationAfterLoss(session.appId, accountId, generation, session.tokens.refreshToken) :
-            options.ledger.beginReauthorization(session.appId, accountId, undefined, session.tokens.refreshToken);
+        const rotation = options.ledger.pending(session.appId, accountId);
+        const recovery = options.ledger.pendingRotationRecovery(session.appId, accountId);
+        const receipt = rotation ? (recovery ? options.ledger.supersedeRotationRecovery(session.appId, accountId, recovery, { status: "empty" }, session.tokens.refreshToken) :
+          options.ledger.beginRotationRecovery(session.appId, accountId, rotation, session.tokens.refreshToken)) :
+          pending ? options.ledger.supersedeReauthorization(session.appId, accountId, pending, undefined, session.tokens.refreshToken) :
+            generation ? options.ledger.beginReauthorizationAfterLoss(session.appId, accountId, generation, session.tokens.refreshToken) :
+              options.ledger.beginReauthorization(session.appId, accountId, undefined, session.tokens.refreshToken);
         if (!receipt) throw Error();
         const saved = await options.credentials.request("put", session.appId, accountId, null, {
           accessToken: session.tokens.accessToken, refreshToken: session.tokens.refreshToken,
@@ -95,7 +99,9 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
         if (readback.credential?.revision !== storedRevision || !value || value.refreshToken !== session.tokens.refreshToken ||
           value.accessToken !== session.tokens.accessToken || value.appSecret !== session.appSecret ||
           value.webhookSecret !== session.webhookSecret || value.expiresAt !== expiresAt) throw Error();
-        if (!options.ledger.completeReauthorization(session.appId, accountId, receipt, value.refreshToken)) throw Error();
+        const complete = rotation ? options.ledger.completeRotationRecovery(session.appId, accountId, receipt, value.refreshToken) :
+          options.ledger.completeReauthorization(session.appId, accountId, receipt, value.refreshToken);
+        if (!complete) throw Error();
         const identity = session.identity; discard(owner, session);
         return identity;
       } catch {

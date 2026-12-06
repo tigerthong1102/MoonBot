@@ -111,3 +111,38 @@ it("recovers from an uncertain save only after fencing and verifying an empty st
     expect(fences).toBe(2);
   } finally { db.close(); }
 });
+
+it("recovers an uncertain rotation with a newly verified authorization after local removal", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    let stored: unknown, exchanges = 0;
+    const revision = "6a084fce-214e-454f-843a-19aed7e7e870";
+    const credentials = { request: async (action: string, appId: string, accountId: string, _expected: unknown, value: unknown) => {
+      if (action === "fence") return {};
+      if (action === "get") return { credential: stored };
+      if (action === "put") { stored = { appId, accountId, revision, value }; return { revision }; }
+      stored = undefined; return {};
+    } } as unknown as ZaloOaDesktopCredentials;
+    const request: typeof fetch = async (url, init) => {
+      if (String(url).includes("oauth.zaloapp.com")) {
+        const body = init?.body as URLSearchParams;
+        if (body.get("grant_type") === "refresh_token") throw Error("network outcome unknown");
+        return Response.json({ access_token: "access", refresh_token: `refresh${++exchanges}`, expires_in: 3600 });
+      }
+      return Response.json({ error: 0, data: { oaid: "2", name: "Example OA" } });
+    };
+    const ledger = createZaloOaRotationLedger(db);
+    const manager = createZaloOaConnectionManager({ ledger, credentials, now: () => 1800000000000, request });
+    const first = manager.start("owner", "1", "app-secret", "webhook-secret");
+    const preview = await manager.prepare("owner", new URLSearchParams({ code: "code1", state: first.state, oa_id: "2" }));
+    await manager.approve("owner", preview.id, "2");
+    expect(await manager.refresh("owner", "1", "2", new AbortController().signal)).toBe("outcome-unknown");
+    expect(ledger.pending("1", "2")).toBeTruthy();
+    expect(await manager.disconnect("owner", "1", "2")).toBe("removed");
+    const second = manager.start("owner", "1", "app-secret", "webhook-secret");
+    const retry = await manager.prepare("owner", new URLSearchParams({ code: "code2", state: second.state, oa_id: "2" }));
+    expect((await manager.approve("owner", retry.id, "2")).accountId).toBe("2");
+    expect(ledger.pending("1", "2")).toBeUndefined();
+    expect(stored).toMatchObject({ value: { refreshToken: "refresh2" } });
+  } finally { db.close(); }
+});

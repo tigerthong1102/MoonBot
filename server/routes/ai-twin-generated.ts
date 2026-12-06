@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { holdsCredential, redactSecretsInText } from "../../shared/redact.ts";
+import { containsTwinCredential } from "../../shared/ai-twin-sensitive.ts";
 import type { AiTwinProfile } from "../../shared/ai-twin.ts";
 import { generatedOwnerReview } from "../ai-twin-generated-review.ts";
 import type { SideJobs } from "../side-jobs.ts";
@@ -15,7 +15,7 @@ const input = z.strictObject({
   useProvider: z.literal(true),
   question: z.string().trim().min(1).max(1000),
 });
-const safe = (text: string) => !holdsCredential(text) && redactSecretsInText(text) === text;
+const safe = (text: string) => !containsTwinCredential(text);
 type Profile = Pick<AiTwinProfile, "id" | "revision" | "paused">;
 
 export function generatedTwinRoute(deps: {
@@ -105,14 +105,14 @@ export function generatedTwinRoute(deps: {
             timeoutMs: 20000,
             signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
             beforeRequest: () => {
-              if (sent || !valid() || controller.signal.aborted) throw new Error("Generated request changed");
+              if (sent || !safe(action.question) || !valid() || controller.signal.aborted) throw new Error("Generated request changed");
               deps.assertUnattended(action.id);
               sent = true;
             },
           },
         )
       ).trim();
-      if (!sent || !valid() || !answer || answer.length > 750 || !safe(answer))
+      if (!sent || !valid() || !safe(action.question) || !answer || answer.length > 750 || !safe(answer))
         return json(res, 409, { error: "generated_unavailable" });
       return json(res, 200, { answer: generatedOwnerReview(answer) ?? answer });
     } catch {

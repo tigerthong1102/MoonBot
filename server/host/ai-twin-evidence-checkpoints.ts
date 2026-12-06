@@ -1,5 +1,6 @@
 import { heldSecretPolicyRevision } from "../../shared/redact.ts";
 import type { TwinLearningRow } from "../ai-twin-learning.ts";
+import type { TwinReceiptFingerprint } from "../desktop-twin-provenance.ts";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_SOURCES_PER_BATCH = 4;
@@ -16,7 +17,11 @@ export function twinEvidenceBatch(): TwinEvidenceBatch {
 }
 
 export type TwinEvidenceMode = "evidence" | "proof" | "recent";
-export type TwinEvidenceAuthority = { actors: ReadonlySet<string>; linePolicy: string };
+export type TwinEvidenceAuthority =
+  | { kind: "history"; actors: ReadonlySet<string>; linePolicy: string }
+  | { kind: "manual"; witness: string; actors: ReadonlySet<string>; linePolicy: string }
+  | { kind: "desktop-denied"; epoch: string; witness: string; linePolicy: string }
+  | { kind: "desktop"; epoch: string; witness: string; rows: TwinReceiptFingerprint[]; linePolicy: string };
 type Entry = { authority?: TwinEvidenceAuthority; digest: string; bytes: number; modes: Partial<Record<TwinEvidenceMode, TwinLearningRow[]>> };
 
 export function createTwinEvidenceCheckpoints() {
@@ -41,8 +46,9 @@ export function createTwinEvidenceCheckpoints() {
     },
     authorizedRows(thread: string, mode: TwinEvidenceMode, batch: TwinEvidenceBatch, authorize: (proof: TwinEvidenceAuthority) => boolean) {
       const entry = entries.get(thread);
-      if (!entry?.authority || !entry.modes[mode] || policy === null || policy !== batch.redaction) return;
+      if (!entry?.authority || policy === null || policy !== batch.redaction || (entry.authority.kind !== "desktop-denied" && !entry.modes[mode])) return;
       if (!authorize(entry.authority)) { forget(thread); return; }
+      if (entry.authority.kind === "desktop-denied") return [];
       return entry.modes[mode];
     },
     rows(thread: string, digest: string, mode: TwinEvidenceMode, batch: TwinEvidenceBatch, authority: TwinEvidenceAuthority | undefined, compute: () => TwinLearningRow[]) {
@@ -64,6 +70,8 @@ export function createTwinEvidenceCheckpoints() {
       batch.built.add(thread);
       const rows = compute();
       let added = 32;
+      if (!entry && authority?.kind === "desktop") added += Buffer.byteLength(JSON.stringify(authority.rows));
+      if (bytes + added > MAX_BYTES) { batch.status = "too_large"; return []; }
       for (const row of rows) {
         added += 64 + Buffer.byteLength(JSON.stringify(row));
         if (bytes + added > MAX_BYTES) { batch.status = "too_large"; return []; }

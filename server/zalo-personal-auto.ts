@@ -39,7 +39,6 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
     if (!allowed()) return false;
     if (db.prepare("SELECT 1 FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").get(grantId, sourceId)) return true;
     const size = db.prepare("SELECT count(*) AS count FROM zalo_personal_auto_queue WHERE grantId=?").get(grantId) as { count: number };
-    // Preserve the event in the manual-reply list when automatic work is saturated.
     if (size.count >= 1000) { db.prepare("INSERT OR IGNORE INTO zalo_personal_overflow VALUES(?,?)").run(grantId, sourceId); return true; }
     db.prepare("INSERT INTO zalo_personal_auto_queue VALUES(?,?)").run(grantId, sourceId); return true;
   }
@@ -94,7 +93,11 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
           db.prepare("INSERT OR IGNORE INTO zalo_personal_oversized VALUES(?,?)").run(grantId, next.sourceId);
           db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue;
         }
-        if (typeof draft !== "string" || !draft.trim() || draft.length > 2000 || !current()) { state = "paused"; return; }
+        if (!current()) {
+          if (source(next.sourceId)) { state = "paused"; return; }
+          db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue;
+        }
+        if (typeof draft !== "string" || !draft.trim() || draft.length > 2000) { state = "paused"; return; }
         while ((pending = options.pendingSend?.())) await pending;
         if (!allowed()) return;
         if (!current()) {

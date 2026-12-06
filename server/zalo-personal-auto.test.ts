@@ -71,6 +71,20 @@ it("resumes a rate-limited reply on its own after a clock rollback", async () =>
   } finally { auto.stop(); db.close(); vi.useRealTimers(); }
 });
 
+it("continues to later messages when a source expires while drafting", async () => {
+  const { db, grantId, now } = fixture(); let time = now, finish!: (reply: string) => void;
+  db.prepare("UPDATE zalo_events SET expires=? WHERE grantId=? AND messageId='41'").run(now + 1000, grantId);
+  const draft = vi.fn().mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; })).mockResolvedValue("reply");
+  const send = vi.fn(async () => "sent");
+  const auto = createZaloPersonalAuto({ db, accountId: "123", grantId, allowed: () => true, draft, send, now: () => time });
+  try {
+    auto.enqueue("41"); auto.enqueue("42"); auto.kick(); await vi.waitFor(() => expect(draft).toHaveBeenCalledOnce());
+    time += 1001; finish("stale reply");
+    await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith("42", "reply"));
+    expect(db.prepare("SELECT 1 FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId='41'").get(grantId)).toBeUndefined();
+  } finally { auto.stop(); db.close(); }
+});
+
 it("skips an oversized or already answered item and continues with later messages", async () => {
   const { db, grantId, now } = fixture(), draft = vi.fn(async (text: string) => text.includes("41") ? ZALO_CONTEXT_EXCEEDED : "reply"), send = vi.fn(async () => "sent");
   const auto = createZaloPersonalAuto({ db, accountId: "123", grantId, allowed: () => true, draft, send, now: () => now });

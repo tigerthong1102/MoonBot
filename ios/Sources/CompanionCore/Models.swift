@@ -1055,6 +1055,7 @@ public struct ConnectorStatuses: Codable, Sendable {
 /// The harness's error body. Every non-2xx response carries one.
 public struct APIErrorBody: Codable, Sendable {
     public var error: String
+    public var verification: String?
 }
 
 /// One frame of a bot's computer, as it arrives on the stream.

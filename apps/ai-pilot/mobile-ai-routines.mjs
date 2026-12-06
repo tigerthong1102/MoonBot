@@ -177,7 +177,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
       const config=readConfig();
       const {request}=input({...row,runs:1},config,owner);
       await gateway.run(owner,run,request,config,undefined,{
-        async verifyIssuer() { if (!await issuer.check(row.issuerProof,owner)) throw changed(); issuerVerifiedAt=monotonic(); },
+        async verifyIssuer() { if (!await issuer.check(row.issuerProof,owner)) throw changed(); issuerVerifiedAt={mono:monotonic(),wall:Date.now()}; },
         reserve(amount) {
           if (!authorized(amount) || !transition("planned","reserved")) throw changed();
           ledger.claimMobileTrialInTransaction(owner,readConfig());
@@ -185,8 +185,8 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
         },
         dispatch() {
           const limits=readConfig().managedLimits;
-          const age=monotonic()-issuerVerifiedAt;
-          if (!Number.isFinite(age) || age<0 || age>5000 || !authorized(hold) || !limits) return false;
+          const age=monotonic()-issuerVerifiedAt?.mono,wallAge=Date.now()-issuerVerifiedAt?.wall;
+          if (!Number.isFinite(age) || age<0 || age>5000 || !Number.isFinite(wallAge) || wallAge<0 || wallAge>5000 || !authorized(hold) || !limits) return false;
           const active=db.prepare("SELECT count(*) n FROM active_requests WHERE owner=? AND expires>?").get(owner,Date.now()).n;
           const rate=db.prepare("SELECT count FROM managed_rate WHERE owner=? AND start>?").get(owner,Date.now()-60000)?.count ?? 0;
           if (active>limits.concurrent || rate>limits.requestsPerMinute) return false;

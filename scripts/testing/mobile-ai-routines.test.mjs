@@ -155,6 +155,17 @@ it("does not dispatch with a stale issuer check after the process pauses",async(
   expect(calls).toBe(0);
   expect(peer.db.prepare("SELECT state,cost FROM requests").get()).toMatchObject({state:"retryable",cost:0});
 });
+it("does not dispatch after system sleep even if the monotonic clock stopped",async()=>{
+  await enable();
+  let now=Date.now(),ticks=0;
+  const clock=vi.spyOn(Date,"now").mockImplementation(()=>now);
+  monotonic=()=>{ if (ticks++) now+=6000; return 0; };
+  try {
+    await worker.tick();
+    expect(calls).toBe(0);
+    expect(peer.db.prepare("SELECT state,cost FROM requests").get()).toMatchObject({state:"retryable",cost:0});
+  } finally { clock.mockRestore(); }
+});
 it("fails closed if the issuer is unavailable or a legacy grant has no proof",async()=>{
   await enable();
   f.behavior.authOffline=true;

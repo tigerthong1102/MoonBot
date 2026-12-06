@@ -204,7 +204,8 @@ struct ChatView: View {
 
     private var storedChips: [ActionChipItem] {
         QuickReply.composerReplies(quickReplies, standalone: session.isMobileAccount).map {
-            ActionChipItem(id: $0.id, title: $0.title, icon: $0.icon, prompt: $0.prompt)
+            ActionChipItem(id: $0.id, title: $0.title, icon: $0.icon, prompt: $0.prompt,
+                           localizeTitle: QuickReply.defaults.contains($0))
         }
     }
 
@@ -384,6 +385,16 @@ struct ChatView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .overlay(alignment: .bottom) { plusSheet }
+        .overlay(alignment: .top) {
+            HStack {
+                backButton.padding(.leading, 16).padding(.top, 4)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: CompanionLayout.headerWidth)
+            .frame(maxWidth: .infinity)
+            .allowsHitTesting(!showingPlus)
+            .accessibilityHidden(showingPlus)
+        }
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
         .navigationDestination(isPresented: $showingComputer) {
@@ -533,29 +544,33 @@ struct ChatView: View {
         }
     }
 
+    private var backButton: some View {
+        Button { dismiss() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                if unreadElsewhere > 0 {
+                    Text("\(unreadElsewhere)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .padding(.horizontal, 7)
+                        .frame(minWidth: 22, minHeight: 22)
+                        .background(Capsule().fill(Color.secondary.opacity(0.22)))
+                }
+            }
+            .foregroundStyle(Color.primary)
+            .padding(.leading, 12)
+            .padding(.trailing, unreadElsewhere > 0 ? 8 : 12)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(.ultraThinMaterial, in: Capsule())
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back")
+    }
+
     private var headerBar: some View {
         HStack(alignment: .top) {
-            Button { dismiss() } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 17, weight: .semibold))
-                    if unreadElsewhere > 0 {
-                        Text("\(unreadElsewhere)")
-                            .font(.system(size: 13, weight: .semibold))
-                            .padding(.horizontal, 7)
-                            .frame(minWidth: 22, minHeight: 22)
-                            .background(Capsule().fill(Color.secondary.opacity(0.22)))
-                    }
-                }
-                .foregroundStyle(Color.primary)
-                .padding(.leading, 12)
-                .padding(.trailing, unreadElsewhere > 0 ? 8 : 12)
-                .frame(height: 44)
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .glassCapsule()
-            .accessibilityLabel("Back")
+            Color.clear.frame(width: 44, height: 44).allowsHitTesting(false)
 
             Spacer(minLength: 4)
 
@@ -880,12 +895,12 @@ struct ChatView: View {
     }
 
     private var composerPrompt: String {
-        if sendingMessage { return "Sending…" }
-        if dictation.isListening { return "Listening…" }
+        if sendingMessage { return AppLanguage.message("Sending…") }
+        if dictation.isListening { return AppLanguage.message("Listening…") }
         if session.isMobileAccount && current.busy { return AppLanguage.message("Wait for this turn to finish") }
-        guard current.busy else { return "Ask \(current.name)" }
-        if engineCanSteer { return "Sends into this turn" }
-        return "Sends after this turn"
+        guard current.busy else { return AppLanguage.message("Ask \(current.name)") }
+        if engineCanSteer { return AppLanguage.message("Sends into this turn") }
+        return AppLanguage.message("Sends after this turn")
     }
 
     static func acknowledge(_ submitted: String, text: inout String, council: inout RoomCouncilMode) {

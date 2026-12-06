@@ -75,8 +75,8 @@ struct TaskManagerView: View {
                         .accessibilityIdentifier("thread-action-error")
                 }
             }
-            .searchable(text: $search, prompt: current.isBot ? "Search threads and folders" : "Search threads")
-            .navigationTitle("\(current.name)’s threads")
+            .searchable(text: $search, prompt: current.isBot ? AppLanguage.message("Search threads and folders") : AppLanguage.message("Search threads"))
+            .navigationTitle(AppLanguage.message("\(current.name)’s threads"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

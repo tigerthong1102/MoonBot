@@ -84,5 +84,6 @@ jobs:
           xcodebuild test -project StartupBot.xcodeproj -scheme StartupBot \
             -destination "platform=iOS Simulator,id=$simulator" -parallel-testing-enabled NO \
             -only-testing:StartupBotUITests/ThreadNavigationUITests/testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone \
+            -only-testing:StartupBotUITests/ThreadNavigationUITests/testBackCenterReturnsToRosterWithFocusedComposer \
             -only-testing:StartupBotUITests/ThreadNavigationUITests/testOpeningThreadsFromSlashButtonPreservesUnsentDraft \
             -only-testing:StartupBotAppTests/LocalChatDraftTests -only-testing:StartupBotAppTests/MobileRoutineLocaleTests -only-testing:StartupBotUITests/VietnameseOnboardingTests -only-testing:StartupBotAppTests/VietnameseMessageTests -only-testing:StartupBotAppTests/MobileCodeFormTests -only-testing:StartupBotAppTests/NotificationPayloadTests -only-testing:StartupBotAppTests/TransferOptionsTests -only-testing:StartupBotAppTests/SessionRequestTests STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=

@@ -1,6 +1,19 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Live view of what %@ is doing" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xem trực tiếp hoạt động của %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Veja ao vivo o que %@ está fazendo"}}}},
+    "This thread as Markdown" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cuộc trò chuyện này dưới dạng Markdown"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Esta conversa em Markdown"}}}},
+    "Start a fresh thread with %@" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bắt đầu cuộc trò chuyện mới với %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Iniciar nova conversa com %@"}}}},
+    "%@’s threads" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Luồng của %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conversas de %@"}}}},
+    "Search threads and folders" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tìm luồng và thư mục"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Buscar conversas e pastas"}}}},
+    "Yesterday %@" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm qua %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Ontem %@"}}}},
+    "Today %@" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm nay %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Hoje %@"}}}},
+    "Ask %@" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hỏi %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Pergunte a %@"}}}},
+    "Listening…" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đang nghe…"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Ouvindo…"}}}},
+    "Sends into this turn" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Gửi vào lượt hiện tại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Envia nesta interação"}}}},
+    "Sends after this turn" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Gửi sau lượt hiện tại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Envia após esta interação"}}}},
+    "1 more update" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm 1 cập nhật"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Mais 1 atualização"}}}},
+    "%lld more updates" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm %lld cập nhật"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Mais %lld atualizações"}}}},
     "Add to draft" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm vào bản nháp"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicionar ao rascunho"}}}},
     "Choose a nonempty UTF-8 .txt, .md or .csv file." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn tệp .txt, .md hoặc .csv dùng UTF-8 và có nội dung."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolha um arquivo .txt, .md ou .csv em UTF-8 com conteúdo."}}}},
     "Choose text file" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn tệp văn bản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolher arquivo de texto"}}}},
@@ -501,7 +514,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Không có thông báo mới"
+            "value": "Không có tin mới"
           }
         }
       }

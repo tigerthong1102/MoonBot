@@ -24,6 +24,7 @@ export function ZaloOfficialSetup() {
   const [ownerLocalReplyPilot, setOwnerLocalReplyPilot] = useState(false);
   const [ownerQrPilot, setOwnerQrPilot] = useState(false);
   const [ownerDiscoveryPilot, setOwnerDiscoveryPilot] = useState(false);
+  const [ownerRuntimePilot, setOwnerRuntimePilot] = useState(false);
   const [connectionId, setConnectionId] = useState<string>();
   const [pairingPilot, setPairingPilot] = useState(false);
   const [available, setAvailable] = useState(false);
@@ -33,7 +34,7 @@ export function ZaloOfficialSetup() {
   useEffect(() => {
     if (!localPage()) return;
     const controller = new AbortController();
-    void api<{ enabled: boolean; pairingPilot?: boolean; approvedSendPilot?: boolean; ownerLocalReplyPilot?: boolean; ownerQrPilot?: boolean; ownerDiscoveryPilot?: boolean }>(path, { ...request, signal: controller.signal }).then(value => {
+    void api<{ enabled: boolean; pairingPilot?: boolean; approvedSendPilot?: boolean; ownerLocalReplyPilot?: boolean; ownerQrPilot?: boolean; ownerDiscoveryPilot?: boolean; ownerRuntimePilot?: boolean }>(path, { ...request, signal: controller.signal }).then(value => {
       if (!controller.signal.aborted) {
         setAvailable(value.enabled === true);
         setPairingPilot(value.pairingPilot === true);
@@ -41,6 +42,7 @@ export function ZaloOfficialSetup() {
         setOwnerLocalReplyPilot(value.ownerLocalReplyPilot === true);
         setOwnerQrPilot(value.ownerQrPilot === true);
         setOwnerDiscoveryPilot(value.ownerDiscoveryPilot === true);
+        setOwnerRuntimePilot(value.ownerRuntimePilot === true);
       }
     }).catch(() => {});
     return () => { controller.abort(); pending.current?.abort(); };
@@ -89,7 +91,7 @@ export function ZaloOfficialSetup() {
       <p>{t(result.webhookConfigured === null ? "zaloOfficial.unknown" : result.webhookConfigured ? "zaloOfficial.webhook" : "zaloOfficial.empty")}</p>
     </div>}
     {ownerQrPilot && <ZaloOwnerQr onConnection={setConnectionId} />}
-    {ownerDiscoveryPilot && <ZaloOwnerDiscovery ownerLocalReplyPilot={ownerLocalReplyPilot} />}
+    {ownerDiscoveryPilot && <ZaloOwnerDiscovery ownerRuntimePilot={ownerRuntimePilot} />}
     {pairingPilot && <ZaloPairingSetup approvedSendPilot={approvedSendPilot} ownerLocalReplyPilot={ownerLocalReplyPilot} connectionId={connectionId} />}
   </section>;
 }

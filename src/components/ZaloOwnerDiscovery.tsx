@@ -20,11 +20,11 @@ type State =
   | { kind: "verified"; id: string; accountId: string; expires: number; inspected: boolean }
   | { kind: "challenge"; id: string; sessionId: string; accountId: string; code: string; expires: number }
   | { kind: "candidate"; id: string; sessionId: string; accountId: string; senderId: string; conversationId: string; expires: number }
-  | ({ kind: "paired"; sessionId?: string; sessionExpires?: number } & Paired);
+  | ({ kind: "paired"; sessionId?: string; sessionExpires?: number; credentialStored?: boolean } & Paired);
 const identifier = /^[A-Za-z0-9_.:-]{1,128}$/;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
-export function ZaloOwnerDiscovery({ ownerLocalReplyPilot = false }: { ownerLocalReplyPilot?: boolean }) {
+export function ZaloOwnerDiscovery({ ownerRuntimePilot = false }: { ownerRuntimePilot?: boolean }) {
   const [state, setState] = useState<State>({ kind: "idle" });
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -179,12 +179,12 @@ export function ZaloOwnerDiscovery({ ownerLocalReplyPilot = false }: { ownerLoca
     await inspect(verified);
   }
   async function inspect(value: Extract<State, { kind: "verified" }>) {
-    const existing = await send(pairingPath, { action: "inspect", accountId: value.accountId });
+    const existing = await send(pairingPath, { action: "inspect", accountId: value.accountId, connectionId: value.id });
     if (!existing || current.current !== value) return;
     if (existing.state === "paired" && typeof existing.grantId === "string" && uuid.test(existing.grantId) &&
         typeof existing.senderId === "string" && identifier.test(existing.senderId) && typeof existing.conversationId === "string" && identifier.test(existing.conversationId)) {
       update({ kind: "paired", accountId: value.accountId, grantId: existing.grantId, senderId: existing.senderId, conversationId: existing.conversationId,
-        sessionId: value.id, sessionExpires: value.expires });
+        sessionId: value.id, sessionExpires: value.expires, ...(typeof existing.credentialStored === "boolean" ? { credentialStored: existing.credentialStored } : {}) });
     } else if (existing.state === "unconfigured") update({ ...value, inspected: true });
     else if (existing.state === "webhook-managed") { cancel(); setWebhookManaged(true); }
     else { cancel(); setFailed(true); }
@@ -218,23 +218,20 @@ export function ZaloOwnerDiscovery({ ownerLocalReplyPilot = false }: { ownerLoca
     let result = await send(pairingPath, { action: "approve", id: value.id, senderId: value.senderId, conversationId: value.conversationId, retentionDays: 7 });
     if (current.current !== value) return;
     if (!result || result.state !== "paired" || result.accountId !== value.accountId || typeof result.grantId !== "string" || !uuid.test(result.grantId)) {
-      const existing = await send(pairingPath, { action: "inspect", accountId: value.accountId });
+      const existing = await send(pairingPath, { action: "inspect", accountId: value.accountId, connectionId: value.sessionId });
       if (current.current !== value) return;
       if (existing?.state === "paired" && existing.senderId === value.senderId && existing.conversationId === value.conversationId) result = { ...existing, accountId: value.accountId };
       else { cancel(); setListKnown(false); setFailed(true); return; }
     }
     if (result.state !== "paired" || result.accountId !== value.accountId || typeof result.grantId !== "string" || !uuid.test(result.grantId)) { setFailed(true); return; }
     setConsent(false); update({ kind: "paired", accountId: value.accountId, grantId: result.grantId, senderId: value.senderId, conversationId: value.conversationId,
-      sessionId: value.sessionId, sessionExpires: value.expires });
+      sessionId: value.sessionId, sessionExpires: value.expires, ...(typeof result.credentialStored === "boolean" ? { credentialStored: result.credentialStored } : {}) });
   }
   async function revoke(value: Extract<State, { kind: "paired" }>) {
     const result = await send(pairingPath, { action: "revoke", accountId: value.accountId, grantId: value.grantId });
     if (current.current !== value) return;
     if (!result || result.state !== "unconfigured") {
-      const existing = await send(pairingPath, { action: "inspect", accountId: value.accountId });
-      if (current.current !== value) return;
-      if (existing?.state !== "unconfigured") { setFailed(true); return; }
-      setConfirmRevoke(undefined); update({ kind: "idle" }); setListKnown(false); await load(); return;
+      setFailed(true); return;
     }
     setConfirmRevoke(undefined); update({ kind: "idle" }); await load();
   }
@@ -255,7 +252,8 @@ export function ZaloOwnerDiscovery({ ownerLocalReplyPilot = false }: { ownerLoca
     {state.kind === "challenge" && <><p>{t("zaloDiscovery.challenge")}</p><code className="select-all break-all">{state.code}</code><button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => void listen(state)}>{t("zaloDiscovery.listen")}</button>{busy && <p role="status">{t(pollReady ? "zaloDiscovery.listening" : "zaloDiscovery.preparing")}</p>}</>}
     {state.kind === "candidate" && <><p className="min-w-0 break-all">{t("zaloDiscovery.candidate", { sender: state.senderId, chat: state.conversationId })}</p><p>{t("zaloDiscovery.retention")}</p><label className="flex items-start gap-2"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />{t("zaloDiscovery.ownerConfirm")}</label><button type="button" className="ui-button justify-self-start" disabled={busy || !consent} onClick={() => void approveChat(state)}>{t("zaloDiscovery.approve")}</button></>}
     {state.kind === "paired" && <><p role="status">{t("zaloRuntime.paired")}</p><p className="min-w-0 break-all">{t("zaloDiscovery.bot", { bot: state.accountId })}</p><p className="min-w-0 break-all">{t("zaloDiscovery.candidate", { sender: state.senderId, chat: state.conversationId })}</p>
-      {ownerLocalReplyPilot && state.sessionId && <ZaloOwnerRuntimeControls accountId={state.accountId} grantId={state.grantId} connectionId={state.sessionId} />}
+      {state.credentialStored === false && <p role="alert">{t("zaloRuntime.credentialUnavailable")}</p>}
+      {ownerRuntimePilot && <ZaloOwnerRuntimeControls accountId={state.accountId} grantId={state.grantId} connectionId={state.sessionId} />}
       <button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => void load()}>{t("zaloDiscovery.list")}</button><button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => update({ kind: "idle" })}>{t("zaloDiscovery.add")}</button>
       {confirmRevoke !== state.grantId ? <button type="button" className="ui-button justify-self-start" onClick={() => setConfirmRevoke(state.grantId)}>{t("zaloDiscovery.revoke")}</button> :
         <><p>{t("zaloDiscovery.revokeNotice")}</p><button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => void revoke(state)}>{t("zaloDiscovery.confirmRevoke")}</button>

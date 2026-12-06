@@ -12098,6 +12098,8 @@
   "zaloSend.localRejected": "Yêu cầu chưa được thực hiện. Hãy kiểm tra thiết lập thử nghiệm dành cho chủ tài khoản.",
   "zaloSend.alreadyReplied": "Tin này đã được trả lời. Không tạo hoặc gửi thêm câu trả lời mới.",
   "zaloRuntime.paired": "Đã ghép chat thử. Trợ lý tự động chỉ chạy khi được bật riêng.",
+  "zaloRuntime.credentialUnavailable": "Chưa lưu được khóa an toàn. Kết nối sẽ dừng khi phiên xác minh này hết hạn.",
+  "zaloRuntime.savedLimit": "Để bắt đầu, máy này cần có khóa bot đã lưu. Hãy kiểm tra tin đã gửi trước khi thử lại nếu trạng thái chưa rõ.",
   "zaloRuntime.limit": "Phiên cục bộ có giám sát. Trợ lý dừng khi phiên xác minh hết hạn; trạng thái gửi tin có thể chưa xác định.",
   "zaloRuntime.running": "Trợ lý đang chạy hoặc đang dừng.",
   "zaloRuntime.attention": "Trợ lý đã dừng và cần kiểm tra. Hãy kiểm tra tin đã gửi trước khi thử lại.",

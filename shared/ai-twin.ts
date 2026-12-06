@@ -4,17 +4,20 @@ export const AI_TWIN_LESSONS_PATH = AI_TWIN_PATH + "/lessons";
 export const AI_TWIN_FORGET_MANY_PATH = AI_TWIN_PATH + "/lessons/forget-many";
 export const AI_TWIN_LOOKUP_PATH = AI_TWIN_PATH + "/lookup";
 export const AI_TWIN_LEARNING_PATH = AI_TWIN_PATH + "/learning";
+export const AI_TWIN_ALL_PERSONAL_PATH = AI_TWIN_PATH + "/learning/all-personal";
 export const AI_TWIN_DELEGATION_PATH = AI_TWIN_PATH + "/delegation";
 export const AI_TWIN_PHONE_PATH = AI_TWIN_PATH + "/phone";
 export const AI_TWIN_NAME_MAX = 80;
 export const AI_TWIN_STYLE_MAX = 1_200;
 export const AI_TWIN_QUESTION_MAX = 1_000;
 export const AI_TWIN_LESSON_QUESTION_MAX = 250;
+export const AI_TWIN_LESSON_ALIAS_MAX = 8;
 export const AI_TWIN_LESSON_ANSWER_MAX = 750;
 
 export interface AiTwinLesson {
   id: string;
   question: string;
+  aliases?: string[];
   answer: string;
   source: "owner";
   origin?: "manual" | "conversation";
@@ -47,6 +50,8 @@ export interface AiTwinView {
   controls?: AiTwinControls;
   canEnablePhone?: boolean;
   canReviewOwnerStyle?: true;
+  canEnableAllPersonal?: true;
+  desktopForwardOnly?: true;
 }
 
 export interface AiTwinScope {
@@ -63,9 +68,11 @@ export interface AiTwinControls {
   sourceIds: string[];
   delegations: AiTwinDelegation[];
   phone: boolean;
+  allPersonal?: boolean;
 }
 
 export interface AiTwinLearningExample {
+  needsOwnerConfirmation?: true;
   thread: string;
   message: string;
   digest?: string;
@@ -78,6 +85,9 @@ export interface AiTwinLearningView {
   rooms: AiTwinScope[];
   style?: AiTwinLearnedStyle;
   examples: AiTwinLearningExample[];
+  conflictingQuestions?: string[];
+  incompleteSources?: string[];
+  personalDiscovery?: "scanning" | "too_large" | "source_changed";
 }
 
 export interface AiTwinLearnedStyle {

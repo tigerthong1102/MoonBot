@@ -38,6 +38,7 @@ import { closeMessageDb,
   removeMemoryFile,
   readThread,
   readThreadTail,
+  readBoundedThreadTail,
   recallMessages,
   searchMessages,
   setActiveLeaf,
@@ -580,6 +581,121 @@ describe("message-db", () => {
     expect(imported.messages.map((m) => m.id)).toEqual(["a", "b", "c"]);
     expect(imported.hasMore).toBeUndefined();
     expect(existsSync(legacy("tail-legacy"))).toBe(false);
+  });
+
+  it("bounds evidence reads without importing legacy data or loading oversized rows", () => {
+    const legacyPath = legacy("bounded-legacy");
+    writeFileSync(legacyPath, JSON.stringify([msg("old", "legacy information")]));
+    expect(readBoundedThreadTail("bounded-legacy", legacyPath, 2, 1_024).hasMore).toBe(true);
+    expect(existsSync(legacyPath)).toBe(true);
+    expect(new Store(selection).boundedActivePath("bounded-legacy", 2, 1_024)).toBeNull();
+    expect(existsSync(legacyPath)).toBe(true);
+    clearThreadMessages("bounded-legacy", () => {});
+    expect(readBoundedThreadTail("bounded-legacy", legacyPath, 2, 1_024).hasMore).toBe(false);
+    expect(existsSync(legacyPath)).toBe(true);
+    insertMessage("bounded", msg("one", "first", { parentId: null }));
+    insertMessage("bounded", msg("two", "second", { parentId: "one" }));
+    setActiveLeaf("bounded", "two");
+    expect(readBoundedThreadTail("bounded", legacy("bounded"), 1, 1_024).hasMore).toBe(true);
+    expect(readBoundedThreadTail("bounded", legacy("bounded"), 2, 1_024).messages.map(item => item.id)).toEqual(["one", "two"]);
+    const store = new Store(selection);
+    expect(store.boundedActivePath("bounded", 2, 1_024)?.map(item => item.id)).toEqual(["one", "two"]);
+    insertMessage("bounded-large", msg("large", "x".repeat(2_000), { parentId: null }));
+    expect(readBoundedThreadTail("bounded-large", legacy("bounded-large"), 2, 1_024).hasMore).toBe(true);
+    expect(new Store(selection).boundedActivePath("bounded-large", 2, 1_024)).toBeNull();
+    const warm = new Store(selection);
+    warm.messagesFor("bounded-large");
+    expect(warm.boundedActivePath("bounded-large", 2, 1_024)).toBeNull();
+    insertMessage("bounded-legacy-db", msg("legacy-one", "first"));
+    insertMessage("bounded-legacy-db", msg("legacy-two", "second"));
+    expect(new Store(selection).boundedActivePath("bounded-legacy-db", 2, 1_024)?.map(item => item.id)).toEqual(["legacy-one", "legacy-two"]);
+    insertMessage("bounded-legacy-fresh", msg("old", "old information"));
+    insertMessage("bounded-legacy-fresh", msg("fresh", "", { role: "bot", kind: "compaction", compaction: { fresh: true } as NonNullable<Message["compaction"]> }));
+    insertMessage("bounded-legacy-fresh", msg("new", "new information"));
+    setActiveLeaf("bounded-legacy-fresh", "new");
+    const legacyFresh = new Store(selection);
+    const coldLegacy = legacyFresh.boundedActivePath("bounded-legacy-fresh", 2, 1_024);
+    expect(coldLegacy?.map(item => item.id)).toEqual(["fresh", "new"]);
+    legacyFresh.messagesFor("bounded-legacy-fresh");
+    expect(legacyFresh.boundedActivePath("bounded-legacy-fresh", 2, 1_024)).toEqual(coldLegacy);
+    insertMessage("bounded-fresh", msg("old", "x".repeat(2_000), { parentId: null }));
+    insertMessage("bounded-fresh", msg("fresh", "", { parentId: "old", role: "bot", kind: "compaction", compaction: { fresh: true } as NonNullable<Message["compaction"]> }));
+    insertMessage("bounded-fresh", msg("new", "new information", { parentId: "fresh" }));
+    setActiveLeaf("bounded-fresh", "new");
+    const fresh = new Store(selection);
+    expect(fresh.boundedActivePath("bounded-fresh", 2, 1_024)?.map(item => item.id)).toEqual(["fresh", "new"]);
+    insertMessage("bounded-implicit", msg("old", "old information", { parentId: null }));
+    insertMessage("bounded-implicit", msg("fresh", "", { parentId: "old", role: "bot", kind: "compaction", compaction: { fresh: true } as NonNullable<Message["compaction"]> }));
+    insertMessage("bounded-implicit", msg("new", "new information", { parentId: "fresh" }));
+    setActiveLeaf("bounded-implicit", null);
+    expect(new Store(selection).boundedActivePath("bounded-implicit", 2, 1_024)?.map(item => item.id)).toEqual(["fresh", "new"]);
+    insertMessage("bounded-implicit-large", msg("old", "x".repeat(2_000), { parentId: null }));
+    insertMessage("bounded-implicit-large", msg("fresh", "", { parentId: "old", role: "bot", kind: "compaction", compaction: { fresh: true } as NonNullable<Message["compaction"]> }));
+    insertMessage("bounded-implicit-large", msg("new", "new information", { parentId: "fresh" }));
+    setActiveLeaf("bounded-implicit-large", null);
+    expect(new Store(selection).boundedActivePath("bounded-implicit-large", 3, 1_024)?.map(item => item.id)).toEqual(["fresh", "new"]);
+    expect(fresh.boundedActivePath("bounded-fresh", 2, 1_024, true)).toBeNull();
+    fresh.messagesFor("bounded-fresh");
+    expect(fresh.boundedActivePath("bounded-fresh", 2, 1_024)?.map(item => item.id)).toEqual(["fresh", "new"]);
+    insertMessage("bounded-branch", msg("root", "active branch", { parentId: null }));
+    insertMessage("bounded-branch", msg("inactive-a", "other branch", { parentId: "root" }));
+    insertMessage("bounded-branch", msg("inactive-b", "x".repeat(2_000), { parentId: "inactive-a" }));
+    setActiveLeaf("bounded-branch", "root");
+    const branch = new Store(selection);
+    expect(branch.boundedActivePath("bounded-branch", 2, 1_024)?.map(item => item.id)).toEqual(["root"]);
+    branch.messagesFor("bounded-branch");
+    expect(branch.boundedActivePath("bounded-branch", 2, 1_024)?.map(item => item.id)).toEqual(["root"]);
+    insertMessage("bounded-owner-history", msg("root", "owner", { parentId: null }));
+    insertMessage("bounded-owner-history", msg("inactive", "other participant", { parentId: "root" }));
+    insertMessage("bounded-owner-history", msg("screen", "", { parentId: "root", role: "bot", kind: "screen", png: "x".repeat(20_000) }));
+    setActiveLeaf("bounded-owner-history", "root");
+    const ownerHistory = new Store(selection);
+    const histories: Message[][] = [];
+    ownerHistory.boundedActivePath("bounded-owner-history", 3, 1_024, true, history => { histories.push(history); });
+    const coldHistory = histories[0];
+    expect(coldHistory?.map(item => item.id)).toEqual(["root", "inactive", "screen"]);
+    expect(coldHistory?.[2]?.png).toBeUndefined();
+    ownerHistory.messagesFor("bounded-owner-history");
+    ownerHistory.boundedActivePath("bounded-owner-history", 3, 1_024, true, history => { histories.push(history); });
+    expect(histories[1]).toEqual(coldHistory);
+    insertMessage("bounded-screen", msg("before", "question", { parentId: null }));
+    insertMessage("bounded-screen", msg("screen", "", { parentId: "before", role: "bot", kind: "screen", png: "x".repeat(20_000) }));
+    insertMessage("bounded-screen", msg("after", "answer", { parentId: "screen" }));
+    setActiveLeaf("bounded-screen", "after");
+    const screens = new Store(selection);
+    const cold = screens.boundedActivePath("bounded-screen", 3, 1_024);
+    expect(cold?.map(item => item.id)).toEqual(["before", "screen", "after"]);
+    expect(cold?.[1]?.png).toBeUndefined();
+    screens.messagesFor("bounded-screen");
+    expect(screens.boundedActivePath("bounded-screen", 3, 1_024)?.map(item => item.id)).toEqual(["before", "screen", "after"]);
+    expect(screens.boundedActivePath("bounded-screen", 3, 1_024)?.[1]?.png).toBeUndefined();
+    insertMessage("bounded-bot-text", msg("before", "question", { parentId: null }));
+    insertMessage("bounded-bot-text", msg("large", "x".repeat(20_000), { parentId: "before", role: "bot", workBotReviewHold: true }));
+    insertMessage("bounded-bot-text", msg("after", "answer", { parentId: "large" }));
+    setActiveLeaf("bounded-bot-text", "after");
+    const botText = new Store(selection);
+    expect(botText.boundedActivePath("bounded-bot-text", 3, 1_024)).toBeNull();
+    const coldText = botText.boundedActivePath("bounded-bot-text", 3, 1_024, false, undefined, true);
+    expect(coldText?.map(item => item.id)).toEqual(["before", "large", "after"]);
+    expect(coldText?.[1]).toMatchObject({ role: "bot", workBotReviewHold: true });
+    expect(coldText?.[1]?.text).toBeUndefined();
+    botText.messagesFor("bounded-bot-text");
+    expect(botText.boundedActivePath("bounded-bot-text", 3, 1_024, false, undefined, true)).toEqual(coldText);
+    expect(botText.boundedActivePath("bounded-bot-text", 3, 1_024, true, undefined, true)).toBeNull();
+    let parent: string | null = null;
+    for (let index = 0; index < 10; index++) {
+      const id = `large-${index}`;
+      insertMessage("bounded-bot-budget", msg(id, "x".repeat(900_000), { parentId: parent, role: "bot" }));
+      parent = id;
+    }
+    setActiveLeaf("bounded-bot-budget", parent);
+    const botBudget = new Store(selection);
+    expect(botBudget.boundedActivePath("bounded-bot-budget", 10, 1_024, false, undefined, true)).toBeNull();
+    botBudget.messagesFor("bounded-bot-budget");
+    expect(botBudget.boundedActivePath("bounded-bot-budget", 10, 1_024, false, undefined, true)).toBeNull();
+    insertMessage("bounded-cycle", msg("cycle", "circular", { parentId: "cycle" }));
+    setActiveLeaf("bounded-cycle", "cycle");
+    expect(new Store(selection).boundedActivePath("bounded-cycle", 2, 1_024)).toBeNull();
   });
 
   it("lastRowAt reads the time on the row the Store holds last, without loading the conversation", () => {

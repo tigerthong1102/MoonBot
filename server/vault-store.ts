@@ -555,6 +555,7 @@ export class HeldSecrets {
   private forms: string[] = [];
   private builtFor = -1;
   private filledVersion = 0;
+  private codeVersion = 0;
   private builtFilled = -1;
   private readonly stored: { version: number; secretValues(): string[] };
   private readonly now: () => number;
@@ -568,6 +569,7 @@ export class HeldSecrets {
     if (!value) return;
     if (kind === "code") {
       this.codes.set(value, this.now() + CODE_MEMORY_MS);
+      this.codeVersion++;
       return;
     }
     if (value.length < MIN_SECRET || this.filled.has(value)) return;
@@ -589,6 +591,13 @@ export class HeldSecrets {
     return this.forms;
   }
 
+  redactionRevision(): string {
+    this.currentForms();
+    const now = this.now();
+    for (const [code, until] of this.codes) if (until <= now) { this.codes.delete(code); this.codeVersion++; }
+    return `${this.stored.version}:${this.filledVersion}:${this.codeVersion}`;
+  }
+
   scrub(text: string): string {
     if (!text) return text;
     let out = text;
@@ -596,7 +605,7 @@ export class HeldSecrets {
     if (this.codes.size) {
       const now = this.now();
       for (const [code, until] of this.codes) {
-        if (until <= now) { this.codes.delete(code); continue; }
+        if (until <= now) { this.codes.delete(code); this.codeVersion++; continue; }
         if (out.includes(code)) out = out.replace(new RegExp(`(?<!\\d)${escapeRegExp(code)}(?!\\d)`, "gu"), HELD_SECRET_MASK);
       }
     }

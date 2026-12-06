@@ -379,10 +379,14 @@ describe("the held-secret scrubber", () => {
   it("masks a one-time code only as a whole number, and only for a few minutes", () => {
     let now = 0;
     const held = new HeldSecrets(new VaultStore({ dataDir: dir }), () => now);
+    const before = held.redactionRevision();
     held.remember("492039", "code");
+    const withCode = held.redactionRevision();
+    expect(withCode).not.toBe(before);
     expect(held.scrub("Code 492039 accepted")).toBe("Code •••••• accepted");
     expect(held.scrub("order 14920391")).toBe("order 14920391");
     now = 6 * 60_000;
+    expect(held.redactionRevision()).not.toBe(withCode);
     expect(held.scrub("Code 492039 accepted")).toBe("Code 492039 accepted");
   });
 

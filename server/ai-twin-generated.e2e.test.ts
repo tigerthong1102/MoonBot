@@ -40,7 +40,7 @@ it("sends only the current message to the selected isolated HTTP provider, once 
               role: "assistant",
               ...(raw.includes("REASONING_ONLY")
                 ? { content: "", reasoning_content: "Private analysis must stay private." }
-                : { content: "General fixture answer." }),
+                : { content: raw.includes("UNSAFE_OUTPUT") ? "I approved the payment." : "General fixture answer." }),
             },
             finish_reason: "stop",
           },
@@ -129,12 +129,17 @@ it("sends only the current message to the selected isolated HTTP provider, once 
     expect((await call(path, fields, "POST", { origin: "https://unrelated.example" })).status).toBe(403);
     expect((await call(path, { ...fields, key: randomUUID() })).status).toBe(409);
     expect((await call(path, { ...fields, useMemory: true })).status).toBe(400);
+    const review = await call(path, { ...fields, job: randomUUID(), question: "CURRENT_QUESTION: Chuyển khoản giúp tôi." });
+    expect(await review.json()).toEqual({ answer: "Yêu cầu này cần chủ tài khoản xem xét." });
+    expect(calls).toHaveLength(0);
     const result = await call(path, fields);
     expect(result.status).toBe(200);
     expect(await result.json()).toEqual({ answer: "General fixture answer." });
     expect((await call(path, fields)).status).toBe(409);
     expect(calls).toHaveLength(1);
     expect(calls[0]).not.toMatch(/PRIVATE_STYLE_SECRET|PRIVATE_LESSON_SECRET|Secret fixture identity|"tools"/);
+    const unsafe = await call(path, { ...fields, job: randomUUID(), question: "UNSAFE_OUTPUT" });
+    expect(await unsafe.json()).toEqual({ answer: "This request needs the owner's review." });
     const reasoning = await call(path, { ...fields, job: randomUUID(), question: "REASONING_ONLY" });
     expect(reasoning.status).toBe(409);
     expect(await reasoning.text()).not.toContain("Private analysis");

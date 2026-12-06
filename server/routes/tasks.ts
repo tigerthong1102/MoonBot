@@ -42,6 +42,7 @@ export interface TaskRouteDeps {
   coordinator: Pick<Coordinator, "cancelDirect">;
   handoffs: Pick<Handoffs, "forget">;
   skillReview: Pick<SkillReview, "dropThread">;
+  desktopTwinThreadOpened?(auth: RequestAuth, botId: string, thread: string): void;
   threadStarters: Pick<ThreadStarters, "set">;
   phoneSecretSubmissions: Pick<PhoneSecretSubmissionRegistry, "hasBot" | "hasThread">;
   titleRegenerations: Pick<Set<string>, "has" | "add" | "delete">;
@@ -61,13 +62,13 @@ export interface TaskRouteDeps {
   wireTask(task: TaskRecord, botModel: ModelSelection): WireTask;
   pageSize(raw: string | null): number | null | undefined;
   messagePage(threadId: string, limit: number | undefined): MessagePage;
-  checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean):
+  checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean | "variant"):
     | { ok: true; selection: ModelSelection }
     | ({ ok: false; status: number } & ServerErrorBody);
-  checkedTaskModelSwitch(current: BotRecord, raw: unknown, updateBotDefault: boolean, resetApprovalToAsk: boolean, requireAvailableModel?: boolean):
+  checkedTaskModelSwitch(current: BotRecord, raw: unknown, updateBotDefault: boolean, resetApprovalToAsk: boolean, requireAvailableModel?: boolean | "variant"):
     | { ok: true }
     | ({ ok: false; status: number } & ServerErrorBody);
-  threadTitleGate(bot: Pick<BotRecord, "id" | "modelSelection">): { ok: true; instance: ProviderInstance } | { ok: false; refusal: string };
+  threadTitleGate(bot: Pick<BotRecord, "id" | "modelSelection">, threadId: string): { ok: true; instance: ProviderInstance } | { ok: false; refusal: string };
   generateThreadTitle(provider: ProviderInstance, text: string, source: ThreadTitleSource, botId: string): Promise<string | null>;
   settleDirectFollowup(generation: string | undefined): void;
   clearTurnDigestState(threadId: string): void;
@@ -117,7 +118,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
     }
     return result;
   };
-  return Object.assign(async ({ req, res, url, path, method, auth, json, readBody }: Parameters<RouteHandler>[0]) => {
+  return Object.assign(async ({ req, res, url, path, method, auth, json, readBody, probeVariant }: Parameters<RouteHandler>[0]) => {
     let m: RegExpMatchArray | null = null;
 
     m = path.match(/^\/api\/bots\/([\w-]+)\/tasks\/([\w-]+)\/clear-messages$/);
@@ -254,6 +255,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       const task = store.createTask(bot.id, typeof body.title === "string" ? body.title : undefined, body.select !== false, body.projectId, undefined, body.approvalMode, undefined, cwd,
         auth.kind === "session" ? (created) => threadStarters.set(created.threadId, actorKey(auth)) : undefined);
       if (!task) return json(res, 500, { error: "couldn't create that task" });
+      deps.desktopTwinThreadOpened?.(auth, bot.id, task.threadId);
       return json(res, 201, { bot: publicBot(store.bot(bot.id)!), task: wireTask(task, store.bot(bot.id)!.modelSelection) } satisfies TaskResponse);
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/tasks\/delete$/);
@@ -301,7 +303,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
     if (m && method === "PATCH") {
       const body = await readBody(req);
       if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "body must be a JSON object" });
-      const current = store.projectBotForTask(m[1], m[2]);
+      let current = store.projectBotForTask(m[1], m[2]);
       if (!current) return json(res, 404, { error: "no such task" });
       const allowed = new Set(["title", "projectId", "modelSelection", "updateBotDefault", "resetApprovalToAsk", "approvalMode", "autoApprove", "requireAvailableModel", "pinnedMessageId", "acknowledgeLocalAuto", "archivedAt", "pinned", "snoozedUntil", "surface", "refreshPermissions", "link", "doneWhen", "dueDate"]);
       if (Object.keys(body).some((key) => !allowed.has(key))) return json(res, 400, { error: "unsupported thread setting" });
@@ -315,14 +317,25 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       if (body.updateBotDefault === true && !ownerOrAdmin(auth)) {
         return json(res, 403, userError("serverError.model.defaultAdmin"));
       }
-      for (const key of ["requireAvailableModel", "acknowledgeLocalAuto", "updateBotDefault", "resetApprovalToAsk"] as const) {
+      const availability = body.requireAvailableModel;
+      if (availability !== undefined && typeof availability !== "boolean" && availability !== "variant") {
+        return json(res, 400, { error: "requireAvailableModel must be a boolean or variant" });
+      }
+      for (const key of ["acknowledgeLocalAuto", "updateBotDefault", "resetApprovalToAsk"] as const) {
         if (body[key] !== undefined && typeof body[key] !== "boolean") return json(res, 400, { error: `${key} must be a boolean` });
       }
-      if (body.requireAvailableModel === true && body.modelSelection === undefined) return json(res, 400, { error: "requireAvailableModel requires modelSelection" });
+      if (availability && body.modelSelection === undefined) return json(res, 400, { error: "requireAvailableModel requires modelSelection" });
       if (body.updateBotDefault === true && body.modelSelection === undefined) return json(res, 400, { error: "updateBotDefault requires modelSelection" });
       if (body.resetApprovalToAsk === true && (body.modelSelection === undefined ||
         (body.approvalMode !== undefined && body.approvalMode !== "ask") || body.autoApprove === true)) {
         return json(res, 400, { error: "resetApprovalToAsk requires a model selection and cannot be combined with another approval mode" });
+      }
+      if (body.requireAvailableModel === "variant") {
+        const currentTarget = await probeVariant?.(m[1], m[2], body.modelSelection);
+        if (currentTarget === null) return json(res, 400, { error: "Choose an advertised model variant" });
+        if (!currentTarget?.()) return json(res, 409, { error: "Refresh the engine and task before selecting a variant" });
+        current = store.projectBotForTask(m[1], m[2]);
+        if (!current) return json(res, 404, { error: "no such task" });
       }
       if (body.refreshPermissions !== undefined && body.refreshPermissions !== true) {
         return json(res, 400, { error: "refreshPermissions must be true" });
@@ -419,7 +432,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       }
       if (body.modelSelection !== undefined) {
         if (current.approvalGrant) return json(res, 409, { error: "the bot's approval mode is still being confirmed" });
-        const checked = checkedModelSelection(body.modelSelection, { selection: current.modelSelection, busy: threadBusy(current.id, current.threadId) }, body.requireAvailableModel === true);
+        const checked = checkedModelSelection(body.modelSelection, { selection: current.modelSelection, busy: threadBusy(current.id, current.threadId) }, availability);
         if (!checked.ok) return json(res, checked.status, refusalBody(checked));
         patch.modelSelection = checked.selection;
       }
@@ -447,12 +460,12 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       if (patch.modelSelection) {
         const checked = checkedTaskModelSwitch({ ...current,
           ...(patch.approvalMode ? { approvalMode: patch.approvalMode, autoApprove: patch.autoApprove } : {}),
-        }, patch.modelSelection, body.updateBotDefault === true, body.resetApprovalToAsk === true, body.requireAvailableModel === true);
+        }, patch.modelSelection, body.updateBotDefault === true, body.resetApprovalToAsk === true, availability);
         if (!checked.ok) return json(res, checked.status, refusalBody(checked));
       }
       const task = patch.modelSelection
         ? store.switchTaskModel(m[1], m[2], patch.modelSelection, body.updateBotDefault === true, body.resetApprovalToAsk === true,
-          { ...patch, ...hostedModels?.resetTask(current.modelSelection, patch.modelSelection) })!
+          { ...patch, ...hostedModels?.resetTask(current.modelSelection, patch.modelSelection) }, availability === "variant")!
         : store.patchTask(m[1], m[2], patch)!;
       return json(res, 200, { task: wireTask(task, store.bot(m[1])!.modelSelection), bot: publicBot(store.bot(m[1])!) } satisfies TaskResponse);
     }
@@ -472,7 +485,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       if (!current) return json(res, 404, { error: "no such task" });
       const notYours = cloudThreadRefusal(auth, m[2]);
       if (notYours) return json(res, 403, { error: notYours });
-      const gate = threadTitleGate(current);
+      const gate = threadTitleGate(current, m[2]);
       if (!gate.ok) return json(res, 409, { error: gate.refusal });
       if (titleRegenerations.has(m[2])) return json(res, 409, { error: "a new title is already being generated for this thread" });
       const excerpt = titleConversationExcerpt(store.messagesTail(m[2], 200).messages);

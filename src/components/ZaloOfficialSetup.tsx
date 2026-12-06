@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ZaloPairingSetup } from "./ZaloPairingSetup";
+import { ZaloOwnerQr } from "./ZaloOwnerQr";
+import { ZaloOwnerDiscovery } from "./ZaloOwnerDiscovery";
 import { t } from "@/lib/i18n";
 import { localSetupImport } from "@/lib/setup-import";
 import { api, ApiError } from "@/state/api";
@@ -19,6 +21,10 @@ export function ZaloOfficialSetup() {
   const input = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
   const [approvedSendPilot, setApprovedSendPilot] = useState(false);
+  const [ownerLocalReplyPilot, setOwnerLocalReplyPilot] = useState(false);
+  const [ownerQrPilot, setOwnerQrPilot] = useState(false);
+  const [ownerDiscoveryPilot, setOwnerDiscoveryPilot] = useState(false);
+  const [connectionId, setConnectionId] = useState<string>();
   const [pairingPilot, setPairingPilot] = useState(false);
   const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,11 +33,14 @@ export function ZaloOfficialSetup() {
   useEffect(() => {
     if (!localPage()) return;
     const controller = new AbortController();
-    void api<{ enabled: boolean; pairingPilot?: boolean; approvedSendPilot?: boolean }>(path, { ...request, signal: controller.signal }).then(value => {
+    void api<{ enabled: boolean; pairingPilot?: boolean; approvedSendPilot?: boolean; ownerLocalReplyPilot?: boolean; ownerQrPilot?: boolean; ownerDiscoveryPilot?: boolean }>(path, { ...request, signal: controller.signal }).then(value => {
       if (!controller.signal.aborted) {
         setAvailable(value.enabled === true);
         setPairingPilot(value.pairingPilot === true);
         setApprovedSendPilot(value.approvedSendPilot === true);
+        setOwnerLocalReplyPilot(value.ownerLocalReplyPilot === true);
+        setOwnerQrPilot(value.ownerQrPilot === true);
+        setOwnerDiscoveryPilot(value.ownerDiscoveryPilot === true);
       }
     }).catch(() => {});
     return () => { controller.abort(); pending.current?.abort(); };
@@ -79,6 +88,8 @@ export function ZaloOfficialSetup() {
       <p>{t("zaloOfficial.identity", { bot: result.accountName ? `${result.accountName} (${result.accountId})` : result.accountId })}</p>
       <p>{t(result.webhookConfigured === null ? "zaloOfficial.unknown" : result.webhookConfigured ? "zaloOfficial.webhook" : "zaloOfficial.empty")}</p>
     </div>}
-    {pairingPilot && <ZaloPairingSetup approvedSendPilot={approvedSendPilot} />}
+    {ownerQrPilot && <ZaloOwnerQr onConnection={setConnectionId} />}
+    {ownerDiscoveryPilot && <ZaloOwnerDiscovery />}
+    {pairingPilot && <ZaloPairingSetup approvedSendPilot={approvedSendPilot} ownerLocalReplyPilot={ownerLocalReplyPilot} connectionId={connectionId} />}
   </section>;
 }

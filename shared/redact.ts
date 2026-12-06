@@ -75,18 +75,29 @@ const URL_USERINFO = /(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@'"]+:)([^\s/@'"«»]+)(@)/
 /** What a held secret becomes wherever it would have appeared. */
 export const HELD_SECRET_MASK = "••••••";
 
-const heldSecretScrubbers = new Set<(text: string) => string>();
+const heldSecretScrubbers = new Map<(text: string) => string, (() => string | number) | undefined>();
+let scrubberGeneration = 0;
+
+export function heldSecretPolicyRevision(): string | null {
+  const revisions: (string | number)[] = [scrubberGeneration];
+  for (const revision of heldSecretScrubbers.values()) {
+    if (!revision) return null;
+    revisions.push(revision());
+  }
+  return JSON.stringify(revisions);
+}
 
 /** Register a scrubber for held secret values; returns its removal. */
-export function addHeldSecretScrubber(scrub: (text: string) => string): () => void {
-  heldSecretScrubbers.add(scrub);
-  return () => { heldSecretScrubbers.delete(scrub); };
+export function addHeldSecretScrubber(scrub: (text: string) => string, revision?: () => string | number): () => void {
+  heldSecretScrubbers.set(scrub, revision);
+  scrubberGeneration++;
+  return () => { if (heldSecretScrubbers.delete(scrub)) scrubberGeneration++; };
 }
 
 export function scrubHeldSecrets(text: string): string {
   if (!text || heldSecretScrubbers.size === 0) return text;
   let out = text;
-  for (const scrub of heldSecretScrubbers) out = scrub(out);
+  for (const scrub of heldSecretScrubbers.keys()) out = scrub(out);
   return out;
 }
 

@@ -141,7 +141,7 @@ it("allows just one of two concurrent approvals to dispatch and removes grant-sp
 it("returns no participant or receipt after revocation while the provider handles a reserved request", async () => {
   const f = fixture(), p = f.draft();
   const t = transport(undefined, () => { f.pilot.remove(f.endpoint.endpoint); return ok({ message_id: "fixture-receipt" }); });
-  expect(await f.store.send(from(p), token, signal(), t.request)).toEqual({ status: "changed" });
+  expect(await f.store.send(from(p), token, signal(), t.request)).toEqual({ status: "unknown" });
   expect(t.sent).toHaveLength(1);
 });
 
@@ -173,4 +173,18 @@ it("retains only the account-wide unknown-send guard when a different grant repl
   expect(f.store.source()).toMatchObject({ grantId, accountHeld: true, sourceId: "new-source" });
   expect(f.store.preview({ grantId, sourceId: "new-source" }, "different message")).toBeUndefined();
   expect(t.calls).toEqual(["getMe", "sendMessage"]);
+});
+
+it("keeps an acknowledged receipt durable when the access check fails after sending", async () => {
+  const f = fixture();
+  let failAccess = false;
+  const store = createZaloReplyStore(f.db, "fixture-bot", () => {
+    if (failAccess) throw new Error("access unavailable");
+    return true;
+  }, f.now);
+  const preview = store.preview({ grantId: f.grantId, sourceId: "fixture-source" }, text)!;
+  const provider = transport(undefined, () => { failAccess = true; return ok({ message_id: "fixture-receipt" }); });
+  expect(await store.send(from(preview), token, signal(), provider.request)).toEqual({ status: "unknown" });
+  failAccess = false;
+  expect(store.source({ grantId: f.grantId, sourceId: "fixture-source" })).toMatchObject({ delivery: "acknowledged", receiptId: "fixture-receipt", accountHeld: false });
 });

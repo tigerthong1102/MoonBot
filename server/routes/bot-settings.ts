@@ -44,7 +44,7 @@ export interface BotSettingsRouteDeps {
   requestedTaskBot(botId: string, rawThreadId: unknown): BotRecord;
   threadBusy(botId: string, threadId: string): boolean;
   activeGroupTurnForBot(botId: string): { group: GroupRecord; threadId: string } | null;
-  checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
+  checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean | "variant"): ModelSelectionCheck;
   engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: ModelSelection): boolean;
   readCursor(threadId: string): { lastReadMessageId?: string };
   canManageCommandAllowlist(auth: RequestAuth): boolean;
@@ -66,7 +66,7 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
     canManageCommandAllowlist, commandAllowlistResponse, cardAnswerRefusal,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
-  return async ({ req, res, url, path, method, auth, json, readBody }) => {
+  return async ({ req, res, url, path, method, auth, json, readBody, probeVariant }) => {
     let m: RegExpMatchArray | null = null;
     const requirePinnedClientThread = pinnedClientThread(auth, req);
     m = path.match(/^\/api\/bots\/([\w-]+)\/avatar\/generate$/);
@@ -126,11 +126,17 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
     m = path.match(/^\/api\/bots\/([\w-]+)\/model$/);
     if (m && method === "PATCH") {
       const body = await readBody(req);
+      const strictVariant = body?.requireAvailableModel === "variant";
       if (body && typeof body === "object" && !Array.isArray(body)) {
         const unsupported = Object.keys(body).find(
-          (key) => key !== "instanceId" && key !== "model" && key !== "effort" && key !== "variant",
+          (key) => key !== "instanceId" && key !== "model" && key !== "effort" && key !== "variant" && !(strictVariant && key === "requireAvailableModel"),
         );
         if (unsupported) return json(res, 400, { error: `unsupported model field: ${unsupported}` });
+      }
+      if (strictVariant) {
+        const currentTarget = await probeVariant?.(m[1], undefined, body);
+        if (currentTarget === null) return json(res, 400, { error: "Choose an advertised model variant" });
+        if (!currentTarget?.()) return json(res, 409, { error: "Refresh the engine and task before selecting a variant" });
       }
       const existing = store.bot(m[1]);
       if (!existing) return json(res, 404, { error: "no such bot" });
@@ -142,7 +148,7 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
       const checked = checkedModelSelection(
         body,
         { selection: selected.modelSelection, busy: threadBusy(selected.id, selected.threadId) },
-        true,
+        strictVariant ? "variant" : true,
       );
       if (!checked.ok) return json(res, checked.status, refusalBody(checked));
       if (activeGroupTurnForBot(existing.id)) {
@@ -158,7 +164,7 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
           error: "Changing providers with elevated permissions requires choosing Ask first",
         });
       }
-      const bot = store.patchBot(existing.id, { modelSelection: checked.selection });
+      const bot = store.patchBot(existing.id, { modelSelection: checked.selection, strictVariant: strictVariant ? checked.selection : undefined });
       if (!bot) return json(res, 404, { error: "no such bot" });
       store.patchTask(bot.id, selected.threadId, { modelSelection: undefined,
         ...hostedModels?.resetTask(selected.modelSelection, checked.selection) });

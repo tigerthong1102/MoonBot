@@ -39,6 +39,7 @@ export interface WarmSummaryHostDeps {
   instance(instanceId: string): { adapter: { cacheKeepWarm?: { compact?: CompactFn; hold(threadId: string, until: number | null): boolean } } } | null | undefined;
   /** Off with `context.autoCompact: false` or OMB_WARM_SUMMARY=0. */
   enabled(): boolean;
+  skip?(botId: string, threadId: string): boolean;
   /** Where the engine summarizes by itself, in tokens (Claude Code's --autocompact); undefined when OpenMausBot set none. */
   nativeCompactAt(instanceId: string): number | undefined;
   /** A turn is running or being set up in this conversation, or the bot is busy elsewhere. */
@@ -99,6 +100,7 @@ export function createWarmSummaryHost(deps: WarmSummaryHostDeps) {
 
   const native = async (target: WarmSummaryTarget, control: { signal: AbortSignal; awaited(): boolean }): Promise<WarmSummaryOutcome> => {
     const { threadId, botId, instanceId } = target;
+    if (deps.skip?.(botId, threadId)) return { ok: false, reason: "background summaries are disabled for this conversation" };
     const compact = deps.instance(instanceId)?.adapter.cacheKeepWarm?.compact;
     const session = store.taskByThread(botId, threadId)?.resumeCursors[instanceId];
     if (!compact || typeof session !== "string") return { ok: false, reason: "the conversation has no session to summarize" };
@@ -122,7 +124,7 @@ export function createWarmSummaryHost(deps: WarmSummaryHostDeps) {
     timeScale: Number(process.env.OMB_WARM_SUMMARY_TIME_SCALE) || 1,
     after: deps.after ?? ((ms, fn) => { const timer = setTimeout(fn, ms); timer.unref?.(); return { cancel: () => clearTimeout(timer) }; }),
     plan: (target, contextTokens): WarmSummaryPlan | null => {
-      if (!deps.enabled() || store.groupByThread(target.threadId) || !store.taskByThread(target.botId, target.threadId)) return null;
+      if (!deps.enabled() || deps.skip?.(target.botId, target.threadId) || store.groupByThread(target.threadId) || !store.taskByThread(target.botId, target.threadId)) return null;
       const instance = deps.instance(target.instanceId);
       if (!instance) return null;
       if (!instance.adapter.cacheKeepWarm?.compact) return { way: "harness", soon: false };

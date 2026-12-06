@@ -1,3 +1,6 @@
+import { createTwinSourceGenerations } from "./desktop-twin-revocations.ts";
+import { createVerifiedMessageFile } from "./desktop-twin-database-identity.ts";
+import { createDesktopTwinProvenance, DESKTOP_TWIN_PROOF_SCHEMA, stageDesktopTwinRow } from "./desktop-twin-provenance.ts";
 import { clearTranscriptRows, deleteTranscriptRows, referencingThreads, TRANSCRIPT_RETENTION_SCHEMA } from "./transcript-rows.ts";
 import { randomUUID } from "node:crypto";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync } from "node:fs";
@@ -16,6 +19,7 @@ import { createChatFollowupDb, type FollowupPayload } from "./chat-followup-db.t
 import { createSkillUsage, SKILL_USAGE_SCHEMA } from "./learned-skill-usage.ts";
 export type { FollowupPayload, FollowupStatus, ChatFollowup } from "./chat-followup-db.ts";
 import type { Message } from "./store.ts";
+import { createBoundedMessageReads } from "./bounded-message-db.ts";
 
 import { BOT_TEXT_MESSAGE_INDEXES_SQL } from "./message-db-bot-text-indexes.ts";
 import { ensureMemoryIndex } from "./message-db-memory-index.ts";
@@ -27,7 +31,10 @@ import type { Notification, NotificationLogEntry } from "../shared/notification.
 export type { SearchHit } from "./message-search-query.ts";
 
 const DB_FILE = () => join(DATA_DIR, "messages.db");
+let writeToken: string | undefined;
+const sourceGenerations = createTwinSourceGenerations(join(DATA_DIR, "ai-twin"), () => writeToken);
 let handle: DatabaseSync | null = null;
+const transcriptFile = createVerifiedMessageFile(DB_FILE, db);
 let handlePath: string | null = null;
 let handleCheckedAt = 0;
 let statements = new Map<string, StatementSync>();
@@ -44,9 +51,8 @@ function open(): DatabaseSync {
   try {
     chmodSync(file, 0o600);
   } catch {}
-  const db = new DatabaseSync(file);
-  db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA synchronous = NORMAL");
+  const db = transcriptFile.open(file);
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL");
   db.exec(`
     CREATE TABLE IF NOT EXISTS messages (
       thread_id TEXT NOT NULL,
@@ -77,6 +83,7 @@ function open(): DatabaseSync {
       active_leaf_id TEXT
     );
     ${TRANSCRIPT_RETENTION_SCHEMA}
+    ${DESKTOP_TWIN_PROOF_SCHEMA}
     CREATE TABLE IF NOT EXISTS chat_followups (
       id TEXT PRIMARY KEY,
       kind TEXT NOT NULL,
@@ -116,6 +123,7 @@ function open(): DatabaseSync {
   migrateWorkBotLinks(db);
   ensureRecallIndex(db);
   ensureMemoryIndex(db);
+  sourceGenerations.install(db);
   return db;
 }
 
@@ -144,6 +152,12 @@ const UPSERT_MESSAGE =
 const messageRow = (threadId: string, message: Message) =>
   [threadId, message.id, message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message), cjkSearchText(message.text)] as const;
 
+export const desktopTwinProvenance = {
+  ...createDesktopTwinProvenance(db, thread => transcriptFile.current() === true && sourceGenerations.current(db(), thread)),
+  sourceCurrent(thread: string) { return sourceGenerations.current(db(), thread); },
+  fileCurrent: transcriptFile.current,
+  enrollExistingSources: (selected: readonly string[], epoch?: string) => sourceGenerations.enrollExisting(db(), selected, epoch),
+};
 export const learnedSkillUsage = createSkillUsage(prepared);
 export const workBotDataJournal = createWorkBotDataJournal(db, writeFollowups);
 
@@ -192,6 +206,7 @@ function transaction<T>(fn: (database: DatabaseSync) => T): T {
   }
   database.exec("BEGIN IMMEDIATE");
   transactionDepth = 1;
+  writeToken = randomUUID();
   try {
     const result = fn(database);
     database.exec("COMMIT");
@@ -201,6 +216,7 @@ function transaction<T>(fn: (database: DatabaseSync) => T): T {
     throw error;
   } finally {
     transactionDepth = 0;
+    writeToken = undefined;
   }
 }
 
@@ -210,9 +226,10 @@ function writeFollowups(write: (connection: DatabaseSync) => void): void {
   connection.exec("PRAGMA synchronous = FULL");
   try {
     connection.exec("BEGIN IMMEDIATE");
+    writeToken = randomUUID();
     try { write(connection); connection.exec("COMMIT"); }
     catch (error) { connection.exec("ROLLBACK"); throw error; }
-  } finally { connection.exec("PRAGMA synchronous = NORMAL"); }
+  } finally { writeToken = undefined; connection.exec("PRAGMA synchronous = NORMAL"); }
 }
 
 export interface StoredCommandReceipt {
@@ -321,6 +338,21 @@ export function readThread(threadId: string, legacyFile: string): ThreadRows {
   return importLegacy(threadId, legacyFile);
 }
 
+export function readTwinOwnerPage(threadId: string, after: number, limit: number) {
+  const rows = prepared("SELECT id, kind, role, rowid AS position, CASE WHEN octet_length(json) <= 16384 THEN json END AS json FROM messages WHERE thread_id = ? AND rowid > ? ORDER BY rowid LIMIT ?")
+    .all(threadId, after, limit + 1) as { id: string; kind: string; role: string; position: number; json: string | null }[];
+  if ((!after && !rows.length) || rows.slice(0, limit).some(row => !row.json)) return null;
+  const page = rows.slice(0, limit);
+  const messages: Message[] = [];
+  for (const row of page) {
+    let message: Message;
+    try { message = rowToMessage({ json: row.json! }); } catch { return null; }
+    if (!message || message.id !== row.id || message.kind !== row.kind || message.role !== row.role) return null;
+    messages.push(message);
+  }
+  return { messages, next: rows.length > limit ? { source: "sqlite" as const, position: page.at(-1)!.position } : undefined };
+}
+
 export function readMessage(threadId: string, messageId: string): Message | null {
   const row = db().prepare("SELECT json FROM messages WHERE thread_id = ? AND id = ?").get(threadId, messageId);
   return row ? rowToMessage(row as { json: string }) : null;
@@ -329,6 +361,8 @@ export function readMessage(threadId: string, messageId: string): Message | null
 export interface ThreadTailRows extends ThreadRows {
   hasMore?: boolean;
 }
+
+export const { readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath } = createBoundedMessageReads(prepared);
 
 export function readThreadTail(threadId: string, legacyFile: string, limit: number): ThreadTailRows {
   const rows = prepared("SELECT json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?").all(threadId, limit + 1) as Array<{ json: string }>;
@@ -390,6 +424,7 @@ export function importThread(threadId: string, messages: Message[], activeLeafId
         database.prepare("SELECT 1 FROM thread_state WHERE thread_id = ?").get(threadId))) {
       throw new Error("Cannot import over an existing conversation");
     }
+    desktopTwinProvenance.forgetThread(threadId);
     const insert = relinked && database.prepare("INSERT INTO messages (thread_id, id, at, role, kind, text, json, search_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
     for (const message of messages) {
       if (insert) insert.run(...messageRow(threadId, message));
@@ -410,6 +445,7 @@ export function appendMessage(threadId: string, message: Message): void {
       bindWorkBotMessageUploads(db(), threadId, message);
     }
     insertMessage(threadId, message);
+    stageDesktopTwinRow(db(), threadId, message);
     setActiveLeaf(threadId, message.id);
   });
 }
@@ -611,6 +647,7 @@ export const deleteThread = (threadId: string): void => deleteThreads([threadId]
 export function deleteThreads(threadIds: readonly string[], beforeCommit?: () => void): void {
   if (threadIds.length === 0 && !beforeCommit) return;
   writeFollowups((connection) => {
+    for (const thread of threadIds) desktopTwinProvenance.forgetThread(thread);
     deleteTranscriptRows(connection, threadIds);
     for (const threadId of threadIds) revokeTranscriptUploadEvidence(connection, threadId);
     beforeCommit?.();
@@ -628,6 +665,7 @@ export function optionCardsForTools(tools: readonly string[]): Array<{ threadId:
 
 export function clearThreadMessages(threadId: string, beforeCommit: () => void): void {
   writeFollowups((connection) => {
+    desktopTwinProvenance.forgetThread(threadId);
     clearTranscriptRows(connection, threadId);
     revokeTranscriptUploadEvidence(connection, threadId);
     setActiveLeaf(threadId, null);
@@ -956,6 +994,7 @@ export function closeMessageDb(): void {
     handle?.close();
   } catch {}
   handle = null;
+  sourceGenerations.close();
   handlePath = null;
   statements = new Map();
 }

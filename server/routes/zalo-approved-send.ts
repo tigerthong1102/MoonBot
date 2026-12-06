@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { z } from "zod";
 import { createZaloReplyStore } from "../zalo-approved-send.ts";
 import { openZaloPrivateDatabase } from "../zalo-private-database.ts";
-import { isZaloDesktopOwner, zaloApprovedSendEnabled } from "./zalo-official.ts";
+import { isZaloDesktopOwner, zaloApprovedSendEnabled, zaloOwnerLocalReplyEnabled } from "./zalo-official.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const fields = { grantId: z.uuid(), sourceId: z.string().min(1).max(128), text: z.string().min(1).max(2000) };
@@ -40,7 +40,13 @@ export function createZaloReplyRoutes(local: boolean, home = homedir, request: t
       db = openZaloPrivateDatabase(home(), "inbox.sqlite");
       if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='zalo_webhook_endpoints' AND type='table'").get()) return json(res, 409, { error: "unconfigured" });
       const store = createZaloReplyStore(db, accountId, allowed);
-      if (!input) return json(res, 200, { source: store.source() ?? null });
+      if (!input) {
+        const source = store.source();
+        const ownerLocalEligible = !!source && zaloOwnerLocalReplyEnabled() &&
+          source.senderId === process.env.STARTUPBOT_ZALO_OWNER_SENDER_ID &&
+          source.conversationId === process.env.STARTUPBOT_ZALO_OWNER_CHAT_ID;
+        return json(res, 200, { source: source ?? null, ...(ownerLocalEligible ? { ownerLocalEligible: true } : {}) });
+      }
       if (input.action === "preview") {
         const preview = store.preview(input, input.text);
         return preview ? json(res, 200, preview) : json(res, 409, { error: "source-or-text-unavailable" });

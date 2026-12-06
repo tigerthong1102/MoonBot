@@ -65,8 +65,13 @@ describe("connecting a mailbox", () => {
 
   it("a host that takes the short name works", async () => {
     const { email } = service((_imap, username) => (username === "me" ? { messages: 1 } : WRONG()));
+    const before = email.redactionRevision();
     expect(await email.connect({ address: "me@shop.example", password: PASSWORD })).toMatchObject({ ok: true });
     expect(email.store.get("me@shop.example")?.username).toBe("me");
+    const connected = email.redactionRevision();
+    expect(connected).not.toBe(before);
+    email.store.remove("me@shop.example");
+    expect(email.redactionRevision()).not.toBe(connected);
   });
 
   it("the big providers' password rules are said in words", async () => {

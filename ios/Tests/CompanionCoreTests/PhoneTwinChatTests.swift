@@ -1,0 +1,219 @@
+import XCTest
+@testable import CompanionCore
+
+final class PhoneTwinChatTests: XCTestCase {
+    func testSensitiveContentIsRejectedBeforeSavingAndClearsPartialDraft() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let chat = try PhoneTwinChat(path: path)
+        let samples = [#"{"password":"abc","other":"keep"}"#, "ＡＰＩ＿ＫＥＹ： abcdef", "Mật khẩu là private", "Bear" + "er fixture-12345678",
+            "Basic ZGVtbzpwYXNz", "Authorization: Basic YTpi", "OTP ４２１３６９", "4111 1111 1111 1111", "sk-" + "fixture123456", "１２３４５６", "to\u{200B}ken=test"]
+        for sample in samples {
+            try chat.saveDraft("superseded-local-twin-draft", parent: nil)
+            XCTAssertThrowsError(try chat.saveDraft(sample, parent: nil))
+            XCTAssertTrue(try chat.draft().body.isEmpty)
+            XCTAssertThrowsError(try chat.send(sample))
+        }
+        XCTAssertTrue(try chat.page().entries.isEmpty)
+        let disk = try Data(contentsOf: URL(fileURLWithPath: path))
+        XCTAssertNil(disk.range(of: Data("superseded-local-twin-draft".utf8)))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path + "-wal"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: path + "-journal"))
+        let q = try chat.send("What is the password?")
+        XCTAssertThrowsError(try chat.send("example", replyingTo: q))
+        XCTAssertThrowsError(try chat.saveDraft("example", parent: q))
+        _ = try chat.send("How do I change a password safely?")
+        let reference = "Reference 41111111-1111-4111-8111-111111111111"
+        XCTAssertThrowsError(try chat.send(reference + " card 4111 1111 1111 1111"))
+        for policy in [reference, "What are the basic rules?", "We teach basic mathematics.", "Your password is case-sensitive.", "The API key is generated in Settings."] {
+            try chat.saveDraft(policy, parent: nil)
+            _ = try chat.send(policy)
+            XCTAssertThrowsError(try chat.send(policy + "\nToken=fixture"))
+        }
+        _ = try chat.send("4432 1098 7654 3210")
+    }
+
+    func testImportRejectsSensitiveDraftPairsSourceNamesAndEdits() throws {
+        let chat = try PhoneTwinChat(path: ":memory:")
+        var draft = PhoneTwinImportDraft()
+        for question in ["What is the passcode?", "Mã đăng nhập là gì?", "Password", "What is the recovery phrase?", "What is the private key?", "What is the client secret?", "What is the security code?", "What is the recovery code?"] {
+            draft.transcript = question + "\nA: synthetic"
+            XCTAssertThrowsError(try chat.saveImportDraft(draft))
+            XCTAssertTrue(try chat.importDraft().transcript.isEmpty)
+            XCTAssertThrowsError(try chat.importLessons(name: "safe.md", pairs: [(question, "synthetic")]))
+        }
+        draft.transcript = "safe fragment"
+        try chat.saveImportDraft(draft)
+        draft.transcript += "\nOTP: 123456"
+        XCTAssertThrowsError(try chat.saveImportDraft(draft))
+        XCTAssertTrue(try chat.importDraft().transcript.isEmpty)
+        XCTAssertThrowsError(try chat.importLessons(name: "safe.md", pairs: [("Office?", "North"),("What is the password?", "example")]))
+        XCTAssertThrowsError(try chat.importLessons(name: "token=value.txt", pairs: [("Office?", "North")]))
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        let id = try chat.send("Q: Office?\nA: North")
+        try chat.approve(id, enabled: true)
+        XCTAssertThrowsError(try chat.editAnswer(id, answer: "4111-1111-1111-1111"))
+        XCTAssertThrowsError(try chat.saveProfile(name: "OTP: 123456", paused: false))
+        XCTAssertFalse(String(decoding: try chat.exportLessons(), as: UTF8.self).contains("4111"))
+    }
+
+    func testPrivateProfileEditingExportPauseAndDeleteAfterReopening() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var chat = try PhoneTwinChat(path: path)
+        let id = try chat.send("Q: Who?\nA: Ana")
+        try chat.saveProfile(name: "Home", paused: false)
+        try chat.approve(id, enabled: true)
+        _ = try chat.send("Who?")
+        try chat.editAnswer(id, answer: "Binh")
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        try chat.approve(id, enabled: true)
+        try chat.importLessons(name: "note.txt", pairs: [("When?", "Tomorrow")])
+        _ = try chat.send("Q: Hidden?\nA: Private")
+        let dump = try XCTUnwrap(JSONSerialization.jsonObject(with: chat.exportLessons()) as? [String:Any])
+        XCTAssertEqual(dump["name"] as? String, "Home")
+        XCTAssertEqual((dump["lessons"] as? [[String:String]])?.compactMap { $0["answer"] }.sorted(), ["Binh","Tomorrow"])
+        try chat.saveProfile(name: "Home", paused: true)
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertTrue(try chat.profile().paused)
+        XCTAssertNil(try chat.page().entries.first { $0.text == "Who?" }?.recalled)
+        XCTAssertThrowsError(try chat.exportLessons())
+        XCTAssertThrowsError(try chat.send("Who?"))
+        XCTAssertThrowsError(try chat.approve(id, enabled: true))
+        XCTAssertThrowsError(try chat.importLessons(name: "later", pairs: [("Q","A")]))
+        try chat.saveDraft("draft", parent: nil)
+        try chat.deleteTwin()
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertTrue(try chat.page().entries.isEmpty)
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        XCTAssertTrue(try chat.profile().name.isEmpty)
+        XCTAssertTrue(try chat.draft().body.isEmpty)
+    }
+
+    func testImportDraftSurvivesRestartAndConflictingSourcesWithdrawIndependently() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var chat = try PhoneTwinChat(path: path)
+        var draft = PhoneTwinImportDraft()
+        draft.transcript = "Where?\nNorth"; draft.name = "file.md"
+        draft.question = "Where?"; draft.answer = "North"; draft.selected = [["Where?","North"]]
+        try chat.saveImportDraft(draft)
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertEqual(try chat.importDraft().selected, draft.selected)
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        XCTAssertThrowsError(try chat.importLessons(name: "invalid", pairs: [("Where?","North"),("Where?","South")]))
+        XCTAssertEqual(try chat.importDraft().transcript, draft.transcript)
+        try chat.importLessons(name: "north.md", pairs: [("Where?","North")])
+        XCTAssertTrue(try chat.importDraft().transcript.isEmpty)
+        try chat.importLessons(name: "south.md", pairs: [("Where?","South")])
+        _ = try chat.send("Where?")
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        let sources = try chat.importedSources()
+        try chat.withdrawImport(try XCTUnwrap(sources.first { $0.name == "north.md" }).id)
+        XCTAssertEqual(try chat.page().entries.last?.recalled, "South")
+        try chat.withdrawImport(try XCTUnwrap(sources.first { $0.name == "south.md" }).id)
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        try chat.saveImportDraft(draft)
+        try chat.saveImportDraft(PhoneTwinImportDraft())
+        XCTAssertTrue(try chat.importDraft().transcript.isEmpty)
+    }
+
+    func testImportedSourcesRemainSeparateFromChatAndWithdrawAtomically() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        var chat = try PhoneTwinChat(path: path)
+        _ = try chat.send("Where?")
+        try chat.saveDraft("unfinished", parent: nil)
+        XCTAssertThrowsError(try chat.importLessons(name: "notes.md", pairs: [("Where?","wrong"), ("Where?","partial")]))
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+        try chat.importLessons(name: "notes.md", pairs: [("Where?","Hà Nội"), ("When?","Tomorrow")])
+        XCTAssertEqual(try chat.draft().body, "unfinished")
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        _ = try chat.send("Where?")
+        XCTAssertEqual(try chat.page().entries.last?.recalled, "Hà Nội")
+        let source = try XCTUnwrap(chat.importedSources().first)
+        XCTAssertEqual(source.name, "notes.md")
+        XCTAssertEqual(try chat.importedExcerpts(source.id).map { $0.1 }, ["Hà Nội", "Tomorrow"])
+        try chat.withdrawImport(source.id)
+        XCTAssertNil(try chat.page().entries.last?.recalled)
+        XCTAssertTrue(try chat.importedSources().isEmpty)
+    }
+
+    func testReplyTracksApprovalAmbiguityAndSourceAcrossRestart() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let path = dir.appendingPathComponent("chat.sqlite").path
+        var chat = try PhoneTwinChat(path: path)
+        let source = try chat.send("Hỏi: Ở đâu?\nĐáp: Hà Nội")
+        let query = try chat.send("Ở đâu?")
+        func reply() throws -> String? { try chat.page().entries.first { $0.id == query }?.recalled }
+        XCTAssertNil(try reply())
+        try chat.approve(source, enabled: true)
+        chat = try PhoneTwinChat(path: path)
+        XCTAssertEqual(try reply(), "Hà Nội")
+        let conflict = try chat.send("Q: Ở đâu?\nA: Khác")
+        XCTAssertNil(try reply())
+        try chat.remove(conflict)
+        try chat.approve(source, enabled: false)
+        XCTAssertNil(try reply())
+        try chat.approve(source, enabled: true)
+        try chat.remove(source)
+        XCTAssertNil(try reply())
+    }
+
+    func testReplyUsesOnlySelectedQuestionAndWithdrawsWithSource() throws {
+        let chat = try PhoneTwinChat(path: ":memory:")
+        XCTAssertThrowsError(try chat.send("Here", replyingTo: 999))
+        let text = "Dòng một\nDòng hai？"
+        let question = try chat.send(text)
+        let answer = try chat.send("Ở đây", replyingTo: question)
+        XCTAssertThrowsError(try chat.send("Not another question", replyingTo: answer))
+        _ = try chat.send(text)
+        try chat.approve(answer, enabled: true)
+        XCTAssertEqual(try chat.page().entries.last?.recalled, "Ở đây")
+        try chat.remove(question)
+        let page = try chat.page()
+        XCTAssertEqual(page.entries.count, 2)
+        XCTAssertFalse(page.entries[0].candidate)
+        XCTAssertNil(page.entries.last?.recalled)
+    }
+
+    func testDraftSurvivesUnlockAndCannotAttachToDeletedQuestion() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let first = try PhoneTwinChat(path: file.path)
+        let id = try first.send("Where?")
+        try first.saveDraft("Still typing", parent: id)
+        let chat = try PhoneTwinChat(path: file.path)
+        XCTAssertEqual(try chat.draft().prompt, "Where?")
+        try chat.remove(id)
+        let saved = try chat.draft()
+        XCTAssertEqual(saved.body, "Still typing")
+        XCTAssertNil(saved.prompt)
+        XCTAssertThrowsError(try chat.send(saved.body, replyingTo: saved.parent))
+        XCTAssertEqual(try chat.draft().body, saved.body)
+        try chat.send(saved.body)
+        XCTAssertEqual(try chat.draft().body, "")
+    }
+
+    func testPagesKeepOldEvidenceAndBoundReads() throws {
+        let chat = try PhoneTwinChat(path: ":memory:")
+        XCTAssertThrowsError(try chat.send(String(repeating: "a", count: 2001)))
+        let source = try chat.send("Q: Project?\nA: One")
+        try chat.approve(source, enabled: true)
+        for index in 0..<1200 { try chat.send("Message \(index)") }
+        try chat.send("Project?")
+        var page = try chat.page()
+        XCTAssertEqual(page.entries.last?.recalled, "One")
+        var ids = Set<Int64>()
+        while true {
+            XCTAssertLessThanOrEqual(page.entries.count, PhoneTwinChat.pageSize)
+            for entry in page.entries { XCTAssertTrue(ids.insert(entry.id).inserted) }
+            guard page.hasOlder else { break }
+            page = try chat.page(before: page.entries.first!.id)
+        }
+        XCTAssertEqual(ids.count, 1202)
+    }
+}

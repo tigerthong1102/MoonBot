@@ -5,16 +5,16 @@ import type { TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { z } from "zod";
 import { holdsCredential, redactSecretsInText } from "../../shared/redact.ts";
 import {
-  AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_LOOKUP_PATH,
+  AI_TWIN_ALL_PERSONAL_PATH, AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_LOOKUP_PATH,
   AI_TWIN_PATH, AI_TWIN_PHONE_PATH, AI_TWIN_PREVIEW_PATH, AI_TWIN_QUESTION_MAX,
   AI_TWIN_FORGET_MANY_PATH,
   type AiTwinLearningView, type AiTwinView,
 } from "../../shared/ai-twin.ts";
 import {
   createTwinInput, deleteTwinLessonInput, forgetTwinLessonsInput, lookupTwinLessonInput, saveTwinLessonInput, twinDelegationInput,
-  twinLearningInput, twinPhoneInput, twinVersionInput, updateTwinInput, createAiTwinStore, TwinConflict, TwinLessonConflict,
+  twinAllPersonalInput, twinLearningInput, twinPhoneInput, twinVersionInput, updateTwinInput, createAiTwinStore, TwinAliasMigrationRequired, TwinConflict, TwinLessonConflict,
 } from "../ai-twin.ts";
-import { twinLessonKey } from "../ai-twin-lessons.ts";
+import { twinLessonKey, twinLessonKeys } from "../ai-twin-lessons.ts";
 import { createAiTwinPreview, TwinPreviewError } from "../ai-twin-preview.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createOwnerStyleRoutes, ownerStyleAllowed } from "./ai-twin-owner-style.ts";
@@ -39,6 +39,7 @@ const paths = new Map([
   [AI_TWIN_LESSONS_PATH, ["POST", "DELETE"]],
   [AI_TWIN_FORGET_MANY_PATH, ["DELETE"]],
   [AI_TWIN_LEARNING_PATH, ["GET", "PATCH"]],
+  [AI_TWIN_ALL_PERSONAL_PATH, ["PATCH"]],
   [AI_TWIN_DELEGATION_PATH, ["PATCH"]],
   [AI_TWIN_PHONE_PATH, ["PATCH"]],
 ]);
@@ -46,11 +47,12 @@ const paths = new Map([
 function uniqueLessons(lessons: NonNullable<AiTwinView["lessons"]>) {
   const seen = new Set<string>(), ambiguous = new Set<string>();
   for (const lesson of lessons) {
-    const key = twinLessonKey(lesson.question);
-    if (seen.has(key)) ambiguous.add(key);
-    seen.add(key);
+    for (const key of twinLessonKeys(lesson)) {
+      if (seen.has(key)) ambiguous.add(key);
+      seen.add(key);
+    }
   }
-  return lessons.filter(lesson => !ambiguous.has(twinLessonKey(lesson.question)));
+  return lessons.filter(lesson => !twinLessonKeys(lesson).some(key => ambiguous.has(key)));
 }
 
 export function createAiTwinRoutes(deps: {
@@ -63,9 +65,11 @@ export function createAiTwinRoutes(deps: {
   owner: (auth: RequestAuth) => boolean;
   phone: (auth: RequestAuth) => boolean;
   canEnablePhone: boolean;
+  verifiedAutomaticLearning: () => boolean;
+  desktopForwardOnly?: boolean;
   desktop?: boolean;
-  learning: (auth: RequestAuth, sources: readonly string[]) => AiTwinLearningView;
-  learnedStyle: (auth: RequestAuth, sources: readonly string[]) => AiTwinLearningView["style"];
+  learning: (auth: RequestAuth, sources: readonly string[], target?: { thread: string; message: string; question?: string }, allPersonal?: boolean) => AiTwinLearningView;
+  learnedStyle: (auth: RequestAuth, sources: readonly string[], allPersonal?: boolean) => AiTwinLearningView["style"];
   blocked: () => boolean;
 }): RouteHandler {
   const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, getTwin: () => deps.store.get().twin, blocked: deps.blocked, assertUnattended: deps.assertUnattended }) : null;
@@ -84,6 +88,12 @@ export function createAiTwinRoutes(deps: {
     if (!owner && !phone) return json(res, 404, { error: "not_found" });
     const store = deps.storeFor(auth);
     const authorized = () => deps.owner(auth) || (phone && store.get().controls?.phone === true && deps.phone(auth));
+    function visibleLesson(lesson: NonNullable<AiTwinView["lessons"]>[number] | null) {
+      if (!lesson || owner) return lesson;
+      const visible = { ...lesson };
+      delete visible.aliases;
+      return visible;
+    }
 
     function replyProfile(status: number, view: AiTwinView) {
       const provider = view.twin && !view.twin.paused ? drafts.provider(view.twin.id) : null;
@@ -94,6 +104,7 @@ export function createAiTwinRoutes(deps: {
       return json(res, status, {
         ...view, ...(provider ? { preview: provider } : {}),
         ...(deps.canEnablePhone ? { canEnablePhone: true } : {}),
+        ...(deps.verifiedAutomaticLearning() ? { canEnableAllPersonal: true as const, ...(deps.desktopForwardOnly ? { desktopForwardOnly: true as const } : {}) } : {}),
         ...(deps.desktop && ownerStyleAllowed(auth) ? { canReviewOwnerStyle: true } : {}),
       });
     }
@@ -108,14 +119,19 @@ export function createAiTwinRoutes(deps: {
           twin: twin && { id: twin.id, revision: twin.revision, paused: twin.paused },
           lessons:
             twin && !twin.paused
-              ? (lessons ?? []).filter((l) => l.origin === "manual" && shareable(l.question) && shareable(l.answer))
+              ? (lessons ?? []).filter((l) => l.origin === "manual" && shareable(l.question) && shareable(l.answer)).map(lesson => {
+                const released = { ...lesson };
+                delete released.aliases;
+                return released;
+              })
               : [],
         });
       }
       if (method === "GET" && path === AI_TWIN_PATH) return replyProfile(200, store.get());
       if (method === "GET" && path === AI_TWIN_LEARNING_PATH) {
-        const view = store.get();
-        return json(res, 200, deps.learning(auth, view.twin?.paused ? [] : view.controls?.sourceIds ?? []));
+        if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
+        const view = store.reviewContext();
+        return json(res, 200, deps.learning(auth, view.twin?.paused ? [] : view.sourceIds, undefined, !view.twin?.paused && view.allPersonal));
       }
       if (!allowed.includes(method)) {
         res.setHeader("allow", allowed.join(", "));
@@ -124,7 +140,7 @@ export function createAiTwinRoutes(deps: {
       if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] ?? "")) {
         return json(res, 415, { error: "unsupported_media_type" });
       }
-      const body = await readBody(req, 8_192);
+      const body = await readBody(req, path === AI_TWIN_LESSONS_PATH && method === "POST" ? 24_576 : 8_192);
       if (!authorized()) return json(res, 404, { error: "not_found" });
       if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
       if (path === AI_TWIN_FORGET_MANY_PATH) {
@@ -140,23 +156,36 @@ export function createAiTwinRoutes(deps: {
         let source: TwinExampleSource | undefined;
         if ("saveAsLesson" in next.data && next.data.example) {
           const { thread, message } = next.data.example;
-          source = deps.source(auth, thread, message);
-          const current = store.get();
-          if (!current.twin || current.twin.paused || !current.controls?.sourceIds.includes(thread) || !source || source.digest !== next.data.example.digest ||
-              !deps.learning(auth, [thread]).examples.some((example) => example.message === message)) {
+          const current = store.reviewContext();
+          if (!current.twin || current.twin.id !== next.data.id || current.twin.revision !== next.data.revision || current.twin.paused || (!current.sourceIds.includes(thread) && !(current.allPersonal && deps.verifiedAutomaticLearning()))) {
             throw new TwinConflict();
           }
+          const learning = deps.learning(auth, current.sourceIds, { thread, message, question: next.data.question }, current.allPersonal);
+          const candidate = learning.examples.find(example => example.thread === thread && example.message === message);
+          if (candidate?.needsOwnerConfirmation && !next.data.example.confirmMyAnswer) return json(res, 409, { error: "twin_source_review_needed" });
+          if (!candidate) {
+            if (learning.personalDiscovery || learning.incompleteSources?.length) return json(res, 409, { error: "twin_source_incomplete" });
+            source = deps.source(auth, thread, message);
+            if (!source || source.digest !== next.data.example.digest) return json(res, 409, { error: "twin_source_unavailable" });
+            return json(res, 409, { error: "twin_source_review_needed" });
+          }
+          source = deps.source(auth, thread, message);
+          if (!source || source.digest !== next.data.example.digest) return json(res, 409, { error: "twin_source_unavailable" });
         }
         const view = "saveAsLesson" in next.data ? store.saveLesson(next.data, source) : store.forgetLesson(next.data);
         drafts.cancel();
         return replyProfile(200, view);
       }
-      if (path === AI_TWIN_LEARNING_PATH || path === AI_TWIN_DELEGATION_PATH || path === AI_TWIN_PHONE_PATH) {
+      if (path === AI_TWIN_LEARNING_PATH || path === AI_TWIN_ALL_PERSONAL_PATH || path === AI_TWIN_DELEGATION_PATH || path === AI_TWIN_PHONE_PATH) {
         const learning = path === AI_TWIN_LEARNING_PATH ? twinLearningInput.safeParse(body) : undefined;
+        const allPersonal = path === AI_TWIN_ALL_PERSONAL_PATH ? twinAllPersonalInput.safeParse(body) : undefined;
         const delegation = path === AI_TWIN_DELEGATION_PATH ? twinDelegationInput.safeParse(body) : undefined;
         const mobile = path === AI_TWIN_PHONE_PATH ? twinPhoneInput.safeParse(body) : undefined;
         let view: AiTwinView;
-        if (learning?.success && (!learning.data.enabled || deps.learning(auth, []).conversations.some(({ id }) => id === learning.data.thread))) {
+        if (allPersonal?.success) {
+          if (allPersonal.data.enabled && !deps.verifiedAutomaticLearning()) return json(res, 403, { error: "twin_personal_provenance_unavailable" });
+          view = store.setAllPersonal(allPersonal.data);
+        } else if (learning?.success && (!learning.data.enabled || deps.learning(auth, []).conversations.some(({ id }) => id === learning.data.thread))) {
           view = store.setLearning(learning.data);
         } else if (delegation?.success && (!delegation.data.enabled || deps.learning(auth, []).rooms.some(({ id }) => id === delegation.data.room))) {
           view = store.setDelegation(delegation.data);
@@ -171,7 +200,7 @@ export function createAiTwinRoutes(deps: {
       if (path === AI_TWIN_LOOKUP_PATH || path === AI_TWIN_PREVIEW_PATH) {
         const isLookup = path === AI_TWIN_LOOKUP_PATH;
         const exact = isLookup ? lookupTwinLessonInput.safeParse(body) : null;
-        if (exact?.success) return json(res, 200, { lesson: store.lookupLesson(exact.data) });
+        if (exact?.success) return json(res, 200, { lesson: visibleLesson(store.lookupLesson(exact.data)) });
 
         const input = (isLookup ? semanticInput : previewInput).safeParse(body);
         if (!input.success) return json(res, 400, { error: "invalid_twin" });
@@ -190,10 +219,15 @@ export function createAiTwinRoutes(deps: {
         const close = () => disconnected.abort();
         res.once("close", close);
         let observed: string[] = [];
+        let observedExact: string | undefined;
         function assertCurrent() {
           if (!authorized() || deps.blocked()) throw new TwinConflict();
           const latest = store.get();
-          if (latest.twin?.revision !== revision || latest.twin.id !== id) throw new TwinConflict();
+          if (latest.twin?.revision !== revision || latest.twin.id !== id || latest.twin.paused) throw new TwinConflict();
+          if (observedExact) {
+            const matches = (latest.lessons ?? []).filter(entry => twinLessonKeys(entry).includes(twinLessonKey(question)));
+            if (matches.length !== 1 || matches[0]!.id !== observedExact) throw new TwinConflict();
+          }
           const usable = new Set(uniqueLessons(latest.lessons ?? []).map(entry => entry.id));
           if (observed.some(lessonId => !usable.has(lessonId))) throw new TwinConflict();
         }
@@ -201,20 +235,23 @@ export function createAiTwinRoutes(deps: {
           const exactMatch = useMemory ? store.lookupLesson({ id, revision, question }) : null;
           const lessons = uniqueLessons(current.lessons ?? []);
           const ambiguous = lessons.length !== (current.lessons ?? []).length;
-          if (useMemory) observed = exactMatch ? [exactMatch.id] : lessons.map(entry => entry.id);
+          if (useMemory) {
+            if (exactMatch) observedExact = exactMatch.id;
+            else observed = lessons.map(entry => entry.id);
+          }
           assertCurrent();
           const lesson = exactMatch ? (isLookup || exactMatch.allowProvider ? exactMatch : null)
             : useMemory && !ambiguous ? await drafts.recall(twin, question, lessons, key, disconnected.signal, assertCurrent) : null;
           assertCurrent();
-          if (isLookup) return json(res, 200, { lesson, ...(lesson && !exactMatch ? { match: "semantic" } : {}) });
+          if (isLookup) return json(res, 200, { lesson: visibleLesson(lesson), ...(lesson && !exactMatch ? { match: "semantic" } : {}) });
 
-          const style = useMemory ? deps.learnedStyle(auth, current.controls?.sourceIds ?? []) : undefined;
+          const style = useMemory ? deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal) : undefined;
           const draft = await drafts.draft(twin, question, key, disconnected.signal, { lesson, style, recipe, zaloSource, zaloEvidence });
           assertCurrent();
-          if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? []))) {
+          if (style && JSON.stringify(style) !== JSON.stringify(deps.learnedStyle(auth, current.controls?.sourceIds ?? [], current.controls?.allPersonal))) {
             throw new TwinConflict();
           }
-          return json(res, 200, { draft, ...(lesson ? { lesson, match: exactMatch ? "exact" : "semantic" } : {}) });
+          return json(res, 200, { draft, ...(lesson ? { lesson: visibleLesson(lesson), match: exactMatch ? "exact" : "semantic" } : {}) });
         } catch (error) {
           if (disconnected.signal.aborted) return;
           if (error instanceof TwinConflict) throw error;
@@ -244,6 +281,7 @@ export function createAiTwinRoutes(deps: {
       drafts.cancel();
       return replyProfile(200, deleted);
     } catch (error) {
+      if (error instanceof TwinAliasMigrationRequired) return json(res, 409, { error: "twin_alias_migration_required" });
       if (error instanceof TwinConflict) return json(res, 409, { error: "twin_changed" });
       if (error instanceof TwinLessonConflict) return json(res, error.code === "twin_lesson_empty" ? 400 : 409, { error: error.code });
       const status = (error as { status?: unknown })?.status;

@@ -1,4 +1,6 @@
 // Encrypted filesystem snapshot: quiesce writers before create/commit; restore runs before config/store load.
+import { stripDesktopTwinProvenance } from "./desktop-twin-provenance.ts";
+import { databaseCounts } from "./workspace-backup-db.ts";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, scrypt } from "node:crypto";
 import {
   chmodSync, closeSync, constants, cpSync, createReadStream, createWriteStream, existsSync,
@@ -251,19 +253,6 @@ function countJsonArray(path: string): number {
   }
   return value.length;
 }
-function databaseCounts(path: string): { threads: number; messages: number } {
-  if (!existsSync(path)) return { threads: 0, messages: 0 };
-  const db = new DatabaseSync(path, { readOnly: true });
-  try {
-    const check = db.prepare("PRAGMA quick_check").all();
-    if (check.length !== 1 || Object.values(check[0])[0] !== "ok") throw new Error("The message database failed its integrity check.");
-    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('messages', 'thread_state')").all();
-    if (tables.length !== 2) throw new Error("The backup does not contain a supported message database.");
-    const counts = db.prepare("SELECT COUNT(*) AS messages, COUNT(DISTINCT thread_id) AS threads FROM messages").get()!;
-    return { threads: Number(counts.threads), messages: Number(counts.messages) };
-  } finally { db.close(); }
-}
-
 /** The existing maintenance gate owns exclusivity until this worker has exited.
  * Keep synchronous file validation/fsync intact, but off the request thread. */
 export async function createWorkspaceBackup(dataDir: string, options: CreateWorkspaceBackupOptions): Promise<CreatedWorkspaceBackup> {
@@ -327,7 +316,10 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
       try { await backup(db, join(snapshot, snapshotName)); }
       finally { clearInterval(completionPulse); db.close(); }
       const snapshotDb = new DatabaseSync(join(snapshot, snapshotName));
-      try { snapshotDb.exec("PRAGMA journal_mode = DELETE"); } finally { snapshotDb.close(); }
+      try {
+        snapshotDb.exec("PRAGMA journal_mode = DELETE");
+        if (name === "messages.db") stripDesktopTwinProvenance(snapshotDb);
+      } finally { snapshotDb.close(); }
     }
     const privacy = teamPrivate && { ...teamPrivate, attachments: teamPrivateAttachments(root, join(snapshot, SNAPSHOT_DATABASES["messages.db"]!), teamPrivate) };
     const readTeamAppEvents = () => readPrivateTeamAppEvents(root, privacy!, path => entryExists(path) ? privateJson(path) : undefined);
@@ -820,6 +812,7 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
   if (existsSync(dbPath)) {
     const db = new DatabaseSync(dbPath);
     try {
+      stripDesktopTwinProvenance(db);
       db.exec("BEGIN");
       if (manifest.sourceDataDir !== resolve(dataDir)) {
         const searchText = (db.prepare("PRAGMA table_info(messages)").all() as Array<{ name: string }>).some((column) => column.name === "search_text");

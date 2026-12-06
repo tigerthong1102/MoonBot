@@ -52,10 +52,19 @@ where they belong instead of adding new places.
   usage caps and choose whether they stop all new work or unattended work,
   because spending limits depend on the owner's budget and cannot be chosen
   safely for everyone. Keep these controls together in Settings.
+  A desktop-only Zalo Bot authentication pilot may use an internal release
+  gate while its owner identity, secure local execution and real-provider
+  acceptance remain unverified. The gate does not represent a user setting.
   AI Twin is available in the local desktop workspace and in the owner's
   personal Cloud. Your account holds its profile, approved lessons, learning
-  sources and access controls. The person creates the Twin, chooses each
-  learning source, and approves each learned answer before it can appear in a group.
+  sources and access controls. The person creates the Twin and chooses individual
+  learning sources, or explicitly opts in to eligible personal conversations,
+  including future ones. That broader choice never includes organization, group,
+  customer or third-party data without separate authority, and can be stopped or
+  revoked. Learning, provider use and sharing remain separate permissions. The
+  person approves each learned answer before it can appear in a group. On desktop,
+  selecting an older private conversation allows local review. The owner confirms each answer
+  before saving it. Writing-style analysis uses automatically verified desktop sends.
   Paired phone access from a desktop is off until enabled. Provider-backed
   actions show the destination. Each lesson needs permission before Twin shares it with its provider.
   Stopping a learning source stops new learning. A saved conversation lesson still depends on current
@@ -69,9 +78,26 @@ where they belong instead of adding new places.
   session can stop the permission, including while sending is disabled.
   Senders see the provider notice before composing. The provider receives the current text only,
   and the shared reply identifies itself as AI-generated.
+  In desktop Twin preview, the owner can ask a private question using individually approved Second brain pages.
+  Each lookup checks up to twelve pages and offers the next group when more remain. Each grant binds
+  one page revision to one Twin. A unique keyword match in that group shows the approved
+  page and its source excerpt for the owner to check. The owner can disconnect one page or all references.
+  For an imported document or transcript, the desktop owner can highlight their own words and approve
+  multiple exact questions for that page. The private lesson lookup checks the cited source and its current
+  grant before showing the excerpt. Source-backed lessons stay on this device.
   Owners can forget older lessons whose source cannot be verified.
   Group participants and bots can read answers the Twin posts in their group. The internal
   release gate can disable availability.
+  Desktop Twin keeps conversation hashes and random revision tokens in
+  private SQLite files. The app records a new token before a transcript
+  change or receipt revocation commits. A separate private record lets
+  conversations continue if the token store fails while withholding the
+  affected sources from Twin. Workspace backups omit these records. An
+  older or interrupted conversation whose token no longer matches stays
+  unavailable for suggestions and saved answers. A full-device rollback
+  of both transcript and private records cannot be detected offline. An
+  outside program can also rewind its own raw database change before the
+  app observes it. These protections begin when the source is enrolled.
 - **No new asks.** No new permission asks, approval cards, confirm dialogs,
   nags or waits that interrupt the person, and no default below Full access.
   A bot gets on with the work; a change that needs undoing gets **Undo**.
@@ -130,7 +156,8 @@ Rules:
 
 - **No raw colours.** No hex, `rgb()`, or Tailwind palette classes
   (`text-gray-500`, `bg-white`, `text-black`). A skin can't restyle them.
-  The only exception is a third-party logo that needs its own plate.
+  Exceptions are a third-party logo that needs its own plate and the white
+  plate behind a black QR code, which preserves scanner contrast across skins.
 - **Hover and pressed fills are ink at low opacity:** `hover:bg-ink/[0.06]`,
   `active:bg-ink/[0.08]`. They work on every skin.
 - **Hierarchy comes from ink, not colour.** Use the three ink levels and

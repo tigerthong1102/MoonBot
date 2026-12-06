@@ -1,0 +1,758 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "On-device AI Twin": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI Twin trên điện thoại"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI Twin no aparelho"
+          }
+        }
+      }
+    },
+    "Could not read or save this chat.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể đọc hoặc lưu cuộc trò chuyện này."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler ou salvar esta conversa."
+          }
+        }
+      }
+    },
+    "Retry": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thử lại"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tentar novamente"
+          }
+        }
+      }
+    },
+    "Withdraw lesson": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thu hồi bài học"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revogar lição"
+          }
+        }
+      }
+    },
+    "Approve lesson": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duyệt bài học"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprovar lição"
+          }
+        }
+      }
+    },
+    "Delete message": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa tin nhắn"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir mensagem"
+          }
+        }
+      }
+    },
+    "Message": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensagem"
+          }
+        }
+      }
+    },
+    "Send": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar"
+          }
+        }
+      }
+    },
+    "AI Twin": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI Twin"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI Twin"
+          }
+        }
+      }
+    },
+    "This chat stays on your phone. Answer a question in the chat, approve that lesson, then send the same question to recall it.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuộc trò chuyện này được lưu riêng trên điện thoại. Trả lời một câu hỏi trong chat, duyệt bài học rồi gửi lại đúng câu hỏi đó để tra cứu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conversa fica no seu aparelho. Responda a uma pergunta, aprove a lição e envie a mesma pergunta para consultá-la."
+          }
+        }
+      }
+    },
+    "Answer this question": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trả lời câu hỏi này"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responder a esta pergunta"
+          }
+        }
+      }
+    },
+    "Cancel reply": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hủy trả lời"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar resposta"
+          }
+        }
+      }
+    },
+    "Unlock chat": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mở khóa cuộc trò chuyện"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbloquear conversa"
+          }
+        }
+      }
+    },
+    "Unlock with your phone credentials to continue.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xác thực bằng khóa màn hình điện thoại để tiếp tục."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbloqueie com as credenciais do aparelho para continuar."
+          }
+        }
+      }
+    },
+    "Older messages": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn cũ hơn"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensagens anteriores"
+          }
+        }
+      }
+    },
+    "Newer messages": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn mới hơn"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensagens mais recentes"
+          }
+        }
+      }
+    },
+    "Source question was deleted.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Câu hỏi nguồn đã bị xóa."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pergunta original foi excluída."
+          }
+        }
+      }
+    },
+    "Import excerpts": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập đoạn trích"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar trechos"
+          }
+        }
+      }
+    },
+    "Choose a document": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn tài liệu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher documento"
+          }
+        }
+      }
+    },
+    "Transcript": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nội dung hội thoại"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrição"
+          }
+        }
+      }
+    },
+    "Question line": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dòng câu hỏi"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linha da pergunta"
+          }
+        }
+      }
+    },
+    "Answer line": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dòng trả lời"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linha da resposta"
+          }
+        }
+      }
+    },
+    "Add excerpt": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn đoạn trích"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar trecho"
+          }
+        }
+      }
+    },
+    "Approve selected excerpts": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duyệt các đoạn đã chọn"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprovar trechos selecionados"
+          }
+        }
+      }
+    },
+    "Pasted transcript": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hội thoại đã dán"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcrição colada"
+          }
+        }
+      }
+    },
+    "Withdraw imported source": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thu hồi nguồn đã nhập"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirar fonte importada"
+          }
+        }
+      }
+    },
+    "Could not import this text. Check the format and limits.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể nhập văn bản này. Hãy kiểm tra định dạng và giới hạn."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível importar este texto. Confira o formato e os limites."
+          }
+        }
+      }
+    },
+    "Discard import draft": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bỏ bản nháp nhập"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar rascunho da importação"
+          }
+        }
+      }
+    },
+    "Paste text or choose TXT, MD or DOCX body text (up to 4 MiB). DOCX files with external links are unsupported. For PDFs, paste text you have permission to copy. Scans need separate transcription. Limit 64 KiB and 256 lines of extracted text. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dán văn bản hoặc chọn TXT, MD hay nội dung chính của DOCX (tối đa 4 MiB). DOCX có liên kết ngoài không được hỗ trợ. Với PDF, hãy dán đoạn bạn có quyền sao chép. Bản quét cần chuyển thành văn bản trước. Văn bản tối đa 64 KiB và 256 dòng. Chọn một dòng câu hỏi và một dòng trả lời, mỗi dòng tối đa 2.000 ký tự. Bản nháp riêng được lưu trên thiết bị đến khi bạn duyệt hoặc bỏ. Chỉ đoạn bạn duyệt trở thành bài học. Muốn cập nhật nguồn, hãy thu hồi rồi nhập lại."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cole texto ou escolha TXT, MD ou o corpo de um DOCX (até 4 MiB). DOCX com links externos não é aceito. Para PDF, cole o texto que você tem permissão para copiar. Digitalizações precisam ser transcritas antes. Texto de até 64 KiB e 256 linhas. Selecione linhas de pergunta e resposta de até 2.000 caracteres. Seu rascunho privado fica no aparelho até ser aprovado ou descartado. Apenas trechos aprovados viram lições. Para atualizar uma fonte, retire-a e importe novamente."
+          }
+        }
+      }
+    },
+    "Twin profile and permissions": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hồ sơ và quyền của Twin"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfil e permissões do Twin"
+          }
+        }
+      }
+    },
+    "Offline Twin looks up your approved answers by exact question. It uses no AI model, provider, network or paired computer.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twin ngoại tuyến tra câu trả lời đã duyệt khi câu hỏi khớp chính xác. Chế độ này không dùng model AI, nhà cung cấp, mạng hay máy tính ghép nối."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Twin offline consulta suas respostas aprovadas para perguntas idênticas. Não usa modelo de IA, provedor, rede nem computador emparelhado."
+          }
+        }
+      }
+    },
+    "Twin name": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tên Twin"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome do Twin"
+          }
+        }
+      }
+    },
+    "Create named Twin": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạo hồ sơ Twin"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Criar Twin com nome"
+          }
+        }
+      }
+    },
+    "Save name": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu tên"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar nome"
+          }
+        }
+      }
+    },
+    "Pause learning and recall": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạm dừng học và tra cứu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausar aprendizado e consulta"
+          }
+        }
+      }
+    },
+    "Resume learning and recall": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiếp tục học và tra cứu"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retomar aprendizado e consulta"
+          }
+        }
+      }
+    },
+    "Learning and recall are paused.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang tạm dừng học và tra cứu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O aprendizado e a consulta estão pausados."
+          }
+        }
+      }
+    },
+    "Export saves approved, unambiguous question and answer pairs as readable JSON. Anyone with the file can read them.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tệp JSON xuất ra chứa các cặp hỏi đáp đã duyệt và có đáp án duy nhất. Bất kỳ ai có tệp đều có thể đọc."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A exportação salva perguntas e respostas aprovadas e sem ambiguidade em JSON legível. Quem tiver o arquivo poderá ler seu conteúdo."
+          }
+        }
+      }
+    },
+    "Export approved lessons": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xuất bài đã duyệt"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar lições aprovadas"
+          }
+        }
+      }
+    },
+    "Save approved lessons to selected file": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu bài đã duyệt vào tệp đã chọn"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar lições aprovadas no arquivo escolhido"
+          }
+        }
+      }
+    },
+    "Delete local Twin": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa Twin trên máy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir Twin local"
+          }
+        }
+      }
+    },
+    "Delete the Twin, all messages, drafts and imported lessons from this phone?": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa Twin, toàn bộ tin nhắn, bản nháp và bài đã nhập khỏi điện thoại này?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excluir o Twin, todas as mensagens, rascunhos e lições importadas deste aparelho?"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hủy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "Edit answer": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sửa câu trả lời"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar resposta"
+          }
+        }
+      }
+    },
+    "Revised answer": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Câu trả lời đã sửa"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resposta revisada"
+          }
+        }
+      }
+    },
+    "Save for review": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu để duyệt lại"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar para revisão"
+          }
+        }
+      }
+    },
+    "Remove credentials or payment details before saving. The blocked content was not saved.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy bỏ thông tin đăng nhập hoặc thanh toán trước khi lưu. Nội dung bị chặn chưa được lưu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remova credenciais ou dados de pagamento antes de salvar. O conteúdo bloqueado não foi salvo."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

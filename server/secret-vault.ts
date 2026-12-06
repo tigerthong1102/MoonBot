@@ -82,6 +82,7 @@ export class SecretVault {
   private readonly byCard = new Map<string, { ref: string } | { file: string; until: number }>();
   /** "<thread>/<file name>" → until when, for files made from a Vault item rather than a card. */
   private readonly minted = new Map<string, number>();
+  private maskRevision = 0;
   private held: Array<{ forms: string[]; until: number }> = [];
   private readonly now: () => number;
 
@@ -264,7 +265,18 @@ export class SecretVault {
     for (const [ref, at] of this.used) if (now - at >= SECRET_FILE_TTL_MS) this.used.delete(ref);
     for (const [file, until] of this.minted) if (until <= now) this.minted.delete(file);
     for (const [card, saved] of this.byCard) if (("until" in saved && saved.until <= now) || ("ref" in saved && !this.refs.has(saved.ref))) this.byCard.delete(card);
-    this.held = this.held.filter((entry) => entry.until > now);
+    this.expireHeld(now);
+  }
+
+  private expireHeld(now: number): void {
+    if (this.held.some(entry => entry.until <= now)) {
+      this.held = this.held.filter(entry => entry.until > now);
+      this.maskRevision++;
+    }
+  }
+  redactionRevision(): number {
+    this.expireHeld(this.now());
+    return this.maskRevision;
   }
 
   scrub(text: string): string {
@@ -281,6 +293,7 @@ export class SecretVault {
   private hold(value: string, until: number): void {
     const forms = secretForms(value).sort((a, b) => b.length - a.length);
     if (!forms.length) return;
+    this.maskRevision++;
     this.held.push({ forms, until });
     if (this.held.length > HELD_LIMIT) this.held.shift();
   }

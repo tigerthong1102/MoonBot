@@ -198,6 +198,15 @@ describe("quota switch", () => {
       return ranOut(turn, why);
     };
 
+    it("keeps an exact variant on its selected engine when the quota runs out", async () => {
+      const selection = { ...defaultSelection(), variant: "high" };
+      store.switchTaskModel(bot.id, bot.threadId, selection, false, false, {}, true);
+      await limited({ messageId: said("stay on this engine") });
+      expect(thread().modelSelection).toEqual(selection);
+      expect(moves).toEqual([]);
+      expect(resend).not.toHaveBeenCalled();
+    });
+
     it("moves the request to the first AI that can take it, sends the same message again there, offers no card and says so once", async () => {
       const quoted = store.appendMessage(bot.threadId, { role: "bot", kind: "text", text: "It will rain on Friday." }).id;
       const messageId = said("how's the weather", { dataContext: { cardId: "sales" }, replyToId: quoted });

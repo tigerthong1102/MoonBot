@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -238,6 +238,49 @@ it("stores only explicitly approved owner lessons and looks them up offline with
   }
 }, 90_000);
 
+it("resolves an approved alias through the API without invoking the provider", async () => {
+  const scratch = mkdtempSync(join(tmpdir(), "omb-twin-alias-api-"));
+  const log = join(scratch, "prompts.jsonl");
+  const { fixture, url, owner, phone, call } = await launchTwin({ FAKE_CLAUDE_TEXT_LOG: log, FAKE_CLAUDE_VERSION: "2.1.321" });
+  try {
+    const { creationEpoch } = await (await call()).json() as AiTwinView;
+    const view = await (await call("POST", { name: "Twin", creationId: randomUUID(), creationEpoch, createConsent: true })).json() as AiTwinView;
+    const post = (path: string, body: object) => fetch(url + path, { method: "POST", headers: { ...owner, "content-type": "application/json" }, body: JSON.stringify(body) });
+    const saved = await post(AI_TWIN_LESSONS_PATH, { id: view.twin!.id, revision: view.twin!.revision, question: "Chính sách hoàn tiền?", aliases: ["Bao giờ được hoàn tiền?"], answer: "Đáp án giả lập", saveAsLesson: true });
+    expect(saved.status).toBe(200);
+    const next = await saved.json() as AiTwinView;
+    const response = await post(AI_TWIN_LOOKUP_PATH, { id: next.twin!.id, revision: next.twin!.revision, question: "BAO GIỜ ĐƯỢC HOÀN TIỀN！", useProvider: true, key: next.preview!.key });
+    expect(await response.json()).toEqual({ lesson: next.lessons![0] });
+    const release = await fetch(url + AI_TWIN_PATH + "/inbox-exact-lessons", { headers: owner });
+    expect(release.status).toBe(200);
+    expect(JSON.stringify(await release.json())).not.toContain("Bao giờ được hoàn tiền");
+    const granted = await fetch(url + AI_TWIN_PHONE_PATH, { method: "PATCH", headers: { ...owner, "content-type": "application/json" },
+      body: JSON.stringify({ id: next.twin!.id, revision: next.twin!.revision, enabled: true }) });
+    expect(granted.status).toBe(200);
+    const enabled = await granted.json() as AiTwinView;
+    const phoneLookup = await fetch(url + AI_TWIN_LOOKUP_PATH, { method: "POST", headers: { ...phone, "content-type": "application/json" },
+      body: JSON.stringify({ id: enabled.twin!.id, revision: enabled.twin!.revision, question: "Bao giờ được hoàn tiền?" }) });
+    const phoneResult = await phoneLookup.json() as { lesson: { answer: string } };
+    expect(phoneResult.lesson.answer).toBe("Đáp án giả lập");
+    expect(phoneResult.lesson).not.toHaveProperty("aliases");
+    const revoke = await fetch(url + AI_TWIN_PHONE_PATH, { method: "PATCH", headers: { ...owner, "content-type": "application/json" },
+      body: JSON.stringify({ id: enabled.twin!.id, revision: enabled.twin!.revision, enabled: false }) });
+    expect(revoke.status).toBe(200);
+    const revoked = await revoke.json() as AiTwinView;
+    const denied = await fetch(url + AI_TWIN_LOOKUP_PATH, { method: "POST", headers: { ...phone, "content-type": "application/json" },
+      body: JSON.stringify({ id: revoked.twin!.id, revision: revoked.twin!.revision, question: "Bao giờ được hoàn tiền?" }) });
+    expect(denied.status).toBe(404);
+    const longLesson = { id: revoked.twin!.id, revision: revoked.twin!.revision, question: "問".repeat(250),
+      aliases: [..."天地玄黄宇宙洪荒"].map(char => "文".repeat(249) + char), answer: "答".repeat(750), saveAsLesson: true };
+    expect(Buffer.byteLength(JSON.stringify(longLesson))).toBeGreaterThan(8_192);
+    expect((await post(AI_TWIN_LESSONS_PATH, longLesson)).status).toBe(200);
+    expect(existsSync(log) ? readFileSync(log, "utf8") : "").not.toContain("Find a saved FAQ question");
+  } finally {
+    await fixture.close();
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}, 90_000);
+
 it("does not invoke semantic recall when visible lessons contain ambiguous duplicates", async () => {
   const scratch = mkdtempSync(join(tmpdir(), "omb-twin-ambiguous-"));
   const log = join(scratch, "prompts.jsonl");
@@ -261,6 +304,22 @@ it("does not invoke semantic recall when visible lessons contain ambiguous dupli
     const response = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền thế nào?", useProvider: true, key: view.preview!.key });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ lesson: null });
+    state.twin.lessons[2].question = "Chính sách khác?";
+    writeFileSync(file, JSON.stringify(state));
+    const conflicting = state.twin.lessons[2];
+    const fingerprint = createHash("sha256").update(JSON.stringify([conflicting.id, conflicting.question, conflicting.answer,
+      conflicting.origin ?? null, conflicting.allowProvider ?? false, conflicting.updatedAt])).digest("hex");
+    writeFileSync(join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "aliases.json"), JSON.stringify({ schemaVersion: 1, workspace: state.workspace,
+      twinId: state.twin.id, revision: state.twin.revision, entries: [{ lessonId: conflicting.id, fingerprint, aliases: ["Chính sách hoàn tiền là gì?"] }] }), { mode: 0o600 });
+    const aliasConflict = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: "Chính sách hoàn tiền là gì?", useProvider: true, key: view.preview!.key });
+    expect(aliasConflict.status).toBe(200);
+    expect(await aliasConflict.json()).toEqual({ lesson: null });
+    const uniqueQuestion = "Chính sách khác?";
+    const direct = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: uniqueQuestion });
+    expect(((await direct.json()) as { lesson: { id: string } }).lesson.id).toBe(conflicting.id);
+    const withProvider = await post(AI_TWIN_LOOKUP_PATH, { ...version, question: uniqueQuestion, useProvider: true, key: view.preview!.key });
+    expect(withProvider.status).toBe(200);
+    expect(((await withProvider.json()) as { lesson: { id: string } }).lesson.id).toBe(conflicting.id);
     expect(existsSync(log) ? readFileSync(log, "utf8") : "").not.toContain("Find a saved FAQ question");
   } finally {
     await fixture.close();
@@ -324,8 +383,8 @@ it("recalls a Vietnamese paraphrase on request, abstains on different amounts, a
   }
 }, 90_000);
 
-it("learns writing habits only from selected private chat rows and revokes by revision", async () => {
-  const { fixture, url, owner, call } = await launchTwin();
+it("reviews older private chat answers by revision and learns style only from proven desktop sends", async () => {
+  const { fixture, url, owner, phone, call } = await launchTwin();
   try {
     const request = async (path: string, method = "GET", body?: unknown) => fetch(url + path, {
       method, headers: { ...owner, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -355,8 +414,8 @@ it("learns writing habits only from selected private chat rows and revokes by re
     const version = { id: view.twin!.id, revision: view.twin!.revision };
     const enabled = await request(AI_TWIN_LEARNING_PATH, "PATCH", { ...version, thread: selected.threadId, enabled: true });
     expect(enabled.status).toBe(200);
-    const learned = await enabled.json() as AiTwinView;
-    await expect.poll(async () => (await learning()).style?.samples, { timeout: 20_000 }).toBe(4);
+    let learned = await enabled.json() as AiTwinView;
+    expect((await learning()).style).toBeUndefined();
     const learnedStyles = await learning();
     expect(learnedStyles.examples.map(entry => entry.text)).toEqual([
       faq.answer, "Báo cáo nội bộ được gửi vào thứ Sáu.", "Mình thường gửi báo giá sau cuộc họp.",
@@ -370,9 +429,28 @@ it("learns writing habits only from selected private chat rows and revokes by re
     expect(stored).not.toContain(faq.answer);
     const lessonFromExample = {
       ...faq,
-      example: { thread: candidate.thread, message: candidate.message, digest: candidate.digest },
+      example: { thread: candidate.thread, message: candidate.message, digest: candidate.digest, confirmMyAnswer: true },
       saveAsLesson: true,
     };
+    const addSecond = await request(AI_TWIN_LEARNING_PATH, "PATCH", { ...version, revision: learned.twin!.revision, thread: excluded.threadId, enabled: true });
+    expect(addSecond.status).toBe(200);
+    learned = await addSecond.json() as AiTwinView;
+    await send(excluded, `Hỏi: ${faq.question}\nĐáp: Liên hệ fixture@example.test để xác nhận.`);
+    await expect.poll(async () => (await learning()).conflictingQuestions, { timeout: 20_000 }).toContain(faq.question);
+    expect(JSON.stringify(await learning())).not.toContain("fixture@example.test");
+    const staleSuggestion = await request(AI_TWIN_LESSONS_PATH, "POST", { ...version, revision: learned.twin!.revision, ...lessonFromExample });
+    expect(staleSuggestion.status).toBe(409);
+    expect(await staleSuggestion.json()).toEqual({ error: "twin_source_review_needed" });
+    const secondQuestion = "Ai duyệt báo cáo tháng?";
+    await send(selected, `Hỏi: ${secondQuestion}\nĐáp: Nhóm tài chính.`);
+    await send(excluded, `Hỏi: Ai liên hệ fixture@example.test?\nĐáp: Nhóm kế toán.\nHỏi: ${secondQuestion}\nĐáp: Nhóm bán hàng.`);
+    await expect.poll(async () => (await learning()).conflictingQuestions, { timeout: 20_000 }).toContain(secondQuestion);
+    expect(JSON.stringify(await learning())).not.toContain("fixture@example.test");
+    await send(excluded, `Hỏi: ${faq.question}\nĐáp: Chốt sổ vào thứ Hai. ${"x".repeat(2_001)}`);
+    await expect.poll(async () => (await learning()).incompleteSources, { timeout: 20_000 }).toContain(excluded.threadId);
+    const removeSecond = await request(AI_TWIN_LEARNING_PATH, "PATCH", { ...version, revision: learned.twin!.revision, thread: excluded.threadId, enabled: false });
+    expect(removeSecond.status).toBe(200);
+    learned = await removeSecond.json() as AiTwinView;
     const approved = await request(AI_TWIN_LESSONS_PATH, "POST", {
       ...version, revision: learned.twin!.revision, ...lessonFromExample,
     });
@@ -393,7 +471,56 @@ it("learns writing habits only from selected private chat rows and revokes by re
     expect(revokedView.lessons).toEqual(approvedView.lessons);
     expect(await learning()).toMatchObject({ examples: [] });
     expect((await learning()).style).toBeUndefined();
+    const allPath = AI_TWIN_LEARNING_PATH + "/all-personal";
+    const phoneGrant = await fetch(url + allPath, { method: "PATCH", headers: { ...phone, "content-type": "application/json" },
+      body: JSON.stringify({ id: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: true }) });
+    expect(phoneGrant.status).toBe(403);
+    const allGrant = await request(allPath, "PATCH", { id: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: true });
+    expect(allGrant.status).toBe(200);
+    const automatic = await allGrant.json() as AiTwinView;
+    expect(automatic.desktopForwardOnly).toBe(true);
+    expect((await learning()).examples).toEqual([]);
+    const newTask = await request(`/api/bots/${selected.id}/tasks`, "POST", { title: "Future desktop chat" });
+    expect(newTask.status).toBe(201);
+    const { task } = await newTask.json() as { task: { threadId: string } };
+    const future = { question: "When do parcels arrive?", answer: "Every Friday at noon." };
+    await send({ ...selected, threadId: task.threadId }, `Q: ${future.question}\nA: ${future.answer}`);
+    const futureExample = (await learning()).examples.find(row => row.thread === task.threadId);
+    expect(futureExample?.digest).toBeTruthy();
+    const approvedAutomatic = await request(AI_TWIN_LESSONS_PATH, "POST", {
+      id: automatic.twin!.id, revision: automatic.twin!.revision, ...future, saveAsLesson: true,
+      example: { thread: task.threadId, message: futureExample!.message, digest: futureExample!.digest },
+    });
+    expect(approvedAutomatic.status).toBe(200);
+    const withAutomatic = await approvedAutomatic.json() as AiTwinView;
+    expect(withAutomatic.lessons?.some(lesson => lesson.answer === future.answer)).toBe(true);
+    for (const signIn of [
+      { admins: ["one@example.test", "two@example.test"], members: [] },
+      { admins: ["@example.test"], members: [] },
+      { admins: ["one@example.test"], members: ["member@example.test"] },
+    ]) {
+      expect((await request("/api/config", "PUT", { signIn })).status).toBe(200);
+      const shared = await (await call()).json() as AiTwinView;
+      expect(shared.canEnableAllPersonal).toBeFalsy();
+      expect(shared.desktopForwardOnly).toBeFalsy();
+      expect(shared.lessons).toEqual([]);
+      expect((await learning()).examples).toEqual([]);
+      expect((await request(allPath, "PATCH", { id: shared.twin!.id, revision: shared.twin!.revision, enabled: true })).status).toBe(403);
+    }
+    const current = await (await call()).json() as AiTwinView;
+    const disable = await request(allPath, "PATCH", { id: current.twin!.id, revision: current.twin!.revision, enabled: false });
+    expect(disable.status).toBe(200);
+    const disabled = await disable.json() as AiTwinView;
+    expect(disabled.lessons?.some(lesson => lesson.answer === future.answer)).toBe(false);
+    const scopeFile = join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "personal-scope.json");
+    writeFileSync(scopeFile, JSON.stringify({ twin: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: true }), { mode: 0o600 });
+    expect((await learning()).examples).toEqual([]);
     expect((await request(`/api/bots/${selected.id}`, "DELETE")).status).toBe(200);
+    const afterSourceRemoval = await (await call()).json() as AiTwinView;
+    expect(afterSourceRemoval.lessons).toEqual([]);
+    expect(afterSourceRemoval.twin!.revision).toBeGreaterThanOrEqual(disabled.twin!.revision);
+    const allRevoke = await request(allPath, "PATCH", { id: afterSourceRemoval.twin!.id, revision: afterSourceRemoval.twin!.revision, enabled: false });
+    expect(allRevoke.status, await allRevoke.clone().text()).toBe(200);
     const afterDelete = await (await call()).json() as AiTwinView;
     expect(afterDelete.lessons).toEqual([]);
     expect(JSON.stringify(afterDelete)).not.toContain(faq.answer);

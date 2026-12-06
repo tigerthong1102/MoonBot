@@ -108,8 +108,8 @@ export function createZaloPersonalLogin(options: { allowed: () => boolean; crede
       release = options.onRemove?.(accountId);
       const saved = await options.credentials.request("get", accountId);
       if (!options.allowed()) throw Error("unavailable");
-      if (saved.revision) await options.credentials.request("delete", accountId, saved.revision);
       options.onRemoved?.(accountId);
+      if (saved.revision) await options.credentials.request("delete", accountId, saved.revision);
     } finally { release?.(); removing.delete(accountId); }
   }
   return { start, status, save, cancel, list, remove };

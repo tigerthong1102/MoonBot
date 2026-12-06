@@ -78,3 +78,12 @@ it("does not undo another writer after an uncertain save", async () => {
   await expect(login.save(id, "123")).rejects.toThrow();
   expect(request.mock.calls.map(call => call[0])).toEqual(["get", "put", "get"]); login.cancel();
 });
+
+it("keeps the saved account available when inbox erasure fails", async () => {
+  const request = vi.fn(async (action: string) => action === "get" ? { revision: "fixture-revision" } : {});
+  const onRemoved = vi.fn(() => { throw Error("inbox locked"); });
+  const login = createZaloPersonalLogin({ allowed: () => true, credentials: { request } as unknown as ZaloPersonalDesktopCredentials, onRemoved });
+  await expect(login.remove("123")).rejects.toThrow();
+  expect(request.mock.calls.map(call => call[0])).toEqual(["get"]);
+  expect(onRemoved).toHaveBeenCalledOnce();
+});

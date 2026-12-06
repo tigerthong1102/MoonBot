@@ -126,7 +126,10 @@ export function createDesktopImportRoutes(deps: SetupImportRouteDeps): RouteHand
       try { const release = process.platform === "win32" ? () => {} : lease(accountId); return () => { try { release(); } finally { unblock(); } }; }
       catch { unblock(); throw Error("unavailable"); }
     }, onRemoved: accountId => { if (process.platform === "win32") return; const db = openPersonalDb();
-      try { createZaloInbox(db).revokeAccount("personal", accountId); } finally { db.close(); } } });
+      try { createZaloInbox(db).revokeAccount("personal", accountId);
+        if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_account_holds'").get())
+          db.prepare("DELETE FROM zalo_personal_account_holds WHERE accountId=?").run(accountId);
+      } finally { db.close(); } } });
   const discovery = createZaloOwnerDiscovery({ allowed: zaloOwnerDiscoveryEnabled });
   const ownerRuntime = createZaloOwnerRuntimeRoutes(deps.local, discovery, undefined, undefined, undefined, deps.zaloCredentials);
   return Object.assign([createSetupImportRoutes(deps), ...(personal && personalRuntime ? [createZaloPersonalLoginRoutes(deps.local, personal, personalEnabled), createZaloPersonalRuntimeRoutes(deps.local, runtimeEnabled, personalRuntime, personal, openPersonalDb, lease)] : []), createZaloOfficialRoutes(deps.local), createZaloPairingRoutes(deps.local), createZaloReplyRoutes(deps.local), createZaloOwnerLocalReplyRoutes(deps.local, undefined, undefined, undefined, undefined, sessions), createZaloClawbotSessionRoutes(deps.local, sessions), createZaloOwnerDiscoveryRoutes(deps.local, discovery), createZaloOwnerPairingRoutes(deps.local, discovery, undefined, undefined, undefined, deps.zaloCredentials, ownerRuntime), ownerRuntime, createZaloWorkflowReviewRoutes(deps.local), createZaloErasureRoutes(deps.local), zaloPeriodService(deps.local, { onChanged: deps.onLocalReportScheduleChanged }).route, createZaloKnowledgeRoutes(deps.local)], { shutdown: () => { personalRuntime?.shutdown(); personal?.cancel(); } });

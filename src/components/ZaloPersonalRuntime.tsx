@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
 import { Select } from "./Select";
@@ -28,11 +28,13 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
   const [directoryConsent, setDirectoryConsent] = useState(false), [friends, setFriends] = useState<Friend[]>(), [page, setPage] = useState(1), [hasMore, setHasMore] = useState(false);
   const [selfConsent, setSelfConsent] = useState(false);
   const selfSelected = grants.some(row => row.grantId === selected && row.conversationType === "direct" && row.senderId === account);
+  const directoryRequest = useRef<AbortController | null>(null);
   const [activeScope, setActiveScope] = useState<ActiveScope>();
   const [oversizedCount, setOversizedCount] = useState(0);
   const [grantsLoaded, setGrantsLoaded] = useState(false);
   const [serverHeld, setServerHeld] = useState(false);
   useEffect(() => { if (!accounts.includes(account)) setAccount(accounts[0] ?? ""); }, [accounts, account]);
+  useEffect(() => () => { directoryRequest.current?.abort(); directoryRequest.current = null; }, [account]);
   useEffect(() => {
     setAvailable(false); setGrants([]); setGrantsLoaded(false); setSelected(""); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); setSendState(undefined); setServerHeld(false); setAutomatic(false); setAutoAvailable(false); setAutoState(undefined); setActiveScope(undefined); setOversizedCount(0); setDirectoryConsent(false); setSelfConsent(false); setFriends(undefined); setPage(1); setHasMore(false); setState("stopped");
     if (!account) return;
@@ -125,13 +127,17 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
   }
   async function loadDirectory(nextPage: number) {
     if (!directoryConsent || busy || state !== "stopped" || nextPage < 1 || nextPage > 200) return;
+    const controller = new AbortController(); directoryRequest.current = controller;
     setBusy(true); setFailed(false);
     try {
-      const result = await call<{ friends: Friend[]; hasMore: boolean }>({ action: "directory", accountId: account, page: nextPage, confirmed: true });
+      const result = await api<{ friends: Friend[]; hasMore: boolean }>(path, { ...request, method: "POST", signal: controller.signal,
+        body: JSON.stringify({ action: "directory", accountId: account, page: nextPage, confirmed: true }) });
+      if (controller.signal.aborted || directoryRequest.current !== controller) return;
       if (!Array.isArray(result.friends) || result.friends.length > 100 || typeof result.hasMore !== "boolean" || result.friends.some(row => !row ||
         typeof row.id !== "string" || !/^[1-9][0-9]{0,31}$/.test(row.id) || typeof row.name !== "string" || row.name.length > 128 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(row.name))) throw Error();
       setFriends(result.friends); setPage(nextPage); setHasMore(result.hasMore);
-    } catch { setFailed(true); } finally { setBusy(false); }
+    } catch { if (!controller.signal.aborted) setFailed(true); }
+    finally { if (directoryRequest.current === controller) { directoryRequest.current = null; setBusy(false); } }
   }
   if (!available) return null;
   return <section className="grid gap-2 border-t border-hairline pt-3 text-sm" aria-busy={busy}>
@@ -146,7 +152,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     <label><input type="checkbox" checked={selfConsent} onChange={event => setSelfConsent(event.target.checked)} /> {t("zaloPersonalRuntime.selfConsent")}</label>
     <button type="button" className="ui-button justify-self-start" disabled={busy || !selfConsent || state !== "stopped"} onClick={() => void enrollSelf()}>{t("zaloPersonalRuntime.selfEnroll")}</button>
     <p>{t("zaloPersonalRuntime.directoryNotice")}</p>
-    <label><input type="checkbox" checked={directoryConsent} onChange={event => { setDirectoryConsent(event.target.checked); if (!event.target.checked) setFriends(undefined); }} /> {t("zaloPersonalRuntime.directoryConsent")}</label>
+    <label><input type="checkbox" checked={directoryConsent} onChange={event => { setDirectoryConsent(event.target.checked); if (!event.target.checked) { if (directoryRequest.current) { directoryRequest.current.abort(); directoryRequest.current = null; setBusy(false); } setFriends(undefined); } }} /> {t("zaloPersonalRuntime.directoryConsent")}</label>
     <button type="button" className="ui-button justify-self-start" disabled={busy || !directoryConsent || state !== "stopped"} onClick={() => void loadDirectory(1)}>{t("zaloPersonalRuntime.directoryLoad")}</button>
     {friends && <><ul className="grid max-h-48 gap-1 overflow-auto">{friends.map(friend => <li key={friend.id}><button type="button" className="ui-button" disabled={busy || state !== "stopped"}
       onClick={() => { setKind("direct"); setConversationId(friend.id); setSenderId(""); setConfirmed(false); }}>{friend.name} ({friend.id})</button></li>)}</ul>

@@ -1,3 +1,5 @@
+import { Fault } from "./ledger.mjs";
+
 export function migrateMobileProviders(ledger) {
   ledger.tx(() => {
     const db = ledger.db;
@@ -16,11 +18,14 @@ export function migrateMobileProviders(ledger) {
 
 export function personalUsage(db, owner, provider, now) {
   const start = Math.floor(now / 86400000) * 86400000;
-  return db.prepare(`SELECT
+  const usage = db.prepare(`SELECT
     coalesce(sum(cost),0) AS settled,
     coalesce(sum(CASE WHEN cost IS NULL THEN reserved END),0) AS pending,
     (SELECT coalesce(sum(reserved),0) FROM mobile_byok_usage
       WHERE owner=:owner AND provider=:provider AND created<:start AND cost IS NULL) AS carried
     FROM mobile_byok_usage WHERE owner=:owner AND provider=:provider AND created>=:start`)
     .get({owner,provider,start});
+  if (![usage.settled,usage.pending,usage.carried].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      !Number.isSafeInteger(usage.settled + usage.pending + usage.carried)) throw new Fault(503,"account_unavailable");
+  return usage;
 }

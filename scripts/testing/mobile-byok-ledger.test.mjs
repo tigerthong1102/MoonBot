@@ -38,6 +38,17 @@ beforeEach(async () => {
 });
 afterEach(async () => f.close());
 
+it("rejects unsafe or negative aggregated personal usage", () => {
+  const {db} = f.ledger, now = Date.now();
+  const add = db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,cost,provider) VALUES (?,?,?,'fixture','fixture',?,?, 'openrouter')");
+  add.run(account,randomUUID(),now,Number.MAX_SAFE_INTEGER,null);
+  add.run(account,randomUUID(),now - 86400000,1,null);
+  expect(() => personalUsage(db,account,"openrouter",now)).toThrow("account_unavailable");
+  db.prepare("DELETE FROM mobile_byok_usage WHERE owner=?").run(account);
+  add.run(account,randomUUID(),now,-1,null);
+  expect(() => personalUsage(db,account,"openrouter",now)).toThrow("account_unavailable");
+});
+
 it("upgrades legacy rows twice without changing keys, paid amounts or unresolved holds", async () => {
   const email = account + "@example.test";
   await f.call("/code",null,{email});

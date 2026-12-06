@@ -377,11 +377,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     if (method==="POST" && aiRoutineRoute) {
       if (body.account!==owner) throw new Fault(409,"account_changed");
+      const issuerProof = ["quote","enable"].includes(aiRoutineRoute[1]) ? await routines.issueProof(session.token) : undefined;
       return json(200,withSession(()=> {
         if (aiRoutineRoute[1] === "enable" && session.scheduleGeneration !==
             (routines?.generation(owner) ?? 0))
           throw new Fault(401,"signed_out");
-        return routines.edit(owner,aiRoutineRoute[1],body);
+        return routines.edit(owner,aiRoutineRoute[1],body,issuerProof);
       }));
     }
     const today = since => admitHistory(() => {

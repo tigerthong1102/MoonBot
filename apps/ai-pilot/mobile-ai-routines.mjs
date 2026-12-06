@@ -23,7 +23,7 @@ function input(body,config,owner) {
     nextAt:nextDaily(body.time,body.timeZone,Date.now())};
 }
 
-export function mobileAiRoutines(ledger,gateway,readConfig) {
+export function mobileAiRoutines(ledger,gateway,readConfig,issuer) {
   const {db}=ledger;
   db.exec(`CREATE TABLE IF NOT EXISTS ai_schedule_generations(owner TEXT PRIMARY KEY,generation INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS ai_schedule_quotes(owner TEXT NOT NULL,id TEXT NOT NULL,fingerprint TEXT NOT NULL,
@@ -35,7 +35,16 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
     CREATE INDEX IF NOT EXISTS ai_schedule_due ON ai_schedules(active,nextAt);
     CREATE TABLE IF NOT EXISTS ai_schedule_runs(
     owner TEXT NOT NULL,id TEXT NOT NULL,routine TEXT NOT NULL,version INTEGER NOT NULL,due INTEGER NOT NULL,
-    claimed INTEGER NOT NULL,status TEXT NOT NULL,output TEXT,finished INTEGER,reconcileAt INTEGER,PRIMARY KEY(owner,id),UNIQUE(owner,routine,due));`);
+    claimed INTEGER NOT NULL,status TEXT NOT NULL,output TEXT,finished INTEGER,reconcileAt INTEGER,PRIMARY KEY(owner,id),UNIQUE(owner,routine,due));
+    CREATE TABLE IF NOT EXISTS ai_schedule_dispatch_authority(owner TEXT NOT NULL,id TEXT NOT NULL,PRIMARY KEY(owner,id));
+    CREATE TRIGGER IF NOT EXISTS ai_schedule_dispatch_fence BEFORE UPDATE OF status ON ai_schedule_runs
+    WHEN NEW.status='dispatched' AND OLD.status<>'dispatched' AND NOT EXISTS
+    (SELECT 1 FROM ai_schedule_dispatch_authority WHERE owner=NEW.owner AND id=NEW.id)
+    BEGIN SELECT RAISE(ABORT,'issuer verification required'); END;`);
+  ledger.tx(() => {
+    if (!db.prepare("PRAGMA table_info(ai_schedules)").all().some(column => column.name === "issuerProof"))
+      db.exec("ALTER TABLE ai_schedules ADD COLUMN issuerProof TEXT");
+  });
   const schedule=db.prepare("SELECT * FROM ai_schedules WHERE owner=? AND id=?");
   function listing(owner) {
     return {schedules:db.prepare("SELECT id,prompt,time,timeZone,model,cap,remaining,nextAt,expires,version,active FROM ai_schedules WHERE owner=? ORDER BY rowid DESC LIMIT 32").all(owner),
@@ -45,11 +54,12 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
         CASE WHEN j.status='received' AND r.state='settled' THEN j.output END output FROM ai_schedule_runs j LEFT JOIN requests r USING(owner,id)
         WHERE j.owner=? ORDER BY j.due DESC LIMIT 32`).all(Date.now()-300000,Date.now()-300000,owner)};
   }
-  function edit(owner,op,body) {
+  function edit(owner,op,body,issuerProof) {
     if (op==="list") return listing(owner);
     if (op==="quote") {
       const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner);
-      const now=Date.now(),expires=now+31*day,quoteId=randomUUID();
+      const now=Date.now(),expires=Math.min(now+31*day,issuerProof?.expiresAt ?? 0),quoteId=randomUUID();
+      if (!Number.isSafeInteger(expires) || expires<=now || nextAt>=expires) throw new Fault(409,"routine_changed");
       db.prepare("DELETE FROM ai_schedule_quotes WHERE validUntil<=?").run(now);
       if (db.prepare("SELECT count(*) n FROM ai_schedule_quotes WHERE owner=?").get(owner).n>=32) throw new Fault(429,"account_rate_limit");
       const fingerprint=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs,model,perRunMicros,nextAt,expires]));
@@ -86,8 +96,9 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
       throw new Fault(409,"routine_limit");
     if (db.prepare("SELECT count(*) n FROM ai_schedules WHERE owner=? AND active=1 AND expires>? AND remaining>0").get(owner,Date.now()).n>=4)
       throw new Fault(409,"routine_limit");
-    db.prepare("INSERT INTO ai_schedules VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,1)").run(owner,body.id,body.prompt,body.time,body.timeZone,
-      model,perRunMicros,body.runs,nextAt,intent,fingerprint,quote.expires);
+    if (typeof issuerProof?.proof !== "string" || !issuerProof.proof || !Number.isSafeInteger(issuerProof.expiresAt) || issuerProof.expiresAt < quote.expires) throw new Fault(503,"account_unavailable");
+    db.prepare("INSERT INTO ai_schedules (owner,id,prompt,time,timeZone,model,cap,remaining,nextAt,intent,consent,expires,version,active,issuerProof) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,1,?)").run(owner,body.id,body.prompt,body.time,body.timeZone,
+      model,perRunMicros,body.runs,nextAt,intent,fingerprint,quote.expires,issuerProof.proof);
     return listing(owner);
   }
   function generation(owner) {
@@ -160,11 +171,13 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
     function transition(from,to) {
       return db.prepare("UPDATE ai_schedule_runs SET status=? WHERE owner=? AND id=? AND status=?").run(to,owner,run,from).changes;
     }
-    let hold;
+    let hold, issuerVerified=false;
     try {
+      if (!issuer || !await issuer.check(row.issuerProof,owner)) throw changed();
       const config=readConfig();
       const {request}=input({...row,runs:1},config,owner);
       await gateway.run(owner,run,request,config,undefined,{
+        async verifyIssuer() { if (!await issuer.check(row.issuerProof,owner)) throw changed(); issuerVerified=true; },
         reserve(amount) {
           if (!authorized(amount) || !transition("planned","reserved")) throw changed();
           ledger.claimMobileTrialInTransaction(owner,readConfig());
@@ -172,7 +185,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
         },
         dispatch() {
           const limits=readConfig().managedLimits;
-          if (!authorized(hold) || !limits) return false;
+          if (!issuerVerified || !authorized(hold) || !limits) return false;
           const active=db.prepare("SELECT count(*) n FROM active_requests WHERE owner=? AND expires>?").get(owner,Date.now()).n;
           const rate=db.prepare("SELECT count FROM managed_rate WHERE owner=? AND start>?").get(owner,Date.now()-60000)?.count ?? 0;
           if (active>limits.concurrent || rate>limits.requestsPerMinute) return false;
@@ -182,7 +195,11 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
             (g.end IS NULL AND u.spendExtras=0) OR (?=1 AND o.sku='mobile_trial'))`).get(owner,run,Date.now(),Number(Boolean(limits.trialPaused)));
           if (disallowed) return false;
           const exposure=budgetExposure(db);
-          return exposure.day<=limits.dailyMicros && exposure.month<=limits.monthlyMicros && transition("reserved","dispatched");
+          if (exposure.day>limits.dailyMicros || exposure.month>limits.monthlyMicros) return false;
+          db.prepare("INSERT INTO ai_schedule_dispatch_authority(owner,id) VALUES (?,?)").run(owner,run);
+          const dispatched=transition("reserved","dispatched");
+          db.prepare("DELETE FROM ai_schedule_dispatch_authority WHERE owner=? AND id=?").run(owner,run);
+          return dispatched;
         },
         received(result) {
           db.prepare("UPDATE ai_schedule_runs SET reconcileAt=? WHERE owner=? AND id=?").run(Date.now()+300000,owner,run);
@@ -201,5 +218,5 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
     }
     return true;
   }
-  return {edit,tick,listing,today,revokeOwner,generation};
+  return {edit,tick,listing,today,revokeOwner,generation,issueProof:token => issuer.issue(token)};
 }

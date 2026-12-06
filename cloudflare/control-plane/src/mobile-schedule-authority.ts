@@ -1,0 +1,36 @@
+import { accountSession, type ControlPlaneAuth } from "./auth";
+import { HTTPError, json, readBoundedJSON } from "./http";
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder("utf-8", { fatal: true });
+const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+function decode(value: string): Uint8Array<ArrayBuffer> {
+  if (!/^[A-Za-z0-9_-]+$/.test(value) || value.length > 4096) throw new HTTPError(401, "unauthorized");
+  try { return Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0)); }
+  catch { throw new HTTPError(401, "unauthorized"); }
+}
+async function key(secret: string) {
+  return crypto.subtle.importKey("raw", encoder.encode(secret), { name:"HMAC", hash:"SHA-256" }, false, ["sign", "verify"]);
+}
+
+/** An issuer-bound proof authorizes only a session-liveness query, never account access. */
+export async function issueScheduleProof(request: Request, env: Env, auth: ControlPlaneAuth): Promise<Response> {
+  const account = await accountSession(request, auth);
+  if (!account?.user.emailVerified) throw new HTTPError(401, "unauthorized");
+  const payload = encode(encoder.encode(JSON.stringify({ v:1, owner:account.user.id, session:account.session.id })));
+  const signature = await crypto.subtle.sign("HMAC", await key(env.BETTER_AUTH_SECRET), encoder.encode(`mobile-schedule:${payload}`));
+  return json({ proof:`${payload}.${encode(new Uint8Array(signature))}`, expiresAt:account.session.expiresAt.getTime() });
+}
+
+export async function checkScheduleProof(request: Request, env: Env): Promise<Response> {
+  const body = await readBoundedJSON(request, 8192);
+  if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.proof !== "string" || body.proof.length > 4096) throw new HTTPError(400, "invalid_request");
+  const parts = body.proof.split(".");
+  if (parts.length !== 2 || !await crypto.subtle.verify("HMAC", await key(env.BETTER_AUTH_SECRET), decode(parts[1]), encoder.encode(`mobile-schedule:${parts[0]}`))) throw new HTTPError(401, "unauthorized");
+  let proof: { v?: unknown; owner?: unknown; session?: unknown };
+  try { proof = JSON.parse(decoder.decode(decode(parts[0]))); } catch { throw new HTTPError(401, "unauthorized"); }
+  if (proof.v !== 1 || typeof proof.owner !== "string" || typeof proof.session !== "string" || proof.owner.length > 256 || proof.session.length > 256) throw new HTTPError(401, "unauthorized");
+  const row = await env.DB.prepare('SELECT s."expiresAt" FROM "session" s JOIN "user" u ON u.id=s."userId" WHERE s.id=? AND s."userId"=? AND u."emailVerified"=1').bind(proof.session, proof.owner).first<{ expiresAt: number | string }>();
+  const expiry = row && (typeof row.expiresAt === "number" ? row.expiresAt : Date.parse(row.expiresAt));
+  return json({ active: typeof expiry === "number" && Number.isFinite(expiry) && expiry > Date.now(), owner:proof.owner });
+}

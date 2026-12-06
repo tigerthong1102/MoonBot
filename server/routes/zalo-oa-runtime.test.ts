@@ -7,8 +7,9 @@ import type { createZaloOaRuntimeHost } from "../zalo-oa-runtime-host.ts";
 import { createZaloOaRuntimeRoutes } from "./zalo-oa-runtime.ts";
 
 it("requires the desktop owner and explicit consent before OA receiver activation", async () => {
-  let starts = 0, replies = 0, cursor: unknown;
+  let starts = 0, replies = 0, cursor: unknown; const stopAccount = vi.fn();
   const runtime = { activate: async () => { starts++; return { url: "https://example.test/hooks/zalo-oa/fixture" }; },
+    status: () => undefined, stopAccount,
     read: (_app: string, _account: string, _grant: string, after: unknown) => { cursor = after; return []; },
     sendReply: async () => { replies++; return { state: "acknowledged" }; } } as unknown as ReturnType<typeof createZaloOaRuntimeHost>;
   const route = createZaloOaRuntimeRoutes(true, runtime, () => true);
@@ -41,6 +42,8 @@ it("requires the desktop owner and explicit consent before OA receiver activatio
     expect(replies).toBe(0);
     expect((await call(send)).status).toBe(200);
     expect(replies).toBe(1);
+    expect(await (await call({ action: "stop", appId: "1", accountId: "2" })).json()).toEqual({ state: "stopped" });
+    expect(stopAccount).toHaveBeenCalledWith("1", "2");
   } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
 });
 

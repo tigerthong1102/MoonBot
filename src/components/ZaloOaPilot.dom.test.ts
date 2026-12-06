@@ -50,3 +50,73 @@ it("clears secrets and requires an explicit OA confirmation before saving", asyn
     expect(actions).toEqual(["start", "prepare", "approve", "disconnect"]);
   } finally { flushSync(() => root.unmount()); host.remove(); }
 });
+
+it("offers another OA without removing the saved account", async () => {
+  setLocale("vi");
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit = {}) => init.method === "POST" ? Response.json({}) : Response.json({ connections: [{ appId: "1", accountId: "2" }] }));
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloOaPilot)));
+    await vi.waitFor(() => expect(host.textContent).toContain("Thêm tài khoản OA khác"));
+    const add = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Thêm tài khoản OA khác"))!;
+    add.click(); await vi.waitFor(() => expect(host.querySelectorAll("form input")).toHaveLength(4));
+    const cancel = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Hủy"))!;
+    cancel.click(); await vi.waitFor(() => expect(host.textContent).toContain("Thêm tài khoản OA khác"));
+    expect(host.textContent).toContain("2 (1)");
+  } finally { flushSync(() => root.unmount()); }
+});
+
+it("cancels a start that resolves after the settings view unmounts", async () => {
+  setLocale("vi"); const calls: { action: string; startId?: string }[] = [];
+  let finish!: (response: Response) => void;
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit = {}) => {
+    if (init.method !== "POST") return Response.json({ connections: [] });
+    const body = JSON.parse(String(init.body)) as { action: string; startId?: string }; calls.push(body);
+    if (body.action === "start") return await new Promise<Response>(resolve => { finish = resolve; });
+    return Response.json({ state: "cancelled" });
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  flushSync(() => root.render(createElement(ZaloOaPilot)));
+  await vi.waitFor(() => expect(host.querySelectorAll("form input")).toHaveLength(4));
+  [...host.querySelectorAll<HTMLInputElement>("form input")].forEach((field, i) => { field.value = ["1", "app", "hook", "https://example.test/callback"][i]; });
+  host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(calls.some(row => row.action === "start")).toBe(true));
+  expect(calls.filter(row => row.action === "start")).toHaveLength(1);
+  flushSync(() => root.unmount());
+  finish(Response.json({ authorizationUrl: "https://oauth.zaloapp.com/v4/oa/permission" }));
+  await vi.waitFor(() => expect(calls.filter(row => row.action === "cancel")).toHaveLength(2));
+  const startId = calls.find(row => row.action === "start")!.startId;
+  expect(startId).toBeTruthy(); expect(calls.filter(row => row.action === "cancel").every(row => row.startId === startId)).toBe(true);
+});
+
+it("requires fresh removal approval after connecting a different OA", async () => {
+  setLocale("vi");
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit = {}) => {
+    if (init.method !== "POST") return Response.json({ connections: [{ appId: "1", accountId: "2" }] });
+    const body = JSON.parse(String(init.body)) as { action: string };
+    if (body.action === "start") return Response.json({ authorizationUrl: "https://oauth.zaloapp.com/v4/oa/permission?state=fixture&app_id=1&redirect_uri=https%3A%2F%2Fexample.test%2Fcallback&code_challenge=fixture" });
+    if (body.action === "prepare") return Response.json({ id: "fixture", identity: { accountId: "3", name: "Second OA" } });
+    return Response.json({ accountId: "3" });
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloOaPilot)));
+    await vi.waitFor(() => expect(host.textContent).toContain("Thêm tài khoản OA khác"));
+    (host.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Thêm tài khoản OA khác"))!.click();
+    await vi.waitFor(() => expect(host.querySelectorAll("form input")).toHaveLength(4));
+    [...host.querySelectorAll<HTMLInputElement>("form input")].forEach((field, i) => { field.value = ["1", "app", "hook", "https://example.test/callback"][i]; });
+    host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(host.querySelector("a")).not.toBeNull());
+    host.querySelector<HTMLInputElement>("form input")!.value = "https://example.test/callback?state=fixture&code=code&oa_id=3";
+    host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(host.textContent).toContain("Second OA"));
+    const consent = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!; expect(consent.checked).toBe(false); consent.click();
+    await vi.waitFor(() => expect(host.querySelector<HTMLButtonElement>("button")!.disabled).toBe(false));
+    host.querySelector<HTMLButtonElement>("button")!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("3 (1)"));
+    const remove = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Xóa quyền trên thiết bị"))!;
+    expect(remove.disabled).toBe(true);
+  } finally { flushSync(() => root.unmount()); }
+});

@@ -1,4 +1,5 @@
 {
+  "zaloOaPilot.addAccount": "Thêm tài khoản OA khác",
   "zaloOaPilot.title": "Zalo Official Account (thử nghiệm)",
   "zaloOaPilot.intro": "Cần Zalo OA và ứng dụng Zalo Developers đã được cấp quyền. Bản thử chỉ lưu quyền, chưa bật nhắn tin.",
   "zaloOaPilot.appId": "ID ứng dụng Developers",

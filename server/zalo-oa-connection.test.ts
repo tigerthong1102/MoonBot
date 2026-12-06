@@ -146,3 +146,16 @@ it("recovers an uncertain rotation with a newly verified authorization after loc
     expect(stored).toMatchObject({ value: { refreshToken: "refresh2" } });
   } finally { db.close(); }
 });
+
+it("does not let a stale start cancellation cancel a newer authorization", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const manager = createZaloOaConnectionManager({ ledger: createZaloOaRotationLedger(db), credentials: {} as ZaloOaDesktopCredentials });
+    const first = "71ab96cd-b118-4055-9f3f-d8d1b66ee900", second = "e39efb9b-0e14-4ca1-afb8-24e69b1bbf73";
+    manager.start("owner", "1", "app-secret", "hook-secret", first); manager.cancel("owner", first);
+    manager.start("owner", "1", "app-secret", "hook-secret", second); manager.cancel("owner", first);
+    expect(() => manager.start("owner", "1", "app-secret", "hook-secret", first)).toThrow();
+    manager.cancel("owner", second);
+    expect(() => manager.start("owner", "1", "app-secret", "hook-secret", first)).not.toThrow(); manager.cancel("owner", first);
+  } finally { db.close(); }
+});

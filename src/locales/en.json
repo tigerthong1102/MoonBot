@@ -1,4 +1,5 @@
 {
+  "zaloOaPilot.addAccount": "Add another official account",
   "zaloOaPilot.title": "Zalo Official Account (test)",
   "zaloOaPilot.intro": "Requires an approved Zalo OA and Developer app. This test stores authorization but does not enable messaging.",
   "zaloOaPilot.appId": "Developer app ID",

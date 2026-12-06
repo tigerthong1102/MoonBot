@@ -115,7 +115,7 @@ export function readOwnedTwinFile(path: string): string | undefined {
   return withOwnedTwinFile(path, TWIN_MAX_FILE_BYTES, fd => readFileSync(fd, "utf8"));
 }
 
-export function createAiTwinStore(dataDir: string, workspace: string, checkSources?: CheckTwinSources, onWrite?: () => void) {
+export function createAiTwinStore(dataDir: string, workspace: string, checkSources?: CheckTwinSources, onWrite?: () => void, releaseDetails: () => boolean = () => true) {
   const directory = join(dataDir, AI_TWIN_PRIVATE_DIR);
   const file = join(directory, "profile.json");
   const scopeFile = join(directory, "personal-scope.json");
@@ -201,6 +201,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
   function view(state: StoredState): AiTwinView {
     const { twin, creationEpoch } = state;
     if (!twin) return { twin: null, creationEpoch };
+    if (!releaseDetails()) {
+      const { id, revision, paused, createdAt, updatedAt } = twin;
+      return { twin: { id, revision, paused, createdAt, updatedAt, name: "AI Twin", style: "" }, creationEpoch, statusOnly: true };
+    }
     const saved = twin.lessons ?? [];
     const sources = saved.filter(safeLesson).flatMap(({ origin, question, aliases }) => typeof origin === "object" ? [{ ...origin, questions: [question, ...(aliases ?? [])] }] : []);
     const live = sources.length ? checkSources?.(sources) : undefined;

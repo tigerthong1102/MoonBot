@@ -53,7 +53,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
     setError(false);
     try {
       changed(await api<AiTwinView>(path, {
-        method: "PATCH", timeoutMs: 8_000, body: JSON.stringify({ id: twin.id, revision: twin.revision, ...body }),
+        method: "PATCH", timeoutMs: "enabled" in body && body.enabled ? TWIN_REVIEW_TIMEOUT_MS : 8_000, body: JSON.stringify({ id: twin.id, revision: twin.revision, ...body }),
       }));
       setScopes(null);
     } catch (problem) {

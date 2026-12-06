@@ -267,7 +267,7 @@ class CompanionClient(
 
     suspend fun aiTwin(): AiTwinStatus {
         val client = protectedTwinClient()
-        return client.send(client.makeRequest("GET", "/api/ai-twin"), client.twinRequestClient())
+        return client.send(client.makeRequest("GET", "/api/ai-twin"), client.twinRequestClient(130))
     }
 
     suspend fun askAiTwin(profile: AiTwinProfile, question: String, action: AiTwinAction, provider: AiTwinProvider?): AiTwinAnswer {

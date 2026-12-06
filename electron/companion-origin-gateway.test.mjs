@@ -103,7 +103,7 @@ describe("managed Companion loopback gateway", () => {
   it("leaves enough time for Twin rank, confirmation and drafting", () => {
     expect(companionOriginRequestTimeout("POST", "/api/ai-twin/lookup", 30_000)).toBe(1188_000);
     expect(companionOriginRequestTimeout("POST", "/api/ai-twin/preview?test=1", 30_000)).toBe(188_000);
-    expect(companionOriginRequestTimeout("GET", "/api/ai-twin", 30_000)).toBe(30_000);
+    expect(companionOriginRequestTimeout("GET", "/api/ai-twin", 30_000)).toBe(128_000);
     expect(companionOriginRequestTimeout("POST", "/api/ai-twin/preview/unrelated", 30_000)).toBe(30_000);
   });
 

@@ -152,7 +152,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   }
 }
 
-export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, localRuntime, translate }) {
+export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, inboxProof, localRuntime, translate }) {
   const metadata = createRequire(import.meta.url)("../package.json");
   function origin() {
     return configuredInboxOrigin(process.env.STARTUPBOT_INBOX_ORIGIN, metadata.startupbotInboxOrigin,
@@ -246,7 +246,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         throw Error("pairing_unavailable");
       const current = () => !win.isDestroyed() && isLocal(win) && origin() === base && localRuntime() === runtime;
       const localView = async (route) => {
-        const response = await localRequest(route, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+        const response = await localRequest(route, { headers: inboxProof(route), cache: "no-store", signal: AbortSignal.timeout(10000) });
         if (!response.ok) throw Error("pairing_unavailable");
         return response.json();
       };
@@ -256,7 +256,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         generate: async (body, signal) => {
           if (!current()) throw Error("generated_reply_unavailable");
           const res = await localRequest("/api/ai-twin/inbox-generated", { method: "POST", cache: "no-store", signal,
-            headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+            headers: { "content-type": "application/json", ...inboxProof("/api/ai-twin/inbox-generated", body) }, body: JSON.stringify(body) });
           if (!res.ok || !current()) throw Error("generated_reply_unavailable");
           return res.json();
         },

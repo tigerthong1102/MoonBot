@@ -42,6 +42,7 @@ export interface AiTwinProfile {
 }
 
 export interface AiTwinView {
+  statusOnly?: true;
   twin: AiTwinProfile | null;
   creationEpoch: string;
   preview?: AiTwinPreviewProvider;

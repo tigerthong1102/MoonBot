@@ -889,7 +889,9 @@ public struct CompanionClient: Sendable {
 
     public func aiTwin() async throws -> AiTwinStatus {
         let client = try protectedTwinClient()
-        return try await client.send(client.makeRequest("GET", "/api/ai-twin"), as: AiTwinStatus.self)
+        var request = try client.makeRequest("GET", "/api/ai-twin")
+        request.timeoutInterval = 130
+        return try await client.send(request, as: AiTwinStatus.self)
     }
 
     public func askAiTwin(_ profile: AiTwinProfile, question: String,

@@ -328,7 +328,7 @@ export function createAiTwinHost(deps: {
     }
   }
 
-  function storeFor(auth: RequestAuth) {
+  function storeFor(auth: RequestAuth, releaseDetails?: () => boolean) {
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       const valid = new Set<string>();
       if (!transcriptCurrent()) return valid;
@@ -378,7 +378,7 @@ export function createAiTwinHost(deps: {
       }
       if (!transcriptCurrent() || ![...(scope?.selected ?? []), ...sources.map(source => source.thread)].every(sourceCurrent)) return new Set<string>();
       return recheckSelectedConflicts(scope, sources, valid);
-    }, refreshWatched);
+    }, refreshWatched, releaseDetails);
   }
 
   if (deps.enabled) store.onChange(change => {

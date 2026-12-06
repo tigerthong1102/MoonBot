@@ -39,7 +39,13 @@ export function AiTwinSettings() {
   const generation = authority.current;
   const reviewGeneration = reviewSerial.current;
   const current = () => alive.current && authority.current === generation;
-  const accept = (next: AiTwinView) => { if (current()) setView(next); };
+  const accept = (next: AiTwinView) => {
+    if (!current()) return;
+    if (next.statusOnly) {
+      setView(null);
+      setLoadAttempt(attempt => attempt + 1);
+    } else setView(next);
+  };
   const visibleLessons = (view?.lessons ?? []).map(lesson => lesson.id).join(",");
   const twin = view?.twin;
   const version = view && (twin ? `profile:${twin.id}:${twin.revision}` : `creation:${view.creationEpoch}`);
@@ -150,7 +156,7 @@ export function AiTwinSettings() {
     try {
       const result = await request;
       if (!current()) return;
-      setView(result);
+      accept(result);
       if (!result.twin) setExample(null);
       closeDraft();
       setDeleteVersion(null);

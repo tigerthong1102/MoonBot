@@ -82,6 +82,7 @@ afterAll(async () => {
 describe("preparing a harness response for a device", () => {
   it("extends the deadline only for authorized long-running phone actions", () => {
     expect(proxyHeadersTimeoutMs("/api/bots/b1/secret-cards/m1/provide")).toBe(105_000);
+    expect(proxyHeadersTimeoutMs("/api/ai-twin")).toBe(125_000);
     expect(proxyHeadersTimeoutMs("/api/ai-twin/lookup?test=1")).toBe(1185_000);
     expect(proxyHeadersTimeoutMs("/api/ai-twin/preview")).toBe(185_000);
     expect(proxyHeadersTimeoutMs("/api/ai-twin/preview/unrelated")).toBe(30_000);

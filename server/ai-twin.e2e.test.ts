@@ -230,7 +230,8 @@ it("stores only explicitly approved owner lessons and looks them up offline with
     const removed = await request(AI_TWIN_LESSONS_PATH, "DELETE", { ...version, lessonId: learned.id });
     expect(removed.status).toBe(200);
     const replaced = (await removed.json()) as AiTwinView;
-    expect(replaced.lessons).toEqual([]);
+    expect(replaced.statusOnly).toBe(true);
+    expect(((await (await call()).json()) as AiTwinView).lessons).toEqual([]);
     expect((await request(AI_TWIN_LOOKUP_PATH, "POST", lookup)).status).toBe(409);
     expect(await (await request(AI_TWIN_LOOKUP_PATH, "POST", { ...lookup, revision: replaced.twin!.revision })).json()).toEqual({ lesson: null });
     expect(readFileSync(join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "profile.json"), "utf8")).not.toContain(answer);
@@ -469,7 +470,8 @@ it("reviews older private chat answers by revision and learns style only from pr
       ...version, revision: revokedView.twin!.revision, ...lessonFromExample, question: "Một bài học sao chép từ nguồn đã thu hồi?",
     });
     expect(blockedSave.status).toBe(409);
-    expect(revokedView.lessons).toEqual(approvedView.lessons);
+    expect(revokedView.statusOnly).toBe(true);
+    expect(((await (await call()).json()) as AiTwinView).lessons).toEqual(approvedView.lessons);
     expect(await learning()).toMatchObject({ examples: [] });
     expect((await learning()).style).toBeUndefined();
     const allPath = AI_TWIN_LEARNING_PATH + "/all-personal";
@@ -511,7 +513,8 @@ it("reviews older private chat answers by revision and learns style only from pr
     const current = await (await call()).json() as AiTwinView;
     const disable = await request(allPath, "PATCH", { id: current.twin!.id, revision: current.twin!.revision, enabled: false });
     expect(disable.status).toBe(200);
-    const disabled = await disable.json() as AiTwinView;
+    expect(await disable.json()).toMatchObject({ statusOnly: true });
+    const disabled = await (await call()).json() as AiTwinView;
     expect(disabled.lessons?.some(lesson => lesson.answer === future.answer)).toBe(false);
     const scopeFile = join(fixture.info.dataDir, AI_TWIN_PRIVATE_DIR, "personal-scope.json");
     writeFileSync(scopeFile, JSON.stringify({ twin: revokedView.twin!.id, revision: revokedView.twin!.revision, enabled: true }), { mode: 0o600 });
@@ -663,7 +666,8 @@ it("forgets exactly the selected lessons and their grants only for the owner", a
     expect((await (await call()).json() as AiTwinView).lessons).toHaveLength(3);
     const removed = await request(AI_TWIN_FORGET_MANY_PATH, "DELETE", body);
     expect(removed.status).toBe(200);
-    const after = await removed.json() as AiTwinView;
+    expect(await removed.json()).toMatchObject({ statusOnly: true });
+    const after = await (await call()).json() as AiTwinView;
     expect(after.lessons?.map((lesson) => lesson.id)).toEqual([kept]);
     expect(after.controls?.delegations).toEqual([{ room: group.id, lesson: kept }]);
     expect((await request(AI_TWIN_FORGET_MANY_PATH, "DELETE", body)).status).toBe(409);

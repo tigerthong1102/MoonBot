@@ -1149,11 +1149,12 @@ it.each([false, true])("requires independent approval before testing supplied te
     const stale = await f.call("", { ...f.version(), revision: 999, name: "Fixture", style: marker, paused: false }, "PATCH");
     expect(stale).toMatchObject({status: 409, data: {error: "twin_changed"}});
     const prior = f.version().revision;
-    f.review.mockResolvedValue(false);
+    const previewKey = (await f.call()).data.preview!.key;
+    f.review.mockClear().mockResolvedValue(false);
     const refused = [
       await f.call("", { ...f.version(), name: "Fixture", style: marker, paused: false }, "PATCH"),
       await f.call("/lessons", { ...f.version(), saveAsLesson: true, question: "Which phrase?", answer: marker }),
-      await f.call("/preview", { ...f.version(), key: (await f.call()).data.preview!.key, question: marker, useProvider: true }),
+      await f.call("/preview", { ...f.version(), key: previewKey, question: marker, useProvider: true }),
     ];
     for (const result of refused) expect(result).toMatchObject({ status: 409, data: { error: "twin_review_declined" } });
     expect(f.review).toHaveBeenCalledTimes(3);
@@ -1185,8 +1186,8 @@ it("keeps pause available and rejects a phone approval after revocation", async 
   const f = await fixture();
   await f.call("/phone", { ...f.version(), enabled: true }, "PATCH");
   f.policy.phone = true;
-  f.review.mockImplementationOnce(async () => { f.host.revokeDevice("fixture"); return true; });
   const request = { ...f.version(), key: (await f.call()).data.preview!.key, question: "What time?", useProvider: true };
+  f.review.mockClear().mockImplementationOnce(async () => { f.host.revokeDevice("fixture"); return true; });
   expect((await f.call("/preview", request)).status).toBe(409);
   expect(f.writer).not.toHaveBeenCalled();
   f.policy.phone = false;
@@ -1238,4 +1239,17 @@ it("discards a learning review if the owner changes the selected sources while i
     return true;
   });
   expect(await f.call("/learning")).toMatchObject({ status: 409, data: { error: "twin_changed" } });
+});
+
+it("returns only the pause acknowledgment when private profile reads have been declined", async () => {
+  const f = await fixture();
+  f.review.mockResolvedValue(false);
+  for (const path of ["", "/inbox-exact-lessons"]) {
+    expect(await f.call(path)).toMatchObject({ status: 409, data: { error: "twin_review_declined" } });
+  }
+  const { data } = await f.call("", { ...f.version(), paused: true }, "PATCH");
+  expect(data).toMatchObject({ statusOnly: true, twin: { paused: true, style: "" } });
+  expect(data).not.toHaveProperty("lessons");
+  expect(data).not.toHaveProperty("unavailableLessonIds");
+  expect(data).not.toHaveProperty("preview");
 });

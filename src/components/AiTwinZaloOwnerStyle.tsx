@@ -46,7 +46,12 @@ function Editor({ twin, refresh }: { twin: AiTwinProfile; refresh: () => void })
       const result = await api<Proposal | { ok: true }>(ZALO_OWNER_STYLE_PATH, { ...options, method: "POST", signal: controller.signal, timeoutMs: body.action === "propose" ? TWIN_REVIEW_TIMEOUT_MS : options.timeoutMs,
         body: JSON.stringify({ id: twin.id, revision: twin.revision, ...body }) });
       if (controller.signal.aborted) return;
-      if ("proposalId" in result) { setProposal(result); setTraits(result.traits); }
+      if ("proposalId" in result) {
+        if (field.current) field.current.value = "";
+        setConsent(false);
+        setProposal(result);
+        setTraits(result.traits);
+      }
       else { setProposal(undefined); setTraits([]); if (body.action !== "decline") refresh(); }
     } catch { if (!controller.signal.aborted) { setProposal(undefined); setTraits([]); setIssue(true); } }
     finally { if (!controller.signal.aborted) { active.current = null; setBusy(false); } }
@@ -54,8 +59,7 @@ function Editor({ twin, refresh }: { twin: AiTwinProfile; refresh: () => void })
   function propose(event: FormEvent) {
     event.preventDefault();
     if (!consent || !field.current || busy) return;
-    const sample = field.current.value; field.current.value = "";
-    setConsent(false);
+    const sample = field.current.value;
     void submit({ action: "propose", provenance: "owner-desktop-editor", authorConsent: true, sample });
   }
 
@@ -69,10 +73,10 @@ function Editor({ twin, refresh }: { twin: AiTwinProfile; refresh: () => void })
     </div>}
     {ready && !twin.paused && !proposal && <form className="grid gap-2" onSubmit={propose} autoComplete="off">
       <SettingsField label={t("zaloStyle.input")} hint={t("zaloStyle.scope")}>
-        <textarea ref={field} required minLength={12} maxLength={750} rows={3} spellCheck={false}
+        <textarea ref={field} disabled={busy} required minLength={12} maxLength={750} rows={3} spellCheck={false}
           onPaste={e => e.preventDefault()} onDrop={e => e.preventDefault()} className={SETTINGS_INPUT} />
       </SettingsField>
-      <label className="flex gap-2"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
+      <label className="flex gap-2"><input type="checkbox" disabled={busy} checked={consent} onChange={e => setConsent(e.target.checked)} />
         {t("zaloStyle.attest")}</label>
       <button type="submit" className="ui-button justify-self-start" disabled={busy || !consent}>{t("zaloStyle.propose")}</button>
     </form>}

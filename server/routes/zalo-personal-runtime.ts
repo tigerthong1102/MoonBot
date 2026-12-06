@@ -49,10 +49,10 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
       }
       if (input.action === "start") {
         if (input.automatic && !input.autoConfirmed) return json(res, 400, { error: "confirmation-required" });
-        const disconnect = () => runtime.stop(input.accountId); res.once("close", disconnect);
-        try { await runtime.start(input.accountId, input.grantId, input.automatic === true); } finally { res.off("close", disconnect); }
+        const controller = new AbortController(), disconnect = () => controller.abort(); res.once("close", disconnect);
+        try { await runtime.start(input.accountId, input.grantId, input.automatic === true, controller.signal); } finally { res.off("close", disconnect); }
         if (!res.destroyed) return json(res, 200, { state: runtime.status(input.accountId), autoState: runtime.autoStatus(input.accountId), ...(runtime.sendHeld(input.accountId) ? { sendHeld: true } : {}) });
-        runtime.stop(input.accountId); return;
+        return;
       }
       let release: (() => void) | undefined, unblock: (() => void) | undefined;
       if (input.action === "revoke") { unblock = runtime.blockAccount(input.accountId); try { release = acquireLease(input.accountId); } catch { unblock(); throw Error("unavailable"); } }

@@ -42,6 +42,41 @@ it("releases the hold when a peer revokes the grant during key provisioning",asy
  await worker.tick();expect(calls).toBe(0);
  expect(peer.db.prepare("SELECT state,cost FROM requests").get()).toMatchObject({state:"retryable",cost:0});
 });
+it("rejects a stale enable when a different session is revoked during issuer verification",async()=>{
+  const second=await f.login("alice"), third=await f.login("alice");
+  const sessions=(await (await f.call("/sessions",third,{account:"alice"})).json()).sessions;
+  const target=sessions.find(row=>row.current).id;
+  const quote=await (await f.call("/ai-routines/quote",alice,body)).json();
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();
+  f.behavior.beforeMe=()=>{f.behavior.beforeMe=null;entered.resolve();return release.promise;};
+  const pending=f.call("/ai-routines/enable",alice,{...body,...quote,consent:"schedule-managed-ai"});
+  await entered.promise;
+  try {expect((await f.call("/sessions/revoke",second,{account:"alice",sessionId:target})).status).toBe(200);}
+  finally {release.resolve();}
+  expect((await pending).status).toBe(401);
+  expect(other.listing("alice").schedules).toHaveLength(0);
+});
+it("stops scheduled spending when the owner signs out or revokes sessions",async()=>{
+  await enable();
+  expect((await f.call("/sessions/logout-all",alice,{account:"alice"})).status).toBe(200);
+  await worker.tick();
+  expect(calls).toBe(0);
+  expect(other.listing("alice").schedules[0].active).toBe(0);
+});
+it("does not dispatch a reserved run after logout-all during provisioning",async()=>{
+  await enable();
+  beforeKey=async()=>expect((await f.call("/sessions/logout-all",alice,{account:"alice"})).status).toBe(200);
+  await worker.tick();
+  expect(calls).toBe(0);
+  expect(peer.db.prepare("SELECT state,cost FROM requests").get()).toMatchObject({state:"retryable",cost:0});
+});
+it("stops schedules on sign-out without affecting another owner",async()=>{
+  await enable();
+  expect((await f.call("/logout",alice,{})).status).toBe(200);
+  await worker.tick();
+  expect(calls).toBe(0);
+  expect(other.listing("alice").schedules[0].active).toBe(0);
+});
 it("preserves the hold after loss of a dispatched reply and never repeats that occurrence",async()=>{
  await enable();fail=true;await worker.tick();await other.tick();
  expect(calls).toBe(1);expect(other.listing("alice").runs[0].status).toBe("unconfirmed");

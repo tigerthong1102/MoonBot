@@ -99,7 +99,7 @@ struct ManagedAiSchedulesView: View {
         .sheet(item:$review) { item in
             NavigationStack {
                 Form {
-                    Text("Allow StartupBot to send this instruction to the external AI provider and charge your wallet on schedule, even while your phone is offline? You can stop future runs here.")
+                    Text("Allow StartupBot to send this instruction to the external AI provider and charge your wallet on schedule, even while your phone is offline? You can stop future runs here. Signing out or revoking a session stops your active schedules.")
                     Text(verbatim:item.input.prompt)
                     Text(verbatim:"\(item.input.time) · \(item.input.timeZone) · \(item.quote.model)")
                     LabeledContent("Maximum runs",value:String(item.input.runs))

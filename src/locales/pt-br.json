@@ -11,7 +11,7 @@
   "mobileChat.aiState_reserved": "Créditos reservados",
   "mobileChat.aiState_skipped": "Ignorada",
   "mobileChat.aiState_unconfirmed": "Resultado não confirmado",
-  "mobileChat.aiConsent": "Permitir que o StartupBot envie esta instrução ao provedor de IA e cobre sua carteira uma vez por dia agendado, mesmo com seu telefone offline? Você pode interromper as próximas execuções aqui.",
+  "mobileChat.aiConsent": "Permitir que o StartupBot envie esta instrução ao provedor de IA e cobre sua carteira uma vez por dia agendado, mesmo com seu telefone offline? Você pode interromper as próximas execuções aqui. Sair da conta ou revogar uma sessão interrompe as agendas ativas.",
   "mobileChat.aiPerRun": "Máximo por execução",
   "mobileChat.aiPrompt": "Instrução para a IA",
   "mobileChat.aiReview": "Revisar agenda e custo",

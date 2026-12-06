@@ -289,9 +289,14 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         return json(200, { ok: true });
       }
       session = sessions.read(req, companion);
+      const scheduleGeneration = routines?.generation(session.owner) ?? 0;
+      session.scheduleGeneration = scheduleGeneration;
       session.transferSource = companion && req.headers["x-startupbot-transfer-source"] === "1";
       if (method === "POST" && (path === "/mobile/logout" || path === "/api/auth/logout")) {
-        sessions.revoke(res, session.hash);
+        ledger.tx(() => {
+          routines?.revokeOwner(session.owner);
+          sessions.revoke(res, session.hash);
+        });
         try { await accounts.signOut(session.token); } catch (error) {
           if (!(error instanceof ControlPlaneError)) throw error;
         }
@@ -326,10 +331,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         const target = all ? null : body.sessionId;
         if (!all && (typeof target !== "string" || !target || target.length > 256)) throw new Fault(400, "invalid_session");
         let dispatched = false;
-        const retire = () => revokeWalletSessions(ledger, owner, target);
+        const retire = () => revokeWalletSessions(ledger, owner, target, () => routines?.revokeOwner(owner));
         try {
           await accounts.revokeAccountSessions(session.token, target, () => {
-            revokeWalletSessions(ledger,owner,target,requireCurrentSession);
+            revokeWalletSessions(ledger,owner,target,() => { requireCurrentSession(); routines?.revokeOwner(owner); });
             dispatched = true;
           });
         } finally {
@@ -372,7 +377,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     if (method==="POST" && aiRoutineRoute) {
       if (body.account!==owner) throw new Fault(409,"account_changed");
-      return json(200,withSession(()=>routines.edit(owner,aiRoutineRoute[1],body)));
+      return json(200,withSession(()=> {
+        if (aiRoutineRoute[1] === "enable" && session.scheduleGeneration !==
+            (routines?.generation(owner) ?? 0))
+          throw new Fault(401,"signed_out");
+        return routines.edit(owner,aiRoutineRoute[1],body);
+      }));
     }
     const today = since => admitHistory(() => {
       native.roster(owner);

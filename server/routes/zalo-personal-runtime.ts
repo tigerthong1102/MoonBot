@@ -62,7 +62,7 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         }
         const grant = inbox.grant(input.grantId);
         if (!grant || grant.adapter !== "personal" || grant.accountId !== input.accountId) return json(res, 404, { error: "scope-unavailable" });
-        if (input.action === "read") return json(res, 200, { events: inbox.read(input.grantId, 100) });
+        if (input.action === "read") return json(res, 200, { events: inbox.readLatest(input.grantId, 100) });
         return json(res, 200, { removed: inbox.revoke(input.grantId) });
       } finally { try { db?.close(); } finally { try { release?.(); } finally { unblock?.(); } } }
     } catch { if (!res.destroyed) return json(res, 503, { error: "runtime-unavailable" }); }

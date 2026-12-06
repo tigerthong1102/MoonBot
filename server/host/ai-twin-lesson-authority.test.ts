@@ -14,7 +14,7 @@ import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
-async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false, hosted = false) {
+async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false, { hosted = false, closeConnections = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "twin-sources-"));
   onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
   const store = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
@@ -26,7 +26,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const disk = createAiTwinStore(dir, "fixture");
   const twin = disk.create({ name: "Fixture", creationEpoch: "initial", creationId: randomUUID(), createConsent: true }).view.twin!;
   disk.setLearning({ id: twin.id, revision: twin.revision, thread, enabled: true });
-  const policy = { source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false };
+  const policy = { source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false, databaseCurrent: true };
   const ownerThread = vi.fn(() => policy.source);
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
   const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
@@ -39,7 +39,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
     visible: () => ({ bot: id => policy.visible && (!visibleBots || visibleBots.has(id)), thread: () => policy.visible, group: () => true }),
     ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
     ...(verified && { verifiedAutomaticLearning: () => policy.verified }),
-    ...(desktopProof && { desktopProof: { ...desktopTwinProvenance, personal: () => true } }),
+    ...(desktopProof && { desktopProof: { ...desktopTwinProvenance, personal: () => true, fileCurrent: () => policy.databaseCurrent && desktopTwinProvenance.fileCurrent() } }),
     requiresCompleteOwnerHistory: () => policy.completeHistory,
     verifiedHistoryOwners: (_thread, actors) => policy.source && [...actors].every(actor => actor === "fixture-owner"),
     roomReady: () => true, roomSendRefused: () => null, sender: () => undefined,
@@ -58,7 +58,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const origin = `http://127.0.0.1:${address.port}`;
   async function call(path = "", body?: object, method = body ? "POST" : "GET") {
     const response = await fetch(origin + AI_TWIN_PATH + path, {
-      method, headers: { "content-type": "application/json", connection: "close" }, ...(body && { body: JSON.stringify(body) }),
+      method, headers: { "content-type": "application/json", ...(closeConnections ? { connection: "close" } : {}) }, ...(body && { body: JSON.stringify(body) }),
     });
     return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null } };
   }
@@ -939,6 +939,11 @@ it("learns future desktop sends only while their local owner proof is valid", as
     example: { thread: future, message: answer.id, digest: offered!.digest } };
   expect((await f.call("/lessons", approval)).status).toBe(200);
   expect((await f.call()).data.lessons).toHaveLength(1);
+  f.policy.databaseCurrent = false;
+  expect(await inspect()).toEqual([]);
+  expect((await f.call("/lookup", { ...f.version(), question: approval.question })).data.lesson).toBeNull();
+  f.policy.databaseCurrent = true;
+  expect((await inspect()).some(row => row.digest === offered!.digest)).toBe(true);
   f.store.patchMessage(future, answer.id, { requestPending: false, turnId: "test-turn" });
   expect((await f.call()).data.lessons).toHaveLength(1);
   f.store.patchMessage(future, answer.id, { text: "Every Saturday." });
@@ -981,6 +986,63 @@ it("checks every owner receipt when an eligible conversation exceeds 128 owner m
   expect((await f.call()).data.lessons).toEqual([]);
   expect(fallback).not.toHaveBeenCalled();
 }, 30_000);
+
+it("resumes desktop evidence across batches and rechecks a cached source after receipt loss", async () => {
+  const f = await fixture(false, undefined, true, { closeConnections: true });
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  const sources: { thread: string; answer: string }[] = [];
+  for (let source = 0; source < 3; source++) {
+    const bot = f.store.createBot({ name: `Owner ${source}` }, { seedMessages: false });
+    const thread = bot.threadId;
+    desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+    const write = async (text: string, replyToId?: string) => {
+      const sendId = randomUUID();
+      const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+        ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", sendId, text, replyToId }),
+      }));
+      if (!("message" in result)) throw new Error("Missing desktop row");
+      return result.message;
+    };
+    for (let n = 0; n < 1_998; n++) await write(`Owner note ${source}-${n}.`);
+    const question = await write(`When does delivery ${source} arrive?`);
+    const answer = await write(`Delivery ${source} arrives on Friday.`, question.id);
+    sources.push({ thread, answer: answer.id });
+  }
+  const inspect = async () => (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  let view = await inspect();
+  expect(view.personalDiscovery).toBe("scanning");
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBeUndefined();
+  for (const source of sources) expect(view.examples.some(row => row.message === source.answer)).toBe(true);
+  f.policy.source = false;
+  expect((await inspect()).examples).toEqual([]);
+  f.policy.source = true;
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(sources[2]!.thread, sources[2]!.answer);
+  view = await inspect();
+  expect(view.examples.some(row => row.message === sources[2]!.answer)).toBe(false);
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(sources[1]!.thread, sources[1]!.answer);
+  view = await inspect();
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBeUndefined();
+  expect(view.examples.some(row => row.message === sources[0]!.answer)).toBe(true);
+  expect(view.examples.some(row => row.message === sources[1]!.answer || row.message === sources[2]!.answer)).toBe(false);
+  for (const source of sources.slice(1)) {
+    expect((await f.call("/learning", { ...f.version(), thread: source.thread, enabled: true }, "PATCH")).status).toBe(200);
+  }
+  view = await inspect();
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBeUndefined();
+  for (const source of sources) expect(view.examples.some(row => row.message === source.answer)).toBe(true);
+  f.policy.source = false;
+  expect((await inspect()).examples).toEqual([]);
+  f.policy.source = true;
+  f.store.appendMessage(sources[0]!.thread, { role: "bot", kind: "text", text: "One more message." });
+  view = await inspect();
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBe("too_large");
+}, 180_000);
 it("requires individual confirmation for older desktop answers and withdraws them when the source becomes external", async () => {
   const f = await fixture(false, undefined, true);
   f.store.appendMessage(f.thread, { role: "user", kind: "text", queueId: randomUUID(), relayed: true, text: "Queued delivery from elsewhere." });
@@ -1084,7 +1146,8 @@ it.each([true, false])("withholds an approved answer after a direct same-source 
 });
 
 it.each([false, true])("recovers a confirmed desktop lesson through long bot-only continuations (second source=%s)", async secondSource => {
-  const f = await fixture(false, undefined, true);
+  // The synchronous history writes can outlast the local HTTP keep-alive timeout.
+  const f = await fixture(false, undefined, true, { closeConnections: true });
   const confirmed = { ...f.approved, example: { ...f.approved.example, confirmMyAnswer: true } };
   const approved = (await f.call("/lessons", confirmed)).data;
   expect(approved.lessons).toHaveLength(1);
@@ -1211,7 +1274,7 @@ it("does not expose held-secret membership through learned conversation suggesti
 });
 
 it("rejects hosted profile edits without an independent owner review channel", async () => {
-  const f = await fixture(false, undefined, false, true);
+  const f = await fixture(false, undefined, false, { hosted: true });
   const revision = f.version().revision;
   const remove = addHeldSecretScrubber(value => value.replaceAll("synthetic-fixture-word", "[held]"));
   try {

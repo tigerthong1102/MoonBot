@@ -1,6 +1,9 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "This removes the account from this device. It does not erase account history or revoke other sessions." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thao tác này xóa tài khoản khỏi thiết bị này. Lịch sử tài khoản và các phiên khác không bị xóa hoặc thu hồi."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Remove a conta deste dispositivo. O histórico e outras sessões não são apagados ou revogados."}}}},
+    "Other accounts" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tài khoản khác"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Outras contas"}}}},
+    "Standalone account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tài khoản độc lập"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conta independente"}}}},
     "Sign in to another account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng tài khoản khác"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar com outra conta"}}}},
     "Sign in to your account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập vào tài khoản của bạn"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar na sua conta"}}}},
     "Change anyway" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Vẫn thay đổi"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar mesmo assim"}}}},

@@ -7,10 +7,12 @@ import { SETTINGS_INPUT } from "./SettingsPrimitives";
 const path = "/api/zalo-personal/runtime";
 const request = { mode: "same-origin", cache: "no-store", redirect: "error", timeoutMs: 30000 } as const;
 type Grant = { grantId: string; conversationId: string; conversationType: "direct" | "group"; senderId: string };
-type Event = { messageId: string; timestamp: number; text: string };
+type Event = { messageId: string; timestamp: number; text: string; needsManualReply?: boolean };
 type Friend = { id: string; name: string };
 type ReceiverState = "starting" | "connecting" | "listening" | "sending" | "stopping" | "coverage-unknown" | "stopped";
 type AutoState = "idle" | "working" | "paused" | "unknown";
+type ActiveScope = { grantId: string; automatic: boolean };
+const parseActiveScope = (value: ActiveScope | undefined): ActiveScope | undefined => value && /^[0-9a-f-]{36}$/i.test(value.grantId) && typeof value.automatic === "boolean" ? value : undefined;
 const parseAutoState = (value: unknown): AutoState | undefined => value === "idle" || value === "working" || value === "paused" || value === "unknown" ? value : undefined;
 const receiverState = (value: string): ReceiverState => value === "starting" || value === "connecting" || value === "listening" ||
   value === "sending" || value === "stopping" || value === "coverage-unknown" || value === "stopped" ? value : "coverage-unknown";
@@ -26,16 +28,19 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
   const [directoryConsent, setDirectoryConsent] = useState(false), [friends, setFriends] = useState<Friend[]>(), [page, setPage] = useState(1), [hasMore, setHasMore] = useState(false);
   const [selfConsent, setSelfConsent] = useState(false);
   const selfSelected = grants.some(row => row.grantId === selected && row.conversationType === "direct" && row.senderId === account);
+  const [activeScope, setActiveScope] = useState<ActiveScope>();
+  const [oversizedCount, setOversizedCount] = useState(0);
+  const [grantsLoaded, setGrantsLoaded] = useState(false);
   useEffect(() => { if (!accounts.includes(account)) setAccount(accounts[0] ?? ""); }, [accounts, account]);
   useEffect(() => {
-    setAvailable(false); setGrants([]); setSelected(""); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); setSendState(undefined); setAutomatic(false); setAutoAvailable(false); setAutoState(undefined); setDirectoryConsent(false); setSelfConsent(false); setFriends(undefined); setPage(1); setHasMore(false); setState("stopped");
+    setAvailable(false); setGrants([]); setGrantsLoaded(false); setSelected(""); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); setSendState(undefined); setAutomatic(false); setAutoAvailable(false); setAutoState(undefined); setActiveScope(undefined); setOversizedCount(0); setDirectoryConsent(false); setSelfConsent(false); setFriends(undefined); setPage(1); setHasMore(false); setState("stopped");
     if (!account) return;
     const controller = new AbortController();
     void fetch(path, { ...request, method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "status", accountId: account }) }).then(async response => {
       if (!response.ok || controller.signal.aborted) return;
-      const result = await response.json() as { state: string; autoAvailable?: boolean; autoState?: unknown };
-      if (!controller.signal.aborted) { setState(receiverState(result.state)); setAutoAvailable(result.autoAvailable === true); setAutoState(parseAutoState(result.autoState)); setAvailable(true); }
+      const result = await response.json() as { state: string; autoAvailable?: boolean; autoState?: unknown; activeScope?: ActiveScope; oversizedCount?: number };
+      if (!controller.signal.aborted) { const scope = parseActiveScope(result.activeScope); setState(receiverState(result.state)); setAutoAvailable(result.autoAvailable === true); setAutoState(parseAutoState(result.autoState)); setActiveScope(scope); if (scope) setSelected(scope.grantId); setOversizedCount(result.oversizedCount ?? 0); setAvailable(true); }
     }).catch(() => {});
     return () => controller.abort();
   }, [account]);
@@ -47,15 +52,15 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
         if (!Array.isArray(result.grants) || result.grants.length > 32 || result.grants.some(row => !row || typeof row.grantId !== "string" ||
           !/^[0-9a-f-]{36}$/i.test(row.grantId) || !/^[1-9][0-9]{0,31}$/.test(row.conversationId) || !/^[1-9][0-9]{0,31}$/.test(row.senderId) ||
           !["direct", "group"].includes(row.conversationType))) throw Error();
-        if (!controller.signal.aborted) setGrants(result.grants);
-      }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+        if (!controller.signal.aborted) { setGrants(result.grants); setGrantsLoaded(true); }
+      }).catch(() => { if (!controller.signal.aborted) { setFailed(true); setGrantsLoaded(true); } });
     return () => controller.abort();
   }, [account, available]);
   useEffect(() => {
     if (!available || !account || !["starting", "connecting", "listening", "sending", "stopping"].includes(state)) return;
     const controller = new AbortController(); let timer: number;
-    const check = () => { void api<{ state: string; autoAvailable?: boolean; autoState?: unknown }>(path, { ...request, signal: controller.signal, method: "POST", body: JSON.stringify({ action: "status", accountId: account }) })
-      .then(result => { if (!controller.signal.aborted) { setState(receiverState(result.state)); setAutoAvailable(result.autoAvailable === true); setAutoState(parseAutoState(result.autoState)); timer = window.setTimeout(check, 5000); } })
+    const check = () => { void api<{ state: string; autoAvailable?: boolean; autoState?: unknown; activeScope?: ActiveScope; oversizedCount?: number }>(path, { ...request, signal: controller.signal, method: "POST", body: JSON.stringify({ action: "status", accountId: account }) })
+      .then(result => { if (!controller.signal.aborted) { setState(receiverState(result.state)); setAutoAvailable(result.autoAvailable === true); setAutoState(parseAutoState(result.autoState)); setActiveScope(parseActiveScope(result.activeScope)); setOversizedCount(result.oversizedCount ?? 0); timer = window.setTimeout(check, 5000); } })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); }); };
     timer = window.setTimeout(check, 5000);
     return () => { controller.abort(); window.clearTimeout(timer); };
@@ -70,7 +75,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
       const sender = kind === "direct" ? conversationId : senderId;
       const result = await call<{ grantId: string }>({ action: "enroll", accountId: account, conversationId, senderId: sender, conversationType: kind, confirmed: true });
       setGrants(current => [...current, { grantId: result.grantId, conversationId, conversationType: kind, senderId: sender }]);
-      setSelected(result.grantId); setAutomatic(false); setConversationId(""); setSenderId(""); setConfirmed(false);
+      setSelected(result.grantId); setAutomatic(false); setEvents(undefined); setReplySource(undefined); setSendConfirmed(false); setConversationId(""); setSenderId(""); setConfirmed(false);
     } catch { setFailed(true); } finally { setBusy(false); }
   }
   async function control(action: "start" | "stop" | "read" | "revoke") {
@@ -81,14 +86,14 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
         ...(action === "stop" ? {} : { grantId: selected }), ...(action === "revoke" ? { confirmed: true } : {}),
         ...(action === "start" && automatic ? { automatic: true, autoConfirmed: true } : {}) });
       if (action === "start" || action === "stop") setState(receiverState(result.state ?? "stopped"));
-      if (action === "start") setAutoState(parseAutoState(result.autoState));
-      if (action === "stop") setAutoState(undefined);
+      if (action === "start") { setAutoState(parseAutoState(result.autoState)); setActiveScope({ grantId: selected, automatic }); }
+      if (action === "stop" && result.state === "stopped") { setAutoState(undefined); setActiveScope(undefined); }
       if (action === "read") {
         if (!Array.isArray(result.events) || result.events.length > 100 || result.events.some(event => !event || typeof event.messageId !== "string" ||
           typeof event.text !== "string" || event.text.length > 8000 || !Number.isSafeInteger(event.timestamp))) throw Error();
         setEvents(result.events);
       }
-      if (action === "revoke") { setGrants(current => current.filter(row => row.grantId !== selected)); setSelected(""); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); setState("stopped"); setRemoveConfirmed(false); }
+      if (action === "revoke") { setGrants(current => current.filter(row => row.grantId !== selected)); setSelected(""); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); setState("stopped"); setActiveScope(undefined); setOversizedCount(0); setAutoState(undefined); setAutomatic(false); setRemoveConfirmed(false); }
     } catch { setFailed(true); } finally { setBusy(false); }
   }
   async function enrollSelf() {
@@ -110,8 +115,12 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
       if (result.state === "unavailable") { setFailed(true); setSendConfirmed(false); return; }
       if (!["sent", "already-sent", "unknown", "held"].includes(result.state)) throw Error();
       setSendState(result.state as "sent" | "already-sent" | "unknown" | "held"); setSendConfirmed(false);
+      if (result.state === "sent" || result.state === "already-sent" || result.state === "unknown") {
+        setEvents(current => current?.map(event => event.messageId === replySource.messageId ? { ...event, needsManualReply: false } : event));
+        setOversizedCount(current => Math.max(0, current - (replySource.needsManualReply ? 1 : 0)));
+      }
       if (result.state === "sent" || result.state === "already-sent") setReply("");
-    } catch { setSendState("unknown"); setSendConfirmed(false); } finally { setBusy(false); }
+    } catch { setSendState("unknown"); setSendConfirmed(false); setEvents(current => current?.map(event => event.messageId === replySource.messageId ? { ...event, needsManualReply: false } : event)); setOversizedCount(current => Math.max(0, current - (replySource.needsManualReply ? 1 : 0))); } finally { setBusy(false); }
   }
   async function loadDirectory(nextPage: number) {
     if (!directoryConsent || busy || state !== "stopped" || nextPage < 1 || nextPage > 200) return;
@@ -130,6 +139,8 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     {failed && <p role="alert">{t("zaloPersonalRuntime.failed")}</p>}
     <p role="status">{t(`zaloPersonalRuntime.state.${state}`)}</p>
     {autoState && <p role="status">{t(`zaloPersonalRuntime.autoState.${autoState}`)}</p>}
+    {oversizedCount > 0 && <p role="status">{t("zaloPersonalRuntime.tooLargeNotice")}</p>}
+    {activeScope && grantsLoaded && <p role="status">{t(activeScope.automatic ? "zaloPersonalRuntime.activeAuto" : "zaloPersonalRuntime.activeManual")} {grants.filter(row => row.grantId === activeScope.grantId).map(row => `${t(`zaloPersonalRuntime.${row.conversationType}`)}: ${row.conversationId} / ${row.senderId}`).join("") || t("zaloPersonalRuntime.scopeUnavailable")}</p>}
     <label><input type="checkbox" checked={selfConsent} onChange={event => setSelfConsent(event.target.checked)} /> {t("zaloPersonalRuntime.selfConsent")}</label>
     <button type="button" className="ui-button justify-self-start" disabled={busy || !selfConsent || state !== "stopped"} onClick={() => void enrollSelf()}>{t("zaloPersonalRuntime.selfEnroll")}</button>
     <p>{t("zaloPersonalRuntime.directoryNotice")}</p>
@@ -157,6 +168,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
       <label><input type="checkbox" checked={removeConfirmed} onChange={event => setRemoveConfirmed(event.target.checked)} /> {t("zaloPersonalRuntime.revokeConfirm")}</label>
       <button type="button" className="ui-button justify-self-start" disabled={busy || !selected || !removeConfirmed} onClick={() => void control("revoke")}>{t("zaloPersonalRuntime.revoke")}</button></>}
     {events && <ol className="grid gap-2">{events.map(event => <li key={event.messageId} className="whitespace-pre-wrap break-words">{event.text}
+      {event.needsManualReply && <p>{t("zaloPersonalRuntime.tooLarge")}</p>}
       <button type="button" className="ui-button ml-2" disabled={busy || state !== "listening" || autoState === "unknown" || sendState === "unknown" || sendState === "held"}
         onClick={() => { setReplySource(event); setReply(""); setSendConfirmed(false); setSendState(undefined); }}>{t("zaloPersonalRuntime.reply")}</button></li>)}</ol>}
     {replySource && <div className="grid gap-2"><p>{t("zaloPersonalRuntime.replyTarget")} {grants.find(row => row.grantId === selected)?.conversationId}</p>

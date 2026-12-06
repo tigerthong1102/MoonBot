@@ -12,7 +12,7 @@ type Layer = { mediaType?: unknown; digest?: unknown };
 // This maps the stock Ollama Llama 3.2 template for the supported system/user
 // exchange only. Other templates, adapters and parameters remain unsupported.
 export const llama32Template = `{%- set system = messages[0].content if messages[0].role == 'system' else '' -%}
-{{- '<|start_header_id|>system<|end_header_id|>\\n\\nCutting Knowledge Date: December 2023\\n\\n' + system + '\\n<|eot_id|>' -}}
+{{- '<|start_header_id|>system<|end_header_id|>\\n\\nCutting Knowledge Date: December 2023\\n\\n' + system + '<|eot_id|>' -}}
 {%- for message in messages -%}
 {%- if message.role == 'user' -%}{{- '<|start_header_id|>user<|end_header_id|>\\n\\n' + message.content + '<|eot_id|><|start_header_id|>assistant<|end_header_id|>\\n\\n' -}}{%- endif -%}
 {%- endfor -%}`;

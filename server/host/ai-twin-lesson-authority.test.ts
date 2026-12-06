@@ -1376,13 +1376,18 @@ it.each(["paged", "many questions", "uncached", "mixed sources", "mixed retries"
   expect((await lookup()).data.lesson?.answer).toBe(answer);
   if (mode !== "paged") {
     if (unverified) {
-      for (let i = 1; i < 1999; i++) f.store.appendMessage(unverified.thread, { role: "user", kind: "text", text: "Imported note " + i });
+      const at = Date.now();
+      f.store.appendLinkedMessages(unverified.thread, Array.from({ length: 1998 }, (_, i) => ({
+        sourceId: String(i), message: { at: at + i, role: "user", kind: "text", text: "Imported note " + i },
+      })));
       let result = await lookup();
       for (let i = 0; i < 4 && !result.data.lesson; i++) result = await lookup();
       expect(result.data.lesson?.answer).toBe(answer);
     }
     if (mode === "mixed retries") {
-      for (let i = 0; i < 1100; i++) {
+      // Each thread costs more than half a saved scan (history plus owner receipts).
+      for (const item of [a, b]) appendBotHistory(f.store, item.thread, 1_750);
+      for (let i = 0; i < 150; i++) {
         await a.write("Shipping note " + i);
         await b.write("Workshop note " + i);
       }

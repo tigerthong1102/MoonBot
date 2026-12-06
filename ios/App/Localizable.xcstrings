@@ -1367,7 +1367,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Máy tínhName"
+            "value": "Máy tính"
           }
         }
       }
@@ -1623,7 +1623,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "& Bảo mật kết nối"
+            "value": "Kết nối và bảo mật"
           }
         }
       }

@@ -44,7 +44,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
       const base = { id: twin.id, revision: twin.revision, question };
       if (generate && provider) {
         const answer = await api<{ draft: string; lesson?: AiTwinLesson; match?: string }>(AI_TWIN_PREVIEW_PATH, {
-          method: "POST", timeoutMs: 65_000, signal: request.signal,
+          method: "POST", timeoutMs: TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS, signal: request.signal,
           body: JSON.stringify({ ...base, key: provider.key, useProvider: true, ...(zaloRecipe ? { zaloRecipe, zaloSource } : {}), ...(action === "grounded" ? { useMemory: true } : {}) }),
         });
         if (!request.signal.aborted) {

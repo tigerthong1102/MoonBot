@@ -8,6 +8,27 @@ import { ZaloPersonalRuntime } from "./ZaloPersonalRuntime";
 
 afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 
+it("discards directory results that arrive after consent is withdrawn", async () => {
+  let finish!: (response: Response) => void;
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (body.action === "status") return Response.json({ state: "stopped" });
+    if (body.action === "list") return Response.json({ grants: [] });
+    return await new Promise<Response>(resolve => { finish = resolve; });
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    await act(async () => { root.render(createElement(ZaloPersonalRuntime, { accounts: ["123"] })); });
+    const consent = Array.from(host.querySelectorAll("label")).find(label => label.textContent?.includes("allow this device to load"))!.querySelector<HTMLInputElement>("input")!;
+    await act(async () => { consent.click(); });
+    const load = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Load contacts")!;
+    await act(async () => { load.click(); });
+    await act(async () => { consent.click(); });
+    await act(async () => { finish(Response.json({ friends: [{ id: "321", name: "Private fixture" }], hasMore: false })); });
+    expect(host.textContent).not.toContain("Private fixture");
+  } finally { flushSync(() => root.unmount()); }
+});
+
 it("requires new automatic consent after enrolling another conversation", async () => {
   const requests: Record<string, string>[] = [], first = "71ab96cd-b118-4055-9f3f-d8d1b66ee900", second = "71ab96cd-b118-4055-9f3f-d8d1b66ee901";
   vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {

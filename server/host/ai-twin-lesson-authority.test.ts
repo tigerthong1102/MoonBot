@@ -1325,14 +1325,14 @@ it("allows individual review of an ordinary queued follow-up without treating th
   expect(review).not.toHaveProperty("style");
 });
 
-it.each(["paged", "many questions", "uncached"])("checks all authorized sources before grounded calls (%s)", async mode => {
+it.each(["paged", "many questions", "uncached", "mixed sources"])("checks all authorized sources before grounded calls (%s)", async mode => {
   if (mode === "uncached") {
     const cache = savedConflicts.createSavedConflictFacts();
     const factory = vi.spyOn(savedConflicts, "createSavedConflictFacts").mockReturnValue({ ...cache, put: () => {} });
     onTestFinished(() => { factory.mockRestore(); });
   }
   const f = await fixture(false, undefined, true, true);
-  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  if (mode !== "mixed sources") await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
   const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
   const source = async (name: string, initial: string) => {
@@ -1367,11 +1367,16 @@ it.each(["paged", "many questions", "uncached"])("checks all authorized sources 
   const grounded = () => f.call("/preview", { ...version, question, key, useProvider: true, useMemory: true });
   expect((await lookup()).data.lesson?.answer).toBe(answer);
   if (mode !== "paged") {
+    if (mode === "mixed sources") for (let i = 0; i < 800; i++) await b.write("Preparing workshop item " + i);
     if (mode === "many questions") for (let i = 0; i < 769; i++) await b.write("Q: Where is parcel " + i + "?\nA: At the warehouse.");
     expect((await lookup()).data.lesson?.answer).toBe(answer);
     expect((await grounded()).status).toBe(200);
     expect(f.writer.mock.calls.flat().join(" ")).toContain(answer);
-    await b.write("Q: " + question + "\nA: Every Monday instead.");
+    const correction = "Q: " + question + "\nA: Every Monday instead.";
+    if (mode === "mixed sources") {
+      f.writer.mockImplementationOnce(async () => { await b.write(correction); return "Old workshop answer"; });
+      expect((await grounded()).status).toBe(409);
+    } else await b.write(correction);
     expect((await lookup()).data.lesson).toBeNull();
     return;
   }

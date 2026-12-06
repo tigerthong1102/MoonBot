@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { t } from "@/lib/i18n";
+import { randomUuid } from "@/lib/random-uuid";
 import { api } from "@/state/api";
 import { Select } from "./Select";
 
@@ -48,7 +49,7 @@ export function ZaloOaPilot() {
   async function start(event: FormEvent) {
     event.preventDefault();
     if (pending.current || starting.current || !appId.current || !appSecret.current || !webhookSecret.current || !redirectUri.current) return;
-    const startId = crypto.randomUUID(), requestGeneration = generation.current;
+    const startId = randomUuid(), requestGeneration = generation.current;
     const current = () => mounted.current && generation.current === requestGeneration;
     activeStartId.current = startId; started.current = true; starting.current = true; setConfirmed(false);
     const body = { action: "start", startId, appId: appId.current.value.trim(), appSecret: appSecret.current.value,

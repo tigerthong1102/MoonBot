@@ -41,6 +41,10 @@ private struct MobileEmailLogin: View {
     var body: some View {
         NavigationStack {
             Form {
+                Text(title, tableName: "StartupBotMobile")
+                    .font(.title2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 TextField("Email", text: $email)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .keyboardType(.emailAddress).textContentType(.emailAddress)
@@ -68,7 +72,8 @@ private struct MobileEmailLogin: View {
                     else { Text("Send email code", tableName: "StartupBotMobile") }
                 }.disabled(submitting || email.isEmpty || (form.acceptsCode && (form.code.isEmpty || !form.saveHistory)))
             }
-            .navigationTitle(Text(title, tableName: "StartupBotMobile"))
+            .navigationTitle(Text("Sign in", tableName: "StartupBotMobile"))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel") }
             .task(id: submitting) {
                 guard submitting else { return }

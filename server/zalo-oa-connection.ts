@@ -10,7 +10,7 @@ type Identity = Awaited<ReturnType<typeof verifyZaloOaIdentity>>;
 type Tokens = { accessToken: string; refreshToken: string; expiresIn: number };
 type Session = { appId: string; appSecret: string; webhookSecret: string; expires: number; controller: AbortController;
   phase: "authorizing" | "exchanging" | "ready" | "saving" | "uncertain"; cancelled: boolean; timer: ReturnType<typeof setTimeout>;
-  id?: string; identity?: Identity; tokens?: Tokens; tokensExpireAt?: number };
+  startId?: string; id?: string; identity?: Identity; tokens?: Tokens; tokensExpireAt?: number };
 
 /** The caller authenticates the local owner and accepts secrets through a protected desktop channel. */
 export function createZaloOaConnectionManager(options: { ledger: ReturnType<typeof createZaloOaRotationLedger>;
@@ -22,9 +22,9 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
     clearTimeout(session.timer); attempts.cancel(owner); session.controller.abort(); sessions.delete(owner);
     session.tokens = undefined; session.appSecret = ""; session.webhookSecret = "";
   };
-  const cancel = (owner: string) => {
+  const cancel = (owner: string, startId?: string) => {
     const session = sessions.get(owner);
-    if (!session) return;
+    if (!session || (startId !== undefined && session.startId !== startId)) return;
     session.cancelled = true; session.controller.abort(); attempts.cancel(owner);
     if (session.phase !== "saving") discard(owner, session);
   };
@@ -33,13 +33,13 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
       return !!(options.ledger.quarantined(appId, accountId) || options.ledger.pending(appId, accountId) || options.ledger.pendingReauthorization(appId, accountId) ||
         options.ledger.pendingRotationRecovery(appId, accountId));
     },
-    start(owner: string, appId: string, appSecret: string, webhookSecret: string) {
+    start(owner: string, appId: string, appSecret: string, webhookSecret: string, startId?: string) {
       if (!allowed() || !owner || owner.length > 256 || !/^[0-9]{1,32}$/.test(appId) ||
         !/^[\x21-\x7e]{1,4096}$/.test(appSecret) || !/^[\x21-\x7e]{1,4096}$/.test(webhookSecret) ||
         sessions.has(owner) || sessions.size >= 64 || operating.size > 0) throw Error("oa-connection-unavailable");
       const attempt = attempts.start(owner), controller = new AbortController();
-      const session: Session = { appId, appSecret, webhookSecret, expires: attempt.expires, controller,
-        phase: "authorizing", cancelled: false, timer: setTimeout(() => cancel(owner), 600_000) };
+      const session: Session = { appId, appSecret, webhookSecret, startId, expires: attempt.expires, controller,
+        phase: "authorizing", cancelled: false, timer: setTimeout(() => cancel(owner, startId), 600_000) };
       session.timer.unref(); sessions.set(owner, session);
       return { state: attempt.state, challenge: attempt.challenge, expires: attempt.expires };
     },

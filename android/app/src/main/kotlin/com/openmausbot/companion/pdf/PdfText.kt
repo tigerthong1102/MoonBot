@@ -11,3 +11,33 @@ internal fun isReadablePdfText(text: String): Boolean {
     }
     return true
 }
+
+internal data class PdfTextSlice(val text: String, val clipped: Boolean)
+
+internal fun clipPdfText(parts: Iterable<String>, limit: Int): PdfTextSlice {
+    require(limit >= 0)
+    val result = StringBuilder()
+    var bytes = 0
+    for (part in parts) {
+        if (result.isNotEmpty()) {
+            if (bytes == limit) return PdfTextSlice(result.toString(), true)
+            result.append('\n')
+            bytes++
+        }
+        var offset = 0
+        while (offset < part.length) {
+            val code = part.codePointAt(offset)
+            val size = when {
+                code <= 0x7F -> 1
+                code <= 0x7FF -> 2
+                code <= 0xFFFF -> 3
+                else -> 4
+            }
+            if (size > limit - bytes) return PdfTextSlice(result.toString(), true)
+            result.appendCodePoint(code)
+            bytes += size
+            offset += Character.charCount(code)
+        }
+    }
+    return PdfTextSlice(result.toString(), false)
+}

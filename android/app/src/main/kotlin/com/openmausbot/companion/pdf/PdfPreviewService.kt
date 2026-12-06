@@ -88,22 +88,12 @@ class PdfPreviewService : Service() {
                     postTranslate(-w.toFloat() * column, -h.toFloat() * row)
                 }
                 page.render(bitmap, null, transform, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                val text = StringBuilder()
-                var clipped = false
-                for (part in page.textContents) {
-                    val available = PDF_TEXT - text.length
-                    if (available <= 1) { clipped = true; break }
-                    if (text.isNotEmpty()) text.append('\n')
-                    val limit = PDF_TEXT - text.length
-                    text.append(part.text, 0, minOf(limit, part.text.length))
-                    if (part.text.length > limit) { clipped = true; break }
-                }
-                if (clipped && text.lastOrNull()?.isHighSurrogate() == true) text.setLength(text.length - 1)
+                val text = clipPdfText(page.textContents.asSequence().map { it.text }.asIterable(), PDF_TEXT)
                 SharedMemory.create("pdf-page", bitmap.byteCount).use { pixels ->
                     val buffer = pixels.mapReadWrite()
                     try { bitmap.copyPixelsToBuffer(buffer) } finally { SharedMemory.unmap(buffer) }
                     check(pixels.setProtect(OsConstants.PROT_READ))
-                    client?.ready(index,count,w,h,pixels,text.toString(),clipped)
+                    client?.ready(index,count,w,h,pixels,text.text,text.clipped)
                 }
             } finally { bitmap.recycle() }
         }

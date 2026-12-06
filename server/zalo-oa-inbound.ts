@@ -4,9 +4,9 @@ import type { createZaloInbox } from "./zalo-inbox.ts";
 
 // OA and Zalo Bot have different webhook authentication and identity namespaces.
 const numericId = z.string().regex(/^[0-9]{1,32}$/);
-const eventSchema = z.object({
-  app_id: numericId, recipient: z.object({ id: numericId }), sender: z.object({ id: numericId }),
-  event_name: z.literal("user_send_text"), timestamp: z.string().regex(/^[1-9][0-9]{0,15}$/),
+const envelopeSchema = z.object({ app_id: numericId, recipient: z.object({ id: numericId }),
+  event_name: z.string().min(1).max(128), timestamp: z.string().regex(/^[1-9][0-9]{0,15}$/) });
+const eventSchema = envelopeSchema.extend({ sender: z.object({ id: numericId }), event_name: z.literal("user_send_text"),
   message: z.object({ msg_id: z.string().min(1).max(256).regex(/^[^\p{C}\s]+$/u), text: z.string().min(1).max(8000) }),
 });
 
@@ -25,7 +25,7 @@ export function receiveZaloOaText(options: {
     raw = new TextDecoder("utf-8", { fatal: true }).decode(rawBody);
     value = JSON.parse(raw);
   } catch { return "invalid"; }
-  const parsed = eventSchema.safeParse(value);
+  const parsed = envelopeSchema.safeParse(value);
   if (!parsed.success) return "invalid";
   const event = parsed.data;
   if (event.app_id !== appId || event.recipient.id !== accountId) return "invalid";
@@ -34,13 +34,17 @@ export function receiveZaloOaText(options: {
   const expected = createHash("sha256").update(appId).update(rawBody).update(event.timestamp).update(secret).digest();
   const supplied = Buffer.from(signature.slice(4), "hex");
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return "invalid";
+  if (event.event_name !== "user_send_text") return "ignored";
+  const textEvent = eventSchema.safeParse(value);
+  if (!textEvent.success) return "invalid";
+  const text = textEvent.data;
   try {
     // Do not acknowledge an event inside a surrounding transaction which may roll back.
     if (!inbox.canAcceptDurably()) return "unavailable";
-    const admittedGrant = typeof grantId === "function" ? grantId(event.sender.id) : grantId;
+    const admittedGrant = typeof grantId === "function" ? grantId(text.sender.id) : grantId;
     if (!admittedGrant) return "ignored";
-    const result = inbox.accept({ adapter: "oa", accountId, conversationId: event.sender.id, conversationType: "direct",
-      senderId: event.sender.id, messageId: event.message.msg_id, timestamp, text: event.message.text, direction: "incoming" }, admittedGrant,
+    const result = inbox.accept({ adapter: "oa", accountId, conversationId: text.sender.id, conversationType: "direct",
+      senderId: text.sender.id, messageId: text.message.msg_id, timestamp, text: text.message.text, direction: "incoming" }, admittedGrant,
       undefined, undefined, false, { perGrant: 2000, total: 10000, bytes: 32 * 1024 * 1024, grantBytes: 4 * 1024 * 1024 });
     if (result === "persisted" || result === "duplicate") return "accepted";
     if (result === "conflict") return "invalid";

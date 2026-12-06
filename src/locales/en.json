@@ -19,6 +19,7 @@
   "zaloOaRuntime.stop": "Pause receiver",
   "zaloOaRuntime.stopped": "Receiver paused. Zalo's webhook setting is unchanged.",
   "zaloOaRuntime.failed": "This step could not be completed. Check the local receiver and your approved OA configuration.",
+  "zaloOaPilot.addAccount": "Add another official account",
   "zaloOaPilot.title": "Zalo Official Account (test)",
   "zaloOaPilot.intro": "Requires an approved Zalo OA and Developer app. Receiving and approved replies are experimental.",
   "zaloOaPilot.appId": "Developer app ID",

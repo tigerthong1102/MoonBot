@@ -20,6 +20,11 @@ describe("OA webhook text admission", () => {
       expect(receiveZaloOaText({ ...input, secret: "wrong" })).toBe("invalid");
       expect(receiveZaloOaText({ ...input, rawBody: Buffer.from(rawBody.toString().replace("xin", "abc")) })).toBe("invalid");
       expect(receiveZaloOaText({ ...input, accountId: "9" })).toBe("invalid");
+      const unsupported = Buffer.from(JSON.stringify({ app_id: "1", recipient: { id: "2" }, event_name: "user_send_image", timestamp: String(time) }));
+      const unsupportedSignature = "mac=" + createHash("sha256").update("1").update(unsupported).update(String(time)).update("secret").digest("hex");
+      expect(receiveZaloOaText({ ...input, rawBody: unsupported, signature: unsupportedSignature })).toBe("ignored");
+      expect(receiveZaloOaText({ ...input, rawBody: unsupported, signature })).toBe("invalid");
+      expect(inbox.read(grantId)).toHaveLength(1);
       const changed = Buffer.from(rawBody.toString().replace("xin chào", "đã sửa"));
       const changedSignature = "mac=" + createHash("sha256").update("1").update(changed).update(String(time)).update("secret").digest("hex");
       expect(receiveZaloOaText({ ...input, rawBody: changed, signature: changedSignature })).toBe("invalid");

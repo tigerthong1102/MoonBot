@@ -26,6 +26,7 @@ export function createZaloOwnerRuntimeRoutes(local: boolean, discovery: ReturnTy
   } {
   let active: Active | undefined;
   let last: { accountId: string; state: string } | undefined;
+  const pending = new Set<{ accountId: string; grantId: string; cancelled: boolean }>();
   const blocked = new Map<string, number>();
   const key = (accountId: string, grantId: string) => JSON.stringify([accountId, grantId]);
   const isBlocked = (accountId: string, grantId: string) => blocked.has(key(accountId, grantId));
@@ -45,15 +46,20 @@ export function createZaloOwnerRuntimeRoutes(local: boolean, discovery: ReturnTy
       const input = parsed.data;
       if (input.action === "status") return json(res, 200, { state: active?.accountId === input.accountId ? active.state : last?.accountId === input.accountId ? last.state : "stopped" });
       if (input.action === "stop") {
+        for (const start of pending) if (start.accountId === input.accountId) start.cancelled = true;
         if (active?.accountId === input.accountId) { active.state = "stopping"; active.controller.abort(); }
         return json(res, 200, { state: active?.accountId === input.accountId ? "stopping" : "stopped" });
       }
       if (!enabled() || active || isBlocked(input.accountId, input.grantId)) return json(res, 409, { state: active ? "busy" : "unavailable" });
-      const token = input.connectionId ? discovery.token(input.connectionId, input.accountId) : await credentials?.request("get", input.accountId, input.grantId);
+      const start = { accountId: input.accountId, grantId: input.grantId, cancelled: false };
+      pending.add(start);
+      let token: string | undefined;
+      try { token = input.connectionId ? discovery.token(input.connectionId, input.accountId) : await credentials?.request("get", input.accountId, input.grantId); }
+      finally { pending.delete(start); }
       const session = input.connectionId ? discovery.signal(input.connectionId, input.accountId) : undefined;
       const model = process.env.STARTUPBOT_ZALO_OWNER_LOCAL_MODEL;
       if (request.signal.aborted) return;
-      if (active || isBlocked(input.accountId, input.grantId) || !enabled() || !token || (input.connectionId && (!session || session.aborted)) || !model)
+      if (start.cancelled || active || isBlocked(input.accountId, input.grantId) || !enabled() || !token || (input.connectionId && (!session || session.aborted)) || !model)
         return json(res, 409, { state: "unavailable" });
       const db = openZaloPrivateDatabase(home(), "inbox.sqlite");
       try {
@@ -85,6 +91,7 @@ export function createZaloOwnerRuntimeRoutes(local: boolean, discovery: ReturnTy
   };
   return Object.assign(route, { isBlocked, blockGrant(accountId: string, grantId: string) {
     const id = key(accountId, grantId); blocked.set(id, (blocked.get(id) ?? 0) + 1);
+    for (const start of pending) if (start.accountId === accountId && start.grantId === grantId) start.cancelled = true;
     if (active?.accountId === accountId && active.grantId === grantId) { active.state = "stopping"; active.controller.abort(); }
     let released = false;
     return () => { if (released) return; released = true; const remaining = (blocked.get(id) ?? 1) - 1;

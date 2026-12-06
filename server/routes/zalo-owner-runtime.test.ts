@@ -15,6 +15,49 @@ import { ZaloDesktopCredentials } from "../zalo-desktop-credentials.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 
+it.skipIf(process.platform === "win32")("does not launch a pending saved-credential start after stop or grant revocation", async () => {
+  vi.stubEnv("STARTUPBOT_ZALO_OWNER_LOCAL_MODEL", "model");
+  const home = mkdtempSync(join(tmpdir(), "zalo-pending-start-"));
+  const db = openZaloPrivateDatabase(home, "inbox.sqlite", true);
+  const grantId = createZaloInbox(db).enroll({ adapter: "official", accountId: "bot", senderId: "owner", conversationId: "chat", conversationType: "direct", retentionDays: 1 });
+  db.close();
+  let releaseCredential: (() => void) | undefined;
+  let credentials: ZaloDesktopCredentials;
+  credentials = new ZaloDesktopCredentials(message => {
+    releaseCredential = () => credentials.receive({ type: "openmausbot:zalo-credential-result", requestId: message.requestId, ok: true, token: "1:private-token" });
+    return true;
+  });
+  const run = vi.fn(async () => "disabled" as const);
+  const route = createZaloOwnerRuntimeRoutes(true, createZaloOwnerDiscovery({ allowed: () => true }), () => home, () => true, run, credentials);
+  const auth: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
+  const app = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://127.0.0.1");
+    await route({ req, res, url, path: url.pathname, method: req.method!, auth, readBody, json });
+  });
+  app.listen(0, "127.0.0.1"); await once(app, "listening");
+  const address = app.address(); if (!address || typeof address === "string") throw Error();
+  const call = (body: object) => fetch(`http://127.0.0.1:${address.port}/api/zalo-official/owner-runtime`, { method: "POST",
+    headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  try {
+    for (const cancel of [async () => { expect(await (await call({ action: "stop", accountId: "bot" })).json()).toEqual({ state: "stopped" }); },
+      async () => { const release = route.blockGrant("bot", grantId); release(); }]) {
+      releaseCredential = undefined;
+      const starting = call({ action: "start", accountId: "bot", grantId, consent: true });
+      await vi.waitFor(() => expect(releaseCredential).toBeDefined());
+      await cancel();
+      releaseCredential!();
+      expect(await (await starting).json()).toEqual({ state: "unavailable" });
+      expect(run).not.toHaveBeenCalled();
+    }
+    releaseCredential = undefined;
+    const fresh = call({ action: "start", accountId: "bot", grantId, consent: true });
+    await vi.waitFor(() => expect(releaseCredential).toBeDefined());
+    releaseCredential!();
+    expect(await (await fresh).json()).toEqual({ state: "running" });
+    expect(run).toHaveBeenCalledOnce();
+  } finally { await new Promise<void>(resolve => app.close(() => resolve())); rmSync(home, { recursive: true, force: true }); }
+});
+
 it.skipIf(process.platform === "win32")("starts only for the verified owner and stops on session revocation", async () => {
   for (const [key, value] of Object.entries({ STARTUPBOT_ZALO_OFFICIAL_PILOT: "1", STARTUPBOT_ZALO_OWNER_LOCAL_MODEL: "model" })) vi.stubEnv(key, value);
   const home = mkdtempSync(join(tmpdir(), "zalo-runtime-route-"));

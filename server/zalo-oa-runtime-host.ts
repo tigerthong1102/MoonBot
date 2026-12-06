@@ -18,6 +18,7 @@ export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCre
   publicBase?: string; home?: () => string; request?: typeof fetch }) {
   let db: DatabaseSync | undefined, runtime: ReturnType<typeof createZaloOaRuntime> | undefined, closed = false;
   const starting = new Map<string, string>();
+  const removing = new Set<string>();
   function get(create: boolean) {
     if (closed) throw Error("unavailable");
     if (!runtime) {
@@ -32,28 +33,37 @@ export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCre
     door,
     async activate(appId: string, accountId: string, signal: AbortSignal) {
       const origin = publicOrigin(options.publicBase);
-      if (!options.enabled() || !origin || signal.aborted || starting.has(appId)) return;
+      if (!options.enabled() || !origin || signal.aborted || starting.has(appId) || removing.has(appId)) return;
       starting.set(appId, accountId);
       const cancel = () => runtime?.stop(appId);
       signal.addEventListener("abort", cancel, { once: true });
       try {
         const binding = await get(true).activate(appId, accountId, signal);
-        if (!options.enabled() || signal.aborted) { runtime?.stop(appId); return; }
+        if (!options.enabled() || signal.aborted || removing.has(appId)) { runtime?.stop(appId); return; }
         return binding ? { url: origin + binding.path } : undefined;
       } catch { return; }
       finally { signal.removeEventListener("abort", cancel); starting.delete(appId); }
     },
-    status: (appId: string, accountId: string) => runtime?.status(appId, accountId),
+    status(appId: string, accountId: string) {
+      const status = runtime?.status(appId, accountId), origin = publicOrigin(options.publicBase);
+      return status && origin ? { ...status, url: origin + status.path } : undefined;
+    },
     approve: (appId: string, accountId: string, senderId: string, days: number) => runtime?.approve(appId, accountId, senderId, days),
     read: (appId: string, accountId: string, grantId: string) => runtime?.read(appId, accountId, grantId),
     revoke: (appId: string, accountId: string, grantId: string) => runtime?.revoke(appId, accountId, grantId) ?? false,
     stop: (appId: string) => { runtime?.stop(appId); },
-    remove(appId: string, accountId: string) {
+    beginRemoval(appId: string, accountId: string) {
+      if (removing.has(appId)) return;
       const pendingAccount = starting.get(appId);
-      if (pendingAccount && pendingAccount !== accountId) return false;
+      if (pendingAccount && pendingAccount !== accountId) return;
+      removing.add(appId);
       if (pendingAccount) runtime?.stop(appId);
-      try { return get(false).remove(appId, accountId); }
-      catch (error) { return !!error && typeof error === "object" && "code" in error && error.code === "ENOENT"; }
+      try {
+        if (!get(false).remove(appId, accountId)) { removing.delete(appId); return; }
+      } catch (error) {
+        if (!error || typeof error !== "object" || !("code" in error) || error.code !== "ENOENT") { removing.delete(appId); return; }
+      }
+      return () => { removing.delete(appId); };
     },
     close() { closed = true; runtime?.shutdown(); db?.close(); runtime = undefined; db = undefined; },
   };

@@ -17,6 +17,7 @@ it("clears secrets and requires an explicit OA confirmation before saving", asyn
     actions.push(body.action);
     if (body.action === "start") return Response.json({ authorizationUrl: "https://oauth.zaloapp.com/v4/oa/permission?state=fixture&app_id=1&redirect_uri=https%3A%2F%2Fexample.test%2Fcallback&code_challenge=fixture" });
     if (body.action === "prepare") return Response.json({ id: "fixture", identity: { accountId: "2", name: "Fixture OA" } });
+    if (body.action === "status") return Response.json({ state: "stopped" });
     if (body.action === "disconnect") return Response.json({ state: "removed" });
     return Response.json({ accountId: "2" });
   });
@@ -39,14 +40,14 @@ it("clears secrets and requires an explicit OA confirmation before saving", asyn
     (host.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
     await vi.waitFor(() => expect(approve.disabled).toBe(false));
     approve.click();
-    await vi.waitFor(() => expect(host.textContent).toContain("Tính năng nhận và gửi tin chưa được bật"));
-    expect(actions).toEqual(["start", "prepare", "approve"]);
+    await vi.waitFor(() => expect(host.textContent).toContain("Đã lưu quyền"));
+    expect(actions).toEqual(["start", "prepare", "approve", "status"]);
     const remove = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Xóa quyền trên thiết bị"))!;
     expect(remove.disabled).toBe(true);
-    (host.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    (remove.previousElementSibling!.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
     await vi.waitFor(() => expect(remove.disabled).toBe(false));
     remove.click();
     await vi.waitFor(() => expect(host.textContent).toContain("Đã xóa quyền trên thiết bị"));
-    expect(actions).toEqual(["start", "prepare", "approve", "disconnect"]);
+    expect(actions).toEqual(["start", "prepare", "approve", "status", "disconnect"]);
   } finally { flushSync(() => root.unmount()); host.remove(); }
 });

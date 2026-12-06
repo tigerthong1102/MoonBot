@@ -12391,5 +12391,8 @@
   "zaloOaReply.acknowledged": "Zalo acknowledged the send. Delivery to the recipient is not confirmed.",
   "zaloOaReply.unknown": "Delivery is unknown. Do not retry until you verify the conversation in Zalo.",
   "zaloOaReply.unavailable": "This reply is no longer available; check the OA connection and permissions.",
-  "zaloOaReply.another": "Compose another reply"
+  "zaloOaReply.another": "Compose another reply",
+  "zaloOaPilot.existing": "Back to saved accounts",
+  "zaloOaPilot.reauthorizeNeeded": "Authorization needs to be renewed. Receiving may pause until you authorize this OA again.",
+  "zaloOaPilot.reauthorize": "Authorize this OA again"
 }

@@ -21,7 +21,8 @@ const input = z.discriminatedUnion("action", [
 /** Experimental local-only connection; no OA event processing or sending is enabled here. */
 export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloOaDesktopCredentials, home = homedir,
   enabled = () => process.platform !== "win32" && process.env.STARTUPBOT_ZALO_OA_PILOT === "1",
-  factory?: () => ReturnType<typeof createZaloOaConnectionManager>, onDisconnect?: (appId: string, accountId: string) => (() => void) | undefined): RouteHandler {
+  factory?: () => ReturnType<typeof createZaloOaConnectionManager>, onDisconnect?: (appId: string, accountId: string) => (() => void) | undefined,
+  onRotated?: (appId: string, accountId: string, signal: AbortSignal) => Promise<void>) {
   let manager: ReturnType<typeof createZaloOaConnectionManager> | undefined;
   function getManager() {
     if (!credentials) throw Error("unavailable");
@@ -33,7 +34,7 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
     }
     return manager;
   }
-  return async ({ req, res, path, method, auth, readBody, json }) => {
+  const route: RouteHandler = async ({ req, res, path, method, auth, readBody, json }) => {
     if (path !== "/api/zalo-oa/connection") return PASS;
     res.setHeader("Cache-Control", "no-store");
     if (!isZaloDesktopOwner(local, auth) || !enabled() || !credentials) return json(res, 403, { error: "pilot-unavailable" });
@@ -41,7 +42,9 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
       try {
         const result = await credentials.request("list", "0", "0");
         if (!enabled() || !result.connections) return json(res, 503, { error: "pilot-unavailable" });
-        return json(res, 200, { available: true, connections: result.connections });
+        const sessions = result.connections.length ? getManager() : undefined;
+        return json(res, 200, { available: true, connections: result.connections.map(connection => ({ ...connection,
+          reauthorizeRequired: sessions?.needsReauthorization(connection.appId, connection.accountId) ?? false })) });
       } catch { return json(res, 503, { error: "pilot-unavailable" }); }
     }
     if (method !== "POST") return json(res, 405, { error: "method-not-allowed" });
@@ -59,6 +62,9 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
       if (action.action === "cancel") { sessions.cancel(owner, action.startId); return json(res, 200, { state: "cancelled" }); }
       if (action.action === "refresh") {
         const state = await sessions.refresh(owner, action.appId, action.accountId, controller.signal);
+        if (state === "rotated" && !controller.signal.aborted) {
+          try { await onRotated?.(action.appId, action.accountId, controller.signal); } catch { /* Rotation is already committed. */ }
+        }
         if (!res.destroyed) return json(res, 200, { state });
         return;
       }
@@ -91,4 +97,11 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
     } catch { if (!res.destroyed) return json(res, 503, { error: "oa-connection-unavailable" }); }
     finally { res.off("close", cancel); }
   };
+  return Object.assign(route, {
+    async refreshScheduled(appId: string, accountId: string, signal: AbortSignal) {
+      if (!local || !enabled() || !credentials || signal.aborted) return "unavailable";
+      try { return await getManager().refresh("desktop-owner", appId, accountId, signal); }
+      catch { return "unavailable"; }
+    },
+  });
 }

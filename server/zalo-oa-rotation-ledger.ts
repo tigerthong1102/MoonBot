@@ -159,6 +159,10 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
         .get(digest("scope", appId, accountId)) as { nonce: string } | undefined;
       return row?.nonce;
     },
+    quarantined(appId: string, accountId: string) {
+      if (!/^[0-9]{1,32}$/.test(appId) || !/^[0-9]{1,32}$/.test(accountId)) throw new Error("invalid-input");
+      return !!db.prepare("SELECT 1 FROM zalo_oa_rotation_quarantine WHERE scope=?").get(digest("scope", appId, accountId));
+    },
     /** Call after provider identity verification and before writing replacement credentials. */
     beginReauthorization(appId: string, accountId: string, expectedCurrent: string | undefined, replacementRefreshToken: string) {
       if (!valid(appId, accountId, replacementRefreshToken) ||

@@ -257,7 +257,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         generatedProfile: () => localView("/api/ai-twin/inbox-generated"),
         confirmGeneration: ({ room, title, question, provider, signal }) => confirmInboxPages({
           fields: [provider.name, provider.model, provider.destination, title, room, question],
-          current, signal, translate, show: options => showInboxReview(win, options),
+          current, signal, translate, show: options => showInboxReview(win, options, skins.get(win)),
         }),
         generate: async (body, signal) => {
           if (!current()) throw Error("generated_reply_unavailable");
@@ -268,7 +268,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         },
         reviewGenerated: ({ room, title, question, answer, signal }) => confirmInboxPages({
           fields: [title, room, question, answer], purpose: "publish",
-          current, signal, translate, show: options => showInboxReview(win, options),
+          current, signal, translate, show: options => showInboxReview(win, options, skins.get(win)),
         }),
         approveGenerated: async ({ grant, chosen, kinds }) => {
           const p = grant.provider;

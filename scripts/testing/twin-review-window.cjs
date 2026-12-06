@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const { mkdtempSync } = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join } = require("node:path");
+const { skinChrome } = require("../../electron/skin-overlay.cjs");
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 app.setPath("userData", mkdtempSync(join(tmpdir(), "twin-review-")));
 app.whenReady().then(async () => {
@@ -13,10 +14,11 @@ app.whenReady().then(async () => {
   parent.center();
   for (const mode of ["clip", "approve", "abort"]) {
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
+    const skin = mode === "approve" ? "daylight" : "midnight";
     const answer = showInboxReview(parent, {
       signal: controller.signal, message: "Synthetic Twin review", detail: "שלום fixture <img src=x>\n".repeat(8),
       buttons: ["Cancel", "Approve fixture"],
-    });
+    }, skin);
     const win = BrowserWindow.getAllWindows().find(w => w !== parent);
     for (let i = 0; i < 60; i++) {
       await wait(60);
@@ -26,6 +28,9 @@ app.whenReady().then(async () => {
       const button = document.querySelectorAll("button")[1], box = button.getBoundingClientRect();
       return { disabled: button.disabled, x: Math.round(box.x + 10), y: Math.round(box.y + 10), images: document.images.length };
     })()`);
+    const { color } = skinChrome(skin);
+    const rgb = color.slice(1).match(/../g).map(value => parseInt(value, 16)).join(", ");
+    assert.equal(await win.webContents.executeJavaScript("getComputedStyle(document.body).backgroundColor"), "rgb(" + rgb + ")");
     const state = await read();
     assert.equal(state.images, 0);
     assert.equal(state.disabled, false);

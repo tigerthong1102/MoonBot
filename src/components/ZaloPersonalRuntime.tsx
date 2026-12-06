@@ -85,7 +85,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
         ...(action === "start" && automatic ? { automatic: true, autoConfirmed: true } : {}) });
       if (action === "start" || action === "stop") setState(receiverState(result.state ?? "stopped"));
       if (action === "start") { setAutoState(parseAutoState(result.autoState)); setActiveScope({ grantId: selected, automatic }); }
-      if (action === "stop" && result.state === "stopped") { setAutoState(undefined); setActiveScope(undefined); }
+      if (action === "stop" && result.state === "stopped") { setAutoState(undefined); setActiveScope(undefined); setOversizedCount(0); }
       if (action === "read") {
         if (!Array.isArray(result.events) || result.events.length > 100 || result.events.some(event => !event || typeof event.messageId !== "string" ||
           typeof event.text !== "string" || event.text.length > 8000 || !Number.isSafeInteger(event.timestamp))) throw Error();
@@ -107,7 +107,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
         setOversizedCount(current => Math.max(0, current - (replySource.needsManualReply ? 1 : 0)));
       }
       if (result.state === "sent" || result.state === "already-sent") setReply("");
-    } catch { setSendState("unknown"); setSendConfirmed(false); setEvents(current => current?.map(event => event.messageId === replySource.messageId ? { ...event, needsManualReply: false } : event)); setOversizedCount(current => Math.max(0, current - (replySource.needsManualReply ? 1 : 0))); } finally { setBusy(false); }
+    } catch { setSendState("unknown"); setSendConfirmed(false); } finally { setBusy(false); }
   }
   async function loadDirectory(nextPage: number) {
     if (!directoryConsent || busy || state !== "stopped" || nextPage < 1 || nextPage > 200) return;
@@ -126,7 +126,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     {failed && <p role="alert">{t("zaloPersonalRuntime.failed")}</p>}
     <p role="status">{t(`zaloPersonalRuntime.state.${state}`)}</p>
     {autoState && <p role="status">{t(`zaloPersonalRuntime.autoState.${autoState}`)}</p>}
-    {oversizedCount > 0 && <p role="status">{t("zaloPersonalRuntime.tooLargeNotice")}</p>}
+    {oversizedCount > 0 && sendState !== "unknown" && autoState !== "unknown" && <p role="status">{t("zaloPersonalRuntime.tooLargeNotice")}</p>}
     {activeScope && grantsLoaded && <p role="status">{t(activeScope.automatic ? "zaloPersonalRuntime.activeAuto" : "zaloPersonalRuntime.activeManual")} {grants.filter(row => row.grantId === activeScope.grantId).map(row => `${t(`zaloPersonalRuntime.${row.conversationType}`)}: ${row.conversationId} / ${row.senderId}`).join("") || t("zaloPersonalRuntime.scopeUnavailable")}</p>}
     <p>{t("zaloPersonalRuntime.directoryNotice")}</p>
     <label><input type="checkbox" checked={directoryConsent} onChange={event => { setDirectoryConsent(event.target.checked); if (!event.target.checked) setFriends(undefined); }} /> {t("zaloPersonalRuntime.directoryConsent")}</label>
@@ -152,7 +152,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
       <label><input type="checkbox" checked={removeConfirmed} onChange={event => setRemoveConfirmed(event.target.checked)} /> {t("zaloPersonalRuntime.revokeConfirm")}</label>
       <button type="button" className="ui-button justify-self-start" disabled={busy || !selected || !removeConfirmed} onClick={() => void control("revoke")}>{t("zaloPersonalRuntime.revoke")}</button></>}
     {events && <ol className="grid gap-2">{events.map(event => <li key={event.messageId} className="whitespace-pre-wrap break-words">{event.text}
-      {event.needsManualReply && <p>{t("zaloPersonalRuntime.tooLarge")}</p>}
+      {event.needsManualReply && sendState !== "unknown" && autoState !== "unknown" && <p>{t("zaloPersonalRuntime.tooLarge")}</p>}
       <button type="button" className="ui-button ml-2" disabled={busy || state !== "listening" || autoState === "unknown" || sendState === "unknown" || sendState === "held"}
         onClick={() => { setReplySource(event); setReply(""); setSendConfirmed(false); setSendState(undefined); }}>{t("zaloPersonalRuntime.reply")}</button></li>)}</ol>}
     {replySource && <div className="grid gap-2"><p>{t("zaloPersonalRuntime.replyTarget")} {grants.find(row => row.grantId === selected)?.conversationId}</p>

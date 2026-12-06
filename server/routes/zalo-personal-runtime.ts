@@ -50,8 +50,10 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
       }
       let release: (() => void) | undefined, unblock: (() => void) | undefined;
       if (input.action === "revoke") { unblock = runtime.blockAccount(input.accountId); try { release = acquireLease(input.accountId); } catch { unblock(); throw Error("unavailable"); } }
+      if (input.action === "enroll") release = acquireLease(input.accountId);
       let db: DatabaseSync | undefined;
       try {
+        if ((input.action === "enroll" || input.action === "revoke") && (!(await login.list()).includes(input.accountId) || !enabled() || res.destroyed)) return json(res, 409, { error: "account-unavailable" });
         db = openDatabase(); const inbox = createZaloInbox(db);
         if (input.action === "list") return json(res, 200, { grants: db.prepare("SELECT grantId,conversationId,conversationType,senderId,retentionDays FROM zalo_grants WHERE adapter='personal' AND accountId=? ORDER BY since LIMIT 32").all(input.accountId) });
         if (input.action === "enroll") {

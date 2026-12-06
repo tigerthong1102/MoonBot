@@ -28,6 +28,21 @@ struct SettingsView: View {
                     Label("Messages", systemImage: "bubble.left.and.bubble.right")
                 }
             }
+            if session.isMobileAccount, let connection = session.connection {
+                Section {
+                    NavigationLink { ConnectionSecurityView() } label: {
+                        ComputerSettingsRow(name: Text(verbatim: connection.name), status: statusText,
+                                            connected: session.status == .live, symbol: "iphone")
+                    }
+                } header: {
+                    Text("Standalone account", tableName: "StartupBotMobile")
+                }
+                Section {
+                    NavigationLink { ConnectedComputersView() } label: {
+                        Label("Computers", systemImage: "laptopcomputer")
+                    }
+                }
+            } else {
             Section("Computer") {
                 if let connection = session.connection {
                     NavigationLink {
@@ -51,6 +66,7 @@ struct SettingsView: View {
                     }
                     .disabled(onConnect == nil)
                 }
+            }
             }
 
             MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Chat without a computer")
@@ -253,6 +269,7 @@ private struct ComputerSettingsRow: View {
     let name: Text
     let status: Text
     let connected: Bool
+    var symbol = "laptopcomputer"
 
     var body: some View {
         HStack(spacing: 12) {
@@ -260,7 +277,7 @@ private struct ComputerSettingsRow: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(MausPalette.color("blue").opacity(0.14))
                     .frame(width: 38, height: 38)
-                Image(systemName: "laptopcomputer")
+                Image(systemName: symbol)
                     .foregroundStyle(MausPalette.color("blue"))
             }
             .accessibilityHidden(true)
@@ -309,12 +326,16 @@ struct ConnectedComputersView: View {
     }
 
     private var otherComputers: [Connection] {
-        session.connections.filter { $0.id != session.connection?.id }
+        session.connections.filter { $0.id != session.connection?.id && $0.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true }
+    }
+
+    private var otherAccounts: [Connection] {
+        session.connections.filter { $0.id != session.connection?.id && $0.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true }
     }
 
     var body: some View {
         List {
-            if let active = session.connection {
+            if !session.isMobileAccount, let active = session.connection {
                 Section("Current computer") {
                     NavigationLink {
                         ConnectionSecurityView()
@@ -360,6 +381,22 @@ struct ConnectedComputersView: View {
                         }
                         .accessibilityHint("Switches StartupBot to this computer")
                     }
+                }
+            }
+
+            if !otherAccounts.isEmpty {
+                Section {
+                    ForEach(otherAccounts) { account in
+                        Button { session.switchComputer(to: account.id) } label: {
+                            ComputerSettingsRow(name: Text(verbatim: account.name), status: Text("Tap to switch"),
+                                                connected: false, symbol: "iphone")
+                        }
+                        .swipeActions {
+                            Button("Remove", role: .destructive) { pendingRemoval = account }
+                        }
+                    }
+                } header: {
+                    Text("Other accounts", tableName: "StartupBotMobile")
                 }
             }
 
@@ -462,14 +499,16 @@ struct ConnectionSecurityView: View {
                         .padding(.top, 10)
                     }
 
-                    Button("Edit address") {
-                        addressText = connection.displayAddress
-                        editingAddress = true
+                    if !session.isMobileAccount {
+                        Button("Edit address") {
+                            addressText = connection.displayAddress
+                            editingAddress = true
+                        }
                     }
                 }
 
                 Section("Troubleshooting") {
-                    troubleshootingText
+                    (session.isMobileAccount ? session.status.settingsText : troubleshootingText)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
 
@@ -526,7 +565,11 @@ struct ConnectionSecurityView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes the connection from this device only. It does not revoke this device on your Mac. To remove Mac-side access, open StartupBot → Settings → Phone and remove it there.")
+            if session.isMobileAccount {
+                Text("This removes the account from this device. It does not erase account history or revoke other sessions.", tableName: "StartupBotMobile")
+            } else {
+                Text("This removes the connection from this device only. It does not revoke this device on your Mac. To remove Mac-side access, open StartupBot → Settings → Phone and remove it there.")
+            }
         }
     }
 

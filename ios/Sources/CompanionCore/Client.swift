@@ -889,7 +889,9 @@ public struct CompanionClient: Sendable {
 
     public func aiTwin() async throws -> AiTwinStatus {
         let client = try protectedTwinClient()
-        return try await client.send(client.makeRequest("GET", "/api/ai-twin"), as: AiTwinStatus.self)
+        var request = try client.makeRequest("GET", "/api/ai-twin")
+        request.timeoutInterval = 130
+        return try await client.send(request, as: AiTwinStatus.self)
     }
 
     public func askAiTwin(_ profile: AiTwinProfile, question: String,
@@ -904,8 +906,7 @@ public struct CompanionClient: Sendable {
         if action == .draft { body["useMemory"] = true }
         let method = action == .draft ? "preview" : "lookup"
         var request = try client.makeRequest("POST", "/api/ai-twin/\(method)", body: body)
-        if action == .semantic { request.timeoutInterval = 45 }
-        if action == .draft { request.timeoutInterval = 65 }
+        request.timeoutInterval = action == .exact ? 130 : 200
         return try await client.send(request, as: AiTwinAnswer.self)
     }
 

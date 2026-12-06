@@ -23,7 +23,7 @@ it.each(["new", "already scheduled"] as const)("runs delegated work once or hold
   globalThis.fetch = (input, init = {}) => originalFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-openmausbot-desktop-owner": token } });
   let fixture: Awaited<ReturnType<typeof launchVerificationServer>> | undefined;
   try {
-    fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_TEXT_LOG: helperPrompts, FAKE_CLAUDE_VERSION: "2.1.321", FAKE_CLAUDE_PROMPTS: prompts, OMB_TEST_DESKTOP_OWNER_TOKEN: token }, undefined, undefined, undefined, undefined, { scripted: true });
+    fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_TEXT_LOG: helperPrompts, FAKE_CLAUDE_VERSION: "2.1.321", FAKE_CLAUDE_PROMPTS: prompts, OMB_TEST_TWIN_REVIEW: "approve", OMB_TEST_DESKTOP_OWNER_TOKEN: token }, undefined, undefined, undefined, undefined, { scripted: true });
     const base = fixture.info.url;
     const api = async <T>(path: string, body?: unknown): Promise<T> => {
       const response = await fetch(base + path, { method: body ? "POST" : "GET", headers: { origin: base, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });

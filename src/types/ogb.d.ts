@@ -118,6 +118,7 @@ const __APP_VERSION__: string;
 
   interface Window {
     ogb?: {
+      isReturningFromTwinReview?(): boolean;
       platform: NodeJS.Platform;
       softwareRendering?: boolean;
       /** This app's own version, and whether this page is this app's own: false on a server added in the Server menu,

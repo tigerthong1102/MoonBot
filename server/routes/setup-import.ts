@@ -21,10 +21,13 @@ import { createZaloOwnerDiscoveryRoutes } from "./zalo-owner-discovery.ts";
 import { createZaloOwnerPairingRoutes } from "./zalo-owner-pairing.ts";
 import { createZaloOwnerRuntimeRoutes } from "./zalo-owner-runtime.ts";
 import type { ZaloDesktopCredentials } from "../zalo-desktop-credentials.ts";
+import type { ZaloOaDesktopCredentials } from "../zalo-oa-desktop-credentials.ts";
+import { createZaloOaConnectionRoutes } from "./zalo-oa-connection.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface SetupImportRouteDeps {
   zaloCredentials?: ZaloDesktopCredentials;
+  zaloOaCredentials?: ZaloOaDesktopCredentials;
   /** True only on the desktop app's own server. Never on `openmausbot serve`, where any local process, a bot's shell
    * among them, is the owner's loopback; nor on a Cloud home or a hosted organization server, whose files are not the
    * person's own. */
@@ -103,5 +106,5 @@ export function createDesktopImportRoutes(deps: SetupImportRouteDeps): RouteHand
   const sessions = createZaloClawbotSession({ allowed: zaloOwnerQrEnabled });
   const discovery = createZaloOwnerDiscovery({ allowed: zaloOwnerDiscoveryEnabled });
   const ownerRuntime = createZaloOwnerRuntimeRoutes(deps.local, discovery, undefined, undefined, undefined, deps.zaloCredentials);
-  return [createSetupImportRoutes(deps), createZaloOfficialRoutes(deps.local), createZaloPairingRoutes(deps.local), createZaloReplyRoutes(deps.local), createZaloOwnerLocalReplyRoutes(deps.local, undefined, undefined, undefined, undefined, sessions), createZaloClawbotSessionRoutes(deps.local, sessions), createZaloOwnerDiscoveryRoutes(deps.local, discovery), createZaloOwnerPairingRoutes(deps.local, discovery, undefined, undefined, undefined, deps.zaloCredentials, ownerRuntime), ownerRuntime, createZaloWorkflowReviewRoutes(deps.local), createZaloErasureRoutes(deps.local), zaloPeriodService(deps.local, { onChanged: deps.onLocalReportScheduleChanged }).route, createZaloKnowledgeRoutes(deps.local)];
+  return [createSetupImportRoutes(deps), createZaloOfficialRoutes(deps.local), createZaloOaConnectionRoutes(deps.local, deps.zaloOaCredentials), createZaloPairingRoutes(deps.local), createZaloReplyRoutes(deps.local), createZaloOwnerLocalReplyRoutes(deps.local, undefined, undefined, undefined, undefined, sessions), createZaloClawbotSessionRoutes(deps.local, sessions), createZaloOwnerDiscoveryRoutes(deps.local, discovery), createZaloOwnerPairingRoutes(deps.local, discovery, undefined, undefined, undefined, deps.zaloCredentials, ownerRuntime), ownerRuntime, createZaloWorkflowReviewRoutes(deps.local), createZaloErasureRoutes(deps.local), zaloPeriodService(deps.local, { onChanged: deps.onLocalReportScheduleChanged }).route, createZaloKnowledgeRoutes(deps.local)];
 }

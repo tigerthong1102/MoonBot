@@ -53,6 +53,8 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     try {
       const inbox = createZaloInbox(db, now), grant = inbox.grant(grantId);
       if (!grant || grant.adapter !== "personal" || grant.accountId !== accountId) throw Error("unavailable");
+      if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get())
+        db.exec("CREATE INDEX IF NOT EXISTS zalo_personal_unknown_receipts ON zalo_personal_send_receipts(accountId) WHERE state='unknown'");
       session = { accountId, grantId, state: "starting", db, release, handlers: new Map() }; active = session; last = { accountId, state: "starting" };
       const current = () => active === session && options.enabled() && !blocked.has(accountId) && !session?.pendingStop;
       if (model) session.auto = createZaloPersonalAuto({ db, accountId, grantId, now,
@@ -133,7 +135,8 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     db.exec(`CREATE TABLE IF NOT EXISTS zalo_personal_send_receipts (
       accountId TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE,
       sourceId TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL,
-      PRIMARY KEY(accountId,grantId,sourceId))`);
+      PRIMARY KEY(accountId,grantId,sourceId));
+      CREATE INDEX IF NOT EXISTS zalo_personal_unknown_receipts ON zalo_personal_send_receipts(accountId) WHERE state='unknown'`);
     const claimed = zaloWrite(db, () => {
       const source = db.prepare("SELECT 1 FROM zalo_events WHERE grantId=? AND messageId=? AND direction='incoming' AND expires>?").get(grantId, sourceId, now());
       if (!source || !inbox.grant(grantId)) return "unavailable";
@@ -215,8 +218,11 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
   function activeScope(accountId: string) { return active?.accountId === accountId ? { grantId: active.grantId, automatic: !!active.auto } : undefined; }
   function sendHeld(accountId: string) {
     const session = active;
-    return !!session && session.accountId === accountId && !session.sending && !!session.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get() &&
-      !!session.db.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND state='unknown' LIMIT 1").get(accountId);
+    if (session?.accountId === accountId && session.sending) return false;
+    const db = session?.accountId === accountId ? session.db : options.openDatabase();
+    try { return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get() &&
+      !!db.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND state='unknown' LIMIT 1").get(accountId); }
+    finally { if (db !== session?.db) db.close(); }
   }
   function autoAvailable() { return options.enabled() && !!options.autoConfig?.(); }
   return { start, stop, status, blockAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, sendHeld, directory };

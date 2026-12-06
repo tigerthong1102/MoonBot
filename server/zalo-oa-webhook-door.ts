@@ -17,6 +17,8 @@ export function createZaloOaWebhookDoor(resolve: (endpoint: string) => Binding |
     const signature = req.headers["x-zevent-signature"];
     if (typeof signature !== "string" || !/^mac=[0-9a-f]{64}$/i.test(signature)) return reply(403);
     if (Number(req.headers["content-length"]) > 65_536) return reply(413);
+    try { if (!resolve(match[1])) return reply(404); }
+    catch { return reply(503); }
     if (inflight >= 8) return reply(429);
     inflight++;
     try {

@@ -87,8 +87,8 @@ export interface CompanionEndpointSnapshot {
 /** Headers only: an SSE stream deliberately never ends, so the body has no
  * deadline. */
 const HEADERS_TIMEOUT_MS = 30_000;
-const TWIN_LOOKUP_HEADERS_TIMEOUT_MS = 45_000;
-const TWIN_PREVIEW_HEADERS_TIMEOUT_MS = 65_000;
+const TWIN_LOOKUP_HEADERS_TIMEOUT_MS = 1185_000;
+const TWIN_PREVIEW_HEADERS_TIMEOUT_MS = 185_000;
 // Must outlast the server's 90-second private-save deadline and stay inside
 // the hosted proxy's.
 const PHONE_SECRET_HEADERS_TIMEOUT_MS = 105_000;
@@ -97,6 +97,7 @@ const PHONE_SECRET_PROVIDE_PATH = /^\/api\/bots\/[\w-]+\/secret-cards\/[\w-]+\/p
 export function proxyHeadersTimeoutMs(url: string, override?: number): number {
   if (override !== undefined) return override;
   const path = url.split("?")[0];
+  if (path === "/api/ai-twin") return 125_000;
   if (path === "/api/ai-twin/lookup") return TWIN_LOOKUP_HEADERS_TIMEOUT_MS;
   if (path === "/api/ai-twin/preview") return TWIN_PREVIEW_HEADERS_TIMEOUT_MS;
   return PHONE_SECRET_PROVIDE_PATH.test(url) ? PHONE_SECRET_HEADERS_TIMEOUT_MS : HEADERS_TIMEOUT_MS;

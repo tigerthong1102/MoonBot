@@ -52,7 +52,7 @@ it("requires an owner-authorized account and restricts each scope to its account
     expect(response.status).toBe(200); const { grantId } = await response.json() as { grantId: string };
     expect((await call({ action: "start", accountId: "123", grantId, automatic: true })).status).toBe(400);
     expect((await call({ action: "start", accountId: "123", grantId, automatic: true, autoConfirmed: true })).status).toBe(200);
-    expect(start).toHaveBeenCalledExactlyOnceWith("123", grantId, true);
+    expect(start).toHaveBeenCalledExactlyOnceWith("123", grantId, true, expect.any(AbortSignal));
     expect((await call({ action: "read", accountId: "999", grantId })).status).toBe(409);
     expect(await (await call({ action: "read", accountId: "123", grantId })).json()).toEqual({ events: [] });
     expect(await (await call({ action: "revoke", accountId: "123", grantId, confirmed: true })).json()).toEqual({ removed: true });

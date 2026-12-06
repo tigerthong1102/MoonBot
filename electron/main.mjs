@@ -62,7 +62,7 @@ import {
   resolveCloudflaredBinary,
   resolveManagedCompanionGuardian,
 } from "./managed-companion-tunnel.mjs";
-import { createSecureCredentialState } from "./secure-credential-state.mjs"; import { createZaloCredentialReceiver } from "./zalo-credential-store.mjs";
+import { createSecureCredentialState } from "./secure-credential-state.mjs"; import { createZaloCredentialReceiver } from "./zalo-credential-store.mjs"; import { createZaloPersonalCredentialReceiver } from "./zalo-personal-credential-store.mjs";
 import {
   createPhoneSecretSaveCoordinator,
   createPhoneSecretIdentity,
@@ -1061,7 +1061,7 @@ const savePhoneSecretOnce = createPhoneSecretSaveCoordinator((target, value) =>
   saveWorkspaceCredential(target, value),
 );
 
-const receiveZaloCredential = createZaloCredentialReceiver({ read: () => secureCredentialState.read(), update: updateSecureCredentialDocument, available: () => !!secureCredentialState && !credentialStoreUnavailable, safeStorage, current: proc => serverSupervisor.isCurrent(proc) });
+const receiveZaloCredential = createZaloCredentialReceiver({ read: () => secureCredentialState.read(), update: updateSecureCredentialDocument, available: () => !!secureCredentialState && !credentialStoreUnavailable, safeStorage, current: proc => serverSupervisor.isCurrent(proc) }); const receiveZaloPersonalCredential = createZaloPersonalCredentialReceiver({ read: () => secureCredentialState.read(), update: updateSecureCredentialDocument, available: () => !!secureCredentialState && !credentialStoreUnavailable, safeStorage, current: proc => serverSupervisor.isCurrent(proc) });
 function receivePhoneSecretSave(proc, rawMessage) {
   const request = decodePhoneSecretSaveRequest(rawMessage);
   if (!request) return false;
@@ -1128,7 +1128,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
       if (trustedApprovalMode.receive(proc, message)) return;
       if (managedDesktopRelay.receive(proc, message)) return;
       if (orgLibrary?.receive(message)) return;
-      if (receiveZaloCredential(proc, message) || receivePhoneSecretSave(proc, message) || oneHome.receive(proc, message) || tailnetShare.receive(message)) return;
+      if (receiveZaloCredential(proc, message) || receiveZaloPersonalCredential(proc, message) || receivePhoneSecretSave(proc, message) || oneHome.receive(proc, message) || tailnetShare.receive(message)) return;
     } catch (error) {
       slog(`desktop private sync rejected: ${error?.message ?? error}`);
     }

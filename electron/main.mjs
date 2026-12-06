@@ -1,5 +1,6 @@
 import { app, autoUpdater as nativeAutoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
 import { inboxProof, startInboxAuthority } from "./twin-inbox-authority.mjs";
+import { showInboxReview } from "./twin-inbox-review-window.mjs";
 import { receiveTwinReview } from "./twin-owner-review.mjs";
 import { createRequire } from "node:module";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -1121,7 +1122,8 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
   proc.on("message", (message) => {
     if (!serverSupervisor.isCurrent(proc)) return;
     try {
-      if (receiveTwinReview(proc, message, mainWindow, win => serverSupervisor.isCurrent(proc) && win === mainWindow && senderIsLocal({ sender: win.webContents }), nativeT)) return;
+      if (receiveTwinReview(proc, message, mainWindow, win => serverSupervisor.isCurrent(proc) && win === mainWindow && senderIsLocal({ sender: win.webContents }), nativeT,
+        (win, options) => showInboxReview(win, options, inbox.skin(win)))) return;
       if (trustedApprovalMode.receive(proc, message)) return;
       if (managedDesktopRelay.receive(proc, message)) return;
       if (orgLibrary?.receive(message)) return;

@@ -33,7 +33,7 @@ export async function generatedStatus(inbox, me, localId) {
     remote: grant ? { id: grant.id, enabled: grant.enabled, expires: grant.expires, count: grant.count, ...(grant.dailyLimit !== undefined && { dailyLimit: grant.dailyLimit, usedToday: grant.usedToday, authorizedUntil: grant.authorizedUntil, leaseActive: Number.isSafeInteger(now) && grant.expires > now }) } : null };
 }
 
-export function createOnlineGenerated({ state, check, checkOnline, profile, generate, inbox, approve, journal, origin, monotonic = () => performance.now() }) {
+export function createOnlineGenerated({ state, check, checkOnline, profile, generate, inbox, approve, confirmGeneration, reviewReply, journal, origin, monotonic = () => performance.now() }) {
   let active, busy = false, epoch = 0;
   function reset() {
     epoch++;
@@ -160,11 +160,30 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (!sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
       const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(Math.max(1, Math.ceil(deadline - monotonic())))]);
+      async function audience() {
+        const listing = await inbox("twin-generated?rooms=1");
+        const room = listing.owner === key.owner && listing.rooms?.find(candidate => candidate.id === job.room);
+        if (!room || !room.title || (job.kind && room.kind !== job.kind)) throw unavailable();
+        return { room: job.room, title: room.title, kind: room.kind };
+      }
+      const destination = await audience();
+      async function checkReviewedDestination() {
+        const current = await audience();
+        if (current.title !== destination.title || current.kind !== destination.kind ||
+            !sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
+        live(deadline);
+      }
+      live(deadline);
+      const request = { ...destination, question: input.question, signal };
+      if (!confirmGeneration || !await confirmGeneration({ ...request, provider: grant.provider })) return;
+      await checkReviewedDestination();
       const { answer } = await generate({ id: grant.twin, revision: grant.revision, key: grant.provider.key,
         question: input.question, job: job.nonce, useProvider: true }, signal);
       if (typeof answer !== "string" || !answer.trim() || answer.length > 750 ||
           !sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
+      if (!reviewReply || !await reviewReply({ ...request, answer })) return;
+      await checkReviewedDestination();
       const signature = sign(null, Buffer.from(generatedPostMessage({ ...grant, ...job, inputHash: input.inputHash, answer })), key.key).toString("hex");
       const receipt = await post("finish", { ...ref, answer, signature });
       if (receipt.published !== true || receipt.source !== job.source) throw unavailable();

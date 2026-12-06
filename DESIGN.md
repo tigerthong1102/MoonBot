@@ -77,7 +77,8 @@ where they belong instead of adding new places.
   disclose the rolling account limits and the owner chooses a daily attempt limit. Any owner Inbox
   session can stop the permission, including while sending is disabled.
   Senders see the provider notice before composing. The provider receives the current text only,
-  and the shared reply identifies itself as AI-generated.
+  and the shared reply identifies itself as AI-generated. The owner reviews the incoming question and its
+  provider destination before dispatch, then the proposed reply and room before publication.
   In desktop Twin preview, the owner can ask a private question using individually approved Second brain pages.
   Each lookup checks up to twelve pages and offers the next group when more remain. Each grant binds
   one page revision to one Twin. A unique keyword match in that group shows the approved

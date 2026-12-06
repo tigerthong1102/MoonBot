@@ -38,8 +38,16 @@ app.whenReady().then(async () => {
       app.focus({ steal: true });
       win.focus();
       win.webContents.focus();
+      if (process.env.TWIN_REVIEW_X11_SMOKE === "1") {
+        const { execFileSync } = require("node:child_process");
+        const xid = String(win.getNativeWindowHandle().readUInt32LE());
+        execFileSync("xdotool", ["windowactivate", "--sync", xid], { timeout: 3000 });
+        execFileSync("xdotool", ["mousemove", "--window", xid, "24", "24", "click", "1"], { timeout: 3000 });
+      }
+      let focusedSamples = 0;
       for (let i = 0; i < 50; i++) {
-        if (win.isFocused() && await win.webContents.executeJavaScript("document.hasFocus()")) break;
+        focusedSamples = win.isFocused() && await win.webContents.executeJavaScript("document.hasFocus()") ? focusedSamples + 1 : 0;
+        if (focusedSamples >= 3) break;
         await wait(60);
       }
       assert.ok(win.isFocused() && await win.webContents.executeJavaScript("document.hasFocus()"),

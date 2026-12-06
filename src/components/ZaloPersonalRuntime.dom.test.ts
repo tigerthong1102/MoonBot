@@ -8,6 +8,44 @@ import { ZaloPersonalRuntime } from "./ZaloPersonalRuntime";
 
 afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 
+it("requires new automatic consent after enrolling another conversation", async () => {
+  const requests: Record<string, string>[] = [], first = "71ab96cd-b118-4055-9f3f-d8d1b66ee900", second = "71ab96cd-b118-4055-9f3f-d8d1b66ee901";
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)); requests.push(body);
+    if (body.action === "status") return Response.json({ state: "stopped", autoAvailable: true });
+    if (body.action === "list") return Response.json({ grants: [{ grantId: first, conversationId: "321", senderId: "321", conversationType: "direct" }] });
+    if (body.action === "enroll") return Response.json({ grantId: second });
+    return Response.json({ state: "listening" });
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    await act(async () => { root.render(createElement(ZaloPersonalRuntime, { accounts: ["123"] })); });
+    const selects = host.querySelectorAll("select"), scope = selects[selects.length - 1]!;
+    await act(async () => { scope.value = first; scope.dispatchEvent(new Event("change", { bubbles: true })); });
+    const automatic = Array.from(host.querySelectorAll("label")).find(label => label.textContent?.includes("Automatically generate"))!.querySelector<HTMLInputElement>("input")!;
+    await act(async () => { automatic.click(); }); expect(automatic.checked).toBe(true);
+    const input = host.querySelector<HTMLInputElement>('input[pattern]')!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "654"); input.dispatchEvent(new Event("input", { bubbles: true })); host.querySelector<HTMLInputElement>('form input[type="checkbox"]')!.click(); });
+    await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    expect(automatic.checked).toBe(false);
+    await act(async () => { Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Start receiving"))!.click(); });
+    expect(requests.find(row => row.action === "start")).toMatchObject({ grantId: second });
+    expect(requests.find(row => row.action === "start")).not.toHaveProperty("autoConfirmed");
+  } finally { flushSync(() => root.unmount()); }
+});
+
+it("shows the active automatic destination after reopening settings", async () => {
+  const grantId = "71ab96cd-b118-4055-9f3f-d8d1b66ee900";
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    return body.action === "status" ? Response.json({ state: "listening", autoAvailable: true, autoState: "idle", activeScope: { grantId, automatic: true } }) :
+      Response.json({ grants: [{ grantId, conversationId: "321", senderId: "321", conversationType: "direct" }] });
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try { await act(async () => { root.render(createElement(ZaloPersonalRuntime, { accounts: ["123"] })); }); expect(host.textContent).toContain("Automatic reply destination: Direct message: 321 / 321"); }
+  finally { flushSync(() => root.unmount()); }
+});
+
 it("requires owner consent before enabling an explicit direct scope", async () => {
   setLocale("vi"); const calls: string[] = [], requests: Record<string, string>[] = [], grantId = "71ab96cd-b118-4055-9f3f-d8d1b66ee900";
   vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
@@ -49,5 +87,10 @@ it("requires owner consent before enabling an explicit direct scope", async () =
     await act(async () => { send.click(); });
     expect(requests.find(row => row.action === "send")).toMatchObject({ accountId: "123", grantId, sourceId: "42", text: "Phản hồi", confirmed: true });
     expect(host.textContent).toContain("Zalo đã xác nhận yêu cầu gửi");
+    const revokeLabel = Array.from(host.querySelectorAll("label")).find(label => label.textContent?.includes("Xóa quyền"))!;
+    await act(async () => { revokeLabel.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
+    const revoke = Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Xóa quyền"))!;
+    await act(async () => { revoke.click(); });
+    expect(host.textContent).not.toContain("Hội thoại được chọn để tự trả lời:");
   } finally { flushSync(() => root.unmount()); }
 });

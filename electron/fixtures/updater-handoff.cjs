@@ -40,6 +40,12 @@ async function main() {
     if (clipboard.readText() === expected) say("clipboard-holds-the-install-command");
     else say(`clipboard-mismatch:${JSON.stringify(clipboard.readText())}`);
 
+    // A successful spawn only means the OS accepted the child, not that its
+    // script has executed yet. Wait for the actual receipt without hiding failure.
+    const deadline = Date.now() + 5_000;
+    while (!existsSync(receipt) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
     if (existsSync(receipt)) say("terminal-really-launched");
     if (result.terminalOpened === true) say("hand-off-reported-the-terminal");
     if (result.command === expected) say("hand-off-returned-the-command");

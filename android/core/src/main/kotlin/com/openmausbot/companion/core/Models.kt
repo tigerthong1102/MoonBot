@@ -1147,7 +1147,7 @@ data class RoutineRunAvailability(
 }
 
 @Serializable
-data class APIErrorBody(val error: String)
+data class APIErrorBody(val error: String, val verification: String? = null)
 
 data class ScreenFrame(val png: String, val mime: String) {
     val data: ByteArray?

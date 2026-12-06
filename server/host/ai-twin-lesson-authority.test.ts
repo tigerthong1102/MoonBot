@@ -12,6 +12,7 @@ import { twinSourceIndex } from "../ai-twin-lesson-sources.ts";
 import { json, readBody } from "../harness/http.ts";
 import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
+import * as evidenceBatches from "./ai-twin-evidence-checkpoints.ts";
 import * as savedConflicts from "./ai-twin-saved-conflicts.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
@@ -1389,7 +1390,13 @@ it.each(["paged", "many questions", "uncached", "mixed sources", "mixed retries"
       expect(result.data.lesson?.answer).toBe(answer);
     }
     if (mode === "mixed retries") {
-      // Each thread costs more than half a saved scan (history plus owner receipts).
+      // Each history exactly fills the scan budget (1,750 bot rows plus
+      // 151 owner rows and their receipts). Cached anchors must still fit.
+      const makeBatch = evidenceBatches.twinEvidenceBatch;
+      const batch = vi.spyOn(evidenceBatches, "twinEvidenceBatch").mockImplementation(() => ({
+        ...makeBatch(), remainingMessages: 2_052,
+      }));
+      onTestFinished(() => { batch.mockRestore(); });
       for (const item of [a, b]) appendBotHistory(f.store, item.thread, 1_750);
       for (let i = 0; i < 150; i++) {
         await a.write("Shipping note " + i);
@@ -1398,6 +1405,7 @@ it.each(["paged", "many questions", "uncached", "mixed sources", "mixed retries"
       let result = await lookup();
       for (let i = 0; i < 5 && !result.data.lesson; i++) result = await lookup();
       expect(result.data.lesson?.answer).toBe(answer);
+      batch.mockRestore();
     }
     if (mode === "mixed sources") for (let i = 0; i < 800; i++) await b.write("Preparing workshop item " + i);
     if (mode === "many questions") for (let i = 0; i < 769; i++) await b.write("Q: Where is parcel " + i + "?\nA: At the warehouse.");

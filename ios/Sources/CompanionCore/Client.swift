@@ -517,10 +517,15 @@ public struct CompanionClient: Sendable {
     }
 
     @discardableResult
-    private func send<T: Decodable>(_ request: URLRequest, as type: T.Type, mobileAuth: MobileAuthStep? = nil) async throws -> T {
+    private func send<T: Decodable>(_ request: URLRequest, as type: T.Type, mobileAuth: MobileAuthStep? = nil,
+                                    recoverConflict: ((APIErrorBody) -> T?)? = nil) async throws -> T {
         let (data, response) = try await perform(request)
         if let mobileAuth, let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw mobileAuth.error(status: http.statusCode)
+        }
+        if let recoverConflict, (response as? HTTPURLResponse)?.statusCode == 409,
+           let body = try? JSONDecoder().decode(APIErrorBody.self, from: data), let result = recoverConflict(body) {
+            return result
         }
         try Self.check(response, data)
         do {
@@ -907,7 +912,11 @@ public struct CompanionClient: Sendable {
         let method = action == .draft ? "preview" : "lookup"
         var request = try client.makeRequest("POST", "/api/ai-twin/\(method)", body: body)
         request.timeoutInterval = action == .exact ? 130 : 200
-        return try await client.send(request, as: AiTwinAnswer.self)
+        return try await client.send(request, as: AiTwinAnswer.self, recoverConflict: { body in
+            guard body.error == "twin_source_verifying", let state = body.verification,
+                  ["scanning", "workspace_changed", "incomplete"].contains(state) else { return nil }
+            return AiTwinAnswer(lesson: nil, draft: nil, match: nil, verification: state)
+        })
     }
 
     public func config() async throws -> ConfigStatus {

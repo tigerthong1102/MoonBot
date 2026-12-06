@@ -81,7 +81,7 @@ it("does not dispatch a reserved run after logout-all during provisioning",async
   expect(calls).toBe(0);
   expect(peer.db.prepare("SELECT state,cost FROM requests").get()).toMatchObject({state:"retryable",cost:0});
 });
-it("stops schedules on sign-out without affecting another owner",async()=>{
+it("stops schedules on sign-out",async()=>{
   await enable();
   expect((await f.call("/logout",alice,{})).status).toBe(200);
   await worker.tick();

@@ -981,7 +981,7 @@ it("learns future desktop sends only while their local owner proof is valid", as
 });
 
 it("checks every owner receipt when an eligible conversation exceeds 128 owner messages", async () => {
-  const f = await fixture(false, undefined, true);
+  const f = await fixture(false, undefined, true, { closeConnections: true });
   await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
   const bot = f.store.createBot({ name: "Long owner conversation" });
@@ -1171,8 +1171,9 @@ it("resumes a bounded saved profile and rechecks its proof during a grounded req
     desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
     const question = `When do we process ${name}?`, answer = `Every Friday for ${name}.`;
     let anchor = "";
-    for (let i = 0; i < 751; i++) {
-      const sendId = randomUUID(), text = i === 750 ? `Q: ${question}\nA: ${answer}` : "Confirmed.";
+    for (let i = 0; i < 131; i++) {
+      if (i === 130) appendBotHistory(f.store, thread, 1_240);
+      const sendId = randomUUID(), text = i === 130 ? `Q: ${question}\nA: ${answer}` : "Confirmed.";
       const accepted = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch,
         async () => ({ ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", text, sendId }) }));
       if (!i && "message" in accepted) anchor = accepted.message.id;
@@ -1327,7 +1328,7 @@ it.each([false, true])("recovers a confirmed desktop lesson through long bot-onl
   expect(approved.lessons).toHaveLength(1);
   const other = secondSource ? f.store.createBot({ name: "Another private history" }) : undefined;
   if (other) f.disk.setLearning({ ...f.version(), thread: other.threadId, enabled: true });
-  for (let i = 0; i < 2_000; i++) f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Acknowledged." });
+  appendBotHistory(f.store, f.thread, 2_000);
   expect((await f.call("/lookup", { ...f.version(), question: f.approved.question })).data.lesson?.id).toBe(approved.lessons[0]!.id);
   if (other) {
     f.store.appendMessage(other.threadId, { role: "user", kind: "text", text: "Q: When are units inspected?\nA: Every Monday instead." });

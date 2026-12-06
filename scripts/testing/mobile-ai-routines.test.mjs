@@ -27,6 +27,19 @@ async function enable(){
  expect((await f.call("/ai-routines/enable",alice,data)).status).toBe(200);
  f.ledger.db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner=? AND id=?").run(Date.now()-100,"alice",body.id);
 }
+it("blocks new schedules and rechecks the chat kill switch before provider dispatch",async()=>{
+ const quote=await (await f.call("/ai-routines/quote",alice,body)).json();
+ f.config.disabledMobileSkills=["chat"]; f.save();
+ expect((await f.call("/ai-routines/quote",alice,body)).status).toBe(409);
+ expect((await f.call("/ai-routines/enable",alice,{...body,...quote,consent:"schedule-managed-ai"})).status).toBe(409);
+ expect(other.listing("alice").schedules).toHaveLength(0);
+ f.config.disabledMobileSkills=[]; f.save();
+ await enable();
+ beforeKey=()=>{f.config.disabledMobileSkills=["chat"]; f.save();};
+ await worker.tick();
+ expect(calls).toBe(0);
+ expect(peer.db.prepare("SELECT state,cost FROM requests").get()).toMatchObject({state:"retryable",cost:0});
+});
 it("drains full batches immediately and stops when the queue is empty",async()=>{
   let remaining=35, calls=0;
   const source={tick:async()=>{calls++;return remaining-- > 0;}};

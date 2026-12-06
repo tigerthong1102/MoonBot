@@ -6,12 +6,14 @@ public struct ActionChipItem: Identifiable {
     public let title: String
     public let icon: String
     public let prompt: String
+    public let localizeTitle: Bool
 
-    public init(id: String = UUID().uuidString, title: String, icon: String, prompt: String) {
+    public init(id: String = UUID().uuidString, title: String, icon: String, prompt: String, localizeTitle: Bool = false) {
         self.id = id
         self.title = title
         self.icon = icon
         self.prompt = prompt
+        self.localizeTitle = localizeTitle
     }
 }
 
@@ -54,7 +56,7 @@ public struct PredictiveActionChipsView: View {
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundColor(accentColor)
 
-                            Text(chip.title)
+                            (chip.localizeTitle ? Text(LocalizedStringKey(chip.title)) : Text(verbatim: chip.title))
                                 .font(.caption2.weight(.semibold))
                                 .foregroundColor(isDark ? Color(hex: "#E2E8F0") : Color(hex: "#334155"))
                         }

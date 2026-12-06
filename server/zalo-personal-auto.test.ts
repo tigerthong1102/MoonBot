@@ -12,6 +12,65 @@ function fixture() {
   return { db, grantId, now };
 }
 
+it("defers model work after the persisted per-sender quota and keeps receiving when its queue is full", async () => {
+  const { db, grantId, now } = fixture(); let time = now;
+  const draft = vi.fn(async () => "reply"), send = vi.fn(async () => "sent");
+  const options = { db, accountId: "123", grantId, allowed: () => true, draft, send, now: () => time };
+  const first = createZaloPersonalAuto(options);
+  try {
+    db.prepare("INSERT INTO zalo_personal_auto_quota VALUES(?,?,?,10)").run("123", "321", time + 1000);
+    first.enqueue("41"); first.kick(); await Promise.resolve();
+    expect(draft).not.toHaveBeenCalled(); first.stop();
+    const resumed = createZaloPersonalAuto(options);
+    try {
+      resumed.kick(); await Promise.resolve(); expect(draft).not.toHaveBeenCalled();
+      time += 61_000; resumed.kick(); await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+      const add = db.prepare("INSERT INTO zalo_personal_auto_queue VALUES(?,?)");
+      for (let i = 0; i < 1000; i++) add.run(grantId, `fixture-${i}`);
+      expect(resumed.enqueue("42")).toBe(true);
+      expect(db.prepare("SELECT count(*) AS n FROM zalo_personal_auto_queue").get()?.n).toBe(1000);
+      expect(db.prepare("SELECT 1 FROM zalo_events WHERE grantId=? AND messageId='42'").get(grantId)).toBeDefined();
+      expect(db.prepare("SELECT 1 FROM zalo_personal_overflow WHERE grantId=? AND sourceId='42'").get(grantId)).toBeDefined();
+      expect(db.prepare("SELECT 1 FROM zalo_personal_oversized WHERE grantId=? AND sourceId='42'").get(grantId)).toBeUndefined();
+    } finally { resumed.stop(); }
+  } finally { first.stop(); db.close(); }
+});
+
+it("shares the sender quota when switching from direct chat to a group", async () => {
+  const { db, grantId: directGrant, now } = fixture(), inbox = createZaloInbox(db, () => now);
+  const scope = { adapter: "personal", accountId: "123", conversationId: "456", conversationType: "group", senderId: "321" } as const;
+  const grantId = inbox.enroll({ ...scope, retentionDays: 1 });
+  inbox.accept({ ...scope, messageId: "43", timestamp: now, text: "group fixture", direction: "incoming" }, grantId);
+  const draft = vi.fn(async () => "reply"), send = vi.fn(async () => "sent");
+  const auto = createZaloPersonalAuto({ db, accountId: "123", grantId, allowed: () => true, draft, send, now: () => now });
+  const direct = createZaloPersonalAuto({ db, accountId: "123", grantId: directGrant, allowed: () => true, draft, send, now: () => now });
+  try {
+    const directScope = { adapter: "personal", accountId: "123", conversationId: "321", conversationType: "direct", senderId: "321" } as const;
+    for (let i = 0; i < 10; i++) {
+      const messageId = String(100 + i);
+      inbox.accept({ ...directScope, messageId, timestamp: now, text: "fixture", direction: "incoming" }, directGrant);
+      direct.enqueue(messageId);
+    }
+    direct.kick(); await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(10)); direct.stop();
+    auto.enqueue("43"); auto.kick(); await Promise.resolve();
+    expect(draft).toHaveBeenCalledTimes(10);
+    expect(db.prepare("SELECT 1 FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId='43'").get(grantId)).toBeDefined();
+  } finally { direct.stop(); auto.stop(); db.close(); }
+});
+
+it("resumes a rate-limited reply on its own after a clock rollback", async () => {
+  vi.useFakeTimers();
+  const { db, grantId, now } = fixture(), draft = vi.fn(async () => "reply"), send = vi.fn(async () => "sent");
+  const auto = createZaloPersonalAuto({ db, accountId: "123", grantId, allowed: () => true, draft, send });
+  try {
+    db.prepare("INSERT INTO zalo_personal_auto_quota VALUES(?,?,?,1)").run("123", "321", now + 3600000);
+    auto.enqueue("41"); auto.kick(); await vi.advanceTimersByTimeAsync(0);
+    expect(auto.status()).toBe("waiting"); expect(draft).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(send).toHaveBeenCalledOnce();
+  } finally { auto.stop(); db.close(); vi.useRealTimers(); }
+});
+
 it("skips an oversized or already answered item and continues with later messages", async () => {
   const { db, grantId, now } = fixture(), draft = vi.fn(async (text: string) => text.includes("41") ? ZALO_CONTEXT_EXCEEDED : "reply"), send = vi.fn(async () => "sent");
   const auto = createZaloPersonalAuto({ db, accountId: "123", grantId, allowed: () => true, draft, send, now: () => now });

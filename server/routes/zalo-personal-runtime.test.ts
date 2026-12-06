@@ -134,3 +134,28 @@ it.skipIf(process.platform === "win32")("keeps receiving and exposes a manual re
     expect(runtime.oversizedCount("123")).toBe(0); expect(runtime.manualCount("123")).toBe(1);
   } finally { runtime.stop(); await new Promise<void>(resolve => server.close(() => resolve())); rmSync(home, { recursive: true, force: true }); }
 });
+it.skipIf(process.platform === "win32")("does not enroll a scope while account removal owns the lease or after credentials disappear", async () => {
+  const home = mkdtempSync(join(tmpdir(), "zalo-enroll-removal-"));
+  const { acquireZaloPersonalLease } = await import("../zalo-personal-lease.ts");
+  const lease = (accountId: string) => acquireZaloPersonalLease(home, accountId);
+  let listed = true, calls = 0;
+  const login = { list: async () => listed || ++calls === 1 ? ["123"] : [] } as unknown as ReturnType<typeof createZaloPersonalLogin>;
+  const runtime = {} as ReturnType<typeof createZaloPersonalRuntime>;
+  const open = () => new DatabaseSync(join(home, "inbox.sqlite"));
+  const route = createZaloPersonalRuntimeRoutes(true, () => true, runtime, login, open, lease);
+  const auth: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
+  const server = createServer(async (req, res) => { const url = new URL(req.url!, "http://localhost");
+    await route({ req, res, url, path: url.pathname, method: req.method!, auth, readBody, json }); });
+  server.listen(0, "127.0.0.1"); await once(server, "listening");
+  const address = server.address(); if (!address || typeof address === "string") throw Error();
+  const call = () => fetch(`http://127.0.0.1:${address.port}/api/zalo-personal/runtime`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "enroll", accountId: "123", conversationId: "321", senderId: "321", conversationType: "direct", confirmed: true }) });
+  try {
+    const release = lease("123");
+    expect((await call()).status).toBe(503);
+    listed = false; release();
+    expect((await call()).status).toBe(409);
+    const db = open();
+    expect(db.prepare("SELECT name FROM sqlite_master WHERE name='zalo_grants'").get()).toBeUndefined(); db.close();
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); rmSync(home, { recursive: true, force: true }); }
+});

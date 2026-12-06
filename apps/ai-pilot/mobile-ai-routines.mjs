@@ -16,6 +16,7 @@ function input(body,config,owner) {
       !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) || typeof body.timeZone!=="string" || !body.timeZone.length || body.timeZone.length>100 || body.timeZone!==body.timeZone.trim() ||
       !Number.isSafeInteger(body.runs) || body.runs<1 || body.runs>30) throw new Fault(400,"invalid_routine");
   if (!config.managedLimits?.enabled) throw new Fault(503,"managed_ai_paused");
+  if (config.disabledMobileSkills?.includes("chat")) throw new Fault(409,"skill_paused");
   const request={model:config.model,messages:[{role:"user",content:body.prompt}],max_tokens:Math.min(512,config.maxOutput)};
   const perRunMicros=maximumCost(boundedRequest(request,config,owner),config);
   return {request,model:config.model,perRunMicros,totalMicros:perRunMicros*body.runs,
@@ -153,7 +154,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
       const current=schedule.get(owner,row.id);
       const config=readConfig(),limits=config.managedLimits;
       return localDay(Date.now(),row.timeZone)===localDay(row.nextAt,row.timeZone) && current?.active && current.version===row.version && current.expires>Date.now() &&
-        config.model===row.model && limits?.enabled && amount<=row.cap &&
+        config.model===row.model && limits?.enabled && !config.disabledMobileSkills?.includes("chat") && amount<=row.cap &&
         !db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner);
     }
     function transition(from,to) {

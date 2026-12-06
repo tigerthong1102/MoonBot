@@ -31,8 +31,16 @@ app.whenReady().then(async () => {
     assert.equal(state.disabled, false);
     if (mode === "clip") {
       win.setSize(350, 180);
-      await wait(350);
-      assert.equal((await read()).disabled, true);
+      // Some window managers keep modal dialogs at their preferred size.
+      // Zoom also exercises clipping at larger text sizes on these desktops.
+      win.webContents.setZoomFactor(3);
+      for (let i = 0; i < 50 && !(await read()).disabled; i++) await wait(60);
+      const clipped = await win.webContents.executeJavaScript(`(() => {
+        const button = document.querySelectorAll("button")[1];
+        return { width: innerWidth, height: innerHeight, bottom: button.getBoundingClientRect().bottom, disabled: button.disabled };
+      })()`);
+      assert.ok(clipped.bottom > clipped.height && clipped.disabled, JSON.stringify(clipped));
+      win.webContents.setZoomFactor(1);
     }
     if (mode === "approve") {
       app.focus({ steal: true });

@@ -12381,5 +12381,8 @@
   "zaloOaReply.acknowledged": "Zalo đã xác nhận yêu cầu gửi. Chưa xác nhận người nhận đã nhận tin.",
   "zaloOaReply.unknown": "Chưa xác định tin đã gửi hay chưa. Đừng gửi lại trước khi kiểm tra cuộc trò chuyện trên Zalo.",
   "zaloOaReply.unavailable": "Không thể thực hiện trả lời này; hãy kiểm tra kết nối và quyền OA.",
-  "zaloOaReply.another": "Soạn tin trả lời khác"
+  "zaloOaReply.another": "Soạn tin trả lời khác",
+  "zaloOaPilot.existing": "Quay lại tài khoản đã lưu",
+  "zaloOaPilot.reauthorizeNeeded": "Cần cấp quyền lại. Việc nhận tin có thể tạm dừng cho đến khi anh cấp quyền lại OA này.",
+  "zaloOaPilot.reauthorize": "Cấp quyền lại cho OA này"
 }

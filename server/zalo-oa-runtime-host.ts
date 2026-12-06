@@ -68,6 +68,9 @@ export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCre
     approve: (appId: string, accountId: string, senderId: string, days: number) => runtime?.approve(appId, accountId, senderId, days),
     read: (appId: string, accountId: string, grantId: string, after?: { timestamp: number; messageId: string }) => runtime?.read(appId, accountId, grantId, after),
     revoke: (appId: string, accountId: string, grantId: string) => runtime?.revoke(appId, accountId, grantId) ?? false,
+    async refreshActive(appId: string, accountId: string, signal: AbortSignal, expectedExpiresAt?: number) {
+      if (!removing.has(appId)) await runtime?.refreshActive(appId, accountId, signal, expectedExpiresAt);
+    },
     previewReply(appId: string, accountId: string, grantId: string, sourceId: string, text: string) {
       if (!db || !runtime || !options.replyEnabled?.() || removing.has(appId) || !runtime.status(appId, accountId)) return;
       const allowed = () => options.replyEnabled?.() === true && !removing.has(appId) && !!runtime?.status(appId, accountId);

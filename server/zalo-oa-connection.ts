@@ -29,6 +29,10 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
     if (session.phase !== "saving") discard(owner, session);
   };
   return {
+    needsReauthorization(appId: string, accountId: string) {
+      return !!(options.ledger.quarantined(appId, accountId) || options.ledger.pending(appId, accountId) || options.ledger.pendingReauthorization(appId, accountId) ||
+        options.ledger.pendingRotationRecovery(appId, accountId));
+    },
     start(owner: string, appId: string, appSecret: string, webhookSecret: string) {
       if (!allowed() || !owner || owner.length > 256 || !/^[0-9]{1,32}$/.test(appId) ||
         !/^[\x21-\x7e]{1,4096}$/.test(appSecret) || !/^[\x21-\x7e]{1,4096}$/.test(webhookSecret) ||

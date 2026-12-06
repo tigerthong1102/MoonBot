@@ -88,3 +88,38 @@ it("applies an atomic OA message quota while still accepting duplicates", () => 
     expect(inbox.read(other)).toHaveLength(1);
   } finally { db.close(); }
 });
+
+it("updates an active receiver after token rotation without starting a paused one", async () => {
+  const db = new DatabaseSync(":memory:"); let time = 1800000000000, expiresAt = time + 1000;
+  const credentials = { request: async (action: string) => action === "get" ? { credential: { value: {
+    accessToken: "token", webhookSecret: "secret", expiresAt } } } : {} } as unknown as ZaloOaDesktopCredentials;
+  const request: typeof fetch = async () => Response.json({ error: 0, data: { oaid: "2", name: "fixture" } });
+  const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true, now: () => time, request });
+  try {
+    expect(await runtime.activate("1", "2", new AbortController().signal)).toBeDefined();
+    expiresAt = time + 60000;
+    await runtime.refreshActive("1", "2", new AbortController().signal);
+    time += 2000; expect(runtime.status("1", "2")).toBeDefined();
+    runtime.stop("1");
+    await runtime.refreshActive("1", "2", new AbortController().signal);
+    expect(runtime.status("1", "2")).toBeUndefined();
+  } finally { db.close(); }
+});
+
+it("does not revive a receiver stopped during credential refresh", async () => {
+  const db = new DatabaseSync(":memory:"); let block = false, release!: (value: unknown) => void, began!: () => void;
+  const started = new Promise<void>(resolve => { began = resolve; });
+  const credentials = { request: async (action: string) => {
+    if (action !== "get") return {};
+    if (block) return await new Promise(resolve => { release = resolve; began(); });
+    return { credential: { value: { accessToken: "token", webhookSecret: "secret", expiresAt: Date.now() + 60000 } } };
+  } } as unknown as ZaloOaDesktopCredentials;
+  const request: typeof fetch = async () => Response.json({ error: 0, data: { oaid: "2", name: "fixture" } });
+  const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true, request });
+  try {
+    expect(await runtime.activate("1", "2", new AbortController().signal)).toBeDefined();
+    block = true; const pending = runtime.refreshActive("1", "2", new AbortController().signal); await started;
+    runtime.stop("1"); release({ credential: { value: { accessToken: "token", webhookSecret: "secret", expiresAt: Date.now() + 60000 } } });
+    await pending; expect(runtime.status("1", "2")).toBeUndefined();
+  } finally { db.close(); }
+});

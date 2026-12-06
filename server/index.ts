@@ -601,8 +601,7 @@ import {
 } from "./bot-visibility.ts";
 import { describeBrand, loadBrand } from "./brand.ts";
 import { deliverSseFrame, openSseHeartbeat } from "./sse-fanout.ts"; import { createBotFrames, takesFrame, type BotFrameForm } from "./host/bot-frames.ts";
-import { PhoneSecretBridge, PhoneSecretSubmissionRegistry } from "./phone-secret.ts"; import { ZaloDesktopCredentials, type ZaloCredentialRequest } from "./zalo-desktop-credentials.ts";
-import { ZaloOaDesktopCredentials, type ZaloOaCredentialRequest } from "./zalo-oa-desktop-credentials.ts";
+import { PhoneSecretBridge, PhoneSecretSubmissionRegistry } from "./phone-secret.ts"; import { ZaloDesktopCredentials, type ZaloCredentialRequest } from "./zalo-desktop-credentials.ts"; import { ZaloOaDesktopCredentials, type ZaloOaCredentialRequest } from "./zalo-oa-desktop-credentials.ts";
 // Keep these two last, so loading the route table leaves module start-up order as is.
 import { gzipTunnelReplies, json, onJsonBody, parsedBodyOf, readBody } from "./harness/http.ts";
 import { holdBodyDeadline } from "./body-deadline.ts";

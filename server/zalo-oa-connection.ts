@@ -9,7 +9,7 @@ type Identity = Awaited<ReturnType<typeof verifyZaloOaIdentity>>;
 type Tokens = { accessToken: string; refreshToken: string; expiresIn: number };
 type Session = { appId: string; appSecret: string; webhookSecret: string; expires: number; controller: AbortController;
   phase: "authorizing" | "exchanging" | "ready" | "saving" | "uncertain"; cancelled: boolean; timer: ReturnType<typeof setTimeout>;
-  id?: string; identity?: Identity; tokens?: Tokens };
+  id?: string; identity?: Identity; tokens?: Tokens; tokensExpireAt?: number };
 
 /** The caller authenticates the local owner and accepts secrets through a protected desktop channel. */
 export function createZaloOaConnectionManager(options: { ledger: ReturnType<typeof createZaloOaRotationLedger>;
@@ -45,12 +45,15 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
       if (!callback) throw Error("oa-connection-unavailable");
       session.phase = "exchanging";
       try {
+        const exchangeStartedAt = now();
         const exchange = createZaloOaCodeExchange({ appId: session.appId, secretKey: session.appSecret,
           code: callback.code, verifier: callback.verifier }, options.ledger, request);
         const tokens = await exchange(session.controller.signal);
+        const tokensExpireAt = exchangeStartedAt + tokens.expiresIn * 1000;
+        if (!Number.isSafeInteger(tokensExpireAt) || tokensExpireAt <= now()) throw Error();
         const identity = await verifyZaloOaIdentity(callback.accountId, tokens.accessToken, session.controller.signal, request);
-        if (session.cancelled || sessions.get(owner) !== session || now() >= session.expires) throw Error();
-        session.tokens = tokens; session.identity = identity; session.id = randomUUID(); session.phase = "ready";
+        if (session.cancelled || sessions.get(owner) !== session || now() >= session.expires || now() >= tokensExpireAt) throw Error();
+        session.tokens = tokens; session.tokensExpireAt = tokensExpireAt; session.identity = identity; session.id = randomUUID(); session.phase = "ready";
         return { id: session.id, identity, expires: session.expires };
       } catch { discard(owner, session); throw Error("oa-connection-unavailable"); }
     },
@@ -58,8 +61,8 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
       const session = sessions.get(owner);
       if (!session || session.phase !== "ready" || session.cancelled || session.id !== id ||
         session.identity?.accountId !== accountId || !session.tokens || now() >= session.expires) throw Error("oa-connection-unavailable");
-      const expiresAt = now() + session.tokens.expiresIn * 1000;
-      if (!Number.isSafeInteger(expiresAt)) throw Error("oa-connection-unavailable");
+      const expiresAt = session.tokensExpireAt;
+      if (expiresAt === undefined || now() >= expiresAt) { discard(owner, session); throw Error("oa-connection-unavailable"); }
       session.phase = "saving";
       let storedRevision: string | undefined;
       try {
@@ -69,12 +72,12 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
         });
         storedRevision = saved.revision;
         if (!storedRevision) throw Error();
-        if (session.cancelled) {
+        if (session.cancelled || now() >= expiresAt) {
           await options.credentials.request("delete", session.appId, accountId, storedRevision);
           discard(owner, session); throw Error();
         }
         const readback = await options.credentials.request("get", session.appId, accountId);
-        if (session.cancelled) {
+        if (session.cancelled || now() >= expiresAt) {
           await options.credentials.request("delete", session.appId, accountId, storedRevision);
           discard(owner, session); throw Error();
         }

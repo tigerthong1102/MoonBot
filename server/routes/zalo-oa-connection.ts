@@ -1,0 +1,56 @@
+import { homedir } from "node:os";
+import { z } from "zod";
+import type { ZaloOaDesktopCredentials } from "../zalo-oa-desktop-credentials.ts";
+import { createZaloOaConnectionManager } from "../zalo-oa-connection.ts";
+import { createZaloOaRotationLedger } from "../zalo-oa-rotation-ledger.ts";
+import { openZaloPrivateDatabase } from "../zalo-private-database.ts";
+import { isZaloDesktopOwner } from "./zalo-official.ts";
+import { PASS, type RouteHandler } from "./table.ts";
+
+const input = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("start"), appId: z.string().regex(/^[0-9]{1,32}$/),
+    appSecret: z.string().min(1).max(4096), webhookSecret: z.string().min(1).max(4096) }).strict(),
+  z.object({ action: z.literal("prepare"), callback: z.string().min(1).max(8192) }).strict(),
+  z.object({ action: z.literal("approve"), id: z.uuid(), accountId: z.string().regex(/^[0-9]{1,32}$/) }).strict(),
+  z.object({ action: z.literal("cancel") }).strict(),
+]);
+
+/** Experimental local-only connection; no OA event processing or sending is enabled here. */
+export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloOaDesktopCredentials, home = homedir,
+  enabled = () => process.platform !== "win32" && process.env.STARTUPBOT_ZALO_OA_PILOT === "1",
+  factory?: () => ReturnType<typeof createZaloOaConnectionManager>): RouteHandler {
+  let manager: ReturnType<typeof createZaloOaConnectionManager> | undefined;
+  function getManager() {
+    if (!credentials) throw Error("unavailable");
+    if (!manager) {
+      if (factory) return manager = factory();
+      const db = openZaloPrivateDatabase(home(), "receipts.sqlite");
+      try { manager = createZaloOaConnectionManager({ ledger: createZaloOaRotationLedger(db), credentials }); }
+      catch { db.close(); throw Error("unavailable"); }
+    }
+    return manager;
+  }
+  return async ({ req, res, path, method, auth, readBody, json }) => {
+    if (path !== "/api/zalo-oa/connection") return PASS;
+    res.setHeader("Cache-Control", "no-store");
+    if (!isZaloDesktopOwner(local, auth) || !enabled() || !credentials) return json(res, 403, { error: "pilot-unavailable" });
+    if (method !== "POST") return json(res, 405, { error: "method-not-allowed" });
+    if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return json(res, 415, { error: "json-required" });
+    const cancel = () => manager?.cancel("desktop-owner");
+    res.once("close", cancel);
+    try {
+      const body: unknown = await readBody(req, 16_384), parsed = input.safeParse(body);
+      if (body && typeof body === "object") for (const key of Object.keys(body)) delete (body as Record<string, unknown>)[key];
+      if (!parsed.success) return json(res, 400, { error: "invalid-action" });
+      if (!enabled() || res.destroyed) return;
+      const sessions = getManager(), action = parsed.data, owner = "desktop-owner";
+      if (action.action === "cancel") { sessions.cancel(owner); return json(res, 200, { state: "cancelled" }); }
+      const result = action.action === "start" ? sessions.start(owner, action.appId, action.appSecret, action.webhookSecret) :
+        action.action === "prepare" ? await sessions.prepare(owner, new URLSearchParams(action.callback)) :
+          await sessions.approve(owner, action.id, action.accountId);
+      if (!res.destroyed && enabled()) return json(res, 200, result);
+      sessions.cancel(owner);
+    } catch { if (!res.destroyed) return json(res, 503, { error: "oa-connection-unavailable" }); }
+    finally { res.off("close", cancel); }
+  };
+}

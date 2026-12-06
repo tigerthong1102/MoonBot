@@ -52,3 +52,20 @@ it("removes newly stored credentials if the owner cancels while saving", async (
     expect(deleted).toBe(true);
   } finally { db.close(); }
 });
+
+it("rejects an access token that expired while the owner was deciding", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    let time = 1800000000000, writes = 0;
+    const credentials = { request: async () => { writes++; return {}; } } as unknown as ZaloOaDesktopCredentials;
+    const request: typeof fetch = async url => new Response(JSON.stringify(String(url).includes("oauth.zaloapp.com")
+      ? { access_token: "access", refresh_token: "refresh", expires_in: 60 }
+      : { error: 0, data: { oaid: "2", name: "Example OA" } }));
+    const manager = createZaloOaConnectionManager({ ledger: createZaloOaRotationLedger(db), credentials, now: () => time, request });
+    const start = manager.start("owner", "1", "app-secret", "webhook-secret");
+    const preview = await manager.prepare("owner", new URLSearchParams({ code: "code", state: start.state, oa_id: "2" }));
+    time += 60_000;
+    await expect(manager.approve("owner", preview.id, "2")).rejects.toThrow("oa-connection-unavailable");
+    expect(writes).toBe(0);
+  } finally { db.close(); }
+});

@@ -12,7 +12,6 @@ const cancelRemote = (startId: string) => fetch(path, { ...localRequest, method:
 type Review = { id: string; identity: { accountId: string; name: string } };
 type Connection = { appId: string; accountId: string; reauthorizeRequired?: boolean };
 
-/** Local owner-only OA connection controls. */
 export function ZaloOaPilot() {
   const appId = useRef<HTMLInputElement>(null), appSecret = useRef<HTMLInputElement>(null);
   const webhookSecret = useRef<HTMLInputElement>(null), redirectUri = useRef<HTMLInputElement>(null), callback = useRef<HTMLInputElement>(null);

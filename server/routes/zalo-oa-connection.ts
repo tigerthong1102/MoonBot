@@ -63,7 +63,7 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
       if (action.action === "refresh") {
         const state = await sessions.refresh(owner, action.appId, action.accountId, controller.signal);
         if (state === "rotated" && !controller.signal.aborted) {
-          try { await onRotated?.(action.appId, action.accountId, controller.signal); } catch { /* Rotation is already committed. */ }
+          try { await onRotated?.(action.appId, action.accountId, controller.signal); } catch {}
         }
         if (!res.destroyed) return json(res, 200, { state });
         return;

@@ -1,7 +1,6 @@
 import type { Server } from "node:http";
 import type { ZaloOaDesktopCredentials } from "./zalo-oa-desktop-credentials.ts";
 
-/** Periodic work is local-only, supervised by the same rotation ledger as owner actions. */
 export function attachZaloOaAutoRefresh(server: Pick<Server, "once">, options: {
   enabled: () => boolean; credentials: ZaloOaDesktopCredentials;
   refresh: (appId: string, accountId: string, signal: AbortSignal) => Promise<string>;
@@ -26,7 +25,7 @@ export function attachZaloOaAutoRefresh(server: Pick<Server, "once">, options: {
           if (state === "rotated" && !current.signal.aborted && options.enabled()) await options.onRotated(item.appId, item.accountId, current.signal);
         } catch {}
       }
-    } catch { /* The next tick may retry only what the rotation ledger permits. */ }
+    } catch {}
     finally { if (controller === current) controller = undefined; }
   }
   server.once("listening", () => {

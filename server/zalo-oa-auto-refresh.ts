@@ -24,7 +24,7 @@ export function attachZaloOaAutoRefresh(server: Pick<Server, "once">, options: {
           }
           const state = await options.refresh(item.appId, item.accountId, current.signal);
           if (state === "rotated" && !current.signal.aborted && options.enabled()) await options.onRotated(item.appId, item.accountId, current.signal);
-        } catch { /* One account must not prevent the others from being processed. */ }
+        } catch {}
       }
     } catch { /* The next tick may retry only what the rotation ledger permits. */ }
     finally { if (controller === current) controller = undefined; }

@@ -5,6 +5,7 @@ import { AI_TWIN_NAME_MAX, AI_TWIN_PATH, AI_TWIN_STYLE_MAX, type AiTwinLearningE
 import { t } from "@/lib/i18n";
 import { randomUuid } from "@/lib/random-uuid";
 import { api, ApiError } from "@/state/api";
+import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { AiTwinControls } from "./AiTwinControls";
 import { AiTwinLessons } from "./AiTwinLessons";
 import { AiTwinPreview } from "./AiTwinPreview";
@@ -134,7 +135,7 @@ export function AiTwinSettings() {
     if (!current() || pending || profileWrite.current) return;
     setPending(true);
     setError(null);
-    const request = api<AiTwinView>(AI_TWIN_PATH, { method, body: JSON.stringify(body), timeoutMs: 8_000 })
+    const request = api<AiTwinView>(AI_TWIN_PATH, { method, body: JSON.stringify(body), timeoutMs: method === "POST" || (method === "PATCH" && "name" in body) ? TWIN_REVIEW_TIMEOUT_MS : 8_000 })
       .finally(() => { profileWrite.current = null; });
     profileWrite.current = request;
     try {

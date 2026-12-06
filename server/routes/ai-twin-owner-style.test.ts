@@ -66,7 +66,7 @@ it("keeps only the edited descriptors, reads them back after restart, and keeps 
   expect(JSON.stringify(f.bodies)).not.toContain(f.sample);
   expect(() => createAiTwinStore(f.dir, "different").get()).toThrow();
   const value = copy.get().twin!;
-  copy.update({ ...value, name: value.name, style: value.style, paused: true });
+  copy.pause(value);
   expect((await f.call(f.propose)).status).toBe(409);
   expect((await f.call({ action: "forget" })).status).toBe(200);
   expect(await (await f.call()).json()).toMatchObject({ paused: true, approved: null });
@@ -99,7 +99,7 @@ it("invalidates declined, replaced, expired and stale-revision proposals and del
   const c = await proposal(f.call(f.propose)); f.expire();
   expect((await action(c.proposalId)).status).toBe(409);
   const d = await proposal(f.call(f.propose));
-  f.store.update({ ...f.twin, paused: false, name: "Changed", style: "" });
+  await f.store.update({ ...f.twin, paused: false, name: "Changed", style: "" }, async () => true);
   expect((await action(d.proposalId)).status).toBe(409);
   const e = await proposal(f.call(f.propose));
   expect((await action(e.proposalId)).status).toBe(200);

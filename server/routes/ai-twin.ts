@@ -94,7 +94,7 @@ export function createAiTwinRoutes(deps: {
       if (res.destroyed || !authorized() || deps.blocked()) throw new TwinConflict();
     }
     async function review(input: object) {
-      if (!deps.desktop) return;
+      if (!deps.desktop) throw new TwinConflict();
       if ("revision" in input && "id" in input) {
         const current = store.get().twin;
         if (!current || current.id !== input.id || current.revision !== input.revision) throw new TwinConflict();
@@ -144,6 +144,8 @@ export function createAiTwinRoutes(deps: {
       if (method === "GET" && path === AI_TWIN_PATH) return replyProfile(200, store.get());
       if (method === "GET" && path === AI_TWIN_LEARNING_PATH) {
         if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
+        await review({ operation: "read-learning-suggestions" });
+        assertLive();
         const view = store.reviewContext();
         return json(res, 200, deps.learning(auth, view.twin?.paused ? [] : view.sourceIds, undefined, !view.twin?.paused && view.allPersonal));
       }
@@ -215,7 +217,11 @@ export function createAiTwinRoutes(deps: {
       if (path === AI_TWIN_LOOKUP_PATH || path === AI_TWIN_PREVIEW_PATH) {
         const isLookup = path === AI_TWIN_LOOKUP_PATH;
         const exact = isLookup ? lookupTwinLessonInput.safeParse(body) : null;
-        if (exact?.success) return json(res, 200, { lesson: visibleLesson(store.lookupLesson(exact.data)) });
+        if (exact?.success) {
+          await review(exact.data);
+          assertLive();
+          return json(res, 200, { lesson: visibleLesson(store.lookupLesson(exact.data)) });
+        }
 
         const input = (isLookup ? semanticInput : previewInput).safeParse(body);
         if (!input.success) return json(res, 400, { error: "invalid_twin" });
@@ -303,9 +309,11 @@ export function createAiTwinRoutes(deps: {
         }
         const input = updateTwinInput.safeParse(body);
         if (!input.success) return json(res, 400, { error: "invalid_twin" });
-        await review(input.data);
-        assertLive();
-        const view = store.update(input.data);
+        const view = await store.update(input.data, async proposal => {
+          await review(proposal);
+          assertLive();
+          return true;
+        });
         drafts.cancel();
         return replyProfile(200, view);
       }

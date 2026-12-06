@@ -367,7 +367,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       const twin = matching(state, input);
       return save({ ...state, twin: { ...twin, paused: true, revision: twin.revision + 1, updatedAt: Date.now() } });
     },
-    update(input: z.infer<typeof updateTwinInput>): AiTwinView {
+    async update(proposal: z.infer<typeof updateTwinInput>, approve?: (input: Readonly<typeof proposal>) => Promise<boolean>): Promise<AiTwinView> {
+      const input = Object.freeze({ ...proposal });
+      matching(read(), input);
+      if (!approve || !await approve(input)) throw new TwinConflict("Twin changed");
       const state = read();
       const twin = matching(state, input);
       const visible = publicProfile(twin);

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   AI_TWIN_ALL_PERSONAL_PATH, AI_TWIN_DELEGATION_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_PHONE_PATH, type AiTwinLearningExample, type AiTwinLearningView, type AiTwinView,
 } from "../../shared/ai-twin";
+import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
 import { Select } from "./Select";
@@ -25,8 +26,6 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [scanPaused, setScanPaused] = useState(false);
-  const scanDeadline = useRef(0);
   const [room, setRoom] = useState("");
   const [lesson, setLesson] = useState("");
   const [source, setSource] = useState("");
@@ -36,26 +35,11 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
     const abort = new AbortController();
     if (results.current) setResultsHeight(results.current.getBoundingClientRect().height);
     setLoading(true);
-    void api<AiTwinLearningView>(AI_TWIN_LEARNING_PATH, { signal: abort.signal, timeoutMs: 8_000 })
+    void api<AiTwinLearningView>(AI_TWIN_LEARNING_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS })
       .then((result) => { if (!abort.signal.aborted) { setScopes(result); setLoading(false); } })
       .catch(() => { if (!abort.signal.aborted) { setScopes(previous => previous ? { ...previous, style: undefined, examples: [], conflictingQuestions: undefined, incompleteSources: undefined } : null); setError(true); setLoading(false); } });
     return () => abort.abort();
   }, [open, twin?.revision, attempt, learningRefresh]);
-
-  useEffect(() => {
-    if (!open || scopes?.personalDiscovery !== "scanning") {
-      scanDeadline.current = 0;
-      setScanPaused(false);
-      return;
-    }
-    if (error || scanPaused) return;
-    if (!scanDeadline.current) scanDeadline.current = Date.now() + 45_000;
-    const timer = window.setTimeout(() => {
-      if (Date.now() >= scanDeadline.current) setScanPaused(true);
-      else setAttempt(value => value + 1);
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [open, scopes, error, scanPaused]);
 
   if (!twin || !controls) return null;
   const roomLabels = new Map((scopes?.rooms ?? []).map((entry) => [entry.id, entry.label]));
@@ -120,9 +104,7 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         {scopes?.personalDiscovery && <p role="status" className="text-[13px]">
           {t(scopes.personalDiscovery === "source_changed" ? "settings.aiTwin.sourceChanged" : scopes.personalDiscovery === "scanning" ? "settings.aiTwin.personalScanning" : "settings.aiTwin.personalTooLarge")}
         </p>}
-        {scanPaused && <button type="button" className="ui-button" onClick={() => {
-          scanDeadline.current = Date.now() + 45_000;
-          setScanPaused(false);
+        {scopes?.personalDiscovery === "scanning" && !loading && <button type="button" className="ui-button" onClick={() => {
           setAttempt(value => value + 1);
         }}>{t("settings.aiTwin.continueScanning")}</button>}
         {!!scopes?.incompleteSources?.length && <div role="status" className="text-[13px]">

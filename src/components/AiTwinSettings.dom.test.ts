@@ -632,7 +632,7 @@ it("shows the limits of future desktop conversations when the host can verify th
   expect(profile.textContent).toContain("a combined history over 4,000 messages can pause suggestions");
 });
 
-it("refreshes a scanning personal scope until the finished result arrives", async () => {
+it("continues a partial scan when the owner requests the next batch", async () => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   apiMock.mockResolvedValueOnce({ twin, canEnableAllPersonal: true, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
   const profile = await mount();
@@ -640,7 +640,7 @@ it("refreshes a scanning personal scope until the finished result arrives", asyn
   await act(async () => button(profile, "Sources and access").click());
   expect(profile.textContent).toContain("Checking which personal conversations are eligible");
   apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], personalDiscovery: "too_large" });
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+  await act(async () => button(profile, "Continue checking conversations").click());
   expect(profile.textContent).toContain("exceeds the current verification limit");
 });
 

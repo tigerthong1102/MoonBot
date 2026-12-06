@@ -46,6 +46,6 @@ final class AiTwinClientTests: XCTestCase {
         XCTAssertEqual(AiTwinRequestStub.requests.map { $0.url?.host }, Array(repeating: "paired.example", count: 3))
         XCTAssertEqual(AiTwinRequestStub.requests.map { $0.value(forHTTPHeaderField: "Authorization") }, Array(repeating: "Bearer paired-token", count: 3))
         XCTAssertEqual(AiTwinRequestStub.requests.map { $0.url?.path }, ["/api/ai-twin", "/api/ai-twin/lookup", "/api/ai-twin/preview"])
-        XCTAssertEqual(AiTwinRequestStub.requests.map(\.timeoutInterval), [20, 45, 65])
+        XCTAssertEqual(AiTwinRequestStub.requests.map(\.timeoutInterval), [20, 200, 200])
     }
 }

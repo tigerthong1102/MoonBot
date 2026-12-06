@@ -14,7 +14,7 @@ import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
-async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false) {
+async function fixture(verified = false, visibleBots?: Set<string>, desktopProof = false, hosted = false) {
   const dir = mkdtempSync(join(tmpdir(), "twin-sources-"));
   onTestFinished(() => rmSync(dir, { force: true, recursive: true }));
   const store = new Store(() => ({ instanceId: "fixture", model: "fixture" }));
@@ -33,9 +33,9 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const review = vi.fn(async (_payload: string) => true);
   const host = createAiTwinHost({
     review,
-    enabled: true, desktop: true, dataDir: dir, workspace: "fixture", store,
+    enabled: true, desktop: !hosted, dataDir: dir, workspace: "fixture", store,
     preview: { selection: () => ({ instanceId: "fixture", model: "fixture" }), jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: writer }) } },
-    blocked: () => false, liveSession: () => false, sessionRecord: () => null,
+    blocked: () => false, liveSession: () => hosted, sessionRecord: () => null,
     visible: () => ({ bot: id => policy.visible && (!visibleBots || visibleBots.has(id)), thread: () => policy.visible, group: () => true }),
     ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
     ...(verified && { verifiedAutomaticLearning: () => policy.verified }),
@@ -47,7 +47,8 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const server = createServer((req, res) => {
     const url = new URL(req.url!, "http://localhost");
     void host.routes({ req, res, url, path: url.pathname, method: req.method!, json, readBody,
-      auth: policy.phone ? { kind: "loopback", scopes: ["admin"], companionDevice: "fixture" } : { kind: "loopback", desktopOwner: true, scopes: ["admin"] },
+      auth: hosted ? { kind: "session", via: "bearer", scopes: ["admin"], session: { id: "fixture", tokenHash: "0".repeat(64), label: "fixture", scopes: ["admin"], createdAt: 0, lastSeenAt: 0, expiresAt: Date.now() + 60_000 } }
+        : policy.phone ? { kind: "loopback", scopes: ["admin"], companionDevice: "fixture" } : { kind: "loopback", desktopOwner: true, scopes: ["admin"] },
     }).catch(() => res.destroy());
   });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -62,8 +63,9 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
     return { status: response.status, data: await response.json() as AiTwinView & { lessons: AiTwinLesson[]; examples: AiTwinLearningExample[]; lesson: AiTwinLesson | null } };
   }
   const version = () => ({ id: twin.id, revision: disk.get().twin!.revision });
-  const candidate = (await call("/learning")).data.examples[0]!;
-  const approved = { ...version(), saveAsLesson: true, allowProvider: true, question: "When do we inspect units?", answer: "On the third Tuesday.", example: { thread, message: a.id, digest: candidate.digest } };
+  const candidate = hosted ? undefined : (await call("/learning")).data.examples[0]!;
+  review.mockClear();
+  const approved = { ...version(), saveAsLesson: true, allowProvider: true, question: "When do we inspect units?", answer: "On the third Tuesday.", example: { thread, message: a.id, digest: candidate?.digest ?? "" } };
   return { review, store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host, ownerThread };
 }
 
@@ -1190,5 +1192,41 @@ it("keeps pause available and rejects a phone approval after revocation", async 
   f.policy.phone = false;
   f.review.mockResolvedValue(false);
   expect((await f.call("", { ...f.version(), paused: true }, "PATCH")).data.twin?.paused).toBe(true);
+  expect(f.review).toHaveBeenCalledTimes(1);
+});
+
+it("does not expose held-secret membership through learned conversation suggestions", async () => {
+  const f = await fixture();
+  const marker = "synthetic-private-value";
+  const question = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "What is the fixture phrase?" });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: `The fixture phrase is ${marker}.`, replyToId: question.id });
+  f.review.mockResolvedValue(false);
+  const visible = (await f.call("/learning")).data;
+  const remove = addHeldSecretScrubber(text => text.replaceAll(marker, "[held]"));
+  try {
+    const protectedView = (await f.call("/learning")).data;
+    expect(protectedView).toEqual(visible);
+  } finally { remove(); }
+});
+
+it("rejects hosted profile edits without an independent owner review channel", async () => {
+  const f = await fixture(false, undefined, false, true);
+  const revision = f.version().revision;
+  const remove = addHeldSecretScrubber(value => value.replaceAll("synthetic-fixture-word", "[held]"));
+  try {
+    for (const style of ["synthetic-fixture-word", "unrelated-fixture-word"]) {
+      const result = await f.call("", { ...f.version(), name: "Fixture", style, paused: false }, "PATCH");
+      expect(result).toMatchObject({ status: 409, data: { error: "twin_changed" } });
+      expect(f.version().revision).toBe(revision);
+    }
+    expect(f.review).not.toHaveBeenCalled();
+  } finally { remove(); }
+});
+
+it("requires independent review for exact lookups", async () => {
+  const f = await fixture();
+  f.review.mockResolvedValue(false);
+  const result = await f.call("/lookup", { ...f.version(), question: "What is the fixture phrase?" });
+  expect(result).toMatchObject({ status: 409, data: { error: "twin_changed" } });
   expect(f.review).toHaveBeenCalledTimes(1);
 });

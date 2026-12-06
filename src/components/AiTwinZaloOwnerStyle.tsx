@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { localStyleExample, ZALO_OWNER_STYLE_PATH, type ApprovedOwnerStyle, type OwnerStyleTrait } from "../../shared/zalo-owner-style";
 import type { AiTwinProfile } from "../../shared/ai-twin";
 import { api } from "@/state/api";
+import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { t } from "@/lib/i18n";
 import { SETTINGS_INPUT, SettingsField } from "./SettingsPrimitives";
 
@@ -42,7 +43,7 @@ function Editor({ twin, refresh }: { twin: AiTwinProfile; refresh: () => void })
     const controller = new AbortController();
     active.current = controller; setBusy(true); setIssue(false);
     try {
-      const result = await api<Proposal | { ok: true }>(ZALO_OWNER_STYLE_PATH, { ...options, method: "POST", signal: controller.signal,
+      const result = await api<Proposal | { ok: true }>(ZALO_OWNER_STYLE_PATH, { ...options, method: "POST", signal: controller.signal, timeoutMs: body.action === "propose" ? TWIN_REVIEW_TIMEOUT_MS : options.timeoutMs,
         body: JSON.stringify({ id: twin.id, revision: twin.revision, ...body }) });
       if (controller.signal.aborted) return;
       if ("proposalId" in result) { setProposal(result); setTraits(result.traits); }

@@ -3,6 +3,7 @@ import type { ZaloRecipe, ZaloSourceLine } from "../../shared/zalo-intelligence"
 import { AI_TWIN_LOOKUP_PATH, AI_TWIN_PREVIEW_PATH, AI_TWIN_QUESTION_MAX, type AiTwinLesson, type AiTwinPreviewProvider, type AiTwinProfile } from "../../shared/ai-twin";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
+import { TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS, TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { TwinReferenceAnswer } from "./knowledge/TwinReferenceAnswer";
 import { SETTINGS_INPUT, SettingsField, SettingsFoldRow } from "./SettingsPrimitives";
 
@@ -43,7 +44,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
       const base = { id: twin.id, revision: twin.revision, question };
       if (generate && provider) {
         const answer = await api<{ draft: string; lesson?: AiTwinLesson; match?: string }>(AI_TWIN_PREVIEW_PATH, {
-          method: "POST", timeoutMs: 65_000, signal: request.signal,
+          method: "POST", timeoutMs: TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS, signal: request.signal,
           body: JSON.stringify({ ...base, key: provider.key, useProvider: true, ...(zaloRecipe ? { zaloRecipe, zaloSource } : {}), ...(action === "grounded" ? { useMemory: true } : {}) }),
         });
         if (!request.signal.aborted) {
@@ -53,7 +54,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
         }
       } else {
         const answer = await api<{ lesson: AiTwinLesson | null; match?: string }>(AI_TWIN_LOOKUP_PATH, {
-          method: "POST", timeoutMs: action === "semantic" ? 45_000 : 8_000, signal: request.signal,
+          method: "POST", timeoutMs: action === "semantic" ? TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS : TWIN_REVIEW_TIMEOUT_MS, signal: request.signal,
           body: JSON.stringify(action === "semantic" && provider ? { ...base, key: provider.key, useProvider: true } : base),
         });
         if (!request.signal.aborted) {

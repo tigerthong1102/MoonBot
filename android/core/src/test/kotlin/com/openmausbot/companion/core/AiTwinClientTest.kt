@@ -48,7 +48,7 @@ class AiTwinClientTest {
         val provider = requireNotNull(status.preview)
         client.askAiTwin(profile, "Can I learn?", AiTwinAction.Semantic, provider)
         client.askAiTwin(profile, "Can I learn?", AiTwinAction.Draft, provider)
-        assertEquals(listOf("/api/ai-twin" to 20_000, "/api/ai-twin/lookup" to 45_000, "/api/ai-twin/preview" to 65_000), requests)
+        assertEquals(listOf("/api/ai-twin" to 20_000, "/api/ai-twin/lookup" to 200_000, "/api/ai-twin/preview" to 200_000), requests)
     }
 
     @Test

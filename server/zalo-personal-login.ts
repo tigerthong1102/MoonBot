@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { Zalo, type API } from "zca-js";
+import type { Zalo, API } from "zca-js";
 import type { ZaloPersonalDesktopCredentials } from "./zalo-personal-desktop-credentials.ts";
 
 type State = "waiting" | "scanned" | "review" | "saving" | "saved" | "expired" | "failed";
-type Attempt = { id: string; state: State; expires: number; qr?: string; api?: API; accountId?: string; name?: string; abort?: () => unknown; timer: ReturnType<typeof setTimeout> };
+type Attempt = { id: string; state: State; expires: number; controller: AbortController; qr?: string; api?: API; accountId?: string; name?: string; abort?: () => unknown; timer: ReturnType<typeof setTimeout> };
 const account = /^[1-9][0-9]{0,31}$/;
 
 export function createZaloPersonalLogin(options: { allowed: () => boolean; credentials: ZaloPersonalDesktopCredentials;
-  createClient?: () => Pick<Zalo, "loginQR">; now?: () => number }) {
+  createClient?: (signal: AbortSignal) => Pick<Zalo, "loginQR">; now?: () => number }) {
   const now = options.now ?? Date.now;
   let current: Attempt | undefined;
   const removing = new Set<string>();
@@ -15,7 +15,7 @@ export function createZaloPersonalLogin(options: { allowed: () => boolean; crede
     if (current?.state === "saving") return false;
     const previous = current; current = undefined;
     if (!previous) return true;
-    clearTimeout(previous.timer); previous.qr = undefined; previous.api = undefined;
+    clearTimeout(previous.timer); previous.controller.abort(); previous.qr = undefined; previous.api = undefined;
     try { previous.abort?.(); } catch {}
     return true;
   }
@@ -23,12 +23,14 @@ export function createZaloPersonalLogin(options: { allowed: () => boolean; crede
   function start() {
     if (!options.allowed() || current?.state === "saving") throw Error("unavailable");
     cancel();
-    const attempt: Attempt = { id: randomUUID(), state: "waiting", expires: now() + 180000,
+    const attempt: Attempt = { id: randomUUID(), state: "waiting", expires: now() + 180000, controller: new AbortController(),
       timer: setTimeout(() => { if (current === attempt && attempt.state !== "saving") cancel(); }, 180000) };
     attempt.timer.unref(); current = attempt;
-    void Promise.resolve().then(() => {
+    void Promise.resolve().then(async () => {
       if (!valid(attempt)) throw Error("unavailable");
-      const client = options.createClient?.() ?? new Zalo({ logging: false, selfListen: false });
+      const client = options.createClient?.(attempt.controller.signal) ?? new (await import("zca-js")).Zalo({ logging: false, selfListen: false, checkUpdate: false,
+        polyfill: (input, init) => fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([attempt.controller.signal, init.signal]) : attempt.controller.signal }) });
+      if (!valid(attempt)) throw Error("unavailable");
       return client.loginQR(undefined, event => {
       if (!valid(attempt)) { try { event.actions?.abort(); } catch {} return; }
       if (event.actions?.abort) attempt.abort = event.actions.abort;

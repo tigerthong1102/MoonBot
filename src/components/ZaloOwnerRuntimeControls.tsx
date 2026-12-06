@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
 
 const path = "/api/zalo-official/owner-runtime";
-type Props = { accountId: string; grantId: string; connectionId: string };
+type Props = { accountId: string; grantId: string; connectionId?: string };
 
 /** This control is available only while the desktop owner has an explicitly verified session. */
 export function ZaloOwnerRuntimeControls({ accountId, grantId, connectionId }: Props) {
@@ -29,7 +29,7 @@ export function ZaloOwnerRuntimeControls({ accountId, grantId, connectionId }: P
     revision.current++; setBusy(true); setFailed(false);
     try {
       const result = await api<{ state: string }>(path, { method: "POST", mode: "same-origin", cache: "no-store", redirect: "error", timeoutMs: 5000,
-        body: JSON.stringify(action === "start" ? { action, accountId, grantId, connectionId, consent: true } : { action, accountId }) });
+        body: JSON.stringify(action === "start" ? { action, accountId, grantId, ...(connectionId ? { connectionId } : {}), consent: true } : { action, accountId }) });
       setStatus(result.state); setConsent(false);
     } catch { setFailed(true); }
     finally { revision.current++; setBusy(false); }
@@ -37,7 +37,7 @@ export function ZaloOwnerRuntimeControls({ accountId, grantId, connectionId }: P
   const active = status === "running" || status === "stopping";
   const attention = !["checking", "stopped", "disabled", "running", "stopping"].includes(status);
   return <div className="grid gap-2 rounded-lg border border-hairline p-3">
-    <p>{t("zaloRuntime.limit")}</p>
+    <p>{t(connectionId ? "zaloRuntime.limit" : "zaloRuntime.savedLimit")}</p>
     <p role="status">{t(active ? "zaloRuntime.running" : attention ? "zaloRuntime.attention" : "zaloRuntime.stopped")}</p>
     {failed && <p role="alert">{t("zaloRuntime.failed")}</p>}
     {!active && <label className="flex items-start gap-2"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />{t("zaloRuntime.consent")}</label>}

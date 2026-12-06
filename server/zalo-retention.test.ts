@@ -80,3 +80,27 @@ it("only purges disabled-pilot data on platforms with private file ownership che
     server.emit("close");
   } finally { db.close(); }
 });
+
+it("cleans expired OA messages at startup and while idle, even when the pilot is disabled", () => {
+  const dir = join(home, ".startupbot-qualification", "zalo-official");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const file = join(dir, "oa-inbox.sqlite"), db = new DatabaseSync(file); chmodSync(file, 0o600);
+  const server = createServer();
+  try {
+    const enrolled = Date.now() - DAY - 1000; let clock = enrolled;
+    const inbox = createZaloInbox(db, () => clock);
+    const scope = { adapter: "oa", accountId: "2", conversationId: "3", conversationType: "direct", senderId: "3" } as const;
+    const grant = inbox.enroll({ ...scope, retentionDays: 1 });
+    for (const [i, offset] of [0, 61_000].entries()) {
+      clock = enrolled + offset;
+      expect(inbox.accept({ ...scope, messageId: String(i), timestamp: clock, text: "fixture", direction: "incoming" }, grant)).toBe("persisted");
+    }
+    vi.stubEnv("STARTUPBOT_ZALO_OA_PILOT", "0");
+    attachZaloRetention(server, true, () => home); server.emit("listening");
+    const count = () => db.prepare("SELECT COUNT(*) AS n FROM zalo_events").get()!.n;
+    expect(count()).toBe(process.platform === "win32" ? 2 : 1);
+    vi.advanceTimersByTime(5 * 60_000);
+    expect(count()).toBe(process.platform === "win32" ? 2 : 0);
+    server.emit("close");
+  } finally { db.close(); }
+});

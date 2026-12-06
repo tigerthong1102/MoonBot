@@ -44,6 +44,8 @@ public struct SkillRequestCardData: Codable, Hashable, Sendable {
 }
 
 public struct OptionCard: Codable, Hashable, Sendable {
+    public var transferSource: String? = nil
+    public var sourceMessageId: String? = nil
     public var title: String
     public var subtitle: String
     public var options: [String]
@@ -163,7 +165,7 @@ public struct CommChip: Codable, Hashable, Sendable {
 
 public struct Message: Codable, Hashable, Identifiable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case text, options, activity, screen, secret
+        case text, options, activity, screen, secret, digest
         /// A kind this build has never heard of.
         ///
         /// Not decorative. `kind` is not optional, so without this a single
@@ -200,6 +202,7 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var at: Double
     public var text: String?
     public var card: OptionCard?
+    public var digest: TurnDigestSummary?
     public var secret: SecretRequestCardData?
     public var tool: ToolActivity?
     public var threadRef: ThreadRef?
@@ -223,6 +226,11 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// that is showing the held message knows which placeholder to retire
     /// when the real line finally lands.
     public var queueId: String?
+
+    public var selectableText: String {
+        guard kind != .digest else { return "" }
+        return AttachedMessageContent.parse(text ?? "").text
+    }
 
     public var date: Date { Date(timeIntervalSince1970: at / 1000) }
 }

@@ -1,4 +1,4 @@
-export async function consumeMobileStream(response, stream, rememberGeneration) {
+export async function consumeMobileStream(response, stream, rememberGeneration, {parse = JSON.parse, observe} = {}) {
   if (!response.headers.get("content-type")?.startsWith("text/event-stream")) throw new Error("stream_expected");
   let buffer = "", id, answer = "", finish, usage, done = false, bytes = 0;
   const reader = response.body.pipeThrough(new TextDecoderStream("utf-8", { fatal: true })).getReader();
@@ -21,12 +21,13 @@ export async function consumeMobileStream(response, stream, rememberGeneration) 
           done = true;
           break;
         }
-        const event = JSON.parse(data);
-        if (event.error || typeof event.id !== "string" || !event.id || event.id.length > 256 ||
-            (id && event.id !== id)) throw new Error("invalid_generation");
+        const event = parse(data);
+        const valid = typeof event?.id === "string" && event.id.length > 0 && event.id.length <= 256 && (!id || event.id === id);
+        if (!valid || !id || event.usage) observe?.(event,valid);
+        if (!valid || event.error) throw new Error("invalid_generation");
         if (!id) {
           id = event.id;
-          rememberGeneration(id);
+          rememberGeneration?.(id);
         }
         const choice = event.choices?.[0];
         if (choice?.delta?.content) {

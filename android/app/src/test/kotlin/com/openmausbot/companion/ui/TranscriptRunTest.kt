@@ -136,8 +136,9 @@ class ChatActionsTest {
     @Test
     fun `a text-only mobile account can manage and share its threads`() {
         val actions = ChatActions.sheet(Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = false, desktopControls = false)
+        assertEquals(R.string.ui_model, actions.single { it.id == ChatActionId.SETTINGS }.title)
         assertEquals(
-            listOf(ChatActionId.NEW_TASK, ChatActionId.TASKS, ChatActionId.SHARE_MARKDOWN, ChatActionId.SHARE_JSON),
+            listOf(ChatActionId.NEW_TASK, ChatActionId.TASKS, ChatActionId.SETTINGS, ChatActionId.SHARE_MARKDOWN, ChatActionId.SHARE_JSON),
             actions.filter { it.enabled }.map { it.id },
         )
     }

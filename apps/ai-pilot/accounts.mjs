@@ -83,9 +83,10 @@ export async function validateWalletIssuer(ledger, origin, http, token, owner) {
   ledger.authenticate(token);
 }
 
-export function revokeWalletSessions(ledger, owner, issuerSession) {
+export function revokeWalletSessions(ledger, owner, issuerSession, authorize) {
   const db = ledger.db;
   ledger.tx(() => {
+    authorize?.();
     db.prepare(`INSERT INTO wallet_session_generations(owner,generation) SELECT id,1 FROM users WHERE id=?
       ON CONFLICT(owner) DO UPDATE SET generation=generation+1`).run(owner);
     // Unmapped wallet sessions cannot be attributed to one issuer session and must be revoked for this owner.

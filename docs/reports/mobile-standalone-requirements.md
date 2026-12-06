@@ -20,7 +20,7 @@ Các trạng thái trong bảng dưới đây là kết quả lịch sử của 
 | 4. Bốn môi trường | Chat Mobile qua Internet, Desktop qua pairing cũ. Cloud và Local AI là các lựa chọn độc lập. | Chat ngoại tuyến và thực thi Cloud từ hội thoại Mobile chưa được triển khai. |
 | 5. Audit | Đã kiểm tra source native, Desktop, issuer, ví, registry, Inbox, giấy phép và upstream. | Chưa chứng nhận mọi bản phát hành hay khả năng phục hồi trên máy khách. |
 | 6. Phản biện | ADR ghi lựa chọn shared gateway, native/browser, phân quyền, guest, chi phí và rollback. | Chất lượng model, tỷ lệ quay lại và hiệu quả kinh doanh cần pilot thật. |
-| 7. Universal Account | OTP, ID bất biến, owner được issuer xác minh, nhiều phiên, liệt kê và thu hồi một hoặc tất cả phiên. Nhánh Android đăng xuất yêu cầu thu hồi đúng bearer trước khi xóa local, báo khi server chưa xác nhận; fixture kiểm phiên khác, lỗi lưu trữ và hủy giữa các bước ghi. | Chưa kiểm issuer thật hoặc dừng cưỡng bức tiến trình giữa các bước; chưa có refresh token riêng ở Mobile, quy trình mất quyền truy cập email, liên kết SSO, MFA hoặc xóa account xuyên subsystem. |
+| 7. Universal Account | OTP, ID bất biến, owner được issuer xác minh, nhiều phiên, liệt kê và thu hồi một hoặc tất cả phiên. Xác minh lại email sau hết hạn. Chủ tài khoản có thể xác nhận xóa lịch sử chat độc lập trong SQLite của gateway (K8). Nhánh Android đăng xuất yêu cầu thu hồi đúng bearer trước khi xóa local, báo khi server chưa xác nhận; fixture kiểm phiên khác, lỗi lưu trữ và hủy giữa các bước ghi. | Chưa kiểm issuer thật hoặc dừng cưỡng bức tiến trình giữa các bước; chưa có refresh token riêng ở Mobile, quy trình mất quyền truy cập email, liên kết SSO, MFA hoặc xóa account xuyên subsystem. |
 | 8. Onboarding | Email vào chat, credit hoặc trial, điều khiển provider trong phần tùy chọn. Ngày 03/12: Android giữ hộp đăng nhập, email và bước chờ mã sau khi tạo lại; OTP và sự đồng ý không được lưu. Khi kết quả gửi chưa rõ, người dùng có thể nhập mã đã nhận hoặc chủ động yêu cầu lại; không tự gửi lại. Bốn ca `MobileEmailLoginRestorationTest` đạt với host inline và gateway giả. APK preview đã được cài trên emulator Android 35: sau lỗi mạng và xoay ngang, email được giữ, có thể cuộn đến ô OTP và mở bàn phím; nút đăng nhập vẫn hiển thị. Một fixture TCP cô lập giữ kết nối TLS đang chờ khi xoay: màn hình khôi phục bước nhập mã và fixture chỉ ghi nhận một kết nối trong lần quan sát. | Fixture TCP dừng trước khi có request HTTP và không chứng minh gửi email; cần kiểm tra sau phản hồi gateway thành công, đọc màn hình và thiết bị vật lý. Chưa có bằng chứng dịch vụ thật hay CI trên commit cuối. |
 | 9. Chat | Web có stream và stop. Native có retry định danh, lịch sử, tìm và chia sẻ hội thoại. Trên nhánh thử [#196](https://github.com/tigerthong1102/MoonBot/pull/196) và [#198](https://github.com/tigerthong1102/MoonBot/pull/198), fixture HTTP nhận từng phần trước khi lượt gửi hoàn tất, kết nối lại khôi phục đúng phần đang viết, Stop chỉ tác động đúng lượt. Android Robolectric hiển thị chữ và bấm Stop qua máy chủ giả; Swift core chạy fixture trên macOS. | Khi có chữ mới, mỗi kết nối xác minh lại với issuer tối đa khoảng 1,33 lần/giây (nhịp 750 ms). Fixture đo 4 lần trong 3,1 giây đang phát và 0 lần trong 1,6 giây nhàn rỗi. Còn thiếu số tải triển khai thật, CI cuối, nghiệm thu iOS simulator và thiết bị vật lý. Model do operator chọn; regenerate, file, thoại và memory cá nhân còn mở. |
 | 10. Provider | Managed OpenRouter và OAuth PKCE cá nhân có ledger riêng, khóa phiên, cancellation và không tự đổi payer. | ChatGPT cần partner grant, Claude subscription không sử dụng. Chưa có live OAuth/inference, lựa chọn model nâng cao hoặc adapter Mobile cho mọi API. |
@@ -32,7 +32,7 @@ Các trạng thái trong bảng dưới đây là kết quả lịch sử của 
 | 16. Chi phí | Hold trước gọi, settle/reconcile, quota, global cap, trial cohort, trial pause, kill switch, giới hạn input/output và concurrency. Nhánh khôi phục bổ sung fence lần thử trước inference; 118 test fixture kiểm tra crash, hai gateway, retry, Stop và đối soát giả. | Khoản đã hoặc có thể đã gửi vẫn giữ để đối soát; key provisioning chưa rõ cần kiểm tra provider. Chưa đủ mọi trục quota ngày/tháng theo token, provider/plan và mọi trường duration/reasoning/cache. Chưa kiểm hóa đơn provider thật hoặc CI trên commit cuối. |
 | 17. Entitlement | Ví sandbox có credit, subscription, hủy/hoàn tiền; số dư khả dụng, expiry và chi phí BYOK có thể xem trong chat. | Chưa chốt giá, grace policy, store purchase hoặc restore; không coi đăng nhập là quyền inference. |
 | 18. Local AI | Đánh giá Apple Foundation Models và LiteRT-LM. Đường Mobile hiện không tải model hoặc fallback sang cloud khi yêu cầu runtime local. | Chưa có runtime Mobile hoặc benchmark RAM, nhiệt, pin, tiếng Việt. |
-| 19. Privacy/security | Kiểm owner, mã hóa credential, scope OAuth, consent nêu OpenRouter, giới hạn không có tool, kiểm phụ thuộc. | Retention, export/delete, threat model khi upload, device tests và các dependency advisory còn mở. |
+| 19. Privacy/security | Kiểm owner, mã hóa credential, scope OAuth, consent nêu OpenRouter, giới hạn không có tool, kiểm phụ thuộc. Gateway từ chối xóa khi lượt chat đang chạy và bảo vệ hội thoại mới khi nhận lại yêu cầu xóa cũ. | Retention, export/xóa toàn tài khoản, threat model khi upload, device tests và các dependency advisory còn mở. |
 | 20. Tài liệu | Chat chỉ gửi text; Inbox có hệ file riêng. Nhánh Android nhập `.txt`/`.md` UTF-8 từ bộ chọn hệ thống vào bản nháp có thể chỉnh sửa, không tự gửi; kiểm MIME, byte, đổi đích và xung đột mic trong fixture Robolectric. | Chưa kiểm bộ chọn thật trên thiết bị; iOS chưa nối trong nhánh này. Chưa có file đính kèm lưu dài hạn hoặc parser PDF/Excel; cần quota, ownership, expiry, isolation và kiểm phép tính tài chính trước phát hành tính năng. |
 | 21. Quy mô | Đã đo tải HTTP, stream và SQLite, so sánh 3 triệu dòng, ghi P50/P95/P99. | Chưa đo SLO đa vùng, cold start thiết bị, pin, peak auth hoặc backup tại hạ tầng đích. |
 | 22. Growth | Xác định các mốc activation/retention/pairing, chưa thu nội dung chat cho analytics. | Chưa có event pipeline consented hoặc số liệu cohort production. |
@@ -236,7 +236,7 @@ Chrome tiếng Việt, 320 px, dark và font 125%; nhãn Anh/Bồ Đào Nha có 
 
 ### K. Billing và Account Lifecycle
 
-Ví sandbox kiểm grant, subscription hết hạn, cancellation/refund. Revoke phiên đã thử ở issuer; delete thread có kết quả. Xóa account xuyên D1, Inbox, SQLite, backup và restore purchase cần policy/store.
+Ví sandbox kiểm grant, subscription hết hạn, cancellation/refund. Đã thử thu hồi phiên ở issuer. Luồng K8 chỉ xóa hội thoại trong cơ sở dữ liệu SQLite đang hoạt động của gateway. Xóa tài khoản, dữ liệu Inbox và bản sao lưu nằm ngoài phạm vi này.
 
 | Ca | Yêu cầu gốc | Kết quả |
 |---|---|---|
@@ -247,7 +247,7 @@ Ví sandbox kiểm grant, subscription hết hạn, cancellation/refund. Revoke 
 | K5 | Cancellation | PASS trong phạm vi ghi rõ |
 | K6 | Account deletion | BLOCKED |
 | K7 | Revocation | PASS trong phạm vi ghi rõ |
-| K8 | Data deletion flow | PARTIAL |
+| K8 | Data deletion flow | PARTIAL. Trên emulator Android 15 (API 35), fixture tại commit `5db0175e5` có 1 lượt chat. Bấm Hủy vẫn còn 1 lượt. Bấm xác nhận còn 0 lượt và tên hội thoại biến mất khỏi danh sách. Đọc lại SQLite cho thấy giao dịch ví vẫn ở trạng thái `settled`, chi phí 100 microUSD. CI cho thay đổi này đang chờ. |
 | K9 | Không truy cập được account đã bị vô hiệu hóa | PARTIAL |
 
 ### L. Migration và Rollback
@@ -323,6 +323,8 @@ Cần chứng cứ trên thiết bị, provider thật, sự đồng ý thu anal
 
 Đã có web chat chung mở bằng HTTPS. Local AI/handoff nâng cao/push cho chat độc lập chưa bật.
 
+Mục Lịch tự động trong app native giải thích rằng Lịch AI của workspace cần kết nối StartupBot Desktop hoặc không gian StartupBot Cloud được cấp quyền. Khả năng hiển thị lời nhắc cá nhân trong Today là luồng riêng. Màn hình này chưa bổ sung scheduler Lịch AI hay thông báo đẩy cho chat độc lập.
+
 | Điều kiện | Kết quả |
 |---|---|
 | Mobile Local AI nếu đủ khả năng | DEFERRED |
@@ -363,3 +365,11 @@ Cần chứng cứ trên thiết bị, provider thật, sự đồng ý thu anal
 - Cho analytics tối thiểu, xác định cohort theo ngày, lấy tài khoản đồng ý làm mẫu số, một event duy nhất cho first response hoàn tất; tính D1/D7/D30 theo lần quay lại và tỷ lệ ghép đôi thành công theo số user đã nhận lời mời. Chưa có pipeline thu thập hoặc dữ liệu growth thật.
 - Phân loại các lỗi vận hành theo nhóm mã chuẩn và request ID. Giữ lý do block/approve, xác nhận provider cost, cache/reasoning nếu provider trả về và duration với thiết kế redaction; chưa có đủ toàn bộ metric. Trước launch phải thử sự cố/quá tải/restore và quy trình tiếp nhận báo cáo nội dung ngay trong app.
 - Kiểm thử handoff trên máy thật, store restore và yêu cầu xóa tài khoản xuyên hệ sinh thái sau khi có chính sách và quyền phục vụ người dùng. Những hạng mục này chưa được tính hoàn thành.
+
+### Điều kiện trước khi mở lại lưu lượng có tính phí
+
+Chưa có xác nhận vận hành cho bản ghép này. Giữ đóng lưu lượng có tính phí cho đến khi người vận hành hoàn tất các bước sau và ghi nhận phê duyệt triển khai.
+
+- Dừng nhận yêu cầu, chờ các lượt đang chạy hoàn tất và dừng tất cả worker cũ trước khi nâng cấp. Áp dụng cùng quy trình khi quay lui. Không chạy lẫn phiên bản. Tải lại hội thoại trước khi dùng thẻ xác nhận.
+- Kiểm tra migration trên bản sao nhất quán. Đối chiếu cả hai sổ, các ID trùng từ trước và khoản giữ qua ngày UTC. Dùng báo cáo chỉ đọc trong hướng dẫn AI Pilot để phân loại. Chỉ quyết toán theo bằng chứng khớp từng lượt. Giữ khoản chưa rõ và ghi nhận người chịu trách nhiệm xử lý. Nâng cấp không khôi phục lựa chọn mô hình đã bị xóa trước đó.
+- Xác minh chính sách lưu giữ và thời hạn áp dụng cho từng kho. Xóa lịch sử chỉ tác động cơ sở dữ liệu chat đang hoạt động. Sổ thanh toán, Inbox, bản sao lưu và dữ liệu phía nhà cung cấp có vòng đời riêng. Cần xác nhận cách xử lý khi khôi phục bản sao lưu và thông báo phạm vi này cho người dùng.

@@ -7,6 +7,7 @@ import { accountSignIn, invite, validateWalletIssuer } from "./accounts.mjs";
 import { Ledger, Fault, catalog, digest } from "./ledger.mjs";
 import { budgetExposure } from "./managed-budget.mjs";
 import { nativePath } from "./native-chat.mjs";
+import { mobileReminders } from "./mobile-reminders.mjs";
 import { mobileService } from "./mobile.mjs";
 import { payments } from "./payments.mjs";
 import { asEventStream, router } from "./router.mjs";
@@ -41,8 +42,9 @@ function identifier(value) {
 export function pilotServer(ledger, settings, http = fetch) {
   const gateway = router(ledger, settings, http),
     pay = payments(ledger, settings, http);
-  const mobile = mobileService(ledger, settings, gateway, http, readObject);
-  return createServer(async (req, res) => {
+  const reminders = settings.mobileOrigin && mobileReminders(ledger);
+  const mobile = mobileService(ledger, settings, gateway, http, readObject, reminders);
+  const server = createServer(async (req, res) => {
     const json = (status, value) => {
       res.writeHead(status, { "content-type": "application/json" });
       res.end(JSON.stringify(value));
@@ -163,6 +165,11 @@ export function pilotServer(ledger, settings, http = fetch) {
       json(status, { error: { code, message: code } });
     }
   });
+  if (reminders) {
+    server.on("listening",reminders.start);
+    server.on("close",reminders.stop);
+  }
+  return server;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   process.umask(0o077);
@@ -174,6 +181,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const settings = {
     origin: "http://127.0.0.1:" + port,
     catalog: process.env.STARTUPBOT_PILOT_CATALOG || new URL("./catalog.example.json", import.meta.url),
+    openAITextPolicy: process.env.STARTUPBOT_MOBILE_OPENAI_POLICY_FILE ? JSON.parse(readFileSync(process.env.STARTUPBOT_MOBILE_OPENAI_POLICY_FILE,"utf8")) : null,
     openRouterOAuth: process.env.STARTUPBOT_MOBILE_OPENROUTER_OAUTH === "1",
     mobileAccountChat: process.env.STARTUPBOT_MOBILE_ACCOUNT_CHAT === "1",
     mobileDesktopHandoff: process.env.STARTUPBOT_MOBILE_DESKTOP_HANDOFF === "1",

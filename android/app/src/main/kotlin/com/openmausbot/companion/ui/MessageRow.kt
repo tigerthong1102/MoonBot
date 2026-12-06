@@ -971,6 +971,25 @@ fun ActivityRunChip(items: List<Message>, openThread: ((ThreadRef) -> Unit)? = n
 private val ACTIVITY_DOT = 7.dp
 
 @Composable
+internal fun TransferOptions(options: List<String>, enabled: Boolean, choose: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { option ->
+            Button(
+                onClick = { choose(option) },
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = if (ApprovalChoices.emphasis(option) == OptionEmphasis.SECONDARY) {
+                    ButtonDefaults.filledTonalButtonColors()
+                } else ButtonDefaults.buttonColors(),
+            ) {
+                Text(option, modifier = Modifier.fillMaxWidth(), softWrap = true, maxLines = Int.MAX_VALUE)
+            }
+        }
+    }
+}
+
+@Composable
 private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
     val card = message.card ?: return
     val session = LocalCompanion.current.session
@@ -997,6 +1016,9 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(card.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        card.transferSource?.let { source ->
+            Text(source, modifier = Modifier.padding(vertical = 8.dp), fontSize = 15.sp)
+        }
         SelectionContainer {
             Text(card.subtitle, fontSize = 15.sp, color = secondaryTint)
         }
@@ -1082,7 +1104,18 @@ private fun CardView(chat: Chat, message: Message, haptics: Haptics) {
             }
         }
 
-        if (card.isPending) {
+        if (card.isPending && card.transferSource != null) {
+            TransferOptions(card.options, !answering) { option ->
+                if (!answering) {
+                    haptics.play(TactileAction.CHOOSE_APPROVAL)
+                    answering = true
+                    scope.launch {
+                        ApprovalAnswers.choose(session, chat, card, option)
+                        answering = false
+                    }
+                }
+            }
+        } else if (card.isPending) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 card.options.forEach { option ->
                     val refusal = ApprovalChoices.emphasis(option) == OptionEmphasis.SECONDARY

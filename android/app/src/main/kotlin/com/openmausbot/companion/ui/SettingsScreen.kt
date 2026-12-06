@@ -66,6 +66,7 @@ fun SettingsScreen(
     val environment = LocalCompanion.current
     val session = environment.session
     val connection by session.connection.collectAsState()
+    val isStandalone = connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
     val connections by session.connections.collectAsState()
     val mobileAccount = connection?.isMobileAccount == true
     val status by session.status.collectAsState()
@@ -211,7 +212,10 @@ fun SettingsScreen(
                     enabled = NotificationPermissionController.buttonEnabled(notifications),
                     onClick = environment.notifications::act,
                 )
-                Footnote(stringResource(R.string.ui_settingspolicy_notifications_footer))
+                Footnote(stringResource(
+                    if (isStandalone) R.string.mobile_routines_notifications_unavailable
+                    else R.string.ui_settingspolicy_notifications_footer,
+                ))
             }
 
             SettingsSection(stringResource(R.string.ui_background_connection)) {
@@ -221,8 +225,11 @@ fun SettingsScreen(
                     text = if (alwaysOnEnabled) stringResource(R.string.ui_turn_off) else stringResource(R.string.ui_turn_on),
                     onClick = environment.onToggleAlwaysOn,
                 )
+                if (isStandalone) Footnote(stringResource(R.string.today_open_receipts))
                 Footnote(
-                    if (alwaysOnEnabled) {
+                    if (isStandalone) {
+                        stringResource(R.string.mobile_routines_background_limits)
+                    } else if (alwaysOnEnabled) {
                         "StartupBot keeps a permanent notification while this is on, so scheduled " +
                             "reminders and routine results reach you even with the app fully closed."
                     } else {
@@ -241,6 +248,15 @@ fun SettingsScreen(
                 SettingsButton(stringResource(R.string.ui_quick_replies)) { editingQuickReplies = true }
                 Footnote(activityDetail.caption)
                 MobileChatButton()
+                if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
+                    connection?.id?.let { id ->
+                        key(id) {
+                            AccountUsageButton(session, id)
+                            NativeTodayButton(session, id)
+                            EraseMobileHistoryButton(session)
+                        }
+                    }
+                }
             }
 
             if (onOpenRoutines != null || onOpenConnectedApps != null || onOpenVoice != null) {
@@ -517,7 +533,7 @@ private fun AddressRow(
 }
 
 @Composable
-private fun SettingsButton(
+internal fun SettingsButton(
     text: String,
     enabled: Boolean = true,
     destructive: Boolean = false,
@@ -580,4 +596,34 @@ internal fun shortenedAddress(address: String): String {
     if (address.length <= 14) return address
     val leading = minOf(20, maxOf(8, address.length - 8))
     return address.take(leading) + "…" + address.takeLast(6)
+}
+
+
+@Composable
+private fun EraseMobileHistoryButton(session: Session) {
+    val scope = rememberCoroutineScope()
+    val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()
+    var busy by remember { mutableStateOf(false) }
+    var erase by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
+    TextButton(enabled = !busy, onClick = {
+        busy = true
+        scope.launch {
+            try { erase = session.prepareMobileHistoryErasure(language) } finally { busy = false }
+        }
+    }) { Text(stringResource(R.string.mobile_erase_history), color = MaterialTheme.colorScheme.error) }
+    erase?.let { confirmed ->
+        AlertDialog(
+            onDismissRequest = { erase = null },
+            title = { Text(stringResource(R.string.mobile_erase_history)) },
+            text = { Text(stringResource(R.string.mobile_erase_history_confirm)) },
+            dismissButton = { TextButton(onClick = { erase = null }) { Text(stringResource(R.string.ui_cancel)) } },
+            confirmButton = {
+                TextButton(onClick = {
+                    erase = null
+                    busy = true
+                    scope.launch { try { confirmed() } finally { busy = false } }
+                }) { Text(stringResource(R.string.mobile_erase_history), color = MaterialTheme.colorScheme.error) }
+            },
+        )
+    }
 }

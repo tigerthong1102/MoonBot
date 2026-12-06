@@ -1,6 +1,198 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "This removes the account from this device. It does not erase account history or revoke other sessions." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thao tác này xóa tài khoản khỏi thiết bị này. Lịch sử tài khoản và các phiên khác không bị xóa hoặc thu hồi."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Remove a conta deste dispositivo. O histórico e outras sessões não são apagados ou revogados."}}}},
+    "Other accounts" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tài khoản khác"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Outras contas"}}}},
+    "Standalone account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tài khoản độc lập"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conta independente"}}}},
+    "Sign in to another account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng tài khoản khác"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar com outra conta"}}}},
+    "Sign in to your account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập vào tài khoản của bạn"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar na sua conta"}}}},
+    "Change anyway" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Vẫn thay đổi"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar mesmo assim"}}}},
+    "Change draft saving with unconfirmed messages?" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đổi chế độ lưu nháp khi còn tin chưa xác nhận?"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar o salvamento de rascunhos com mensagens sem confirmação?"}}}},
+    "Check history before resending after a restart or settings change. A new send may cost extra." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Sau khi khởi động lại hoặc đổi cài đặt, hãy kiểm tra lịch sử trước khi gửi lại để tránh phát sinh phí."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Após reiniciar ou alterar as configurações, confira o histórico antes de reenviar. Um novo envio pode gerar outra cobrança."}}}},
+    "Could not update local drafts." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không thể cập nhật bản nháp trên thiết bị."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível atualizar os rascunhos locais."}}}},
+    "Discard copies" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bỏ các bản sao"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Descartar cópias"}}}},
+    "Includes imported and dictated text, up to 32 KiB per chat. Reconnect to restore within 24 hours of editing. The app cleans up expired copies when opened or resumed. Attachments are excluded. Sending clears the saved copy before delivery. Turning this off removes local drafts." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bao gồm văn bản nhập từ tệp và giọng nói, tối đa 32 KiB mỗi cuộc trò chuyện. Kết nối lại trong vòng 24 giờ kể từ khi sửa để khôi phục. Ứng dụng dọn các bản hết hạn khi bạn mở hoặc quay lại ứng dụng. Không lưu tệp đính kèm. Khi bạn gửi, ứng dụng xóa bản lưu trước khi chuyển tin. Tắt tùy chọn này sẽ xóa các bản nháp trên thiết bị."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Inclui texto importado e ditado, até 32 KiB por conversa. Reconecte-se em até 24 horas após editar para restaurar. O app limpa as cópias vencidas ao abrir ou voltar ao primeiro plano. Não inclui anexos. Ao enviar, o app apaga a cópia salva antes da entrega. Desativar esta opção remove os rascunhos locais."}}}},
+    "Keep unsent text on this device" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Giữ văn bản chưa gửi trên thiết bị này"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Manter texto não enviado neste dispositivo"}}}},
+    "Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bản nháp trên thiết bị không khả dụng. Mở lại cuộc trò chuyện để kiểm tra hoặc tắt lưu bản nháp trong Cài đặt."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Rascunho local indisponível. Reabra a conversa para verificar ou desative os rascunhos locais em Ajustes."}}}},
+    "Messages may already have been processed. Changing this setting or restarting can give a retry a new ID and charge you twice. Check history before resending. Turning saving off also removes local drafts." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tin có thể đã được xử lý. Sau khi đổi cài đặt này hoặc khởi động lại, gửi lại có thể dùng mã mới và khiến bạn bị tính phí hai lần. Hãy kiểm tra lịch sử trước khi gửi lại. Tắt lưu cũng xóa bản nháp trên thiết bị."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "As mensagens podem já ter sido processadas. Após alterar esta opção ou reiniciar, um reenvio pode receber outro identificador e gerar cobrança duplicada. Confira o histórico antes de reenviar. Desativar o salvamento também apaga os rascunhos locais."}}}},
+    "Move to empty draft" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chuyển vào bản nháp trống"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Mover para o rascunho vazio"}}}},
+    "New messages are paused because 20 sends are unconfirmed. Check chat history and usage. If you still need to send one, retry it unchanged in the same chat and saving mode. A server acknowledgement frees a slot. If unsure, contact support before resending. Restarting loses retry IDs and can lead to duplicate charges." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tạm dừng gửi tin mới vì còn 20 lượt chưa xác nhận. Hãy kiểm tra lịch sử và chi phí. Nếu vẫn cần gửi một tin trong số đó, hãy gửi lại nguyên văn trong cùng cuộc trò chuyện và chế độ lưu nháp. Khi máy chủ xác nhận, bạn có thể gửi thêm một tin. Nếu chưa rõ, hãy liên hệ hỗ trợ trước khi gửi lại. Khởi động lại sẽ mất mã thử lại và có thể khiến bạn bị tính phí hai lần."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O envio de novas mensagens está pausado porque há 20 envios sem confirmação. Confira o histórico e o uso. Se ainda precisar reenviar uma mensagem, mantenha o texto, a conversa e o modo de salvamento. Cada confirmação libera uma vaga. Em caso de dúvida, procure o suporte antes de reenviar. Reiniciar apaga os identificadores de reenvio e pode gerar cobrança duplicada."}}}},
+    "Retry draft check" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kiểm tra lại bản nháp"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Verificar rascunho novamente"}}}},
+    "Shorten this message to 8,192 UTF-8 bytes or less. Accented letters and emoji can use several bytes. The message was not sent." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hãy rút ngắn tin nhắn xuống tối đa 8.192 byte UTF-8. Chữ có dấu và emoji có thể chiếm nhiều byte. Tin nhắn chưa được gửi."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Reduza a mensagem para até 8.192 bytes em UTF-8. Letras acentuadas e emojis podem ocupar vários bytes. A mensagem não foi enviada."}}}},
+    "Temporary text stays separate. It is lost when you leave this chat." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Văn bản tạm được giữ riêng và sẽ mất khi bạn rời cuộc trò chuyện này."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O texto temporário fica separado e será perdido ao sair desta conversa."}}}},
+    "This chat changed or could not be verified. The text below is only on this screen. Check the chat again and copy what you need." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cuộc trò chuyện đã thay đổi hoặc không thể xác minh. Văn bản dưới đây chỉ còn trên màn hình này. Hãy kiểm tra lại cuộc trò chuyện và sao chép phần bạn cần."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A conversa mudou ou não pôde ser verificada. O texto abaixo está apenas nesta tela. Confira a conversa novamente e copie o que precisar."}}}},
+    "This text cannot be moved automatically. Check the chat and copy only what you need." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không thể chuyển tự động văn bản này. Hãy kiểm tra cuộc trò chuyện và chỉ sao chép phần bạn cần."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não é possível mover este texto automaticamente. Confira a conversa e copie apenas o que precisar."}}}},
+    "Write temporary text" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Soạn văn bản tạm"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escrever texto temporário"}}}},
+      "Available for AI": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Có thể dùng cho AI"
+            }
+          }
+        }
+      },
+      "Balance and usage": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Số dư và mức sử dụng"
+            }
+          }
+        }
+      },
+      "Balance and usage are unavailable. Try refreshing.": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Chưa xem được số dư và mức sử dụng. Hãy thử làm mới."
+            }
+          }
+        }
+      },
+      "Data unavailable": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Chưa có số liệu"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Dados indisponíveis"
+            }
+          }
+        }
+      },
+      "Earlier OpenRouter reservations still pending (before today, UTC)": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Khoản OpenRouter tạm giữ từ trước hôm nay (UTC) vẫn đang chờ"
+            }
+          },
+          "pt-BR": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Reservas pendentes do OpenRouter anteriores a hoje (UTC)"
+            }
+          }
+        }
+      },
+      "Loading balance and usage": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Đang tải số dư và mức sử dụng"
+            }
+          }
+        }
+      },
+      "Next credit expires": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Khoản tín dụng tiếp theo hết hạn"
+            }
+          }
+        }
+      },
+      "Pending reservation": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Khoản tạm giữ đang chờ"
+            }
+          }
+        }
+      },
+      "Refresh balance and usage": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Làm mới số dư và mức sử dụng"
+            }
+          }
+        }
+      },
+      "Settled usage": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Đã quyết toán"
+            }
+          }
+        }
+      },
+      "Your own API key today (UTC)": {
+        "localizations": {
+          "vi": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Khóa API riêng hôm nay (UTC)"
+            }
+          }
+        }
+      },
+    "AI Routines need a connected workspace": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lịch AI cần kết nối với không gian làm việc"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conecte um espaço de trabalho para usar as rotinas de IA"
+          }
+        }
+      }
+    },
+    "In Settings, connect to StartupBot Desktop or a StartupBot Cloud workspace you can access, then select that connection.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trong Cài đặt, kết nối StartupBot Desktop hoặc không gian StartupBot Cloud mà bạn có quyền truy cập, rồi chọn kết nối đó."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em Ajustes, conecte-se ao StartupBot Desktop ou a um espaço de trabalho do StartupBot Cloud ao qual você tenha acesso. Depois, selecione essa conexão."
+          }
+        }
+      }
+    },
+    "AI routine reminders and results are unavailable in standalone chat.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat độc lập chưa có thông báo nhắc lịch hoặc kết quả từ Lịch AI."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os lembretes e resultados das rotinas de IA não estão disponíveis no chat independente."
+          }
+        }
+      }
+    },
     "Chat without a computer": {
       "localizations": {
         "vi": {
@@ -175,6 +367,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Falha no login. Confira o código e tente novamente."
+          }
+        }
+      }
+    },
+    "Erase standalone chat history": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa lịch sử chat độc lập"
+          }
+        }
+      }
+    },
+    "Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.": {
+      "localizations": {
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa vĩnh viễn mọi hội thoại chat độc lập của tài khoản này khỏi cơ sở dữ liệu chat đang hoạt động? Hộp thư, sổ giao dịch ví và bản sao lưu nằm ngoài phạm vi xóa."
           }
         }
       }

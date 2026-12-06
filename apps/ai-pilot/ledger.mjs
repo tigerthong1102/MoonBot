@@ -29,6 +29,17 @@ export function catalog(file) {
   ) {
     throw new Fault(503, "invalid_catalog");
   }
+  if (data.mobileModels != null) {
+    const ids = new Set([data.model]);
+    if (!Array.isArray(data.mobileModels) || data.mobileModels.length > 31) throw new Fault(503,"invalid_catalog");
+    for (const item of data.mobileModels) {
+      if (!item || typeof item.model !== "string" || item.model.length > 160 || !/^[\w.-]+\/[\w.-]+$/.test(item.model)
+        || ids.has(item.model) || !integer(item.maxOutput,32768)
+        || ![item.maxPromptUsdPerMillion,item.maxOutputUsdPerMillion].every(n => Number.isFinite(n) && n > 0 && n <= 100))
+        throw new Fault(503,"invalid_catalog");
+      ids.add(item.model);
+    }
+  }
   if (data.managedLimits != null) {
     for (const field of ["monthlyMicros", "dailyMicros", "requestsPerMinute", "concurrent"]) {
       if (!integer(data.managedLimits[field], Number.MAX_SAFE_INTEGER)) throw new Fault(503, "invalid_catalog");
@@ -85,6 +96,7 @@ export class Ledger {
       CREATE TABLE IF NOT EXISTS managed_suspensions(owner TEXT PRIMARY KEY REFERENCES users(id));
       CREATE INDEX IF NOT EXISTS mobile_trial_orders ON orders(sku) WHERE sku='mobile_trial';
       CREATE TABLE IF NOT EXISTS managed_rate(owner TEXT PRIMARY KEY REFERENCES users(id),start INTEGER NOT NULL,count INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS requests_uuid_alias ON requests(owner,id COLLATE NOCASE);
       CREATE TABLE IF NOT EXISTS active_requests(owner TEXT NOT NULL,id TEXT NOT NULL,expires INTEGER NOT NULL,PRIMARY KEY(owner,id));
       CREATE INDEX IF NOT EXISTS active_expiry ON active_requests(expires);
       CREATE INDEX IF NOT EXISTS requests_created ON requests(created);
@@ -134,20 +146,19 @@ export class Ledger {
     if (!row) throw new Fault(401, "invalid_pilot_token");
     return row.id;
   }
-  claimMobileTrial(owner, config) {
+  claimMobileTrialInTransaction(owner, config) {
     if (!config.mobileTrial || !config.managedLimits?.enabled || config.managedLimits.trialPaused) return;
     const { creditMicros, days, maxAccounts } = config.mobileTrial;
-    this.tx(() => {
-      if (this.db.prepare("SELECT 1 FROM grants WHERE owner=? LIMIT 1").get(owner) ||
-          this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) return;
-      if (this.db.prepare("SELECT count(*) n FROM orders WHERE sku='mobile_trial'").get().n >= maxAccounts) return;
-      if (!this.db.prepare("SELECT id FROM users WHERE id=?").get(owner)) this.issue(owner);
-      const id = "mobile-trial-" + digest(owner), now = Date.now();
-      this.db.prepare(`INSERT INTO orders(id,owner,sku,version,amount,currency,credits,created,state)
-        VALUES (?,?,'mobile_trial',?,0,?,?,?,'granted')`).run(id, owner, config.version, config.currency, creditMicros, now);
-      this.db.prepare("INSERT INTO grants(id,payment,owner,orderId,start,end,credits) VALUES (?,?,?,?,?,?,?)")
-        .run(id, id, owner, id, now, now + days * 86400000, creditMicros);
-    });
+    if (!this.db.isTransaction) throw new Error("transaction_required");
+    if (this.db.prepare("SELECT 1 FROM grants WHERE owner=? LIMIT 1").get(owner) ||
+        this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) return;
+    if (this.db.prepare("SELECT count(*) n FROM orders WHERE sku='mobile_trial'").get().n >= maxAccounts) return;
+    if (!this.db.prepare("SELECT id FROM users WHERE id=?").get(owner)) this.issue(owner);
+    const id = "mobile-trial-" + digest(owner), now = Date.now();
+    this.db.prepare(`INSERT INTO orders(id,owner,sku,version,amount,currency,credits,created,state)
+      VALUES (?,?,'mobile_trial',?,0,?,?,?,'granted')`).run(id, owner, config.version, config.currency, creditMicros, now);
+    this.db.prepare("INSERT INTO grants(id,payment,owner,orderId,start,end,credits) VALUES (?,?,?,?,?,?,?)")
+      .run(id, id, owner, id, now, now + days * 86400000, creditMicros);
   }
   recurringOrder(owner) {
     return this.db.prepare(`SELECT o.*,s.stripeId FROM orders o LEFT JOIN subscriptions s ON s.orderId=o.id
@@ -256,41 +267,111 @@ export class Ledger {
       orders,
     };
   }
+  assertPersonalRetry(owner,id,provider,keyHash,fingerprint) {
+    if (this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? AND provider=? AND (keyHash<>? OR fingerprint<>?) LIMIT 1")
+      .get(owner,id,provider,keyHash,fingerprint)) throw new Fault(409,"request_conflict");
+  }
+  generationConflict(owner, id, provider, generation) {
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_usage'").get()) return false;
+    const scoped = this.db.prepare("SELECT 1 FROM pragma_table_info('mobile_byok_usage') WHERE name='provider'").get();
+    const personal = this.db.prepare(`SELECT 1 FROM mobile_byok_usage WHERE ${scoped ? "provider='openrouter' AND" : ""} generation=?
+      AND (?='managed' OR owner<>? OR id<>?) LIMIT 1`).get(generation,provider,owner,id);
+    return Boolean(personal || (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE generation=?").get(generation)));
+  }
+  assertNoUuidAlias(owner,id) {
+    if (typeof id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return;
+    const exists = this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");
+    for (const table of ["requests","mobile_byok_usage","mobile_byok_rejections","mobile_turns"]) {
+      if (exists.get(table) && this.db.prepare(`SELECT 1 FROM ${table} WHERE owner=? AND id=? COLLATE NOCASE AND id<>? COLLATE BINARY LIMIT 1`)
+        .get(owner,id,id)) throw new Fault(409,"request_conflict");
+    }
+  }
+  assertRequestPayer(owner, id, provider) {
+    this.assertNoUuidAlias(owner,id);
+    if (provider !== "managed" && this.db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=?").get(owner,id))
+      throw new Fault(409,"request_conflict");
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_usage'").get()) return;
+    if (this.db.prepare("SELECT 1 FROM mobile_byok_usage WHERE owner=? AND id=?").get(owner,id))
+      throw new Fault(409,"request_exists");
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='mobile_byok_rejections'").get()) return;
+    const conflict = provider === "managed"
+      ? this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? LIMIT 1").get(owner,id)
+      : this.db.prepare("SELECT 1 FROM mobile_byok_rejections WHERE owner=? AND id=? AND provider<>? LIMIT 1").get(owner,id,provider);
+    if (conflict) throw new Fault(409,"request_conflict");
+  }
   reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
     this.tx(() => {
-      const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
-      if (old) {
-        if (old.fingerprint !== fingerprint) throw new Fault(409,"request_conflict");
-        if (old.state !== "retryable") throw new Fault(409,"request_"+old.state);
-        this.db.prepare("DELETE FROM allocations WHERE owner=? AND request=?").run(owner,id);
-        this.db.prepare("DELETE FROM usage_details WHERE owner=? AND requestId=?").run(owner,id);
-        this.db.prepare("DELETE FROM requests WHERE owner=? AND id=?").run(owner,id);
-      }
-      if (this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) throw new Fault(403, "managed_access_revoked");
-      if (limits) {
-        this.db.prepare("DELETE FROM active_requests WHERE expires<=?").run(Date.now());
-        this.checkManagedLimits(owner, amount, limits);
-        this.db.prepare("INSERT INTO active_requests VALUES (?,?,?)").run(owner, id, Date.now() + 5 * 60000);
-      }
-      const extras = this.db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner).spendExtras;
-      const buckets = this.balances(owner, Date.now(), limits?.trialPaused).filter((b) => b.end || extras || b.available < 0);
-      if (buckets.reduce((n, b) => n + b.available, 0) < amount) throw new Fault(402, "personal_credit_exhausted");
-      this.db
-        .prepare("INSERT INTO requests(id,owner,fingerprint,state,created) VALUES (?,?,?,'held',?)")
-        .run(id, owner, fingerprint, Date.now());
-      if (attempt) this.db.prepare("INSERT INTO inference_attempts VALUES (?,?,?,1,?,?)")
-        .run(owner, id, attempt.token, Date.now() + 5 * 60000, attempt.mobileThread);
-      this.db.prepare("INSERT INTO usage_details(owner,requestId,model) VALUES (?,?,?)").run(owner, id, model);
-      for (const b of buckets) {
-        const held = Math.min(amount, Math.max(0, b.available));
-        if (!held) continue;
-        this.db.prepare("INSERT INTO allocations VALUES (?,?,?,?)").run(owner, id, b.id, held);
-        this.db.prepare("UPDATE grants SET spent=spent+? WHERE id=?").run(held, b.id);
-        amount -= held;
-        if (!amount) break;
-      }
+      attempt?.requireCurrentSession?.();
+      this.#allocate(owner,id,fingerprint,amount,model,limits,attempt);
     });
+  }
+  #allocate(owner,id,fingerprint,amount,model,limits,attempt) {
+    this.assertRequestPayer(owner,id,"managed");
+    const old = this.db.prepare("SELECT fingerprint,state FROM requests WHERE id=? AND owner=?").get(id, owner);
+    if (old) {
+      if (old.fingerprint !== fingerprint) throw new Fault(409,"request_conflict");
+      if (old.state !== "retryable") throw new Fault(409,"request_"+old.state);
+      this.db.prepare("DELETE FROM allocations WHERE owner=? AND request=?").run(owner,id);
+      this.db.prepare("DELETE FROM usage_details WHERE owner=? AND requestId=?").run(owner,id);
+      this.db.prepare("DELETE FROM requests WHERE owner=? AND id=?").run(owner,id);
+    }
+    if (this.db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner)) throw new Fault(403, "managed_access_revoked");
+    if (limits) {
+      this.db.prepare("DELETE FROM active_requests WHERE expires<=?").run(Date.now());
+      this.checkManagedLimits(owner, amount, limits);
+      this.db.prepare("INSERT INTO active_requests VALUES (?,?,?)").run(owner, id, Date.now() + 5 * 60000);
+    }
+    const extras = this.db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner).spendExtras;
+    const buckets = this.balances(owner, Date.now(), limits?.trialPaused).filter((b) => b.end || extras || b.available < 0);
+    if (buckets.reduce((n, b) => n + b.available, 0) < amount) throw new Fault(402, "personal_credit_exhausted");
+    this.db
+      .prepare("INSERT INTO requests(id,owner,fingerprint,state,created) VALUES (?,?,?,'held',?)")
+      .run(id, owner, fingerprint, Date.now());
+    if (attempt) this.db.prepare("INSERT INTO inference_attempts VALUES (?,?,?,1,?,?)")
+      .run(owner, id, attempt.token, Date.now() + 5 * 60000, attempt.mobileThread);
+    this.db.prepare("INSERT INTO usage_details(owner,requestId,model) VALUES (?,?,?)").run(owner, id, model);
+    for (const b of buckets) {
+      const held = Math.min(amount, Math.max(0, b.available));
+      if (!held) continue;
+      this.db.prepare("INSERT INTO allocations VALUES (?,?,?,?)").run(owner, id, b.id, held);
+      this.db.prepare("UPDATE grants SET spent=spent+? WHERE id=?").run(held, b.id);
+      amount -= held;
+      if (!amount) break;
+    }
+  }
+  #requireWalletAttempt({owner,id,fingerprint,amount,model,token,mobileThread}) {
+    if (!this.db.isTransaction) throw new Error("transaction_required");
+    if (![owner,id,fingerprint,model,token,mobileThread].every(v=>typeof v==="string" && v.trim()) ||
+        !Number.isSafeInteger(amount) || amount<=0) throw new Fault(400,"invalid_hold");
+    if (!this.db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=? AND thread=? AND state='running'")
+      .get(owner,id,mobileThread)) throw new Fault(409,"request_attempt_expired");
+  }
+  reserveWalletInTransaction(binding,limits) {
+    this.#requireWalletAttempt(binding);
+    const {owner,id,fingerprint,amount,model,token,mobileThread} = binding;
+    if (limits?.enabled!==true || !["monthlyMicros","dailyMicros","requestsPerMinute","concurrent"]
+      .every(k=>Number.isSafeInteger(limits[k]) && limits[k]>0) ||
+      (limits.trialPaused!=null && typeof limits.trialPaused!=="boolean")) throw new Fault(503,"managed_ai_paused");
+    if (this.db.prepare("SELECT 1 FROM requests WHERE owner=? AND id=?").get(owner,id))
+      throw new Fault(409,"request_conflict");
+    this.#allocate(owner,id,fingerprint,amount,model,limits,{token,mobileThread});
+    return true;
+  }
+  claimWalletInTransaction(binding) {
+    this.#requireWalletAttempt(binding);
+    const {owner,id,fingerprint,amount,model,token,mobileThread} = binding;
+    const now = Date.now();
+    const result = this.db.prepare(`UPDATE inference_attempts SET preparing=0
+      WHERE owner=? AND id=? AND token=? AND mobileThread=? AND preparing=1 AND expires>?
+        AND NOT EXISTS (SELECT 1 FROM managed_suspensions WHERE owner=?)
+        AND EXISTS (SELECT 1 FROM active_requests WHERE owner=? AND id=? AND expires>?)
+        AND EXISTS (SELECT 1 FROM requests WHERE owner=? AND id=? AND fingerprint=? AND state='held' AND generation IS NULL)
+        AND EXISTS (SELECT 1 FROM usage_details WHERE owner=? AND requestId=? AND model=?)
+        AND (SELECT sum(held) FROM allocations WHERE owner=? AND request=?)=?`)
+      .run(owner,id,token,mobileThread,now,owner,owner,id,now,owner,id,fingerprint,owner,id,model,owner,id,amount);
+    if (result.changes!==1) throw new Fault(409,"request_attempt_expired");
+    return true;
   }
   releasePreparing(owner, id, token) {
     const attempt = this.db.prepare(`SELECT a.mobileThread FROM inference_attempts a JOIN requests r USING(owner,id)
@@ -358,6 +439,7 @@ export class Ledger {
       if (row.cost !== cost) throw new Fault(409, "cost_conflict");
       return;
     }
+    if (this.generationConflict(owner,id,"managed",generation)) throw new Fault(409,"generation_conflict");
     const parts = this.db
       .prepare(
         `SELECT a.* FROM allocations a JOIN grants g ON g.id=a.grantId

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
+import { ZaloOwnerRuntimeControls } from "./ZaloOwnerRuntimeControls";
 
 const discoveryPath = "/api/zalo-official/owner-discovery";
 const pairingPath = "/api/zalo-official/owner-pairing";
@@ -19,11 +20,11 @@ type State =
   | { kind: "verified"; id: string; accountId: string; expires: number; inspected: boolean }
   | { kind: "challenge"; id: string; sessionId: string; accountId: string; code: string; expires: number }
   | { kind: "candidate"; id: string; sessionId: string; accountId: string; senderId: string; conversationId: string; expires: number }
-  | ({ kind: "paired" } & Paired);
+  | ({ kind: "paired"; sessionId?: string; sessionExpires?: number } & Paired);
 const identifier = /^[A-Za-z0-9_.:-]{1,128}$/;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
-export function ZaloOwnerDiscovery() {
+export function ZaloOwnerDiscovery({ ownerLocalReplyPilot = false }: { ownerLocalReplyPilot?: boolean }) {
   const [state, setState] = useState<State>({ kind: "idle" });
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -44,6 +45,11 @@ export function ZaloOwnerDiscovery() {
   const reconcileOnReturn = useRef(false);
   function markUncertain(value: boolean) { saveWarning(value); setUncertain(value); }
   function update(next: State) {
+    const previous = current.current;
+    if (previous.kind === "paired" && previous.sessionId && (next.kind !== "paired" || next.sessionId !== previous.sessionId)) {
+      void api(discoveryPath, { ...request, method: "POST", timeoutMs: 5000,
+        body: JSON.stringify({ action: "cancel", id: previous.sessionId }) }).catch(() => {});
+    }
     if (next.kind !== "paired" || current.current.kind !== "paired" || current.current.grantId !== next.grantId) setConfirmRevoke(undefined);
     current.current = next; setState(next);
   }
@@ -60,7 +66,7 @@ export function ZaloOwnerDiscovery() {
       });
     }
     const sessionId = old.kind === "challenge" || old.kind === "candidate" ? old.sessionId :
-      old.kind === "qr" || old.kind === "bot" || old.kind === "verified" ? old.id : undefined;
+      old.kind === "qr" || old.kind === "bot" || old.kind === "verified" ? old.id : old.kind === "paired" ? old.sessionId : undefined;
     if (old.kind === "challenge" || old.kind === "candidate") void api(pairingPath, { ...request, method: "POST", timeoutMs: 5000,
       body: JSON.stringify({ action: "cancel", id: old.id }) }).catch(() => {});
     if (sessionId) void api(discoveryPath, { ...request, method: "POST", timeoutMs: 5000,
@@ -79,6 +85,13 @@ export function ZaloOwnerDiscovery() {
   useEffect(() => {
     if (!("expires" in state)) return;
     const timer = window.setTimeout(() => { cancel(); setFailed(true); }, Math.max(0, state.expires - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [state]);
+  useEffect(() => {
+    if (state.kind !== "paired" || !state.sessionExpires) return;
+    const timer = window.setTimeout(() => {
+      if (current.current === state) update({ kind: "paired", accountId: state.accountId, grantId: state.grantId, senderId: state.senderId, conversationId: state.conversationId });
+    }, Math.max(0, state.sessionExpires - Date.now()));
     return () => window.clearTimeout(timer);
   }, [state]);
   useEffect(() => {
@@ -170,8 +183,8 @@ export function ZaloOwnerDiscovery() {
     if (!existing || current.current !== value) return;
     if (existing.state === "paired" && typeof existing.grantId === "string" && uuid.test(existing.grantId) &&
         typeof existing.senderId === "string" && identifier.test(existing.senderId) && typeof existing.conversationId === "string" && identifier.test(existing.conversationId)) {
-      void api(discoveryPath, { ...request, method: "POST", timeoutMs: 5000, body: JSON.stringify({ action: "cancel", id: value.id }) }).catch(() => {});
-      update({ kind: "paired", accountId: value.accountId, grantId: existing.grantId, senderId: existing.senderId, conversationId: existing.conversationId });
+      update({ kind: "paired", accountId: value.accountId, grantId: existing.grantId, senderId: existing.senderId, conversationId: existing.conversationId,
+        sessionId: value.id, sessionExpires: value.expires });
     } else if (existing.state === "unconfigured") update({ ...value, inspected: true });
     else if (existing.state === "webhook-managed") { cancel(); setWebhookManaged(true); }
     else { cancel(); setFailed(true); }
@@ -211,8 +224,8 @@ export function ZaloOwnerDiscovery() {
       else { cancel(); setListKnown(false); setFailed(true); return; }
     }
     if (result.state !== "paired" || result.accountId !== value.accountId || typeof result.grantId !== "string" || !uuid.test(result.grantId)) { setFailed(true); return; }
-    void api(discoveryPath, { ...request, method: "POST", timeoutMs: 5000, body: JSON.stringify({ action: "cancel", id: value.sessionId }) }).catch(() => {});
-    setConsent(false); update({ kind: "paired", accountId: value.accountId, grantId: result.grantId, senderId: value.senderId, conversationId: value.conversationId });
+    setConsent(false); update({ kind: "paired", accountId: value.accountId, grantId: result.grantId, senderId: value.senderId, conversationId: value.conversationId,
+      sessionId: value.sessionId, sessionExpires: value.expires });
   }
   async function revoke(value: Extract<State, { kind: "paired" }>) {
     const result = await send(pairingPath, { action: "revoke", accountId: value.accountId, grantId: value.grantId });
@@ -241,7 +254,8 @@ export function ZaloOwnerDiscovery() {
     {state.kind === "verified" && <>{!state.inspected ? <button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => void inspect(state)}>{t("zaloDiscovery.inspect")}</button> : <><label className="flex items-start gap-2"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />{t("zaloDiscovery.dedicated")}</label><button type="button" className="ui-button justify-self-start" disabled={busy || !consent} onClick={() => void startPair(state)}>{t("zaloDiscovery.startPair")}</button></>}</>}
     {state.kind === "challenge" && <><p>{t("zaloDiscovery.challenge")}</p><code className="select-all break-all">{state.code}</code><button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => void listen(state)}>{t("zaloDiscovery.listen")}</button>{busy && <p role="status">{t(pollReady ? "zaloDiscovery.listening" : "zaloDiscovery.preparing")}</p>}</>}
     {state.kind === "candidate" && <><p className="min-w-0 break-all">{t("zaloDiscovery.candidate", { sender: state.senderId, chat: state.conversationId })}</p><p>{t("zaloDiscovery.retention")}</p><label className="flex items-start gap-2"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />{t("zaloDiscovery.ownerConfirm")}</label><button type="button" className="ui-button justify-self-start" disabled={busy || !consent} onClick={() => void approveChat(state)}>{t("zaloDiscovery.approve")}</button></>}
-    {state.kind === "paired" && <><p role="status">{t("zaloDiscovery.paired")}</p><p className="min-w-0 break-all">{t("zaloDiscovery.bot", { bot: state.accountId })}</p><p className="min-w-0 break-all">{t("zaloDiscovery.candidate", { sender: state.senderId, chat: state.conversationId })}</p>
+    {state.kind === "paired" && <><p role="status">{t("zaloRuntime.paired")}</p><p className="min-w-0 break-all">{t("zaloDiscovery.bot", { bot: state.accountId })}</p><p className="min-w-0 break-all">{t("zaloDiscovery.candidate", { sender: state.senderId, chat: state.conversationId })}</p>
+      {ownerLocalReplyPilot && state.sessionId && <ZaloOwnerRuntimeControls accountId={state.accountId} grantId={state.grantId} connectionId={state.sessionId} />}
       <button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => void load()}>{t("zaloDiscovery.list")}</button><button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => update({ kind: "idle" })}>{t("zaloDiscovery.add")}</button>
       {confirmRevoke !== state.grantId ? <button type="button" className="ui-button justify-self-start" onClick={() => setConfirmRevoke(state.grantId)}>{t("zaloDiscovery.revoke")}</button> :
         <><p>{t("zaloDiscovery.revokeNotice")}</p><button type="button" className="ui-button justify-self-start" disabled={busy} onClick={() => void revoke(state)}>{t("zaloDiscovery.confirmRevoke")}</button>

@@ -10,7 +10,7 @@ import { PASS, type RouteHandler } from "./table.ts";
 
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("start"), appId: z.string().regex(/^[0-9]{1,32}$/),
-    appSecret: z.string().min(1).max(4096), webhookSecret: z.string().min(1).max(4096), redirectUri: z.string().min(1).max(2048), startId: z.uuid().optional() }).strict(),
+    appSecret: z.string().min(1).max(4096), webhookSecret: z.string().min(1).max(4096), redirectUri: z.string().min(1).max(2048), startId: z.uuid().optional(), expectedAccountId: z.string().regex(/^[0-9]{1,32}$/).optional() }).strict(),
   z.object({ action: z.literal("prepare"), callback: z.string().min(1).max(8192) }).strict(),
   z.object({ action: z.literal("approve"), id: z.uuid(), accountId: z.string().regex(/^[0-9]{1,32}$/) }).strict(),
   z.object({ action: z.literal("refresh"), appId: z.string().regex(/^[0-9]{1,32}$/), accountId: z.string().regex(/^[0-9]{1,32}$/) }).strict(),
@@ -22,14 +22,14 @@ const input = z.discriminatedUnion("action", [
 export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloOaDesktopCredentials, home = homedir,
   enabled = () => process.platform !== "win32" && process.env.STARTUPBOT_ZALO_OA_PILOT === "1",
   factory?: () => ReturnType<typeof createZaloOaConnectionManager>, onDisconnect?: (appId: string, accountId: string) => (() => void) | undefined,
-  onRotated?: (appId: string, accountId: string, signal: AbortSignal) => Promise<void>) {
+  onRotated?: (appId: string, accountId: string, signal: AbortSignal) => Promise<void>, acquireCredentialMutation?: (appId: string, accountId: string) => { stop(): void; invalidate(): void; release(): void }) {
   let manager: ReturnType<typeof createZaloOaConnectionManager> | undefined;
   function getManager() {
     if (!credentials) throw Error("unavailable");
     if (!manager) {
       if (factory) return manager = factory();
       const db = openZaloPrivateDatabase(home(), "receipts.sqlite");
-      try { manager = createZaloOaConnectionManager({ ledger: createZaloOaRotationLedger(db), credentials, allowed: enabled }); }
+      try { manager = createZaloOaConnectionManager({ ledger: createZaloOaRotationLedger(db), credentials, allowed: enabled, acquireCredentialMutation }); }
       catch { db.close(); throw Error("unavailable"); }
     }
     return manager;
@@ -84,7 +84,7 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
           isIP(redirect.hostname) || !redirect.hostname.includes(".") || /\.(localhost|local|internal)\.?$/i.test(redirect.hostname)) {
           return json(res, 400, { error: "invalid-callback" });
         }
-        const attempt = sessions.start(owner, action.appId, action.appSecret, action.webhookSecret, startId);
+        const attempt = sessions.start(owner, action.appId, action.appSecret, action.webhookSecret, startId, action.expectedAccountId);
         const authorization = new URL("https://oauth.zaloapp.com/v4/oa/permission");
         authorization.search = new URLSearchParams({ app_id: action.appId, redirect_uri: redirect.href,
           state: attempt.state, code_challenge: attempt.challenge }).toString();

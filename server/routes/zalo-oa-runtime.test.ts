@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { createZaloOaRuntimeHost } from "../zalo-oa-runtime-host.ts";
@@ -42,4 +42,29 @@ it("requires the desktop owner and explicit consent before OA receiver activatio
     expect((await call(send)).status).toBe(200);
     expect(replies).toBe(1);
   } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+});
+
+it("cancels only the requested account when an activation request closes", async () => {
+  let started!: () => void, finish!: () => void;
+  const entered = new Promise<void>(resolve => { started = resolve; });
+  const completed = new Promise<void>(resolve => { finish = resolve; });
+  const stop = vi.fn(), stopAccount = vi.fn(() => finish());
+  const runtime = { activate: async (_app: string, _account: string, signal: AbortSignal) => {
+    started(); await new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true })); return undefined;
+  }, stop, stopAccount } as unknown as ReturnType<typeof createZaloOaRuntimeHost>;
+  const route = createZaloOaRuntimeRoutes(true, runtime, () => true);
+  const auth: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://localhost");
+    await route({ req, res, url, path: url.pathname, method: req.method!, auth, readBody, json });
+  });
+  server.listen(0, "127.0.0.1"); await once(server, "listening");
+  const address = server.address(); if (!address || typeof address === "string") throw Error();
+  const controller = new AbortController();
+  try {
+    const request = fetch(`http://127.0.0.1:${address.port}/api/zalo-oa/runtime`, { method: "POST", signal: controller.signal,
+      headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "activate", appId: "1", accountId: "3", consent: true, acceptFirstMessageLoss: true }) }).catch(() => undefined);
+    await entered; controller.abort(); await request; await completed;
+    expect(stopAccount).toHaveBeenCalledWith("1", "3"); expect(stop).not.toHaveBeenCalled();
+  } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
 });

@@ -7,6 +7,24 @@ import { createZaloInbox } from "./zalo-inbox.ts";
 import type { ZaloOaDesktopCredentials } from "./zalo-oa-desktop-credentials.ts";
 import { createZaloOaRuntime } from "./zalo-oa-runtime.ts";
 
+it("invalidates in-flight reply guards after credential refresh or receiver replacement", async () => {
+  const db = new DatabaseSync(":memory:"); let expiresAt = Date.now() + 60000;
+  const credentials = { request: async (action: string) => action === "get" ? { credential: { value: {
+    accessToken: "token", webhookSecret: "secret", expiresAt } } } : {} } as unknown as ZaloOaDesktopCredentials;
+  const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true,
+    request: async () => Response.json({ error: 0, data: { oaid: "2", name: "fixture" } }) });
+  const signal = new AbortController().signal;
+  try {
+    expect(await runtime.activate("1", "2", signal)).toBeDefined();
+    const beforeRefresh = runtime.receiverGuard("1", "2"); expect(beforeRefresh()).toBe(true);
+    expiresAt += 60000; await runtime.refreshActive("1", "2", signal, expiresAt);
+    expect(beforeRefresh()).toBe(false);
+    const beforeReplacement = runtime.receiverGuard("1", "2"); expect(beforeReplacement()).toBe(true);
+    runtime.stopAccount("1", "2"); expect(await runtime.activate("1", "2", signal)).toBeDefined();
+    expect(beforeReplacement()).toBe(false);
+  } finally { runtime.shutdown(); db.close(); }
+});
+
 it("admits OA messages only after a verified sender is explicitly approved", async () => {
   const db = new DatabaseSync(":memory:"); let time = Date.now();
   const credentials = { request: async () => ({ credential: { appId: "1", accountId: "2", revision: "revision",

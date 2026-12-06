@@ -9,7 +9,7 @@ it("learns a new authenticated companion chat only after device consent and with
   const ownerToken = randomBytes(32).toString("base64url"), companionToken = randomBytes(32).toString("base64url");
   const toolOnly = "Tool output must never become my lesson.";
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", output: "Q: Tool sourced?\nA: " + toolOnly }]),
-    OMB_TEST_DESKTOP_OWNER_TOKEN: ownerToken,
+    OMB_TEST_TWIN_REVIEW: "approve", OMB_TEST_DESKTOP_OWNER_TOKEN: ownerToken,
     OMB_TEST_COMPANION_OWNER_TOKEN: companionToken, OMB_DEV_TRUST_LOCAL_BROWSER: "0" });
   try {
     const device = randomUUID();

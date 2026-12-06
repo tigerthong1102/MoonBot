@@ -115,7 +115,7 @@ export function readOwnedTwinFile(path: string): string | undefined {
   return withOwnedTwinFile(path, TWIN_MAX_FILE_BYTES, fd => readFileSync(fd, "utf8"));
 }
 
-export function createAiTwinStore(dataDir: string, workspace: string, checkSources?: CheckTwinSources, onWrite?: () => void) {
+export function createAiTwinStore(dataDir: string, workspace: string, checkSources?: CheckTwinSources, onWrite?: () => void, releaseDetails: () => boolean = () => true) {
   const directory = join(dataDir, AI_TWIN_PRIVATE_DIR);
   const file = join(directory, "profile.json");
   const scopeFile = join(directory, "personal-scope.json");
@@ -201,6 +201,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
   function view(state: StoredState): AiTwinView {
     const { twin, creationEpoch } = state;
     if (!twin) return { twin: null, creationEpoch };
+    if (!releaseDetails()) {
+      const { id, revision, paused, createdAt, updatedAt } = twin;
+      return { twin: { id, revision, paused, createdAt, updatedAt, name: "AI Twin", style: "" }, creationEpoch, statusOnly: true };
+    }
     const saved = twin.lessons ?? [];
     const safe = saved.filter(safeLesson);
     const sources = safe.flatMap(({ id, origin, question, aliases }) => typeof origin === "object" ? [{ ...origin, lessonId: id, questions: [question, ...(aliases ?? [])] }] : []);
@@ -346,7 +350,8 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     },
     reviewContext() {
       const { twin, allPersonal, scopeEpoch } = read();
-      return { allPersonal, scopeEpoch, phoneEnabled: twin?.controls?.phone === true, twin: twin && publicProfile(twin), sourceIds: twin?.controls?.sourceIds ?? [] };
+      return { allPersonal, scopeEpoch, twin: twin && { id: twin.id, revision: twin.revision, paused: twin.paused },
+        phoneEnabled: twin?.controls?.phone === true, sourceIds: twin?.controls?.sourceIds ?? [] };
     },
     create(input: z.infer<typeof createTwinInput>): { view: AiTwinView; created: boolean } {
       const state = read();
@@ -363,7 +368,15 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       };
       return { view: save({ ...state, twin }), created: true };
     },
-    update(input: z.infer<typeof updateTwinInput>): AiTwinView {
+    pause(input: z.infer<typeof twinVersionInput>): AiTwinView {
+      const state = read();
+      const twin = matching(state, input);
+      return save({ ...state, twin: { ...twin, paused: true, revision: twin.revision + 1, updatedAt: Date.now() } });
+    },
+    async update(proposal: z.infer<typeof updateTwinInput>, approve?: (input: Readonly<typeof proposal>) => Promise<boolean>): Promise<AiTwinView> {
+      const input = Object.freeze({ ...proposal });
+      matching(read(), input);
+      if (!approve || !await approve(input)) throw new TwinConflict("Twin changed");
       const state = read();
       const twin = matching(state, input);
       const visible = publicProfile(twin);

@@ -267,7 +267,7 @@ class CompanionClient(
 
     suspend fun aiTwin(): AiTwinStatus {
         val client = protectedTwinClient()
-        return client.send(client.makeRequest("GET", "/api/ai-twin"), client.twinRequestClient())
+        return client.send(client.makeRequest("GET", "/api/ai-twin"), client.twinRequestClient(130))
     }
 
     suspend fun askAiTwin(profile: AiTwinProfile, question: String, action: AiTwinAction, provider: AiTwinProvider?): AiTwinAnswer {
@@ -285,9 +285,8 @@ class CompanionClient(
         }
         val path = if (action == AiTwinAction.Draft) "preview" else "lookup"
         val timeout = when (action) {
-            AiTwinAction.Exact -> ACTION_TIMEOUT_SECONDS
-            AiTwinAction.Semantic -> 45L
-            AiTwinAction.Draft -> 65L
+            AiTwinAction.Exact -> 130L
+            AiTwinAction.Semantic, AiTwinAction.Draft -> 200L
         }
         return client.send(client.makeRequest("POST", "/api/ai-twin/$path", body = body), client.twinRequestClient(timeout)) { error ->
             if (error.error == "twin_source_verifying" && error.verification in setOf("scanning", "workspace_changed", "incomplete")) {

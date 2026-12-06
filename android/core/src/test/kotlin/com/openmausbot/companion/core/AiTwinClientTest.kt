@@ -50,7 +50,7 @@ class AiTwinClientTest {
         val provider = requireNotNull(status.preview)
         assertEquals("scanning", client.askAiTwin(profile, "Can I learn?", AiTwinAction.Semantic, provider).verification)
         client.askAiTwin(profile, "Can I learn?", AiTwinAction.Draft, provider)
-        assertEquals(listOf("/api/ai-twin" to 20_000, "/api/ai-twin/lookup" to 45_000, "/api/ai-twin/preview" to 65_000), requests)
+        assertEquals(listOf("/api/ai-twin" to 130_000, "/api/ai-twin/lookup" to 200_000, "/api/ai-twin/preview" to 200_000), requests)
         lookupError = "twin_revision_changed"
         val failure = assertFailsWith<APIError.Status> { client.askAiTwin(profile, "Can I learn?", AiTwinAction.Semantic, provider) }
         assertEquals(409, failure.code)

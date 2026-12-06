@@ -1,3 +1,4 @@
+import { desktopInboxAuthority } from "../ai-twin-inbox-authority.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { containsTwinCredential } from "../../shared/ai-twin-sensitive.ts";
@@ -19,7 +20,7 @@ const safe = (text: string) => !containsTwinCredential(text);
 type Profile = Pick<AiTwinProfile, "id" | "revision" | "paused">;
 
 export function generatedTwinRoute(deps: {
-  getTwin: () => AiTwinProfile | null;
+  getTwin: () => Profile | null;
   blocked: () => boolean;
   assertUnattended: (id: string) => void;
   selection: () => { instanceId: string; model: string };
@@ -49,7 +50,7 @@ export function generatedTwinRoute(deps: {
     return { provider: { key: route.key, model: route.model, name, destination }, writer };
   }
 
-  return async ({ req, res, method, json, readBody, auth }) => {
+  return async ({ req, res, url, method, json, readBody, auth }) => {
     res.setHeader("Cache-Control", "private, no-store");
     if (
       auth.kind !== "loopback" ||
@@ -59,6 +60,10 @@ export function generatedTwinRoute(deps: {
       !req.headers["x-openmausbot-desktop-owner"] ||
       req.headers.origin
     ) {
+      return json(res, 404, { error: "not_found" });
+    }
+    const body = method === "POST" ? await readBody(req, 8192) : null;
+    if (!desktopInboxAuthority.consume(req.headers["x-twin-inbox-proof"], method, url.pathname + url.search, body)) {
       return json(res, 404, { error: "not_found" });
     }
     const twin = deps.getTwin();
@@ -71,7 +76,7 @@ export function generatedTwinRoute(deps: {
     if (method !== "POST") return json(res, 405, { error: "method_not_allowed" });
     if (!req.headers["content-type"]?.match(/^application\/json(?:;|$)/i))
       return json(res, 415, { error: "json_required" });
-    const parsed = input.safeParse(await readBody(req, 8192));
+    const parsed = input.safeParse(body);
     if (!parsed.success || !safe(parsed.data.question)) return json(res, 400, { error: "invalid_generated_request" });
     const action = parsed.data;
     function valid() {

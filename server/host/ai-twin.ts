@@ -33,6 +33,7 @@ const containsProtected = (text: string) => [text, text.normalize("NFC").replace
 
 export function createAiTwinHost(deps: {
   enabled: boolean;
+  review?: TwinRoutes["review"];
   desktop: boolean;
   dataDir: string;
   workspace: string;
@@ -513,7 +514,7 @@ export function createAiTwinHost(deps: {
     return JSON.stringify([epoch, witness, policy, deps.desktopProof.grantFingerprint?.(epoch)]);
   }
 
-  function storeFor(auth: RequestAuth, verifying?: (status: TwinLookupVerification, unavailable?: string[]) => void) {
+  function storeFor(auth: RequestAuth, releaseDetails: () => boolean, verifying?: (status: TwinLookupVerification, unavailable?: string[]) => void) {
     // Rechecking one anchor per selected history and at most two per lesson
     // must leave room for a full-sized history, even after a cache hit.
     const savedScan = Object.assign(twinEvidenceBatch(), {
@@ -624,7 +625,7 @@ export function createAiTwinHost(deps: {
         if (current.has(source.digest)) savedProofs.remember(source, stamp, anchors);
       }
       return current;
-    }, refreshWatched);
+    }, refreshWatched, releaseDetails);
   }
 
   if (deps.enabled) store.onChange(change => {
@@ -778,7 +779,7 @@ export function createAiTwinHost(deps: {
     clearPersonalEvidence() { checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); savedProofs.clear(); conflictFacts.clear(); },
     revokeDevice(device: string) { revokedDevices.add(device); checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); savedProofs.clear(); conflictFacts.clear(); },
     routes: createAiTwinRoutes({
-      store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
+      review: deps.review, store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
       desktopForwardOnly: Boolean(desktop && deps.desktopProof),
       verifiedAutomaticLearning,
       source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread], true)(thread, message),

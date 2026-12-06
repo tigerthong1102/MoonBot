@@ -123,6 +123,41 @@ it("shows the latest profile after a conflicting save before another edit is all
   expect(profile.querySelector("textarea")?.value).toBe("Use short paragraphs.");
 });
 
+it("retains both profile fields after the owner cancels or times out during review", async () => {
+  const twin = { id: "same", name: "Original", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial" });
+  const profile = await mount();
+  await act(async () => button(profile, "Edit profile").click());
+  await act(async () => {
+    fill(profile.querySelector("input")!, "New name");
+    fill(profile.querySelector("textarea")!, "New style");
+  });
+  apiMock.mockRejectedValueOnce(new ApiError("twin_review_declined", 409, { error: "twin_review_declined" }));
+  await act(async () => button(profile, "Save").click());
+  expect(profile.querySelector("input")?.value).toBe("New name");
+  expect(profile.querySelector("textarea")?.value).toBe("New style");
+  expect(apiMock).toHaveBeenCalledTimes(2);
+});
+
+it("keeps a saving editor mounted when the native review returns focus to the same profile", async () => {
+  const twin = { id: "same", name: "Original", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, creationEpoch: "initial" };
+  vi.stubGlobal("ogb", { isReturningFromTwinReview: () => true });
+  apiMock.mockResolvedValueOnce(view);
+  const profile = await mount();
+  await act(async () => button(profile, "Edit profile").click());
+  const name = profile.querySelector("input")!;
+  await act(async () => fill(name, "New name"));
+  let finish!: (result: typeof view) => void;
+  apiMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await act(async () => button(profile, "Save").click());
+  apiMock.mockResolvedValueOnce(view);
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(profile.querySelector("input")).toBe(name);
+  await act(async () => finish({ ...view, twin: { ...twin, name: "New name", revision: 2 } }));
+  expect(profile.textContent).toContain("New name");
+});
+
 it("shows a failed deletion inside the confirmation and allows another attempt", async () => {
   const twin = { id: "same", name: "Thông AI", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial" });
@@ -634,7 +669,7 @@ it("shows the limits of future desktop conversations when the host can verify th
   expect(profile.textContent).toContain("Each pass checks up to 4,000 messages. You can continue a paused scan.");
 });
 
-it("refreshes a scanning personal scope until the finished result arrives", async () => {
+it("continues a partial scan when the owner requests the next batch", async () => {
   const twin = { id: "fixture", name: "Twin", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   apiMock.mockResolvedValueOnce({ twin, canEnableAllPersonal: true, creationEpoch: "initial", lessons: [], controls: { sourceIds: [], delegations: [], phone: false, allPersonal: true } });
   const profile = await mount();
@@ -642,7 +677,7 @@ it("refreshes a scanning personal scope until the finished result arrives", asyn
   await act(async () => button(profile, "Sources and access").click());
   expect(profile.textContent).toContain("Checking which personal conversations are eligible");
   apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [], personalDiscovery: "too_large" });
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 650)); });
+  await act(async () => button(profile, "Continue checking conversations").click());
   expect(profile.textContent).toContain("exceeds the current verification limit");
 });
 
@@ -739,7 +774,7 @@ it("shows verification while an exact lookup warms, pauses on workspace changes 
   await act(async () => button(profile, "Look up a lesson").click());
   expect(profile.textContent).toContain("Checking the saved lesson’s source");
   expect(profile.textContent).not.toContain("There’s no saved lesson");
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
+  await act(async () => button(profile, "Continue checking the lesson").click());
   expect(profile.textContent).toContain("Verification paused because saved data kept changing");
   const requests = apiMock.mock.calls.length;
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
@@ -764,7 +799,7 @@ it("checks the local document lesson store only after an exact lookup confirms a
     apiMock.mockResolvedValueOnce({ lesson: null, verification: "incomplete" });
     await act(async () => button(profile, "Look up a lesson").click());
     expect(local).not.toHaveBeenCalled();
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
+    await act(async () => button(profile, "Continue checking the lesson").click());
     expect(local).not.toHaveBeenCalled();
     expect(profile.textContent).not.toContain("There’s no saved lesson");
     apiMock.mockResolvedValueOnce({ lesson: null });

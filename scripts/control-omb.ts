@@ -251,6 +251,8 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (parentEnv.OMB_DEV_TRUST_LOCAL_BROWSER !== "0") childEnv.OMB_DEV_TRUST_LOCAL_BROWSER = "1";
   // Desktop mode: the owner capability the app would hand the server.
   if (parentEnv.OMB_TEST_DESKTOP_OWNER_TOKEN) {
+    if (parentEnv.OMB_TEST_TWIN_REVIEW === "approve") childEnv.OMB_TEST_TWIN_REVIEW = "approve";
+    if (parentEnv.OMB_TEST_INBOX_KEY) childEnv.OMB_TEST_INBOX_KEY = parentEnv.OMB_TEST_INBOX_KEY;
     childEnv.OMB_TEST_DESKTOP_OWNER_TOKEN = parentEnv.OMB_TEST_DESKTOP_OWNER_TOKEN;
     if (parentEnv.OMB_TEST_COMPANION_OWNER_TOKEN) childEnv.OMB_TEST_COMPANION_OWNER_TOKEN = parentEnv.OMB_TEST_COMPANION_OWNER_TOKEN;
     if (parentEnv.OMB_AI_TWIN === "0") childEnv.OMB_AI_TWIN = "0";

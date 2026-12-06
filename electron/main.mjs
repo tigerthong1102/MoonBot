@@ -1,4 +1,7 @@
 import { app, autoUpdater as nativeAutoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
+import { inboxProof, startInboxAuthority } from "./twin-inbox-authority.mjs";
+import { showInboxReview } from "./twin-inbox-review-window.mjs";
+import { receiveTwinReview } from "./twin-owner-review.mjs";
 import { createRequire } from "node:module";
 import { randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
@@ -1043,6 +1046,7 @@ async function runCompanyBackup(kind, input, scheduled = null) {
 
 function syncDesktopMutationToken(proc) {
   try {
+    startInboxAuthority(proc);
     proc.postMessage({
       type: "openmausbot:desktop-mutation-token",
       token: desktopMutationToken,
@@ -1118,6 +1122,8 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
   proc.on("message", (message) => {
     if (!serverSupervisor.isCurrent(proc)) return;
     try {
+      if (receiveTwinReview(proc, message, mainWindow, win => serverSupervisor.isCurrent(proc) && win === mainWindow && senderIsLocal({ sender: win.webContents }), nativeT,
+        (win, options) => showInboxReview(win, options, inbox.skin(win)))) return;
       if (trustedApprovalMode.receive(proc, message)) return;
       if (managedDesktopRelay.receive(proc, message)) return;
       if (orgLibrary?.receive(message)) return;
@@ -1472,7 +1478,7 @@ function activeOrigin() {
 
 const inbox = createPersonalInbox({
   window: () => mainWindow && !mainWindow.isDestroyed() ? mainWindow : createWindow(), locale: nativeText.intlTag, languageKey: nativeText.language,
-  isLocal: win => senderIsLocal({ sender: win.webContents }), showLocal: () => switchEnvironment(LOCAL_ID), localRequest: (...args) => localServerRequest(...args),
+  isLocal: win => senderIsLocal({ sender: win.webContents }), showLocal: () => switchEnvironment(LOCAL_ID), inboxProof: (route, body) => inboxProof(serverProc, route, body), localRequest: (...args) => localServerRequest(...args),
   localRuntime: () => serverReady ? serverProc : null, translate: (key, params) => nativeT(key, params),
   previousChoice: () => nativeText.prefs.updatesConsent(),
 });
@@ -2851,6 +2857,12 @@ app.whenReady().then(async () => {
     }
   }
   installServerSessions({ app, defaultSession: session.defaultSession, serverPort: () => SERVER_PORT,
+    profileReadProof: details => {
+      const contents = mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents;
+      if (!serverReady || !serverProc || !contents || details.webContentsId !== contents.id ||
+          details.frame !== contents.mainFrame || details.initiatorOrigin !== rendererOrigin() || details.resourceType !== "xhr" || !senderIsLocal({ sender: contents })) return {};
+      return inboxProof(serverProc, "/api/ai-twin");
+    },
     ownerToken: () => (app.isPackaged && serverReady ? desktopMutationToken : null) });
   if (app.isPackaged) app.setAsDefaultProtocolClient("startupbot");
   if (process.platform === "darwin") app.dock.setIcon(APP_ICON);

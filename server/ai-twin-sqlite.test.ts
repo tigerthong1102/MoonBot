@@ -327,6 +327,18 @@ it("requires live source proof when saving or reading a conversation lesson", ()
   db.close();
 });
 
+it("keeps source identity intact when a verifier mutates its argument", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), []);
+  const sourced = { ...lesson("When is delivery?"), origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  const mutate = (origin: { thread: string }) => { origin.thread = "other-source"; return "verified" as const; };
+  expect(memory.save("workspace", twinId, 1, sourced, mutate)).toBe(2);
+  expect(memory.exact("workspace", twinId, sourced.question, mutate)?.origin).toEqual(sourced.origin);
+  expect(memory.page("workspace", twinId, 10, () => true, undefined, mutate, () => "a".repeat(64)).items[0]?.origin).toEqual(sourced.origin);
+  expect(memory.forgetSource("workspace", twinId, 2, "source-a", () => true).removed).toBe(1);
+  db.close();
+});
+
 it("requires current source, provider and recipient grants for an external conversation lesson", () => {
   const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
   const source = { ...lesson("When is delivery?"), allowProvider: true as const,
@@ -547,6 +559,10 @@ it("withholds provider candidates when audience permission is revoked during ret
   const mutable = { binding: "a".repeat(64), allowedLessonIds: [saved.id] };
   expect(() => memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", () => mutable, () => { mutable.allowedLessonIds.length = 0; return true; }, proof)).toThrow("Audience access not authorized");
   mutable.allowedLessonIds.push(saved.id);
+  expect(() => memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", () => mutable, () => { delete mutable.allowedLessonIds[0]; return true; }, proof)).toThrow("Audience access not authorized");
+  mutable.allowedLessonIds = [saved.id];
+  expect(() => memory.resolveCandidateForProvider("workspace", twinId, question, "recipient", "recipient-a", ready.candidates[0]!.handle, () => mutable, () => { delete mutable.allowedLessonIds[0]; return true; }, proof)).toThrow("Audience access not authorized");
+  mutable.allowedLessonIds = [saved.id];
   expect(() => memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", () => mutable, () => { mutable.binding = "c".repeat(64); return true; }, proof)).toThrow("Audience access not authorized");
   db.close();
 });
@@ -559,5 +575,24 @@ it("withholds a sourced provider lesson if audience access is revoked during rec
   let allowed = true;
   expect(() => memory.providerConversationLesson("workspace", twinId, 1, saved.id, () => allowed,
     () => { allowed = false; return true; }, () => ({ status: "verified", witness: "b".repeat(64) }))).toThrow("Recipient access not authorized");
+  db.close();
+});
+
+it("does not let authorization callbacks change released lesson contents", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
+  const saved = { ...lesson("Chính sách giao hàng trong 3 ngày?"), allowProvider: true as const,
+    origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [saved]);
+  const proof = (origin: { thread: string }) => { origin.thread = "changed"; return { status: "verified" as const, witness: "b".repeat(64) }; };
+  const mutate = (entry: SqliteTwinLesson) => { entry.answer = "unapproved answer"; return true; };
+  const direct = memory.providerConversationLesson("workspace", twinId, 1, saved.id, () => true, mutate, proof);
+  expect(direct?.lesson).toMatchObject({ answer: saved.answer, origin: saved.origin });
+  const audience = () => ({ binding: "a".repeat(64), allowedLessonIds: [saved.id] });
+  const question = "chinh sach giao hang 3 ngay?";
+  const candidates = memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", audience, mutate, proof);
+  expect(candidates.status).toBe("ready");
+  expect(candidates.candidates[0]?.answer).toBe(saved.answer);
+  const resolved = memory.resolveCandidateForProvider("workspace", twinId, question, "recipient", "recipient-a", candidates.candidates[0]!.handle, audience, mutate, proof);
+  expect(resolved.answer).toBe(saved.answer);
   db.close();
 });

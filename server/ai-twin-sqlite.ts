@@ -565,7 +565,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         if (typeof lesson.origin === "object" && !guard.allowsSource(twinId, lesson.origin.thread)) throw new TwinMemoryRevoked("Source access withdrawn");
         if (typeof lesson.origin === "object") {
           const context = sourceContext(workspace, twinId, lesson.origin.thread);
-          if (context.paused || verifySource?.(lesson.origin, { ...context, purpose: "store" }) !== "verified") throw new TwinMemoryRevoked("Source ownership not verified");
+          if (context.paused || verifySource?.(structuredClone(lesson.origin), { ...context, purpose: "store" }) !== "verified") throw new TwinMemoryRevoked("Source ownership not verified");
         }
         const existingRow = db.prepare("SELECT id,source_thread,updated_at,payload FROM twin_memory_lessons WHERE id=?").get(lesson.id);
         const existing = existingRow ? decodeLessonRow(existingRow) : undefined;
@@ -689,7 +689,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       if (!guard.allows(twinId, lesson.id)) return;
       if (typeof lesson.origin === "object") {
         if (!guard.allowsSource(twinId, lesson.origin.thread)) return;
-        const proof = verifySource?.(lesson.origin, { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "retrieve" });
+        const proof = verifySource?.(structuredClone(lesson.origin), { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "retrieve" });
         if (proof === "revoked") return;
         if (proof !== "verified") throw new TwinMemoryVerificationPending("Twin source verification pending");
       }
@@ -707,10 +707,10 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         if (!row) return;
         const lesson = decodeLessonRow(row);
         if (typeof lesson.origin !== "object" || !lesson.allowProvider || !guard.allows(twinId, lesson.id) || !guard.allowsSource(twinId, lesson.origin.thread)) return;
-        const proof = verifySource(lesson.origin, { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "external", twinId, lessonId: lesson.id, question: lesson.question, answer: lesson.answer });
+        const proof = verifySource(structuredClone(lesson.origin), { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "external", twinId, lessonId: lesson.id, question: lesson.question, answer: lesson.answer });
         if (proof?.status === "revoked") return;
         if (proof?.status !== "verified" || !/^[a-f0-9]{64}$/u.test(proof.witness)) throw new TwinMemoryVerificationPending("Twin source verification pending");
-        if (authorizeRecipient(lesson) !== true) return;
+        if (authorizeRecipient(structuredClone(lesson)) !== true) return;
         return { lesson, witness: proof.witness };
       });
       if (authorizeAudience() !== true) throw new TwinMemoryRevoked("Recipient access not authorized");
@@ -727,7 +727,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       const questionDigest = createHash("sha256").update(question.trim()).digest("hex"), audienceDigest = createHash("sha256").update(JSON.stringify([audience, audienceKey, audienceBinding])).digest("hex");
       // Snapshot the grant: callers may revoke or mutate their authorization while
       // source and per-lesson checks run. Never return candidates on a stale grant.
-      const permittedIds = Array.isArray(grants.allowedLessonIds) ? grants.allowedLessonIds.slice() : undefined;
+      const permittedIds = Array.isArray(grants.allowedLessonIds) ? Array.from(grants.allowedLessonIds) : undefined;
       if (audience === "recipient" && (!Array.isArray(permittedIds) || permittedIds.length > 1_000 || new Set(permittedIds).size !== permittedIds.length || permittedIds.some(id => !z.uuid().safeParse(id).success))) throw new TwinMemoryRevoked("Recipient grants not available");
       const allowed = audience === "recipient" ? JSON.stringify(permittedIds) : null;
       const unavailable = (reason: "needs_refinement" | "verification_pending" | "permission_required" | "no_match") => ({ status: audience === "recipient" ? "unavailable" as const : reason, candidates: [] });
@@ -736,7 +736,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         if (!current || current.binding !== audienceBinding || (audience === "recipient" &&
             (!Array.isArray(current.allowedLessonIds) || current.allowedLessonIds.length !== permittedIds!.length ||
              new Set(current.allowedLessonIds).size !== current.allowedLessonIds.length ||
-             current.allowedLessonIds.some(id => !permittedIds!.includes(id))))) {
+             Array.from(current.allowedLessonIds).some(id => !z.uuid().safeParse(id).success || !permittedIds!.includes(id))))) {
           throw new TwinMemoryRevoked("Audience access not authorized");
         }
       };
@@ -778,12 +778,12 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
           let sourceWitness: string | undefined;
           if (typeof lesson.origin === "object") {
             if (!guard.allowsSource(twinId, lesson.origin.thread)) continue;
-            const proof = verifySource(lesson.origin, { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "external", twinId, lessonId: lesson.id, question: lesson.question, answer: lesson.answer });
+            const proof = verifySource(structuredClone(lesson.origin), { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "external", twinId, lessonId: lesson.id, question: lesson.question, answer: lesson.answer });
             if (proof?.status === "revoked") continue;
             if (proof?.status !== "verified" || !/^[a-f0-9]{64}$/u.test(proof.witness)) return unavailable("verification_pending");
             sourceWitness = proof.witness;
           }
-          if (!lesson.allowProvider || authorizeCandidate(lesson) !== true) return unavailable("permission_required");
+          if (!lesson.allowProvider || authorizeCandidate(structuredClone(lesson)) !== true) return unavailable("permission_required");
           approved.push({ handle: guard.sealCursor({ purpose: "candidate", twinId, generation, updatedAt: lesson.updatedAt, id: lesson.id, expiresAt: Date.now() + 15 * 60_000, questionDigest, audienceDigest, ...(sourceWitness ? { sourceWitness } : {}) }), question: lesson.question, answer: lesson.answer });
           if (approved.length > 8) return unavailable("needs_refinement");
         }
@@ -802,14 +802,14 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       if (typeof question !== "string" || !question.trim() || question.length > AI_TWIN_QUESTION_MAX || containsTwinCredential(question)) throw new TwinMemorySensitiveContent("Question unavailable");
       // Snapshot the grant: callers may revoke or mutate their authorization while
       // source and per-lesson checks run. Never return candidates on a stale grant.
-      const permittedIds = Array.isArray(grants.allowedLessonIds) ? grants.allowedLessonIds.slice() : undefined;
+      const permittedIds = Array.isArray(grants.allowedLessonIds) ? Array.from(grants.allowedLessonIds) : undefined;
       if (audience === "recipient" && (!Array.isArray(permittedIds) || permittedIds.length > 1_000 || new Set(permittedIds).size !== permittedIds.length || permittedIds.some(id => !z.uuid().safeParse(id).success))) throw new TwinMemoryRevoked("Recipient grants not available");
       const assertAudienceCurrent = () => {
         const current = authorizeAudience(audience, audienceKey);
         if (!current || current.binding !== audienceBinding || (audience === "recipient" &&
             (!Array.isArray(current.allowedLessonIds) || current.allowedLessonIds.length !== permittedIds!.length ||
              new Set(current.allowedLessonIds).size !== current.allowedLessonIds.length ||
-             current.allowedLessonIds.some(id => !permittedIds!.includes(id))))) {
+             Array.from(current.allowedLessonIds).some(id => !z.uuid().safeParse(id).success || !permittedIds!.includes(id))))) {
           throw new TwinMemoryRevoked("Audience access not authorized");
         }
       };
@@ -825,14 +825,14 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         if (lesson.updatedAt !== cursor.updatedAt || !guard.allows(twinId, lesson.id) || !lesson.allowProvider || !candidateMatches(question, lesson)) throw new TwinMemoryRevoked("Twin candidate unavailable");
         if (typeof lesson.origin === "object") {
           if (!guard.allowsSource(twinId, lesson.origin.thread)) throw new TwinMemoryRevoked("Twin candidate unavailable");
-          const proof = verifySource(lesson.origin, { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "external", twinId, lessonId: lesson.id, question: lesson.question, answer: lesson.answer });
+          const proof = verifySource(structuredClone(lesson.origin), { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "external", twinId, lessonId: lesson.id, question: lesson.question, answer: lesson.answer });
           if (proof?.status === "revoked") throw new TwinMemoryRevoked("Twin candidate unavailable");
           if (proof?.status !== "verified" || !/^[a-f0-9]{64}$/u.test(proof.witness)) throw new TwinMemoryVerificationPending("Twin source verification pending");
           if (cursor.sourceWitness !== proof.witness) throw new TwinMemoryRevoked("Twin candidate unavailable");
         } else if (cursor.sourceWitness !== undefined) {
           throw new TwinMemoryRevoked("Twin candidate unavailable");
         }
-        if (authorizeCandidate(lesson) !== true) throw new TwinMemoryRevoked("Twin candidate unavailable");
+        if (authorizeCandidate(structuredClone(lesson)) !== true) throw new TwinMemoryRevoked("Twin candidate unavailable");
         return { handle, question: lesson.question, answer: lesson.answer, requiresSemanticVerification: true as const, approvalRequired: true as const };
       });
       assertAudienceCurrent();
@@ -860,7 +860,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         if (!guard.allows(twinId, lesson.id)) return false;
         if (typeof lesson.origin !== "object") return true;
         if (!guard.allowsSource(twinId, lesson.origin.thread)) return false;
-        const proof = verifySource?.(lesson.origin, { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "view" });
+        const proof = verifySource?.(structuredClone(lesson.origin), { ...sourceContext(workspace, twinId, lesson.origin.thread), purpose: "view" });
         if (proof === "verified" && hasWitness) { sourced = true; return true; }
         if (proof !== "revoked") verificationPending = true;
         return false;

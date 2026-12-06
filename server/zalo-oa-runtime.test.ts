@@ -42,6 +42,12 @@ it("admits OA messages only after a verified sender is explicitly approved", asy
     expect(runtime.remove("9", "2")).toBe(true);
     expect(createZaloInbox(db, () => time).read(grant)).toHaveLength(1);
     expect(runtime.status("1", "2")?.grants).toHaveLength(1);
+    db.prepare(`WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<1999)
+      INSERT INTO zalo_events(grantId,adapter,accountId,conversationId,conversationType,messageId,timestamp,text,direction,expires)
+      SELECT ?, 'oa', '2', '3', 'direct', 'filler-' || x, ?, 'fixture', 'incoming', ? FROM n`).run(grant, time, time + 60000);
+    expect((await send("after")).status).toBe(200); // A duplicate remains acknowledged at the limit.
+    expect((await send("over-quota")).status).toBe(503); // Never acknowledge a message we could not store.
+    expect(db.prepare("SELECT count(*) AS count FROM zalo_events").get()).toMatchObject({ count: 2000 });
     expect(runtime.remove("1", "2")).toBe(true);
     expect(createZaloInbox(db, () => time).read(grant)).toEqual([]);
     expect((await send("revoked")).status).toBe(404);

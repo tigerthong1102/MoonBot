@@ -189,7 +189,9 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       const work = (async () => {
         const saved = await options.credentials.request("get", accountId);
         if (controller.signal.aborted || !options.enabled() || !saved.credential) throw Error("unavailable");
-        const client = options.client?.() ?? new Zalo({ logging: false, selfListen: false }) as unknown as Client;
+        const client = options.client?.() ?? new (await import("zca-js")).Zalo({ logging: false, selfListen: false, checkUpdate: false,
+          polyfill: (input, init) => fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([controller.signal, init.signal]) : controller.signal }) }) as unknown as Client;
+        if (controller.signal.aborted || !options.enabled()) throw Error("unavailable");
         const api = await client.login(JSON.parse(saved.credential) as unknown);
         if (controller.signal.aborted || !options.enabled() || api.getOwnId() !== accountId || !api.getAllFriends) throw Error("unavailable");
         const raw = await api.getAllFriends(100, page);

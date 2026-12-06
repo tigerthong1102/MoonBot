@@ -5,12 +5,13 @@ import { createZaloInbox } from "../zalo-inbox.ts";
 import type { createZaloOwnerDiscovery } from "../zalo-owner-discovery.ts";
 import { runZaloOwnerPoll } from "../zalo-owner-poll-runner.ts";
 import { openZaloPrivateDatabase } from "../zalo-private-database.ts";
-import { isZaloDesktopOwner, zaloOwnerDiscoveryEnabled, zaloOwnerLocalReplyEnabled } from "./zalo-official.ts";
+import type { ZaloDesktopCredentials } from "../zalo-desktop-credentials.ts";
+import { isZaloDesktopOwner, zaloOwnerRuntimeEnabled } from "./zalo-official.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const identifier = z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/);
 const action = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("start"), connectionId: z.uuid(), accountId: identifier, grantId: z.uuid(), consent: z.literal(true) }).strict(),
+  z.object({ action: z.literal("start"), connectionId: z.uuid().optional(), accountId: identifier, grantId: z.uuid(), consent: z.literal(true) }).strict(),
   z.object({ action: z.literal("stop"), accountId: identifier }).strict(),
   z.object({ action: z.literal("status"), accountId: identifier }).strict(),
 ]);
@@ -19,11 +20,16 @@ type Active = { accountId: string; grantId: string; controller: AbortController;
 
 /** Supervised pilot: the verified discovery session, local owner and grant must all remain valid. */
 export function createZaloOwnerRuntimeRoutes(local: boolean, discovery: ReturnType<typeof createZaloOwnerDiscovery>,
-  home = homedir, enabled = () => zaloOwnerDiscoveryEnabled() && zaloOwnerLocalReplyEnabled(),
-  run = runZaloOwnerPoll): RouteHandler {
+  home = homedir, enabled = zaloOwnerRuntimeEnabled,
+  run = runZaloOwnerPoll, credentials?: ZaloDesktopCredentials): RouteHandler & {
+    blockGrant(accountId: string, grantId: string): () => void; isBlocked(accountId: string, grantId: string): boolean;
+  } {
   let active: Active | undefined;
   let last: { accountId: string; state: string } | undefined;
-  return async ({ req, res, path, method, auth, readBody, json }) => {
+  const blocked = new Map<string, number>();
+  const key = (accountId: string, grantId: string) => JSON.stringify([accountId, grantId]);
+  const isBlocked = (accountId: string, grantId: string) => blocked.has(key(accountId, grantId));
+  const route: RouteHandler = async ({ req, res, path, method, auth, readBody, json }) => {
     if (path !== "/api/zalo-official/owner-runtime") return PASS;
     res.setHeader("Cache-Control", "no-store");
     if (!isZaloDesktopOwner(local, auth)) return json(res, 403, { error: "desktop-owner-required" });
@@ -42,27 +48,28 @@ export function createZaloOwnerRuntimeRoutes(local: boolean, discovery: ReturnTy
         if (active?.accountId === input.accountId) { active.state = "stopping"; active.controller.abort(); }
         return json(res, 200, { state: active?.accountId === input.accountId ? "stopping" : "stopped" });
       }
-      if (!enabled() || active) return json(res, 409, { state: active ? "busy" : "unavailable" });
-      const token = discovery.token(input.connectionId, input.accountId), session = discovery.signal(input.connectionId, input.accountId);
+      if (!enabled() || active || isBlocked(input.accountId, input.grantId)) return json(res, 409, { state: active ? "busy" : "unavailable" });
+      const token = input.connectionId ? discovery.token(input.connectionId, input.accountId) : await credentials?.request("get", input.accountId, input.grantId);
+      const session = input.connectionId ? discovery.signal(input.connectionId, input.accountId) : undefined;
       const model = process.env.STARTUPBOT_ZALO_OWNER_LOCAL_MODEL;
-      if (!token || !session || session.aborted || !model || input.accountId !== process.env.STARTUPBOT_ZALO_OFFICIAL_ACCOUNT_ID)
+      if (request.signal.aborted) return;
+      if (active || isBlocked(input.accountId, input.grantId) || !enabled() || !token || (input.connectionId && (!session || session.aborted)) || !model)
         return json(res, 409, { state: "unavailable" });
       const db = openZaloPrivateDatabase(home(), "inbox.sqlite");
       try {
         const grant = createZaloInbox(db).grant(input.grantId);
-        if (!grant || grant.adapter !== "official" || grant.accountId !== input.accountId || grant.conversationType !== "direct" ||
-            grant.senderId !== process.env.STARTUPBOT_ZALO_OWNER_SENDER_ID || grant.conversationId !== process.env.STARTUPBOT_ZALO_OWNER_CHAT_ID) {
+        if (!grant || grant.adapter !== "official" || grant.accountId !== input.accountId || grant.conversationType !== "direct") {
           db.close(); return json(res, 409, { state: "unavailable" });
         }
         const controller = new AbortController();
         const onEnd = () => controller.abort();
-        const value: Active = { accountId: input.accountId, grantId: input.grantId, controller, db, state: "running", session, onEnd };
-        session.addEventListener("abort", onEnd, { once: true });
-        if (session.aborted) { session.removeEventListener("abort", onEnd); db.close(); return json(res, 409, { state: "unavailable" }); }
+        const lifetime = session ?? controller.signal;
+        const value: Active = { accountId: input.accountId, grantId: input.grantId, controller, db, state: "running", session: lifetime, onEnd };
+        if (session) session.addEventListener("abort", onEnd, { once: true });
+        if (session?.aborted) { session.removeEventListener("abort", onEnd); db.close(); return json(res, 409, { state: "unavailable" }); }
         active = value; last = undefined;
-        const allowed = () => enabled() && discovery.token(input.connectionId, input.accountId) === token &&
-          process.env.STARTUPBOT_ZALO_OWNER_LOCAL_MODEL === model && process.env.STARTUPBOT_ZALO_OFFICIAL_ACCOUNT_ID === input.accountId &&
-          process.env.STARTUPBOT_ZALO_OWNER_SENDER_ID === grant.senderId && process.env.STARTUPBOT_ZALO_OWNER_CHAT_ID === grant.conversationId;
+        const allowed = () => !isBlocked(input.accountId, input.grantId) && enabled() && (!input.connectionId || discovery.token(input.connectionId, input.accountId) === token) &&
+          process.env.STARTUPBOT_ZALO_OWNER_LOCAL_MODEL === model;
         void run({ db, accountId: input.accountId, grantId: input.grantId, owner: { senderId: grant.senderId, conversationId: grant.conversationId },
           token, model, allowed, signal: controller.signal }).then(result => { last = { accountId: value.accountId, state: result }; },
           () => { last = { accountId: value.accountId, state: "unavailable" }; }).finally(() => {
@@ -76,4 +83,11 @@ export function createZaloOwnerRuntimeRoutes(local: boolean, discovery: ReturnTy
       return json(res, status === 400 || status === 413 ? status : 503, { error: status === 400 || status === 413 ? "invalid-action" : "runtime-unavailable" });
     } finally { res.off("close", disconnected); }
   };
+  return Object.assign(route, { isBlocked, blockGrant(accountId: string, grantId: string) {
+    const id = key(accountId, grantId); blocked.set(id, (blocked.get(id) ?? 0) + 1);
+    if (active?.accountId === accountId && active.grantId === grantId) { active.state = "stopping"; active.controller.abort(); }
+    let released = false;
+    return () => { if (released) return; released = true; const remaining = (blocked.get(id) ?? 1) - 1;
+      if (remaining) blocked.set(id, remaining); else blocked.delete(id); };
+  } });
 }

@@ -11,12 +11,12 @@ import { createZaloOwnerDiscovery } from "../zalo-owner-discovery.ts";
 import { runZaloOwnerPoll } from "../zalo-owner-poll-runner.ts";
 import { openZaloPrivateDatabase } from "../zalo-private-database.ts";
 import { createZaloOwnerRuntimeRoutes } from "./zalo-owner-runtime.ts";
+import { ZaloDesktopCredentials } from "../zalo-desktop-credentials.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 
 it.skipIf(process.platform === "win32")("starts only for the verified owner and stops on session revocation", async () => {
-  for (const [key, value] of Object.entries({ STARTUPBOT_ZALO_OFFICIAL_PILOT: "1", STARTUPBOT_ZALO_OFFICIAL_ACCOUNT_ID: "bot", STARTUPBOT_ZALO_OWNER_SENDER_ID: "owner",
-    STARTUPBOT_ZALO_OWNER_CHAT_ID: "chat", STARTUPBOT_ZALO_OWNER_LOCAL_MODEL: "model" })) vi.stubEnv(key, value);
+  for (const [key, value] of Object.entries({ STARTUPBOT_ZALO_OFFICIAL_PILOT: "1", STARTUPBOT_ZALO_OWNER_LOCAL_MODEL: "model" })) vi.stubEnv(key, value);
   const home = mkdtempSync(join(tmpdir(), "zalo-runtime-route-"));
   const db = openZaloPrivateDatabase(home, "inbox.sqlite", true);
   const grantId = createZaloInbox(db).enroll({ adapter: "official", accountId: "bot", senderId: "owner", conversationId: "chat", conversationType: "direct", retentionDays: 1 });
@@ -42,8 +42,14 @@ it.skipIf(process.platform === "win32")("starts only for the verified owner and 
       const method = new URL(String(input)).pathname.split("/").pop();
       if (method === "getMe") return Response.json({ ok: true, result: { id: "bot" } });
       if (method === "getWebhookInfo") return Response.json({ ok: true, result: { url: "" } });
-      if (method === "getUpdates") return Response.json({ ok: true, result: polls++ ? null : { event_name: "message.text.received", message: {
-        message_id: "message-one", date: Date.now(), from: { id: "owner", is_bot: false }, chat: { id: "chat", chat_type: "PRIVATE" }, text: "Xin chào" } } });
+      if (method === "getUpdates") {
+        if (polls++) return await new Promise<Response>((_resolve, reject) => {
+          if (init?.signal?.aborted) reject(Error("aborted"));
+          else init?.signal?.addEventListener("abort", () => reject(Error("aborted")), { once: true });
+        });
+        return Response.json({ ok: true, result: { event_name: "message.text.received", message: {
+          message_id: "message-one", date: Date.now(), from: { id: "owner", is_bot: false }, chat: { id: "chat", chat_type: "PRIVATE" }, text: "Xin chào" } } });
+      }
       if (method === "sendMessage") {
         const body = JSON.parse(String(init?.body)) as { chat_id: string; text: string };
         expect(body.chat_id).toBe("chat"); delivered.push(body.text);
@@ -59,7 +65,13 @@ it.skipIf(process.platform === "win32")("starts only for the verified owner and 
     return await runZaloOwnerPoll({ ...options, zaloRequest, localRequest,
       startLocalServer: async () => ({ url: "http://127.0.0.1:1234/api/generate", async close() {} }) });
   };
-  const route = createZaloOwnerRuntimeRoutes(true, discovery, () => home, () => true, run);
+  let credentials: ZaloDesktopCredentials;
+  credentials = new ZaloDesktopCredentials(message => {
+    queueMicrotask(() => credentials.receive({ type: "openmausbot:zalo-credential-result", requestId: message.requestId, ok: true,
+      ...(message.action === "get" && message.accountId === "bot" && message.grantId === grantId ? { token: "1:private-token" } : {}) }));
+    return true;
+  });
+  const route = createZaloOwnerRuntimeRoutes(true, discovery, () => home, () => true, run, credentials);
   const owner: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
   let auth: RequestAuth = { ...owner, trust: "service" };
   const app = createServer(async (req, res) => {
@@ -90,5 +102,14 @@ it.skipIf(process.platform === "win32")("starts only for the verified owner and 
     await vi.waitFor(() => expect(observedAbort).toBe(true));
     await vi.waitFor(async () => expect(await (await call({ action: "status", accountId: "bot" })).json()).toEqual({ state: "disabled" }));
     expect((await call(start)).status).toBe(409);
+    const restarted = await call({ action: "start", accountId: "bot", grantId, consent: true });
+    expect(await restarted.json()).toEqual({ state: "running" });
+    expect(runs).toBe(2);
+    await vi.waitFor(() => expect(polls).toBeGreaterThan(1));
+    const release = route.blockGrant("bot", grantId);
+    expect(route.isBlocked("bot", grantId)).toBe(true);
+    expect((await call({ action: "start", accountId: "bot", grantId, consent: true })).status).toBe(409);
+    await vi.waitFor(async () => expect(await (await call({ action: "status", accountId: "bot" })).json()).toEqual({ state: "receipt-unknown" }));
+    release(); expect(route.isBlocked("bot", grantId)).toBe(false);
   } finally { await new Promise<void>(resolve => app.close(() => resolve())); rmSync(home, { recursive: true, force: true }); }
 });

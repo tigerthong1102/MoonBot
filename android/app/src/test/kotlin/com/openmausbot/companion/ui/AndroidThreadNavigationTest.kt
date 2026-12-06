@@ -2,6 +2,12 @@
 package com.openmausbot.companion.ui
 
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -95,6 +101,7 @@ class AndroidThreadNavigationTest {
                     request.path == "/.well-known/openmausbot/environment" -> json("""{"environmentId":"startupbot-mobile:fixture","label":"Fixture"}""")
                     request.path?.startsWith("/api/today?since=") == true -> json("""{"lines":[{"id":"r","title":"Finished chat","at":1000}],"moreLines":0,"reminders":[]}""")
                     request.path == "/api/mobile-history" -> json("""{"account":"alice","historyGeneration":1,"savedExcerpts":true}""")
+                    request.path == "/api/account-usage" -> answerAction(request)
                     request.path == "/api/reminders" -> json(reminderListing)
                     request.path == "/api/instances" -> json(instanceCatalog)
                     request.path?.startsWith("/api/threads/") == true -> answerHistory()
@@ -374,6 +381,85 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun accountUsageClosesOnPauseEvenWhenResumePrecedesRecomposition() = checkUsagePause(delayed = false)
+
+    @Test
+    fun accountUsageDiscardsDelayedResponseAcrossPause() = checkUsagePause(delayed = true)
+
+    private fun checkUsagePause(delayed: Boolean) {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this)
+        }
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        answerAction = { request ->
+            if (delayed && request.path == "/api/account-usage") {
+                entered.countDown()
+                release.await(20, TimeUnit.SECONDS)
+            }
+            json("""{"account":"alice","unit":"microUSD","available":42,"expires":null,"byokTodayUTC":{"settled":0,"pending":0}}""")
+        }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        mount(mobile = true) {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                AccountUsageButton(scene.session, "thread-fixture")
+            }
+        }
+        compose.onNodeWithText("Balance and usage").performClick()
+        try {
+            compose.waitUntil(10_000) {
+                if (delayed) compose.onAllNodesWithText("Loading balance and usage").fetchSemanticsNodes().isNotEmpty() && entered.count == 0L
+                else compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.runOnIdle {
+                owner.lifecycle.currentState = Lifecycle.State.STARTED
+                owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            }
+        } finally {
+            release.countDown()
+        }
+        compose.onNodeWithText("Refresh balance and usage").assertDoesNotExist()
+        compose.onNodeWithText("USD 0.000042").assertDoesNotExist()
+        assertEquals(1, requests.count { it.path == "/api/account-usage" })
+    }
+
+    @Test
+    fun accountUsageClosesWhenClientChangesUnderTheSameId() {
+        answerAction = {
+            json("""{"account":"alice","unit":"microUSD","available":42,"expires":2000000000000,"byokPendingBeforeTodayUTC":7,"byokTodayUTC":{"settled":0,"pending":0}}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Next credit expires").assertExists()
+        compose.onNodeWithText("USD 0.000007").assertExists()
+        compose.runOnIdle { assertTrue(scene.session.updateAddress(server.url("/").toString())) }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Refresh balance and usage").assertDoesNotExist()
+        assertEquals("thread-fixture", scene.session.connection.value?.id)
+    }
+
+    @Test
+    fun accountUsageRefreshHidesOldAmountsWhenOwnerChanges() {
+        val reads = AtomicInteger()
+        answerAction = {
+            val account = if (reads.getAndIncrement() == 0) "alice" else "bob"
+            json("""{"account":"$account","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("USD -0.000001").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Pending reservation").assertExists()
+        compose.onNodeWithText("Data unavailable").assertExists()
+        compose.onNodeWithText("USD 1.234567").assertExists()
+        compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Balance and usage are unavailable.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("USD -0.000001").assertDoesNotExist()
+        compose.onNodeWithText("USD 0").assertDoesNotExist()
+        assertEquals("USD -0,000001", usageAmount(-1, java.util.Locale.forLanguageTag("vi-VN")))
+    }
+
+    @Test
     fun `native Today shows completed chats and requires confirmation using the displayed revision`() {
         answerAction = { json("""{"account":"alice","revision":8,"reminders":[]}""") }
         mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
@@ -415,6 +501,36 @@ class AndroidThreadNavigationTest {
         assertEquals(listOf(7,8), bodies.map { it.getInt("revision") })
         assertEquals(1, bodies.map { it.getString("id") }.distinct().size)
         assertTrue(bodies.all { it.getString("account") == "alice" && it.getString("time") == "09:00" })
+    }
+
+    @Test
+    fun `native Today retains edits across a conflict and requires fresh confirmation`() {
+        reminderListing = reminderListing.replace("\"revision\":7", "\"canEdit\":true,\"revision\":7")
+        val attempts = AtomicInteger()
+        answerAction = {
+            if (attempts.incrementAndGet() == 1) {
+                reminderListing = reminderListing.replace("Morning", "Peer").replace("\"revision\":7", "\"revision\":8")
+                MockResponse().setResponseCode(409)
+            } else json(reminderListing)
+        }
+        mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Edit Morning").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Edit Morning").performClick()
+        compose.onNodeWithText("Reminder title").performTextReplacement("My draft")
+        compose.onNodeWithText("Daily time (HH:mm)").performTextReplacement("18:45")
+        compose.onNodeWithText("Time zone (e.g. Asia/Tokyo)").performTextReplacement("Asia/Tokyo")
+        compose.onNodeWithText("Save changes").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Edit Peer").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, attempts.get())
+        compose.onNodeWithText("Edit Peer").performClick()
+        compose.onNodeWithText("My draft").assertExists()
+        compose.onNodeWithText("Save changes").performClick()
+        compose.waitUntil(10000) { attempts.get() == 2 }
+        val bodies = requests.filter { it.path == "/api/reminders/update" }.map { org.json.JSONObject(it.body.readUtf8()) }
+        assertEquals(listOf(7, 8), bodies.map { it.getInt("revision") })
+        assertTrue(bodies.all { it.getString("account") == "alice" && it.getString("id") == "fixture-id" &&
+            it.getString("title") == "My draft" && it.getString("time") == "18:45" && it.getString("timeZone") == "Asia/Tokyo" })
     }
 
     @Test

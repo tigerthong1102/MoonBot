@@ -31,6 +31,22 @@ final class DeferredResponseProtocol: URLProtocol {
         notify?()
     }
 
+    static func readBody(from request: URLRequest) -> Data? {
+        if let body = request.httpBody { return body }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 1_024)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count >= 0 else { return nil }
+            if count == 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
+    }
+
     override func stopLoading() {}
 
     static func finish(status: Int, body: String) throws {
@@ -47,6 +63,503 @@ final class DeferredResponseProtocol: URLProtocol {
 }
 
 final class SessionRequestTests: XCTestCase {
+    @MainActor
+    func testFailedSearchIsDistinctFromSuccessfulEmptySearchOnRetry() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        let connection = Connection(id: "roster", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let session = Session(fixtureClient: CompanionClient(connection: connection, token: nil, session: transport))
+        for code in [503, 200] {
+            let arrival = expectation(description: "Requested search")
+            DeferredResponseProtocol.started = { arrival.fulfill() }
+            let pending = Task { try await session.search("query") }
+            await fulfillment(of: [arrival], timeout: 5)
+            try DeferredResponseProtocol.finish(status: code, body: code == 200 ? #"{"hits":[]}"# : "{}")
+            if code == 200 {
+                let hits = try await pending.value
+                XCTAssertEqual(hits, [])
+            } else {
+                do {
+                    _ = try await pending.value
+                    XCTFail("An unavailable search must not look like a successful empty result")
+                } catch APIError.status(let status, _) {
+                    XCTAssertEqual(status, code)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    func testAccountSwitchSendsNoPreviousSearchBeforeTypingInTheNewSession() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        let connection = Connection(id: "shared", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let session = Session(fixtureClient: CompanionClient(connection: connection, token: "first", session: transport))
+        let input = RosterSearchInput(revision: session.clientRevision, text: "only-A")
+        XCTAssertEqual(input.query(for: session.clientRevision), "only-A")
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: "second", session: transport), restartRuntime: false)
+        DeferredResponseProtocol.resetRequests()
+        let old = try await session.search(input.query(for: session.clientRevision))
+        XCTAssertTrue(old.isEmpty)
+        XCTAssertTrue(DeferredResponseProtocol.requests().isEmpty)
+        let arrival = expectation(description: "New account's explicit query")
+        DeferredResponseProtocol.started = { arrival.fulfill() }
+        let new = RosterSearchInput(revision: session.clientRevision, text: "only-B")
+        let pending = Task { try await session.search(new.query(for: session.clientRevision)) }
+        await fulfillment(of: [arrival], timeout: 5)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 1)
+        let url = try XCTUnwrap(DeferredResponseProtocol.requests().last?.url)
+        XCTAssertEqual(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value, "only-B")
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"hits":[]}"#)
+        _ = try await pending.value
+    }
+
+    @MainActor
+    func testRosterSearchCannotDisplayThePreviousClientsSnippetDuringAnOutage() throws {
+        let hit = try JSONDecoder().decode(SearchHit.self, from: Data(#"""
+        {"threadId":"shared","messageId":"m","at":1,"role":"bot","kind":"text","snippet":"Only account A",
+         "matchStart":0,"matchLength":4,"name":"Agent","onActivePath":true}
+        """#.utf8))
+        let a = RosterSearchRequest(revision: UUID(), live: true, query: "same", clearRevisions: [:])
+        let b = RosterSearchRequest(revision: UUID(), live: true, query: a.query, clearRevisions: [:])
+        let results = RosterSearchResults(request: a, hits: [hit])
+        XCTAssertEqual(results.visible(for: a), [hit])
+        XCTAssertTrue(results.visible(for: b).isEmpty)
+        XCTAssertTrue(results.visible(for: .init(revision: b.revision, live: false, query: a.query, clearRevisions: [:])).isEmpty)
+        XCTAssertTrue(results.visible(for: .init(revision: UUID(), live: true, query: a.query, clearRevisions: [:])).isEmpty)
+    }
+
+    @MainActor
+    func testRosterSeparatesOfflineLoadingAndVerifiedEmpty() {
+        func view(_ status: Session.Status, empty: Bool = true, account: Bool = true, query: Bool = false) -> RosterPlaceholder {
+            RosterPlaceholder(status: status, empty: empty, standalone: account, searchingForText: query)
+        }
+        XCTAssertEqual(view(.connecting), .loading)
+        XCTAssertEqual(view(.offline("unreachable")), .offline("unreachable"))
+        XCTAssertEqual(view(.offline("unreachable"), query: true), .offline("unreachable"))
+        XCTAssertEqual(view(.offline("unreachable"), empty: false), .none)
+        XCTAssertEqual(view(.connecting, empty: false), .none)
+        XCTAssertEqual(view(.live), .emptyAccount)
+        XCTAssertEqual(view(.live, account: false), .emptyComputer)
+        XCTAssertEqual(view(.live, query: true), .noMatches)
+        XCTAssertEqual(view(.unauthorized), .none)
+        XCTAssertEqual(view(.unpaired), .none)
+    }
+
+    @MainActor
+    func testOfflineRosterRetryStartsOneFreshIdentityCheck() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        let endpoint = try XCTUnwrap(CompanionEndpoint(url: "https://roster.example.invalid", kind: .hosted, priority: 1))
+        let connection = Connection(id: "roster", name: "Account", host: endpoint.host, port: 443, activeEndpoint: endpoint,
+                                    serverEnvironmentId: "startupbot-mobile:" + endpoint.url)
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client)
+        defer { session.disconnect(); DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        DeferredResponseProtocol.resetRequests()
+        let first = expectation(description: "Initial environment check")
+        DeferredResponseProtocol.started = { first.fulfill() }
+        session.connect()
+        await fulfillment(of: [first], timeout: 5)
+        let second = expectation(description: "Stream identity check")
+        DeferredResponseProtocol.started = { second.fulfill() }
+        try DeferredResponseProtocol.finish(status: 503, body: "{}")
+        await fulfillment(of: [second], timeout: 5)
+        let offline = expectation(description: "Connection failed")
+        let observation = session.$status.sink { if case .offline = $0 { offline.fulfill() } }
+        try DeferredResponseProtocol.finish(status: 503, body: "{}")
+        await fulfillment(of: [offline], timeout: 5)
+        observation.cancel()
+        let retry = expectation(description: "Retry environment check")
+        DeferredResponseProtocol.started = { retry.fulfill() }
+        session.retryOfflineRoster()
+        session.retryOfflineRoster()
+        XCTAssertEqual(session.status, .connecting)
+        await fulfillment(of: [retry], timeout: 5)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 3)
+    }
+
+    @MainActor
+    func testSilentStandaloneRosterDeadlineAndSingleRetry() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        let endpoint = try XCTUnwrap(CompanionEndpoint(url: "https://roster.example.invalid", kind: .hosted, priority: 1))
+        let connection = Connection(id: "roster", name: "Account", host: endpoint.host, port: 443, activeEndpoint: endpoint,
+                                    serverEnvironmentId: "startupbot-mobile:" + endpoint.url)
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client)
+        defer { session.disconnect(); DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        DeferredResponseProtocol.resetRequests()
+        let first = expectation(description: "Initial environment check")
+        DeferredResponseProtocol.started = { first.fulfill() }
+        session.connect()
+        await fulfillment(of: [first], timeout: 5)
+        let offline = expectation(description: "Silent connection reaches an actionable deadline")
+        let observation = session.$status.sink { if case .offline = $0 { offline.fulfill() } }
+        await fulfillment(of: [offline], timeout: 13)
+        observation.cancel()
+        let retry = expectation(description: "One fresh request after two taps")
+        DeferredResponseProtocol.started = { retry.fulfill() }
+        session.retryOfflineRoster()
+        session.retryOfflineRoster()
+        await fulfillment(of: [retry], timeout: 5)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 2)
+    }
+
+    @MainActor
+    func testSilentRosterRecoveryPreservesConcurrentUnauthorized() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        let endpoint = try XCTUnwrap(CompanionEndpoint(url: "https://roster.example.invalid", kind: .hosted, priority: 1))
+        let connection = Connection(id: "roster", name: "Account", host: endpoint.host, port: 443, activeEndpoint: endpoint,
+                                    serverEnvironmentId: "startupbot-mobile:" + endpoint.url)
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client)
+        defer { session.disconnect(); DeferredResponseProtocol.started = nil; transport.invalidateAndCancel() }
+        DeferredResponseProtocol.resetRequests()
+        let first = expectation(description: "Initial environment check")
+        DeferredResponseProtocol.started = { first.fulfill() }
+        session.connect()
+        await fulfillment(of: [first], timeout: 5)
+        let offline = expectation(description: "Silent connection reaches an actionable deadline")
+        let observation = session.$status.sink { if case .offline = $0 { offline.fulfill() } }
+        await fulfillment(of: [offline], timeout: 13)
+        observation.cancel()
+        let scopeRequest = expectation(description: "Current account requests draft scope")
+        DeferredResponseProtocol.started = { scopeRequest.fulfill() }
+        let check = Task { try await session.verifiedDraftScope(thread: UUID().uuidString, revision: session.clientRevision) }
+        await fulfillment(of: [scopeRequest], timeout: 5)
+        try DeferredResponseProtocol.finish(status: 401, body: "{}")
+        _ = await check.result
+        XCTAssertEqual(session.status, .unauthorized)
+        let unexpected = expectation(description: "Revoked account stays disconnected")
+        unexpected.isInverted = true
+        DeferredResponseProtocol.started = { unexpected.fulfill() }
+        await fulfillment(of: [unexpected], timeout: 11)
+        XCTAssertEqual(session.status, .unauthorized)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 2)
+    }
+
+    @MainActor
+    func testAccountUsageDiscardsPendingResultAfterAddressChangeWithSameID() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "same", name: "Fixture", host: "127.0.0.1", port: 19991,
+                                    serverEnvironmentId: "startupbot-mobile:fixture")
+        let client = CompanionClient(connection: connection, token: nil, session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture")
+        let revision = session.clientRevision
+        let scope = expectation(description: "Account scope")
+        DeferredResponseProtocol.started = { scope.fulfill() }
+        let pending = Task { try await session.accountUsage(connectionID: "same", revision: revision) }
+        await fulfillment(of: [scope], timeout: 5)
+        let usage = expectation(description: "Usage request")
+        DeferredResponseProtocol.started = { usage.fulfill() }
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"account":"alice","historyGeneration":0}"#)
+        await fulfillment(of: [usage], timeout: 5)
+        XCTAssertTrue(session.updateAddress("http://127.0.0.1:19992"))
+        session.disconnect()
+        XCTAssertEqual(session.connection?.id, "same")
+        XCTAssertNotEqual(session.clientRevision, revision)
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"account":"alice","unit":"microUSD","available":42,"expires":null,"byokTodayUTC":{"settled":0,"pending":0}}"#)
+        do {
+            _ = try await pending.value
+            XCTFail("The previous address supplied the balance")
+        } catch is CancellationError {}
+    }
+
+    @MainActor
+    func testOversizedMobileMessagesKeepDraftAndCapacityUntilValidSend() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.id = UUID().uuidString
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        defer { LocalChatDrafts.forget(connection.id) }
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture")
+        let store = try XCTUnwrap(session.localDrafts)
+        try store.setEnabled(true)
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data("""
+        {"account":"alice","historyGeneration":1,"threadInstance":"\(UUID().uuidString)"}
+        """.utf8))
+        let target = try bot()
+        let limit = String(repeating: "🙂", count: 2048)
+        try store.save("keep", thread: "thread", scope: scope)
+        DeferredResponseProtocol.resetRequests()
+        for index in 0..<20 {
+            let sent = await session.send(text: limit + String(index), attachments: [], to: .bot(target),
+                                          draftScope: scope, prepareScopedSend: { XCTFail("Unexpected clear"); return false })
+            XCTAssertFalse(sent)
+        }
+        XCTAssertTrue(DeferredResponseProtocol.requests().isEmpty)
+        XCTAssertFalse(session.needsDraftModeConfirmation)
+        XCTAssertEqual(try store.restore("thread", scope: scope), "keep")
+        let identity = expectation(description: "Verify gateway")
+        DeferredResponseProtocol.started = { identity.fulfill() }
+        let pending = Task {
+            await session.send(text: limit, attachments: [], to: .bot(target), draftScope: scope,
+                               prepareScopedSend: { true })
+        }
+        await fulfillment(of: [identity], timeout: 5)
+        let send = expectation(description: "Send at byte limit")
+        DeferredResponseProtocol.started = { send.fulfill() }
+        try DeferredResponseProtocol.finish(status: 200, body: """
+        {"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}
+        """)
+        await fulfillment(of: [send], timeout: 5)
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"ok":true,"threadId":"thread"}"#)
+        let sent = await pending.value
+        XCTAssertTrue(sent)
+        XCTAssertFalse(session.needsDraftModeConfirmation)
+    }
+
+    @MainActor
+    func testScopedSendConflictRereadsAuthorityAndKeepsByteExactRetryIDs() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.id = UUID().uuidString
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        defer { LocalChatDrafts.forget(connection.id) }
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture")
+        let store = try XCTUnwrap(session.localDrafts)
+        try store.setEnabled(true)
+        let instance = UUID().uuidString
+        func page(_ generation: Int) -> String {
+            """
+            {"account":"alice","historyGeneration":\(generation),"threadInstance":"\(instance)"}
+            """
+        }
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data(page(0).utf8))
+        let target = try bot()
+        let identityBody = """
+        {"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}
+        """
+        let texts = ["\u{00e9}", "e\u{0301}", "\u{00e9}", "\u{00e9}", "safe refusal", "safe refusal", "wrong ID"]
+        var ids: [String] = []
+        for (index, text) in texts.enumerated() {
+            DeferredResponseProtocol.resetRequests()
+            let identity = expectation(description: "Initial identity")
+            DeferredResponseProtocol.started = { identity.fulfill() }
+            var refused = false, unavailable = false, unadmitted = false
+            let sending = Task {
+                await session.send(text: text, attachments: [], to: .bot(target), draftScope: scope,
+                                   prepareScopedSend: { true }, scopeRefused: { refused = true },
+                                   scopeUnavailable: { unavailable = true }, sendUnadmitted: { unadmitted = true })
+            }
+            await fulfillment(of: [identity], timeout: 5)
+            let post = expectation(description: "Scoped post")
+            DeferredResponseProtocol.started = { post.fulfill() }
+            try DeferredResponseProtocol.finish(status: 200, body: identityBody)
+            await fulfillment(of: [post], timeout: 5)
+            let request = try XCTUnwrap(DeferredResponseProtocol.requests().last)
+            XCTAssertEqual(request.url?.path, "/api/bots/bot/scoped-messages")
+            let json = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(DeferredResponseProtocol.readBody(from: request))) as? [String: Any])
+            ids.append(try XCTUnwrap(json["sendId"] as? String))
+            let recheck = expectation(description: "Readback identity")
+            DeferredResponseProtocol.started = { recheck.fulfill() }
+            let echoedID = index == 6 ? UUID().uuidString : ids[index]
+            let evidence = """
+            {"error":"Conflict","unadmitted":{"sendId":"\(echoedID)","threadId":"thread","scope":\(page(0))}}
+            """
+            try DeferredResponseProtocol.finish(status: 409, body: index == 0 ? #"{"error":"Conflict"}"# : evidence)
+            await fulfillment(of: [recheck], timeout: 5)
+            let read = expectation(description: "Readback scope")
+            DeferredResponseProtocol.started = { read.fulfill() }
+            try DeferredResponseProtocol.finish(status: 200, body: identityBody)
+            await fulfillment(of: [read], timeout: 5)
+            XCTAssertEqual(DeferredResponseProtocol.requests().last?.url?.path, "/api/threads/thread/messages")
+            try DeferredResponseProtocol.finish(status: index == 2 ? 503 : 200, body: page(index == 1 ? 1 : 0))
+            let sent = await sending.value
+            XCTAssertFalse(sent)
+            XCTAssertEqual(refused, index == 1)
+            XCTAssertEqual(unavailable, index == 2)
+            XCTAssertEqual(unadmitted, index == 4 || index == 5)
+        }
+        XCTAssertNotEqual(ids[0], ids[1])
+        XCTAssertEqual(ids[0], ids[2])
+        XCTAssertEqual(ids[0], ids[3])
+        XCTAssertEqual(ids[4], ids[5])
+    }
+
+    @MainActor
+    func testDraftRefusalPurgesOnlyForCurrentUnauthorizedClient() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.id = UUID().uuidString
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        defer { LocalChatDrafts.forget(connection.id) }
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture")
+        let store = try XCTUnwrap(session.localDrafts)
+        try store.setEnabled(true)
+        for (status, replace) in [(503, false), (401, true), (401, false)] {
+            let identity = expectation(description: "Verify gateway")
+            DeferredResponseProtocol.started = { identity.fulfill() }
+            let revision = session.clientRevision
+            let pending = Task { try await session.verifiedDraftScope(thread: "same", revision: revision) }
+            await fulfillment(of: [identity], timeout: 5)
+            let page = expectation(description: "Read scope")
+            DeferredResponseProtocol.started = { page.fulfill() }
+            try DeferredResponseProtocol.finish(status: 200, body: """
+            {"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}
+            """)
+            await fulfillment(of: [page], timeout: 5)
+            if replace { session.replaceFixtureClient(client, restartRuntime: false) }
+            try DeferredResponseProtocol.finish(status: status, body: "{}")
+            do { _ = try await pending.value; XCTFail("Expected refusal") }
+            catch APIError.status(let code, _) { XCTAssertEqual(code, status) }
+            XCTAssertEqual(store.enabled, replace || status != 401)
+        }
+    }
+
+    @MainActor
+    func testTemporaryDraftDisappearsOnSameIDClientReplacementBeforeScopeLoads() throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let transport = URLSession(configuration: .ephemeral)
+        defer { transport.invalidateAndCancel() }
+        let client = CompanionClient(connection: connection, token: "fixture", session: transport)
+        let session = Session(fixtureClient: client, fixtureToken: "fixture")
+        let store = try XCTUnwrap(session.localDrafts)
+        let old = TemporaryChatText.Key(store: store, revision: session.clientRevision, thread: "same")
+        var buffer = TemporaryChatText()
+        buffer.edit("private", key: old, original: nil)
+        XCTAssertEqual(buffer.text(for: old), "private")
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: "fixture", session: transport),
+                                     restartRuntime: false)
+        let next = TemporaryChatText.Key(store: session.localDrafts, revision: session.clientRevision, thread: "same")
+        XCTAssertEqual(next.store, old.store)
+        XCTAssertNotEqual(next.revision, old.revision)
+        XCTAssertEqual(buffer.text(for: next), "")
+        buffer.retainSession(of: next)
+        XCTAssertEqual(buffer.text(for: old), "")
+    }
+
+    @MainActor
+    func testPairedCatalogAndModelWriteDiscardSameIDReplacement() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "same", name: "Fixture", host: "127.0.0.1", port: 19991)
+        func client(_ token: String) -> CompanionClient {
+            CompanionClient(connection: connection, token: token, session: transport)
+        }
+        let json = #"{"id":"bot","threadId":"thread","name":"Scout","title":"Fixture","description":"Fixture","notifications":true,"color":"blue","unread":false,"createdAt":1,"modelSelection":{"instanceId":"a","model":"old"}}"#
+        let original = try JSONDecoder().decode(Bot.self, from: Data(json.utf8))
+        let session = Session(fixtureClient: client("first"), fleet: Fleet(bots: [original], groups: []))
+        let first = session.clientRevision
+        let reading = expectation(description: "Catalog request")
+        DeferredResponseProtocol.started = { reading.fulfill() }
+        let catalog = Task { await session.modelInstances(revision: first) }
+        await fulfillment(of: [reading], timeout: 5)
+        session.replaceFixtureClient(client("second"), restartRuntime: false)
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"instances":[{"instanceId":"a","driverKind":"custom","snapshot":{"state":"available"},"models":{"default":"old","options":[]}}]}"#)
+        let discarded = await catalog.value
+        XCTAssertTrue(discarded.isEmpty)
+
+        let second = session.clientRevision
+        let writing = expectation(description: "Model change")
+        DeferredResponseProtocol.started = { writing.fulfill() }
+        let selection = ModelSelection(instanceId: "a", model: "new")
+        let write = Task { await session.updateModel(selection, for: original, revision: second, confirmThread: true) }
+        await fulfillment(of: [writing], timeout: 5)
+        session.replaceFixtureClient(client("third"), restartRuntime: false)
+        let updated = String(json.dropLast()) + #","tasks":[{"threadId":"thread","title":"Fixture","createdAt":1,"modelSelection":{"instanceId":"a","model":"new"}}]}"#
+        try DeferredResponseProtocol.finish(status: 200, body: #"{"bot":\#(updated)}"#)
+        let rejected = await write.value
+        XCTAssertNil(rejected)
+        XCTAssertEqual(session.state.bot("bot")?.currentTaskModelSelection, original.modelSelection)
+        XCTAssertNil(session.actionError)
+
+        DeferredResponseProtocol.started = {
+            XCTFail("A stale form must not use the new client")
+            try? DeferredResponseProtocol.finish(status: 403, body: "{}")
+        }
+        _ = await session.modelInstances(revision: second)
+        _ = await session.updateModel(selection, for: original, revision: second, confirmThread: true)
+    }
+
+    @MainActor
+    func testCatalogDiscardsResponseAfterSameIDClientRotation() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.id = "mobile-880ca4d3990056ebbd7ea0743222fff59447d195f918b2c2932c191c844aed6e"
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let session = Session(fixtureClient: CompanionClient(connection: connection, token: "sb_mobile_old", session: transport))
+        let identity = expectation(description: "Verify gateway")
+        DeferredResponseProtocol.started = { identity.fulfill() }
+        let id = connection.id
+        let previous = session.clientRevision
+        let pending = Task { try await session.mobileProviderCatalog(connectionID: id, revision: previous) }
+        await fulfillment(of: [identity], timeout: 5)
+        let catalog = expectation(description: "Load account catalog")
+        DeferredResponseProtocol.started = { catalog.fulfill() }
+        try DeferredResponseProtocol.finish(status: 200, body: """
+        {"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}
+        """)
+        await fulfillment(of: [catalog], timeout: 5)
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: "sb_mobile_new", session: transport),
+                                     restartRuntime: false)
+        XCTAssertNotEqual(session.clientRevision, previous)
+        try DeferredResponseProtocol.finish(status: 200, body: """
+        {"version":2,"account":"alice","engines":[]}
+        """)
+        do { _ = try await pending.value; XCTFail("Discard the previous client's catalog") }
+        catch is CancellationError {}
+
+        DeferredResponseProtocol.started = {
+            XCTFail("A stale view requested the replacement client's catalog")
+            try? DeferredResponseProtocol.finish(status: 500, body: "{}")
+        }
+        do {
+            _ = try await session.mobileProviderCatalog(connectionID: id, revision: previous)
+            XCTFail("Reject a request from the previous view")
+        } catch is CancellationError {}
+    }
+
+    @MainActor
+    func testAccountReviewCannotFollowSameIDReplacement() throws {
+        var connection = try XCTUnwrap(Connection.parse("https://fixture.invalid"))
+        connection.serverEnvironmentId = "startupbot-mobile:https://fixture.invalid"
+        let session = Session(fixtureClient: CompanionClient(connection: connection, token: "sb_mobile_first"))
+        let original = session.clientRevision
+        _ = try session.reviewClient(original)
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: "sb_mobile_second"))
+        XCTAssertThrowsError(try session.reviewClient(original))
+        _ = try session.reviewClient(session.clientRevision)
+        connection.serverEnvironmentId = "desktop"
+        session.replaceFixtureClient(CompanionClient(connection: connection, token: nil))
+        XCTAssertThrowsError(try session.reviewClient(session.clientRevision))
+    }
+
     private func bot() throws -> Bot {
         try JSONDecoder().decode(Bot.self, from: Data("""
         {"id":"bot","threadId":"thread","name":"Fixture","title":"","description":"",
@@ -56,7 +569,7 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
-    private func exercise<Result: Sendable>(status: Int, body: String, replace: Bool, sameID: Bool = false, fleet: Fleet? = nil, operation: @escaping @MainActor (Session, Bot) async -> Result) async throws -> (Session, Result) {
+    private func exercise<Result: Sendable>(status: Int, body: String, replace: Bool, sameID: Bool = false, restartRuntime: Bool = true, fleet: Fleet? = nil, operation: @escaping @MainActor (Session, Bot) async -> Result) async throws -> (Session, Result) {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]
         let transport = URLSession(configuration: config)
@@ -73,7 +586,7 @@ final class SessionRequestTests: XCTestCase {
         await fulfillment(of: [started], timeout: 5)
         if replace {
             let next = Connection(id: sameID ? "old" : "new", name: "New fixture", host: "127.0.0.1", port: 19992)
-            session.replaceFixtureClient(CompanionClient(connection: next, token: "new-fixture-only", session: transport))
+            session.replaceFixtureClient(CompanionClient(connection: next, token: "new-fixture-only", session: transport), restartRuntime: restartRuntime)
             session.actionError = "current connection notice"
         }
         try DeferredResponseProtocol.finish(status: status, body: body)
@@ -440,12 +953,14 @@ final class SessionRequestTests: XCTestCase {
         {"threadId":"thread","messageId":"old-hit","at":1,"role":"bot","kind":"text","snippet":"Old","matchStart":0,"matchLength":3,"botId":"bot","name":"Fixture","onActivePath":true}
         """#.utf8))
         let body = #"{"messages":[{"id":"old-hit","role":"bot","kind":"text","at":1,"text":"Old"}],"activeLeafId":"old-hit","hasMore":false}"#
-        let (session, opened) = try await exercise(status: 200, body: body, replace: true, sameID: true,
-            fleet: Fleet(bots: [target], groups: [])) { session, _ in await session.open(hit) }
-        XCTAssertNil(opened)
-        XCTAssertNil(session.focusedMessageId)
-        XCTAssertTrue(session.state.transcript(forThread: "thread").isEmpty)
-        XCTAssertEqual(session.actionError, "current connection notice")
+        for restart in [true, false] {
+            let (session, opened) = try await exercise(status: 200, body: body, replace: true, sameID: true, restartRuntime: restart,
+                fleet: Fleet(bots: [target], groups: [])) { session, _ in await session.open(hit) }
+            XCTAssertNil(opened)
+            XCTAssertNil(session.focusedMessageId)
+            XCTAssertTrue(session.state.transcript(forThread: "thread").isEmpty)
+            XCTAssertEqual(session.actionError, "current connection notice")
+        }
     }
 
     @MainActor
@@ -469,4 +984,18 @@ final class SessionRequestTests: XCTestCase {
         XCTAssertNil(session.actionError)
     }
 
+}
+
+extension SessionRequestTests {
+    @MainActor
+    func testAccountReviewWarnsAboutContinuedWorkAndCharges() throws {
+        let key = ReviewEntry.transferWarning
+        XCTAssertTrue(key.contains("may continue and incur charges"))
+        for (language, phrase) in [("vi", "tiếp tục chạy và phát sinh phí"), ("pt-BR", "continuar e gerar cobranças")] {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            let warning = bundle.localizedString(forKey: key, value: nil, table: "StartupBotMobile")
+            XCTAssertTrue(warning.contains(phrase), language)
+        }
+    }
 }

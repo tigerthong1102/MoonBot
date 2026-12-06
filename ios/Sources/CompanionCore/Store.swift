@@ -24,6 +24,7 @@ public struct QueuedSend: Decodable, Identifiable, Hashable, Sendable {
 
 public struct CompanionState: Sendable {
     public var bots: [Bot] = []
+    public private(set) var botSnapshotIDs: [String: UUID] = [:]
     public var rooms: [Room] = []
     public var messages: [String: [Message]] = [:]
     public var hasMore: [String: Bool] = [:]
@@ -178,11 +179,13 @@ public struct CompanionState: Sendable {
 
     public mutating func hydrate(_ fleet: Fleet, waitingThreads: [String: ThreadPage] = [:]) {
         bots = fleet.bots
+        botSnapshotIDs.removeAll()
         rooms = fleet.groups
         messages.removeAll()
         hasMore.removeAll()
         activeLeafIds.removeAll()
         for bot in fleet.bots {
+            botSnapshotIDs[bot.id] = UUID()
             messages[bot.threadId] = bot.messages ?? []
             if bot.messages != nil { hasMore[bot.threadId] = bot.hasMore ?? false }
             activeLeafIds[bot.threadId] = bot.activeLeafId
@@ -225,6 +228,35 @@ public struct CompanionState: Sendable {
             .sorted { $0.at == $1.at ? $0.id < $1.id : $0.at < $1.at }
     }
 
+
+    public mutating func acceptOrdinaryModelReply(_ reply: Bot, previous: Bot, snapshotID: UUID?, requested: ModelSelection) -> Bot? {
+        guard reply.id.utf8.elementsEqual(previous.id.utf8), let live = bot(previous.id) else { return nil }
+        if botSnapshotIDs[previous.id] != snapshotID {
+            guard let confirmed = reply.projected(forThread: previous.threadId),
+                  confirmed.currentTaskModelSelection.exactlyMatches(requested),
+                  live.stillShowsSelection(from: confirmed) else { return nil }
+            return live
+        }
+        guard live.stillShowsSelection(from: previous) else { return nil }
+        apply(.bot(reply))
+        return reply
+    }
+
+    public mutating func acceptCheckedModelReply(_ reply: Bot, previous: Bot, snapshotID: UUID?, threadId: String) -> Bot? {
+        guard reply.id.utf8.elementsEqual(previous.id.utf8), let live = bot(previous.id),
+              let confirmed = reply.projected(forThread: threadId) else { return nil }
+        if live.stillShowsSelection(from: confirmed) {
+            guard let task = live.tasks?.first(where: { $0.threadId == threadId }),
+                  let selection = task.modelSelection,
+                  selection.variant == nil || task.hasIndependentVariant else { return nil }
+            return live
+        }
+        guard let snapshotID, botSnapshotIDs[previous.id] == snapshotID,
+              live == previous, let original = previous.projected(forThread: threadId),
+              live.stillShowsSelection(from: original) else { return nil }
+        apply(.bot(reply))
+        return reply
+    }
 
     public mutating func apply(_ streamFrame: StreamFrame) {
         apply(streamFrame.frame)
@@ -277,6 +309,7 @@ public struct CompanionState: Sendable {
             clearStream(threadId)
 
         case let .bot(bot):
+            botSnapshotIDs[bot.id] = UUID()
             if let leaf = bot.activeLeafId { activeLeafIds[bot.threadId] = leaf }
             if let index = bots.firstIndex(where: { $0.id == bot.id }) {
                 var merged = bot
@@ -305,6 +338,7 @@ public struct CompanionState: Sendable {
             replaceBotQueues(queues)
 
         case let .botDeleted(botId):
+            botSnapshotIDs[botId] = nil
             if let index = bots.firstIndex(where: { $0.id == botId }) {
                 let threadIds = Set([bots[index].threadId] + (bots[index].tasks ?? []).map(\.threadId))
                 for threadId in threadIds {

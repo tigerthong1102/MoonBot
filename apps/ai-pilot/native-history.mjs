@@ -1,5 +1,10 @@
 import { Fault } from "./ledger.mjs";
 
+export function choiceRequestId(choice) {
+  const wallet = JSON.parse(choice.devices).find(option => option.id === "use-wallet");
+  return wallet ? wallet.nonce ?? null : choice.id;
+}
+
 export function nativeHistory(db) {
   const latestTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? ORDER BY created DESC,id DESC LIMIT 1");
   const cursorTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? AND id=?");
@@ -10,7 +15,7 @@ export function nativeHistory(db) {
   function threadPage(owner, thread, session, limit, before, around) {
     const latest = latestTurn.get(owner,thread);
     const choice = db.prepare("SELECT id,devices,title,expires FROM mobile_native_choices WHERE session=? AND thread=? AND expires>?").get(session.hash,thread,Date.now());
-    const choiceId = choice && choice.id+"-choice";
+    const choiceId = choice && (choiceRequestId(choice) ?? choice.id)+"-choice";
     const activeLeafId = choiceId ?? (latest?.answered ? latest.id+"-answer" : latest?.id);
     let cursor = latest;
     const anchor = before || around;
@@ -32,7 +37,7 @@ export function nativeHistory(db) {
       }
     }
     if (choice && (!anchor || anchor === choiceId)) messages.push({ id:choiceId, parentId, role:"bot",kind:"options",at:choice.expires-120000,
-      card:{title:choice.title,subtitle:"",requestId:choice.id,options:JSON.parse(choice.devices).map(d => d.label)} });
+      card:{title:choice.title,subtitle:"",requestId:choiceRequestId(choice) ?? choice.id,options:JSON.parse(choice.devices).map(d => d.label)} });
     const position = anchor ? messages.findIndex(message => message.id === anchor) : messages.length;
     if (position < 0) throw new Fault(404, "message_not_found");
     const end = around && !before ? position + 1 : position;

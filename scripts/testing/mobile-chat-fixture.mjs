@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { Ledger, catalog } from "../../apps/ai-pilot/ledger.mjs";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 
-export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test" } = {}) {
+export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test", mobileReminderEditing = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "startupbot-mobile-"));
   const file = join(dir, "pilot.sqlite");
   const ledger = new Ledger(file);
   const config = catalog(new URL("../../apps/ai-pilot/catalog.example.json", import.meta.url));
   config.managedLimits = { enabled:true, dailyMicros:1000000, monthlyMicros:2000000, requestsPerMinute:10, concurrent:2 };
-  const settings = { origin:"http://127.0.0.1", accountOrigin:"https://account.example.test", mobileOrigin,
+  const settings = { origin:"http://127.0.0.1", accountOrigin:"https://account.example.test", mobileOrigin, mobileReminderEditing,
     catalog:join(dir, "catalog.json"), masterKey:randomBytes(32).toString("base64"), managementKey:"fixture-only" };
   const save = () => writeFileSync(settings.catalog, JSON.stringify(config));
   save();
@@ -102,7 +102,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     const stream = new ReadableStream({
       start(controller) {
         const emit = (payload) => controller.enqueue(encoder.encode("data: " + JSON.stringify({ id, ...payload }) + "\r\n\r\n"));
-        emit({ choices:[{ delta:{ content:"Xin " } }] });
+        if (!behavior.deferFirstDelta) emit({ choices:[{ delta:{ content:"Xin " } }] });
         const finish = () => {
           if (!behavior.disconnect) {
             emit({ choices:[{ delta:{ content:"chào" }, finish_reason:behavior.finish }], usage:{ cost:0.0001, prompt_tokens:20, completion_tokens:3 } });

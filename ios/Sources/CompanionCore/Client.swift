@@ -478,6 +478,21 @@ public struct CompanionClient: Sendable {
     }
 
 
+    func reviewRequest(at origin: URL, path: String, body: [String: Any]?) throws -> URLRequest {
+        guard origin.scheme == "https", connection.baseURL == origin, origin.user == nil, origin.password == nil,
+              origin.query == nil, origin.fragment == nil, origin.path.isEmpty || origin.path == "/"
+        else { throw APIError.badURL }
+        switch path {
+        case "/api/account-deletion/receipt":
+            guard token == nil, body != nil else { throw APIError.badURL }
+        case "/api/mobile-history", "/api/account-deletion/preflight", "/api/account-deletion/start", "/api/account-deletion/confirm":
+            guard token?.hasPrefix("sb_mobile_") == true, (body == nil) == (path == "/api/mobile-history")
+            else { throw APIError.badURL }
+        default: throw APIError.badURL
+        }
+        return try makeRequest(body == nil ? "GET" : "POST", path, body: body)
+    }
+
     private func makeRequest(_ method: String, _ path: String, query: [URLQueryItem] = [], body: [String: Any]? = nil) throws -> URLRequest {
         if connection.pairedWithServer { try connection.requireServerTransport() }
         guard let base = connection.baseURL,
@@ -490,7 +505,8 @@ public struct CompanionClient: Sendable {
         var request = URLRequest(url: url)
         request.httpShouldHandleCookies = false
         request.httpMethod = method
-        request.timeoutInterval = token?.hasPrefix("sb_mobile_") == true && path.hasSuffix("/messages") && method == "POST" ? 120 : requestTimeout
+        let chatSend = method == "POST" && (path.hasSuffix("/messages") || path.hasSuffix("/scoped-messages"))
+        request.timeoutInterval = token?.hasPrefix("sb_mobile_") == true && chatSend ? 120 : requestTimeout
         if let token {
             if token.hasPrefix("sb_mobile_"),
                connection.serverEnvironmentId != "startupbot-mobile:" + base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) {
@@ -732,6 +748,7 @@ public struct CompanionClient: Sendable {
         public let account: String?
         public let revision: Int
         public let reminders: [Schedule]
+        public let canEdit: Bool?
     }
 
     public func mobileToday(since: Int64) async throws -> TodayActivity {
@@ -742,7 +759,8 @@ public struct CompanionClient: Sendable {
         try await send(makeRequest("GET", "/api/reminders"), as: ReminderList.self)
     }
 
-    public func editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String) async throws -> ReminderList {
+    public func editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String, updating: Bool = false) async throws -> ReminderList {
+        if updating && (scope.canEdit != true || title == nil || !scope.reminders.contains(where: { $0.id == id })) { throw APIError.badURL }
         guard let account = scope.account else { throw APIError.badURL }
         var body: [String: Any] = ["account": account, "revision": scope.revision, "id": id]
         if let title {
@@ -750,7 +768,7 @@ public struct CompanionClient: Sendable {
             body["time"] = time
             body["timeZone"] = timeZone
         }
-        let path = title == nil ? "/api/reminders/remove" : "/api/reminders/create"
+        let path = updating ? "/api/reminders/update" : (title == nil ? "/api/reminders/remove" : "/api/reminders/create")
         return try await send(makeRequest("POST", path, body: body), as: ReminderList.self)
     }
 
@@ -798,6 +816,67 @@ public struct CompanionClient: Sendable {
 
     public func forgetExcerpt(scope: MobileHistoryScope, id: String, revision: Int) async throws {
         try await send(makeRequest("POST", "/api/excerpts/forget", body: ["account":scope.account, "historyGeneration":scope.historyGeneration, "id":id, "revision":revision]))
+    }
+
+    public struct AccountUsage: Decodable, Sendable {
+        public struct Usage: Decodable, Sendable {
+            public let settled, pending: Int64
+        }
+        let account, unit: String
+        public let available: Int64
+        public let expires: Int64?
+        public let byokTodayUTC: Usage
+        public let byokPendingBeforeTodayUTC: Int64?
+
+        private enum Keys: String, CodingKey { case account, unit, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC }
+
+        public init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Keys.self)
+            account = try fields.decode(String.self, forKey: .account)
+            unit = try fields.decode(String.self, forKey: .unit)
+            available = try fields.decode(Int64.self, forKey: .available)
+            expires = try fields.decode(Int64?.self, forKey: .expires)
+            byokTodayUTC = try fields.decode(Usage.self, forKey: .byokTodayUTC)
+            byokPendingBeforeTodayUTC = fields.contains(.byokPendingBeforeTodayUTC)
+                ? try fields.decode(Int64.self, forKey: .byokPendingBeforeTodayUTC) : nil
+            guard (byokPendingBeforeTodayUTC ?? 0) >= 0 else { throw URLError(.cannotParseResponse) }
+        }
+    }
+
+    public func accountUsage(_ account: String) async throws -> AccountUsage {
+        let result = try await send(makeRequest("GET", "/api/account-usage"), as: AccountUsage.self)
+        guard !account.isEmpty, result.account == account, result.unit == "microUSD" else {
+            throw URLError(.cannotParseResponse)
+        }
+        return result
+    }
+
+    public func mobileProviderDirectory() async throws -> MobileProviderDirectory {
+        guard token?.hasPrefix("sb_mobile_") == true, let base = connection.baseURL, base.scheme == "https" else {
+            throw APIError.badURL
+        }
+        let origin = base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        var request = try makeRequest("GET", "/api/mobile-providers/v2")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, response) = try await perform(request, maximumBytes: 128 * 1024)
+        if (response as? HTTPURLResponse)?.statusCode == 404 {
+            try Task.checkCancellation()
+            return .legacy(try await mobileProviderCatalog())
+        }
+        try Self.check(response, data)
+        return .registry(try MobileProviderRegistry(data: data, origin: origin, connectionID: connection.id))
+    }
+
+    public func mobileProviderCatalog() async throws -> MobileProviderCatalog {
+        guard token?.hasPrefix("sb_mobile_") == true, let base = connection.baseURL, base.scheme == "https" else {
+            throw APIError.badURL
+        }
+        let origin = base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        var request = try makeRequest("GET", "/api/mobile-providers")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, response) = try await perform(request, maximumBytes: 128 * 1024)
+        try Self.check(response, data)
+        return try MobileProviderCatalog(data: data, origin: origin, connectionID: connection.id)
     }
 
     public func mobileHistoryScope() async throws -> MobileHistoryScope {
@@ -954,6 +1033,25 @@ public struct CompanionClient: Sendable {
         }
         try Task.checkCancellation()
         return (fleet, waitingThreads)
+    }
+
+    public struct ScopedSendRefusal: LocalizedError, Sendable {
+        public let errorDescription: String?
+    }
+
+    public struct DraftScope: Codable, Hashable, Sendable {
+        public let account: String
+        public let historyGeneration: Int
+        public let threadInstance: UUID
+    }
+
+    public func draftScope(threadId: String) async throws -> DraftScope {
+        guard Self.validRouteID(threadId) else { throw APIError.badURL }
+        let request = try makeRequest("GET", "/api/threads/\(threadId)/messages",
+                                      query: [URLQueryItem(name: "limit", value: "1")])
+        let scope = try await send(request, as: DraftScope.self)
+        guard !scope.account.isEmpty, scope.historyGeneration >= 0 else { throw APIError.badURL }
+        return scope
     }
 
     public func messages(threadId: String, before: String? = nil, limit: Int = 50) async throws -> ThreadPage {
@@ -1215,17 +1313,33 @@ public struct CompanionClient: Sendable {
         ).bot
     }
 
-    public func updateModel(botId: String, selection: ModelSelection, threadId: String? = nil) async throws -> Bot {
+    public func updateModel(botId: String, selection: ModelSelection, threadId: String? = nil, confirmThread: Bool = false) async throws -> Bot {
         guard Self.validRouteID(botId) else { throw APIError.badURL }
+        guard !confirmThread || threadId != nil else { throw APIError.badURL }
+        var requirement: Any = true
+        if let variant = selection.variant {
+            guard threadId != nil, selection.effort == nil, ModelVariant.valid(variant) else { throw APIError.badURL }
+            requirement = "variant"
+        }
         if let threadId {
             guard Self.validRouteID(threadId) else { throw APIError.badURL }
             let model = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selection))
-            return try await send(
+            let updated = try await send(
                 try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: [
-                    "modelSelection": model, "requireAvailableModel": true,
+                    "modelSelection": model, "requireAvailableModel": requirement,
                 ]),
                 as: BotResponse.self
             ).bot
+            if confirmThread || selection.variant != nil {
+                let matches = updated.tasks?.filter { $0.threadId == threadId } ?? []
+                guard updated.id.utf8.elementsEqual(botId.utf8), matches.count == 1,
+                      let task = matches.first, task.threadId.utf8.elementsEqual(threadId.utf8),
+                      (selection.variant == nil ? task.strictModelVariant != true : task.hasIndependentVariant),
+                      task.modelSelection?.exactlyMatches(selection) == true else {
+                    throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Unconfirmed thread selection"))
+                }
+            }
+            return updated
         }
         return try await send(
             try makeRequest("PATCH", "/api/bots/\(botId)/model", encodedBody: selection),
@@ -1460,26 +1574,60 @@ public struct CompanionClient: Sendable {
     public func send(
         text: String,
         to destination: MessageDestination,
-        sendId: String
+        sendId: String,
+        draftScope: DraftScope? = nil,
+        requireAcknowledgement: Bool = false
     ) async throws -> SendReceipt {
         let route: String
         let threadId: String
         switch destination {
         case let .bot(id, selectedThreadId):
             guard Self.validRouteID(id) else { throw APIError.badURL }
-            route = "/api/bots/\(id)/messages"
+            route = "/api/bots/\(id)/" + (draftScope == nil ? "messages" : "scoped-messages")
             threadId = selectedThreadId
         case let .room(id, selectedThreadId):
+            guard draftScope == nil else { throw APIError.badURL }
             guard Self.validRouteID(id) else { throw APIError.badURL }
             route = "/api/groups/\(id)/messages"
             threadId = selectedThreadId
         }
         guard Self.validRouteID(threadId), Self.validSendID(sendId) else { throw APIError.badURL }
-        return try await sendForReceipt(try makeRequest(
-            "POST",
-            route,
-            body: ["text": text, "threadId": threadId, "sendId": sendId]
-        ))
+        var body: [String: Any] = ["text": text, "threadId": threadId, "sendId": sendId]
+        if let draftScope {
+            body["account"] = draftScope.account
+            body["historyGeneration"] = draftScope.historyGeneration
+            body["threadInstance"] = draftScope.threadInstance.uuidString.lowercased()
+        }
+        let request = try makeRequest("POST", route, body: body)
+        guard draftScope != nil || requireAcknowledgement else { return try await sendForReceipt(request) }
+        struct Acknowledgement: Decodable {
+            let ok: Bool
+            let threadId: String
+        }
+        let (data, response) = try await perform(request)
+        if let draftScope, (response as? HTTPURLResponse)?.statusCode == 409 {
+            struct Refusal: Decodable {
+                struct Evidence: Decodable {
+                    let sendId: String
+                    let threadId: String
+                    let scope: DraftScope
+                }
+                let error: String
+                let unadmitted: Evidence
+            }
+            if let refusal = try? JSONDecoder().decode(Refusal.self, from: data),
+               refusal.unadmitted.sendId == sendId, refusal.unadmitted.threadId == threadId,
+               refusal.unadmitted.scope == draftScope {
+                throw ScopedSendRefusal(errorDescription: refusal.error)
+            }
+        }
+        try Self.check(response, data)
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              let ack = try? JSONDecoder().decode(Acknowledgement.self, from: data),
+              ack.ok, ack.threadId == threadId else {
+            throw APIError.transport("The computer sent something this app couldn't read.")
+        }
+        return .sent(threadId: threadId, steered: false)
     }
 
     private static func validRouteID(_ value: String) -> Bool {

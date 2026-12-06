@@ -156,6 +156,21 @@ generated project lists source files explicitly, so a new one is missing from
 the target until you regenerate, and the build fails with `Cannot find 'X' in
 scope` — which looks like a code error and is not one.
 
+### Pairing-only CI smoke
+
+After generating the Xcode project, run `bash scripts/ios-pairing-smoke.sh`
+from the repository root on a disposable QA host. Use synthetic data only.
+On failure the job prints the app container path if available and up to 50
+recent simulator log lines filtered by process and bundle ID. This filter
+does not redact secrets or personal information. Review output before sharing.
+
+The script waits for a new simulator to finish booting before XCTest starts.
+A launch timeout alone does not establish why the app failed to open.
+The exit handler targets only the UUID returned by successful creation.
+A create timeout, forced termination or failed cleanup can leave a simulator
+behind. If manual cleanup is needed, verify ownership and the exact UUID
+first. Simulator names can repeat.
+
 ### If the app is letterboxed inside black bars
 
 Everything drawn oversized, content floating in the middle of the screen, black
@@ -324,3 +339,36 @@ For Swift errors, the compiler's own output is the most useful thing — file,
 line, and message. For runtime problems, the harness log is usually more
 informative than the phone: it is where the pairing, auth and stream decisions
 are actually made.
+
+## Privacy checks before distribution
+
+The app manifest covers the account gateway and hosted Messages features of this source tree. Check the actual release origins in the archived Info.plist, including optional hosted pages. Revisit the declarations for a pairing-only distribution. The entries describe account-linked app functionality observed in source.
+
+| Data | Evidence |
+| --- | --- |
+| Email address and user ID | Sources/CompanionCore/Client.swift sends the address for sign-in. The issuer verifies the account in cloudflare/control-plane/src/auth.ts. The gateway associates sessions with an owner in apps/ai-pilot/mobile-sessions.mjs. |
+| Emails or text messages | App/PersonalInboxView.swift loads the configured inbox. cloudflare/control-plane/src/personal-inbox.ts stores posts with an author. |
+| Other user content | apps/ai-pilot/mobile.mjs stores prompts and answers by owner. Reminder titles and saved excerpts are also account data. |
+| Photos or videos and audio data | Hosted Messages accepts images and voice messages. See cloudflare/control-plane/inbox/public/inbox-voice.js and cloudflare/control-plane/src/inbox-files.ts for recording, upload and storage. Audio here refers to a sent recording. App/SpeechDictation.swift requests on-device transcription when supported. Check the fallback separately. |
+
+1. Run `python3 check_privacy.py` and `python3 -m unittest test_privacy` from ios. The checker covers the listed data types and basic [tracking domain syntax](https://developer.apple.com/documentation/technotes/tn3181-debugging-invalid-privacy-manifest). Generate the release archive and inspect the app, extensions and embedded frameworks. Generate the Xcode privacy report. Review [required reason APIs](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) separately, including app-group preferences and shared file timestamps. Verify every applicable binary and [SDK signature and manifest requirement](https://developer.apple.com/support/third-party-SDK-requirements/). project.yml depends on the local CompanionCore package. Its Package.swift declares no external package dependencies.
+2. Verify actual retention, linkage, purposes and onward sharing with the issuer, email sender, gateway operator, hosted inbox, speech service, relay and model providers. Check logs, IP and device identifiers, diagnostics, analytics, payment and usage records, training or advertising uses, and the distinction between local processing and remote retention. Recheck Share Extension destinations independently. Resolve unknowns before release. The absence of a native analytics SDK does not establish service-side practices.
+3. Reconcile the [manifest](https://developer.apple.com/documentation/bundleresources/privacy-manifest-files) and public policy with the findings. Review Apple’s [App Privacy definitions](https://developer.apple.com/app-store/app-privacy-details/) for every enabled flow and partner, including web views. Confirm any real-time processing exception and the no-tracking declaration. Update the separate App Store Connect answers before submission. A local plist check cannot establish these answers.
+
+### Standalone local text drafts
+
+Use a synthetic account and a gateway with scoped messages. Local saving starts off. With it on, the app can restore unsent text for 24 hours from the last saved edit after verifying the account, history generation and thread instance. Attachments are excluded. Temporary offline text is memory-only. Check that switching accounts, replacing the client and recreating the same thread cannot expose or send an old draft.
+
+The restore limit is not a timed file deletion guarantee. Opening or resuming the app sweeps expired and abandoned files. If protected storage is inaccessible, cleanup can wait until another opening. Turning saving off, forgetting the connection, confirmed local history erasure and current-client authorization refusals observed during scope lookup, chat send or streaming request local draft removal. A remote change is only observable when the app communicates again. A stale client's refusal must not remove a replacement session's files. Test a transient failure separately.
+
+The saved copy is removed before submission. Simulate losing the reply after acceptance, then relaunch and check that no draft is restored or sent automatically. Use the isolated iOS QA journey in scripts/testing/ios-mobile-qa for the ordinary restart case.
+
+Delay the history erase response, save in the next generation, then deliver the old response twice. The new draft and saving preference must survive. Repeat with deletion and recreation of the same thread ID. Thread cleanup targets filenames captured before deletion. A file first created during deletion can remain until a later sweep, but a new instance cannot restore it.
+
+Change the thread on a peer while sending, and edit locally before the refusal arrives. Scoped 404 and 409 responses conservatively suspend saving and sending. Verify that the edited text remains selectable on screen, retry checks the scope, and the new composer never inherits that copy automatically. A session replacement must hide the copy. Leaving the screen can lose this temporary text.
+
+Mobile retry IDs for both saving modes share the same 20-entry limit and live only in the current client session. With 20 unconfirmed sends, a new message is blocked while unchanged retries retain their IDs. Check the conversation before resending after a restart, client replacement or edit. Those actions can use a new ID and incur a second charge.
+
+With a missing acknowledgement, toggle draft saving in both directions. Cancel must preserve the preference and files. Confirm only after reading the duplicate charge warning. Replace the session while the alert is open and confirm that the old alert cannot change the replacement preference. The warning depends on in-memory pending IDs. After restart only the permanent reminder remains.
+
+A provider rejection and a local credit refusal can both return HTTP 402. Neither status proves that every attempt with this ID stayed local. Keep the slot after an HTTP error, including after an earlier lost acknowledgement. At capacity verify that the app blocks new sends, allows an unchanged retry and frees a slot only on a matching acknowledgement. If none can be confirmed, the session can stay full. There is no automatic eviction or operator reconciliation in this UI.

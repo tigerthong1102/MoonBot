@@ -664,6 +664,38 @@ final class DecodingTests: XCTestCase {
     }
 
 
+    func testPairedDigestInHistoryAndStreamUsesMetadataAndKeepsTheAnswerPreview() throws {
+        let digest = #"{"id":"d","role":"bot","kind":"digest","at":2,"text":"[digest] · no tool activity observed in this turn · reply: 42","digest":{"durationMs":1937,"tools":[],"toolCalls":0,"memory":[],"reply":"42","hookCoverage":"none"}}"#
+        let page = try JSONDecoder().decode(ThreadPage.self, from: Data(
+            (#"{"messages":[{"id":"a","role":"bot","kind":"text","at":1,"text":"42"},"# + digest + #"],"hasMore":false}"#).utf8))
+        let frame = try JSONDecoder().decode(StreamFrame.self, from: Data(
+            (#"{"kind":"message","seq":2,"threadId":"t","message":"# + digest + "}").utf8))
+        guard case let .message(_, live) = frame.frame else { return XCTFail("Missing stream message") }
+        XCTAssertEqual(live, page.messages.last)
+        XCTAssertEqual(live.kind, .digest)
+        XCTAssertTrue(live.selectableText.isEmpty)
+        XCTAssertEqual(live.digest?.durationMs, 1937)
+        XCTAssertEqual(live.digest?.hasActivity, false)
+        XCTAssertEqual(transcriptRows(page.messages, detail: .full).map(\.kind), [.text, .digest])
+        XCTAssertEqual(transcriptRows(page.messages, detail: .hidden).map(\.kind), [.text])
+        XCTAssertEqual(rosterPreview(page.messages, detail: .full), "42")
+    }
+
+    func testLiteralDigestTextAndFutureKindsRemainVisibleAlongsideMalformedMetadata() throws {
+        let page = try JSONDecoder().decode(ThreadPage.self, from: Data(#"""
+        {"messages":[{"id":"a","kind":"text","role":"user","at":1,"text":"[digest] my note"},
+         {"id":"d","kind":"digest","role":"bot","at":2,"digest":"bad","text":"[digest] raw"},
+         {"id":"f","kind":"future","role":"bot","at":3,"text":"New feature"},
+         {"id":"w","kind":"digest","role":"bot","at":4,"digest":{"toolCalls":2}}],"hasMore":false}
+        """#.utf8))
+        XCTAssertEqual(transcriptRows(page.messages, detail: .reduced).map(\.id), ["a","f","w"])
+        XCTAssertEqual(previewText(of: page.messages[0]), "[digest] my note")
+        XCTAssertEqual(page.messages[0].selectableText, "[digest] my note")
+        XCTAssertEqual(page.messages[2].selectableText, "New feature")
+        XCTAssertEqual(rosterPreview(page.messages, detail: .full), "New feature")
+        XCTAssertEqual(page.messages.last?.digest?.toolCalls, 2)
+    }
+
     func testAnUnknownMessageKindDecodes() throws {
         let json = """
         {"id":"m1","role":"bot","kind":"webhook","at":1,"text":"Stripe fired"}

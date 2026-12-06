@@ -2,6 +2,7 @@
 // with a service account of the Firebase project the Android build was registered in.
 import { z } from "zod";
 
+import { checkServicePush } from "./reminder-grant";
 import { errorResponse, HTTPError, json, readBoundedJSON } from "./http";
 import { requireInstallation, requireInstallationAndRead, sha256 } from "./installations";
 import {
@@ -38,7 +39,7 @@ export const APNS_HOSTS: Record<ApnsEnvironment, string> = {
 };
 
 export const PUSH_DEVICE_LIMIT = 50;
-const HOUR_MS = 60 * 60 * 1_000;
+export const HOUR_MS = 60 * 60 * 1_000;
 export const PUSH_SEND_LIMIT = 600;
 export const PUSH_DEVICE_SEND_LIMIT = 60;
 export const PUSH_REGISTER_LIMIT = 120;
@@ -53,7 +54,7 @@ const TOKEN = /^[0-9a-f]{64,200}$/;
 /** An FCM registration token: today `<instance id>:<token>`, about 160 characters; the format is Google's to change. */
 const FCM_TOKEN = /^[A-Za-z0-9_:-]{64,4096}$/;
 /** Either kind; the stored registration says which. */
-const ANY_TOKEN = FCM_TOKEN;
+export const ANY_TOKEN = FCM_TOKEN;
 /** APNs takes at most 64 bytes. The phone uses the same string as its own notification's identifier, so the push and
  * the notification the live stream would have posted replace each other instead of showing twice. */
 const COLLAPSE_ID = /^[A-Za-z0-9._:-]{1,64}$/;
@@ -263,7 +264,7 @@ export async function parse<T>(request: Request, schema: z.ZodType<T>): Promise<
   return parsed.data;
 }
 
-function rateLimited(retryAfterSeconds: number): Response {
+export function rateLimited(retryAfterSeconds: number): Response {
   const response = errorResponse(429, "rate_limited");
   response.headers.set("retry-after", String(retryAfterSeconds));
   return response;
@@ -285,6 +286,7 @@ function limitStatement(env: Env, installationId: string, action: string, limit:
 
 export async function registerPushDevice(request: Request, env: Env): Promise<Response> {
   const installation = await requireInstallation(request, env);
+  checkServicePush(request, env, installation.installation_id, false);
   const config = readPushConfig(env) ?? unavailable();
   const body = await parse(request, registerSchema);
   const platform: PushPlatform = body.platform ?? "apns";
@@ -318,6 +320,7 @@ export async function registerPushDevice(request: Request, env: Env): Promise<Re
 
 export async function unregisterPushDevice(request: Request, env: Env): Promise<Response> {
   const installation = await requireInstallation(request, env);
+  checkServicePush(request, env, installation.installation_id, false);
   const body = await parse(request, unregisterSchema);
   await env.DB.prepare("DELETE FROM installation_push_devices WHERE installation_id = ? AND token_hash = ?")
     .bind(installation.installation_id, await sha256(body.token))
@@ -349,6 +352,26 @@ export async function sendPush(request: Request, env: Env, pushFetch: typeof fet
   });
 }
 
+export function pushLimits(tokenHash: string) {
+  return [
+    { action: "push_send", limit: PUSH_SEND_LIMIT },
+    { action: `push_send:${tokenHash.slice(0, 32)}`, limit: PUSH_DEVICE_SEND_LIMIT },
+  ];
+}
+
+async function takeLegacyLimits(env: Env, installationId: string, tokenHash: string, now: number) {
+  const limits = pushLimits(tokenHash);
+  const full = await env.DB.prepare(
+    `SELECT COUNT(*) AS full FROM installation_action_rate_limits
+     WHERE installation_id = ? AND window_started_at > ? AND ((action = ? AND attempts >= ?) OR (action = ? AND attempts >= ?))`,
+  ).bind(installationId, now - HOUR_MS, limits[0]!.action, limits[0]!.limit, limits[1]!.action, limits[1]!.limit)
+    .first<{ full: number }>();
+  if (full?.full) return rateLimited(60);
+  const taken = await env.DB.batch(limits.map(({ action, limit }) => limitStatement(env, installationId, action, limit, now)));
+  if (taken.some((result) => result.meta.changes === 0)) return rateLimited(60);
+  return null;
+}
+
 /**
  * The shared half of every send: parse, authenticate (the device read rides in the authentication's own D1 batch),
  * check the token is this installation's, take from both rate windows, ask the provider, and map its answer.
@@ -359,7 +382,8 @@ export async function sendToRegistered<T extends { token: string }>(
   pushFetch: typeof fetch,
   requestId: string,
   schema: z.ZodType<T>,
-  plan: (body: T, row: DeviceRow, config: PushConfig, now: number) => Promise<PlannedDelivery | Response>,
+  plan: (body: T, row: DeviceRow, config: PushConfig, now: number, installationId: string) => Promise<PlannedDelivery | Response>,
+  claim?: (body: T, row: DeviceRow, installationId: string, lookup: string, tokenHash: string) => Promise<Response | null>,
 ): Promise<Response> {
   let body: T | null = null;
   let parseError: HTTPError | null = null;
@@ -375,28 +399,19 @@ export async function sendToRegistered<T extends { token: string }>(
       "SELECT token, platform, environment, purpose FROM installation_push_devices WHERE installation_id = ? AND token_hash = ?",
     ).bind(installationId, tokenHash)
     : null);
+  checkServicePush(request, env, installation.installation_id, true);
   const config = readPushConfig(env) ?? unavailable();
   if (parseError || !body) throw parseError ?? new HTTPError(400, "invalid_request");
   // Only a token this installation registered, so a relay credential cannot be pointed at somebody else's phone.
   if (!row || row.token !== body.token) return errorResponse(404, "push_device_unknown");
 
   const now = Date.now();
-  const planned = await plan(body, row, config, now);
+  const planned = await plan(body, row, config, now, installation.installation_id);
   if (planned instanceof Response) return planned;
-  // Read both windows before taking from either, so a send refused by one limit does not spend the other.
-  const limits = [
-    { action: "push_send", limit: PUSH_SEND_LIMIT },
-    { action: `push_send:${tokenHash.slice(0, 32)}`, limit: PUSH_DEVICE_SEND_LIMIT },
-  ];
-  const full = await env.DB.prepare(
-    `SELECT COUNT(*) AS full FROM installation_action_rate_limits
-     WHERE installation_id = ? AND window_started_at > ? AND ((action = ? AND attempts >= ?) OR (action = ? AND attempts >= ?))`,
-  ).bind(installation.installation_id, now - HOUR_MS, limits[0]!.action, limits[0]!.limit, limits[1]!.action, limits[1]!.limit)
-    .first<{ full: number }>();
-  if (full?.full) return rateLimited(60);
-  const taken = await env.DB.batch(limits.map(({ action, limit }) => limitStatement(env, installation.installation_id, action, limit, now)));
-  if (taken.some((result) => result.meta.changes === 0)) return rateLimited(60);
-
+  const refused = claim
+    ? await claim(body, row, installation.installation_id, installation.lookup_id, tokenHash)
+    : await takeLegacyLimits(env, installation.installation_id, tokenHash, now);
+  if (refused) return refused;
   const outcome = planned.kind === "apns"
     ? await deliverApns(planned, row.environment, body.token, pushFetch, now)
     : await deliverFcm(planned.config, JSON.stringify(planned.payload), pushFetch, now);
@@ -416,7 +431,7 @@ export async function sendToRegistered<T extends { token: string }>(
     ).run();
     return errorResponse(410, "push_device_unregistered");
   }
-  console.error(JSON.stringify({ message: `${row.platform} push failed`, requestId, status: outcome.status, reason: outcome.reason }));
+  console.error(JSON.stringify({ message: `${row.platform} push failed`, requestId, status: outcome.status, reason: claim ? outcome.kind : outcome.reason }));
   if (outcome.kind === "throttled") return rateLimited(60);
   if (outcome.kind === "credentials") return errorResponse(503, "push_unavailable");
   return errorResponse(502, "push_failed");

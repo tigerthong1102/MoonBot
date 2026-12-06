@@ -2,18 +2,70 @@
 import SwiftUI
 import CompanionCore
 
-private struct SearchRequest: Equatable {
+struct RosterSearchInput {
+    let revision: UUID
+    let text: String
+
+    func query(for current: UUID) -> String { revision == current ? text : "" }
+}
+
+struct RosterSearchRequest: Equatable {
+    let revision: UUID
+    let live: Bool
     let query: String
     let clearRevisions: [String: Int]
+    var attempt: Int = 0
+}
+
+struct RosterSearchResults {
+    let request: RosterSearchRequest
+    let hits: [SearchHit]?
+
+    func visible(for current: RosterSearchRequest) -> [SearchHit] {
+        request == current ? hits ?? [] : []
+    }
+}
+
+enum RosterPlaceholder: Equatable {
+    case none, loading, offline(String), noMatches, emptyAccount, emptyComputer
+
+    init(status: Session.Status, empty: Bool, standalone: Bool, searchingForText: Bool) {
+        guard empty else { self = .none; return }
+        switch status {
+        case .connecting: self = .loading
+        case let .offline(reason): self = .offline(reason)
+        case .live: self = searchingForText ? .noMatches : (standalone ? .emptyAccount : .emptyComputer)
+        case .unauthorized, .unpaired: self = .none
+        }
+    }
 }
 
 struct ChatListView: View {
     @EnvironmentObject private var session: Session
-    @State private var query = ""
+    @State private var input: RosterSearchInput?
+    private var query: String { input?.query(for: session.clientRevision) ?? "" }
+    private var queryBinding: Binding<String> {
+        let origin = session.clientRevision
+        return Binding {
+            input?.query(for: session.clientRevision) ?? ""
+        } set: { value in
+            guard session.clientRevision == origin else { return }
+            input = RosterSearchInput(revision: origin, text: value)
+        }
+    }
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @State private var path = NavigationPath()
-    @State private var searchHits: [SearchHit] = []
-    @State private var searching = false
+    @State private var results: RosterSearchResults?
+    @State private var searchAttempt = 0
+    private var searchRequest: RosterSearchRequest {
+        .init(revision: session.clientRevision, live: session.status == .live,
+              query: query, clearRevisions: session.state.clearRevisions, attempt: searchAttempt)
+    }
+    private var searchHits: [SearchHit] { results?.visible(for: searchRequest) ?? [] }
+    private var searching: Bool {
+        searchRequest.live && query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 && results?.request != searchRequest
+    }
+    private var searchFailed: Bool { results?.request == searchRequest && results?.hits == nil }
     @State private var searchOpen = false
     @State private var showingUpdates = false
     @State private var showingNewGroup = false
@@ -31,7 +83,10 @@ struct ChatListView: View {
             GeometryReader { geo in
             VStack(spacing: 0) {
                 header
-                StatusBanner()
+                switch placeholder {
+                case .offline, .loading: EmptyView()
+                default: StatusBanner()
+                }
 
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -47,10 +102,12 @@ struct ChatListView: View {
                                 .padding(.top, 10)
                                 .padding(.bottom, 4)
 
+                                let displayed = searchRequest
                                 ForEach(searchHits) { hit in
                                     Button {
                                         Task {
-                                            if let chat = await session.open(hit) {
+                                            guard displayed == searchRequest else { return }
+                                            if let chat = await session.open(hit), displayed == searchRequest {
                                                 Haptics.selection()
                                                 path.append(chat)
                                             }
@@ -64,6 +121,13 @@ struct ChatListView: View {
                                 sectionLabel(Text("Threads"))
                                     .padding(.top, 14)
                                     .padding(.bottom, 4)
+                            } else if searchFailed {
+                                VStack(spacing: 8) {
+                                    Text("Couldn’t search messages")
+                                    Button("Retry") { searchAttempt += 1 }
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 24)
                             } else if searching {
                                 ProgressView()
                                     .controlSize(.small)
@@ -77,19 +141,7 @@ struct ChatListView: View {
                     .padding(.bottom, Self.barClearance)
                 }
                 .refreshable { await session.refresh() }
-                .overlay {
-                    if rosterIsEmpty {
-                        ContentUnavailableView(
-                            query.isEmpty ? "No bots yet" : "Nothing matches",
-                            systemImage: query.isEmpty ? "bubble.left.and.bubble.right" : "magnifyingglass",
-                            description: Text(
-                                query.isEmpty
-                                    ? "Bots you create on your computer show up here."
-                                    : "No thread matches \u{201C}\(query)\u{201D}."
-                            )
-                        )
-                    }
-                }
+                .overlay { placeholderView }
             }
             .frame(maxWidth: CompanionLayout.rosterWidth, maxHeight: .infinity, alignment: .top)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -106,7 +158,7 @@ struct ChatListView: View {
             }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Chat.self) { ChatView(chat: $0) }
+            .navigationDestination(for: Chat.self) { ChatView(chat: $0).id(session.localDrafts).id(session.localDrafts?.enabled == true ? session.clientRevision : nil) }
             .onChange(of: session.notificationChat) { _, chat in
                 guard let chat else { return }
                 path.append(chat)
@@ -151,22 +203,20 @@ struct ChatListView: View {
                     path.append(Chat.bot(bot))
                 }
             }
-            .task(id: SearchRequest(query: query, clearRevisions: session.state.clearRevisions)) {
-                searchHits = []
-                let expected = query
-                guard expected.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else {
-                    searching = false
+            .onChange(of: session.clientRevision) { _, current in
+                if input?.revision != current { input = nil }
+            }
+            .task(id: searchRequest) { [expected = searchRequest] in
+                guard !Task.isCancelled, expected == searchRequest else { return }
+                results = nil
+                guard expected.live, expected.query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else {
                     return
                 }
-                searching = true
-                defer {
-                    if query == expected { searching = false }
-                }
                 try? await Task.sleep(for: .milliseconds(250))
-                guard !Task.isCancelled, query == expected else { return }
-                let hits = await session.search(expected)
-                guard !Task.isCancelled, query == expected else { return }
-                searchHits = hits
+                guard !Task.isCancelled, expected == searchRequest else { return }
+                let hits = try? await session.search(expected.query)
+                guard !Task.isCancelled, expected == searchRequest else { return }
+                results = RosterSearchResults(request: expected, hits: hits)
             }
         }
     }
@@ -209,6 +259,14 @@ struct ChatListView: View {
     }
 
     private var headerSubtitle: String {
+        if session.isMobileAccount, let name = session.connection?.name {
+            switch session.status {
+            case .live: return AppLanguage.message("\(name) · connected")
+            case .connecting: return AppLanguage.message("\(name) · connecting…")
+            case .offline: return AppLanguage.message("\(name) · offline")
+            case .unauthorized, .unpaired: return AppLanguage.message("\(name) · sign in again")
+            }
+        }
         let name = session.connection?.name ?? "Not paired"
         switch session.status {
         case .live: return "\(name) · connected"
@@ -319,7 +377,7 @@ struct ChatListView: View {
                 .buttonStyle(.plain)
                 if case let .bot(bot) = summary.chat {
                     BotThreadTree(
-                        botID: bot.id, query: $query,
+                        botID: bot.id, query: queryBinding,
                         expanded: Binding(
                             get: { expandedBots.contains(bot.id) },
                             set: { value in
@@ -352,14 +410,14 @@ struct ChatListView: View {
                         Image(systemName: "magnifyingglass")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(Color.secondary)
-                        TextField("Search threads", text: $query)
+                        TextField("Search threads", text: queryBinding)
                             .font(.system(size: 17))
                             .submitLabel(.search)
                             .autocorrectionDisabled()
                             .focused($searchFocused)
                         if !query.isEmpty {
                             Button {
-                                query = ""
+                                input = nil
                             } label: {
                                 Image(systemName: "xmark.circle.fill").foregroundStyle(Color.secondary)
                             }
@@ -371,7 +429,7 @@ struct ChatListView: View {
                     .glassCapsule()
 
                     Button("Cancel") {
-                        query = ""
+                        input = nil
                         searchOpen = false
                         searchFocused = false
                     }
@@ -512,11 +570,43 @@ struct ChatListView: View {
         Set(session.state.pendingApprovals.compactMap { session.state.chat(forThread: $0.threadId)?.id })
     }
 
+    private var placeholder: RosterPlaceholder {
+        RosterPlaceholder(status: session.status, empty: rosterIsEmpty,
+                          standalone: session.isMobileAccount, searchingForText: !query.isEmpty)
+    }
+
+    @ViewBuilder
+    private var placeholderView: some View {
+        switch placeholder {
+        case .none:
+            EmptyView()
+        case .loading:
+            ProgressView("Loading conversations…")
+        case let .offline(reason):
+            ContentUnavailableView {
+                Label("Couldn’t load conversations", systemImage: "wifi.slash")
+            } description: {
+                Text(verbatim: reason)
+            } actions: {
+                Button("Retry") { session.retryOfflineRoster() }
+                    .accessibilityIdentifier("retry-offline-roster")
+            }
+        case .emptyAccount:
+            ContentUnavailableView("No conversations yet", systemImage: "bubble.left.and.bubble.right")
+        case .emptyComputer:
+            ContentUnavailableView("No bots yet", systemImage: "bubble.left.and.bubble.right",
+                                   description: Text("Bots you create on your computer show up here."))
+        case .noMatches:
+            ContentUnavailableView("Nothing matches", systemImage: "magnifyingglass",
+                                   description: Text("No thread matches \u{201C}\(query)\u{201D}."))
+        }
+    }
+
     private var rosterIsEmpty: Bool {
         if query.isEmpty {
             return session.state.bots.allSatisfy { $0.hidden == true } && session.state.rooms.isEmpty
         }
-        return chats.isEmpty && searchHits.isEmpty && !searching
+        return chats.isEmpty && searchHits.isEmpty && !searching && !searchFailed
     }
 
     private func sectionLabel(_ text: Text) -> some View {

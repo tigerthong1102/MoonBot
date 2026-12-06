@@ -10,6 +10,79 @@
     "PDF limit exceeded. Choose a smaller document or page." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "PDF vượt giới hạn. Hãy chọn tài liệu hoặc trang nhỏ hơn."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O PDF excede o limite. Escolha um documento ou página menor."}}}},
     "This page could not be imported as text. Choose another page." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không thể nhập trang này dưới dạng văn bản. Hãy chọn trang khác."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível importar esta página como texto. Escolha outra página."}}}},
     "Preview a text file or a PDF page" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xem trước tệp văn bản hoặc một trang PDF"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Visualizar arquivo de texto ou uma página de PDF"}}}},
+    "No thread matches “%@”.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không có hội thoại nào khớp với “%@”."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhuma conversa corresponde a “%@”."}}}},
+    "%@ · connected" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "%@ · đã kết nối"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · conectado"}}}},
+    "%@ · connecting…" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "%@ · đang kết nối…"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · conectando…"}}}},
+    "%@ · offline" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "%@ · ngoại tuyến"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · offline"}}}},
+    "%@ · sign in again" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "%@ · đăng nhập lại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ · entre novamente"}}}},
+    "Too many requests. Wait a moment and try again." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Có quá nhiều yêu cầu. Hãy đợi một lát rồi thử lại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Muitas solicitações. Aguarde um momento e tente novamente."}}}},
+    "The chat service returned an error (%lld)." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Dịch vụ chat trả về lỗi (%lld)."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O serviço de chat retornou um erro (%lld)."}}}},
+    "Couldn’t connect to the chat service. Check your connection and try again." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không thể kết nối với dịch vụ chat. Hãy kiểm tra kết nối rồi thử lại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível conectar ao serviço de chat. Verifique sua conexão e tente novamente."}}}},
+    "Couldn’t search messages" : {"localizations":{"vi":{"stringUnit":{"state":"translated","value":"Không thể tìm kiếm tin nhắn"}},"pt-BR":{"stringUnit":{"state":"translated","value":"Não foi possível pesquisar as mensagens"}}}},
+    "Check your internet connection and try again." : {"localizations":{"vi":{"stringUnit":{"state":"translated","value":"Hãy kiểm tra kết nối internet rồi thử lại."}},"pt-BR":{"stringUnit":{"state":"translated","value":"Verifique sua conexão com a internet e tente novamente."}}}},
+    "Loading conversations…" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đang tải hội thoại…"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Carregando conversas…"}}}},
+    "Couldn’t load conversations" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không tải được hội thoại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível carregar as conversas"}}}},
+    "No conversations yet" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa có hội thoại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Ainda não há conversas"}}}},
+    "Unlock this device to reconnect to your account." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Mở khóa thiết bị để kết nối lại với tài khoản của bạn."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Desbloqueie este dispositivo para reconectar sua conta."}}}},
+    "Worked for %@" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã xử lý trong %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Trabalhou por %@"}}}},
+    "Tool calls: %lld" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lượt gọi công cụ: %lld"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Chamadas de ferramenta: %lld"}}}},
+    "Turn activity" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hoạt động của lượt chat"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Atividade da interação"}}}},
+    "The thread or its model changed. Reopen the profile to see the current selection." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cuộc trò chuyện hoặc mô hình đã thay đổi. Hãy mở lại hồ sơ để xem lựa chọn hiện tại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A conversa ou o modelo mudou. Reabra o perfil para ver a seleção atual."}}}},
+    "If the engine becomes unavailable, choose again. Sharing, groups and tools can still send content elsewhere. Existing copies and running jobs are unaffected." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Nếu công cụ AI không còn khả dụng, hãy chọn lại. Việc chia sẻ, trò chuyện nhóm và dùng công cụ vẫn có thể gửi nội dung đến nơi khác. Các bản sao hiện có và tác vụ đang chạy không bị ảnh hưởng."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Se o mecanismo ficar indisponível, escolha novamente. Compartilhamentos, grupos e ferramentas ainda podem enviar conteúdo a outros destinos. Cópias existentes e tarefas em andamento não são afetadas."}}}},
+    "Once a direct message starts using this setting, the computer skips automatic recall into other chats, memory capture, skill review, generated titles and work-bot suggestions for this thread. It summarizes locally. Changing models later does not restore these features. Start a new ordinary chat to use them." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Từ khi một lượt trò chuyện trực tiếp bắt đầu dùng thiết lập này, máy tính sẽ không tự lấy nội dung ở đây cho cuộc trò chuyện khác, ghi vào bộ nhớ, rà soát kỹ năng, tạo tiêu đề hay đề xuất bot công việc cho cuộc trò chuyện này. Máy tính vẫn tóm tắt cục bộ. Đổi mô hình sau đó không khôi phục các tính năng này. Hãy mở cuộc trò chuyện thông thường mới để dùng lại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Quando uma mensagem direta começa a usar esta configuração, o computador deixa de recuperar esta conversa automaticamente em outras conversas, registrar memórias, revisar habilidades, gerar títulos e sugerir bots de trabalho para esta conversa. Os resumos são locais. Mudar de modelo depois não restaura esses recursos. Para usá-los, inicie uma nova conversa comum."}}}},
+    "Apply again to confirm this variant for this thread." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hãy áp dụng lại để xác nhận biến thể cho cuộc trò chuyện này."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Aplique novamente para confirmar esta variante para a conversa."}}}},
+    "Applying a variant gives this thread its own model. Later changes to the bot default will not update it." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Khi áp dụng biến thể, cuộc trò chuyện này sẽ dùng mô hình riêng. Những thay đổi sau đó đối với mô hình mặc định của bot sẽ không áp dụng ở đây."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Ao aplicar uma variante, esta conversa passa a usar um modelo próprio. Alterações posteriores no modelo padrão do bot não afetam esta conversa."}}}},
+    "Connection changed. Reopen the profile." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kết nối đã thay đổi. Hãy mở lại hồ sơ."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A conexão mudou. Reabra o perfil."}}}},
+    "Model change not confirmed. Reopen the profile to check the current selection." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được thay đổi mô hình. Hãy mở lại hồ sơ để kiểm tra lựa chọn hiện tại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A alteração do modelo não foi confirmada. Reabra o perfil para conferir a seleção atual."}}}},
+    "Saved variant" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Biến thể đã lưu"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Variante salva"}}}},
+    "Omitting a variant does not reset the running session." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bỏ yêu cầu biến thể không đặt lại phiên đang chạy."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Omitir a variante não redefine a sessão em andamento."}}}},
+    "The saved variant is unavailable for selection." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hiện không thể chọn biến thể đã lưu."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A variante salva não está disponível para seleção."}}}},
+    "Do not request a variant" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không yêu cầu biến thể"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não solicitar variante"}}}},
+    "Model variant" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Biến thể mô hình"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Variante do modelo"}}}},
+    "Default for this option" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Mặc định cho lựa chọn này"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Padrão desta opção"}}}},
+    "Unavailable for selection" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không thể chọn"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Indisponível para seleção"}}}},
+    "Review required before use" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cần kiểm tra trước khi dùng"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Revisão necessária antes do uso"}}}},
+    "Text chat" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Trò chuyện văn bản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conversa por texto"}}}},
+    "Personal payment \u00b7 OpenRouter OAuth for this session" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thanh toán cá nhân · OpenRouter OAuth cho phiên này"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Pagamento pessoal · OAuth do OpenRouter nesta sessão"}}}},
+    "Account wallet \u00b7 Account session" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Ví tài khoản · Phiên tài khoản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Carteira da conta · Sessão da conta"}}}},
+    "Driver" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Trình điều khiển"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Driver"}}}},
+    "Engine instance" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Mã định danh công cụ AI"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Instância do mecanismo"}}}},
+    "No engines listed" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không có công cụ AI nào trong danh sách"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhum mecanismo listado"}}}},
+    "For reference only. This list does not select a model, connect an account or tell you who will pay for a message." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chỉ để tham khảo. Danh sách này không chọn mô hình, kết nối tài khoản hay cho biết ai sẽ trả phí tin nhắn."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Apenas para consulta. Esta lista não seleciona um modelo, não conecta uma conta nem indica quem pagará pela mensagem."}}}},
+    "This gateway provides the older catalog." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Máy chủ này cung cấp danh sách phiên bản cũ."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Este servidor fornece o catálogo anterior."}}}},
+    "This list does not show who pays for a message. A bot may have its own default model. Permissions and budget are checked when you send." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Danh sách này không cho biết ai trả phí cho tin nhắn. Bot có thể có mô hình mặc định riêng. Hệ thống kiểm tra quyền và ngân sách khi bạn gửi."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Esta lista não indica quem paga pela mensagem. Cada bot pode ter um modelo padrão próprio. As permissões e o orçamento são verificados no envio."}}}},
+    "Connection needed" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cần kết nối"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "É preciso conectar"}}}},
+    "Account connected" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã kết nối tài khoản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conta conectada"}}}},
+    "Personal OpenRouter for this session" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "OpenRouter cá nhân trong phiên này"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "OpenRouter pessoal nesta sessão"}}}},
+    "This removes the saved connection from this device. StartupBot will try to end the server session." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thao tác này gỡ kết nối đã lưu trên thiết bị này. StartupBot sẽ thử kết thúc phiên trên máy chủ."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Isso remove a conexão salva deste dispositivo. O StartupBot tentará encerrar a sessão no servidor."}}}},
+    "The server is connected." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã kết nối máy chủ."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O servidor está conectado."}}}},
+    "Your cloud account is connected. You can chat without a computer." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã kết nối tài khoản đám mây. Bạn có thể trò chuyện mà không cần máy tính."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Sua conta na nuvem está conectada. Você pode conversar sem um computador."}}}},
+    "Sign in again" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập lại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entre novamente"}}}},
+    "Only the selected connection is active." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chỉ kết nối được chọn đang hoạt động."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Somente a conexão selecionada está ativa."}}}},
+    "Switches to this connection" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chuyển sang kết nối này"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Muda para esta conexão"}}}},
+    "Connections" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kết nối"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conexões"}}}},
+    "Other connections" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kết nối khác"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Outras conexões"}}}},
+    "Server" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Máy chủ"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Servidor"}}}},
+    "Cloud account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tài khoản đám mây"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conta na nuvem"}}}},
+    "You can also connect a computer to use its chats and review approvals." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bạn cũng có thể kết nối máy tính để mở các cuộc trò chuyện trên đó và xem yêu cầu phê duyệt."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Você também pode conectar um computador para acessar as conversas dele e revisar solicitações de aprovação."}}}},
+    "Sign in with your email to chat with AI on this phone." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng email để trò chuyện với AI ngay trên điện thoại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entre com seu e-mail para conversar com a IA neste celular."}}}},
+    "AI for new chats" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "AI cho cuộc trò chuyện mới"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "IA para novas conversas"}}}},
+    "Account configuration unavailable" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không xem được cấu hình tài khoản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Configuração da conta indisponível"}}}},
+    "Chat provider" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Nhà cung cấp AI"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Provedor de IA"}}}},
+    "Runs through" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xử lý qua"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Processamento via"}}}},
+    "StartupBot gateway" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cổng StartupBot"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Gateway do StartupBot"}}}},
+    "Payment source" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Nguồn thanh toán"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Fonte de pagamento"}}}},
+    "Account wallet" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Ví tài khoản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Carteira da conta"}}}},
+    "Wallet configuration" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cấu hình ví"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Configuração da carteira"}}}},
+    "Configured" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã cấu hình"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Configurada"}}}},
+    "Not configured" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa cấu hình"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não configurada"}}}},
+    "A bot may have its own default model. Existing chats may use a different payment source. Permissions and budget are checked when you send." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Mỗi bot có thể có model mặc định riêng. Cuộc trò chuyện hiện có có thể dùng nguồn thanh toán khác. Hệ thống kiểm tra quyền và ngân sách khi bạn gửi tin nhắn."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Cada bot pode ter seu próprio modelo padrão. Conversas existentes podem usar outra fonte de pagamento. As permissões e o orçamento são verificados a cada envio."}}}},
+    "Gateway default" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Mặc định của cổng"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Padrão do gateway"}}}},
+    "Maximum output tokens" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Số token đầu ra tối đa"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Máximo de tokens de saída"}}}},
+    "Input price limit" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Trần giá đầu vào"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Limite do preço de entrada"}}}},
+    "Output price limit" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Trần giá đầu ra"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Limite do preço de saída"}}}},
+    "Price limits in USD per million tokens" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Trần giá tính bằng USD trên một triệu token"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Limites de preço em USD por milhão de tokens"}}}},
+    "Refresh configuration" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cập nhật thông tin"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Atualizar configuração"}}}},
     "Scheduled AI" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "AI theo lịch"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "IA agendada"}}}},
     "Could not confirm this action. Review the current schedule before retrying." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được thao tác. Hãy xem lại lịch trước khi thử lại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível confirmar. Revise a agenda antes de tentar novamente."}}}},
     "Runs remaining" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Số lượt còn lại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Execuções restantes"}}}},
@@ -70,6 +143,11 @@
     "No daily reminders." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa có lời nhắc hằng ngày."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhum lembrete diário."}}}},
     "Additional replies: %lld" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Số phản hồi khác: %lld"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Respostas adicionais: %lld"}}}},
     "Could not load today’s activity." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa tải được hoạt động hôm nay."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível carregar a atividade de hoje."}}}},
+    "Edit daily reminder" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Sửa lời nhắc hằng ngày"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Editar lembrete diário"}}}},
+    "Save changes" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lưu thay đổi"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Salvar alterações"}}}},
+    "Current reminder" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lời nhắc hiện tại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Lembrete atual"}}}},
+    "Time zone (e.g. Asia/Tokyo)" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Múi giờ (ví dụ Asia/Ho_Chi_Minh)"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Fuso horário (ex.: America/Sao_Paulo)"}}}},
+    "Open Edit to review your draft." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Mở mục Sửa để xem lại bản nháp."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Abra Editar para revisar seu rascunho."}}}},
     "Add daily reminder" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm lời nhắc hằng ngày"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicionar lembrete diário"}}}},
     "Reminder title" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tên lời nhắc"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Título do lembrete"}}}},
     "Daily time (HH:mm)" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Giờ hằng ngày (HH:mm)"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Horário diário (HH:mm)"}}}},
@@ -3258,16 +3336,7 @@
         }
       }
     },
-    "Lost the connection.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đã mất kết nối."
-          }
-        }
-      }
-    },
+    "Lost the connection.": {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã mất kết nối."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A conexão foi perdida."}}}},
     "Make sure this is the computer you expect before connecting.": {
       "localizations": {
         "pt-BR": {
@@ -3874,22 +3943,7 @@
         }
       }
     },
-    "Nothing matches": {
-      "localizations": {
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada corresponde"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không khớp"
-          }
-        }
-      }
-    },
+    "Nothing matches": {"localizations": {"pt-BR": {"stringUnit": {"state": "translated", "value": "Nada corresponde"}}, "vi": {"stringUnit": {"state": "translated", "value": "Không khớp"}}}},
     "Nothing needs you": {
       "localizations": {
         "pt-BR": {
@@ -6966,18 +7020,18 @@
         }
       }
     },
-    "This removes the connection from this device only. It does not revoke this device on your Mac. To remove Mac-side access, open StartupBot → Settings → Phone and remove it there.": {
+    "This removes the connection from this device only. To revoke access, open StartupBot → Settings → Phone on the paired computer and remove this device.": {
       "localizations": {
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Isto remove a conexão apenas deste dispositivo. Não revoga este dispositivo no seu Mac. Para remover o acesso do lado do Mac, abra StartupBot → Ajustes → Telefone e remova por lá."
+            "value": "Isso remove a conexão apenas deste dispositivo. Para revogar o acesso, abra StartupBot → Ajustes → Telefone no computador emparelhado e remova este dispositivo."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thao tác này chỉ gỡ kết nối trên thiết bị hiện tại. Để thu hồi quyền truy cập trên máy Mac, mở StartupBot → Cài đặt → Điện thoại trên máy Mac rồi gỡ thiết bị."
+            "value": "Thao tác này chỉ gỡ kết nối trên thiết bị này. Để thu hồi quyền truy cập, mở StartupBot → Cài đặt → Điện thoại trên máy tính đã ghép nối rồi gỡ thiết bị này."
           }
         }
       }

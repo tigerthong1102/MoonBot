@@ -1,4 +1,4 @@
-import {randomUUID} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
 import {beforeEach,afterEach,it,expect,vi} from "vitest";
 import {Ledger} from "../../apps/ai-pilot/ledger.mjs";
 import {mobileAiRoutines} from "../../apps/ai-pilot/mobile-ai-routines.mjs";
@@ -26,6 +26,18 @@ async function enable(){
  expect((await f.call("/ai-routines/enable",alice,data)).status).toBe(200);
  f.ledger.db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner=? AND id=?").run(Date.now()-100,"alice",body.id);
 }
+it("rejects new padded time zones but preserves an exact legacy enable retry",async()=>{
+ const padded={...body,timeZone:" Asia/Ho_Chi_Minh "};
+ expect((await f.call("/ai-routines/quote",alice,padded)).status).toBe(400);
+ const quote=await (await f.call("/ai-routines/quote",alice,body)).json();
+ expect((await f.call("/ai-routines/enable",alice,{...body,...quote,consent:"schedule-managed-ai"})).status).toBe(200);
+ const hash=value=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
+ const intent=hash([body.prompt,body.time,padded.timeZone,body.runs]);
+ const consent=hash([body.prompt,body.time,padded.timeZone,body.runs,quote.model,quote.perRunMicros,quote.nextAt,quote.expires]);
+ peer.db.prepare("UPDATE ai_schedules SET timeZone=?,intent=?,consent=? WHERE owner=? AND id=?").run(padded.timeZone,intent,consent,"alice",body.id);
+ expect((await f.call("/ai-routines/enable",alice,{...padded,...quote,consent:"schedule-managed-ai"})).status).toBe(200);
+ expect((await f.call("/ai-routines/enable",alice,{...padded,...quote,prompt:"changed",consent:"schedule-managed-ai"})).status).toBe(409);
+});
 it("requires explicit finite consent and rejects another account",async()=>{
  expect((await f.call("/ai-routines/enable",alice,body)).status).toBe(409);
  expect((await f.call("/ai-routines/list",alice,{account:"bob"})).status).toBe(409);
@@ -148,4 +160,27 @@ it("requires fresh confirmation when the quoted first scheduled minute has passe
    expect((await f.call("/ai-routines/enable",alice,{...consent,...revised})).status).toBe(200);
    expect(worker.listing("alice").schedules[0].expires).toBe(revised.expires);
  } finally {clock.mockRestore();}
+});
+
+it("retires the schedule and private output while a restarted worker settles staged usage exactly once",async()=>{
+ await enable();
+ f.ledger.settle=()=>{throw Error("simulated crash");};
+ await worker.tick();
+ f.settings.accountDeletionReview=true;
+ const {receipt}=await (await f.call("/account-deletion/start",alice,{account:"alice"})).json();
+ const result=await f.call("/account-deletion/confirm",alice,{account:"alice",receipt,otp:"12345678",confirm:"erase-personal-gateway-data-and-request-account-review"});
+ expect(result.status).toBe(202);
+ expect(other.listing("alice").schedules).toEqual([]);
+ expect(peer.db.prepare("SELECT output FROM ai_schedule_runs").get().output).toBeNull();
+ peer.db.exec("UPDATE ai_schedule_runs SET reconcileAt=0");
+ const restarted=new Ledger(f.file);
+ try {
+   const tick=mobileAiRoutines(restarted,router(restarted,f.settings,async()=>Response.json({data:{id:restarted.db.prepare("SELECT generation FROM requests").get().generation,total_cost:0.0001}})),()=>f.config);
+   await tick.tick();await tick.tick();
+   expect(restarted.db.prepare("SELECT spent FROM grants").get().spent).toBe(100);
+   expect(restarted.db.prepare("SELECT secret FROM users").get().secret).toBeNull();
+   expect(tick.listing("alice")).toEqual({schedules:[],runs:[]});
+   expect(()=>restarted.issue("alice")).toThrow();
+   expect(calls).toBe(1);
+ } finally {restarted.db.close()}
 });

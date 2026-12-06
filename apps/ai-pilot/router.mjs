@@ -72,9 +72,13 @@ export function maximumCost(request, config) {
 }
 export function router(ledger, settings, http = fetch) {
   const db = ledger.db;
-  function master() {
+  function configuredMaster() {
     const bytes = Buffer.from(settings.masterKey ?? "", "base64");
-    if (bytes.length !== 32 || !settings.managementKey) throw new Fault(503, "pilot_router_not_configured");
+    return bytes.length === 32 && settings.managementKey ? bytes : null;
+  }
+  function master() {
+    const bytes = configuredMaster();
+    if (!bytes) throw new Fault(503, "pilot_router_not_configured");
     return bytes;
   }
   async function api(path, key, body, signal) {
@@ -120,7 +124,7 @@ export function router(ledger, settings, http = fetch) {
     // An expired reservation also consumes the shared managed budget.
     ledger.recoverPreparing();
     const token = randomUUID();
-    ledger.reserve(owner, id, digest(JSON.stringify(request)), reserve, request.model, config.managedLimits, { token, mobileThread:stream?.mobileThread ?? null, authorize:routine?.reserve });
+    ledger.reserve(owner, id, digest(JSON.stringify(request)), reserve, request.model, config.managedLimits, { token, mobileThread:stream?.mobileThread ?? null, authorize:routine?.reserve, requireCurrentSession:stream?.requireCurrentSession });
     try {
       return await dispatch(owner, id, request, config, stream, token, routine);
     } finally {
@@ -132,7 +136,9 @@ export function router(ledger, settings, http = fetch) {
     let key;
     try {
       stream?.signal.throwIfAborted();
+      stream?.requireCurrentSession?.();
       key = await keyFor(owner, config);
+      stream?.requireCurrentSession?.();
       stream?.signal.throwIfAborted();
     } catch (e) {
       if (!ledger.tx(() => ledger.releasePreparing(owner,id,token,stream?.newMobileThread))) throw new Fault(409,"request_attempt_expired");
@@ -140,6 +146,7 @@ export function router(ledger, settings, http = fetch) {
       throw e;
     }
     const claimed = ledger.tx(() => {
+      if (db.prepare("SELECT 1 FROM account_deletions WHERE owner=?").get(owner)) return false;
       const now=Date.now();
       if (routine && (!db.prepare("SELECT 1 FROM inference_attempts WHERE owner=? AND id=? AND token=? AND preparing=1 AND expires>?")
         .get(owner,id,token,now) || !routine.dispatch())) return false;
@@ -151,6 +158,20 @@ export function router(ledger, settings, http = fetch) {
     if (!claimed) {
       ledger.tx(() => ledger.releasePreparing(owner,id,token,stream?.newMobileThread));
       throw new Fault(409,"request_attempt_expired");
+    }
+    try {
+      stream?.requireCurrentSession?.();
+    } catch (error) {
+      // Only this attempt knows the HTTP call has not started.
+      const released = ledger.tx(() => {
+        if (!db.prepare("UPDATE inference_attempts SET preparing=1 WHERE owner=? AND id=? AND token=? AND preparing=0")
+          .run(owner,id,token).changes) return false;
+        if (!ledger.releasePreparing(owner,id,token,stream.newMobileThread)) throw new Fault(409,"request_attempt_expired");
+        return true;
+      });
+      if (!released) throw new Fault(409,"request_attempt_expired");
+      stream.onPreparingReleased();
+      throw error;
     }
     let result;
     try {
@@ -209,7 +230,7 @@ export function router(ledger, settings, http = fetch) {
       output: data.native_tokens_completion ?? data.tokens_completion,
     }, false, row.token);
   }
-  return { run, reconcile };
+  return { run, reconcile, configured:() => configuredMaster() !== null };
 }
 
 export function asEventStream(result) {

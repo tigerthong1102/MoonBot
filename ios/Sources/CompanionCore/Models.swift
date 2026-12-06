@@ -163,7 +163,7 @@ public struct CommChip: Codable, Hashable, Sendable {
 
 public struct Message: Codable, Hashable, Identifiable, Sendable {
     public enum Kind: String, Codable, Sendable {
-        case text, options, activity, screen, secret
+        case text, options, activity, screen, secret, digest
         /// A kind this build has never heard of.
         ///
         /// Not decorative. `kind` is not optional, so without this a single
@@ -200,6 +200,7 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var at: Double
     public var text: String?
     public var card: OptionCard?
+    public var digest: TurnDigestSummary?
     public var secret: SecretRequestCardData?
     public var tool: ToolActivity?
     public var threadRef: ThreadRef?
@@ -225,6 +226,11 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// when the real line finally lands.
     public var queueId: String?
 
+    public var selectableText: String {
+        guard kind != .digest else { return "" }
+        return AttachedMessageContent.parse(text ?? "").text
+    }
+
     public var date: Date { Date(timeIntervalSince1970: at / 1000) }
 }
 
@@ -236,10 +242,25 @@ public struct ModelSelection: Codable, Hashable, Sendable {
     /// Older computers omit this field, which means the engine default.
     public var effort: String?
 
-    public init(instanceId: String, model: String, effort: String? = nil) {
+    public var variant: String?
+
+    public init(instanceId: String, model: String, effort: String? = nil, variant: String? = nil) {
+        self.variant = variant
         self.instanceId = instanceId
         self.model = model
         self.effort = effort
+    }
+
+    public func exactlyMatches(_ other: ModelSelection) -> Bool {
+        instanceId.utf8.elementsEqual(other.instanceId.utf8) && model.utf8.elementsEqual(other.model.utf8)
+            && effort.map { Array($0.utf8) } == other.effort.map { Array($0.utf8) }
+            && variant.map { Array($0.utf8) } == other.variant.map { Array($0.utf8) }
+    }
+
+    public func switching(to instance: String, model next: String, saved: ModelSelection) -> ModelSelection {
+        if instance.utf8.elementsEqual(instanceId.utf8) && next.utf8.elementsEqual(model.utf8) { return self }
+        if instance.utf8.elementsEqual(saved.instanceId.utf8) && next.utf8.elementsEqual(saved.model.utf8) { return saved }
+        return ModelSelection(instanceId: instance, model: next, effort: instance == instanceId ? effort : nil)
     }
 }
 
@@ -260,6 +281,13 @@ public struct BotProject: Codable, Hashable, Identifiable, Sendable {
 }
 
 public struct BotTask: Codable, Hashable, Sendable {
+    public var followsBotModel: Bool?
+    public var strictModelVariant: Bool?
+
+    public var hasIndependentVariant: Bool {
+        strictModelVariant == true && followsBotModel == false && modelSelection?.variant != nil
+    }
+
     public var threadId: String
     public var title: String
     public var createdAt: Double
@@ -337,6 +365,27 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     /// each thread's model independently, including the thread open here.
     public var currentTaskModelSelection: ModelSelection {
         tasks?.first { $0.threadId == threadId }?.modelSelection ?? modelSelection
+    }
+
+    public func stillShowsSelection(from saved: Bot) -> Bool {
+        guard id.utf8.elementsEqual(saved.id.utf8),
+              let shown = projected(forThread: saved.threadId),
+              shown.currentTaskModelSelection.exactlyMatches(saved.currentTaskModelSelection) else { return false }
+        let before = saved.tasks?.filter { $0.threadId == saved.threadId } ?? []
+        let after = tasks?.filter { $0.threadId == saved.threadId } ?? []
+        guard before.count == after.count, after.count <= 1 else { return false }
+        if let task = after.first, let prior = before.first {
+            guard task.threadId.utf8.elementsEqual(saved.threadId.utf8),
+                  prior.threadId.utf8.elementsEqual(saved.threadId.utf8),
+                  task.strictModelVariant == prior.strictModelVariant,
+                  task.followsBotModel == prior.followsBotModel else { return false }
+            switch (task.modelSelection, prior.modelSelection) {
+            case let (live?, original?): return live.exactlyMatches(original)
+            case (nil, nil): return task.strictModelVariant != true
+            default: return false
+            }
+        }
+        return threadId.utf8.elementsEqual(saved.threadId.utf8)
     }
 
     public var currentTaskBusy: Bool? {
@@ -633,10 +682,25 @@ public struct ProviderSnapshot: Codable, Hashable, Sendable {
     public var authenticated: Bool?
     public var version: String?
 
+    public var notEngineCli: Bool? = nil
+
     public var isAvailable: Bool { state == "available" }
 }
 
+public struct ModelVariant: Codable, Hashable, Identifiable, Sendable {
+    public let id: String
+    public let label: String
+
+    static func valid(_ id: String) -> Bool {
+        !id.isEmpty && id.utf16.count <= 256 && id == id.trimmingCharacters(in: .whitespacesAndNewlines)
+            && id.rangeOfCharacter(from: .controlCharacters) == nil
+    }
+}
+
 public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
+    public var orgBlocked: Bool? = nil
+    public var needsCliUpdate: String? = nil
+    public var variants: [ModelVariant]? = nil
     public var id: String
     public var label: String
 }
@@ -650,6 +714,8 @@ public struct ModelCatalog: Codable, Hashable, Sendable {
 /// settings. Missing capabilities or effort levels mean the engine does not
 /// offer a reasoning control.
 public struct InstanceCapabilities: Codable, Hashable, Sendable {
+    public var modelVariants: Bool?
+    public var strictModelVariants: Bool?
     public var effortLevels: [String]?
     /// The engine can take a message into a turn that is already running.
     /// Engines without it hold mid-turn sends until the turn settles, which
@@ -669,6 +735,32 @@ public struct Instance: Codable, Hashable, Identifiable, Sendable {
     public var snapshot: ProviderSnapshot
     public var models: ModelCatalog
     public var capabilities: InstanceCapabilities? = nil
+    public var modelsUnconfirmed: Bool? = nil
+
+    public func offeredVariants(for model: String) -> [ModelVariant] {
+        let matches = models.options.filter { $0.id == model }
+        guard capabilities?.modelVariants == true, capabilities?.strictModelVariants == true,
+              snapshot.isAvailable, snapshot.authenticated != false, snapshot.notEngineCli != true,
+              modelsUnconfirmed != true, matches.count == 1,
+              let option = matches.first, option.id.utf8.elementsEqual(model.utf8),
+              option.orgBlocked != true, option.needsCliUpdate == nil,
+              let variants = option.variants,
+              Set(variants.map(\.id)).count == variants.count,
+              variants.allSatisfy({ ModelVariant.valid($0.id) }) else { return [] }
+        return variants
+    }
+
+    private var providerName: String {
+        let name = displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? instanceId : name
+    }
+
+    public func pickerName(in choices: [Instance]) -> String {
+        let duplicate = choices.contains {
+            $0.instanceId != instanceId && $0.providerName.caseInsensitiveCompare(providerName) == .orderedSame
+        }
+        return duplicate ? "\(instanceId) · \(providerName)" : providerName
+    }
 
     public var id: String { instanceId }
 }

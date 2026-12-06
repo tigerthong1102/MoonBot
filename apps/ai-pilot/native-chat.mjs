@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { nativeLive } from "./native-live.mjs";
-import { nativeHistory } from "./native-history.mjs";
+import { choiceRequestId, nativeHistory } from "./native-history.mjs";
 import { Fault } from "./ledger.mjs";
 
 export function nativePath(path) {
@@ -16,6 +16,8 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
   const live = nativeLive(historyGeneration);
   const { changed, startTurn } = live;
   db.exec(`
+    CREATE TABLE IF NOT EXISTS mobile_thread_instances(owner TEXT NOT NULL,thread TEXT NOT NULL,instance TEXT NOT NULL UNIQUE,
+      PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_native_task_groups(owner TEXT NOT NULL,thread TEXT NOT NULL,bot TEXT NOT NULL,
       PRIMARY KEY(owner,thread), FOREIGN KEY(owner,thread) REFERENCES mobile_threads(owner,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS mobile_bot_models(owner TEXT NOT NULL,bot TEXT NOT NULL,model TEXT NOT NULL,PRIMARY KEY(owner,bot));
@@ -58,6 +60,22 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     return groups;
   }
   const select = db.prepare("INSERT INTO mobile_native_selection VALUES (?,?,?) ON CONFLICT(owner,bot) DO UPDATE SET thread=excluded.thread");
+  const instance = db.prepare("SELECT instance FROM mobile_thread_instances WHERE owner=? AND thread=?");
+  const membership = db.prepare("SELECT bot FROM mobile_native_task_groups WHERE owner=? AND thread=?");
+  function threadScope(owner,thread) {
+    if (!membership.get(owner,thread)) roster(owner);
+    let value = instance.get(owner,thread)?.instance;
+    if (!value) {
+      value = randomUUID();
+      db.prepare("INSERT INTO mobile_thread_instances VALUES (?,?,?)").run(owner,thread,value);
+    }
+    return {account:owner,historyGeneration:historyGeneration(owner),threadInstance:value};
+  }
+  function requireThreadScope(owner,scope) {
+    if (scope.account !== owner || scope.historyGeneration !== historyGeneration(owner) ||
+        instance.get(owner,scope.threadId)?.instance !== scope.threadInstance ||
+        membership.get(owner,scope.threadId)?.bot !== scope.bot) throw new Fault(409,"thread_changed");
+  }
   const { threadPage, search, exportTranscript } = nativeHistory(db);
   function create(owner, title = "StartupBot") {
     if (lists.all(owner).length >= 50) throw new Fault(409, "history_full");
@@ -144,13 +162,13 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
       const thread = lists.all(owner).find(t => t.id === id);
       if (!thread) throw new Fault(404,"not_found");
       if (action === "export") return exportTranscript(owner,thread,session,query.get("format") ?? "markdown",res);
-      json(200,threadPage(owner,id,session,limit,query.get("before"),query.get("around")));
+      json(200,{...threadPage(owner,id,session,limit,query.get("before"),query.get("around")),...threadScope(owner,id)});
       return;
     }
     if (kind === "threads" && post && action === "respond" && !taskId) {
-      const pending = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND thread=? AND id=? AND expires>?")
-        .get(session.hash,id,body.requestId,Date.now());
-      if (!pending || body.behavior !== "answer") throw new Fault(409,"desktopUnconfirmed");
+      const pending = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND expires>?")
+        .get(session.hash,owner,id,Date.now());
+      if (!pending || !body.requestId || choiceRequestId(pending) !== body.requestId || body.behavior !== "answer") throw new Fault(409,"desktopUnconfirmed");
       const matches = JSON.parse(pending.devices).filter(d => d.label === body.message);
       if (matches.length !== 1) throw new Fault(400,"invalid_target");
       const [option] = matches;
@@ -166,8 +184,23 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
       }
       if (target === "transfer") return {account:owner,thread:id,source:pending.id,selection:option.selection,choiceRevision:pending.devices,
         prompt:session.open("native-choice:"+pending.id,pending.prompt)};
-      if (target === "use-wallet") return {account:owner,thread:id,id:pending.id,save:true,provider:"managed",switchWallet:true,
-        prompt:session.open("native-choice:"+pending.id,pending.prompt)};
+      if (target === "use-wallet") {
+        if (!option.policy || !option.keyHash) throw new Fault(409,"provider_conflict");
+        return {account:owner,thread:id,id:pending.id,save:true,provider:"managed",model:option.model,
+          prompt:session.open("native-choice:"+pending.id,pending.prompt),
+          consumeWalletChoice(config) {
+            for (const catalog of [config,models.readCatalog()]) {
+              if (!catalog.managedLimits?.enabled || !option.model || models.selected(owner,id,catalog) !== option.selected ||
+                  models.signature(models.resolve(catalog,option.model)) !== option.policy)
+                throw new Fault(409,"provider_conflict");
+            }
+            const consumed = db.prepare(`DELETE FROM mobile_native_choices
+              WHERE session=? AND owner=? AND thread=? AND id=? AND prompt=? AND devices=? AND title=? AND expires=? AND expires>?
+              AND EXISTS (SELECT 1 FROM mobile_byok_threads WHERE owner=? AND thread=? AND keyHash=?)`)
+              .run(session.hash,owner,id,pending.id,pending.prompt,pending.devices,pending.title,pending.expires,Date.now(),owner,id,option.keyHash);
+            if (!consumed.changes) throw new Fault(409,"provider_conflict");
+          }};
+      }
       return {account:owner,thread:id,id:pending.id,save:true,runtime:"desktop",target,prompt:session.open("native-choice:"+pending.id,pending.prompt)};
     }
     const threads = kind === "bots" && roster(owner).get(id);
@@ -263,7 +296,13 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
       .get(session.hash,body.thread,body.source,body.choiceRevision,Date.now())) throw new Fault(409,"desktopUnconfirmed");
   }
   function offerWallet(session,body,messages) {
-    writeChoice(session,body,[{id:"use-wallet",label:messages.useWallet},{id:"cancel-wallet",label:messages.cancel}],messages.provider_disconnected,"provider_disconnected");
+    const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=?").get(session.owner,body.thread);
+    if (!pin) throw new Fault(409,"provider_conflict");
+    const config = models.readCatalog();
+    const selected = models.selected(session.owner,body.thread,config);
+    const policy = models.resolve(config,body.model === undefined ? selected : body.model);
+    const wallet = {id:"use-wallet",nonce:randomUUID(),label:messages.useWallet,keyHash:pin.keyHash,selected,model:policy.model,policy:models.signature(policy)};
+    writeChoice(session,body,[wallet,{id:"cancel-wallet",label:messages.cancel}],messages.provider_disconnected,"provider_disconnected");
   }
   function clearChoice(session,thread,id) {
     db.prepare("DELETE FROM mobile_native_choices WHERE session=? AND thread=? AND id=?").run(session.hash,thread,id);
@@ -287,5 +326,5 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     });
     changed(owner);
   }
-  return { environment, route, roster, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
+  return { environment, route, requireThreadScope, roster, changed, startTurn, allowsDrafts, choose, received, offerTransfer, requireCurrentTransfer, offerWallet, clearChoice };
 }

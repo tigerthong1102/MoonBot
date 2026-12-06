@@ -6,6 +6,9 @@ on:
       - 'ios/**'
       - 'android/**'
       - 'scripts/vietnamese-locales.test.mjs'
+      - 'scripts/ios-pairing-smoke.sh'
+      - 'scripts/test-ios-pairing-smoke.py'
+      - 'scripts/mobile-command.py'
       - '.github/workflows/startupbot-vietnamese.yml'
 permissions:
   contents: read
@@ -31,7 +34,7 @@ jobs:
       - name: Test native chat controls
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew :app:testDebugUnitTest --tests '*TranscriptPresentationTest' --tests '*ChatActionsTest' --tests '*AndroidThreadNavigationTest.standalone model sheet*' --tests '*AndroidThreadNavigationTest.native Today*'
+          ./gradlew :app:testDebugUnitTest --tests '*TranscriptPresentationTest' --tests '*ChatActionsTest' --tests '*AndroidThreadNavigationTest.standalone model sheet*' --tests '*AndroidThreadNavigationTest.native Today*' --tests '*AndroidThreadNavigationTest.accountUsage*'
       - name: Build the preview and test Vietnamese onboarding
         env:
           MOBILE_ORIGIN: ${{ vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || 'https://mobile.example.invalid' }}
@@ -60,7 +63,7 @@ jobs:
           ./gradlew :app:testDebugUnitTest --tests '*KeystoreTokenStoreTest' --tests '*SettingsReconnectWiringTest'
   ios:
     runs-on: macos-26-intel
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Test native stop and stream replay
@@ -83,4 +86,19 @@ jobs:
           xcrun simctl boot "$simulator"
           xcodebuild test -project StartupBot.xcodeproj -scheme StartupBot \
             -destination "platform=iOS Simulator,id=$simulator" -parallel-testing-enabled NO \
-            -only-testing:StartupBotUITests/VietnameseOnboardingTests -only-testing:StartupBotAppTests/VietnameseMessageTests -only-testing:StartupBotAppTests/MobilePDFDestinationTests -only-testing:StartupBotAppTests/MobileCodeFormTests -only-testing:StartupBotAppTests/NotificationPayloadTests -only-testing:StartupBotAppTests/SessionRequestTests STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+            -only-testing:StartupBotUITests/ThreadNavigationUITests/testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone \
+            -only-testing:StartupBotUITests/ThreadNavigationUITests/testOpeningThreadsFromSlashButtonPreservesUnsentDraft \
+            -only-testing:StartupBotUITests/VietnameseOnboardingTests -only-testing:StartupBotAppTests/VietnameseMessageTests -only-testing:StartupBotAppTests/MobilePDFDestinationTests -only-testing:StartupBotAppTests/MobileCodeFormTests -only-testing:StartupBotAppTests/LocalChatDraftTests -only-testing:StartupBotAppTests/NotificationPayloadTests -only-testing:StartupBotAppTests/SessionRequestTests STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid "SWIFT_ACTIVE_COMPILATION_CONDITIONS=\$(inherited) DEBUG MOBILE_CHAT_FIXTURE" CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+
+  ios-pairing-only:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Test welcome without a standalone origin
+        working-directory: ios
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          python3 ../scripts/test-ios-pairing-smoke.py
+          bash ../scripts/ios-pairing-smoke.sh

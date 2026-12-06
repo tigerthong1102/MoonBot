@@ -1,11 +1,8 @@
-export const dbNow = "CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)";
+import { dbNow, sessionExpiry } from "./session-time";
+export { dbNow } from "./session-time";
+
 export const pairing = `JOIN inbox_twin_pairings k ON k.id=g.pairing AND k.owner=g.owner
  LEFT JOIN inbox_generated_leases a ON a.id=g.id`;
-
-function sessionExpiry(alias: string) {
-  return `CASE typeof(${alias}.expiresAt) WHEN 'integer' THEN ${alias}.expiresAt
-    ELSE CAST((julianday(${alias}.expiresAt)-2440587.5)*86400000 AS INTEGER) END`;
-}
 
 export const online = `g.authority_until>${dbNow} AND k.inbox_session IS NOT NULL
   AND EXISTS(SELECT 1 FROM session d JOIN session v ON v.id=k.inbox_session WHERE d.id=k.desktop_session

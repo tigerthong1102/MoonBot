@@ -1,4 +1,12 @@
 {
+  "mobileChat.aiConsent": "Allow StartupBot to send this instruction to the managed AI provider and charge your wallet once per scheduled day, even when your phone is offline? You can stop future runs here.",
+  "mobileChat.aiPerRun": "Maximum per run",
+  "mobileChat.aiPrompt": "Instruction for the AI",
+  "mobileChat.aiReview": "Review schedule and cost",
+  "mobileChat.aiRuns": "Maximum daily runs",
+  "mobileChat.aiSchedule": "Scheduled AI",
+  "mobileChat.aiScheduleEnded": "Ended",
+  "mobileChat.aiTotal": "Maximum total",
   "twinRef.teach": "Teach a question from this page",
   "twinRef.highlight": "Highlight your exact answer in the source (up to 750 characters)",
   "twinRef.author": "I confirm that I wrote the selected words and allow this Twin to answer private questions on this device with them. The latest source lesson replaces one with the same question.",

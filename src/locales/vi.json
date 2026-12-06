@@ -1,4 +1,12 @@
 {
+  "mobileChat.aiConsent": "Cho phép StartupBot gửi yêu cầu này tới nhà cung cấp AI và trừ tiền trong ví một lần mỗi ngày theo lịch, kể cả khi điện thoại ngoại tuyến? Bạn có thể dừng các lượt sau tại đây.",
+  "mobileChat.aiPerRun": "Tối đa mỗi lượt",
+  "mobileChat.aiPrompt": "Yêu cầu dành cho AI",
+  "mobileChat.aiReview": "Xem lại lịch và chi phí",
+  "mobileChat.aiRuns": "Số lượt chạy hằng ngày tối đa",
+  "mobileChat.aiSchedule": "AI theo lịch",
+  "mobileChat.aiScheduleEnded": "Đã kết thúc",
+  "mobileChat.aiTotal": "Tổng tối đa",
   "twinRef.teach": "Dạy Twin một câu hỏi từ trang này",
   "twinRef.highlight": "Bôi chọn nguyên văn câu trả lời của bạn trong đoạn nguồn (tối đa 750 ký tự)",
   "twinRef.author": "Tôi xác nhận chính tôi là tác giả của phần đã chọn và cho Twin dùng nguyên văn để trả lời riêng trên thiết bị. Trong các bài học từ nguồn, câu hỏi trùng dùng bài học mới nhất.",

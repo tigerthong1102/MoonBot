@@ -1,4 +1,12 @@
 {
+  "mobileChat.aiConsent": "Permitir que o StartupBot envie esta instrução ao provedor de IA e cobre sua carteira uma vez por dia agendado, mesmo com seu telefone offline? Você pode interromper as próximas execuções aqui.",
+  "mobileChat.aiPerRun": "Máximo por execução",
+  "mobileChat.aiPrompt": "Instrução para a IA",
+  "mobileChat.aiReview": "Revisar agenda e custo",
+  "mobileChat.aiRuns": "Máximo de execuções diárias",
+  "mobileChat.aiSchedule": "IA agendada",
+  "mobileChat.aiScheduleEnded": "Encerrada",
+  "mobileChat.aiTotal": "Máximo total",
   "twinRef.teach": "Ensinar uma pergunta desta página",
   "twinRef.highlight": "Selecione sua resposta exata na fonte (até 750 caracteres)",
   "twinRef.author": "Confirmo que escrevi as palavras selecionadas e autorizo o Twin a usá-las em respostas privadas neste dispositivo. A lição de fonte mais recente substitui outra com a mesma pergunta.",

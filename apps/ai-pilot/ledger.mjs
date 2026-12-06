@@ -303,6 +303,7 @@ export class Ledger {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
     this.tx(() => {
       attempt?.requireCurrentSession?.();
+      attempt?.authorize?.(amount);
       this.#allocate(owner,id,fingerprint,amount,model,limits,attempt);
     });
   }

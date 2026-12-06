@@ -86,6 +86,7 @@ export function installReminders({el,t,api,action,owner,locale,status}) {
     revision = list.revision;
     const items = [
       ...report.reminders.map(row=>({at:row.recordedAt,text:t("reminderLabel")+" · "+row.title+" · "+format(row.scheduledFor)})),
+      ...(report.aiRoutineRuns ?? []).filter(run=>run.status==="completed").map(run=>({at:run.finished,text:t("aiSchedule")+" · "+run.output})),
       ...report.lines.map(row=>({at:row.at,text:row.title+" · "+format(row.at)})),
     ].sort((a,b)=>b.at-a.at);
     el("todayList").replaceChildren(...(items.length ? items.map(row=>row.text) : [t("todayEmpty")]).map(text=>{

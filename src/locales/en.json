@@ -1,4 +1,10 @@
 {
+  "zaloPersonalRuntime.directoryNotice": "Load a page of your Zalo contacts to select a direct conversation. Names and IDs are shown locally and are not stored.",
+  "zaloPersonalRuntime.directoryConsent": "I allow this device to load my Zalo contact list.",
+  "zaloPersonalRuntime.directoryLoad": "Load contacts",
+  "zaloPersonalRuntime.previous": "Previous",
+  "zaloPersonalRuntime.next": "Next",
+  "zaloPersonalRuntime.page": "Page",
   "zaloPersonalRuntime.autoConfirm": "Automatically generate and send replies to this selected conversation using the local model, including queued messages.",
   "zaloPersonalRuntime.autoUnavailable": "Automatic replies require the local model pilot to be configured on macOS.",
   "zaloPersonalRuntime.autoState.idle": "Automatic replies are ready.",

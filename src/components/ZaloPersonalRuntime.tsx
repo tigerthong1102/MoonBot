@@ -8,6 +8,7 @@ const path = "/api/zalo-personal/runtime";
 const request = { mode: "same-origin", cache: "no-store", redirect: "error", timeoutMs: 30000 } as const;
 type Grant = { grantId: string; conversationId: string; conversationType: "direct" | "group"; senderId: string };
 type Event = { messageId: string; timestamp: number; text: string };
+type Friend = { id: string; name: string };
 type ReceiverState = "starting" | "connecting" | "listening" | "sending" | "stopping" | "coverage-unknown" | "stopped";
 type AutoState = "idle" | "working" | "paused" | "unknown";
 const parseAutoState = (value: unknown): AutoState | undefined => value === "idle" || value === "working" || value === "paused" || value === "unknown" ? value : undefined;
@@ -22,9 +23,10 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
   const [replySource, setReplySource] = useState<Event>(), [reply, setReply] = useState(""), [sendConfirmed, setSendConfirmed] = useState(false);
   const [sendState, setSendState] = useState<"sent" | "already-sent" | "unknown" | "held">();
   const [autoAvailable, setAutoAvailable] = useState(false), [automatic, setAutomatic] = useState(false), [autoState, setAutoState] = useState<AutoState>();
+  const [directoryConsent, setDirectoryConsent] = useState(false), [friends, setFriends] = useState<Friend[]>(), [page, setPage] = useState(1), [hasMore, setHasMore] = useState(false);
   useEffect(() => { if (!accounts.includes(account)) setAccount(accounts[0] ?? ""); }, [accounts, account]);
   useEffect(() => {
-    setAvailable(false); setGrants([]); setSelected(""); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); setSendState(undefined); setAutomatic(false); setAutoAvailable(false); setAutoState(undefined); setState("stopped");
+    setAvailable(false); setGrants([]); setSelected(""); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); setSendState(undefined); setAutomatic(false); setAutoAvailable(false); setAutoState(undefined); setDirectoryConsent(false); setFriends(undefined); setPage(1); setHasMore(false); setState("stopped");
     if (!account) return;
     const controller = new AbortController();
     void fetch(path, { ...request, method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
@@ -66,7 +68,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
       const sender = kind === "direct" ? conversationId : senderId;
       const result = await call<{ grantId: string }>({ action: "enroll", accountId: account, conversationId, senderId: sender, conversationType: kind, confirmed: true });
       setGrants(current => [...current, { grantId: result.grantId, conversationId, conversationType: kind, senderId: sender }]);
-      setSelected(result.grantId); setConversationId(""); setSenderId(""); setConfirmed(false);
+      setSelected(result.grantId); setAutomatic(false); setConversationId(""); setSenderId(""); setConfirmed(false);
     } catch { setFailed(true); } finally { setBusy(false); }
   }
   async function control(action: "start" | "stop" | "read" | "revoke") {
@@ -98,6 +100,16 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
       if (result.state === "sent" || result.state === "already-sent") setReply("");
     } catch { setSendState("unknown"); setSendConfirmed(false); } finally { setBusy(false); }
   }
+  async function loadDirectory(nextPage: number) {
+    if (!directoryConsent || busy || state !== "stopped" || nextPage < 1 || nextPage > 200) return;
+    setBusy(true); setFailed(false);
+    try {
+      const result = await call<{ friends: Friend[]; hasMore: boolean }>({ action: "directory", accountId: account, page: nextPage, confirmed: true });
+      if (!Array.isArray(result.friends) || result.friends.length > 100 || typeof result.hasMore !== "boolean" || result.friends.some(row => !row ||
+        typeof row.id !== "string" || !/^[1-9][0-9]{0,31}$/.test(row.id) || typeof row.name !== "string" || row.name.length > 128 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(row.name))) throw Error();
+      setFriends(result.friends); setPage(nextPage); setHasMore(result.hasMore);
+    } catch { setFailed(true); } finally { setBusy(false); }
+  }
   if (!available) return null;
   return <section className="grid gap-2 border-t border-hairline pt-3 text-sm" aria-busy={busy}>
     <h4 className="font-medium">{t("zaloPersonalRuntime.title")}</h4><p>{t("zaloPersonalRuntime.notice")}</p>
@@ -105,6 +117,13 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     {failed && <p role="alert">{t("zaloPersonalRuntime.failed")}</p>}
     <p role="status">{t(`zaloPersonalRuntime.state.${state}`)}</p>
     {autoState && <p role="status">{t(`zaloPersonalRuntime.autoState.${autoState}`)}</p>}
+    <p>{t("zaloPersonalRuntime.directoryNotice")}</p>
+    <label><input type="checkbox" checked={directoryConsent} onChange={event => { setDirectoryConsent(event.target.checked); if (!event.target.checked) setFriends(undefined); }} /> {t("zaloPersonalRuntime.directoryConsent")}</label>
+    <button type="button" className="ui-button justify-self-start" disabled={busy || !directoryConsent || state !== "stopped"} onClick={() => void loadDirectory(1)}>{t("zaloPersonalRuntime.directoryLoad")}</button>
+    {friends && <><ul className="grid max-h-48 gap-1 overflow-auto">{friends.map(friend => <li key={friend.id}><button type="button" className="ui-button" disabled={busy || state !== "stopped"}
+      onClick={() => { setKind("direct"); setConversationId(friend.id); setSenderId(""); setConfirmed(false); }}>{friend.name} ({friend.id})</button></li>)}</ul>
+      <div className="flex flex-wrap items-center gap-2"><button type="button" className="ui-button" disabled={busy || state !== "stopped" || page <= 1} onClick={() => void loadDirectory(page - 1)}>{t("zaloPersonalRuntime.previous")}</button>
+        <span>{t("zaloPersonalRuntime.page")} {page}</span><button type="button" className="ui-button" disabled={busy || state !== "stopped" || !hasMore || page >= 200} onClick={() => void loadDirectory(page + 1)}>{t("zaloPersonalRuntime.next")}</button></div></>}
     <form className="grid gap-2" onSubmit={event => void enroll(event)}>
       <label>{t("zaloPersonalRuntime.kind")} <Select value={kind} onChange={event => setKind(event.target.value === "group" ? "group" : "direct")}>
         <option value="direct">{t("zaloPersonalRuntime.direct")}</option><option value="group">{t("zaloPersonalRuntime.group")}</option></Select></label>

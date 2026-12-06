@@ -1,4 +1,10 @@
 {
+  "zaloPersonalRuntime.directoryNotice": "Carregue uma página de contatos do Zalo para escolher uma conversa direta. Nomes e IDs são exibidos localmente e não são armazenados.",
+  "zaloPersonalRuntime.directoryConsent": "Permito que este dispositivo carregue meus contatos do Zalo.",
+  "zaloPersonalRuntime.directoryLoad": "Carregar contatos",
+  "zaloPersonalRuntime.previous": "Anterior",
+  "zaloPersonalRuntime.next": "Próxima",
+  "zaloPersonalRuntime.page": "Página",
   "zaloPersonalRuntime.autoConfirm": "Autorizar o modelo local a criar e enviar respostas automaticamente para esta conversa, incluindo mensagens pendentes.",
   "zaloPersonalRuntime.autoUnavailable": "Respostas automáticas exigem o teste do modelo local configurado no macOS.",
   "zaloPersonalRuntime.autoState.idle": "Respostas automáticas prontas.",

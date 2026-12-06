@@ -27,7 +27,7 @@ struct MobileTextImportSheet: View {
             }
             .navigationTitle("Import text")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText, UTType(filenameExtension: "md") ?? .plainText]) { result in
+            .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText, .commaSeparatedText, UTType(filenameExtension: "md") ?? .plainText]) { result in
                 switch result {
                 case .success(let url):
                     error = nil
@@ -55,7 +55,7 @@ struct MobileTextImportSheet: View {
         if let problem = failure as? MobileTextDraft.Problem, problem == .tooLarge {
             error = "The file and draft together must fit within 8 KiB."
         } else {
-            error = "Choose a nonempty UTF-8 .txt or .md file."
+            error = "Choose a nonempty UTF-8 .txt, .md or .csv file."
         }
     }
 }

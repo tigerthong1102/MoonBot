@@ -66,6 +66,7 @@ struct ChatView: View {
         guard request.store == draftRequest.store, request.revision == session.clientRevision else { return }
         if request.thread == threadId {
             guard draftScope == scope else { return }
+            textImport = nil
             verifiedDraft = nil
             temporaryText.reject(request.key, text: draft)
             draftScope = nil
@@ -711,7 +712,7 @@ struct ChatView: View {
             ) { showingPhotoPicker = true },
             session.isMobileAccount ? PlusAction(
                 id: "import-text", systemImage: "doc.text", title: "Import text",
-                subtitle: "Preview a .txt or .md file", disabled: sendingMessage || dictation.isListening || dictation.isStarting
+                subtitle: "Preview a .txt, .md or .csv file", disabled: sendingMessage || dictation.isListening || dictation.isStarting
             ) {
                 guard let connectionID = session.connection?.id else { return }
                 textImport = TextImportTarget(connectionID: connectionID, revision: session.clientRevision, threadID: threadId)

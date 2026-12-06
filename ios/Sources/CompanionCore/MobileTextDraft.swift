@@ -7,12 +7,39 @@ public enum MobileTextDraft {
         case invalidFile, tooLarge
     }
 
+    // Only cancel crosses threads. Foundation explicitly permits calling it from any thread.
+    private struct ReadCancellation: @unchecked Sendable {
+        let coordinator: NSFileCoordinator
+        func cancel() { coordinator.cancel() }
+    }
+
     public static func read(_ url: URL) async throws -> String {
-        guard url.isFileURL, ["txt", "md"].contains(url.pathExtension.lowercased()) else {
+        guard url.isFileURL, ["txt", "md", "csv"].contains(url.pathExtension.lowercased()) else {
             throw Problem.invalidFile
         }
+        try Task.checkCancellation()
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let coordinator = NSFileCoordinator()
+        let cancellation = ReadCancellation(coordinator: coordinator)
+        return try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            var error: NSError?
+            var result: Result<String, Error>?
+            coordinator.coordinate(readingItemAt: url, options: [], error: &error) { readableURL in
+                result = Result { try readContents(at: readableURL) }
+            }
+            try Task.checkCancellation()
+            if let error { throw error }
+            guard let result else { throw Problem.invalidFile }
+            return try result.get()
+        } onCancel: {
+            cancellation.cancel()
+        }
+    }
+
+    private static func readContents(at url: URL) throws -> String {
+        try Task.checkCancellation()
         let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard values.isRegularFile == true, values.isSymbolicLink != true else { throw Problem.invalidFile }
         guard (values.fileSize ?? 0) <= maximumBytes else { throw Problem.tooLarge }

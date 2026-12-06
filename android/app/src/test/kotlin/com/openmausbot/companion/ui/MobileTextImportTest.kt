@@ -14,6 +14,10 @@ class MobileTextImportTest {
         assertTrue(MobileTextImport.accepts("Ghi chú.TXT", "text/plain"))
         assertTrue(MobileTextImport.accepts("Ghi chú.md", "text/markdown"))
         assertTrue(MobileTextImport.accepts("Ghi chú.md", "text/plain"))
+        assertTrue(MobileTextImport.accepts("Sổ.CSV", "text/csv"))
+        assertTrue(MobileTextImport.accepts("Sổ.csv", "text/plain"))
+        assertFalse(MobileTextImport.accepts("Sổ.md", "text/csv"))
+        assertFalse(MobileTextImport.accepts("Sổ.csv", "application/vnd.ms-excel"))
         assertFalse(MobileTextImport.accepts("workbook.xlsx", "text/plain"))
         assertFalse(MobileTextImport.accepts("disguised.txt", "application/pdf"))
         assertFalse(MobileTextImport.accepts("disguised.md", "application/octet-stream"))
@@ -30,6 +34,14 @@ class MobileTextImportTest {
         assertEquals("Tóm tắt:\n$text", MobileTextImport.append("Tóm tắt:", imported))
         assertEquals("Tóm tắt:\n$text", MobileTextImport.append("Tóm tắt:\n", imported))
         assertEquals(text, MobileTextImport.append("", imported))
+    }
+
+    @Test
+    fun preservesCsvAsLiteralDraftText() {
+        val csv = "Mã;Tiền;Ghi chú\r\n0012;-12,50;\"dòng 1\r\ndòng 2\"\r\n0013;=1+2;\"a,b\""
+        val preview = MobileTextImport.decode(("\uFEFF" + csv).byteInputStream())
+        assertEquals(csv, preview)
+        assertEquals("Sổ\n$csv", MobileTextImport.append("Sổ", preview))
     }
 
     @Test

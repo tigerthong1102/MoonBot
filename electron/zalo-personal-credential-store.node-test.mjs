@@ -39,6 +39,11 @@ test("rejects malformed or oversized credentials and unsealed Linux storage", as
   assert.equal(result.ok, false);
 });
 
+test("rejects unreadable saved rows instead of treating them as absent", async () => {
+  const handler = createZaloPersonalCredentialHandler({ read: () => ({ zaloPersonalCredentials: [{ accountId: "1", revision: "broken", credential: secret }] }), update: async () => {} });
+  assert.equal((await handler(message("get"))).ok, false);
+});
+
 test("concurrent saves from the same revision cannot overwrite each other", async () => {
   const state = createSecureCredentialState({}, async () => {});
   const handler = createZaloPersonalCredentialHandler({ read: state.read, update: state.update });

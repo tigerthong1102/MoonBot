@@ -1,4 +1,3 @@
-import { Zalo } from "zca-js";
 import type { DatabaseSync } from "node:sqlite";
 import { createZaloInbox } from "./zalo-inbox.ts";
 import { zaloWrite } from "./zalo-write.ts";
@@ -13,7 +12,7 @@ interface Listener {
 interface PersonalApi { getOwnId(): string; listener: Listener; sendMessage?: (text: string, threadId: string, type: number) => Promise<unknown> }
 type Client = { login(credentials: unknown): Promise<PersonalApi> };
 type State = "starting" | "connecting" | "listening" | "coverage-unknown" | "stopped";
-type Active = { accountId: string; grantId: string; state: State; db: DatabaseSync; release: () => void; listener?: Listener; api?: PersonalApi;
+type Active = { accountId: string; grantId: string; state: State; controller: AbortController; db: DatabaseSync; release: () => void; listener?: Listener; api?: PersonalApi;
   sending?: boolean; pendingStop?: State; handlers: Map<string, (...args: never[]) => void> };
 const id = /^[1-9][0-9]{0,31}$/;
 const ignoreError = () => {};
@@ -28,6 +27,7 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     if (!session || (accountId && session.accountId !== accountId)) return true;
     if (session.sending && !force) { session.pendingStop = result; return false; }
     active = undefined; last = { accountId: session.accountId, state: result };
+    session.controller.abort();
     if (session.listener) {
       for (const [event, handler] of session.handlers) session.listener.off(event, handler);
       session.listener.on("error", ignoreError);
@@ -45,12 +45,15 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     try {
       const inbox = createZaloInbox(db, now), grant = inbox.grant(grantId);
       if (!grant || grant.adapter !== "personal" || grant.accountId !== accountId) throw Error("unavailable");
-      session = { accountId, grantId, state: "starting", db, release, handlers: new Map() }; active = session; last = { accountId, state: "starting" };
+      session = { accountId, grantId, state: "starting", controller: new AbortController(), db, release, handlers: new Map() }; active = session; last = { accountId, state: "starting" };
       const current = () => active === session && options.enabled() && !blocked.has(accountId) && !session?.pendingStop;
       const saved = await options.credentials.request("get", accountId);
       if (!current() || !saved.credential) throw Error("unavailable");
       const credentials: unknown = JSON.parse(saved.credential);
-      const client = options.client?.() ?? new Zalo({ logging: false, selfListen: false }) as unknown as Client;
+      const signal = session.controller.signal;
+      const client = options.client?.() ?? new (await import("zca-js")).Zalo({ logging: false, selfListen: false, checkUpdate: false,
+        polyfill: (input, init) => fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal }) }) as unknown as Client;
+      if (!current()) throw Error("unavailable");
       const api = await client.login(credentials);
       if (!current() || api.getOwnId() !== accountId) throw Error("unavailable");
       const listener = api.listener; session.listener = listener; session.api = api;

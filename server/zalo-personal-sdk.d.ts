@@ -6,7 +6,7 @@ declare module "zca-js" {
     getCookie(): { toJSON(): { cookies?: unknown[] } };
   }
   export class Zalo {
-    constructor(options?: { logging?: boolean; selfListen?: boolean });
+    constructor(options?: { logging?: boolean; selfListen?: boolean; checkUpdate?: boolean; polyfill?: typeof fetch });
     loginQR(options: undefined, callback: (event: QrEvent) => void): Promise<API>;
   }
 }

@@ -32,3 +32,22 @@ it("shows account review before securely saving a personal session", async () =>
     expect(host.textContent).toContain("Đã lưu phiên an toàn");
   } finally { flushSync(() => root.unmount()); }
 });
+
+it("resumes polling after a transient status failure", async () => {
+  setLocale("vi"); const id = "71ab96cd-b118-4055-9f3f-d8d1b66ee900"; let checks = 0;
+  vi.stubGlobal("fetch", async (_path: string, init?: RequestInit) => {
+    if (!init?.method) return Response.json({ available: true, accounts: [] });
+    const body = JSON.parse(String(init.body));
+    if (body.action === "begin") return Response.json({ id });
+    if (body.action === "status") return ++checks === 1 ? new Response("unavailable", { status: 503 }) : Response.json({ state: "review", accountId: "123", name: "Fixture" });
+    return Response.json({});
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    await act(async () => { root.render(createElement(ZaloPersonalLogin)); });
+    await act(async () => { host.querySelector("button")!.click(); });
+    expect(checks).toBe(1);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 2200)); });
+    expect(checks).toBeGreaterThanOrEqual(2); expect(host.textContent).toContain("Fixture");
+  } finally { flushSync(() => root.unmount()); }
+});

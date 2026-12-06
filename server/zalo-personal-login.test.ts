@@ -49,3 +49,32 @@ it.each(["disabled", "aborted"])("rolls back a just-saved session when %s during
   await expect(saving).rejects.toThrow(); expect(request.mock.calls[2]?.[0]).toBe("delete");
   login.cancel();
 });
+
+it("rolls back only its own committed revision after an uncertain write", async () => {
+  const client = { loginQR: async () => api } as Pick<Zalo, "loginQR">;
+  let proposed = "", reads = 0;
+  const request = vi.fn(async (action: string, _account: string, _revision?: string | null, _value?: string, revision?: string) => {
+    if (action === "get") return ++reads === 1 ? {} : { revision: proposed, credential: "fixture" };
+    if (action === "put") { proposed = revision!; throw Error("timeout"); }
+    return {};
+  });
+  const login = createZaloPersonalLogin({ allowed: () => true, createClient: () => client, credentials: { request } as unknown as ZaloPersonalDesktopCredentials });
+  const id = login.start(); await vi.waitFor(() => expect(login.status(id)?.state).toBe("review"));
+  await expect(login.save(id, "123")).rejects.toThrow();
+  expect(request.mock.calls.at(-1)).toEqual(["delete", "123", proposed]);
+  expect(login.status(id)?.state).toBe("failed"); login.cancel();
+});
+
+it("does not undo another writer after an uncertain save", async () => {
+  const client = { loginQR: async () => api } as Pick<Zalo, "loginQR">;
+  let reads = 0;
+  const request = vi.fn(async (action: string) => {
+    if (action === "get") return ++reads === 1 ? {} : { revision: "71ab96cd-b118-4055-9f3f-d8d1b66ee900", credential: "fixture" };
+    if (action === "put") throw Error("timeout");
+    return {};
+  });
+  const login = createZaloPersonalLogin({ allowed: () => true, createClient: () => client, credentials: { request } as unknown as ZaloPersonalDesktopCredentials });
+  const id = login.start(); await vi.waitFor(() => expect(login.status(id)?.state).toBe("review"));
+  await expect(login.save(id, "123")).rejects.toThrow();
+  expect(request.mock.calls.map(call => call[0])).toEqual(["get", "put", "get"]); login.cancel();
+});

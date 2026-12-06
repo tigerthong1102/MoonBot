@@ -5,7 +5,8 @@ import { createSecureCredentialState } from "./secure-credential-state.mjs";
 import { createZaloPersonalCredentialHandler, createZaloPersonalCredentialReceiver } from "./zalo-personal-credential-store.mjs";
 
 const secret = JSON.stringify({ imei: "fixture-device", userAgent: "fixture-agent", cookie: [{ key: "fixture", value: "secret" }] });
-const message = (action, extra = {}) => ({ type: "openmausbot:zalo-personal-credential", requestId: randomUUID(), accountId: "1", action, ...extra });
+const message = (action, extra = {}) => ({ type: "openmausbot:zalo-personal-credential", requestId: randomUUID(), accountId: "1", action,
+  ...(["put", "delete"].includes(action) ? { expiresAt: Date.now() + 14000 } : {}), ...(action === "put" ? { newRevision: randomUUID() } : {}), ...extra });
 
 test("personal credentials use the shared sealed store and reject stale updates", async () => {
   let written;
@@ -47,4 +48,13 @@ test("concurrent saves from the same revision cannot overwrite each other", asyn
     handler(message("put", { expectedRevision: first.revision, credential: secret })),
   ]);
   assert.deepEqual(results.map(result => result.ok).sort(), [false, true]);
+});
+
+test("rolls back an encrypted write that completes after its request expires", async () => {
+  let time = 1000, written, calls = 0;
+  const state = createSecureCredentialState({ unrelated: "keep" }, async next => { written = next; if (++calls === 1) time = 3000; });
+  const handler = createZaloPersonalCredentialHandler({ read: state.read, update: state.update, now: () => time });
+  const saved = await handler(message("put", { expectedRevision: null, credential: secret, expiresAt: 2000 }));
+  assert.equal(saved.ok, false); assert.deepEqual(state.read(), { unrelated: "keep" });
+  assert.deepEqual(written, { unrelated: "keep" }); assert.equal(calls, 2);
 });

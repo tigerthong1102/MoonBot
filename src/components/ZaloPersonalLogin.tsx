@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
-import { api } from "@/state/api";
+import { api, ApiError } from "@/state/api";
 
 const path = "/api/zalo-personal/login";
 const request = { mode: "same-origin", cache: "no-store", redirect: "error", timeoutMs: 15000 } as const;
@@ -34,9 +34,14 @@ export function ZaloPersonalLogin() {
         if (value.qr && (value.qr.length > 256022 || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(value.qr))) throw Error();
         if (value.accountId && !/^[1-9][0-9]{0,31}$/.test(value.accountId)) throw Error();
         if (value.name && (typeof value.name !== "string" || value.name.length > 128 || /[\p{Cc}\p{Cf}]/u.test(value.name))) throw Error();
-        setStatus(value);
+        setFailed(false); setStatus(value);
         if (value.state === "waiting" || value.state === "scanned") timer = window.setTimeout(check, 2000);
-      }).catch(() => { if (!controller.signal.aborted) setFailed(true); }); };
+      }).catch(error => {
+        if (controller.signal.aborted || id.current !== attempt) return;
+        setFailed(true);
+        if (error instanceof ApiError && (error.status === 403 || error.status === 409)) setStatus({ state: error.status === 409 ? "expired" : "failed" });
+        else timer = window.setTimeout(check, 2000);
+      }); };
     check(); return () => { controller.abort(); window.clearTimeout(timer); };
   }, [attempt, status?.state]);
   async function begin() {

@@ -60,12 +60,14 @@ export function createZaloPersonalLogin(options: { allowed: () => boolean; crede
     const attempt = current;
     if (!attempt || attempt.id !== id || !valid(attempt) || attempt.state !== "review" || attempt.accountId !== accountId || !attempt.api || removing.has(accountId) || signal?.aborted) throw Error("unavailable");
     attempt.state = "saving";
+    let pendingRevision: string | undefined, previous: { revision?: string; credential?: string } | undefined;
     try {
       const ctx = attempt.api.getContext(), cookies = attempt.api.getCookie().toJSON().cookies;
       const value = JSON.stringify({ imei: ctx.imei, userAgent: ctx.userAgent, cookie: cookies, ...(ctx.language ? { language: ctx.language } : {}) });
-      const previous = await options.credentials.request("get", accountId);
+      previous = await options.credentials.request("get", accountId);
       if (current !== attempt || !options.allowed() || signal?.aborted) throw Error("unavailable");
-      const saved = await options.credentials.request("put", accountId, previous.revision ?? null, value);
+      pendingRevision = randomUUID();
+      const saved = await options.credentials.request("put", accountId, previous.revision ?? null, value, pendingRevision);
       if (current !== attempt || !options.allowed() || signal?.aborted) {
         if (saved.revision) {
           if (previous.credential) await options.credentials.request("put", accountId, saved.revision, previous.credential);
@@ -75,7 +77,18 @@ export function createZaloPersonalLogin(options: { allowed: () => boolean; crede
       }
       attempt.state = "saved"; attempt.api = undefined;
       return true;
-    } catch { if (current === attempt) { attempt.state = "failed"; attempt.api = undefined; } throw Error("unavailable"); }
+    } catch {
+      if (pendingRevision && previous) {
+        try {
+          const actual = await options.credentials.request("get", accountId);
+          if (actual.revision === pendingRevision) {
+            if (previous.credential) await options.credentials.request("put", accountId, pendingRevision, previous.credential);
+            else await options.credentials.request("delete", accountId, pendingRevision);
+          }
+        } catch {}
+      }
+      if (current === attempt) { attempt.state = "failed"; attempt.api = undefined; } throw Error("unavailable");
+    }
   }
   async function list() {
     if (!options.allowed()) throw Error("unavailable");

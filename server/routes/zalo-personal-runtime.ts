@@ -12,7 +12,7 @@ const action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list"), accountId: id }).strict(),
   z.object({ action: z.literal("enroll"), accountId: id, conversationId: id, senderId: id,
     conversationType: z.enum(["direct", "group"]), confirmed: z.literal(true) }).strict(),
-  z.object({ action: z.literal("start"), accountId: id, grantId }).strict(),
+  z.object({ action: z.literal("start"), accountId: id, grantId, automatic: z.boolean().optional(), autoConfirmed: z.literal(true).optional() }).strict(),
   z.object({ action: z.literal("stop"), accountId: id }).strict(),
   z.object({ action: z.literal("status"), accountId: id }).strict(),
   z.object({ action: z.literal("read"), accountId: id, grantId }).strict(),
@@ -34,7 +34,7 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
       const input = parsed.data;
       if (!enabled() || res.destroyed) return;
       if (input.action === "stop") return json(res, 200, { state: runtime.stop(input.accountId) ? "stopped" : "stopping" });
-      if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId), activeGrantId: runtime.activeGrantId(input.accountId) });
+      if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId), activeGrantId: runtime.activeGrantId(input.accountId), autoAvailable: runtime.autoAvailable(), autoState: runtime.autoStatus(input.accountId), activeScope: runtime.activeScope(input.accountId), oversizedCount: runtime.oversizedCount(input.accountId), sendHeld: runtime.sendHeld(input.accountId) });
       if (!(await login.list()).includes(input.accountId) || !enabled() || res.destroyed) return json(res, 409, { error: "account-unavailable" });
       if (input.action === "send") {
         const result = await runtime.send(input.accountId, input.grantId, input.sourceId, input.text);
@@ -42,9 +42,10 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         return;
       }
       if (input.action === "start") {
+        if (input.automatic && !input.autoConfirmed) return json(res, 400, { error: "confirmation-required" });
         const disconnect = () => runtime.stop(input.accountId); res.once("close", disconnect);
-        try { await runtime.start(input.accountId, input.grantId); } finally { res.off("close", disconnect); }
-        if (!res.destroyed) return json(res, 200, { state: runtime.status(input.accountId) });
+        try { await runtime.start(input.accountId, input.grantId, input.automatic === true); } finally { res.off("close", disconnect); }
+        if (!res.destroyed) return json(res, 200, { state: runtime.status(input.accountId), autoState: runtime.autoStatus(input.accountId), ...(runtime.sendHeld(input.accountId) ? { sendHeld: true } : {}) });
         runtime.stop(input.accountId); return;
       }
       let release: (() => void) | undefined, unblock: (() => void) | undefined;
@@ -63,7 +64,19 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         }
         const grant = inbox.grant(input.grantId);
         if (!grant || grant.adapter !== "personal" || grant.accountId !== input.accountId) return json(res, 404, { error: "scope-unavailable" });
-        if (input.action === "read") return json(res, 200, { events: inbox.readLatest(input.grantId, 100) });
+        if (input.action === "read") {
+          const events = inbox.readLatest(input.grantId, 100);
+          const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_oversized'").get();
+          const oversized = exists ? db.prepare(`SELECT e.adapter,e.accountId,e.conversationId,g.conversationType,e.messageId,g.senderId,e.timestamp,e.text,e.direction
+            FROM zalo_personal_oversized o JOIN zalo_events e ON e.grantId=o.grantId AND e.messageId=o.sourceId JOIN zalo_grants g ON g.grantId=e.grantId
+            WHERE o.grantId=? AND NOT EXISTS (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)
+            ORDER BY e.timestamp,e.messageId LIMIT 99`).all(input.grantId, input.accountId) : [];
+          const sources = new Set(oversized.map(event => event.messageId));
+          const pending = exists ? db.prepare(`SELECT 1 FROM zalo_personal_oversized o WHERE o.grantId=? AND o.sourceId=? AND NOT EXISTS
+            (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)`) : undefined;
+          return json(res, 200, { events: [...oversized.map(event => ({ ...event, needsManualReply: true })),
+            ...events.filter(event => !sources.has(event.messageId)).slice(-(100 - oversized.length)).map(event => ({ ...event, needsManualReply: !!pending?.get(input.grantId, event.messageId, input.accountId) }))] });
+        }
         db.exec("CREATE TABLE IF NOT EXISTS zalo_personal_account_holds(accountId TEXT PRIMARY KEY)");
         const store = db;
         const removed = zaloWrite(store, () => {
@@ -72,7 +85,10 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
             store.prepare("INSERT OR IGNORE INTO zalo_personal_account_holds VALUES(?)").run(input.accountId);
           return inbox.revoke(input.grantId);
         });
-        return json(res, 200, { removed });
+        const receiptsExist = store.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get();
+        const held = !!store.prepare("SELECT 1 FROM zalo_personal_account_holds WHERE accountId=?").get(input.accountId) ||
+          (!!receiptsExist && !!store.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND state='unknown' LIMIT 1").get(input.accountId));
+        return json(res, 200, { removed, ...(held ? { sendHeld: true } : {}) });
       } finally { try { db?.close(); } finally { try { release?.(); } finally { unblock?.(); } } }
     } catch { if (!res.destroyed) return json(res, 503, { error: "runtime-unavailable" }); }
   };

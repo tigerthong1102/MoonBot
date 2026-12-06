@@ -29,6 +29,7 @@ import { createZaloPersonalRuntime } from "../zalo-personal-runtime.ts";
 import { acquireZaloPersonalLease } from "../zalo-personal-lease.ts";
 import { openZaloPrivateDatabase } from "../zalo-private-database.ts";
 import { createZaloPersonalRuntimeRoutes } from "./zalo-personal-runtime.ts";
+import { isZaloLocalModel } from "../zalo-owner-local-model.ts";
 import { eraseZaloPersonalAccount } from "../zalo-personal-removal.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -116,7 +117,9 @@ export function createDesktopImportRoutes(deps: SetupImportRouteDeps): RouteHand
   const openPersonalDb = () => openZaloPrivateDatabase(homedir(), "inbox.sqlite", true);
   const lease = (accountId: string) => acquireZaloPersonalLease(homedir(), accountId);
   const personalRuntime = deps.zaloPersonalCredentials && createZaloPersonalRuntime({ enabled: runtimeEnabled,
-    credentials: deps.zaloPersonalCredentials, openDatabase: openPersonalDb, acquireLease: lease });
+    credentials: deps.zaloPersonalCredentials, openDatabase: openPersonalDb, acquireLease: lease,
+    autoConfig: () => process.platform === "darwin" && process.env.STARTUPBOT_ZALO_PERSONAL_AUTO_REPLY === "1" && isZaloLocalModel(process.env.STARTUPBOT_ZALO_OWNER_LOCAL_MODEL ?? "")
+      ? process.env.STARTUPBOT_ZALO_OWNER_LOCAL_MODEL : undefined });
   const personal = deps.zaloPersonalCredentials && personalRuntime && createZaloPersonalLogin({ allowed: personalEnabled,
     credentials: deps.zaloPersonalCredentials, onRemove: accountId => {
       const unblock = personalRuntime.blockAccount(accountId);

@@ -14,7 +14,7 @@ import { createZaloPersonalRuntimeRoutes } from "./zalo-personal-runtime.ts";
 it("requires an owner-authorized account and restricts each scope to its account", async () => {
   const home = mkdtempSync(join(tmpdir(), "zalo-personal-route-"));
   const login = { list: async () => ["123"] } as unknown as ReturnType<typeof createZaloPersonalLogin>;
-  const unblock = vi.fn(), runtime = { stop: vi.fn(), status: () => "stopped", blockAccount: () => unblock } as unknown as ReturnType<typeof createZaloPersonalRuntime>;
+  const unblock = vi.fn(), start = vi.fn(async () => true), runtime = { stop: vi.fn(), status: () => "stopped", start, autoStatus: () => "idle", autoAvailable: () => true, sendHeld: () => false, blockAccount: () => unblock } as unknown as ReturnType<typeof createZaloPersonalRuntime>;
   let auth: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
   const open = () => new DatabaseSync(join(home, "inbox.sqlite"));
   const route = createZaloPersonalRuntimeRoutes(true, () => true, runtime, login, open, () => () => {});
@@ -31,6 +31,9 @@ it("requires an owner-authorized account and restricts each scope to its account
     expect((await call({ action: "enroll", accountId: "123", conversationId: "321", senderId: "999", conversationType: "direct", confirmed: true })).status).toBe(400);
     const response = await call({ action: "enroll", accountId: "123", conversationId: "321", senderId: "321", conversationType: "direct", confirmed: true });
     expect(response.status).toBe(200); const { grantId } = await response.json() as { grantId: string };
+    expect((await call({ action: "start", accountId: "123", grantId, automatic: true })).status).toBe(400);
+    expect((await call({ action: "start", accountId: "123", grantId, automatic: true, autoConfirmed: true })).status).toBe(200);
+    expect(start).toHaveBeenCalledExactlyOnceWith("123", grantId, true);
     expect((await call({ action: "read", accountId: "999", grantId })).status).toBe(409);
     expect(await (await call({ action: "read", accountId: "123", grantId })).json()).toEqual({ events: [] });
     expect(await (await call({ action: "revoke", accountId: "123", grantId, confirmed: true })).json()).toEqual({ removed: true });
@@ -69,18 +72,26 @@ it.skipIf(process.platform === "win32")("connects scoped messages through the ow
       INSERT INTO zalo_events(grantId,adapter,accountId,conversationId,conversationType,messageId,timestamp,text,direction,expires)
       SELECT ?, 'personal', '123', '321', 'direct', 'filler-' || x, 1, 'older', 'incoming', ? FROM n`).run(grantId, Date.now() + 60000); fixtureDb.close();
     listener.emit("message", { type: 0, threadId: "321", isSelf: false, data: { uidFrom: "321", idTo: "123", msgType: "webchat", msgId: "42", ts: String(Date.now()), content: "fixture" } });
-    const read = await (await call({ action: "read", accountId: "123", grantId })).json() as { events: { text: string }[] };
-    expect(read.events).toHaveLength(100); expect(read.events.at(-1)?.text).toBe("fixture");
+    const markerDb = open();
+    markerDb.exec(`CREATE TABLE zalo_personal_oversized(grantId TEXT NOT NULL, sourceId TEXT NOT NULL, PRIMARY KEY(grantId,sourceId));
+      CREATE TABLE zalo_personal_send_receipts(accountId TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE, sourceId TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(accountId,grantId,sourceId));`);
+    markerDb.prepare("INSERT INTO zalo_personal_oversized VALUES(?,?)").run(grantId, "filler-1");
+    markerDb.prepare("INSERT INTO zalo_personal_oversized VALUES(?,?)").run(grantId, "42"); markerDb.close();
+    const read = await (await call({ action: "read", accountId: "123", grantId })).json() as { events: { text: string; needsManualReply: boolean }[] };
+    expect(read.events.some(row => row.text === "older")).toBe(true);
+    expect(read.events.find(row => row.text === "fixture")?.needsManualReply).toBe(true);
     expect((await call({ action: "send", accountId: "123", grantId, sourceId: "42", text: "reply" })).status).toBe(400);
     const sending = { action: "send", accountId: "123", grantId, sourceId: "42", text: "reply", confirmed: true };
     expect(await (await call(sending)).json()).toEqual({ state: "sent" });
     expect(await (await call(sending)).json()).toEqual({ state: "already-sent" });
+    expect((await (await call({ action: "read", accountId: "123", grantId })).json() as { events: { text: string; needsManualReply: boolean }[] }).events.find(row => row.text === "fixture")?.needsManualReply).toBe(false);
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith("reply", "321", 0);
     const holdDb = open(); holdDb.prepare("UPDATE zalo_personal_send_receipts SET state='unknown' WHERE grantId=?").run(grantId); holdDb.close();
-    expect(await (await call({ action: "revoke", accountId: "123", grantId, confirmed: true })).json()).toEqual({ removed: true });
+    expect(await (await call({ action: "revoke", accountId: "123", grantId, confirmed: true })).json()).toEqual({ removed: true, sendHeld: true });
     expect(listener.stop).toHaveBeenCalledOnce(); expect(runtime.status("123")).toBe("stopped");
     const second = await (await call({ action: "enroll", accountId: "123", conversationId: "654", senderId: "654", conversationType: "direct", confirmed: true })).json() as { grantId: string };
     await call({ action: "start", accountId: "123", grantId: second.grantId });
+    expect((await (await call({ action: "status", accountId: "123" })).json() as { sendHeld: boolean }).sendHeld).toBe(true);
     listener.emit("message", { type: 0, threadId: "654", isSelf: false, data: { uidFrom: "654", idTo: "123", msgType: "webchat", msgId: "43", ts: String(Date.now()), content: "fixture" } });
     expect(await (await call({ action: "send", accountId: "123", grantId: second.grantId, sourceId: "43", text: "reply", confirmed: true })).json()).toEqual({ state: "held" });
     expect(sendMessage).toHaveBeenCalledOnce();

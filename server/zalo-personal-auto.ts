@@ -5,7 +5,7 @@ type AutoState = "idle" | "working" | "paused" | "unknown";
 type Draft = (text: string, signal: AbortSignal, beforePrompt: () => boolean) => Promise<string | typeof ZALO_CONTEXT_EXCEEDED | undefined>;
 
 export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: string; grantId: string; allowed: () => boolean;
-  draft: Draft; send: (sourceId: string, text: string) => Promise<string>; now?: () => number }) {
+  draft: Draft; send: (sourceId: string, text: string) => Promise<string>; pendingSend?: () => Promise<void> | undefined; now?: () => number }) {
   const { db, accountId, grantId } = options, now = options.now ?? Date.now, controller = new AbortController();
   let state: AutoState = "idle", running = false;
   db.exec(`CREATE TABLE IF NOT EXISTS zalo_personal_auto_queue (
@@ -13,8 +13,12 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
     CREATE TABLE IF NOT EXISTS zalo_personal_send_receipts (
       accountId TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE,
       sourceId TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(accountId,grantId,sourceId));
+    CREATE TABLE IF NOT EXISTS zalo_personal_oversized (
+      grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE, sourceId TEXT NOT NULL, PRIMARY KEY(grantId,sourceId));
     CREATE TRIGGER IF NOT EXISTS zalo_personal_forget_queue AFTER DELETE ON zalo_events BEGIN
-      DELETE FROM zalo_personal_auto_queue WHERE grantId=OLD.grantId AND sourceId=OLD.messageId; END`);
+      DELETE FROM zalo_personal_auto_queue WHERE grantId=OLD.grantId AND sourceId=OLD.messageId; END;
+    CREATE TRIGGER IF NOT EXISTS zalo_personal_forget_oversized AFTER DELETE ON zalo_events BEGIN
+      DELETE FROM zalo_personal_oversized WHERE grantId=OLD.grantId AND sourceId=OLD.messageId; END`);
   const allowed = () => !controller.signal.aborted && options.allowed();
   function source(sourceId: string) {
     if (!allowed()) return;
@@ -31,13 +35,22 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
     db.prepare("INSERT INTO zalo_personal_auto_queue VALUES(?,?)").run(grantId, sourceId); return true;
   }
   async function drain() {
-    if (running || state === "paused" || state === "unknown" || !allowed()) return;
+    if (running || state === "paused" || state === "unknown" || controller.signal.aborted) return;
     running = true;
     try {
       while (allowed()) {
+        let pending: Promise<void> | undefined;
+        while ((pending = options.pendingSend?.())) await pending;
+        if (!allowed()) return;
         if (db.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND state='unknown' LIMIT 1").get(accountId)) { state = "unknown"; return; }
         const next = db.prepare("SELECT sourceId FROM zalo_personal_auto_queue WHERE grantId=? ORDER BY rowid LIMIT 1").get(grantId) as { sourceId: string } | undefined;
         if (!next) { state = "idle"; return; }
+        if (db.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND grantId=? AND sourceId=? AND state='sent'").get(accountId, grantId, next.sourceId)) {
+          db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue;
+        }
+        if (db.prepare("SELECT 1 FROM zalo_personal_oversized WHERE grantId=? AND sourceId=?").get(grantId, next.sourceId)) {
+          db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue;
+        }
         const original = source(next.sourceId);
         if (!original) { db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue; }
         state = "working";
@@ -48,7 +61,21 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
         };
         const draft = await options.draft(original.text, controller.signal, current);
         if (!allowed()) return;
+        if (draft === ZALO_CONTEXT_EXCEEDED) {
+          if (!current()) {
+            if (source(next.sourceId)) { state = "paused"; return; }
+            db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue;
+          }
+          db.prepare("INSERT OR IGNORE INTO zalo_personal_oversized VALUES(?,?)").run(grantId, next.sourceId);
+          db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue;
+        }
         if (typeof draft !== "string" || !draft.trim() || draft.length > 2000 || !current()) { state = "paused"; return; }
+        while ((pending = options.pendingSend?.())) await pending;
+        if (!allowed()) return;
+        if (!current()) {
+          if (source(next.sourceId)) { state = "paused"; return; }
+          db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue;
+        }
         const result = await options.send(next.sourceId, draft);
         if (!allowed()) return;
         if (result === "sent" || result === "already-sent") {
@@ -56,7 +83,7 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
         }
         state = result === "unknown" || result === "held" ? "unknown" : "paused"; return;
       }
-    } catch { if (allowed()) state = "paused"; }
+    } catch { if (!controller.signal.aborted) state = "paused"; }
     finally { running = false; }
   }
   function kick() { void drain(); }

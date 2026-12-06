@@ -72,12 +72,21 @@ it.skipIf(process.platform === "win32")("connects scoped messages through the ow
     const { grantId } = enrolled;
     expect(await (await call({ action: "start", accountId: "123", grantId })).json()).toEqual({ state: "listening" });
     listener.emit("message", { type: 0, threadId: "321", isSelf: false, data: { uidFrom: "321", idTo: "123", msgType: "webchat", msgId: "42", ts: String(Date.now()), content: "fixture" } });
-    const read = await (await call({ action: "read", accountId: "123", grantId })).json() as { events: { text: string }[] };
+    const fixtureDb = open();
+    fixtureDb.exec(`CREATE TABLE zalo_personal_oversized(grantId TEXT NOT NULL, sourceId TEXT NOT NULL, PRIMARY KEY(grantId,sourceId));
+      CREATE TABLE zalo_personal_send_receipts(accountId TEXT NOT NULL, grantId TEXT NOT NULL, sourceId TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(accountId,grantId,sourceId));`);
+    fixtureDb.prepare(`WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<100)
+      INSERT INTO zalo_events(grantId,adapter,accountId,conversationId,conversationType,messageId,timestamp,text,direction,expires)
+      SELECT ?, 'personal', '123', '321', 'direct', 'filler-' || x, 1, 'older', 'incoming', ? FROM n`).run(grantId, Date.now() + 60000);
+    fixtureDb.prepare("INSERT INTO zalo_personal_oversized VALUES(?,?)").run(grantId, "42"); fixtureDb.close();
+    const read = await (await call({ action: "read", accountId: "123", grantId })).json() as { events: { text: string; needsManualReply: boolean }[] };
     expect(read.events.map(row => row.text)).toEqual(["fixture"]);
+    expect(read.events[0].needsManualReply).toBe(true);
     expect((await call({ action: "send", accountId: "123", grantId, sourceId: "42", text: "reply" })).status).toBe(400);
     const sending = { action: "send", accountId: "123", grantId, sourceId: "42", text: "reply", confirmed: true };
     expect(await (await call(sending)).json()).toEqual({ state: "sent" });
     expect(await (await call(sending)).json()).toEqual({ state: "already-sent" });
+    expect((await (await call({ action: "read", accountId: "123", grantId })).json() as { events: { needsManualReply: boolean }[] }).events[0].needsManualReply).toBe(false);
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith("reply", "321", 0);
     expect(await (await call({ action: "revoke", accountId: "123", grantId, confirmed: true })).json()).toEqual({ removed: true });
     expect(listener.stop).toHaveBeenCalledOnce(); expect(runtime.status("123")).toBe("stopped");

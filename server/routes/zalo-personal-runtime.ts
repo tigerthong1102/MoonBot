@@ -34,7 +34,7 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
       const input = parsed.data;
       if (!enabled() || res.destroyed) return;
       if (input.action === "stop") return json(res, 200, { state: runtime.stop(input.accountId) ? "stopped" : "stopping" });
-      if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId), autoAvailable: runtime.autoAvailable(), autoState: runtime.autoStatus(input.accountId) });
+      if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId), autoAvailable: runtime.autoAvailable(), autoState: runtime.autoStatus(input.accountId), activeScope: runtime.activeScope(input.accountId), oversizedCount: runtime.oversizedCount(input.accountId) });
       if (!(await login.list()).includes(input.accountId) || !enabled() || res.destroyed) return json(res, 409, { error: "account-unavailable" });
       if (input.action === "directory") {
         const controller = new AbortController(), disconnect = () => controller.abort(); res.once("close", disconnect);
@@ -69,7 +69,15 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         }
         const grant = inbox.grant(input.grantId);
         if (!grant || grant.adapter !== "personal" || grant.accountId !== input.accountId) return json(res, 404, { error: "scope-unavailable" });
-        if (input.action === "read") return json(res, 200, { events: inbox.read(input.grantId, 100) });
+        if (input.action === "read") {
+          const events = inbox.read(input.grantId, 100);
+          const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_oversized'").get();
+          const oversized = exists ? db.prepare(`SELECT e.adapter,e.accountId,e.conversationId,g.conversationType,e.messageId,g.senderId,e.timestamp,e.text,e.direction
+            FROM zalo_personal_oversized o JOIN zalo_events e ON e.grantId=o.grantId AND e.messageId=o.sourceId JOIN zalo_grants g ON g.grantId=e.grantId
+            WHERE o.grantId=? AND NOT EXISTS (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)
+            ORDER BY e.timestamp,e.messageId LIMIT 100`).all(input.grantId, input.accountId) : [];
+          return json(res, 200, { events: oversized.length ? oversized.map(event => ({ ...event, needsManualReply: true })) : events.map(event => ({ ...event, needsManualReply: false })) });
+        }
         return json(res, 200, { removed: inbox.revoke(input.grantId) });
       } finally { try { db?.close(); } finally { try { release?.(); } finally { unblock?.(); } } }
     } catch { if (!res.destroyed) return json(res, 503, { error: "runtime-unavailable" }); }

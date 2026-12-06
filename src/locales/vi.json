@@ -1,4 +1,8 @@
 {
+  "zaloPersonalRuntime.selfConsent": "Tôi đồng ý dùng Cloud của tôi để nhận lệnh bắt đầu bằng /startupbot và gửi câu trả lời vào đó.",
+  "zaloPersonalRuntime.selfEnroll": "Dùng Cloud của tôi",
+  "zaloPersonalRuntime.selfLabel": "Cloud của tôi",
+  "zaloPersonalRuntime.selfNotice": "Gửi /startupbot theo sau bởi câu hỏi vào Cloud của tôi. Câu trả lời bắt đầu bằng StartupBot: để tránh vòng lặp.",
   "zaloPersonalRuntime.directoryNotice": "Tải từng trang danh bạ Zalo để chọn hội thoại riêng. Tên và ID chỉ hiển thị trên máy, không được lưu lại.",
   "zaloPersonalRuntime.directoryConsent": "Tôi đồng ý cho thiết bị tải danh bạ Zalo của mình.",
   "zaloPersonalRuntime.directoryLoad": "Tải danh bạ",

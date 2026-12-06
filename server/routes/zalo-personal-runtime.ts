@@ -11,6 +11,7 @@ const action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list"), accountId: id }).strict(),
   z.object({ action: z.literal("enroll"), accountId: id, conversationId: id, senderId: id,
     conversationType: z.enum(["direct", "group"]), confirmed: z.literal(true) }).strict(),
+  z.object({ action: z.literal("self-enroll"), accountId: id, confirmed: z.literal(true) }).strict(),
   z.object({ action: z.literal("start"), accountId: id, grantId, automatic: z.boolean().optional(), autoConfirmed: z.literal(true).optional() }).strict(),
   z.object({ action: z.literal("stop"), accountId: id }).strict(),
   z.object({ action: z.literal("status"), accountId: id }).strict(),
@@ -40,6 +41,27 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         const controller = new AbortController(), disconnect = () => controller.abort(); res.once("close", disconnect);
         try { const result = await runtime.directory(input.accountId, input.page, controller.signal); if (!res.destroyed) return json(res, 200, result); return; }
         finally { res.off("close", disconnect); }
+      }
+      if (input.action === "self-enroll") {
+        const controller = new AbortController(), disconnect = () => controller.abort(); res.once("close", disconnect);
+        try {
+          const conversationId = await runtime.selfConversation(input.accountId, controller.signal);
+          if (!enabled() || res.destroyed) return;
+          const unblock = runtime.blockAccount(input.accountId);
+          let release: (() => void) | undefined, db: DatabaseSync | undefined;
+          try {
+            release = acquireLease(input.accountId);
+            if (!(await login.list()).includes(input.accountId) || !enabled() || res.destroyed) return;
+            db = openDatabase(); const inbox = createZaloInbox(db);
+            const existing = db.prepare("SELECT grantId FROM zalo_grants WHERE adapter='personal' AND accountId=? AND conversationId=? AND conversationType='direct' AND senderId=?")
+              .get(input.accountId, conversationId, input.accountId) as { grantId: string } | undefined;
+            const count = db.prepare("SELECT COUNT(*) AS count FROM zalo_grants WHERE adapter='personal' AND accountId=?").get(input.accountId) as { count: number };
+            if (!existing && count.count >= 32) return json(res, 409, { error: "scope-limit" });
+            const grantId = existing?.grantId ?? inbox.enroll({ adapter: "personal", accountId: input.accountId, conversationId,
+              conversationType: "direct", senderId: input.accountId, retentionDays: 7 });
+            return json(res, 200, { grantId, conversationId });
+          } finally { try { db?.close(); } finally { try { release?.(); } finally { unblock(); } } }
+        } finally { res.off("close", disconnect); }
       }
       if (input.action === "send") {
         const result = await runtime.send(input.accountId, input.grantId, input.sourceId, input.text);

@@ -21,6 +21,7 @@ it.each(["held", "outside the current history"])("refuses to save a reviewed rep
   const { twin } = privateStore.create({ name: "Fixture", creationId: randomUUID(), creationEpoch: "initial", createConsent: true }).view;
   const current = privateStore.setLearning({ id: twin!.id, revision: twin!.revision, thread: threadId, enabled: true }).twin!;
   const host = createAiTwinHost({
+    review: async () => true,
     enabled: true, desktop: true, workspace: "workspace", dataDir, store,
     preview: { selection: () => ({ instanceId: "fixture", model: "fixture" }), jobs: { twinPreview: () => null } },
     blocked: () => false, visible: () => ({ bot: () => true, thread: () => true, group: () => false }),

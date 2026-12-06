@@ -26,6 +26,7 @@ export interface AiTwinLesson {
 }
 
 export interface AiTwinPreviewProvider {
+  destination?: string;
   key: string;
   name: string;
   model: string;
@@ -42,6 +43,7 @@ export interface AiTwinProfile {
 }
 
 export interface AiTwinView {
+  statusOnly?: true;
   twin: AiTwinProfile | null;
   creationEpoch: string;
   preview?: AiTwinPreviewProvider;

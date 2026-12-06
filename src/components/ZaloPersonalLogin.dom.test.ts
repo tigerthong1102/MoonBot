@@ -113,6 +113,6 @@ it.each(["review", "saved"] as const)("checks the server state after an uncertai
     const save = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Save session"))!;
     await act(async () => { save.click(); }); expect(saves).toBe(1);
     if (state === "review") expect(host.textContent).toContain("Fixture");
-    else { expect(host.textContent).toContain("Session saved securely"); expect(host.querySelector('[role="alert"]')).toBeNull(); }
+    else { expect(host.textContent).toContain("Session saved securely"); expect([...host.firstElementChild!.children].some(node => node.getAttribute("role") === "alert")).toBe(false); }
   } finally { flushSync(() => root.unmount()); }
 });

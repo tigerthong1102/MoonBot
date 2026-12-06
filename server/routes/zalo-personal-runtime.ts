@@ -75,7 +75,7 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
           const pending = exists ? db.prepare(`SELECT 1 FROM zalo_personal_oversized o WHERE o.grantId=? AND o.sourceId=? AND NOT EXISTS
             (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)`) : undefined;
           return json(res, 200, { events: [...oversized.map(event => ({ ...event, needsManualReply: true })),
-            ...events.filter(event => !sources.has(event.messageId)).slice(0, 100 - oversized.length).map(event => ({ ...event, needsManualReply: !!pending?.get(input.grantId, event.messageId, input.accountId) }))] });
+            ...events.filter(event => !sources.has(event.messageId)).slice(-(100 - oversized.length)).map(event => ({ ...event, needsManualReply: !!pending?.get(input.grantId, event.messageId, input.accountId) }))] });
         }
         db.exec("CREATE TABLE IF NOT EXISTS zalo_personal_account_holds(accountId TEXT PRIMARY KEY)");
         const store = db;

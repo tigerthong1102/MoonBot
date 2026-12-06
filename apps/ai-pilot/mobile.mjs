@@ -723,7 +723,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     let preparingReleased = false;
     try {
       const stream = {
-        mobileThread:thread, signal:controller.signal,
+        mobileThread:thread, signal:controller.signal, requireCurrentSession,
         onPreparingReleased() { preparingReleased = true; },
         delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }),
       };

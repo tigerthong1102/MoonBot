@@ -81,6 +81,7 @@ export function mobileOpenRouter(ledger, settings, http) {
     const fingerprint = digest(JSON.stringify(request));
     stream.signal.throwIfAborted();
     const {bearer,now} = ledger.tx(() => {
+      stream.requireCurrentSession();
       const now = Date.now();
       const key = settings.openRouterOAuth && personal.get(session.hash);
       if (!key) throw new Fault(409,"provider_disconnected");
@@ -98,6 +99,13 @@ export function mobileOpenRouter(ledger, settings, http) {
         .run(session.owner, id, now, config.model, key.keyHash, reserve, mobileModelPolicy(config),usageSession(session));
       return {bearer:session.open("openrouter-key",key.sealed),now};
     });
+    try {
+      stream.requireCurrentSession();
+    } catch (error) {
+      db.prepare(`DELETE FROM mobile_byok_usage WHERE owner=? AND id=? AND created=? AND keyHash=?
+        AND provider='openrouter' AND cost IS NULL AND generation IS NULL`).run(session.owner,id,now,expectedKeyHash);
+      throw error;
+    }
     const response = await http(base + "chat/completions", { method:"POST", redirect:"error",
       signal:AbortSignal.any([stream.signal, AbortSignal.timeout(90000)]),
       headers:{ authorization:"Bearer " + bearer, "content-type":"application/json" },

@@ -301,7 +301,10 @@ export class Ledger {
   }
   reserve(owner, id, fingerprint, amount, model = null, limits = null, attempt = null) {
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new Fault(400, "invalid_hold");
-    this.tx(() => this.#allocate(owner,id,fingerprint,amount,model,limits,attempt));
+    this.tx(() => {
+      attempt?.requireCurrentSession?.();
+      this.#allocate(owner,id,fingerprint,amount,model,limits,attempt);
+    });
   }
   #allocate(owner,id,fingerprint,amount,model,limits,attempt) {
     this.assertRequestPayer(owner,id,"managed");

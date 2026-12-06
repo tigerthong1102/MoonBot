@@ -123,7 +123,7 @@ export function router(ledger, settings, http = fetch) {
     if (settings.mobileOrigin && !config.managedLimits) throw new Fault(503, "managed_ai_paused");
     ledger.recoverPreparing();
     const token = randomUUID();
-    ledger.reserve(owner, id, digest(JSON.stringify(request)), reserve, request.model, config.managedLimits, { token, mobileThread:stream?.mobileThread ?? null });
+    ledger.reserve(owner, id, digest(JSON.stringify(request)), reserve, request.model, config.managedLimits, { token, mobileThread:stream?.mobileThread ?? null, requireCurrentSession:stream?.requireCurrentSession });
     try {
       return await dispatch(owner, id, request, config, stream, token);
     } finally {
@@ -135,7 +135,9 @@ export function router(ledger, settings, http = fetch) {
     let key;
     try {
       stream?.signal.throwIfAborted();
+      stream?.requireCurrentSession?.();
       key = await keyFor(owner, config);
+      stream?.requireCurrentSession?.();
       stream?.signal.throwIfAborted();
     } catch (e) {
       if (!ledger.tx(() => ledger.releasePreparing(owner,id,token))) throw new Fault(409,"request_attempt_expired");
@@ -151,6 +153,19 @@ export function router(ledger, settings, http = fetch) {
     if (!claimed) {
       ledger.tx(() => ledger.releasePreparing(owner,id,token));
       throw new Fault(409,"request_attempt_expired");
+    }
+    try {
+      stream?.requireCurrentSession?.();
+    } catch (error) {
+      const released = ledger.tx(() => {
+        if (!db.prepare("UPDATE inference_attempts SET preparing=1 WHERE owner=? AND id=? AND token=? AND preparing=0")
+          .run(owner,id,token).changes) return false;
+        if (!ledger.releasePreparing(owner,id,token)) throw new Fault(409,"request_attempt_expired");
+        return true;
+      });
+      if (!released) throw new Fault(409,"request_attempt_expired");
+      stream?.onPreparingReleased?.();
+      throw error;
     }
     let result;
     try {

@@ -192,3 +192,42 @@ it.each([[false,0.000123,123],[false,0.0001230001,124],[false,1e-8,1],[true,0.00
   expect(f.ledger.db.prepare("SELECT cost,upstreamByok FROM mobile_byok_usage").get())
     .toEqual({cost:expected,upstreamByok:upstream == null ? null : Number(upstream)});
 });
+it.each(["before reserve","during provisioning","after claim","after personal reserve"])("does not dispatch after peer logout %s", async stage => {
+  f.grant(account);
+  const personal = stage === "after personal reserve";
+  if (personal) {
+    f.settings.openRouterOAuth = true;
+    await complete(await begin());
+  }
+  const peer = new Ledger(f.file);
+  const balance = f.ledger.summary(account).purchased;
+  let revoked = false;
+  const revoke = () => {
+    expect(peer.db.prepare("DELETE FROM mobile_sessions WHERE owner=?").run(account).changes).toBe(1);
+    revoked = true;
+  };
+  const reserve = f.ledger.reserve.bind(f.ledger), tx = f.ledger.tx.bind(f.ledger);
+  if (stage === "before reserve") f.ledger.reserve = (...args) => { revoke(); return reserve(...args); };
+  else if (stage === "during provisioning") f.behavior.beforeKey = revoke;
+  else f.ledger.tx = work => {
+    const result = tx(work);
+    if (!revoked && peer.db.prepare(personal ? "SELECT 1 FROM mobile_byok_usage" : "SELECT 1 FROM inference_attempts WHERE preparing=0").get()) revoke();
+    return result;
+  };
+  try {
+    const response = await send(personal ? "openrouter" : "managed");
+    expect(response.status).toBe(401);
+    await response.text();
+    expect(revoked).toBe(true);
+    expect(f.generations).toHaveLength(0);
+    expect(f.ledger.summary(account).purchased).toBe(balance);
+    expect(peer.db.prepare("SELECT state,cost FROM requests").all()).toEqual(
+      personal || stage === "before reserve" ? [] : [{state:"retryable",cost:0}]);
+    for (const table of ["mobile_byok_usage","mobile_turns","inference_attempts","active_requests"])
+      expect(peer.db.prepare("SELECT count(*) n FROM "+table).get().n).toBe(0);
+  } finally {
+    f.ledger.tx = tx;
+    f.ledger.reserve = reserve;
+    peer.db.close();
+  }
+});

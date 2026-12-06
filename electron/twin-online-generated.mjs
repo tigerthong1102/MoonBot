@@ -1,5 +1,5 @@
 import { createHash, randomUUID, sign } from "node:crypto";
-import { generatedGrantMessage, generatedPostMessage, generatedRenewalMessage, generatedRoomLimit, generatedRoomKinds } from "./twin-generated-message.mjs";
+import { generatedGrantMessage, generatedPostMessage, generatedRenewalMessage, generatedRoomLimit, generatedRoomKinds, generatedReviewWindowMs } from "./twin-generated-message.mjs";
 
 const unavailable = () => Error("generated_reply_unavailable");
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -33,7 +33,7 @@ export async function generatedStatus(inbox, me, localId) {
     remote: grant ? { id: grant.id, enabled: grant.enabled, expires: grant.expires, count: grant.count, ...(grant.dailyLimit !== undefined && { dailyLimit: grant.dailyLimit, usedToday: grant.usedToday, authorizedUntil: grant.authorizedUntil, leaseActive: Number.isSafeInteger(now) && grant.expires > now }) } : null };
 }
 
-export function createOnlineGenerated({ state, check, checkOnline, profile, generate, inbox, approve, journal, origin, monotonic = () => performance.now() }) {
+export function createOnlineGenerated({ state, check, checkOnline, profile, generate, inbox, approve, confirmGeneration, reviewReply, journal, origin, monotonic = () => performance.now() }) {
   let active, busy = false, epoch = 0;
   function reset() {
     epoch++;
@@ -119,7 +119,7 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
     if (!active || busy) return;
     const session = active, { grant, key, abort, used } = session;
     busy = true;
-    const post = (action, extra = {}) => inbox("twin-generated", { action, id: grant.id, owner: grant.owner, ...extra });
+    const post = (action, extra = {}) => inbox(action === "claim" ? "twin-generated?ownerReview=1" : "twin-generated", { action, id: grant.id, owner: grant.owner, ...extra });
     const renew = grant.dailyLimit !== undefined;
     function assertCurrent() {
       if (active !== session || state() !== key || abort.signal.aborted) throw unavailable();
@@ -148,7 +148,7 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (!job) return;
       if (!Number.isSafeInteger(result.now) || !Number.isSafeInteger(job.expires) || !Number.isSafeInteger(job.source) ||
           job.source <= 0 || !uuid.test(job.nonce) || (!uuid.test(job.room) || !(session.kinds.length ? session.kinds.includes(job.kind) : session.roomIds.has(job.room))) || job.expires > session.expires ||
-          job.expires - result.now > 60000 || used.has(job.source) || (!renew && used.size >= 5)) throw unavailable();
+          job.expires - result.now > generatedReviewWindowMs || used.has(job.source) || (!renew && used.size >= 5)) throw unavailable();
       const deadline = Math.min(session.deadline, started + job.expires - result.now);
       const ref = { source: job.source, nonce: job.nonce };
       if (!sameProvider(grant.provider, await provider(key, renew))) throw unavailable();
@@ -160,11 +160,30 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (!sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
       const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(Math.max(1, Math.ceil(deadline - monotonic())))]);
+      async function audience() {
+        const listing = await inbox("twin-generated?rooms=1");
+        const room = listing.owner === key.owner && listing.rooms?.find(candidate => candidate.id === job.room);
+        if (!room || !room.title || (job.kind && room.kind !== job.kind)) throw unavailable();
+        return { room: job.room, title: room.title, kind: room.kind };
+      }
+      const destination = await audience();
+      async function checkReviewedDestination() {
+        const current = await audience();
+        if (current.title !== destination.title || current.kind !== destination.kind ||
+            !sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
+        live(deadline);
+      }
+      live(deadline);
+      const request = { ...destination, question: input.question, signal };
+      if (!confirmGeneration || !await confirmGeneration({ ...request, provider: grant.provider })) return;
+      await checkReviewedDestination();
       const { answer } = await generate({ id: grant.twin, revision: grant.revision, key: grant.provider.key,
         question: input.question, job: job.nonce, useProvider: true }, signal);
       if (typeof answer !== "string" || !answer.trim() || answer.length > 750 ||
           !sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
+      if (!reviewReply || !await reviewReply({ ...request, answer })) return;
+      await checkReviewedDestination();
       const signature = sign(null, Buffer.from(generatedPostMessage({ ...grant, ...job, inputHash: input.inputHash, answer })), key.key).toString("hex");
       const receipt = await post("finish", { ...ref, answer, signature });
       if (receipt.published !== true || receipt.source !== job.source) throw unavailable();

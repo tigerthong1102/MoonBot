@@ -24,7 +24,8 @@ function input(body,config,owner) {
 
 export function mobileAiRoutines(ledger,gateway,readConfig) {
   const {db}=ledger;
-  db.exec(`CREATE TABLE IF NOT EXISTS ai_schedule_quotes(owner TEXT NOT NULL,id TEXT NOT NULL,fingerprint TEXT NOT NULL,
+  db.exec(`CREATE TABLE IF NOT EXISTS ai_schedule_generations(owner TEXT PRIMARY KEY,generation INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS ai_schedule_quotes(owner TEXT NOT NULL,id TEXT NOT NULL,fingerprint TEXT NOT NULL,
     firstAt INTEGER NOT NULL,expires INTEGER NOT NULL,validUntil INTEGER NOT NULL,PRIMARY KEY(owner,id));
     CREATE TABLE IF NOT EXISTS ai_schedules(
     owner TEXT NOT NULL,id TEXT NOT NULL,prompt TEXT NOT NULL,time TEXT NOT NULL,timeZone TEXT NOT NULL,
@@ -87,6 +88,14 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
     db.prepare("INSERT INTO ai_schedules VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,1)").run(owner,body.id,body.prompt,body.time,body.timeZone,
       model,perRunMicros,body.runs,nextAt,intent,fingerprint,quote.expires);
     return listing(owner);
+  }
+  function generation(owner) {
+    return db.prepare("SELECT generation FROM ai_schedule_generations WHERE owner=?").get(owner)?.generation ?? 0;
+  }
+  function revokeOwner(owner) {
+    db.prepare(`INSERT INTO ai_schedule_generations(owner,generation) VALUES (?,1)
+      ON CONFLICT(owner) DO UPDATE SET generation=generation+1`).run(owner);
+    db.prepare("UPDATE ai_schedules SET active=0,version=version+1 WHERE owner=? AND active=1").run(owner);
   }
   function today(owner,since,until) {
     const count=db.prepare("SELECT count(*) n FROM ai_schedules WHERE owner=? AND active=1 AND expires>? AND remaining>0").get(owner,until).n;
@@ -180,5 +189,5 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
     }
     return true;
   }
-  return {edit,tick,listing,today};
+  return {edit,tick,listing,today,revokeOwner,generation};
 }

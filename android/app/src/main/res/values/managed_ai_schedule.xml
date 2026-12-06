@@ -9,7 +9,7 @@
     <string name="ai_schedule_runs">Maximum runs (1–30)</string>
     <string name="ai_schedule_recovered">An earlier request already saved the schedule. Review the list.</string>
     <string name="ai_schedule_review">Review schedule and cost</string>
-    <string name="ai_schedule_consent">Allow StartupBot to send this instruction to the external AI provider and charge your wallet on schedule, even while your phone is offline? You can stop future runs here.</string>
+    <string name="ai_schedule_consent">Allow StartupBot to send this instruction to the external AI provider and charge your wallet on schedule, even while your phone is offline? You can stop future runs here. Signing out or revoking a session stops your active schedules.</string>
     <string name="ai_schedule_count">Maximum runs: %1$d</string>
     <string name="ai_schedule_per">Maximum per run: %1$s</string>
     <string name="ai_schedule_total">Maximum total: %1$s</string>

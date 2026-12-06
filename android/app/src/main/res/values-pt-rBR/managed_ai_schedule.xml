@@ -9,7 +9,7 @@
     <string name="ai_schedule_runs">Máximo de execuções (1–30)</string>
     <string name="ai_schedule_recovered">Uma solicitação anterior já salvou a agenda. Revise a lista.</string>
     <string name="ai_schedule_review">Revisar agenda e custo</string>
-    <string name="ai_schedule_consent">Permitir que o StartupBot envie esta instrução ao provedor externo de IA e cobre sua carteira conforme a agenda, mesmo com o telefone offline? Você pode interromper as próximas execuções aqui.</string>
+    <string name="ai_schedule_consent">Permitir que o StartupBot envie esta instrução ao provedor externo de IA e cobre sua carteira conforme a agenda, mesmo com o telefone offline? Você pode interromper as próximas execuções aqui. Sair da conta ou revogar uma sessão interrompe as agendas ativas.</string>
     <string name="ai_schedule_count">Máximo de execuções: %1$d</string>
     <string name="ai_schedule_per">Máximo por execução: %1$s</string>
     <string name="ai_schedule_total">Máximo total: %1$s</string>

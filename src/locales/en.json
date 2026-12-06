@@ -11,7 +11,7 @@
   "mobileChat.aiState_reserved": "Funds reserved",
   "mobileChat.aiState_skipped": "Skipped",
   "mobileChat.aiState_unconfirmed": "Outcome unconfirmed",
-  "mobileChat.aiConsent": "Allow StartupBot to send this instruction to the managed AI provider and charge your wallet once per scheduled day, even when your phone is offline? You can stop future runs here.",
+  "mobileChat.aiConsent": "Allow StartupBot to send this instruction to the managed AI provider and charge your wallet once per scheduled day, even when your phone is offline? You can stop future runs here. Signing out or revoking a session stops your active schedules.",
   "mobileChat.aiPerRun": "Maximum per run",
   "mobileChat.aiPrompt": "Instruction for the AI",
   "mobileChat.aiReview": "Review schedule and cost",

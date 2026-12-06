@@ -54,7 +54,7 @@ import PDFKit
         let rotated = abs(ref.rotationAngle % 180) == 90
         let width = rotated ? bounds.height : bounds.width
         let height = rotated ? bounds.width : bounds.height
-        let scale = min(2, 1024 / max(width, height))
+        let scale = min(4, 3072 / max(width, height))
         let w = max(1, Int(width * scale)), h = max(1, Int(height * scale))
         guard let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)

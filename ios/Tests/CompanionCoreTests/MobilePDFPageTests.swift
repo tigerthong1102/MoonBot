@@ -49,10 +49,17 @@ final class MobilePDFPageTests: XCTestCase {
         }
         let result = try await doc.preview(index: 1)
         XCTAssertEqual(result.text, "Invoice 0012: -12.50")
-        XCTAssertLessThanOrEqual(result.image.width * result.image.height, 1024 * 1024)
+        XCTAssertLessThanOrEqual(result.image.width * result.image.height, 3072 * 3072)
         XCTAssertEqual(try MobileTextDraft.appending(result.text, to: "Selected"), "Selected\nInvoice 0012: -12.50")
         do { _ = try await doc.preview(index: 3); XCTFail("Accepted unknown page") }
         catch MobilePDFPage.Problem.invalid {}
+    }
+
+    func testOriginalPreviewRetainsDetailForZoom() async throws {
+        let doc = try await open(pdf([words], box: "0 0 612 792"))
+        let result = try await doc.preview(index: 0)
+        XCTAssertGreaterThan(max(result.image.width, result.image.height), 1024)
+        XCTAssertLessThanOrEqual(max(result.image.width, result.image.height), 3072)
     }
 
     func testMalformedAndBounds() async throws {

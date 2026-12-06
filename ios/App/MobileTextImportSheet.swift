@@ -12,6 +12,7 @@ struct MobileTextImportSheet: View {
     @State private var text: String?
     @State private var image: CGImage?
     @State private var busy = false
+    @State private var showingOriginal = false
     @State private var error: LocalizedStringKey?
     let add: (String) throws -> Void
 
@@ -32,7 +33,12 @@ struct MobileTextImportSheet: View {
                 if let text {
                     if let image {
                         Section("Original page") {
-                            Image(decorative: image, scale: 1).resizable().scaledToFit()
+                            Button { showingOriginal = true } label: {
+                                VStack {
+                                    Image(decorative: image, scale: 1).resizable().scaledToFit()
+                                    Label("Enlarge original page", systemImage: "magnifyingglass")
+                                }
+                            }
                             Text("The text may omit information or change column order. Check it against the original page before adding it.")
                         }
                     }
@@ -48,6 +54,9 @@ struct MobileTextImportSheet: View {
             }
             .navigationTitle("Import text")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .sheet(isPresented: $showingOriginal) {
+                if let image { OriginalPDFPage(image: image) }
+            }
             .fileImporter(isPresented: $choosing, allowedContentTypes: [.plainText, .commaSeparatedText, .pdf, UTType(filenameExtension: "md") ?? .plainText]) { result in
                 switch result {
                 case .success(let url):
@@ -108,6 +117,32 @@ struct MobileTextImportSheet: View {
             error = "Choose a readable, unencrypted PDF that allows copying."
         } else {
             error = "Choose a nonempty UTF-8 .txt, .md or .csv file."
+        }
+    }
+}
+
+private struct OriginalPDFPage: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var zoom: CGFloat = 1
+    @State private var initialZoom: CGFloat = 1
+    let image: CGImage
+
+    var body: some View {
+        NavigationStack {
+            GeometryReader { geometry in
+                ScrollView([.horizontal, .vertical]) {
+                    Image(decorative: image, scale: 1)
+                        .resizable()
+                        .frame(width: geometry.size.width * zoom,
+                               height: geometry.size.width * zoom * CGFloat(image.height) / CGFloat(image.width))
+                        .simultaneousGesture(MagnificationGesture()
+                            .onChanged { zoom = min(6, max(1, initialZoom * $0)) }
+                            .onEnded { _ in initialZoom = zoom })
+                }
+            }
+            .navigationTitle("Original page")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
 }

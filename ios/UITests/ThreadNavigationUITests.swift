@@ -10,6 +10,8 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap()
         input.typeText("Unsent navigation test")
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Unsent navigation test"), object: input)
+        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 20), .completed)
         XCTAssertEqual(input.value as? String, "Unsent navigation test")
         try XCTSkipUnless(app.keyboards.firstMatch.waitForExistence(timeout: 2),
                           "Disconnect the hardware keyboard to exercise the software keyboard.")

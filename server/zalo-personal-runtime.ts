@@ -147,5 +147,6 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     }
   }
   function shutdown() { stop(undefined, "stopped", true); }
-  return { start, stop, status, blockAccount, send, shutdown };
+  function activeGrantId(accountId: string) { return active?.accountId === accountId ? active.grantId : undefined; }
+  return { start, stop, status, blockAccount, send, shutdown, activeGrantId };
 }

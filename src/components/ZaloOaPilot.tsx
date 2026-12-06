@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { t } from "@/lib/i18n";
 import { randomUuid } from "@/lib/random-uuid";
 import { api } from "@/state/api";
+import { ZaloOaRuntimeControls } from "./ZaloOaRuntimeControls";
 import { Select } from "./Select";
 
 const path = "/api/zalo-oa/connection";
@@ -139,6 +140,7 @@ export function ZaloOaPilot() {
         setSaved(selection); setRemoveConfirmed(false); setRefreshed(false);
       }}>{connections.map(row => <option key={JSON.stringify([row.appId, row.accountId])} value={JSON.stringify([row.appId, row.accountId])}>
         {row.accountId} ({row.appId})</option>)}</Select></label>
+      <ZaloOaRuntimeControls key={`${saved.appId}:${saved.accountId}`} {...saved} />
       <button type="button" className="ui-button" disabled={busy} onClick={() => void refresh()}>{t("zaloOaPilot.refresh")}</button>
       {refreshed && <p role="status">{t("zaloOaPilot.refreshed")}</p>}
       <label><input type="checkbox" checked={removeConfirmed} onChange={event => setRemoveConfirmed(event.target.checked)} /> {t("zaloOaPilot.removeConfirm")}</label>

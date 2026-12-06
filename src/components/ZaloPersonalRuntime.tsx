@@ -58,14 +58,14 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     return () => controller.abort();
   }, [account, available]);
   useEffect(() => {
-    if (!available || !account || !["starting", "connecting", "listening", "sending", "stopping"].includes(state)) return;
+    if (!available || !account || (!serverHeld && !["starting", "connecting", "listening", "sending", "stopping"].includes(state))) return;
     const controller = new AbortController(); let timer: number;
     const check = () => { void api<{ state: string; autoAvailable?: boolean; autoState?: unknown; activeScope?: ActiveScope; oversizedCount?: number; sendHeld?: boolean }>(path, { ...request, signal: controller.signal, method: "POST", body: JSON.stringify({ action: "status", accountId: account }) })
       .then(result => { if (!controller.signal.aborted) { setState(receiverState(result.state)); setAutoAvailable(result.autoAvailable === true); setAutoState(parseAutoState(result.autoState)); setActiveScope(parseActiveScope(result.activeScope)); setOversizedCount(result.oversizedCount ?? 0); setServerHeld(result.sendHeld === true); timer = window.setTimeout(check, 5000); } })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); }); };
     timer = window.setTimeout(check, 5000);
     return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [account, available, state]);
+  }, [account, available, state, serverHeld]);
   async function call<T>(body: object) {
     return api<T>(path, { ...request, method: "POST", body: JSON.stringify(body) });
   }

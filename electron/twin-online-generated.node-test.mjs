@@ -36,6 +36,7 @@ function fixture(t, overrides = {}) {
         assert.equal(data.nonce,proposal.nonce);
         return {id:grant.id,now:now+elapsed,expires:data.expires,authorizedUntil,...overrides.renewReceipt};
       case "claim":
+        assert.equal(path, "twin-generated?ownerReview=1");
         if (grant.dailyLimit === undefined) return {now,challenge:job};
         Object.assign(job,{ nonce:randomUUID(), kind:room.kind, expires:now+elapsed+45000 });
         return {now:now+elapsed,challenge:central ? job : null,enabled:central,revoked:!central};
@@ -285,4 +286,16 @@ test("revocation during native question review prevents generation", async t => 
   await f.service.tick();
   assert.equal(f.generations(), 0);
   assert.equal(f.calls.filter(c => c.action === "finish").length, 0);
+});
+
+test("publishes after two reviews that together take longer than one minute within the grant", async t => {
+  const f = fixture(t, {
+    confirmGeneration: async () => { f.elapsed(35_000); return true; },
+    reviewReply: async () => { f.elapsed(75_000); return true; },
+  });
+  await f.offer();
+  f.job.expires = 100_000 + 85_000;
+  await f.service.tick();
+  assert.equal(f.generations(), 1);
+  assert.equal(f.calls.filter(call => call.action === "finish").length, 1);
 });

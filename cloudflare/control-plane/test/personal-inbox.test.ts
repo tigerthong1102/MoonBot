@@ -1555,6 +1555,17 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
   };
 }
 
+it.each([["", 60_000], ["?ownerReview=1", 300_000]] as const)("bounds the claim lifetime for review capability %s", async (query, limit) => {
+  const f = await generatedFixture();
+  expect((await f.approve()).ok).toBe(true);
+  expect((await f.post("When are you open?")).ok).toBe(true);
+  const res = await f.api(f.desktop.cookie, { action: "claim" }, query);
+  const { now, challenge } = await res.json<{ now: number; challenge: { expires: number } }>();
+  expect(challenge.expires - now).toBeGreaterThan(limit - 5_000);
+  expect(challenge.expires - now).toBeLessThanOrEqual(limit + 1_000);
+  expect(challenge.expires).toBeLessThanOrEqual(f.fields.expires);
+});
+
 it.each([false, true])(
   "requires a noticed ordinary text, a single paid attempt and a signed generated answer (group %s)",
   async (group) => {

@@ -15,6 +15,7 @@ import {
   generatedGrantMessage,
   generatedPostMessage,
   generatedRoomLimit,
+  generatedReviewWindowMs,
   generatedRoomKinds,
 } from "../../../electron/twin-generated-message.mjs";
 import { holdsCredential, redactSecretsInText } from "../../../shared/redact";
@@ -302,6 +303,7 @@ export async function inboxGeneratedAnswer(
   }
   if (a.action === "lease" || a.action === "renew") return renewOnlineLease(db, actor, origin, a);
   if (a.action === "claim") {
+    const duration = url.searchParams.get("ownerReview") === "1" ? generatedReviewWindowMs : 60_000;
     await limitInboxAction(db, owner, "generated_poll", 90, 60000);
     const nonce = crypto.randomUUID();
     const [, result, status] = await db.batch<{
@@ -314,14 +316,14 @@ export async function inboxGeneratedAnswer(
       db
         .prepare(
           `INSERT INTO inbox_generated_jobs(owner,source,grant_id,nonce,expires)
-        SELECT g.owner,p.seq,g.id,?5,MIN(${currentLease},COALESCE(g.authority_until,k.expires),${now}+60000) ${eligible}
+        SELECT g.owner,p.seq,g.id,?5,MIN(${currentLease},COALESCE(g.authority_until,k.expires),${now}+?6) ${eligible}
         AND (${budget}) AND NOT EXISTS(SELECT 1 FROM inbox_generated_attempts t WHERE t.owner=g.owner AND t.occupied_until>${now})
         AND NOT EXISTS(SELECT 1 FROM inbox_generated_jobs used WHERE used.owner=g.owner AND used.source=p.seq)
         AND NOT EXISTS(SELECT 1 FROM inbox_generated_jobs busy WHERE busy.owner=g.owner AND busy.expires>${now}
           AND NOT EXISTS(SELECT 1 FROM inbox_generated_receipts receipt WHERE receipt.nonce=busy.nonce))
         ORDER BY p.seq LIMIT 1 ON CONFLICT DO NOTHING`,
         )
-        .bind(...args, nonce),
+        .bind(...args, nonce, duration),
       db
         .prepare(
           "SELECT j.nonce,j.source,p.room,r.kind,j.expires FROM inbox_generated_jobs j JOIN inbox_posts p ON p.seq=j.source JOIN inbox_rooms r ON r.id=p.room WHERE j.owner=? AND j.nonce=?",

@@ -120,6 +120,9 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
           const quotaExists = store.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_auto_quota'").get();
           if (removed && quotaExists && !store.prepare("SELECT 1 FROM zalo_grants WHERE adapter='personal' AND accountId=? AND senderId=? LIMIT 1").get(input.accountId, grant.senderId))
             store.prepare("DELETE FROM zalo_personal_auto_quota WHERE accountId=? AND senderId=?").run(input.accountId, grant.senderId);
+          const dailyExists = store.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_auto_daily'").get();
+          if (removed && dailyExists && !store.prepare("SELECT 1 FROM zalo_grants WHERE adapter='personal' AND accountId=? AND senderId=? LIMIT 1").get(input.accountId, grant.senderId))
+            store.prepare("DELETE FROM zalo_personal_auto_daily WHERE accountId=? AND senderId=?").run(input.accountId, grant.senderId);
           return removed;
         });
         const receiptsExist = store.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get();

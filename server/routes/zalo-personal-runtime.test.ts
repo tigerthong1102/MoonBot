@@ -95,7 +95,7 @@ it.skipIf(process.platform === "win32")("connects scoped messages through the ow
       SELECT ?, 'personal', '123', '321', 'direct', 'filler-' || x, 1, 'older', 'incoming', ? FROM n`).run(grantId, Date.now() + 60000);
     fixtureDb.prepare("INSERT INTO zalo_personal_oversized VALUES(?,?)").run(grantId, "42"); fixtureDb.close();
     const read = await (await call({ action: "read", accountId: "123", grantId })).json() as { events: { text: string; needsManualReply: boolean }[] };
-    expect(read.events.map(row => row.text)).toEqual(["fixture"]);
+    expect(read.events[0].text).toBe("fixture"); expect(read.events.some(row => row.text === "older")).toBe(true);
     expect(read.events[0].needsManualReply).toBe(true);
     expect((await call({ action: "send", accountId: "123", grantId, sourceId: "42", text: "reply" })).status).toBe(400);
     const sending = { action: "send", accountId: "123", grantId, sourceId: "42", text: "reply", confirmed: true };

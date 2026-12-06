@@ -237,7 +237,7 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
   function autoStatus(accountId: string) { return active?.accountId === accountId ? active.auto?.status() : undefined; }
   function oversizedCount(accountId: string) {
     const session = active;
-    if (!session || session.accountId !== accountId || !session.auto) return 0;
+    if (!session || session.accountId !== accountId || !session.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_oversized'").get()) return 0;
     return (session.db.prepare(`SELECT count(*) AS count FROM zalo_personal_oversized o WHERE o.grantId=? AND NOT EXISTS
       (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)`).get(session.grantId, accountId) as { count: number }).count;
   }

@@ -33,7 +33,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
     canAcceptDurably: () => !db.isTransaction,
     enroll(input: Scope) {
       const scope = zaloGrantInput.safeParse(input);
-      if (!scope.success || (input.adapter === "official" && input.conversationType !== "direct")) throw new Error("Invalid Zalo enrollment");
+      if (!scope.success || ((input.adapter === "official" || input.adapter === "oa") && input.conversationType !== "direct")) throw new Error("Invalid Zalo enrollment");
       const value = scope.data;
       const grantId = randomUUID();
       return write(() => {
@@ -73,7 +73,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         const scope = grant(grantId);
         if (!scope || scope.adapter !== e.adapter || scope.accountId !== e.accountId || scope.conversationId !== e.conversationId ||
           scope.conversationType !== e.conversationType || scope.senderId !== e.senderId ||
-          (scope.adapter === "official" && e.direction !== "incoming")) return "revoked";
+          ((scope.adapter === "official" || scope.adapter === "oa") && e.direction !== "incoming")) return "revoked";
         if (lease !== undefined && !db.prepare("SELECT 1 FROM zalo_poll_leases WHERE lease=? AND grantedTo=? AND until>?").get(lease, grantId, time)) return "revoked";
         const expires = e.timestamp + scope.retentionDays * DAY;
         if (e.timestamp < scope.since || expires <= time) return "expired";

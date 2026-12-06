@@ -47,7 +47,8 @@ it.skipIf(process.platform === "win32")("connects scoped messages through the ow
   const credentials = { request: async () => ({ credential: "{}" }) } as unknown as import("../zalo-personal-desktop-credentials.ts").ZaloPersonalDesktopCredentials;
   const open = () => new DatabaseSync(join(home, "inbox.sqlite"));
   const lease = (accountId: string) => acquireZaloPersonalLease(home, accountId);
-  const client = (() => ({ login: async () => ({ getOwnId: () => "123", listener }) })) as unknown as Parameters<typeof createZaloPersonalRuntime>[0]["client"];
+  const sendMessage = vi.fn(async () => ({ message: { msgId: 99 } }));
+  const client = (() => ({ login: async () => ({ getOwnId: () => "123", listener, sendMessage }) })) as unknown as Parameters<typeof createZaloPersonalRuntime>[0]["client"];
   const runtime = createZaloPersonalRuntime({ enabled: () => true, credentials, openDatabase: open, acquireLease: lease, client });
   const login = { list: async () => ["123"] } as unknown as ReturnType<typeof createZaloPersonalLogin>;
   const route = createZaloPersonalRuntimeRoutes(true, () => true, runtime, login, open, lease);
@@ -66,6 +67,11 @@ it.skipIf(process.platform === "win32")("connects scoped messages through the ow
     listener.emit("message", { type: 0, threadId: "321", isSelf: false, data: { uidFrom: "321", idTo: "123", msgType: "webchat", msgId: "42", ts: String(Date.now()), content: "fixture" } });
     const read = await (await call({ action: "read", accountId: "123", grantId })).json() as { events: { text: string }[] };
     expect(read.events.map(row => row.text)).toEqual(["fixture"]);
+    expect((await call({ action: "send", accountId: "123", grantId, sourceId: "42", text: "reply" })).status).toBe(400);
+    const sending = { action: "send", accountId: "123", grantId, sourceId: "42", text: "reply", confirmed: true };
+    expect(await (await call(sending)).json()).toEqual({ state: "sent" });
+    expect(await (await call(sending)).json()).toEqual({ state: "already-sent" });
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith("reply", "321", 0);
     expect(await (await call({ action: "revoke", accountId: "123", grantId, confirmed: true })).json()).toEqual({ removed: true });
     expect(listener.stop).toHaveBeenCalledOnce(); expect(runtime.status("123")).toBe("stopped");
   } finally { runtime.stop(); await new Promise<void>(resolve => server.close(() => resolve())); rmSync(home, { recursive: true, force: true }); }

@@ -29,6 +29,6 @@ it("shows account review before securely saving a personal session", async () =>
     await act(async () => { host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
     await act(async () => { save.click(); });
     expect(actions.filter(value => value === "save")).toHaveLength(1);
-    expect(host.textContent).toContain("Chưa bật nhắn tin");
+    expect(host.textContent).toContain("Đã lưu phiên an toàn");
   } finally { flushSync(() => root.unmount()); }
 });

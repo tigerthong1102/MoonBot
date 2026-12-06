@@ -16,6 +16,7 @@ const action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("status"), accountId: id }).strict(),
   z.object({ action: z.literal("read"), accountId: id, grantId }).strict(),
   z.object({ action: z.literal("revoke"), accountId: id, grantId, confirmed: z.literal(true) }).strict(),
+  z.object({ action: z.literal("send"), accountId: id, grantId, sourceId: id, text: z.string().min(1).max(2000).refine(text => !!text.trim()), confirmed: z.literal(true) }).strict(),
 ]);
 
 export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => boolean, runtime: ReturnType<typeof createZaloPersonalRuntime>,
@@ -27,13 +28,18 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
     if (method !== "POST") return json(res, 405, { error: "method-not-allowed" });
     if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return json(res, 415, { error: "json-required" });
     try {
-      const parsed = action.safeParse(await readBody(req, 1024));
+      const parsed = action.safeParse(await readBody(req, 10000));
       if (!parsed.success) return json(res, 400, { error: "invalid-action" });
       const input = parsed.data;
       if (!enabled() || res.destroyed) return;
-      if (input.action === "stop") { runtime.stop(input.accountId); return json(res, 200, { state: "stopped" }); }
+      if (input.action === "stop") return json(res, 200, { state: runtime.stop(input.accountId) ? "stopped" : "stopping" });
       if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId) });
       if (!(await login.list()).includes(input.accountId) || !enabled() || res.destroyed) return json(res, 409, { error: "account-unavailable" });
+      if (input.action === "send") {
+        const result = await runtime.send(input.accountId, input.grantId, input.sourceId, input.text);
+        if (!res.destroyed) return json(res, 200, { state: result });
+        return;
+      }
       if (input.action === "start") {
         const disconnect = () => runtime.stop(input.accountId); res.once("close", disconnect);
         try { await runtime.start(input.accountId, input.grantId); } finally { res.off("close", disconnect); }

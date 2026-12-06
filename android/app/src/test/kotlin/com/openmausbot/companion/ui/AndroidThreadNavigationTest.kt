@@ -365,7 +365,7 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
-    fun `GMT device zone is normalized for schedules`() {
+    fun `native Today normalizes GMT device zone for schedules`() {
         assertEquals("UTC", mobileScheduleTimeZone("GMT"))
         assertEquals("Asia/Ho_Chi_Minh", mobileScheduleTimeZone("Asia/Ho_Chi_Minh"))
     }

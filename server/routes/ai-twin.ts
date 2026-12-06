@@ -79,7 +79,7 @@ export function createAiTwinRoutes(deps: {
   blocked: () => boolean;
 }): RouteHandler {
   const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, getTwin: () => deps.store.reviewContext().twin, blocked: deps.blocked, assertUnattended: deps.assertUnattended }) : null;
-  const drafts = createAiTwinPreview(deps.preview);
+  const drafts = createAiTwinPreview({ ...deps.preview, desktop: deps.desktop });
   const ownerStyle = createOwnerStyleRoutes({ review: deps.review, store: deps.store, owner: auth => deps.desktop === true && deps.owner(auth), blocked: deps.blocked, cancelDrafts: () => drafts.cancel() });
   return async ctx => {
     if (ctx.path === generatedTwinPath) return generated && deps.owner(ctx.auth) ? generated(ctx) : ctx.json(ctx.res,404,{error:"not_found"});

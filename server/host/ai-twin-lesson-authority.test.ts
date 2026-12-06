@@ -37,7 +37,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const policy = { source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false, databaseCurrent: true, deviceGrant: "initial", deviceAllowed: true };
   const ownerThread = vi.fn(() => policy.source);
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
-  const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  const instance = { isolatedTextOrigin: undefined as string | undefined, driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
   const review = vi.fn(async (_payload: string) => true);
   const host = createAiTwinHost({
     review,
@@ -77,7 +77,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const candidate = hosted ? undefined : (await call("/learning")).data.examples[0]!;
   review.mockClear();
   const approved = { ...version(), saveAsLesson: true, allowProvider: true, question: "When do we inspect units?", answer: "On the third Tuesday.", example: { thread, message: a.id, digest: candidate?.digest ?? "" } };
-  return { review, store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host, ownerThread };
+  return { instance, review, store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host, ownerThread };
 }
 
 it("checks source ownership once before reading a broad learning source", async () => {
@@ -1613,4 +1613,20 @@ it("returns only the pause acknowledgment when private profile reads have been d
   expect(data).not.toHaveProperty("lessons");
   expect(data).not.toHaveProperty("unavailableLessonIds");
   expect(data).not.toHaveProperty("preview");
+});
+
+it("requires the same approved provider origin when a private preview is dispatched", async () => {
+  const f = await fixture();
+  f.instance.driverKind = "openai-compat";
+  f.instance.isolatedTextOrigin = "https://first.example";
+  const key = (await f.call()).data.preview!.key;
+  f.review.mockImplementationOnce(async payload => {
+    expect(JSON.parse(payload).provider.destination).toBe("https://first.example");
+    f.instance.isolatedTextOrigin = "https://second.example";
+    return true;
+  });
+  expect((await f.call("/preview", { ...f.version(), key, question: "What time?", useProvider: true })).status).toBe(409);
+  expect(f.writer).not.toHaveBeenCalled();
+  f.instance.isolatedTextOrigin = undefined;
+  expect((await f.call()).data.preview).toBeUndefined();
 });

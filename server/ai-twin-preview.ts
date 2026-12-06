@@ -17,23 +17,25 @@ export class TwinPreviewError extends Error {
 }
 
 export function createAiTwinPreview(deps: {
+  desktop?: boolean;
   selection: () => { instanceId: string; model: string };
   jobs: Pick<SideJobs, "twinPreview">;
 }) {
-  let route: { instance: object; model: string; key: string } | null = null;
+  let route: { instance: object; model: string; name: string; destination?: string; key: string } | null = null;
   let active: AbortController | null = null;
 
   function target(twinId: string) {
     const selection = deps.selection();
     const writer = deps.jobs.twinPreview(selection, twinId);
-    if (!writer) {
+    const destination = deps.desktop && writer?.instance.driverKind === "openai-compat" ? writer.instance.isolatedTextOrigin : undefined;
+    if (!writer || (deps.desktop && writer.instance.driverKind === "openai-compat" && !destination)) {
       route = null;
       return null;
     }
-    if (route?.instance !== writer.instance || route.model !== selection.model) {
-      route = { instance: writer.instance, model: selection.model, key: randomUUID() };
+    if (route?.instance !== writer.instance || route.model !== selection.model || route.name !== writer.name || route.destination !== destination) {
+      route = { instance: writer.instance, model: selection.model, name: writer.name, destination, key: randomUUID() };
     }
-    const provider: AiTwinPreviewProvider = { key: route.key, name: writer.name, model: selection.model };
+    const provider: AiTwinPreviewProvider = { key: route.key, name: writer.name, model: selection.model, ...(destination && { destination }) };
     return { provider, write: writer.generateText };
   }
 

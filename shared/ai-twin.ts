@@ -27,6 +27,7 @@ export interface AiTwinLesson {
 }
 
 export interface AiTwinPreviewProvider {
+  destination?: string;
   key: string;
   name: string;
   model: string;

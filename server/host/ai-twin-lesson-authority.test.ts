@@ -1337,10 +1337,10 @@ it("allows individual review of an ordinary queued follow-up without treating th
   expect(review).not.toHaveProperty("style");
 });
 
-it.each(["paged", "many questions", "uncached", "mixed sources", "mixed retries", "unverified history"])("checks all authorized sources before grounded calls (%s)", async mode => {
-  if (mode === "uncached") {
+it.each(["paged", "many questions", "uncached", "cache full", "full profile", "mixed sources", "mixed retries", "unverified history"])("checks all authorized sources before grounded calls (%s)", async mode => {
+  if (mode === "uncached" || mode === "cache full") {
     const cache = savedConflicts.createSavedConflictFacts();
-    const factory = vi.spyOn(savedConflicts, "createSavedConflictFacts").mockReturnValue({ ...cache, put: () => {} });
+    const factory = vi.spyOn(savedConflicts, "createSavedConflictFacts").mockReturnValue({ ...cache, put: () => false });
     onTestFinished(() => { factory.mockRestore(); });
   }
   const f = await fixture(false, undefined, true, { closeConnections: true });
@@ -1388,6 +1388,39 @@ it.each(["paged", "many questions", "uncached", "mixed sources", "mixed retries"
       let result = await lookup();
       for (let i = 0; i < 4 && !result.data.lesson; i++) result = await lookup();
       expect(result.data.lesson?.answer).toBe(answer);
+    }
+    if (mode === "full profile") {
+      appendBotHistory(f.store, a.thread, 1_999);
+      const original = f.disk.conversationSources()[0]!;
+      const seeded = createAiTwinStore(f.dir, "fixture", sources =>
+        new Set(sources.filter(source => source.digest === original.digest).map(source => source.digest)));
+      let revision = version.revision;
+      for (let i = 0; i < 79; i++) {
+        const next = seeded.saveLesson({ id: version.id, revision, question: "What is the schedule for parcel " + i + "?",
+          answer, saveAsLesson: true, allowProvider: true, example: original }, original);
+        revision = next.twin!.revision;
+      }
+      expect((await f.call()).data.lessons).toHaveLength(80);
+      const preview = () => f.call("/preview", { ...version, revision, question, key, useProvider: true, useMemory: true });
+      expect((await preview()).status).toBe(200);
+      f.writer.mockImplementationOnce(async () => {
+        await b.write("Q: " + question + "\nA: Every Monday instead.");
+        return "Obsolete draft";
+      });
+      expect((await preview()).status).toBe(409);
+      return;
+    }
+    if (mode === "cache full") {
+      for (const item of [a, b]) {
+        appendBotHistory(f.store, item.thread, 1_998);
+        await item.write("Second owner note");
+      }
+      for (let retry = 0; retry < 2; retry++) {
+        expect((await lookup()).data).toMatchObject({ lesson: null, verification: "incomplete" });
+      }
+      expect(await grounded()).toMatchObject({ status: 409, data: { verification: "incomplete" } });
+      expect(f.writer).not.toHaveBeenCalled();
+      return;
     }
     if (mode === "mixed retries") {
       // Each history exactly fills the scan budget (1,750 bot rows plus

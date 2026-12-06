@@ -26,7 +26,7 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
-type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; deniedReceipts?: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch & { unsupported: Set<string>; remainingAnchors: number } };
+type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; deniedReceipts?: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch & { unsupported: Set<string>; remainingAnchors: number; unretainedSummary?: boolean } };
 const MAX_TWIN_EVIDENCE_MESSAGES = MAX_TWIN_HISTORY_MESSAGES;
 const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => containsTwinCredential(value) || holdsCredential(value) || redactSecretsInText(value) !== value);
@@ -429,10 +429,12 @@ export function createAiTwinHost(deps: {
       const checked = snapshot.sources.get(thread);
       const anchor = checked?.path?.find(line => line.role === "user");
       const fingerprint = anchor && fingerprintDesktopTwinRows([anchor])?.[0];
-      if (fingerprint) conflictFacts.put(thread, stamp, summary, fingerprint);
+
       // The stamp covers the live receipt database and grant policy. The store
       // generation also catches in-memory edits before reusing an empty result.
-      else if (checked?.deniedReceipts) conflictFacts.put(thread, stamp, summary, { deniedAtChange: evidenceChanges });
+      const anchorProof = fingerprint ?? (checked?.deniedReceipts || (checked?.owner && checked.path && !anchor)
+        ? { deniedAtChange: evidenceChanges } : undefined);
+      if (!anchorProof || !conflictFacts.put(thread, stamp, summary, anchorProof)) batch.unretainedSummary = true;
       facts.set(thread, summary);
     }
     return { facts, current: () => [...stamps].every(([thread, stamp]) => savedProofStamp(auth, thread, epoch) === stamp) };
@@ -516,16 +518,21 @@ export function createAiTwinHost(deps: {
     // Rechecking one anchor per selected history and at most two per lesson
     // must leave room for a full-sized history, even after a cache hit.
     const savedScan = Object.assign(twinEvidenceBatch(), {
-      unsupported: new Set<string>(), remainingAnchors: MAX_PERSONAL_SOURCES + 2 * MAX_TWIN_LESSONS,
+      unsupported: new Set<string>(), remainingAnchors: 0, unretainedSummary: false,
     });
     let savedBytes = 0;
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
+      // Each release check must consult live receipts again after asynchronous work.
+      // Only full history scans share the request-wide message allowance.
+      savedScan.remainingAnchors = MAX_PERSONAL_SOURCES + 2 * MAX_TWIN_LESSONS;
+      savedScan.unretainedSummary = false;
       const valid = new Set<string>();
       if (!transcriptCurrent()) { verifying?.("incomplete"); return valid; }
       const reportVerification = () => {
         if (!savedScan.status) return;
         const unavailable = sources.flatMap(source => source.lessonId && savedScan.unsupported.has(source.thread) ? [source.lessonId] : []);
-        verifying?.(savedScan.status === "too_large" ? "incomplete" : savedScan.status, unavailable);
+        const cannotResume = savedScan.status === "scanning" && savedScan.unretainedSummary;
+        verifying?.(savedScan.status === "too_large" || cannotResume ? "incomplete" : savedScan.status, unavailable);
       };
       const checkedStamps = new Map<string, { epoch: string; stamp: string }>();
       const pendingProofs: Array<{ source: ReviewedTwinSource; stamp: string; anchors: TwinReceiptFingerprint[] }> = [];

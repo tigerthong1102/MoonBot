@@ -51,8 +51,9 @@ export function createSavedConflictFacts() {
         if (id === thread || entry.expires <= now) entries.delete(id);
         else retained += entry.size;
       }
-      if (entries.size >= 32 || retained + size > 24_576) return;
+      if (entries.size >= 32 || retained + size > 24_576) return false;
       entries.set(thread, { stamp, facts, anchor, size, expires: now + 60_000 });
+      return true;
     },
   };
 }

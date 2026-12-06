@@ -2,6 +2,7 @@ import {randomUUID} from "node:crypto";
 import {beforeEach,afterEach,it,expect,vi} from "vitest";
 import {Ledger} from "../../apps/ai-pilot/ledger.mjs";
 import {mobileAiRoutines} from "../../apps/ai-pilot/mobile-ai-routines.mjs";
+import {drainAiRoutines} from "../../apps/ai-pilot/mobile-ai-routine-drain.mjs";
 import {router} from "../../apps/ai-pilot/router.mjs";
 import {startMobileFixture} from "./mobile-chat-fixture.mjs";
 let f,peer,alice,body,calls,worker,other,beforeKey,fail,supplierMicros;
@@ -26,6 +27,54 @@ async function enable(){
  expect((await f.call("/ai-routines/enable",alice,data)).status).toBe(200);
  f.ledger.db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner=? AND id=?").run(Date.now()-100,"alice",body.id);
 }
+it("drains full batches immediately and stops when the queue is empty",async()=>{
+  let remaining=35, calls=0;
+  const source={tick:async()=>{calls++;return remaining-- > 0;}};
+  let batches=0;
+  while(await drainAiRoutines(source,()=>false)) batches++;
+  expect(batches).toBe(2);
+  expect(calls).toBe(36);
+  expect(await drainAiRoutines(source,()=>true)).toBe(false);
+  expect(calls).toBe(36);
+});
+it("rejects padded zones and quarantines older malformed rows without blocking other schedules",async()=>{
+  expect((await f.call("/ai-routines/quote",alice,{...body,timeZone:" UTC "})).status).toBe(400);
+  await enable();
+  f.ledger.db.prepare("UPDATE ai_schedules SET timeZone=' UTC ' WHERE owner=? AND id=?").run("alice",body.id);
+  expect(await worker.tick()).toBe(true);
+  expect(other.listing("alice").schedules[0].active).toBe(0);
+  const id=randomUUID(),next={...body,id};
+  const quote=await (await f.call("/ai-routines/quote",alice,next)).json();
+  expect((await f.call("/ai-routines/enable",alice,{...next,...quote,consent:"schedule-managed-ai"})).status).toBe(200);
+  f.ledger.db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner=? AND id=?").run(Date.now()-100,"alice",id);
+  expect(await worker.tick()).toBe(true);
+  expect(calls).toBe(1);
+});
+it("claims an eligible first-use trial atomically with a scheduled reservation",async()=>{
+  const bob=await f.login("bob");
+  f.config.mobileTrial={creditMicros:30000,days:2,maxAccounts:2};f.save();
+  const next={...body,account:"bob",id:randomUUID()};
+  const quote=await (await f.call("/ai-routines/quote",bob,next)).json();
+  expect((await f.call("/ai-routines/enable",bob,{...next,...quote,consent:"schedule-managed-ai"})).status).toBe(200);
+  expect(peer.db.prepare("SELECT 1 FROM users WHERE id='bob'").get()).toBeUndefined();
+  f.ledger.db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner='bob'").run(Date.now()-100);
+  await worker.tick();
+  expect(calls).toBe(1);
+  expect(peer.db.prepare("SELECT count(*) n FROM orders WHERE owner='bob' AND sku='mobile_trial'").get().n).toBe(1);
+  expect(other.listing("bob").runs[0].status).toBe("completed");
+});
+it("rolls back the trial when the scheduled reservation cannot be funded",async()=>{
+  const bob=await f.login("bob");
+  f.config.mobileTrial={creditMicros:1,days:2,maxAccounts:2};f.save();
+  const next={...body,account:"bob",id:randomUUID()};
+  const quote=await (await f.call("/ai-routines/quote",bob,next)).json();
+  expect((await f.call("/ai-routines/enable",bob,{...next,...quote,consent:"schedule-managed-ai"})).status).toBe(200);
+  f.ledger.db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner='bob'").run(Date.now()-100);
+  await worker.tick();
+  expect(calls).toBe(0);
+  expect(peer.db.prepare("SELECT count(*) n FROM orders WHERE owner='bob' AND sku='mobile_trial'").get().n).toBe(0);
+  expect(peer.db.prepare("SELECT 1 FROM users WHERE id='bob'").get()).toBeUndefined();
+});
 it("requires explicit finite consent and rejects another account",async()=>{
  expect((await f.call("/ai-routines/enable",alice,body)).status).toBe(409);
  expect((await f.call("/ai-routines/list",alice,{account:"bob"})).status).toBe(409);

@@ -8,6 +8,7 @@ import { Ledger, Fault, catalog, digest } from "./ledger.mjs";
 import { budgetExposure } from "./managed-budget.mjs";
 import { nativePath } from "./native-chat.mjs";
 import { mobileAiRoutines } from "./mobile-ai-routines.mjs";
+import { drainAiRoutines } from "./mobile-ai-routine-drain.mjs";
 import { mobileReminders } from "./mobile-reminders.mjs";
 import { mobileService } from "./mobile.mjs";
 import { payments } from "./payments.mjs";
@@ -169,15 +170,18 @@ export function pilotServer(ledger, settings, http = fetch) {
   });
   if (reminders) {
     server.on("listening",reminders.start);
-    let timer, running=false;
+    let timer, running=false, stopped=false;
     const tick = async () => {
-      if (running) return;
+      if (running || stopped) return;
       running=true;
-      try { await routines.tick(); } catch (error) { console.error("AI routine scheduler:",error.name); }
+      let more=false;
+      try { more=await drainAiRoutines(routines,() => stopped); }
+      catch (error) { console.error("AI routine scheduler:",error.name); }
       finally { running=false; }
+      if (more && !stopped) setImmediate(tick).unref();
     };
     server.on("listening",() => { void tick(); timer=setInterval(tick,15000); timer.unref(); });
-    server.on("close",() => { clearInterval(timer); reminders.stop(); });
+    server.on("close",() => { stopped=true; clearInterval(timer); reminders.stop(); });
   }
   return server;
 }

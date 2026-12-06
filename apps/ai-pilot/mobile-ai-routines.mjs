@@ -13,7 +13,7 @@ function localDay(at,timeZone) {
 const changed = () => new Fault(409,"routine_changed");
 function input(body,config,owner) {
   if (typeof body.prompt!=="string" || !body.prompt.trim() || body.prompt.length>2000 ||
-      !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) || typeof body.timeZone!=="string" || !body.timeZone.length || body.timeZone.length>100 ||
+      !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) || typeof body.timeZone!=="string" || !body.timeZone.length || body.timeZone.length>100 || body.timeZone!==body.timeZone.trim() ||
       !Number.isSafeInteger(body.runs) || body.runs<1 || body.runs>30) throw new Fault(400,"invalid_routine");
   if (!config.managedLimits?.enabled) throw new Fault(503,"managed_ai_paused");
   const request={model:config.model,messages:[{role:"user",content:body.prompt}],max_tokens:Math.min(512,config.maxOutput)};
@@ -108,14 +108,23 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
     return ledger.tx(()=>{
       const row=db.prepare("SELECT * FROM ai_schedules WHERE active=1 AND remaining>0 AND nextAt<=? AND expires>? ORDER BY nextAt,owner,id LIMIT 1").get(now,now);
       if (!row) return;
-      if (localDay(row.nextAt,row.timeZone)!==localDay(now,row.timeZone)) {
-        db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner=? AND id=?").run(nextDaily(row.time,row.timeZone,now),row.owner,row.id);
-        return;
+      let next, sameDay;
+      try {
+        if (typeof row.timeZone !== "string" || row.timeZone !== row.timeZone.trim()) throw changed();
+        next = nextDaily(row.time,row.timeZone,now);
+        sameDay = localDay(row.nextAt,row.timeZone) === localDay(now,row.timeZone);
+      } catch {
+        db.prepare("UPDATE ai_schedules SET active=0,version=version+1 WHERE owner=? AND id=?").run(row.owner,row.id);
+        return {advanced:true};
+      }
+      if (!sameDay) {
+        db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner=? AND id=?").run(next,row.owner,row.id);
+        return {advanced:true};
       }
       const run=randomUUID();
       db.prepare("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,'planned',NULL,NULL,NULL)").run(row.owner,run,row.id,row.version,row.nextAt,now);
       db.prepare("UPDATE ai_schedules SET remaining=remaining-1,nextAt=? WHERE owner=? AND id=?")
-        .run(nextDaily(row.time,row.timeZone,now),row.owner,row.id);
+        .run(next,row.owner,row.id);
       return {...row,run};
     });
   }
@@ -138,6 +147,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
     await recover();
     const row=claim(Date.now());
     if (!row) return false;
+    if (row.advanced) return true;
     const {owner,run}=row;
     function authorized(amount) {
       const current=schedule.get(owner,row.id);
@@ -156,6 +166,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig) {
       await gateway.run(owner,run,request,config,undefined,{
         reserve(amount) {
           if (!authorized(amount) || !transition("planned","reserved")) throw changed();
+          ledger.claimMobileTrialInTransaction(owner,readConfig());
           hold=amount;
         },
         dispatch() {

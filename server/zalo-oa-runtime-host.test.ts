@@ -13,6 +13,14 @@ it("does not start without a configured public HTTPS origin", async () => {
   expect(called).toBe(false); host.close();
 });
 
+it("does not start if the local webhook listener failed", async () => {
+  let called = false;
+  const credentials = { request: async () => { called = true; return {}; } } as unknown as ZaloOaDesktopCredentials;
+  const host = createZaloOaRuntimeHost({ credentials, enabled: () => true, publicBase: "https://example.test", ingressAvailable: () => false });
+  expect(await host.activate("1", "2", new AbortController().signal)).toBeUndefined();
+  expect(called).toBe(false); host.close();
+});
+
 it("fences activation when the owner removes the account while credentials are loading", async () => {
   const home = mkdtempSync(join(tmpdir(), "zalo-oa-runtime-")); let release!: (result: unknown) => void, began!: () => void;
   const started = new Promise<void>(resolve => { began = resolve; });

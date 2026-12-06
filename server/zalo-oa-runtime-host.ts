@@ -15,7 +15,7 @@ function publicOrigin(input: string | undefined) {
 
 /** Runtime opens the private inbox only for an explicit local activation. */
 export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCredentials; enabled: () => boolean;
-  publicBase?: string; home?: () => string; request?: typeof fetch }) {
+  publicBase?: string; home?: () => string; request?: typeof fetch; ingressAvailable?: () => boolean }) {
   let db: DatabaseSync | undefined, runtime: ReturnType<typeof createZaloOaRuntime> | undefined, closed = false;
   const starting = new Map<string, string>();
   const removing = new Set<string>();
@@ -33,13 +33,13 @@ export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCre
     door,
     async activate(appId: string, accountId: string, signal: AbortSignal) {
       const origin = publicOrigin(options.publicBase);
-      if (!options.enabled() || !origin || signal.aborted || starting.has(appId) || removing.has(appId)) return;
+      if (!options.enabled() || options.ingressAvailable?.() === false || !origin || signal.aborted || starting.has(appId) || removing.has(appId)) return;
       starting.set(appId, accountId);
       const cancel = () => runtime?.stop(appId);
       signal.addEventListener("abort", cancel, { once: true });
       try {
         const binding = await get(true).activate(appId, accountId, signal);
-        if (!options.enabled() || signal.aborted || removing.has(appId)) { runtime?.stop(appId); return; }
+        if (!options.enabled() || options.ingressAvailable?.() === false || signal.aborted || removing.has(appId)) { runtime?.stop(appId); return; }
         return binding ? { url: origin + binding.path } : undefined;
       } catch { return; }
       finally { signal.removeEventListener("abort", cancel); starting.delete(appId); }

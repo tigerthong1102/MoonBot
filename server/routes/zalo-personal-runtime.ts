@@ -18,6 +18,7 @@ const action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("read"), accountId: id, grantId }).strict(),
   z.object({ action: z.literal("revoke"), accountId: id, grantId, confirmed: z.literal(true) }).strict(),
   z.object({ action: z.literal("send"), accountId: id, grantId, sourceId: id, text: z.string().min(1).max(2000).refine(text => !!text.trim()), confirmed: z.literal(true) }).strict(),
+  z.object({ action: z.literal("directory"), accountId: id, page: z.number().int().min(1).max(200), confirmed: z.literal(true) }).strict(),
 ]);
 
 export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => boolean, runtime: ReturnType<typeof createZaloPersonalRuntime>,
@@ -36,6 +37,11 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
       if (input.action === "stop") return json(res, 200, { state: runtime.stop(input.accountId) ? "stopped" : "stopping" });
       if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId), activeGrantId: runtime.activeGrantId(input.accountId), autoAvailable: runtime.autoAvailable(), autoState: runtime.autoStatus(input.accountId), activeScope: runtime.activeScope(input.accountId), oversizedCount: runtime.oversizedCount(input.accountId), sendHeld: runtime.sendHeld(input.accountId) });
       if (!(await login.list()).includes(input.accountId) || !enabled() || res.destroyed) return json(res, 409, { error: "account-unavailable" });
+      if (input.action === "directory") {
+        const controller = new AbortController(), disconnect = () => controller.abort(); res.once("close", disconnect);
+        try { const result = await runtime.directory(input.accountId, input.page, controller.signal); if (!res.destroyed) return json(res, 200, result); return; }
+        finally { res.off("close", disconnect); }
+      }
       if (input.action === "send") {
         const result = await runtime.send(input.accountId, input.grantId, input.sourceId, input.text);
         if (!res.destroyed) return json(res, 200, { state: result });

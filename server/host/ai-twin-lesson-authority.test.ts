@@ -1000,7 +1000,8 @@ it("resumes desktop evidence across batches and rechecks a cached source after r
   expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
   const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
   const sources: { thread: string; answer: string }[] = [];
-  for (let source = 0; source < 3; source++) {
+  // Five sources span multiple source batches. Each has more than 128 genuine owner receipts.
+  for (let source = 0; source < 5; source++) {
     const bot = f.store.createBot({ name: `Owner ${source}` }, { seedMessages: false });
     const thread = bot.threadId;
     desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
@@ -1012,7 +1013,7 @@ it("resumes desktop evidence across batches and rechecks a cached source after r
       if (!("message" in result)) throw new Error("Missing desktop row");
       return result.message;
     };
-    for (let n = 0; n < 1_998; n++) await write(`Owner note ${source}-${n}.`);
+    for (let n = 0; n < 130; n++) await write(`Owner note ${source}-${n}.`);
     const question = await write(`When does delivery ${source} arrive?`);
     const answer = await write(`Delivery ${source} arrives on Friday.`, question.id);
     sources.push({ thread, answer: answer.id });
@@ -1045,7 +1046,13 @@ it("resumes desktop evidence across batches and rechecks a cached source after r
   f.policy.source = false;
   expect((await inspect()).examples).toEqual([]);
   f.policy.source = true;
-  f.store.appendMessage(sources[0]!.thread, { role: "bot", kind: "text", text: "One more message." });
+  const boundary = sources[0]!;
+  appendBotHistory(f.store, boundary.thread, 1_868);
+  view = await inspect();
+  for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
+  expect(view.personalDiscovery).toBeUndefined();
+  expect(view.examples.some(row => row.message === boundary.answer)).toBe(true);
+  f.store.appendMessage(boundary.thread, { role: "bot", kind: "text", text: "One more message." });
   view = await inspect();
   for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
   expect(view.personalDiscovery).toBeUndefined();

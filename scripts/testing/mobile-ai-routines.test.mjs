@@ -63,6 +63,17 @@ it("stops scheduled spending when the owner signs out or revokes sessions",async
   expect(calls).toBe(0);
   expect(other.listing("alice").schedules[0].active).toBe(0);
 });
+it("stops active schedules when another account session is revoked",async()=>{
+  const otherSession=await f.login("alice");
+  const sessions=(await (await f.call("/sessions",otherSession,{account:"alice"})).json()).sessions;
+  const target=sessions.find(row=>row.current).id;
+  await enable();
+  expect((await f.call("/sessions/revoke",alice,{account:"alice",sessionId:target})).status).toBe(200);
+  await worker.tick();
+  expect(calls).toBe(0);
+  expect(other.listing("alice").schedules[0].active).toBe(0);
+  expect((await f.call("/ai-routines/list",alice,{account:"alice"})).status).toBe(200);
+});
 it("does not dispatch a reserved run after logout-all during provisioning",async()=>{
   await enable();
   beforeKey=async()=>expect((await f.call("/sessions/logout-all",alice,{account:"alice"})).status).toBe(200);

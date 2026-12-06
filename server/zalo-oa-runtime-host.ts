@@ -22,8 +22,20 @@ export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCre
   function get(create: boolean) {
     if (closed) throw Error("unavailable");
     if (!runtime) {
-      db = openZaloPrivateDatabase((options.home ?? homedir)(), "inbox.sqlite", create);
-      try { runtime = createZaloOaRuntime({ db, credentials: options.credentials, enabled: options.enabled, request: options.request }); }
+      db = openZaloPrivateDatabase((options.home ?? homedir)(), "oa-inbox.sqlite", create);
+      try {
+        // OA has its own bounded database: reclaim free pages on deletion and cap allocation.
+        db.exec("PRAGMA journal_mode=DELETE; PRAGMA auto_vacuum=FULL; PRAGMA journal_size_limit=1048576");
+        const pageSize = (db.prepare("PRAGMA page_size").get() as { page_size: number }).page_size;
+        if (!Number.isInteger(pageSize) || pageSize < 512 || pageSize > 65536) throw Error("unsafe-storage");
+        const limit = Math.floor(128 * 1024 * 1024 / pageSize);
+        db.exec(`PRAGMA max_page_count=${limit}`);
+        const vacuum = db.prepare("PRAGMA auto_vacuum").get() as { auto_vacuum: number };
+        const pages = db.prepare("PRAGMA max_page_count").get() as { max_page_count: number };
+        const journal = db.prepare("PRAGMA journal_mode").get() as { journal_mode: string };
+        if (vacuum.auto_vacuum !== 1 || pages.max_page_count > limit || journal.journal_mode !== "delete") throw Error("unsafe-storage");
+        runtime = createZaloOaRuntime({ db, credentials: options.credentials, enabled: options.enabled, request: options.request });
+      }
       catch { db.close(); db = undefined; throw Error("unavailable"); }
     }
     return runtime;

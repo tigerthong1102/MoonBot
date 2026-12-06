@@ -40,9 +40,11 @@ export function receiveZaloOaText(options: {
     const admittedGrant = typeof grantId === "function" ? grantId(event.sender.id) : grantId;
     if (!admittedGrant) return "ignored";
     const result = inbox.accept({ adapter: "oa", accountId, conversationId: event.sender.id, conversationType: "direct",
-      senderId: event.sender.id, messageId: event.message.msg_id, timestamp, text: event.message.text, direction: "incoming" }, admittedGrant);
+      senderId: event.sender.id, messageId: event.message.msg_id, timestamp, text: event.message.text, direction: "incoming" }, admittedGrant,
+      undefined, undefined, false, { perGrant: 2000, total: 10000, bytes: 32 * 1024 * 1024 });
     if (result === "persisted" || result === "duplicate") return "accepted";
     if (result === "conflict") return "invalid";
+    if (result === "quota") return "unavailable";
     return "ignored";
   } catch { return "unavailable"; }
 }

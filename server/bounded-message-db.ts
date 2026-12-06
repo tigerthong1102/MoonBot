@@ -1,3 +1,4 @@
+import { MAX_TWIN_HISTORY_MESSAGES } from "./twin-evidence-limits.ts";
 import { existsSync } from "node:fs";
 import type { StatementSync } from "node:sqlite";
 import type { Message } from "./store.ts";
@@ -105,5 +106,30 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     return messages;
   }
 
-  return { readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath };
+  function readDesktopLinearEvidence(thread: string, last: string, ids: ReadonlySet<string>, fresh?: string, maxBytes = 16 * 1024 * 1024): Message[] | null | "budget" {
+    if (ids.size > MAX_TWIN_HISTORY_MESSAGES || prepared("SELECT active_leaf_id FROM thread_state WHERE thread_id=?").get(thread)?.active_leaf_id !== last) return null;
+    const after = fresh ? prepared("SELECT rowid AS pos FROM messages WHERE thread_id=? AND id=?").get(thread, fresh)?.pos : 0;
+    if (typeof after !== "number") return null;
+    const selected = JSON.stringify([...ids]);
+    if (maxBytes < 16 * 1024 * 1024) {
+      const size = prepared("SELECT coalesce(sum(octet_length(json)),0) AS bytes FROM messages WHERE thread_id=? AND rowid>? AND id IN (SELECT value FROM json_each(?))")
+        .get(thread, after, selected)?.bytes;
+      if (typeof size !== "number") return null;
+      if (size > maxBytes) return "budget";
+    }
+    const rows = prepared("SELECT id,kind,role,CASE WHEN octet_length(json)<=16384 THEN json END AS json FROM messages WHERE thread_id=? AND rowid>? AND id IN (SELECT value FROM json_each(?)) ORDER BY rowid")
+      .iterate(thread, after, selected);
+    const path: Message[] = [], seen = new Set<string>();
+    let bytes = 0;
+    for (const row of rows) {
+      if (typeof row.json !== "string" || (bytes += Buffer.byteLength(row.json)) > 16 * 1024 * 1024) return null;
+      const line = parse(row.json);
+      if (line.id !== row.id || line.role !== row.role || line.kind !== row.kind ||
+          (line.role === "user" && line.replyToId && !seen.has(line.replyToId))) return null;
+      path.push(line);
+      seen.add(line.id);
+    }
+    return path.length === ids.size ? path : null;
+  }
+  return { readDesktopLinearEvidence, readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath };
 }

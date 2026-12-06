@@ -20,6 +20,7 @@ public struct AiTwinAnswer: Decodable, Sendable {
     public let lesson: Lesson?
     public let draft: String?
     public let match: String?
+    public let verification: String?
 
     public struct Lesson: Decodable, Sendable {
         public let question: String

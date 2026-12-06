@@ -11,6 +11,21 @@
         "vi" : { "stringUnit" : { "state" : "translated", "value" : "Bản nháp riêng tư" } }
       }
     },
+    "Checking saved lessons. Try lookup again." : {
+      "localizations" : {
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Đang kiểm tra bài học đã lưu. Hãy tra cứu lại." } }
+      }
+    },
+    "The workspace changed. Refresh and try again." : {
+      "localizations" : {
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Không gian làm việc đã thay đổi. Hãy làm mới rồi thử lại." } }
+      }
+    },
+    "Saved lessons could not be fully verified." : {
+      "localizations" : {
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Chưa thể xác minh đầy đủ các bài học đã lưu." } }
+      }
+    },
     "No matching lesson." : {
       "localizations" : {
         "vi" : { "stringUnit" : { "state" : "translated", "value" : "Không tìm thấy bài học phù hợp." } }

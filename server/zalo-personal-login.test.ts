@@ -3,6 +3,27 @@ import type { API, QrEvent, Zalo } from "zca-js";
 import type { ZaloPersonalDesktopCredentials } from "./zalo-personal-desktop-credentials.ts";
 import { createZaloPersonalLogin } from "./zalo-personal-login.ts";
 
+it("aborts provider work when login is cancelled before QR generation", async () => {
+  let signal: AbortSignal | undefined;
+  const login = createZaloPersonalLogin({ allowed: () => true, credentials: {} as ZaloPersonalDesktopCredentials,
+    createClient: value => { signal = value; return { loginQR: async () => await new Promise<never>(() => {}) }; } });
+  const id = login.start(); await Promise.resolve();
+  expect(signal?.aborted).toBe(false); login.cancel(); expect(signal?.aborted).toBe(true); expect(login.status(id)).toBeUndefined();
+});
+
+it("aborts the default SDK's pending provider fetch when cancelled", async () => {
+  let captured: AbortSignal | undefined;
+  vi.stubGlobal("fetch", vi.fn((_input: unknown, init?: RequestInit) => new Promise((_resolve, reject) => {
+    captured = init?.signal ?? undefined;
+    captured?.addEventListener("abort", () => reject(Error("aborted")), { once: true });
+  })));
+  const login = createZaloPersonalLogin({ allowed: () => true, credentials: {} as ZaloPersonalDesktopCredentials });
+  try {
+    login.start(); await vi.waitFor(() => expect(captured).toBeDefined());
+    login.cancel(); expect(captured?.aborted).toBe(true);
+  } finally { login.cancel(); vi.unstubAllGlobals(); }
+});
+
 const png = "iVBORw0KGgo=";
 const api = { getOwnId: () => "123", getContext: () => ({ imei: "device", userAgent: "agent", language: "vi" }),
   getCookie: () => ({ toJSON: () => ({ cookies: [{ key: "fixture", value: "secret" }] }) }) } as unknown as API;

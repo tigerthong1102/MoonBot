@@ -19,6 +19,7 @@ import { createZaloClawbotSessionRoutes } from "./zalo-clawbot-session.ts";
 import { createZaloOwnerDiscovery } from "../zalo-owner-discovery.ts";
 import { createZaloOwnerDiscoveryRoutes } from "./zalo-owner-discovery.ts";
 import { createZaloOwnerPairingRoutes } from "./zalo-owner-pairing.ts";
+import { createZaloOwnerRuntimeRoutes } from "./zalo-owner-runtime.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface SetupImportRouteDeps {
@@ -99,5 +100,5 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
 export function createDesktopImportRoutes(deps: SetupImportRouteDeps): RouteHandler[] {
   const sessions = createZaloClawbotSession({ allowed: zaloOwnerQrEnabled });
   const discovery = createZaloOwnerDiscovery({ allowed: zaloOwnerDiscoveryEnabled });
-  return [createSetupImportRoutes(deps), createZaloOfficialRoutes(deps.local), createZaloPairingRoutes(deps.local), createZaloReplyRoutes(deps.local), createZaloOwnerLocalReplyRoutes(deps.local, undefined, undefined, undefined, undefined, sessions), createZaloClawbotSessionRoutes(deps.local, sessions), createZaloOwnerDiscoveryRoutes(deps.local, discovery), createZaloOwnerPairingRoutes(deps.local, discovery), createZaloWorkflowReviewRoutes(deps.local), createZaloErasureRoutes(deps.local), zaloPeriodService(deps.local, { onChanged: deps.onLocalReportScheduleChanged }).route, createZaloKnowledgeRoutes(deps.local)];
+  return [createSetupImportRoutes(deps), createZaloOfficialRoutes(deps.local), createZaloPairingRoutes(deps.local), createZaloReplyRoutes(deps.local), createZaloOwnerLocalReplyRoutes(deps.local, undefined, undefined, undefined, undefined, sessions), createZaloClawbotSessionRoutes(deps.local, sessions), createZaloOwnerDiscoveryRoutes(deps.local, discovery), createZaloOwnerPairingRoutes(deps.local, discovery), createZaloOwnerRuntimeRoutes(deps.local, discovery), createZaloWorkflowReviewRoutes(deps.local), createZaloErasureRoutes(deps.local), zaloPeriodService(deps.local, { onChanged: deps.onLocalReportScheduleChanged }).route, createZaloKnowledgeRoutes(deps.local)];
 }

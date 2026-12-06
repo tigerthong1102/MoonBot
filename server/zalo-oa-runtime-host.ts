@@ -4,6 +4,8 @@ import type { DatabaseSync } from "node:sqlite";
 import type { ZaloOaDesktopCredentials } from "./zalo-oa-desktop-credentials.ts";
 import { openZaloPrivateDatabase } from "./zalo-private-database.ts";
 import { createZaloOaRuntime } from "./zalo-oa-runtime.ts";
+import { createZaloOaApprovedReply } from "./zalo-oa-approved-reply.ts";
+import { zaloSendLedger } from "./zalo-send-receipts.ts";
 import type { IngressDoor } from "./webhook-ingress.ts";
 
 function publicOrigin(input: string | undefined) {
@@ -15,7 +17,7 @@ function publicOrigin(input: string | undefined) {
 
 /** Runtime opens the private inbox only for an explicit local activation. */
 export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCredentials; enabled: () => boolean;
-  publicBase?: string; home?: () => string; request?: typeof fetch; ingressAvailable?: () => boolean }) {
+  publicBase?: string; home?: () => string; request?: typeof fetch; ingressAvailable?: () => boolean; replyEnabled?: () => boolean }) {
   let db: DatabaseSync | undefined, runtime: ReturnType<typeof createZaloOaRuntime> | undefined, closed = false;
   const starting = new Map<string, string>();
   const removing = new Set<string>();
@@ -58,11 +60,33 @@ export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCre
     },
     status(appId: string, accountId: string) {
       const status = runtime?.status(appId, accountId), origin = publicOrigin(options.publicBase);
-      return status && origin ? { ...status, url: origin + status.path } : undefined;
+      if (!status || !origin) return;
+      const replyAvailable = options.replyEnabled?.() === true;
+      return { ...status, url: origin + status.path, replyAvailable,
+        replyHeld: replyAvailable && !!db && zaloSendLedger(db, accountId).held() };
     },
     approve: (appId: string, accountId: string, senderId: string, days: number) => runtime?.approve(appId, accountId, senderId, days),
     read: (appId: string, accountId: string, grantId: string, after?: { timestamp: number; messageId: string }) => runtime?.read(appId, accountId, grantId, after),
     revoke: (appId: string, accountId: string, grantId: string) => runtime?.revoke(appId, accountId, grantId) ?? false,
+    previewReply(appId: string, accountId: string, grantId: string, sourceId: string, text: string) {
+      if (!db || !runtime || !options.replyEnabled?.() || removing.has(appId) || !runtime.status(appId, accountId)) return;
+      const allowed = () => options.replyEnabled?.() === true && !removing.has(appId) && !!runtime?.status(appId, accountId);
+      return createZaloOaApprovedReply(db, appId, accountId, allowed).preview(grantId, sourceId, text);
+    },
+    async sendReply(appId: string, accountId: string, input: { grantId: string; sourceId: string; actionId: string; digest: string; text: string }, signal: AbortSignal) {
+      if (!db || !runtime || !options.replyEnabled?.() || removing.has(appId) || !runtime.status(appId, accountId) || signal.aborted) return { state: "changed" } as const;
+      let started = false;
+      try {
+        await options.credentials.request("fence", "0", "0");
+        const credential = (await options.credentials.request("get", appId, accountId)).credential;
+        if (!credential || credential.value.expiresAt <= Date.now() || signal.aborted || !db) return { state: "changed" } as const;
+        const allowed = () => options.replyEnabled?.() === true && credential.value.expiresAt > Date.now() &&
+          !removing.has(appId) && !!runtime?.status(appId, accountId);
+        const store = createZaloOaApprovedReply(db, appId, accountId, allowed);
+        started = true;
+        return await store.send(input, credential.value.accessToken, signal, options.request);
+      } catch { return started ? { state: "unknown" } as const : { state: "changed" } as const; }
+    },
     stop: (appId: string) => { runtime?.stop(appId); },
     beginRemoval(appId: string, accountId: string) {
       if (removing.has(appId)) return;

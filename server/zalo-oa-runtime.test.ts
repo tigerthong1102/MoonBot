@@ -1,0 +1,61 @@
+import { createHash } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { DatabaseSync } from "node:sqlite";
+import { expect, it } from "vitest";
+import { createZaloInbox } from "./zalo-inbox.ts";
+import type { ZaloOaDesktopCredentials } from "./zalo-oa-desktop-credentials.ts";
+import { createZaloOaRuntime } from "./zalo-oa-runtime.ts";
+
+it("admits OA messages only after a verified sender is explicitly approved", async () => {
+  const db = new DatabaseSync(":memory:"); let time = Date.now();
+  const credentials = { request: async () => ({ credential: { appId: "1", accountId: "2", revision: "revision",
+    value: { accessToken: "token", refreshToken: "refresh", appSecret: "app", webhookSecret: "hook", expiresAt: time + 60000 } } }) } as unknown as ZaloOaDesktopCredentials;
+  const request: typeof fetch = async () => Response.json({ error: 0, data: { oaid: "2", name: "Fixture" } });
+  const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true, now: () => time, request });
+  const active = await runtime.activate("1", "2", new AbortController().signal);
+  expect(active).toBeDefined();
+  const server = createServer((req, res) => { void runtime.door(req, res, new URL(req.url!, "http://localhost")); });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}${active!.path}`;
+    const send = (messageId: string, secret = "hook") => {
+      const raw = JSON.stringify({ app_id: "1", recipient: { id: "2" }, sender: { id: "3" }, event_name: "user_send_text",
+        timestamp: String(time), message: { msg_id: messageId, text: "private fixture" } });
+      const signature = "mac=" + createHash("sha256").update("1").update(raw).update(String(time)).update(secret).digest("hex");
+      return fetch(url, { method: "POST", headers: { "content-type": "application/json", "x-zevent-signature": signature }, body: raw });
+    };
+    expect((await send("invalid", "wrong")).status).toBe(403);
+    expect(runtime.candidates("1")).toEqual([]);
+    expect((await send("before")).status).toBe(200);
+    expect(runtime.candidates("1")).toEqual(["3"]);
+    const grant = runtime.approve("1", "2", "3", 7)!;
+    expect(grant).toBeTruthy();
+    expect(createZaloInbox(db, () => time).read(grant)).toEqual([]);
+    time++;
+    expect((await send("after")).status).toBe(200);
+    expect((await send("after")).status).toBe(200);
+    expect(createZaloInbox(db, () => time).read(grant)).toHaveLength(1);
+    expect(runtime.read("1", "2", grant)).toHaveLength(1);
+    expect(runtime.read("9", "2", grant)).toBeUndefined();
+    expect(runtime.status("1", "2")?.grants).toMatchObject([{ grantId: grant, senderId: "3" }]);
+    expect(runtime.remove("9", "2")).toBe(false);
+    expect(createZaloInbox(db, () => time).read(grant)).toHaveLength(1);
+    expect(runtime.remove("1", "2")).toBe(true);
+    expect(createZaloInbox(db, () => time).read(grant)).toEqual([]);
+    expect((await send("revoked")).status).toBe(404);
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); db.close(); }
+});
+
+it("cannot start a receiver after it has been stopped while credential loading is pending", async () => {
+  const db = new DatabaseSync(":memory:"); let release!: (value: unknown) => void;
+  try {
+    const credentials = { request: () => new Promise(resolve => { release = resolve; }) } as unknown as ZaloOaDesktopCredentials;
+    const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true, now: () => 1800000000000 });
+    const starting = runtime.activate("1", "2", new AbortController().signal);
+    runtime.stop("1");
+    release({ credential: { appId: "1", accountId: "2", revision: "revision",
+      value: { accessToken: "token", refreshToken: "refresh", appSecret: "app", webhookSecret: "hook", expiresAt: 1800000060000 } } });
+    expect(await starting).toBeUndefined();
+  } finally { db.close(); }
+});

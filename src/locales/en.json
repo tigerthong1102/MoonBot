@@ -15,7 +15,7 @@
   "zaloOaPilot.account": "OA ID (app ID)",
   "zaloOaPilot.refresh": "Refresh authorization",
   "zaloOaPilot.refreshed": "Authorization refreshed.",
-  "zaloOaPilot.removeConfirm": "Remove this OA authorization from this device.",
+  "zaloOaPilot.removeConfirm": "Remove this OA authorization and its saved messages from this device.",
   "zaloOaPilot.remove": "Remove local authorization",
   "zaloOaPilot.removed": "Local authorization removed. To revoke the app at Zalo, manage its permissions in Zalo Developers.",
   "zaloOaPilot.cancel": "Cancel",

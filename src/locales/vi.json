@@ -15,7 +15,7 @@
   "zaloOaPilot.account": "ID OA (ID ứng dụng)",
   "zaloOaPilot.refresh": "Gia hạn quyền",
   "zaloOaPilot.refreshed": "Đã gia hạn quyền.",
-  "zaloOaPilot.removeConfirm": "Xóa quyền của OA này khỏi thiết bị.",
+  "zaloOaPilot.removeConfirm": "Xóa quyền và tin nhắn đã lưu của OA này khỏi thiết bị.",
   "zaloOaPilot.remove": "Xóa quyền trên thiết bị",
   "zaloOaPilot.removed": "Đã xóa quyền trên thiết bị. Để thu hồi quyền ứng dụng tại Zalo, hãy quản lý quyền trong Zalo Developers.",
   "zaloOaPilot.cancel": "Hủy",

@@ -21,7 +21,7 @@ const input = z.discriminatedUnion("action", [
 /** Experimental local-only connection; no OA event processing or sending is enabled here. */
 export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloOaDesktopCredentials, home = homedir,
   enabled = () => process.platform !== "win32" && process.env.STARTUPBOT_ZALO_OA_PILOT === "1",
-  factory?: () => ReturnType<typeof createZaloOaConnectionManager>): RouteHandler {
+  factory?: () => ReturnType<typeof createZaloOaConnectionManager>, onDisconnect?: (appId: string, accountId: string) => boolean): RouteHandler {
   let manager: ReturnType<typeof createZaloOaConnectionManager> | undefined;
   function getManager() {
     if (!credentials) throw Error("unavailable");
@@ -62,6 +62,7 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
         return;
       }
       if (action.action === "disconnect") {
+        if (onDisconnect && !onDisconnect(action.appId, action.accountId)) return json(res, 503, { error: "oa-connection-unavailable" });
         const state = await sessions.disconnect(owner, action.appId, action.accountId);
         if (!res.destroyed) return json(res, 200, { state });
         return;

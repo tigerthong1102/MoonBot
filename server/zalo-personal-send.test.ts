@@ -74,7 +74,8 @@ it("retains an uncertain receipt after restart", async () => {
   const first = make(), second = make();
   try {
     await first.start("123", grantId); expect(await first.send("123", grantId, "41", "reply")).toBe("unknown"); first.shutdown();
-    await second.start("123", grantId); expect(await second.send("123", grantId, "41", "reply")).toBe("unknown");
+    expect(first.sendHeld("123")).toBe(true); expect(second.sendHeld("123")).toBe(true);
+    await second.start("123", grantId); expect(second.sendHeld("123")).toBe(true); expect(await second.send("123", grantId, "41", "reply")).toBe("unknown");
     expect(send).toHaveBeenCalledOnce();
   } finally { first.shutdown(); second.shutdown(); rmSync(home, { recursive: true, force: true }); }
 });

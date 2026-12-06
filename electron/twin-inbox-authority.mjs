@@ -10,7 +10,9 @@ export function startInboxAuthority(proc) {
 }
 export function inboxProof(proc, path, body) {
   const key = sessions.get(proc);
-  if (!key || path !== "/api/ai-twin/inbox-generated")
+  const generated = path === "/api/ai-twin/inbox-generated";
+  const readProfile = body === undefined && (path === "/api/ai-twin" || path === "/api/ai-twin/inbox-exact-lessons");
+  if (!key || !(generated || readProfile))
     throw Error("generated_reply_unavailable");
   const expires = Date.now() + 15000, nonce = randomUUID();
   const message = JSON.stringify(["inbox-v1", body ? "POST" : "GET", path, body ?? null, expires, nonce]);

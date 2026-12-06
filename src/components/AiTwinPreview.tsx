@@ -1,3 +1,4 @@
+import { TWIN_REVIEW_TIMEOUT_MS, TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { ZaloRecipe, ZaloSourceLine } from "../../shared/zalo-intelligence";
 import { AI_TWIN_LOOKUP_PATH, AI_TWIN_PREVIEW_PATH, AI_TWIN_QUESTION_MAX, type AiTwinLesson, type AiTwinPreviewProvider, type AiTwinProfile } from "../../shared/ai-twin";
@@ -53,7 +54,7 @@ export function AiTwinPreview({ twin, provider, allowSemantic, refresh, initialQ
         }
       } else {
         const answer = await api<{ lesson: AiTwinLesson | null; match?: string }>(AI_TWIN_LOOKUP_PATH, {
-          method: "POST", timeoutMs: action === "semantic" ? 45_000 : 8_000, signal: request.signal,
+          method: "POST", timeoutMs: action === "semantic" ? TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS : TWIN_REVIEW_TIMEOUT_MS, signal: request.signal,
           body: JSON.stringify(action === "semantic" && provider ? { ...base, key: provider.key, useProvider: true } : base),
         });
         if (!request.signal.aborted) {

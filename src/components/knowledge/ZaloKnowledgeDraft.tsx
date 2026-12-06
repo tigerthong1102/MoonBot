@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/state/api";
 import { t } from "@/lib/i18n";
+import { TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { AI_TWIN_PATH, AI_TWIN_PREVIEW_PATH, type AiTwinView } from "../../../shared/ai-twin";
 import type { ZaloSourceLine } from "../../../shared/zalo-intelligence";
 import { withCurrentBrainPage } from "./brain-erasure";
@@ -52,7 +53,7 @@ export function ZaloKnowledgeDraft({ item, excerpt, viewSignal }: {
       }
       const { twin, preview } = view;
       const answer = await withCurrentBrainPage(page, signal, () => api<{ draft: string }>(AI_TWIN_PREVIEW_PATH, {
-        method: "POST", signal, timeoutMs: 65_000,
+        method: "POST", signal, timeoutMs: TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS,
         body: JSON.stringify({ id: twin.id, revision: twin.revision, key: preview.key, useProvider: true,
           question: excerpt.text, zaloSource: { source: excerpt.source, line: excerpt.line }, zaloEvidence: { citation, quote } }),
       }));

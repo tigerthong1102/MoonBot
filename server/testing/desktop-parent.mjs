@@ -9,6 +9,8 @@ import { readFileSync, unwatchFile, watchFile } from "node:fs";
 
 const inboxKey = process.env.OMB_TEST_INBOX_KEY;
 delete process.env.OMB_TEST_INBOX_KEY;
+const approveTwin = process.env.OMB_TEST_TWIN_REVIEW === "approve";
+delete process.env.OMB_TEST_TWIN_REVIEW;
 const token = process.env.OMB_TEST_DESKTOP_OWNER_TOKEN;
 const companionToken = process.env.OMB_TEST_COMPANION_OWNER_TOKEN;
 delete process.env.OMB_TEST_COMPANION_OWNER_TOKEN;
@@ -48,7 +50,11 @@ if (token || cuaFile) {
         if (cuaFile) queueMicrotask(() => listener({ data: cuaGrant() }));
         if (tailnetShare) queueMicrotask(() => listener({ data: { type: "openmausbot:tailnet-share", share: JSON.parse(tailnetShare) } }));
       },
-      postMessage() {},
+      postMessage(message) {
+        if (!approveTwin || message?.type !== "twin-owner-review" || message.cancel) return;
+        const data = { type: message.type, id: message.id, approved: true };
+        for (const listener of listeners) queueMicrotask(() => listener({ data }));
+      },
     },
   });
 }

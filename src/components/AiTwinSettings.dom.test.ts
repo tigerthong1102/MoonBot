@@ -660,3 +660,38 @@ it("labels the confirmation of an older desktop answer and sends it with the rev
   const request = apiMock.mock.calls.find(([path]) => path === "/api/ai-twin/lessons");
   expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({ example: { thread: "older", message: "reply", digest, confirmMyAnswer: true }, allowProvider: false });
 });
+
+it("retains both profile fields after the owner cancels or times out during review", async () => {
+  const twin = { id: "same", name: "Original", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial" });
+  const profile = await mount();
+  await act(async () => button(profile, "Edit profile").click());
+  await act(async () => {
+    fill(profile.querySelector("input")!, "New name");
+    fill(profile.querySelector("textarea")!, "New style");
+  });
+  apiMock.mockRejectedValueOnce(new ApiError("twin_review_declined", 409, { error: "twin_review_declined" }));
+  await act(async () => button(profile, "Save").click());
+  expect(profile.querySelector("input")?.value).toBe("New name");
+  expect(profile.querySelector("textarea")?.value).toBe("New style");
+  expect(apiMock).toHaveBeenCalledTimes(2);
+});
+
+it("keeps a saving editor mounted when the native review returns focus to the same profile", async () => {
+  const twin = { id: "same", name: "Original", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, creationEpoch: "initial" };
+  vi.stubGlobal("ogb", { isReturningFromTwinReview: () => true });
+  apiMock.mockResolvedValueOnce(view);
+  const profile = await mount();
+  await act(async () => button(profile, "Edit profile").click());
+  const name = profile.querySelector("input")!;
+  await act(async () => fill(name, "New name"));
+  let finish!: (result: typeof view) => void;
+  apiMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await act(async () => button(profile, "Save").click());
+  apiMock.mockResolvedValueOnce(view);
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(profile.querySelector("input")).toBe(name);
+  await act(async () => finish({ ...view, twin: { ...twin, name: "New name", revision: 2 } }));
+  expect(profile.textContent).toContain("New name");
+});

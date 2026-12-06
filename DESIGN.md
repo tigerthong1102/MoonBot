@@ -108,6 +108,11 @@ where they belong instead of adding new places.
   the complete action, approve or cancel in the originating conversation.
   Keep the composer available. Steps without a review prompt follow the
   conversation's usual access rules.
+  When a Twin operation would use private credential filters on editable text
+  or conversation history, the desktop owner reviews that operation in the
+  native app. Show the proposed operation and its destination before approval.
+  Approval covers one request and expires when its review closes. Keep drafts
+  editable after cancellation and allow immediate pause or revocation.
   Permanently clearing the current conversation's messages is an exception.
   Show one confirmation in that conversation naming what will be erased and
   what will be kept. The person can cancel before deletion. Retaining a copy

@@ -13,7 +13,7 @@ it.each(["grant", "lessons"])("queues an approved Twin reply and cancels it when
   const prompts = join(work, "prompts");
   const token = randomBytes(32).toString("base64url");
   const fixture = await launchVerificationServer({
-    OMB_TEST_DESKTOP_OWNER_TOKEN: token,
+    OMB_TEST_TWIN_REVIEW: "approve", OMB_TEST_DESKTOP_OWNER_TOKEN: token,
     FAKE_CLAUDE_MODE: "slow",
     FAKE_CLAUDE_SLOW_FINISH_GATE: gate,
     FAKE_CLAUDE_PROMPTS: prompts,

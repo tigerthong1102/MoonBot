@@ -384,7 +384,6 @@ class AndroidThreadNavigationTest {
         compose.waitUntil(5_000) { replacing.isCompleted }
         compose.mainClock.advanceTimeBy(10_100)
         compose.runOnIdle { resume.complete(Unit) }
-        // Replacing the client invalidates the whole sheet, including a pending deletion.
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isEmpty() }
         assertTrue(requests.none { it.path == "/api/reminders/remove" })
         assertEquals("thread-fixture", scene.session.connection.value?.id)

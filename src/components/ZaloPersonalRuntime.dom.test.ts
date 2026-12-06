@@ -8,6 +8,21 @@ import { ZaloPersonalRuntime } from "./ZaloPersonalRuntime";
 
 afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 
+it("restores the active scope when settings reopen", async () => {
+  const grantId = "71ab96cd-b118-4055-9f3f-d8d1b66ee900";
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    return body.action === "status" ? Response.json({ state: "listening", activeGrantId: grantId }) :
+      Response.json({ grants: [{ grantId, conversationId: "321", senderId: "321", conversationType: "direct" }] });
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    await act(async () => { root.render(createElement(ZaloPersonalRuntime, { accounts: ["123"] })); });
+    const selects = host.querySelectorAll("select"); expect(selects[selects.length - 1]?.value).toBe(grantId);
+    expect(Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Show received messages"))?.disabled).toBe(false);
+  } finally { flushSync(() => root.unmount()); }
+});
+
 it("requires owner consent before enabling an explicit direct scope", async () => {
   setLocale("vi"); const calls: string[] = [], requests: Record<string, string>[] = [], grantId = "71ab96cd-b118-4055-9f3f-d8d1b66ee900";
   vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {

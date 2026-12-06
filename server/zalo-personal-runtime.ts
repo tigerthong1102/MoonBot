@@ -101,5 +101,6 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     blocked.add(accountId); stop(accountId);
     return () => blocked.delete(accountId);
   }
-  return { start, stop, status, blockAccount };
+  function activeGrantId(accountId: string) { return active?.accountId === accountId ? active.grantId : undefined; }
+  return { start, stop, status, blockAccount, activeGrantId };
 }

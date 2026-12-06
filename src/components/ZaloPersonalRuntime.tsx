@@ -25,8 +25,8 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     void fetch(path, { ...request, method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "status", accountId: account }) }).then(async response => {
       if (!response.ok || controller.signal.aborted) return;
-      const result = await response.json() as { state: string };
-      if (!controller.signal.aborted) { setState(receiverState(result.state)); setAvailable(true); }
+      const result = await response.json() as { state: string; activeGrantId?: string };
+      if (!controller.signal.aborted) { setState(receiverState(result.state)); if (result.activeGrantId && /^[0-9a-f-]{36}$/i.test(result.activeGrantId)) setSelected(result.activeGrantId); setAvailable(true); }
     }).catch(() => {});
     return () => controller.abort();
   }, [account]);

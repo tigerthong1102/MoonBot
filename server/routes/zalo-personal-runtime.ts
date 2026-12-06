@@ -32,7 +32,7 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
       const input = parsed.data;
       if (!enabled() || res.destroyed) return;
       if (input.action === "stop") { runtime.stop(input.accountId); return json(res, 200, { state: "stopped" }); }
-      if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId) });
+      if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId), activeGrantId: runtime.activeGrantId(input.accountId) });
       if (!(await login.list()).includes(input.accountId) || !enabled() || res.destroyed) return json(res, 409, { error: "account-unavailable" });
       if (input.action === "start") {
         const disconnect = () => runtime.stop(input.accountId); res.once("close", disconnect);

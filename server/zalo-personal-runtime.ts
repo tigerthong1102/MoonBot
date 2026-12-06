@@ -208,8 +208,9 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
   function oversizedCount(accountId: string) {
     const session = active;
     if (!session || session.accountId !== accountId || !session.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_oversized'").get()) return 0;
-    return (session.db.prepare(`SELECT count(*) AS count FROM zalo_personal_oversized o WHERE o.grantId=? AND NOT EXISTS
-      (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)`).get(session.grantId, accountId) as { count: number }).count;
+    return (session.db.prepare(`SELECT count(*) AS count FROM zalo_personal_oversized o JOIN zalo_events e ON e.grantId=o.grantId AND e.messageId=o.sourceId
+      WHERE o.grantId=? AND e.expires>? AND NOT EXISTS
+      (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)`).get(session.grantId, now(), accountId) as { count: number }).count;
   }
   function activeScope(accountId: string) { return active?.accountId === accountId ? { grantId: active.grantId, automatic: !!active.auto } : undefined; }
   function autoAvailable() { return options.enabled() && !!options.autoConfig?.(); }

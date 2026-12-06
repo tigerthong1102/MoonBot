@@ -257,7 +257,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         generatedProfile: choices => localView("/api/ai-twin/inbox-generated" + (choices ? "?release=choices" : "")),
         confirmGeneration: ({ room, title, question, provider, signal }) => confirmInboxPages({
           fields: [provider.name, provider.model, provider.destination, title, room, provider.recipient, question],
-          current, signal, translate, show: options => showInboxReview(win, options),
+          current, signal, translate, show: options => showInboxReview(win, options, skins.get(win)),
         }),
         generate: async (body, signal) => {
           if (!current()) throw Error("generated_reply_unavailable");
@@ -274,7 +274,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         },
         reviewGenerated: ({ room, title, question, answer, signal }) => confirmInboxPages({
           fields: [title, room, question, answer], purpose: "publish",
-          current, signal, translate, show: options => showInboxReview(win, options),
+          current, signal, translate, show: options => showInboxReview(win, options, skins.get(win)),
         }),
         approveGenerated: async ({ grant, chosen, kinds }) => {
           const p = grant.provider;
@@ -302,7 +302,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
                 purpose: "release", current, translate, signal: AbortSignal.timeout(Math.max(1, grant.expires - Date.now())),
                 fields: [p.name, p.model, p.destination, chosen[0].title, chosen[0].id, chosen[0].recipient,
                   lesson.question, lesson.answer, translate("personalInbox.format" + lesson.format)],
-                show: options => showInboxReview(win, options),
+                show: options => showInboxReview(win, options, skins.get(win)),
               });
               return confirmed ? { release: lesson.digest } : false;
             }

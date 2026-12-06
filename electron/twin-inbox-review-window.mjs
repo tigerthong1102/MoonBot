@@ -1,14 +1,15 @@
 import { BrowserWindow, screen } from "electron";
+import chrome from "./skin-overlay.cjs";
 
 // No preload, app session, remote content, or renderer IPC. Only the static shell
 // appears in navigation history. User content is assigned through textContent.
-const shell = `<!doctype html><meta charset=utf-8>
+const shell = ({ color, symbolColor }) => `<!doctype html><meta charset=utf-8>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <style>
-body{font:17px/1.45 system-ui;margin:20px;color:#162436;background:white}
+body{font:17px/1.45 system-ui;margin:20px;color:${symbolColor};background:${color}}
 h1{font-size:19px}pre{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;
-font:18px/1.6 monospace;padding:12px;background:#edf3f9;overflow:auto}
-footer{display:flex;gap:14px;flex-wrap:wrap}button{font:inherit;padding:8px 14px}
+font:18px/1.6 monospace;padding:12px;background:color-mix(in srgb, currentColor 8%, ${color});overflow:auto}
+footer{display:flex;gap:14px;flex-wrap:wrap}button{font:inherit;padding:8px 14px;color:inherit;background:${color};border:1px solid currentColor;border-radius:4px}button:disabled{opacity:.55}
 </style><h1></h1><pre></pre><footer><button></button><button disabled></button></footer>`;
 
 // Serialized into the isolated window. Re-measure on click, including after zoom
@@ -27,10 +28,18 @@ function present({ message, detail, buttons }) {
       box.right <= innerWidth && box.bottom <= innerHeight &&
       element.scrollHeight <= element.clientHeight && element.scrollWidth <= element.clientWidth;
   });
-  const update = () => { allow.disabled = !fits(); };
+  const update = () => {
+    const disabled = !fits();
+    if (allow.disabled !== disabled) allow.disabled = disabled;
+  };
   new ResizeObserver(update).observe(document.body);
   addEventListener("resize", update);
   addEventListener("scroll", update);
+  const viewport = new IntersectionObserver(update, { threshold: [0, 1] });
+  for (const element of [title, text, cancel, allow]) viewport.observe(element);
+  visualViewport?.addEventListener("resize", update);
+  const timer = setInterval(update, 200);
+  addEventListener("pagehide", () => clearInterval(timer), { once: true });
   update();
   return new Promise(resolve => {
     cancel.onclick = () => resolve(false);
@@ -39,12 +48,13 @@ function present({ message, detail, buttons }) {
   });
 }
 
-export async function showInboxReview(parent, { signal, message, detail, buttons }) {
+export async function showInboxReview(parent, { signal, message, detail, buttons }, skin) {
   if (signal.aborted || parent.isDestroyed()) return { response: 0 };
+  const palette = chrome.skinChrome(skin);
   const win = new BrowserWindow({
-    parent, modal: true, show: false, width: 760, height: 640, autoHideMenuBar: true,
+    parent, modal: true, show: false, backgroundColor: palette.color, width: 760, height: 640, autoHideMenuBar: true,
     title: message, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false,
-      devTools: false, webviewTag: false, partition: "twin-private-review" },
+      devTools: false, webviewTag: false, backgroundThrottling: false, partition: "twin-private-review" },
   });
   const close = () => { if (!win.isDestroyed()) win.destroy(); };
   signal.addEventListener("abort", close, { once: true });
@@ -52,7 +62,7 @@ export async function showInboxReview(parent, { signal, message, detail, buttons
   try {
     contents.setWindowOpenHandler(() => ({ action: "deny" }));
     contents.on("will-navigate", event => event.preventDefault());
-    await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(shell));
+    await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(shell(palette)));
     if (signal.aborted || parent.isDestroyed() || win.isDestroyed()) return { response: 0 };
     win.show();
     const closed = new Promise(resolve => win.once("closed", () => resolve(false)));

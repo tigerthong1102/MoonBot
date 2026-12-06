@@ -22,8 +22,8 @@ it("permits only the desktop owner to start a disabled-by-default OA connection"
   });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
   const address = server.address(); if (!address || typeof address === "string") throw Error();
-  const call = () => fetch(`http://127.0.0.1:${address.port}/api/zalo-oa/connection`, { method: "POST",
-    headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "start", appId: "1", appSecret: "private-app", webhookSecret: "private-hook" }) });
+  const call = (redirectUri = "https://example.test/callback") => fetch(`http://127.0.0.1:${address.port}/api/zalo-oa/connection`, { method: "POST",
+    headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "start", appId: "1", appSecret: "private-app", webhookSecret: "private-hook", redirectUri }) });
   try {
     expect((await call()).status).toBe(403);
     enabled = true; auth = { ...owner, trust: "service" };
@@ -31,10 +31,16 @@ it("permits only the desktop owner to start a disabled-by-default OA connection"
     auth = { ...owner, companionDevice: "device" } as RequestAuth;
     expect((await call()).status).toBe(403);
     auth = owner;
+    expect((await call("http://127.0.0.1/callback")).status).toBe(400);
     const response = await call();
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    expect(await response.json()).toMatchObject({ state: "fixture-state" });
+    const result = await response.json() as { authorizationUrl: string };
+    const authorization = new URL(result.authorizationUrl);
+    expect(authorization.origin + authorization.pathname).toBe("https://oauth.zaloapp.com/v4/oa/permission");
+    expect(authorization.searchParams.get("state")).toBe("fixture-state");
+    expect(authorization.searchParams.get("redirect_uri")).toBe("https://example.test/callback");
+    expect(result.authorizationUrl).not.toContain("private-app");
     expect(created).toBe(1);
     expect(JSON.stringify(bodies)).not.toContain("private-app");
   } finally { await new Promise<void>(resolve => server.close(() => resolve())); }

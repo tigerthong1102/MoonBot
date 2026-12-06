@@ -1,4 +1,5 @@
 import { homedir } from "node:os";
+import { isIP } from "node:net";
 import { z } from "zod";
 import type { ZaloOaDesktopCredentials } from "../zalo-oa-desktop-credentials.ts";
 import { createZaloOaConnectionManager } from "../zalo-oa-connection.ts";
@@ -9,7 +10,7 @@ import { PASS, type RouteHandler } from "./table.ts";
 
 const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("start"), appId: z.string().regex(/^[0-9]{1,32}$/),
-    appSecret: z.string().min(1).max(4096), webhookSecret: z.string().min(1).max(4096) }).strict(),
+    appSecret: z.string().min(1).max(4096), webhookSecret: z.string().min(1).max(4096), redirectUri: z.string().min(1).max(2048) }).strict(),
   z.object({ action: z.literal("prepare"), callback: z.string().min(1).max(8192) }).strict(),
   z.object({ action: z.literal("approve"), id: z.uuid(), accountId: z.string().regex(/^[0-9]{1,32}$/) }).strict(),
   z.object({ action: z.literal("cancel") }).strict(),
@@ -34,6 +35,7 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
     if (path !== "/api/zalo-oa/connection") return PASS;
     res.setHeader("Cache-Control", "no-store");
     if (!isZaloDesktopOwner(local, auth) || !enabled() || !credentials) return json(res, 403, { error: "pilot-unavailable" });
+    if (method === "GET") return json(res, 200, { available: true });
     if (method !== "POST") return json(res, 405, { error: "method-not-allowed" });
     if (req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json") return json(res, 415, { error: "json-required" });
     const cancel = () => manager?.cancel("desktop-owner");
@@ -45,8 +47,19 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
       if (!enabled() || res.destroyed) return;
       const sessions = getManager(), action = parsed.data, owner = "desktop-owner";
       if (action.action === "cancel") { sessions.cancel(owner); return json(res, 200, { state: "cancelled" }); }
-      const result = action.action === "start" ? sessions.start(owner, action.appId, action.appSecret, action.webhookSecret) :
-        action.action === "prepare" ? await sessions.prepare(owner, new URLSearchParams(action.callback)) :
+      if (action.action === "start") {
+        const redirect = URL.parse(action.redirectUri);
+        if (!redirect || redirect.protocol !== "https:" || redirect.username || redirect.password || redirect.hash || redirect.search ||
+          isIP(redirect.hostname) || !redirect.hostname.includes(".") || /\.(localhost|local|internal)\.?$/i.test(redirect.hostname)) {
+          return json(res, 400, { error: "invalid-callback" });
+        }
+        const attempt = sessions.start(owner, action.appId, action.appSecret, action.webhookSecret);
+        const authorization = new URL("https://oauth.zaloapp.com/v4/oa/permission");
+        authorization.search = new URLSearchParams({ app_id: action.appId, redirect_uri: redirect.href,
+          state: attempt.state, code_challenge: attempt.challenge }).toString();
+        return json(res, 200, { authorizationUrl: authorization.href, expires: attempt.expires });
+      }
+      const result = action.action === "prepare" ? await sessions.prepare(owner, new URLSearchParams(action.callback)) :
           await sessions.approve(owner, action.id, action.accountId);
       if (!res.destroyed && enabled()) return json(res, 200, result);
       sessions.cancel(owner);

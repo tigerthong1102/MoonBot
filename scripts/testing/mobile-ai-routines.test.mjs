@@ -6,10 +6,10 @@ import {mobileScheduleIssuer} from "../../apps/ai-pilot/mobile-schedule-issuer.m
 import {drainAiRoutines} from "../../apps/ai-pilot/mobile-ai-routine-drain.mjs";
 import {router} from "../../apps/ai-pilot/router.mjs";
 import {startMobileFixture} from "./mobile-chat-fixture.mjs";
-let f,peer,alice,body,calls,worker,other,beforeKey,fail,supplierMicros;
+let f,peer,alice,body,calls,worker,other,beforeKey,fail,supplierMicros,monotonic;
 beforeEach(async()=>{
   f=await startMobileFixture(); alice=await f.login("alice"); f.grant("alice");
-  peer=new Ledger(f.file); calls=0;beforeKey=null;fail=false;supplierMicros=100;
+  peer=new Ledger(f.file); calls=0;beforeKey=null;fail=false;supplierMicros=100;monotonic=()=>performance.now();
   const http=async(url,init)=>{
     if(url.endsWith("/keys")) {await beforeKey?.();return Response.json({key:"fake",data:{hash:"fixture"}});}
     if(url.includes("/generation?id=")) return Response.json({data:{id:new URL(url).searchParams.get("id"),total_cost:0.0001}});
@@ -18,7 +18,7 @@ beforeEach(async()=>{
     expect(JSON.parse(init.body).messages).toEqual([{role:"user",content:"fixture prompt"}]);
     return Response.json({id:"gen-"+randomUUID(),choices:[{finish_reason:"stop",message:{content:"fixture result"}}],usage:{cost:supplierMicros/1e6}});
   };
-  [worker,other]=[f.ledger,peer].map(db=>mobileAiRoutines(db,router(db,f.settings,http),()=>f.config,mobileScheduleIssuer(f.settings.accountOrigin,f.http)));
+  [worker,other]=[f.ledger,peer].map(db=>mobileAiRoutines(db,router(db,f.settings,http),()=>f.config,mobileScheduleIssuer(f.settings.accountOrigin,f.http),()=>monotonic()));
   body={account:"alice",id:randomUUID(),prompt:"fixture prompt",time:"09:00",timeZone:"Asia/Ho_Chi_Minh",runs:1};
 });
 afterEach(async()=>{peer.db.close();await f.close();});
@@ -147,6 +147,13 @@ it("fences an older scheduler that tries to dispatch without issuer verification
   peer.db.prepare("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,'reserved',NULL,NULL,NULL)").run("alice",id,body.id,1,Date.now(),Date.now());
   expect(()=>peer.db.prepare("UPDATE ai_schedule_runs SET status='dispatched' WHERE owner=? AND id=?").run("alice",id)).toThrow("issuer verification required");
   expect(peer.db.prepare("SELECT status FROM ai_schedule_runs WHERE owner=? AND id=?").get("alice",id).status).toBe("reserved");
+});
+it("does not dispatch with a stale issuer check after the process pauses",async()=>{
+  await enable();
+  let ticks=0; monotonic=()=>ticks++ === 0 ? 0 : 6000;
+  await worker.tick();
+  expect(calls).toBe(0);
+  expect(peer.db.prepare("SELECT state,cost FROM requests").get()).toMatchObject({state:"retryable",cost:0});
 });
 it("fails closed if the issuer is unavailable or a legacy grant has no proof",async()=>{
   await enable();

@@ -23,7 +23,7 @@ function input(body,config,owner) {
     nextAt:nextDaily(body.time,body.timeZone,Date.now())};
 }
 
-export function mobileAiRoutines(ledger,gateway,readConfig,issuer) {
+export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>performance.now()) {
   const {db}=ledger;
   db.exec(`CREATE TABLE IF NOT EXISTS ai_schedule_generations(owner TEXT PRIMARY KEY,generation INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS ai_schedule_quotes(owner TEXT NOT NULL,id TEXT NOT NULL,fingerprint TEXT NOT NULL,
@@ -171,13 +171,13 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer) {
     function transition(from,to) {
       return db.prepare("UPDATE ai_schedule_runs SET status=? WHERE owner=? AND id=? AND status=?").run(to,owner,run,from).changes;
     }
-    let hold, issuerVerified=false;
+    let hold, issuerVerifiedAt;
     try {
       if (!issuer || !await issuer.check(row.issuerProof,owner)) throw changed();
       const config=readConfig();
       const {request}=input({...row,runs:1},config,owner);
       await gateway.run(owner,run,request,config,undefined,{
-        async verifyIssuer() { if (!await issuer.check(row.issuerProof,owner)) throw changed(); issuerVerified=true; },
+        async verifyIssuer() { if (!await issuer.check(row.issuerProof,owner)) throw changed(); issuerVerifiedAt=monotonic(); },
         reserve(amount) {
           if (!authorized(amount) || !transition("planned","reserved")) throw changed();
           ledger.claimMobileTrialInTransaction(owner,readConfig());
@@ -185,7 +185,8 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer) {
         },
         dispatch() {
           const limits=readConfig().managedLimits;
-          if (!issuerVerified || !authorized(hold) || !limits) return false;
+          const age=monotonic()-issuerVerifiedAt;
+          if (!Number.isFinite(age) || age<0 || age>5000 || !authorized(hold) || !limits) return false;
           const active=db.prepare("SELECT count(*) n FROM active_requests WHERE owner=? AND expires>?").get(owner,Date.now()).n;
           const rate=db.prepare("SELECT count FROM managed_rate WHERE owner=? AND start>?").get(owner,Date.now()-60000)?.count ?? 0;
           if (active>limits.concurrent || rate>limits.requestsPerMinute) return false;

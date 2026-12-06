@@ -11,9 +11,9 @@ const credential = z.object({ appId: id, accountId: id, revision, value }).stric
 const connections = z.array(z.object({ appId: id, accountId: id, expiresAt: z.number().int().positive().safe() }).strict()).max(32);
 type Value = z.infer<typeof value>;
 export type ZaloOaCredentialRequest = { type: "openmausbot:zalo-oa-credential"; requestId: string;
-  action: "get" | "put" | "delete" | "list"; appId: string; accountId: string; expectedRevision?: string | null; value?: Value };
+  action: "get" | "put" | "delete" | "list" | "fence"; appId: string; accountId: string; expectedRevision?: string | null; value?: Value };
 type Result = { credential?: z.infer<typeof credential>; revision?: string; connections?: z.infer<typeof connections> };
-type Pending = { action: "get" | "put" | "delete" | "list"; appId: string; accountId: string; timer: ReturnType<typeof setTimeout>;
+type Pending = { action: "get" | "put" | "delete" | "list" | "fence"; appId: string; accountId: string; timer: ReturnType<typeof setTimeout>;
   resolve: (result: Result) => void; reject: () => void };
 
 /** OA secrets travel only through the desktop utility process port, never the renderer or HTTP. */
@@ -22,10 +22,10 @@ export class ZaloOaDesktopCredentials {
   private readonly send: (message: ZaloOaCredentialRequest) => boolean;
   private readonly timeoutMs: number;
   constructor(send: (message: ZaloOaCredentialRequest) => boolean, timeoutMs = 15_000) { this.send = send; this.timeoutMs = timeoutMs; }
-  async request(action: "get" | "put" | "delete" | "list", appId: string, accountId: string,
+  async request(action: "get" | "put" | "delete" | "list" | "fence", appId: string, accountId: string,
     expectedRevision?: string | null, replacement?: Value): Promise<Result> {
     if (!id.safeParse(appId).success || !id.safeParse(accountId).success || this.pending.size >= 8 ||
-      (action === "get" || action === "list" ? expectedRevision !== undefined || replacement !== undefined || (action === "list" && (appId !== "0" || accountId !== "0")) :
+      (action === "get" || action === "list" || action === "fence" ? expectedRevision !== undefined || replacement !== undefined || ((action === "list" || action === "fence") && (appId !== "0" || accountId !== "0")) :
         (expectedRevision !== null && !revision.safeParse(expectedRevision).success) ||
           (action === "put" ? !value.safeParse(replacement).success : replacement !== undefined))) throw Error("credential store unavailable");
     const requestId = randomUUID();
@@ -35,7 +35,7 @@ export class ZaloOaDesktopCredentials {
       this.pending.set(requestId, { action, appId, accountId, timer, resolve, reject: () => reject(Error("credential store unavailable")) });
       let sent = false;
       try { sent = this.send({ type: "openmausbot:zalo-oa-credential", requestId, action, appId, accountId,
-        ...(action === "get" || action === "list" ? {} : { expectedRevision }), ...(replacement ? { value: replacement } : {}) }); } catch {}
+        ...(action === "get" || action === "list" || action === "fence" ? {} : { expectedRevision }), ...(replacement ? { value: replacement } : {}) }); } catch {}
       if (!sent) { clearTimeout(timer); this.pending.delete(requestId); reject(Error("credential store unavailable")); }
     });
   }

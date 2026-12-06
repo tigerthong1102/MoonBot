@@ -10,6 +10,7 @@ it("verifies and durably replaces an OA token once using a revision-fenced write
     let stored = { appId: "1", accountId: "2", revision: oldRevision, value: { accessToken: "old-access", refreshToken: "old-refresh",
       appSecret: "app-secret", webhookSecret: "webhook-secret", expiresAt: 1800000000000 } };
     const credentials = { request: async (action: string, _app: string, _account: string, expected: string, value: typeof stored.value) => {
+      if (action === "fence") return {};
       if (action === "get") return { credential: stored };
       expect(expected).toBe(oldRevision);
       stored = { ...stored, revision: "78b25cda-d0e2-4dc5-9f6a-c563187d8dae", value };

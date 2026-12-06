@@ -51,3 +51,25 @@ test("an outdated utility process cannot commit a credential while persistence i
   assert.equal(persisted, 2);
   assert.deepEqual(state.read(), {});
 });
+
+test("credential fence waits for earlier writes to settle", async () => {
+  let release, started;
+  const gate = new Promise(resolve => { release = resolve; }), began = new Promise(resolve => { started = resolve; });
+  let count = 0;
+  const state = createSecureCredentialState({}, async () => { if (++count === 1) { started(); await gate; } });
+  const receive = createZaloOaCredentialReceiver({ read: state.read, update: state.update, available: () => true,
+    safeStorage: {}, current: () => true, platform: "darwin" });
+  const send = message => new Promise(resolve => receive({ postMessage: resolve }, {
+    type: "openmausbot:zalo-oa-credential", requestId: randomUUID(), appId: "1", accountId: "2", ...message,
+  }));
+  const writing = send({ action: "put", expectedRevision: null,
+    value: { accessToken: "access", refreshToken: "refresh", appSecret: "app", webhookSecret: "webhook", expiresAt: 1800000000000 } });
+  await began;
+  let fenced = false;
+  const fence = send({ action: "fence", appId: "0", accountId: "0" }).then(result => { fenced = true; return result; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(fenced, false);
+  release();
+  assert.equal((await writing).ok, true);
+  assert.equal((await fence).ok, true);
+});

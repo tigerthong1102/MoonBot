@@ -28,7 +28,7 @@ export function createZaloOaConnectionRoutes(local: boolean, credentials?: ZaloO
     if (!manager) {
       if (factory) return manager = factory();
       const db = openZaloPrivateDatabase(home(), "receipts.sqlite");
-      try { manager = createZaloOaConnectionManager({ ledger: createZaloOaRotationLedger(db), credentials }); }
+      try { manager = createZaloOaConnectionManager({ ledger: createZaloOaRotationLedger(db), credentials, allowed: enabled }); }
       catch { db.close(); throw Error("unavailable"); }
     }
     return manager;

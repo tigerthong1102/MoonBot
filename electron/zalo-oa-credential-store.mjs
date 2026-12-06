@@ -23,7 +23,13 @@ export function createZaloOaCredentialReceiver({ read, update, available, safeSt
     const { requestId, action, appId, accountId, expectedRevision, value } = message;
     const result = { type: "openmausbot:zalo-oa-credential-result", requestId, ok: false };
     if (typeof requestId !== "string" || !UUID.test(requestId) || typeof appId !== "string" || !ID.test(appId) ||
-      typeof accountId !== "string" || !ID.test(accountId) || !["put", "get", "delete", "list"].includes(action) || !usable() || !current(proc)) return result;
+      typeof accountId !== "string" || !ID.test(accountId) || !["put", "get", "delete", "list", "fence"].includes(action) || !usable() || !current(proc)) return result;
+    if (action === "fence") {
+      if (appId !== "0" || accountId !== "0" || expectedRevision !== undefined || value !== undefined) return result;
+      await update(document => { if (!current(proc) || !usable()) throw Error("credential store unavailable"); return document; },
+        () => { if (!current(proc) || !usable()) throw Error("credential store unavailable"); });
+      return { ...result, ok: true };
+    }
     if (action === "list") {
       if (appId !== "0" || accountId !== "0" || expectedRevision !== undefined || value !== undefined) return result;
       const rows = read()?.[KEY];

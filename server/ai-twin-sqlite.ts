@@ -560,7 +560,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
       }, result => result.created);
     },
     save(workspace: string, twinId: string, expected: number, input: SqliteTwinLesson, verifySource?: TwinSourceVerifier, authorizeProvider?: () => boolean) {
-      let checked: SqliteTwinLesson | undefined;
+      let checked: SqliteTwinLesson | undefined, providerApprovalRequired = false;
       return transaction(() => {
         assertOwner(workspace, twinId);
         assertRevision(workspace, twinId, expected);
@@ -576,12 +576,14 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         const existing = existingRow ? decodeLessonRow(existingRow) : undefined;
         if (existing && JSON.stringify(existing.origin ?? null) !== JSON.stringify(lesson.origin ?? null)) throw new TwinMemoryRevisionConflict("Lesson source changed");
         const content = (value: SqliteTwinLesson) => JSON.stringify([value.question, value.answer, value.aliases ?? [], value.origin ?? null]);
-        if (lesson.allowProvider && (!existing?.allowProvider || content(existing) !== content(lesson)) && authorizeProvider?.() !== true) throw new TwinMemoryRevoked("Provider access not authorized");
+        providerApprovalRequired = Boolean(lesson.allowProvider && (!existing?.allowProvider || content(existing) !== content(lesson)));
+        if (providerApprovalRequired && authorizeProvider?.() !== true) throw new TwinMemoryRevoked("Provider access not authorized");
         if (!existing && Number(db.prepare("SELECT COUNT(*) AS n FROM twin_memory_lessons").get()?.n) >= SQLITE_TWIN_LESSON_CAPACITY) throw new TwinMemoryCapacityExceeded("Twin memory full");
         insertLesson({ ...lesson, updatedAt: Math.max(Date.now(), existing?.updatedAt ?? 0) });
         if (existing) removeLessonGrants(workspace, twinId, expected + 1, new Set([lesson.id]));
         return expected + 1;
       }, undefined, () => {
+        if (providerApprovalRequired && authorizeProvider?.() !== true) throw new TwinMemoryRevoked("Provider access not authorized");
         if (!checked || !guard.allows(twinId, checked.id)) throw new TwinMemoryRevoked("Lesson access withdrawn");
         if (typeof checked.origin === "object" && !guard.allowsSource(twinId, checked.origin.thread)) throw new TwinMemoryRevoked("Source access withdrawn");
       });

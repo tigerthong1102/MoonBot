@@ -414,6 +414,9 @@ it("requires fresh provider consent when lesson content changes", () => {
   memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), []);
   const shared = { ...saved, allowProvider: true as const };
   expect(() => memory.save("workspace", twinId, 1, shared)).toThrow("Provider access not authorized");
+  let checks = 0;
+  expect(() => memory.save("workspace", twinId, 1, shared, undefined, () => ++checks === 1)).toThrow("Provider access not authorized");
+  expect(memory.profile("workspace")?.revision).toBe(1);
   expect(memory.save("workspace", twinId, 1, shared, undefined, () => true)).toBe(2);
   expect(memory.exact("workspace", twinId, shared.question)!.updatedAt).toBeGreaterThan(shared.updatedAt);
   expect(() => memory.save("workspace", twinId, 2, { ...shared, answer: "Monday." })).toThrow("Provider access not authorized");

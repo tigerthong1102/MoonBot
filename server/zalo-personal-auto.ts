@@ -1,26 +1,32 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ZALO_CONTEXT_EXCEEDED } from "./zalo-owner-local-text.ts";
 
-type AutoState = "idle" | "working" | "paused" | "unknown";
+type AutoState = "idle" | "working" | "waiting" | "paused" | "unknown";
 type Draft = (text: string, signal: AbortSignal, beforePrompt: () => boolean) => Promise<string | typeof ZALO_CONTEXT_EXCEEDED | undefined>;
 
 export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: string; grantId: string; allowed: () => boolean;
   draft: Draft; send: (sourceId: string, text: string) => Promise<string>; pendingSend?: () => Promise<void> | undefined; now?: () => number }) {
   const { db, accountId, grantId } = options, now = options.now ?? Date.now, controller = new AbortController();
-  let state: AutoState = "idle", running = false;
+  let state: AutoState = "idle", running = false, retry: ReturnType<typeof setTimeout> | undefined;
   db.exec(`CREATE TABLE IF NOT EXISTS zalo_personal_auto_queue (
     grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE, sourceId TEXT NOT NULL, PRIMARY KEY(grantId,sourceId));
+    CREATE TABLE IF NOT EXISTS zalo_personal_auto_quota (
+      accountId TEXT NOT NULL, senderId TEXT NOT NULL, windowStart INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(accountId,senderId));
     CREATE TABLE IF NOT EXISTS zalo_personal_send_receipts (
       accountId TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE,
       sourceId TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(accountId,grantId,sourceId));
     CREATE INDEX IF NOT EXISTS zalo_personal_unknown_receipts ON zalo_personal_send_receipts(accountId) WHERE state='unknown';
     CREATE TABLE IF NOT EXISTS zalo_personal_oversized (
       grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE, sourceId TEXT NOT NULL, PRIMARY KEY(grantId,sourceId));
+    CREATE TABLE IF NOT EXISTS zalo_personal_overflow (
+      grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE, sourceId TEXT NOT NULL, PRIMARY KEY(grantId,sourceId));
     CREATE TABLE IF NOT EXISTS zalo_personal_account_holds(accountId TEXT PRIMARY KEY);
     CREATE TRIGGER IF NOT EXISTS zalo_personal_forget_queue AFTER DELETE ON zalo_events BEGIN
       DELETE FROM zalo_personal_auto_queue WHERE grantId=OLD.grantId AND sourceId=OLD.messageId; END;
     CREATE TRIGGER IF NOT EXISTS zalo_personal_forget_oversized AFTER DELETE ON zalo_events BEGIN
-      DELETE FROM zalo_personal_oversized WHERE grantId=OLD.grantId AND sourceId=OLD.messageId; END`);
+      DELETE FROM zalo_personal_oversized WHERE grantId=OLD.grantId AND sourceId=OLD.messageId; END;
+    CREATE TRIGGER IF NOT EXISTS zalo_personal_forget_overflow AFTER DELETE ON zalo_events BEGIN
+      DELETE FROM zalo_personal_overflow WHERE grantId=OLD.grantId AND sourceId=OLD.messageId; END`);
   const allowed = () => !controller.signal.aborted && options.allowed();
   function source(sourceId: string) {
     if (!allowed()) return;
@@ -33,7 +39,8 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
     if (!allowed()) return false;
     if (db.prepare("SELECT 1 FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").get(grantId, sourceId)) return true;
     const size = db.prepare("SELECT count(*) AS count FROM zalo_personal_auto_queue WHERE grantId=?").get(grantId) as { count: number };
-    if (size.count >= 1000) return false;
+    // Preserve the event in the manual-reply list when automatic work is saturated.
+    if (size.count >= 1000) { db.prepare("INSERT OR IGNORE INTO zalo_personal_overflow VALUES(?,?)").run(grantId, sourceId); return true; }
     db.prepare("INSERT INTO zalo_personal_auto_queue VALUES(?,?)").run(grantId, sourceId); return true;
   }
   async function drain() {
@@ -56,6 +63,21 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
         }
         const original = source(next.sourceId);
         if (!original) { db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue; }
+        const time = now();
+        const scope = db.prepare("SELECT senderId FROM zalo_grants WHERE grantId=? AND adapter='personal' AND accountId=?").get(grantId, accountId) as { senderId: string } | undefined;
+        if (!scope) return;
+        const quota = db.prepare("SELECT windowStart,count FROM zalo_personal_auto_quota WHERE accountId=? AND senderId=?").get(accountId, scope.senderId) as { windowStart: number; count: number } | undefined;
+        if (quota && time < quota.windowStart) {
+          db.prepare("UPDATE zalo_personal_auto_quota SET windowStart=?,count=10 WHERE accountId=? AND senderId=?").run(time, accountId, scope.senderId);
+          quota.windowStart = time; quota.count = 10;
+        }
+        if (quota && (time < quota.windowStart || (time - quota.windowStart < 60_000 && quota.count >= 10))) {
+          if (!retry) { retry = setTimeout(() => { retry = undefined; void drain(); }, time < quota.windowStart ? 60_000 : Math.max(1, 60_000 - (time - quota.windowStart))); retry.unref(); }
+          state = "waiting"; return;
+        }
+        db.prepare(`INSERT INTO zalo_personal_auto_quota VALUES(?,?,?,1) ON CONFLICT(accountId,senderId) DO UPDATE SET
+          windowStart=CASE WHEN excluded.windowStart-zalo_personal_auto_quota.windowStart>=60000 THEN excluded.windowStart ELSE zalo_personal_auto_quota.windowStart END,
+          count=CASE WHEN excluded.windowStart-zalo_personal_auto_quota.windowStart>=60000 THEN 1 ELSE zalo_personal_auto_quota.count+1 END`).run(accountId, scope.senderId, time);
         state = "working";
         const current = () => {
           if (!allowed()) return false;
@@ -90,6 +112,6 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
     finally { running = false; }
   }
   function kick() { void drain(); }
-  function stop() { controller.abort(); }
+  function stop() { controller.abort(); if (retry) clearTimeout(retry); }
   return { enqueue, kick, stop, status: () => state };
 }

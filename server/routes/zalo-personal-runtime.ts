@@ -35,7 +35,7 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
       const input = parsed.data;
       if (!enabled() || res.destroyed) return;
       if (input.action === "stop") return json(res, 200, { state: runtime.stop(input.accountId) ? "stopped" : "stopping" });
-      if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId), activeGrantId: runtime.activeGrantId(input.accountId), autoAvailable: runtime.autoAvailable(), autoState: runtime.autoStatus(input.accountId), activeScope: runtime.activeScope(input.accountId), oversizedCount: runtime.oversizedCount(input.accountId), sendHeld: runtime.sendHeld(input.accountId) });
+      if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId), activeGrantId: runtime.activeGrantId(input.accountId), autoAvailable: runtime.autoAvailable(), autoState: runtime.autoStatus(input.accountId), activeScope: runtime.activeScope(input.accountId), oversizedCount: runtime.oversizedCount(input.accountId), manualCount: runtime.manualCount(input.accountId), sendHeld: runtime.sendHeld(input.accountId) });
       if (!(await login.list()).includes(input.accountId) || !enabled() || res.destroyed) return json(res, 409, { error: "account-unavailable" });
       if (input.action === "directory") {
         const controller = new AbortController(), disconnect = () => controller.abort(); res.once("close", disconnect);
@@ -73,12 +73,14 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         if (input.action === "read") {
           const events = inbox.readLatest(input.grantId, 100);
           const exists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_oversized'").get();
+          const overflowExists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_overflow'").get();
+          const markers = `SELECT grantId,sourceId FROM zalo_personal_oversized${overflowExists ? " UNION SELECT grantId,sourceId FROM zalo_personal_overflow" : ""}`;
           const oversized = exists ? db.prepare(`SELECT e.adapter,e.accountId,e.conversationId,g.conversationType,e.messageId,g.senderId,e.timestamp,e.text,e.direction
-            FROM zalo_personal_oversized o JOIN zalo_events e ON e.grantId=o.grantId AND e.messageId=o.sourceId JOIN zalo_grants g ON g.grantId=e.grantId
+            FROM (${markers}) o JOIN zalo_events e ON e.grantId=o.grantId AND e.messageId=o.sourceId JOIN zalo_grants g ON g.grantId=e.grantId
             WHERE o.grantId=? AND NOT EXISTS (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)
             ORDER BY e.timestamp,e.messageId LIMIT 99`).all(input.grantId, input.accountId) : [];
           const sources = new Set(oversized.map(event => event.messageId));
-          const pending = exists ? db.prepare(`SELECT 1 FROM zalo_personal_oversized o WHERE o.grantId=? AND o.sourceId=? AND NOT EXISTS
+          const pending = exists ? db.prepare(`SELECT 1 FROM (${markers}) o WHERE o.grantId=? AND o.sourceId=? AND NOT EXISTS
             (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)`) : undefined;
           return json(res, 200, { events: [...oversized.map(event => ({ ...event, needsManualReply: true })),
             ...events.filter(event => !sources.has(event.messageId)).slice(-(100 - oversized.length)).map(event => ({ ...event, needsManualReply: !!pending?.get(input.grantId, event.messageId, input.accountId) }))] });
@@ -89,7 +91,11 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
           const receipts = store.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get();
           if (receipts && store.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND grantId=? AND state='unknown' LIMIT 1").get(input.accountId, input.grantId))
             store.prepare("INSERT OR IGNORE INTO zalo_personal_account_holds VALUES(?)").run(input.accountId);
-          return inbox.revoke(input.grantId);
+          const removed = inbox.revoke(input.grantId);
+          const quotaExists = store.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_auto_quota'").get();
+          if (removed && quotaExists && !store.prepare("SELECT 1 FROM zalo_grants WHERE adapter='personal' AND accountId=? AND senderId=? LIMIT 1").get(input.accountId, grant.senderId))
+            store.prepare("DELETE FROM zalo_personal_auto_quota WHERE accountId=? AND senderId=?").run(input.accountId, grant.senderId);
+          return removed;
         });
         const receiptsExist = store.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get();
         const held = !!store.prepare("SELECT 1 FROM zalo_personal_account_holds WHERE accountId=?").get(input.accountId) ||

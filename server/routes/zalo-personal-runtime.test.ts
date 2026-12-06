@@ -101,3 +101,36 @@ it.skipIf(process.platform === "win32")("connects scoped messages through the ow
     expect(sendMessage).toHaveBeenCalledOnce();
   } finally { runtime.stop(); await new Promise<void>(resolve => server.close(() => resolve())); rmSync(home, { recursive: true, force: true }); }
 });
+
+it.skipIf(process.platform === "win32")("keeps receiving and exposes a manual reply when the automatic queue is full", async () => {
+  const home = mkdtempSync(join(tmpdir(), "zalo-personal-overflow-"));
+  const { EventEmitter } = await import("node:events");
+  const { createZaloPersonalRuntime } = await import("../zalo-personal-runtime.ts");
+  const { acquireZaloPersonalLease } = await import("../zalo-personal-lease.ts");
+  const { createZaloInbox } = await import("../zalo-inbox.ts");
+  const listener = Object.assign(new EventEmitter(), { start: () => listener.emit("connected"), stop() {} });
+  const credentials = { request: async () => ({ credential: "{}" }) } as unknown as import("../zalo-personal-desktop-credentials.ts").ZaloPersonalDesktopCredentials;
+  const open = () => new DatabaseSync(join(home, "inbox.sqlite")), lease = (id: string) => acquireZaloPersonalLease(home, id);
+  const client = (() => ({ login: async () => ({ getOwnId: () => "123", listener }) })) as unknown as Parameters<typeof createZaloPersonalRuntime>[0]["client"];
+  const runtime = createZaloPersonalRuntime({ enabled: () => true, credentials, openDatabase: open, acquireLease: lease, client,
+    autoConfig: () => "fixture-model", createDraft: (() => async () => "reply") as typeof import("../zalo-owner-local-text.ts").createZaloOwnerDraft });
+  const login = { list: async () => ["123"] } as unknown as ReturnType<typeof createZaloPersonalLogin>;
+  const route = createZaloPersonalRuntimeRoutes(true, () => true, runtime, login, open, lease);
+  const auth: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
+  const server = createServer(async (req, res) => { const url = new URL(req.url!, "http://localhost");
+    await route({ req, res, url, path: url.pathname, method: req.method!, auth, readBody, json }); });
+  server.listen(0, "127.0.0.1"); await once(server, "listening");
+  const address = server.address(); if (!address || typeof address === "string") throw Error();
+  try {
+    const db = open(); const grantId = createZaloInbox(db).enroll({ adapter: "personal", accountId: "123", conversationId: "321", senderId: "321", conversationType: "direct", retentionDays: 1 }); db.close();
+    await runtime.start("123", grantId, true);
+    const full = open(); const add = full.prepare("INSERT INTO zalo_personal_auto_queue VALUES(?,?)");
+    for (let i = 0; i < 1000; i++) add.run(grantId, `fixture-${i}`); full.close();
+    listener.emit("message", { type: 0, threadId: "321", isSelf: false, data: { uidFrom: "321", idTo: "123", msgType: "webchat", msgId: "42", ts: String(Date.now()), content: "new fixture" } });
+    expect(runtime.status("123")).toBe("listening");
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/zalo-personal/runtime`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "read", accountId: "123", grantId }) });
+    const data = await response.json() as { events: { text: string; needsManualReply: boolean }[] };
+    expect(data.events.find(row => row.text === "new fixture")?.needsManualReply).toBe(true);
+    expect(runtime.oversizedCount("123")).toBe(0); expect(runtime.manualCount("123")).toBe(1);
+  } finally { runtime.stop(); await new Promise<void>(resolve => server.close(() => resolve())); rmSync(home, { recursive: true, force: true }); }
+});

@@ -217,6 +217,13 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       WHERE o.grantId=? AND e.expires>? AND NOT EXISTS
       (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)`).get(session.grantId, now(), accountId) as { count: number }).count;
   }
+  function manualCount(accountId: string) {
+    const session = active;
+    if (!session || session.accountId !== accountId || !session.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_overflow'").get()) return oversizedCount(accountId);
+    return (session.db.prepare(`SELECT count(*) AS count FROM (SELECT grantId,sourceId FROM zalo_personal_oversized UNION SELECT grantId,sourceId FROM zalo_personal_overflow) o
+      JOIN zalo_events e ON e.grantId=o.grantId AND e.messageId=o.sourceId WHERE o.grantId=? AND e.expires>? AND NOT EXISTS
+      (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)`).get(session.grantId, now(), accountId) as { count: number }).count;
+  }
   function activeScope(accountId: string) { return active?.accountId === accountId ? { grantId: active.grantId, automatic: !!active.auto } : undefined; }
   function sendHeld(accountId: string) {
     const session = active;
@@ -232,5 +239,5 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
   }
   function autoAvailable() { return options.enabled() && !!options.autoConfig?.(); }
   function activeGrantId(accountId: string) { return active?.accountId === accountId ? active.grantId : undefined; }
-  return { start, stop, status, blockAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, sendHeld, activeGrantId, directory };
+  return { start, stop, status, blockAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, manualCount, sendHeld, activeGrantId, directory };
 }

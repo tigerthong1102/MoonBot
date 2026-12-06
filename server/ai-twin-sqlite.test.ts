@@ -91,6 +91,15 @@ it("requires owner authorization for automatic learning and rotates consent on r
   db.close();
 });
 
+it("does not authorize learning if the source is revoked during verification", () => {
+  const { db } = open(), base = fixtureGuard(), twinId = randomUUID();
+  let allowed = true;
+  const memory = createTwinSqliteMemory(db, { ...base, allowsSource: (id, source) => allowed && base.allowsSource(id, source) });
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1, { controls: { sourceIds: ["source-a"], phone: false, delegations: [] } }), []);
+  expect(memory.mayLearnFrom("workspace", twinId, "source-a", () => { allowed = false; return true; })).toBe(false);
+  db.close();
+});
+
 it("requires current owner and consent to enable phone access and rolls back a revoked grant", () => {
   const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
   memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), []);

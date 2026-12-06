@@ -458,7 +458,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         assertOwner(workspace, twinId);
         const context = sourceContext(workspace, twinId, thread);
         return !context.paused && (context.selected || context.automaticEpoch !== undefined) && guard.allowsSource(twinId, thread) && verifySource(thread, { selected: context.selected,
-          ...(context.automaticEpoch ? { automaticEpoch: context.automaticEpoch } : {}) }) === true;
+          ...(context.automaticEpoch ? { automaticEpoch: context.automaticEpoch } : {}) }) === true && guard.allows(twinId) && guard.allowsSource(twinId, thread);
       });
     },
     setLearningScope(workspace: string, twinId: string, expected: number, enabled: boolean, authorize: () => boolean) {

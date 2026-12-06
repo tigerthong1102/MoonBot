@@ -65,7 +65,7 @@ it.each(["normal", "lost approval", "lost approval and inspection", "webhook unk
       expect(button("Hiện mã QR").disabled).toBe(true);
       await act(async () => { button("Danh sách bot đã ghép").click(); });
     }
-    expect(host.textContent).toContain("chưa tự động nhận hoặc trả lời Zalo");
+    expect(host.textContent).toContain("chỉ chạy khi được bật riêng");
     vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
     expect(button("Ngắt ghép chat")).toBeDefined();

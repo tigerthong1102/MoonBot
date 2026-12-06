@@ -454,10 +454,12 @@ class AndroidThreadNavigationTest {
         compose.waitUntil(5_000) { replacing.isCompleted }
         compose.mainClock.advanceTimeBy(10_100)
         compose.runOnIdle { resume.complete(Unit) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Could not confirm", substring = true).fetchSemanticsNodes().isNotEmpty() &&
-            compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
+        // Replacing the client invalidates the whole sheet, including a pending deletion.
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isEmpty() }
         assertTrue(requests.none { it.path == "/api/reminders/remove" })
         assertEquals("thread-fixture", scene.session.connection.value?.id)
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Remove Morning").performClick()
         compose.onNodeWithText("Undo removal within 10 seconds").performScrollTo().assertIsDisplayed().performClick()
     }

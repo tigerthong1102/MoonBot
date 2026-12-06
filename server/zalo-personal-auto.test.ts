@@ -85,6 +85,38 @@ it("continues to later messages when a source expires while drafting", async () 
   } finally { auto.stop(); db.close(); }
 });
 
+it("caps sustained draft work and marks excess messages for manual reply", async () => {
+  const { db, grantId, now } = fixture();
+  const draft = vi.fn(async () => "reply"), send = vi.fn(async () => "sent");
+  const auto = createZaloPersonalAuto({ db, accountId: "123", grantId, allowed: () => true, draft, send, now: () => now });
+  try {
+    db.prepare("INSERT INTO zalo_personal_auto_daily VALUES(?,?,?,30)").run("123", "321", now - 3600000);
+    auto.enqueue("41"); auto.kick(); await vi.waitFor(() => expect(db.prepare("SELECT 1 FROM zalo_personal_overflow WHERE grantId=? AND sourceId='41'").get(grantId)).toBeDefined());
+    expect(draft).not.toHaveBeenCalled(); expect(send).not.toHaveBeenCalled();
+    expect(db.prepare("SELECT 1 FROM zalo_events WHERE grantId=? AND messageId='41'").get(grantId)).toBeDefined();
+  } finally { auto.stop(); db.close(); }
+});
+
+it("preserves the daily budget after a backward clock adjustment", async () => {
+  const { db, grantId, now } = fixture(), draft = vi.fn(async () => "reply"), send = vi.fn(async () => "sent");
+  const auto = createZaloPersonalAuto({ db, accountId: "123", grantId, allowed: () => true, draft, send, now: () => now });
+  try {
+    db.prepare("INSERT INTO zalo_personal_auto_daily VALUES(?,?,?,1)").run("123", "321", now + 3600000);
+    auto.enqueue("41"); auto.kick(); await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+    expect(db.prepare("SELECT count FROM zalo_personal_auto_daily WHERE accountId='123' AND senderId='321'").get()?.count).toBe(2);
+  } finally { auto.stop(); db.close(); }
+});
+
+it("never auto-sends an item already marked for manual reply", async () => {
+  const { db, grantId, now } = fixture(), draft = vi.fn(async () => "reply"), send = vi.fn(async () => "sent");
+  const auto = createZaloPersonalAuto({ db, accountId: "123", grantId, allowed: () => true, draft, send, now: () => now });
+  try {
+    auto.enqueue("41"); db.prepare("INSERT INTO zalo_personal_overflow VALUES(?,?)").run(grantId, "41");
+    auto.kick(); await vi.waitFor(() => expect(db.prepare("SELECT 1 FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId='41'").get(grantId)).toBeUndefined());
+    expect(draft).not.toHaveBeenCalled(); expect(send).not.toHaveBeenCalled();
+  } finally { auto.stop(); db.close(); }
+});
+
 it("skips an oversized or already answered item and continues with later messages", async () => {
   const { db, grantId, now } = fixture(), draft = vi.fn(async (text: string) => text.includes("41") ? ZALO_CONTEXT_EXCEEDED : "reply"), send = vi.fn(async () => "sent");
   const auto = createZaloPersonalAuto({ db, accountId: "123", grantId, allowed: () => true, draft, send, now: () => now });

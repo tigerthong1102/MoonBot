@@ -42,10 +42,10 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         return;
       }
       if (input.action === "start") {
-        const disconnect = () => runtime.stop(input.accountId); res.once("close", disconnect);
-        try { await runtime.start(input.accountId, input.grantId); } finally { res.off("close", disconnect); }
+        const controller = new AbortController(), disconnect = () => controller.abort(); res.once("close", disconnect);
+        try { await runtime.start(input.accountId, input.grantId, controller.signal); } finally { res.off("close", disconnect); }
         if (!res.destroyed) return json(res, 200, { state: runtime.status(input.accountId) });
-        runtime.stop(input.accountId); return;
+        return;
       }
       let release: (() => void) | undefined, unblock: (() => void) | undefined;
       if (input.action === "revoke") { unblock = runtime.blockAccount(input.accountId); try { release = acquireLease(input.accountId); } catch { unblock(); throw Error("unavailable"); } }

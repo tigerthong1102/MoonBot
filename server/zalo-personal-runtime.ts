@@ -36,23 +36,27 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     try { session.db.close(); } finally { session.release(); }
     return true;
   }
-  async function start(accountId: string, grantId: string) {
+  async function start(accountId: string, grantId: string, signal?: AbortSignal) {
     if (!options.enabled() || active || blocked.has(accountId) || !id.test(accountId)) throw Error("unavailable");
     const release = options.acquireLease(accountId);
     let db: DatabaseSync;
     try { db = options.openDatabase(); } catch { release(); throw Error("unavailable"); }
     let session: Active | undefined;
+    const cancel = () => { if (session && active === session) stop(accountId); };
     try {
       const inbox = createZaloInbox(db, now), grant = inbox.grant(grantId);
       if (!grant || grant.adapter !== "personal" || grant.accountId !== accountId) throw Error("unavailable");
       session = { accountId, grantId, state: "starting", controller: new AbortController(), db, release, handlers: new Map() }; active = session; last = { accountId, state: "starting" };
+      signal?.addEventListener("abort", cancel, { once: true });
+      if (signal?.aborted) cancel();
       const current = () => active === session && options.enabled() && !blocked.has(accountId) && !session?.pendingStop;
+      if (!current()) throw Error("unavailable");
       const saved = await options.credentials.request("get", accountId);
       if (!current() || !saved.credential) throw Error("unavailable");
       const credentials: unknown = JSON.parse(saved.credential);
-      const signal = session.controller.signal;
+      const sdkSignal = session.controller.signal;
       const client = options.client?.() ?? new (await import("zca-js")).Zalo({ logging: false, selfListen: false, checkUpdate: false,
-        polyfill: (input, init) => fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal }) }) as unknown as Client;
+        polyfill: (input, init) => fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([sdkSignal, init.signal]) : sdkSignal }) }) as unknown as Client;
       if (!current()) throw Error("unavailable");
       const api = await client.login(credentials);
       if (!current() || api.getOwnId() !== accountId) throw Error("unavailable");
@@ -96,7 +100,7 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       if (session && active === session) stop(accountId, "coverage-unknown");
       else if (!session) { try { db.close(); } finally { release(); } }
       throw Error("unavailable");
-    }
+    } finally { signal?.removeEventListener("abort", cancel); }
   }
   function status(accountId: string) {
     if (!options.enabled()) return stop() ? "stopped" : "stopping";

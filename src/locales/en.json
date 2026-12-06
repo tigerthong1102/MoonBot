@@ -1,4 +1,5 @@
 {
+  "mobileChat.aiPriorConfirmed": "An earlier request already saved this schedule",
   "mobileChat.aiRemaining": "Runs remaining",
   "mobileChat.aiState_completed": "Completed",
   "mobileChat.aiState_dispatched": "Sent to provider",

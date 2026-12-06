@@ -341,7 +341,11 @@ it("shows the managed schedule quote before sending consent, and allows cancella
   vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
     if(path==="/mobile/threads") return Response.json({account:"alice",threads:[]});
     if(path.endsWith("/ai-routines/list")) return Response.json({schedules:[],runs:[]});
-    if(path.endsWith("/ai-routines/quote")) return Response.json({model:"fixture-model",totalMicros:90000,perRunMicros:30000});
+    if(path.endsWith("/ai-routines/receipt")) {
+      expect(JSON.parse(init.body).id).toBe(enabled[0].id);
+      return Response.json({schedule:{id:enabled[0].id,model:"fixture-model",cap:30000}});
+    }
+    if(path.endsWith("/ai-routines/quote")) return Response.json({model:"fixture-model",totalMicros:enabled.length?30000:90000,perRunMicros:enabled.length?10000:30000});
     if(path.endsWith("/ai-routines/enable")) {enabled.push(JSON.parse(init.body));if(enabled.length===1) throw TypeError("lost response");return Response.json({});}
     return Response.json({});
   }));
@@ -362,8 +366,8 @@ it("shows the managed schedule quote before sending consent, and allows cancella
     el("aiRoutinePanel").open=true;
     await new Promise(resolve=>setTimeout(resolve,25));
     el("aiPrompt").value="fixture prompt";el("aiTime").value="09:00";el("aiRuns").value="3";
-    submit();await vi.waitFor(()=>expect(enabled).toHaveLength(2));
-    expect(enabled[0].id).toBe(enabled[1].id);expect(store.size).toBe(0);
+    submit();await vi.waitFor(()=>expect(store.size).toBe(0));
+    expect(enabled).toHaveLength(1);expect(confirm).toHaveBeenCalledTimes(2);
     expect(enabled[0]).toMatchObject({account:"alice",consent:"schedule-managed-ai",prompt:"fixture prompt",runs:3,totalMicros:90000});
   } finally {vi.unstubAllGlobals();}
 });

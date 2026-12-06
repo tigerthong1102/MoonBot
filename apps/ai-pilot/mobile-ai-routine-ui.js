@@ -39,16 +39,27 @@ export function installAiRoutines({el,t,api,action,owner,locale,status}) {
       const version=generation,account=owner();
       const input={prompt:el("aiPrompt").value.trim(),time:el("aiTime").value,timeZone:zone,runs:Number(el("aiRuns").value)};
       if (!input.prompt || !account || !visible()) return;
+      const current=()=>version===generation && account===owner() && visible();
+      const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([account,input])));
+      if (!current()) return;
+      const key="startupbot-routine-"+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+      const pendingId=localStorage.getItem(key);
+      if (pendingId) {
+        const {schedule}=await call("receipt",{id:pendingId});
+        if (!current()) return;
+        if (schedule) {
+          localStorage.removeItem(key);
+          await refresh();
+          if (account===owner() && visible()) status(t("aiPriorConfirmed")+" · "+schedule.model+" · "+t("aiPerRun")+" "+money(schedule.cap));
+          return;
+        }
+      }
+      const id=pendingId || crypto.randomUUID();
       const quote=await call("quote",input);
       if (version!==generation || account!==owner() || !visible()) return;
       const message=[t("aiConsent"),input.prompt,input.time+" "+zone,quote.model,t("aiRuns")+" "+input.runs,
         t("aiPerRun")+" "+money(quote.perRunMicros),t("aiTotal")+" "+money(quote.totalMicros)].join("\n");
-      if (!window.confirm(message)) return;
-      const fingerprint=JSON.stringify([input,quote.model,quote.perRunMicros,quote.totalMicros]);
-      const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([account,fingerprint])));
-      if (account!==owner() || generation!==version || !visible()) return;
-      const key="startupbot-routine-"+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-      const id=localStorage.getItem(key) || crypto.randomUUID();
+      if (!window.confirm(message) || !current()) return;
       localStorage.setItem(key,id);
       await call("enable",{...input,...quote,id,consent:"schedule-managed-ai"});
       localStorage.removeItem(key);

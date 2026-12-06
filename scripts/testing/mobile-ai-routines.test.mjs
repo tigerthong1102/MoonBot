@@ -113,3 +113,12 @@ it("skips a previous local day when resuming and preserves the next run allowanc
   await worker.tick();const state=other.listing("alice");expect(calls).toBe(0);
   expect(state.runs).toEqual([]);expect(state.schedules[0].remaining).toBe(1);
 });
+it("recovers an existing intent and refuses a second active grant after repricing",async()=>{
+  await enable();
+  const old=await (await f.call("/ai-routines/receipt",alice,{account:"alice",id:body.id})).json();
+  f.config.maxOutputUsdPerMillion/=2; f.save();
+  const quote=await (await f.call("/ai-routines/quote",alice,body)).json();
+  expect(quote.perRunMicros).toBeLessThan(old.schedule.cap);
+  expect((await f.call("/ai-routines/enable",alice,{...body,id:randomUUID(),...quote,consent:"schedule-managed-ai"})).status).toBe(409);
+  expect(worker.listing("alice").schedules).toHaveLength(1);
+});

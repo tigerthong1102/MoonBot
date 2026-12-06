@@ -1,26 +1,44 @@
-import { BrowserWindow, screen } from "electron";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { app, BrowserWindow, screen } from "electron";
 import chrome from "./skin-overlay.cjs";
+
+// The isolated page has no access to the application session or its font URLs.
+let fontFaces;
+function bundledTextFaces() {
+  if (fontFaces !== undefined) return fontFaces;
+  const dir = app.isPackaged ? join(process.resourcesPath, "review-font")
+    : fileURLToPath(new URL("../node_modules/@fontsource-variable/geist/", import.meta.url));
+  fontFaces = readFileSync(join(dir, "index.css"), "utf8").replace(
+    /url\(\.\/files\/(geist-[a-z-]+-wght-normal\.woff2)\)/g,
+    (_, name) => "url(data:font/woff2;base64," + readFileSync(join(dir, "files", name)).toString("base64") + ")",
+  );
+  return fontFaces;
+}
 
 // No preload, app session, remote content, or renderer IPC. Only the static shell
 // appears in navigation history. User content is assigned through textContent.
-const shell = ({ color, symbolColor }) => `<!doctype html><meta charset=utf-8>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+const shell = ({ color, symbolColor }, font) => `<!doctype html><meta charset=utf-8>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">
 <style>
-body{font:17px/1.45 system-ui;margin:20px;color:${symbolColor};background:${color}}
-h1{font-size:19px}pre{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;
-font:18px/1.6 monospace;padding:12px;background:color-mix(in srgb, currentColor 8%, ${color});overflow:auto}
+${bundledTextFaces()}
+body{font:13px/18px ${font};margin:20px;color:${symbolColor};background:${color}}
+h1{font-size:20px;font-weight:600;line-height:26px;letter-spacing:-.01em}pre{white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;
+font:inherit;padding:12px;background:color-mix(in srgb, currentColor 8%, ${color});overflow:auto}
 footer{display:flex;gap:14px;flex-wrap:wrap}button{font:inherit;padding:8px 14px;color:inherit;background:${color};border:1px solid currentColor;border-radius:4px}button:disabled{opacity:.55}
 </style><h1></h1><pre></pre><footer><button></button><button disabled></button></footer>`;
 
 // Serialized into the isolated window. Re-measure on click, including after zoom
 // or font changes. A clipped page can only be cancelled.
-function present({ message, detail, buttons }) {
+async function present({ message, detail, buttons }) {
   const title = document.querySelector("h1"), text = document.querySelector("pre");
   const [cancel, allow] = document.querySelectorAll("button");
   title.textContent = message;
   text.textContent = detail;
   cancel.textContent = buttons[0];
   allow.textContent = buttons[1];
+  await document.fonts.ready;
   cancel.focus();
   const fits = () => [title, text, cancel, allow].every(element => {
     const box = element.getBoundingClientRect();
@@ -62,7 +80,7 @@ export async function showInboxReview(parent, { signal, message, detail, buttons
   try {
     contents.setWindowOpenHandler(() => ({ action: "deny" }));
     contents.on("will-navigate", event => event.preventDefault());
-    await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(shell(palette)));
+    await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(shell(palette, chrome.skinTextFont(skin))));
     if (signal.aborted || parent.isDestroyed() || win.isDestroyed()) return { response: 0 };
     win.show();
     const closed = new Promise(resolve => win.once("closed", () => resolve(false)));

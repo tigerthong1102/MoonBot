@@ -57,6 +57,9 @@ extraResources:
   # Ship the app's own license terms in every desktop distribution.
   - from: LICENSE
     to: licenses/OpenMausBot-LICENSE.txt
+  - from: node_modules/@fontsource-variable/geist
+    to: review-font
+    filter: [index.css, "files/*-wght-normal.woff2"]
   - from: node_modules/@fontsource-variable/geist/LICENSE
     to: licenses/Geist-OFL.txt
   - from: node_modules/@fontsource-variable/geist-mono/LICENSE

@@ -9,12 +9,12 @@ final class ThreadNavigationUITests: XCTestCase {
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap()
+        try XCTSkipUnless(app.keyboards.firstMatch.waitForExistence(timeout: 10),
+                          "Disconnect the hardware keyboard to exercise the software keyboard.")
         input.typeText("Unsent navigation test")
         let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Unsent navigation test"), object: input)
         XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 20), .completed)
         XCTAssertEqual(input.value as? String, "Unsent navigation test")
-        try XCTSkipUnless(app.keyboards.firstMatch.waitForExistence(timeout: 2),
-                          "Disconnect the hardware keyboard to exercise the software keyboard.")
         let back = app.buttons["Back"]
         XCTAssertTrue(back.isHittable)
         back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

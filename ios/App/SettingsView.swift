@@ -76,6 +76,9 @@ struct SettingsView: View {
                     NavigationLink { AccountUsageView(connectionID: id) } label: {
                         Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
                     }
+                    NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
+                        Label("Scheduled AI",systemImage:"clock")
+                    }
                     NavigationLink { NativeTodayView(connectionID: id) } label: {
                         Label("Today and reminders", systemImage: "calendar")
                     }
@@ -122,7 +125,7 @@ struct SettingsView: View {
                 }
             } footer: {
                 if session.isMobileAccount {
-                    Text("AI routine reminders and results are unavailable in standalone chat.", tableName: "StartupBotMobile")
+                    Text("View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.", tableName: "StartupBotMobile")
                 } else {
                     Text("Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.")
                 }

@@ -113,6 +113,7 @@ internal fun TasksRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit)
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                ManagedAiScheduleButton(session,selected.id)
                 Text(stringResource(R.string.mobile_routines_unavailable), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.mobile_routines_connect_host), style = MaterialTheme.typography.bodyMedium)
             }

@@ -16,12 +16,14 @@ struct TasksRoutinesView: View {
             if session.isMobileAccount {
                 ContentUnavailableView {
                     Label {
-                        Text("AI Routines need a connected workspace", tableName: "StartupBotMobile")
+                        Text("Workspace routines need a connected workspace", tableName: "StartupBotMobile")
                     } icon: {
                         Image(systemName: "calendar.badge.clock")
                     }
                 } description: {
                     Text("In Settings, connect to StartupBot Desktop or a StartupBot Cloud workspace you can access, then select that connection.", tableName: "StartupBotMobile")
+                } actions: {
+                    if let connectionID { NavigationLink("Scheduled AI") { ManagedAiSchedulesView(connectionID:connectionID) } }
                 }
             } else {
                 routineList

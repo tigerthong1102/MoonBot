@@ -27,6 +27,7 @@ const assets = new Map([
   ["/mobile/inbox.css", [inboxPublic + "inbox.css", "text/css"]],
   ["/mobile/callback", ["./mobile.html", "text/html"]],
   ["/mobile", ["./mobile.html", "text/html"]],
+  ["/mobile/mobile-ai-routine-ui.js", ["./mobile-ai-routine-ui.js", "application/javascript"]],
   ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
   ["/mobile/app.js", ["./mobile-ui.js", "application/javascript"]],
   ["/mobile/inbox-select.js", [inboxPublic + "inbox-select.js", "application/javascript"]],
@@ -35,7 +36,7 @@ const assets = new Map([
 ]);
 const instructions = "You are StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. If a request needs them, explain that it needs a connected computer. Never state that an external action was performed.";
 
-export function mobileService(ledger, settings, gateway, http, readObject, reminders) {
+export function mobileService(ledger, settings, gateway, http, readObject, reminders,routines) {
   if (!settings.mobileOrigin) return null;
   const canEdit = settings.mobileReminderEditing === true;
   const origin = new URL(settings.mobileOrigin);
@@ -225,11 +226,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       res.writeHead(200, { "content-type": type + "; charset=utf-8" });
       return res.end(source);
     }
+    const aiRoutineRoute=/^\/(?:mobile|api)\/ai-routines\/(list|quote|enable|revoke|receipt)$/.exec(path);
     const nativeReminderEdit = path === "/api/reminders/update" || path === "/api/reminders/create" || path === "/api/reminders/remove";
     const personal = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/personal-(quote|messages)$/.exec(path);
     const scopedSend = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/scoped-messages$/.exec(path);
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
-    const hasBody = method === "PATCH" || (method === "POST" && (personal || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
@@ -287,9 +289,14 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         return json(200, { ok: true });
       }
       session = sessions.read(req, companion);
+      const scheduleGeneration = routines?.generation(session.owner) ?? 0;
+      session.scheduleGeneration = scheduleGeneration;
       session.transferSource = companion && req.headers["x-startupbot-transfer-source"] === "1";
       if (method === "POST" && (path === "/mobile/logout" || path === "/api/auth/logout")) {
-        sessions.revoke(res, session.hash);
+        ledger.tx(() => {
+          routines?.revokeOwner(session.owner);
+          sessions.revoke(res, session.hash);
+        });
         try { await accounts.signOut(session.token); } catch (error) {
           if (!(error instanceof ControlPlaneError)) throw error;
         }
@@ -324,10 +331,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         const target = all ? null : body.sessionId;
         if (!all && (typeof target !== "string" || !target || target.length > 256)) throw new Fault(400, "invalid_session");
         let dispatched = false;
-        const retire = () => revokeWalletSessions(ledger, owner, target);
+        const retire = () => revokeWalletSessions(ledger, owner, target, () => routines?.revokeOwner(owner));
         try {
           await accounts.revokeAccountSessions(session.token, target, () => {
-            revokeWalletSessions(ledger,owner,target,requireCurrentSession);
+            revokeWalletSessions(ledger,owner,target,() => { requireCurrentSession(); routines?.revokeOwner(owner); });
             dispatched = true;
           });
         } finally {
@@ -368,9 +375,24 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (method !== "GET") throw new Fault(404,"not_found");
       return json(200,withSession(() => ({account:owner,...accountUsage(owner)})));
     }
+    if (method==="POST" && aiRoutineRoute) {
+      if (body.account!==owner) throw new Fault(409,"account_changed");
+      const issuerProof = ["quote","enable"].includes(aiRoutineRoute[1]) ? await routines.issueProof(session.token) : undefined;
+      return json(200,withSession(()=> {
+        if (aiRoutineRoute[1] === "enable" && session.scheduleGeneration !==
+            (routines?.generation(owner) ?? 0))
+          throw new Fault(401,"signed_out");
+        return routines.edit(owner,aiRoutineRoute[1],body,issuerProof);
+      }));
+    }
     const today = since => admitHistory(() => {
       native.roster(owner);
-      return reminders.today(owner,since);
+      const result=reminders.today(owner,since);
+      const activity=routines.today(owner,result.since,result.until);
+      if (activity.runs.length) result.aiRoutineRuns=activity.runs;
+      result.routines.ok=activity.ok;
+      result.routineCount=activity.count;
+      return result;
     });
     if (method === "GET" && path === "/api/today")
       return json(200,today(new URL(req.url,origin).searchParams.get("since")));

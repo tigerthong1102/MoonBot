@@ -7,6 +7,9 @@ import { accountSignIn, invite, validateWalletIssuer } from "./accounts.mjs";
 import { Ledger, Fault, catalog, digest } from "./ledger.mjs";
 import { budgetExposure } from "./managed-budget.mjs";
 import { nativePath } from "./native-chat.mjs";
+import { mobileAiRoutines } from "./mobile-ai-routines.mjs";
+import { mobileScheduleIssuer } from "./mobile-schedule-issuer.mjs";
+import { drainAiRoutines } from "./mobile-ai-routine-drain.mjs";
 import { mobileReminders } from "./mobile-reminders.mjs";
 import { mobileService } from "./mobile.mjs";
 import { payments } from "./payments.mjs";
@@ -43,7 +46,9 @@ export function pilotServer(ledger, settings, http = fetch) {
   const gateway = router(ledger, settings, http),
     pay = payments(ledger, settings, http);
   const reminders = settings.mobileOrigin && mobileReminders(ledger);
-  const mobile = mobileService(ledger, settings, gateway, http, readObject, reminders);
+  const scheduleIssuer = settings.mobileOrigin && mobileScheduleIssuer(settings.accountOrigin,http);
+  const routines = settings.mobileOrigin && mobileAiRoutines(ledger,gateway,() => catalog(settings.catalog),scheduleIssuer);
+  const mobile = mobileService(ledger, settings, gateway, http, readObject, reminders,routines);
   const server = createServer(async (req, res) => {
     const json = (status, value) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -167,7 +172,18 @@ export function pilotServer(ledger, settings, http = fetch) {
   });
   if (reminders) {
     server.on("listening",reminders.start);
-    server.on("close",reminders.stop);
+    let timer, running=false, stopped=false;
+    const tick = async () => {
+      if (running || stopped) return;
+      running=true;
+      let more=false;
+      try { more=await drainAiRoutines(routines,() => stopped); }
+      catch (error) { console.error("AI routine scheduler:",error.name); }
+      finally { running=false; }
+      if (more && !stopped) setImmediate(tick).unref();
+    };
+    server.on("listening",() => { void tick(); timer=setInterval(tick,15000); timer.unref(); });
+    server.on("close",() => { stopped=true; clearInterval(timer); reminders.stop(); });
   }
   return server;
 }

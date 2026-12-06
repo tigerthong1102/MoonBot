@@ -31,7 +31,7 @@ class MobileRoutinesUnavailableTest {
     @Test
     fun standaloneShowsAnExplanationWithoutMakingARequest() {
         assertStandalone(
-            title = "AI Routines need a connected workspace",
+            title = "Workspace routines need a connected workspace",
             host = "StartupBot Cloud",
         )
     }
@@ -40,7 +40,7 @@ class MobileRoutinesUnavailableTest {
     @Config(qualifiers = "vi-w411dp-h891dp-mdpi")
     fun standaloneExplanationUsesVietnamese() {
         assertStandalone(
-            title = "Lịch AI cần kết nối với không gian làm việc",
+            title = "Lịch của không gian làm việc cần kết nối với không gian đó",
             host = "mà bạn có quyền truy cập",
         )
     }
@@ -98,7 +98,7 @@ class MobileRoutinesUnavailableTest {
                 compose.waitForIdle()
                 server.requestCount >= if (environmentId == null) 1 else 2
             }
-            compose.onNodeWithText("AI Routines need a connected workspace").assertDoesNotExist()
+            compose.onNodeWithText("Workspace routines need a connected workspace").assertDoesNotExist()
         }
     }
 

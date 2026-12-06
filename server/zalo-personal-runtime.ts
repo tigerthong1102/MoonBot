@@ -192,5 +192,6 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     finally { if (db !== session?.db) db.close(); }
   }
   function autoAvailable() { return options.enabled() && !!options.autoConfig?.(); }
-  return { start, stop, status, blockAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, sendHeld };
+  function activeGrantId(accountId: string) { return active?.accountId === accountId ? active.grantId : undefined; }
+  return { start, stop, status, blockAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, sendHeld, activeGrantId };
 }

@@ -56,14 +56,19 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       const selfScope = grant.conversationType === "direct" && grant.senderId === accountId;
       session = { accountId, grantId, selfScope, state: "starting", db, release, handlers: new Map() }; active = session; last = { accountId, state: "starting" };
       const current = () => active === session && options.enabled() && !blocked.has(accountId) && !session?.pendingStop;
-      if (model) session.auto = createZaloPersonalAuto({ db, accountId, grantId, now,
+      const draft = model ? (options.createDraft ?? createZaloOwnerDraft)(model) : undefined;
+      if (model && draft) session.auto = createZaloPersonalAuto({ db, accountId, grantId, now,
         allowed: () => {
           if (!current() || session?.state !== "listening" || options.autoConfig?.() !== model) return false;
           const scope = inbox.grant(grantId);
           return !!scope && scope.adapter === "personal" && scope.accountId === accountId && scope.senderId === grant.senderId &&
             scope.conversationId === grant.conversationId && scope.conversationType === grant.conversationType;
         },
-        draft: (options.createDraft ?? createZaloOwnerDraft)(model), send: (sourceId, text) => send(accountId, grantId, sourceId, text) });
+        draft: async (...args) => {
+          const result = await draft(...args);
+          if (!selfScope || typeof result !== "string" || result.length <= 1988) return result;
+          return `${result.slice(0, 1987).replace(/[\uD800-\uDBFF]$/, "")}…`;
+        }, send: (sourceId, text) => send(accountId, grantId, sourceId, text) });
       const saved = await options.credentials.request("get", accountId);
       if (!current() || !saved.credential) throw Error("unavailable");
       const credentials: unknown = JSON.parse(saved.credential);

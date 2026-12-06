@@ -46,12 +46,15 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         const controller = new AbortController(), disconnect = () => controller.abort(); res.once("close", disconnect);
         try {
           const conversationId = await runtime.selfConversation(input.accountId, controller.signal);
-          if (!enabled() || res.destroyed) return;
+          if (res.destroyed) return;
+          if (!enabled()) return json(res, 403, { error: "pilot-unavailable" });
           const unblock = runtime.blockIdleAccount(input.accountId);
           let release: (() => void) | undefined, db: DatabaseSync | undefined;
           try {
             release = acquireLease(input.accountId);
-            if (!(await login.list()).includes(input.accountId) || !enabled() || res.destroyed) return;
+            const accounts = await login.list();
+            if (res.destroyed) return;
+            if (!enabled() || !accounts.includes(input.accountId)) return json(res, 409, { error: "account-unavailable" });
             db = openDatabase(); const inbox = createZaloInbox(db);
             const existing = db.prepare("SELECT grantId FROM zalo_grants WHERE adapter='personal' AND accountId=? AND conversationId=? AND conversationType='direct' AND senderId=?")
               .get(input.accountId, conversationId, input.accountId) as { grantId: string } | undefined;

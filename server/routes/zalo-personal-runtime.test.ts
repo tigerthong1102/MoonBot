@@ -13,7 +13,8 @@ import { createZaloPersonalRuntimeRoutes } from "./zalo-personal-runtime.ts";
 
 it("requires an owner-authorized account and restricts each scope to its account", async () => {
   const home = mkdtempSync(join(tmpdir(), "zalo-personal-route-"));
-  const login = { list: async () => ["123"] } as unknown as ReturnType<typeof createZaloPersonalLogin>;
+  let accounts = ["123"];
+  const login = { list: async () => accounts } as unknown as ReturnType<typeof createZaloPersonalLogin>;
   const unblock = vi.fn(), start = vi.fn(async () => true), directory = vi.fn(async () => ({ friends: [{ id: "321", name: "Fixture" }], hasMore: false }));
   const selfConversation = vi.fn(async () => "456"), unblockIdle = vi.fn();
   const runtime = { stop: vi.fn(), status: () => "stopped", start, directory, selfConversation, autoStatus: () => "idle", autoAvailable: () => true,
@@ -38,6 +39,11 @@ it("requires an owner-authorized account and restricts each scope to its account
     expect(self.conversationId).toBe("456");
     expect(await (await call({ action: "self-enroll", accountId: "123", confirmed: true })).json()).toEqual(self);
     expect(unblockIdle).toHaveBeenCalledTimes(2);
+    selfConversation.mockImplementationOnce(async () => { accounts = []; return "456"; });
+    const removedDuringEnrollment = await call({ action: "self-enroll", accountId: "123", confirmed: true });
+    expect(removedDuringEnrollment.status).toBe(409);
+    expect(await removedDuringEnrollment.json()).toEqual({ error: "account-unavailable" });
+    accounts = ["123"];
     expect((await call({ action: "directory", accountId: "123", page: 1 })).status).toBe(400);
     expect(await (await call({ action: "directory", accountId: "123", page: 1, confirmed: true })).json()).toEqual({ friends: [{ id: "321", name: "Fixture" }], hasMore: false });
     expect(directory).toHaveBeenCalledOnce();

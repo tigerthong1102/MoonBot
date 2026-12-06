@@ -63,7 +63,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
       });
     },
     accept(input: ZaloEvent, grantId: string, lease?: string, onInserted?: (event: ZaloEvent) => void, distinguishErasure = false,
-      quota?: { perGrant: number; total: number; bytes: number }): ZaloReceipt {
+      quota?: { perGrant: number; total: number; bytes: number; grantBytes: number }): ZaloReceipt {
       const parsed = zaloEventInput.safeParse(input);
       if (!parsed.success) throw new Error("Invalid Zalo event");
       if (onInserted && db.isTransaction) throw new Error("Zalo queue requires autocommit");
@@ -87,9 +87,11 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
             existing.direction === e.direction ? "duplicate" : "conflict";
         }
         if (quota) {
-          const totals = db.prepare("SELECT count(*) AS total, coalesce(sum(length(CAST(text AS BLOB))),0) AS bytes, coalesce(sum(grantId=?),0) AS grantTotal FROM zalo_events")
-            .get(grantId) as { total: number; bytes: number; grantTotal: number };
-          if (totals.total >= quota.total || totals.grantTotal >= quota.perGrant || totals.bytes + Buffer.byteLength(e.text, "utf8") > quota.bytes) return "quota";
+          const totals = db.prepare(`SELECT count(*) AS total, coalesce(sum(length(CAST(text AS BLOB))),0) AS bytes,
+            coalesce(sum(grantId=?),0) AS grantTotal, coalesce(sum(CASE WHEN grantId=? THEN length(CAST(text AS BLOB)) ELSE 0 END),0) AS grantBytes FROM zalo_events`)
+            .get(grantId, grantId) as { total: number; bytes: number; grantTotal: number; grantBytes: number };
+          const bytes = Buffer.byteLength(e.text, "utf8");
+          if (totals.total >= quota.total || totals.grantTotal >= quota.perGrant || totals.bytes + bytes > quota.bytes || totals.grantBytes + bytes > quota.grantBytes) return "quota";
         }
         db.prepare("INSERT INTO zalo_events(adapter,accountId,conversationId,conversationType,messageId,grantId,timestamp,text,direction,expires) VALUES(?,?,?,?,?,?,?,?,?,?)")
           .run(...key, grantId, e.timestamp, e.text, e.direction, expires);

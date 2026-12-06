@@ -74,15 +74,17 @@ it("applies an atomic OA message quota while still accepting duplicates", () => 
     const grant = inbox.enroll({ adapter: "oa", accountId: "2", conversationId: "3", conversationType: "direct", senderId: "3", retentionDays: 7 });
     const event = { adapter: "oa" as const, accountId: "2", conversationId: "3", conversationType: "direct" as const,
       senderId: "3", messageId: "1", timestamp: time, direction: "incoming" as const, text: "hello" };
-    const quota = { perGrant: 1, total: 2, bytes: 10 };
+    const quota = { perGrant: 1, total: 2, bytes: 10, grantBytes: 10 };
     expect(inbox.accept(event, grant, undefined, undefined, false, quota)).toBe("persisted");
     expect(inbox.accept(event, grant, undefined, undefined, false, quota)).toBe("duplicate");
     expect(inbox.accept({ ...event, messageId: "2" }, grant, undefined, undefined, false, quota)).toBe("quota");
     expect(inbox.read(grant)).toHaveLength(1);
     const other = inbox.enroll({ adapter: "oa", accountId: "2", conversationId: "4", conversationType: "direct", senderId: "4", retentionDays: 7 });
     const second = { ...event, conversationId: "4", senderId: "4", messageId: "3" };
-    expect(inbox.accept(second, other, undefined, undefined, false, { perGrant: 2, total: 1, bytes: 20 })).toBe("quota");
-    expect(inbox.accept(second, other, undefined, undefined, false, { perGrant: 2, total: 2, bytes: 9 })).toBe("quota");
-    expect(inbox.read(other)).toHaveLength(0);
+    expect(inbox.accept(second, other, undefined, undefined, false, { perGrant: 2, total: 1, bytes: 20, grantBytes: 20 })).toBe("quota");
+    expect(inbox.accept(second, other, undefined, undefined, false, { perGrant: 2, total: 2, bytes: 9, grantBytes: 20 })).toBe("quota");
+    expect(inbox.accept({ ...event, messageId: "4" }, grant, undefined, undefined, false, { perGrant: 2, total: 2, bytes: 20, grantBytes: 9 })).toBe("quota");
+    expect(inbox.accept(second, other, undefined, undefined, false, { perGrant: 2, total: 2, bytes: 20, grantBytes: 9 })).toBe("persisted");
+    expect(inbox.read(other)).toHaveLength(1);
   } finally { db.close(); }
 });

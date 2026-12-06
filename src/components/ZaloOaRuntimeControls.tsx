@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
+import { ZaloOaReplyControls } from "./ZaloOaReplyControls";
 
 type Grant = { grantId: string; senderId: string; retentionDays: number };
-type Status = { url: string; candidates: string[]; grants: Grant[] };
+type Status = { url: string; candidates: string[]; grants: Grant[]; replyAvailable?: boolean; replyHeld?: boolean };
 type Event = { messageId: string; text: string; timestamp: number };
 
 /** Explicitly activated local test receiver, scoped to one verified OA. */
@@ -61,6 +62,9 @@ export function ZaloOaRuntimeControls({ appId, accountId }: { appId: string; acc
       {status.grants.map(grant => <label key={grant.grantId}><input type="radio" name={`oa-grant-${appId}`} disabled={busy} checked={grantId === grant.grantId} onChange={() => { setGrantId(grant.grantId); setEvents(undefined); setRevoke(false); }} /> {grant.senderId} ({grant.retentionDays} {t("zaloOaRuntime.days")})</label>)}
       {grantId && <><button type="button" className="ui-button" disabled={busy} onClick={() => void read()}>{t("zaloOaRuntime.read")}</button>
         {events && <ul>{events.map(event => <li className="whitespace-pre-wrap break-words" key={event.messageId}>{event.text}</li>)}</ul>}
+        {status.replyHeld && <p role="alert">{t("zaloOaReply.unknown")}</p>}
+        {status.replyAvailable && !status.replyHeld && events && events.length > 0 && <ZaloOaReplyControls key={grantId}
+          {...{ appId, accountId, grantId, events }} onResult={() => { void check().catch(() => setFailed(true)); }} />}
         {events?.length === 100 && <button type="button" className="ui-button" disabled={busy} onClick={() => void read(true)}>{t("zaloOaRuntime.next")}</button>}
         <label><input type="checkbox" checked={revoke} onChange={e => setRevoke(e.target.checked)} /> {t("zaloOaRuntime.revokeConfirm")}</label>
         <button type="button" className="ui-button" disabled={busy || !revoke} onClick={() => { void act("revoke", { grantId, confirmed: true }); setGrantId(""); setEvents(undefined); setRevoke(false); }}>{t("zaloOaRuntime.revoke")}</button></>}

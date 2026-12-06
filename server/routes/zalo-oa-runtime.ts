@@ -10,6 +10,9 @@ const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("status"), ...scope }).strict(),
   z.object({ action: z.literal("approve"), ...scope, senderId: id, retentionDays: z.number().int().min(1).max(365), confirmed: z.literal(true) }).strict(),
   z.object({ action: z.literal("read"), ...scope, grantId: z.uuid(), after: z.object({ timestamp: z.number().int().nonnegative().safe(), messageId: z.string().min(1).max(256) }).strict().optional() }).strict(),
+  z.object({ action: z.literal("previewReply"), ...scope, grantId: z.uuid(), sourceId: z.string().min(1).max(256), text: z.string().min(1).max(2000) }).strict(),
+  z.object({ action: z.literal("sendReply"), ...scope, grantId: z.uuid(), sourceId: z.string().min(1).max(256), text: z.string().min(1).max(2000),
+    actionId: z.uuid(), digest: z.string().regex(/^[a-f0-9]{64}$/), confirmed: z.literal(true), acknowledgePossibleFees: z.literal(true) }).strict(),
   z.object({ action: z.literal("revoke"), ...scope, grantId: z.uuid(), confirmed: z.literal(true) }).strict(),
   z.object({ action: z.literal("stop"), ...scope }).strict(),
 ]);
@@ -25,7 +28,7 @@ export function createZaloOaRuntimeRoutes(local: boolean, runtime: ReturnType<ty
     const controller = new AbortController(), cancel = () => controller.abort();
     res.once("close", cancel);
     try {
-      const parsed = input.safeParse(await readBody(req, 4096));
+      const parsed = input.safeParse(await readBody(req, 16384));
       if (!parsed.success) return json(res, 400, { error: "invalid-action" });
       if (!enabled() || res.destroyed) return;
       const action = parsed.data, { appId, accountId } = action;
@@ -42,6 +45,15 @@ export function createZaloOaRuntimeRoutes(local: boolean, runtime: ReturnType<ty
       if (action.action === "approve") {
         const grantId = runtime.approve(appId, accountId, action.senderId, action.retentionDays);
         return json(res, grantId ? 200 : 409, grantId ? { grantId } : { error: "approval-unavailable" });
+      }
+      if (action.action === "previewReply") {
+        const preview = runtime.previewReply(appId, accountId, action.grantId, action.sourceId, action.text);
+        return json(res, preview ? 200 : 409, preview ?? { error: "reply-unavailable" });
+      }
+      if (action.action === "sendReply") {
+        const result = await runtime.sendReply(appId, accountId, action, controller.signal);
+        if (!res.destroyed) return json(res, 200, result);
+        return;
       }
       if (action.action === "revoke") return json(res, runtime.revoke(appId, accountId, action.grantId) ? 200 : 409, {});
       const events = runtime.read(appId, accountId, action.grantId, action.after);

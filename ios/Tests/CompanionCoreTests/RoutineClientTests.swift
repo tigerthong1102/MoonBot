@@ -78,6 +78,12 @@ final class RoutineClientTests: XCTestCase {
         XCTAssertFalse(pending.matches(ticket: pending.ticket, list: try list("alice", 8), client: client))
     }
 
+    func testReminderDraftNormalizesFoundationGMT() {
+        XCTAssertEqual(DailyReminderDraft(zone: "GMT").zone, "UTC")
+        XCTAssertEqual(DailyReminderDraft(zone: "UTC").zone, "UTC")
+        XCTAssertEqual(DailyReminderDraft(zone: "Asia/Ho_Chi_Minh").zone, "Asia/Ho_Chi_Minh")
+    }
+
     func testDraftSurvivesSameOwnerRefreshButNotAccountReplacement() {
         var draft = DailyReminderDraft(zone: "UTC")
         draft.bind(account: "alice")

@@ -1630,7 +1630,7 @@ public struct DailyReminderDraft {
 
     private var account: String?
 
-    public init(zone: String) { self.zone = zone }
+    public init(zone: String) { self.zone = zone == "GMT" ? "UTC" : zone }
 
     public mutating func bind(account: String?) {
         guard self.account != account else { return }

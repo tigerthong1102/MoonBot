@@ -1,0 +1,51 @@
+import { expect, it, vi } from "vitest";
+import type { API, QrEvent, Zalo } from "zca-js";
+import type { ZaloPersonalDesktopCredentials } from "./zalo-personal-desktop-credentials.ts";
+import { createZaloPersonalLogin } from "./zalo-personal-login.ts";
+
+const png = "iVBORw0KGgo=";
+const api = { getOwnId: () => "123", getContext: () => ({ imei: "device", userAgent: "agent", language: "vi" }),
+  getCookie: () => ({ toJSON: () => ({ cookies: [{ key: "fixture", value: "secret" }] }) }) } as unknown as API;
+
+it("requires an explicit account confirmation before saving the QR session", async () => {
+  let complete!: (api: API) => void, qr!: (event: QrEvent) => void;
+  const client = { loginQR: (_: undefined, callback: (event: QrEvent) => void) => { qr = callback; return new Promise<API>(resolve => { complete = resolve; }); } } as Pick<Zalo, "loginQR">;
+  const request = vi.fn(async (action: string) => action === "get" ? {} : { revision: "77da1211-a213-4de3-a785-ae5d02dd987a" });
+  const login = createZaloPersonalLogin({ allowed: () => true, createClient: () => client, credentials: { request } as unknown as ZaloPersonalDesktopCredentials });
+  const id = login.start(); await Promise.resolve(); qr({ type: 0, data: { image: png }, actions: { abort: () => {} } });
+  expect(login.status(id)).toEqual({ state: "waiting", qr: `data:image/png;base64,${png}` });
+  complete(api); await vi.waitFor(() => expect(login.status(id)).toEqual({ state: "review", accountId: "123" }));
+  await expect(login.save(id, "999")).rejects.toThrow(); expect(request).not.toHaveBeenCalled();
+  await login.save(id, "123");
+  expect(login.status(id)).toEqual({ state: "saved", accountId: "123" });
+  expect(request).toHaveBeenCalledTimes(2); expect(request.mock.calls[1]?.[0]).toBe("put");
+  login.cancel();
+});
+
+it("does not save a login completed after cancellation", async () => {
+  let complete!: (api: API) => void;
+  const client = { loginQR: () => new Promise<API>(resolve => { complete = resolve; }) } as Pick<Zalo, "loginQR">;
+  const request = vi.fn();
+  const login = createZaloPersonalLogin({ allowed: () => true, createClient: () => client, credentials: { request } as unknown as ZaloPersonalDesktopCredentials });
+  const id = login.start(); await Promise.resolve(); login.cancel(); complete(api); await Promise.resolve();
+  expect(login.status(id)).toBeUndefined(); expect(request).not.toHaveBeenCalled();
+});
+
+it.each(["disabled", "aborted"])("rolls back a just-saved session when %s during storage", async reason => {
+  let enabled = true, finish!: (value: { revision: string }) => void;
+  const client = { loginQR: async () => api } as Pick<Zalo, "loginQR">;
+  const request = vi.fn(async (action: string) => {
+    if (action === "get") return {};
+    if (action === "put") return await new Promise<{ revision: string }>(resolve => { finish = resolve; });
+    return {};
+  });
+  const login = createZaloPersonalLogin({ allowed: () => enabled, createClient: () => client, credentials: { request } as unknown as ZaloPersonalDesktopCredentials });
+  const id = login.start(); await vi.waitFor(() => expect(login.status(id)?.state).toBe("review"));
+  const controller = new AbortController();
+  const saving = login.save(id, "123", controller.signal); await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  expect(login.cancel()).toBe(false);
+  if (reason === "disabled") enabled = false; else controller.abort();
+  finish({ revision: "77da1211-a213-4de3-a785-ae5d02dd987a" });
+  await expect(saving).rejects.toThrow(); expect(request.mock.calls[2]?.[0]).toBe("delete");
+  login.cancel();
+});

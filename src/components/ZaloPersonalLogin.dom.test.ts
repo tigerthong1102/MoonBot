@@ -10,9 +10,10 @@ afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 
 it("shows account review before securely saving a personal session", async () => {
   setLocale("vi"); const id = "71ab96cd-b118-4055-9f3f-d8d1b66ee900", actions: string[] = [];
-  vi.stubGlobal("fetch", async (_path: string, init?: RequestInit) => {
+  vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
     if (!init?.method) return Response.json({ available: true, accounts: [] });
     const body = JSON.parse(String(init.body)); actions.push(body.action);
+    if (path.includes("/runtime")) return Response.json(body.action === "list" ? { grants: [] } : { state: "stopped" });
     if (body.action === "begin") return Response.json({ id });
     if (body.action === "status") return Response.json({ state: "review", accountId: "123", name: "Fixture" });
     return Response.json({ state: "saved" });

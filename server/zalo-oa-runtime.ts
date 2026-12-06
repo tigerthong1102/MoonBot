@@ -116,7 +116,8 @@ export function createZaloOaRuntime(options: { db: DatabaseSync; credentials: Za
     remove(appId: string, accountId: string) {
       const owner = db.prepare("SELECT appId FROM zalo_oa_endpoints WHERE accountId=?").get(accountId) as { appId: string } | undefined;
       if (!owner) return !db.prepare("SELECT 1 FROM zalo_grants WHERE adapter='oa' AND accountId=?").get(accountId);
-      if (owner.appId !== appId) return false;
+      // A different app's authorization does not own this receiver or its grants.
+      if (owner.appId !== appId) return true;
       stop(appId);
       return zaloWrite(db, () => {
         if (!db.prepare("SELECT 1 FROM zalo_oa_endpoints WHERE appId=? AND accountId=?").get(appId, accountId)) return false;

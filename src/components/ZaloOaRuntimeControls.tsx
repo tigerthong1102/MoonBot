@@ -60,7 +60,7 @@ export function ZaloOaRuntimeControls({ appId, accountId }: { appId: string; acc
       {candidate && <><label><input type="checkbox" checked={approved} onChange={e => setApproved(e.target.checked)} /> {t("zaloOaRuntime.approveConfirm")}</label>
         <button type="button" className="ui-button" disabled={busy || !approved} onClick={() => void act("approve", { senderId: candidate, retentionDays: 7, confirmed: true })}>{t("zaloOaRuntime.approve")} (7 {t("zaloOaRuntime.days")})</button></>}
       <p>{t("zaloOaRuntime.grants")}</p>
-      {status.grants.map(grant => <label key={grant.grantId}><input type="radio" name={`oa-grant-${appId}`} checked={grantId === grant.grantId} onChange={() => { setGrantId(grant.grantId); setEvents(undefined); setRevoke(false); }} /> {grant.senderId} ({grant.retentionDays} {t("zaloOaRuntime.days")})</label>)}
+      {status.grants.map(grant => <label key={grant.grantId}><input type="radio" name={`oa-grant-${appId}`} disabled={busy} checked={grantId === grant.grantId} onChange={() => { setGrantId(grant.grantId); setEvents(undefined); setRevoke(false); }} /> {grant.senderId} ({grant.retentionDays} {t("zaloOaRuntime.days")})</label>)}
       {grantId && <><button type="button" className="ui-button" disabled={busy} onClick={() => void read()}>{t("zaloOaRuntime.read")}</button>
         {events && <ul>{events.map(event => <li className="whitespace-pre-wrap break-words" key={event.messageId}>{event.text}</li>)}</ul>}
         {events?.length === 100 && <button type="button" className="ui-button" disabled={busy} onClick={() => void read(true)}>{t("zaloOaRuntime.next")}</button>}

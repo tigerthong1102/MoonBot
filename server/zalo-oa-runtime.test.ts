@@ -39,8 +39,9 @@ it("admits OA messages only after a verified sender is explicitly approved", asy
     expect(runtime.read("1", "2", grant)).toHaveLength(1);
     expect(runtime.read("9", "2", grant)).toBeUndefined();
     expect(runtime.status("1", "2")?.grants).toMatchObject([{ grantId: grant, senderId: "3" }]);
-    expect(runtime.remove("9", "2")).toBe(false);
+    expect(runtime.remove("9", "2")).toBe(true);
     expect(createZaloInbox(db, () => time).read(grant)).toHaveLength(1);
+    expect(runtime.status("1", "2")?.grants).toHaveLength(1);
     expect(runtime.remove("1", "2")).toBe(true);
     expect(createZaloInbox(db, () => time).read(grant)).toEqual([]);
     expect((await send("revoked")).status).toBe(404);

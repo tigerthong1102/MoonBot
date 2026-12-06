@@ -58,3 +58,24 @@ it("requests later retained messages using the last message cursor", async () =>
     expect(calls.at(-1)?.after).toEqual({ timestamp: 100, messageId: "m100" });
   } finally { flushSync(() => root.unmount()); host.remove(); }
 });
+
+it("prevents changing conversations while a message read is pending", async () => {
+  setLocale("vi"); let finish!: (response: Response) => void;
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    if (body.action === "status") return Response.json({ url: "https://example.test/hook", candidates: [], grants: [
+      { grantId: "a", senderId: "123", retentionDays: 7 }, { grantId: "b", senderId: "456", retentionDays: 7 }] });
+    return await new Promise<Response>(resolve => { finish = resolve; });
+  });
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloOaRuntimeControls, { appId: "1", accountId: "2" })));
+    await vi.waitFor(() => expect(host.querySelectorAll('input[type="radio"]')).toHaveLength(2));
+    const radios = host.querySelectorAll<HTMLInputElement>('input[type="radio"]'); radios[0].click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Xem tin nhắn"));
+    [...host.querySelectorAll("button")].find(b => b.textContent === "Xem tin nhắn")!.click();
+    await vi.waitFor(() => expect(radios[1].disabled).toBe(true));
+    radios[1].click(); expect(radios[0].checked).toBe(true);
+    finish(Response.json({ events: [] })); await vi.waitFor(() => expect(radios[1].disabled).toBe(false));
+  } finally { flushSync(() => root.unmount()); host.remove(); }
+});

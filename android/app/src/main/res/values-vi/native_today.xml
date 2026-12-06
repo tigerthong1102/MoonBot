@@ -17,4 +17,10 @@
     <string name="today_next">Lần tới: %1$s</string>
     <string name="today_remove_scope">Xóa lời nhắc hằng ngày này cũng sẽ xóa các lần đã ghi nhận của lời nhắc khỏi tài khoản của bạn.</string>
     <string name="today_undo">Hoàn tác xóa trong 10 giây</string>
+    <string name="today_edit">Sửa %1$s</string>
+    <string name="today_edit_heading">Sửa lời nhắc hằng ngày</string>
+    <string name="today_save">Lưu thay đổi</string>
+    <string name="today_current">Lời nhắc hiện tại</string>
+    <string name="today_zone">Múi giờ (ví dụ Asia/Ho_Chi_Minh)</string>
+    <string name="today_draft">Mở mục Sửa để xem lại bản nháp.</string>
 </resources>

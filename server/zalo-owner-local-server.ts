@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { removeZaloLocalDirectoryAsync } from "./zalo-owner-local-cleanup.ts";
+import { llama32Stop, llama32Template, stockLlama32Profile } from "./zalo-owner-llama32-profile.ts";
 
 let claimed = false;
 
@@ -29,7 +30,7 @@ async function verifyRunner(app: string, signal: AbortSignal) {
     { timeout: 30_000, maxBuffer: 4096, signal });
 }
 
-export async function resolveZaloLocalModel(home: string, model: string) {
+async function resolveModel(home: string, model: string) {
   if (!/^[a-z0-9][a-z0-9._-]{0,63}(?::[a-z0-9][a-z0-9._-]{0,63})?$/.test(model)) throw new Error("local-only-unavailable");
   const [name, tag = "latest"] = model.split(":");
   const root = join(home, ".ollama", "models");
@@ -45,13 +46,18 @@ export async function resolveZaloLocalModel(home: string, model: string) {
   if (!data || typeof data !== "object" || !Array.isArray((data as { layers?: unknown }).layers)) throw new Error("local-only-unavailable");
   const layers = (data as { layers: Array<{ mediaType?: unknown; digest?: unknown }> }).layers;
   const models = layers.filter(layer => layer?.mediaType === "application/vnd.ollama.image.model");
-  if (models.length !== 1 || layers.some(layer => !layer || !["application/vnd.ollama.image.model", "application/vnd.ollama.image.license"].includes(String(layer.mediaType)))) throw new Error("local-only-unavailable");
+  if (models.length !== 1) throw new Error("local-only-unavailable");
+  const extra = layers.some(layer => !layer || !["application/vnd.ollama.image.model", "application/vnd.ollama.image.license"].includes(String(layer.mediaType)));
+  const stockLlama = extra && await stockLlama32Profile(root, layers);
+  if (extra && !stockLlama) throw new Error("local-only-unavailable");
   const digest = models[0].digest;
   if (typeof digest !== "string" || !/^sha256:[a-f0-9]{64}$/.test(digest)) throw new Error("local-only-unavailable");
   const blob = join(root, "blobs", digest.replace(":", "-")), blobInfo = await stat(blob);
   if (!blobInfo.isFile() || blobInfo.uid !== process.getuid?.() || (blobInfo.mode & 0o022) !== 0 || await realpath(blob) !== blob) throw new Error("local-only-unavailable");
-  return blob;
+  return { blob, stockLlama };
 }
+
+export async function resolveZaloLocalModel(home: string, model: string) { return (await resolveModel(home, model)).blob; }
 
 async function send(socketPath: string, path: string, data: object | undefined, signal: AbortSignal) {
   return await new Promise<{ status: number; body: string }>((resolve, reject) => {
@@ -74,7 +80,7 @@ export async function startZaloLocalServer(signal: AbortSignal, model: string): 
     signal.throwIfAborted();
     if (process.platform !== "darwin") throw new Error("local-only-unavailable");
     if (process.env.OLLAMA_MODELS) throw new Error("local-only-unavailable");
-    const blob = await resolveZaloLocalModel(homedir(), model);
+    const { blob, stockLlama } = await resolveModel(homedir(), model);
     const base = "/private/tmp", tmpInfo = await stat(base), privateInfo = await stat("/private");
     if (await realpath(base) !== base || tmpInfo.uid !== 0 || (tmpInfo.mode & 0o1000) === 0 || privateInfo.uid !== 0 || (privateInfo.mode & 0o022) !== 0) throw new Error("local-only-unavailable");
     dir = await realpath(await mkdtemp(join(base, "sb-zalo-")));
@@ -89,7 +95,7 @@ export async function startZaloLocalServer(signal: AbortSignal, model: string): 
     const supervisor = fileURLToPath(new URL(`./zalo-owner-ollama-supervisor.${ext}`, import.meta.url));
     const child = spawn(process.execPath, ["--experimental-strip-types", supervisor], { env: {
       ELECTRON_RUN_AS_NODE: "1", PATH: "/usr/bin:/bin", HOME: homedir(), ZALO_LOCAL_RUNNER: runner,
-      ZALO_LOCAL_MODEL: blob, ZALO_LOCAL_SOCKET: socket, ZALO_LOCAL_DIR: dir }, stdio: ["pipe", "ignore", "pipe"] });
+      ZALO_LOCAL_MODEL: blob, ZALO_LOCAL_SOCKET: socket, ZALO_LOCAL_DIR: dir, ...(stockLlama ? { ZALO_LOCAL_TEMPLATE: llama32Template } : {}) }, stdio: ["pipe", "ignore", "pipe"] });
     started = true; child.on("error", () => {});
     const runnerEnded = new AbortController();
     child.stderr.once("data", () => runnerEnded.abort());
@@ -119,7 +125,8 @@ export async function startZaloLocalServer(signal: AbortSignal, model: string): 
         const input = JSON.parse(init.body) as { prompt?: unknown; system?: unknown; options?: { num_predict?: unknown } };
         if (typeof input.prompt !== "string" || (input.system !== undefined && typeof input.system !== "string") || typeof input.options?.num_predict !== "number") throw new Error("invalid-request");
         const messages = [...(input.system ? [{ role: "system", content: input.system }] : []), { role: "user", content: input.prompt }];
-        const result = await send(socket, "/v1/chat/completions", { model: "local", stream: false, max_tokens: input.options.num_predict, messages }, init.signal);
+        const result = await send(socket, "/v1/chat/completions", { model: "local", stream: false, max_tokens: input.options.num_predict, messages,
+          ...(stockLlama ? { stop: llama32Stop } : {}) }, init.signal);
         const parsed = JSON.parse(result.body) as { error?: { message?: unknown }; choices?: Array<{ finish_reason?: unknown; message?: { content?: unknown } }> };
         if (result.status !== 200) return Response.json({ error: typeof parsed.error?.message === "string" ? parsed.error.message : "unavailable" }, { status: result.status });
         return Response.json({ response: parsed.choices?.[0]?.message?.content, done: true, done_reason: parsed.choices?.[0]?.finish_reason });

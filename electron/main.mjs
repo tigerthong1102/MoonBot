@@ -1,6 +1,7 @@
 import { app, autoUpdater as nativeAutoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
 import { createRequire } from "node:module";
 import { randomBytes, randomUUID } from "node:crypto";
+import { inboxProof, startInboxAuthority } from "./twin-inbox-authority.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -1048,6 +1049,7 @@ function syncDesktopMutationToken(proc) {
       token: desktopMutationToken,
       companionToken: companionMutationToken,
     });
+    startInboxAuthority(proc);
   } catch (error) {
     slog(`desktop mutation capability sync failed: ${error?.message ?? error}`);
   }
@@ -1473,7 +1475,7 @@ function activeOrigin() {
 
 const inbox = createPersonalInbox({
   window: () => mainWindow && !mainWindow.isDestroyed() ? mainWindow : createWindow(), locale: nativeText.intlTag, languageKey: nativeText.language,
-  isLocal: win => senderIsLocal({ sender: win.webContents }), showLocal: () => switchEnvironment(LOCAL_ID), localRequest: (...args) => localServerRequest(...args),
+  isLocal: win => senderIsLocal({ sender: win.webContents }), showLocal: () => switchEnvironment(LOCAL_ID), inboxProof: (path, body) => inboxProof(serverProc, path, body), localRequest: (...args) => localServerRequest(...args),
   localRuntime: () => serverReady ? serverProc : null, translate: (key, params) => nativeT(key, params),
   previousChoice: () => nativeText.prefs.updatesConsent(),
 });

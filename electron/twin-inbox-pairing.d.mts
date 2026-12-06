@@ -18,6 +18,8 @@ export function createTwinInboxPairing(deps: {
   generatedProfile?(): Promise<unknown>;
   generate?(body: { id: string; revision: number; key: string; question: string; job: string; useProvider: true }, signal: AbortSignal): Promise<{ answer: string }>;
   generatedJournal?: Journal;
+  confirmGeneration?(input: { room: string; title: string; question: string; provider: Provider; signal: AbortSignal }): Promise<boolean>;
+  reviewGenerated?(input: { room: string; title: string; question: string; answer: string; signal: AbortSignal }): Promise<boolean>;
   approveGenerated?(terms: { grant: Ref & { provider: Provider; expires: number; dailyLimit?: number }; chosen: Room[]; kinds: string[] }): Promise<boolean>;
   profile(): Promise<unknown>;
   inbox(path: string, data?: object): Promise<unknown>;

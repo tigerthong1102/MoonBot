@@ -1,3 +1,5 @@
+import { showInboxReview } from "./twin-inbox-review-window.mjs";
+import { confirmInboxPages } from "./twin-inbox-review.mjs";
 import { generatedStatus, recoverGenerated } from "./twin-online-generated.mjs";
 import { readExactStatus,recoverExact } from "./twin-online-exact.mjs";
 import { exactReplyJournal } from "./twin-exact-journal.mjs";
@@ -152,7 +154,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   }
 }
 
-export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, localRuntime, translate }) {
+export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, inboxProof, localRuntime, translate }) {
   const metadata = createRequire(import.meta.url)("../package.json");
   function origin() {
     return configuredInboxOrigin(process.env.STARTUPBOT_INBOX_ORIGIN, metadata.startupbotInboxOrigin,
@@ -246,25 +248,33 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         throw Error("pairing_unavailable");
       const current = () => !win.isDestroyed() && isLocal(win) && origin() === base && localRuntime() === runtime;
       const localView = async (route) => {
-        const response = await localRequest(route, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+        const response = await localRequest(route, { headers: route === "/api/ai-twin/inbox-generated" ? inboxProof(route) : {}, cache: "no-store", signal: AbortSignal.timeout(10000) });
         if (!response.ok) throw Error("pairing_unavailable");
         return response.json();
       };
       const instance = createTwinInboxPairing({
         exactJournal, generatedJournal,
         generatedProfile: () => localView("/api/ai-twin/inbox-generated"),
+        confirmGeneration: ({ room, title, question, provider, signal }) => confirmInboxPages({
+          fields: [provider.name, provider.model, provider.destination, title, room, question],
+          current, signal, translate, show: options => showInboxReview(win, options),
+        }),
         generate: async (body, signal) => {
           if (!current()) throw Error("generated_reply_unavailable");
           const res = await localRequest("/api/ai-twin/inbox-generated", { method: "POST", cache: "no-store", signal,
-            headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+            headers: { "content-type": "application/json", ...inboxProof("/api/ai-twin/inbox-generated", body) }, body: JSON.stringify(body) });
           if (!res.ok || !current()) throw Error("generated_reply_unavailable");
           return res.json();
         },
+        reviewGenerated: ({ room, title, question, answer, signal }) => confirmInboxPages({
+          fields: [title, room, question, answer], purpose: "publish",
+          current, signal, translate, show: options => showInboxReview(win, options),
+        }),
         approveGenerated: async ({ grant, chosen, kinds }) => {
           const p = grant.provider;
           const consent = await dialog.showMessageBox(win, {
             type: "question", message: translate("personalInbox.generatedTitle"),
-            detail: [translate("personalInbox.generatedTerms"), p.name, p.model, p.destination,
+            detail: [translate("personalInbox.reviewedTerms"), p.name, p.model, p.destination,
               grant.origin, grant.owner, ...kinds.map(kind => translate(kind === "direct" ? "personalInbox.generatedAllDirect" : "personalInbox.generatedAllGroups")), ...chosen.map(r => r.title + " (" + r.id + ")"), ...(grant.dailyLimit !== undefined ? [translate("personalInbox.generatedOngoingTerms", {count: grant.dailyLimit})] : []), new Date(grant.expires).toLocaleString()].join("\n\n"),
             buttons: [translate("native.common.cancel"), translate("personalInbox.generatedOffer")], defaultId: 0, cancelId: 0,
           });

@@ -108,7 +108,7 @@ public enum TranscriptRow: Identifiable, Hashable, Sendable {
 }
 
 public func rosterPreview(_ messages: [Message], detail: ActivityDetail) -> String {
-    guard let last = transcriptRows(messages, detail: detail).last else { return "" }
+    guard let last = transcriptRows(messages, detail: detail).last(where: { $0.kind != .digest }) else { return "" }
     switch last {
     case let .message(message):
         return previewText(of: message)
@@ -127,12 +127,14 @@ func previewText(of message: Message) -> String {
     case .secret:
         return message.secret?.label ?? message.text ?? "Credential required"
     case .activity: return message.tool?.name ?? ""
+    case .digest: return ""
     case .screen: return "Screenshot"
     case .unknown: return message.text ?? ""
     }
 }
 
-public func transcriptRows(_ messages: [Message], detail: ActivityDetail) -> [TranscriptRow] {
+public func transcriptRows(_ input: [Message], detail: ActivityDetail) -> [TranscriptRow] {
+    let messages = input.filter { $0.kind != .digest || (detail != .hidden && $0.digest?.isVisible == true) }
     switch detail {
     case .full:
         return messages.map(TranscriptRow.message)

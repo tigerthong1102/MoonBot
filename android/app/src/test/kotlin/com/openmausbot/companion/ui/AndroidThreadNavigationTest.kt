@@ -175,6 +175,12 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun `native Today normalizes GMT device zone for schedules`() {
+        assertEquals("UTC", mobileScheduleTimeZone("GMT"))
+        assertEquals("Asia/Ho_Chi_Minh", mobileScheduleTimeZone("Asia/Ho_Chi_Minh"))
+    }
+
+    @Test
     fun `native Today preserves newer edits on delayed acknowledgement and rotates the consumed ID once`() {
         val original = DailyReminderDraft("UTC", title = "First")
         for (edited in listOf(original, original.copy(title = "Second"), original.copy(time = "12:30"))) {

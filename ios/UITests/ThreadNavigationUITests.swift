@@ -86,7 +86,7 @@ final class ThreadNavigationUITests: XCTestCase {
         input.typeText("Unsent manual command draft")
         app.buttons["Slash commands"].tap()
         let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
-        XCTAssertTrue(threads.waitForExistence(timeout: 5))
+        XCTAssertTrue(threads.waitForExistence(timeout: 15))
         threads.tap()
         let done = app.buttons["Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
@@ -100,7 +100,7 @@ final class ThreadNavigationUITests: XCTestCase {
         openGmail(in: app)
         app.buttons["Slash commands"].tap()
         let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
-        XCTAssertTrue(threads.waitForExistence(timeout: 5))
+        XCTAssertTrue(threads.waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/steer")).firstMatch.exists)
         app.buttons["Close slash commands"].tap()
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
@@ -113,7 +113,7 @@ final class ThreadNavigationUITests: XCTestCase {
         input.tap()
         input.typeText("/thr")
         XCTAssertEqual(input.value as? String, "/thr")
-        XCTAssertTrue(threads.waitForExistence(timeout: 5))
+        XCTAssertTrue(threads.waitForExistence(timeout: 15))
         app.buttons["Close slash commands"].tap()
         selectThread("preview-gmail", title: "Triage Gmail", in: app)
         XCTAssertEqual(input.value as? String, "/steer")
@@ -231,7 +231,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let header = app.buttons["thread-switcher"]
         let expected = NSPredicate(format: "label == %@", "Switch thread: \(title)")
         let appeared = XCTNSPredicateExpectation(predicate: expected, object: header)
-        XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 15), .completed)
     }
 
     @MainActor

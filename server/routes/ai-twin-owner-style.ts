@@ -44,7 +44,7 @@ export function createOwnerStyleRoutes(deps: {
     const authorized = () => ownerStyleAllowed(auth) && deps.owner(auth);
     if (!authorized()) return json(res, 404, { error: "not_found" });
     try {
-      const twin = deps.store.get().twin;
+      const twin = deps.store.reviewContext().twin;
       if (!twin || deps.blocked()) return json(res, 409, { error: "twin_changed" });
       if (pending && (pending.id !== twin.id || pending.revision !== twin.revision || twin.paused || pending.expires <= now())) pending = undefined;
       if (method === "GET") return json(res, 200, { id: twin.id, revision: twin.revision, paused: twin.paused,
@@ -58,13 +58,13 @@ export function createOwnerStyleRoutes(deps: {
       if (res.destroyed) return;
       if (!authorized()) return json(res, 404, { error: "not_found" });
       const input = parsed.data;
-      const current = deps.store.get().twin;
+      const current = deps.store.reviewContext().twin;
       if (deps.blocked() || !current || current.id !== input.id || current.revision !== input.revision ||
           (current.paused && input.action !== "forget")) throw new TwinConflict();
       if (input.action === "propose") {
         if (!await reviewed(res, deps.review, { from: "desktop", method, path, input }) ||
             res.destroyed || !authorized() || deps.blocked()) throw new TwinConflict();
-        const latest = deps.store.get().twin;
+        const latest = deps.store.reviewContext().twin;
         if (!latest || latest.paused || latest.id !== input.id || latest.revision !== input.revision) throw new TwinConflict();
         const traits = describeSample(input.sample);
         pending = undefined;

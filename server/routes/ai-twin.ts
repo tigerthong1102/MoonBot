@@ -21,6 +21,8 @@ import type { RequestAuth } from "../request-auth.ts";
 import { createOwnerStyleRoutes, ownerStyleAllowed } from "./ai-twin-owner-style.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
+class TwinReviewDeclined extends Error {}
+
 const providerFields = { key: z.uuid(), useProvider: z.literal(true) };
 const previewInput = twinVersionInput.extend({
   question: z.string().trim().min(1).max(AI_TWIN_QUESTION_MAX),
@@ -89,18 +91,18 @@ export function createAiTwinRoutes(deps: {
     const owner = deps.owner(auth);
     if (!owner && !phone) return json(res, 404, { error: "not_found" });
     const store = deps.storeFor(auth);
-    const authorized = () => deps.owner(auth) || (phone && store.get().controls?.phone === true && deps.phone(auth));
+    const authorized = () => deps.owner(auth) || (phone && deps.phone(auth) && store.reviewContext().phone);
     function assertLive() {
       if (res.destroyed || !authorized() || deps.blocked()) throw new TwinConflict();
     }
     async function review(input: object) {
       if (!deps.desktop) throw new TwinConflict();
       if ("revision" in input && "id" in input) {
-        const current = store.get().twin;
+        const current = store.reviewContext().twin;
         if (!current || current.id !== input.id || current.revision !== input.revision) throw new TwinConflict();
       }
       const provider = "key" in input && "id" in input && typeof input.id === "string" ? drafts.provider(input.id) : undefined;
-      if (!await reviewed(res, deps.review, { from: owner ? "desktop" : "phone", method, path, provider, input })) throw new TwinConflict();
+      if (!await reviewed(res, deps.review, { from: owner ? "desktop" : "phone", method, path, provider, input })) throw new TwinReviewDeclined();
     }
     function visibleLesson(lesson: NonNullable<AiTwinView["lessons"]>[number] | null) {
       if (!lesson || owner) return lesson;
@@ -144,9 +146,14 @@ export function createAiTwinRoutes(deps: {
       if (method === "GET" && path === AI_TWIN_PATH) return replyProfile(200, store.get());
       if (method === "GET" && path === AI_TWIN_LEARNING_PATH) {
         if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
-        await review({ operation: "read-learning-suggestions" });
+        const before = store.reviewContext();
+        await review({ operation: "read-learning-suggestions", twinId: before.twin?.id ?? null,
+          revision: before.twin?.revision ?? null, allPersonal: before.allPersonal, sourceIds: before.sourceIds });
         assertLive();
         const view = store.reviewContext();
+        if (view.twin?.id !== before.twin?.id || view.twin?.revision !== before.twin?.revision ||
+            view.scopeEpoch !== before.scopeEpoch || view.allPersonal !== before.allPersonal ||
+            JSON.stringify(view.sourceIds) !== JSON.stringify(before.sourceIds)) throw new TwinConflict();
         return json(res, 200, deps.learning(auth, view.twin?.paused ? [] : view.sourceIds, undefined, !view.twin?.paused && view.allPersonal));
       }
       if (!allowed.includes(method)) {
@@ -323,6 +330,7 @@ export function createAiTwinRoutes(deps: {
       drafts.cancel();
       return replyProfile(200, deleted);
     } catch (error) {
+      if (error instanceof TwinReviewDeclined) return json(res, 409, { error: "twin_review_declined" });
       if (error instanceof TwinAliasMigrationRequired) return json(res, 409, { error: "twin_alias_migration_required" });
       if (error instanceof TwinConflict) return json(res, 409, { error: "twin_changed" });
       if (error instanceof TwinLessonConflict) return json(res, error.code === "twin_lesson_empty" ? 400 : 409, { error: error.code });

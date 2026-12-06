@@ -1155,7 +1155,7 @@ it.each([false, true])("requires independent approval before testing supplied te
       await f.call("/lessons", { ...f.version(), saveAsLesson: true, question: "Which phrase?", answer: marker }),
       await f.call("/preview", { ...f.version(), key: (await f.call()).data.preview!.key, question: marker, useProvider: true }),
     ];
-    for (const result of refused) expect(result).toMatchObject({ status: 409, data: { error: "twin_changed" } });
+    for (const result of refused) expect(result).toMatchObject({ status: 409, data: { error: "twin_review_declined" } });
     expect(f.review).toHaveBeenCalledTimes(3);
     expect(f.writer).not.toHaveBeenCalled();
     expect(f.version().revision).toBe(prior);
@@ -1227,6 +1227,15 @@ it("requires independent review for exact lookups", async () => {
   const f = await fixture();
   f.review.mockResolvedValue(false);
   const result = await f.call("/lookup", { ...f.version(), question: "What is the fixture phrase?" });
-  expect(result).toMatchObject({ status: 409, data: { error: "twin_changed" } });
+  expect(result).toMatchObject({ status: 409, data: { error: "twin_review_declined" } });
   expect(f.review).toHaveBeenCalledTimes(1);
+});
+
+it("discards a learning review if the owner changes the selected sources while it is open", async () => {
+  const f = await fixture();
+  f.review.mockImplementationOnce(async () => {
+    f.disk.setLearning({ ...f.version(), thread: f.thread, enabled: false });
+    return true;
+  });
+  expect(await f.call("/learning")).toMatchObject({ status: 409, data: { error: "twin_changed" } });
 });

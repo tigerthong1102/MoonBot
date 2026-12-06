@@ -1304,6 +1304,7 @@
   "settings.aiTwin.saving": "Đang lưu…",
   "settings.aiTwin.conflict": "AI Twin đã thay đổi ở cửa sổ khác. Hãy xem hồ sơ mới nhất rồi thử lại.",
   "settings.aiTwin.loadError": "Không tải được AI Twin.",
+  "settings.aiTwin.reviewDeclined": "Đã đóng xác nhận. Bản nháp của bạn vẫn còn.",
   "settings.aiTwin.saveError": "Không lưu được thay đổi. Hãy thử lại.",
   "settings.aiTwin.migrationRequired": "Dữ liệu AI Twin hiện có cần được cập nhật trước khi lưu thay đổi. Dữ liệu của bạn vẫn được giữ.",
   "settings.aiTwin.preview": "Thử câu trả lời",

@@ -345,7 +345,8 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     },
     reviewContext() {
       const { twin, allPersonal, scopeEpoch } = read();
-      return { allPersonal, scopeEpoch, twin: twin && publicProfile(twin), sourceIds: twin?.controls?.sourceIds ?? [] };
+      return { allPersonal, scopeEpoch, twin: twin && { id: twin.id, revision: twin.revision, paused: twin.paused },
+        phone: twin?.controls?.phone === true, sourceIds: twin?.controls?.sourceIds ?? [] };
     },
     create(input: z.infer<typeof createTwinInput>): { view: AiTwinView; created: boolean } {
       const state = read();

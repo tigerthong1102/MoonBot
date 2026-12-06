@@ -123,6 +123,22 @@ it("shows the latest profile after a conflicting save before another edit is all
   expect(profile.querySelector("textarea")?.value).toBe("Use short paragraphs.");
 });
 
+it("retains both profile fields after the owner cancels or times out during review", async () => {
+  const twin = { id: "same", name: "Original", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial" });
+  const profile = await mount();
+  await act(async () => button(profile, "Edit profile").click());
+  await act(async () => {
+    fill(profile.querySelector("input")!, "New name");
+    fill(profile.querySelector("textarea")!, "New style");
+  });
+  apiMock.mockRejectedValueOnce(new ApiError("twin_review_declined", 409, { error: "twin_review_declined" }));
+  await act(async () => button(profile, "Save").click());
+  expect(profile.querySelector("input")?.value).toBe("New name");
+  expect(profile.querySelector("textarea")?.value).toBe("New style");
+  expect(apiMock).toHaveBeenCalledTimes(2);
+});
+
 it("shows a failed deletion inside the confirmation and allows another attempt", async () => {
   const twin = { id: "same", name: "Thông AI", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial" });

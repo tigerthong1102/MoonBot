@@ -63,9 +63,13 @@ it.skipIf(process.platform === "win32")("connects scoped messages through the ow
     const enrolled = await (await call({ action: "enroll", accountId: "123", conversationId: "321", senderId: "321", conversationType: "direct", confirmed: true })).json() as { grantId: string };
     const { grantId } = enrolled;
     expect(await (await call({ action: "start", accountId: "123", grantId })).json()).toEqual({ state: "listening" });
+    const fixtureDb = open();
+    fixtureDb.prepare(`WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<100)
+      INSERT INTO zalo_events(grantId,adapter,accountId,conversationId,conversationType,messageId,timestamp,text,direction,expires)
+      SELECT ?, 'personal', '123', '321', 'direct', 'filler-' || x, 1, 'older', 'incoming', ? FROM n`).run(grantId, Date.now() + 60000); fixtureDb.close();
     listener.emit("message", { type: 0, threadId: "321", isSelf: false, data: { uidFrom: "321", idTo: "123", msgType: "webchat", msgId: "42", ts: String(Date.now()), content: "fixture" } });
     const read = await (await call({ action: "read", accountId: "123", grantId })).json() as { events: { text: string }[] };
-    expect(read.events.map(row => row.text)).toEqual(["fixture"]);
+    expect(read.events).toHaveLength(100); expect(read.events.at(-1)?.text).toBe("fixture");
     expect(await (await call({ action: "revoke", accountId: "123", grantId, confirmed: true })).json()).toEqual({ removed: true });
     expect(listener.stop).toHaveBeenCalledOnce(); expect(runtime.status("123")).toBe("stopped");
   } finally { runtime.stop(); await new Promise<void>(resolve => server.close(() => resolve())); rmSync(home, { recursive: true, force: true }); }

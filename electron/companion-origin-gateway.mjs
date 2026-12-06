@@ -13,8 +13,8 @@ const SOCKET_NAME = "origin.sock";
 
 export function companionOriginRequestTimeout(method, url, defaultTimeout) {
   const path = url?.split("?")[0];
-  if (method === "POST" && path === "/api/ai-twin/lookup") return Math.max(defaultTimeout, 48_000);
-  if (method === "POST" && path === "/api/ai-twin/preview") return Math.max(defaultTimeout, 68_000);
+  if (method === "POST" && path === "/api/ai-twin/lookup") return Math.max(defaultTimeout, 1188_000);
+  if (method === "POST" && path === "/api/ai-twin/preview") return Math.max(defaultTimeout, 188_000);
   return defaultTimeout;
 }
 

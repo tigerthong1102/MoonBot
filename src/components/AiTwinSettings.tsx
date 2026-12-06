@@ -14,6 +14,8 @@ import { Card, SETTINGS_INPUT, SettingsField } from "./SettingsPrimitives";
 
 export function AiTwinSettings() {
   const [view, setView] = useState<AiTwinView | null>(null);
+  const lastView = useRef(view);
+  lastView.current = view;
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [learningRefresh, setLearningRefresh] = useState(0);
   const [example, setExample] = useState<AiTwinLearningExample | null>(null);
@@ -67,7 +69,14 @@ export function AiTwinSettings() {
       backgroundRead.current = true;
       setLoadAttempt(attempt => attempt + 1);
     };
-    window.addEventListener("focus", refreshAuthority);
+    function onFocus() {
+      if (!window.ogb?.isReturningFromTwinReview?.() || !lastView.current || document.visibilityState === "hidden") return refreshAuthority();
+      const before = lastView.current;
+      void api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: 8_000, background: true }).then(fresh => {
+        if (!abort.signal.aborted && lastView.current === before && JSON.stringify(before) !== JSON.stringify(fresh)) refreshAuthority();
+      }, () => { if (!abort.signal.aborted) refreshAuthority(); });
+    }
+    window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", refreshAuthority);
     async function loadProfile() {
       await profileWrite.current?.catch(() => undefined);
@@ -89,7 +98,7 @@ export function AiTwinSettings() {
     void loadProfile();
     return () => {
       alive.current = false;
-      window.removeEventListener("focus", refreshAuthority);
+      window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", refreshAuthority);
       abort.abort();
     };

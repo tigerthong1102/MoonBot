@@ -54,6 +54,10 @@ export async function showInboxReview(parent, { signal, message, detail, buttons
     contents.on("will-navigate", event => event.preventDefault());
     await win.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(shell));
     if (signal.aborted || parent.isDestroyed() || win.isDestroyed()) return { response: 0 };
+    parent.webContents.send("twin:review-focus", true);
+    win.once("closed", () => {
+      if (!parent.isDestroyed()) parent.webContents.send("twin:review-focus", false);
+    });
     win.show();
     const closed = new Promise(resolve => win.once("closed", () => resolve(false)));
     const result = await Promise.race([closed, contents.executeJavaScript(

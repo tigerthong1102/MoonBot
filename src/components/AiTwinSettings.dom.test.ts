@@ -139,6 +139,25 @@ it("retains both profile fields after the owner cancels or times out during revi
   expect(apiMock).toHaveBeenCalledTimes(2);
 });
 
+it("keeps a saving editor mounted when the native review returns focus to the same profile", async () => {
+  const twin = { id: "same", name: "Original", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
+  const view = { twin, creationEpoch: "initial" };
+  vi.stubGlobal("ogb", { isReturningFromTwinReview: () => true });
+  apiMock.mockResolvedValueOnce(view);
+  const profile = await mount();
+  await act(async () => button(profile, "Edit profile").click());
+  const name = profile.querySelector("input")!;
+  await act(async () => fill(name, "New name"));
+  let finish!: (result: typeof view) => void;
+  apiMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await act(async () => button(profile, "Save").click());
+  apiMock.mockResolvedValueOnce(view);
+  await act(async () => window.dispatchEvent(new Event("focus")));
+  expect(profile.querySelector("input")).toBe(name);
+  await act(async () => finish({ ...view, twin: { ...twin, name: "New name", revision: 2 } }));
+  expect(profile.textContent).toContain("New name");
+});
+
 it("shows a failed deletion inside the confirmation and allows another attempt", async () => {
   const twin = { id: "same", name: "Thông AI", style: "", revision: 1, paused: false, createdAt: 1, updatedAt: 1 };
   apiMock.mockResolvedValueOnce({ twin, creationEpoch: "initial" });

@@ -87,8 +87,8 @@ export interface CompanionEndpointSnapshot {
 /** Headers only: an SSE stream deliberately never ends, so the body has no
  * deadline. */
 const HEADERS_TIMEOUT_MS = 30_000;
-const TWIN_LOOKUP_HEADERS_TIMEOUT_MS = 45_000;
-const TWIN_PREVIEW_HEADERS_TIMEOUT_MS = 65_000;
+const TWIN_LOOKUP_HEADERS_TIMEOUT_MS = 1185_000;
+const TWIN_PREVIEW_HEADERS_TIMEOUT_MS = 185_000;
 // Must outlast the server's 90-second private-save deadline and stay inside
 // the hosted proxy's.
 const PHONE_SECRET_HEADERS_TIMEOUT_MS = 105_000;

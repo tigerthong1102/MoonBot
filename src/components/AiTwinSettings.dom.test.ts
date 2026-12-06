@@ -627,6 +627,8 @@ it("shows the limits of future desktop conversations when the host can verify th
   apiMock.mockResolvedValueOnce({ conversations: [], rooms: [], examples: [] });
   await act(async () => button(profile, "Sources and access").click());
   expect(button(profile, "Allow learning from new desktop conversations").disabled).toBe(false);
+  expect(profile.textContent).toContain("enable AI Twin for each phone whose new messages you want to use");
+  expect(profile.textContent).toContain("Earlier, imported and queued messages are excluded.");
   expect(profile.textContent).toContain("A long conversation with no branches can qualify");
   expect(profile.textContent).toContain("fit within 2,000 rows and the memory limit");
   expect(profile.textContent).toContain("Each pass checks up to 4,000 messages. You can continue a paused scan.");

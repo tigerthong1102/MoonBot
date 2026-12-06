@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ZALO_CONTEXT_EXCEEDED } from "./zalo-owner-local-text.ts";
+import { zaloWrite } from "./zalo-write.ts";
 
 type AutoState = "idle" | "working" | "waiting" | "paused" | "unknown";
 type Draft = (text: string, signal: AbortSignal, beforePrompt: () => boolean) => Promise<string | typeof ZALO_CONTEXT_EXCEEDED | undefined>;
@@ -11,6 +12,8 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
   db.exec(`CREATE TABLE IF NOT EXISTS zalo_personal_auto_queue (
     grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE, sourceId TEXT NOT NULL, PRIMARY KEY(grantId,sourceId));
     CREATE TABLE IF NOT EXISTS zalo_personal_auto_quota (
+      accountId TEXT NOT NULL, senderId TEXT NOT NULL, windowStart INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(accountId,senderId));
+    CREATE TABLE IF NOT EXISTS zalo_personal_auto_daily (
       accountId TEXT NOT NULL, senderId TEXT NOT NULL, windowStart INTEGER NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(accountId,senderId));
     CREATE TABLE IF NOT EXISTS zalo_personal_send_receipts (
       accountId TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE,
@@ -45,6 +48,7 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
   async function drain() {
     if (running || state === "paused" || state === "unknown" || controller.signal.aborted) return;
     running = true;
+    let moved = 0;
     try {
       while (allowed()) {
         let pending: Promise<void> | undefined;
@@ -60,11 +64,27 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
         if (db.prepare("SELECT 1 FROM zalo_personal_oversized WHERE grantId=? AND sourceId=?").get(grantId, next.sourceId)) {
           db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue;
         }
+        if (db.prepare("SELECT 1 FROM zalo_personal_overflow WHERE grantId=? AND sourceId=?").get(grantId, next.sourceId)) {
+          db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue;
+        }
         const original = source(next.sourceId);
         if (!original) { db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId); continue; }
         const time = now();
         const scope = db.prepare("SELECT senderId FROM zalo_grants WHERE grantId=? AND adapter='personal' AND accountId=?").get(grantId, accountId) as { senderId: string } | undefined;
         if (!scope) return;
+        const daily = db.prepare("SELECT windowStart,count FROM zalo_personal_auto_daily WHERE accountId=? AND senderId=?").get(accountId, scope.senderId) as { windowStart: number; count: number } | undefined;
+        if (daily && time < daily.windowStart) {
+          db.prepare("UPDATE zalo_personal_auto_daily SET windowStart=? WHERE accountId=? AND senderId=?").run(time, accountId, scope.senderId);
+          daily.windowStart = time;
+        }
+        if (daily && time - daily.windowStart < 86_400_000 && daily.count >= 30) {
+          zaloWrite(db, () => {
+            db.prepare("INSERT OR IGNORE INTO zalo_personal_overflow VALUES(?,?)").run(grantId, next.sourceId);
+            db.prepare("DELETE FROM zalo_personal_auto_queue WHERE grantId=? AND sourceId=?").run(grantId, next.sourceId);
+          });
+          if (++moved % 20 === 0) await new Promise<void>(resolve => setImmediate(resolve));
+          continue;
+        }
         const quota = db.prepare("SELECT windowStart,count FROM zalo_personal_auto_quota WHERE accountId=? AND senderId=?").get(accountId, scope.senderId) as { windowStart: number; count: number } | undefined;
         if (quota && time < quota.windowStart) {
           db.prepare("UPDATE zalo_personal_auto_quota SET windowStart=?,count=10 WHERE accountId=? AND senderId=?").run(time, accountId, scope.senderId);
@@ -77,6 +97,9 @@ export function createZaloPersonalAuto(options: { db: DatabaseSync; accountId: s
         db.prepare(`INSERT INTO zalo_personal_auto_quota VALUES(?,?,?,1) ON CONFLICT(accountId,senderId) DO UPDATE SET
           windowStart=CASE WHEN excluded.windowStart-zalo_personal_auto_quota.windowStart>=60000 THEN excluded.windowStart ELSE zalo_personal_auto_quota.windowStart END,
           count=CASE WHEN excluded.windowStart-zalo_personal_auto_quota.windowStart>=60000 THEN 1 ELSE zalo_personal_auto_quota.count+1 END`).run(accountId, scope.senderId, time);
+        db.prepare(`INSERT INTO zalo_personal_auto_daily VALUES(?,?,?,1) ON CONFLICT(accountId,senderId) DO UPDATE SET
+          windowStart=CASE WHEN excluded.windowStart-zalo_personal_auto_daily.windowStart>=86400000 THEN excluded.windowStart ELSE zalo_personal_auto_daily.windowStart END,
+          count=CASE WHEN excluded.windowStart-zalo_personal_auto_daily.windowStart>=86400000 THEN 1 ELSE zalo_personal_auto_daily.count+1 END`).run(accountId, scope.senderId, time);
         state = "working";
         const current = () => {
           if (!allowed()) return false;

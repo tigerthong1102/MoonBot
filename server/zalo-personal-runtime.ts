@@ -114,10 +114,12 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     db.exec(`CREATE TABLE IF NOT EXISTS zalo_personal_send_receipts (
       accountId TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE,
       sourceId TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL,
-      PRIMARY KEY(accountId,grantId,sourceId))`);
+      PRIMARY KEY(accountId,grantId,sourceId));
+      CREATE TABLE IF NOT EXISTS zalo_personal_account_holds(accountId TEXT PRIMARY KEY)`);
     const claimed = zaloWrite(db, () => {
       const source = db.prepare("SELECT 1 FROM zalo_events WHERE grantId=? AND messageId=? AND direction='incoming' AND expires>?").get(grantId, sourceId, now());
       if (!source || !inbox.grant(grantId)) return "unavailable";
+      if (db.prepare("SELECT 1 FROM zalo_personal_account_holds WHERE accountId=?").get(accountId)) return "held";
       const prior = db.prepare("SELECT state FROM zalo_personal_send_receipts WHERE accountId=? AND grantId=? AND sourceId=?").get(accountId, grantId, sourceId) as { state: string } | undefined;
       if (prior) return prior.state === "sent" ? "already-sent" : "unknown";
       if (db.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND state='unknown' LIMIT 1").get(accountId)) return "held";

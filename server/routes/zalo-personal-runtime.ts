@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
 import { createZaloInbox } from "../zalo-inbox.ts";
+import { zaloWrite } from "../zalo-write.ts";
 import type { createZaloPersonalRuntime } from "../zalo-personal-runtime.ts";
 import type { createZaloPersonalLogin } from "../zalo-personal-login.ts";
 import { isZaloDesktopOwner } from "./zalo-official.ts";
@@ -63,7 +64,15 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         const grant = inbox.grant(input.grantId);
         if (!grant || grant.adapter !== "personal" || grant.accountId !== input.accountId) return json(res, 404, { error: "scope-unavailable" });
         if (input.action === "read") return json(res, 200, { events: inbox.readLatest(input.grantId, 100) });
-        return json(res, 200, { removed: inbox.revoke(input.grantId) });
+        db.exec("CREATE TABLE IF NOT EXISTS zalo_personal_account_holds(accountId TEXT PRIMARY KEY)");
+        const store = db;
+        const removed = zaloWrite(store, () => {
+          const receipts = store.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get();
+          if (receipts && store.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND grantId=? AND state='unknown' LIMIT 1").get(input.accountId, input.grantId))
+            store.prepare("INSERT OR IGNORE INTO zalo_personal_account_holds VALUES(?)").run(input.accountId);
+          return inbox.revoke(input.grantId);
+        });
+        return json(res, 200, { removed });
       } finally { try { db?.close(); } finally { try { release?.(); } finally { unblock?.(); } } }
     } catch { if (!res.destroyed) return json(res, 503, { error: "runtime-unavailable" }); }
   };

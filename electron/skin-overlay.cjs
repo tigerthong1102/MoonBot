@@ -28,6 +28,18 @@ function isKnownSkin(skin) {
   return Object.hasOwn(SKIN_CHROME, skin);
 }
 
+// The isolated native review has no renderer stylesheet. Match the skin's text stack.
+function skinTextFont(skin) {
+  switch (skin) {
+    case "atelier": case "lagoon": case "linen":
+      return 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    case "pop":
+      return '"Plus Jakarta Sans", ui-rounded, "SF Pro Rounded", "Geist Variable", -apple-system, system-ui, "Segoe UI", sans-serif';
+    default:
+      return '"Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+  }
+}
+
 /** A light skin: its page colour is nearer white than black. */
 function skinIsLight(skin) {
   const hex = skinChrome(skin).color;
@@ -35,4 +47,4 @@ function skinIsLight(skin) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 127.5;
 }
 
-module.exports = { SKIN_CHROME, DEFAULT_SKIN, skinChrome, isKnownSkin, skinIsLight };
+module.exports = { SKIN_CHROME, DEFAULT_SKIN, skinChrome, isKnownSkin, skinIsLight, skinTextFont };

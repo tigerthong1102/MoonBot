@@ -14,7 +14,7 @@ app.whenReady().then(async () => {
   parent.center();
   for (const mode of ["clip", "approve", "abort"]) {
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
-    const skin = mode === "approve" ? "daylight" : "midnight";
+    const skin = mode === "approve" ? "daylight" : mode === "abort" ? "atelier" : "midnight";
     const answer = showInboxReview(parent, {
       signal: controller.signal, message: "Synthetic Twin review", detail: "שלום fixture <img src=x>\n".repeat(8),
       buttons: ["Cancel", "Approve fixture"],
@@ -22,7 +22,7 @@ app.whenReady().then(async () => {
     const win = BrowserWindow.getAllWindows().find(w => w !== parent);
     for (let i = 0; i < 60; i++) {
       await wait(60);
-      if (await win.webContents.executeJavaScript('document.querySelector("pre")?.textContent.length > 0')) break;
+      if (await win.webContents.executeJavaScript('document.querySelector("pre")?.textContent.length > 0 && !document.querySelectorAll("button")[1].disabled')) break;
     }
     const read = () => win.webContents.executeJavaScript(`(() => {
       const button = document.querySelectorAll("button")[1], box = button.getBoundingClientRect();
@@ -31,6 +31,12 @@ app.whenReady().then(async () => {
     const { color } = skinChrome(skin);
     const rgb = color.slice(1).match(/../g).map(value => parseInt(value, 16)).join(", ");
     assert.equal(await win.webContents.executeJavaScript("getComputedStyle(document.body).backgroundColor"), "rgb(" + rgb + ")");
+    const type = await win.webContents.executeJavaScript(`[getComputedStyle(document.body).fontFamily,
+      getComputedStyle(document.querySelector("pre")).fontSize, getComputedStyle(document.querySelector("h1")).fontSize]`);
+    assert.equal(type[0].split(",")[0].replaceAll('"', ""), skin === "atelier" ? "system-ui" : "Geist Variable");
+    if (skin !== "atelier") assert.ok(await win.webContents.executeJavaScript(
+      "Array.from(document.fonts).some(face => face.family.includes('Geist Variable') && face.status === 'loaded')"));
+    assert.deepEqual(type.slice(1), ["13px", "20px"]);
     const state = await read();
     assert.equal(state.images, 0);
     assert.equal(state.disabled, false);

@@ -14,7 +14,7 @@ import { createZaloPersonalRuntimeRoutes } from "./zalo-personal-runtime.ts";
 it("requires an owner-authorized account and restricts each scope to its account", async () => {
   const home = mkdtempSync(join(tmpdir(), "zalo-personal-route-"));
   const login = { list: async () => ["123"] } as unknown as ReturnType<typeof createZaloPersonalLogin>;
-  const unblock = vi.fn(), start = vi.fn(async () => true), runtime = { stop: vi.fn(), status: () => "stopped", start, autoStatus: () => "idle", autoAvailable: () => true, blockAccount: () => unblock } as unknown as ReturnType<typeof createZaloPersonalRuntime>;
+  const unblock = vi.fn(), start = vi.fn(async () => true), runtime = { stop: vi.fn(), status: () => "stopped", start, autoStatus: () => "idle", autoAvailable: () => true, sendHeld: () => false, blockAccount: () => unblock } as unknown as ReturnType<typeof createZaloPersonalRuntime>;
   let auth: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
   const open = () => new DatabaseSync(join(home, "inbox.sqlite"));
   const route = createZaloPersonalRuntimeRoutes(true, () => true, runtime, login, open, () => () => {});

@@ -91,7 +91,7 @@ export function AiTwinSettings() {
     function onFocus() {
       if (!window.ogb?.isReturningFromTwinReview?.() || !lastView.current || document.visibilityState === "hidden") return refreshAuthority();
       const before = lastView.current;
-      void api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: 8_000, background: true }).then(fresh => {
+      void api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS, background: true }).then(fresh => {
         if (!abort.signal.aborted && lastView.current === before && JSON.stringify(before) !== JSON.stringify(fresh)) refreshAuthority();
       }, () => { if (!abort.signal.aborted) refreshAuthority(); });
     }
@@ -101,7 +101,7 @@ export function AiTwinSettings() {
       await profileWrite.current?.catch(() => undefined);
       if (abort.signal.aborted) return;
       try {
-        const result = await api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: 8_000, background: backgroundRead.current });
+        const result = await api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS, background: backgroundRead.current });
         if (abort.signal.aborted) return;
         setView(result);
         setError(null);
@@ -155,7 +155,7 @@ export function AiTwinSettings() {
       if (manual) { checks.retry = profileRetry; checks.attempts = 0; }
       checks.attempts++;
       try {
-        const next = await api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: 8_000, background: true });
+        const next = await api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS, background: true });
         if (!abort.signal.aborted) dispatchView({ view: next, expected: view });
       } catch (reason) {
         if (abort.signal.aborted) return;
@@ -170,7 +170,7 @@ export function AiTwinSettings() {
 
   async function reload() {
     try {
-      const result = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: 8_000 });
+      const result = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: TWIN_REVIEW_TIMEOUT_MS });
       if (current()) { setView(result); setError(null); }
     } catch {
       if (current()) setError("load");
@@ -206,7 +206,7 @@ export function AiTwinSettings() {
       if (!current()) return;
       if (reason instanceof ApiError && reason.body?.error === "twin_changed") {
         setError("conflict");
-        const fresh = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: 8_000 }).catch(() => null);
+        const fresh = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: TWIN_REVIEW_TIMEOUT_MS }).catch(() => null);
         if (current() && fresh) {
           setView(fresh);
           closeDraft();

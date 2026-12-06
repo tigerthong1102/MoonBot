@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/state/api";
 import { t } from "@/lib/i18n";
-import { TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
+import { TWIN_REVIEW_AND_PROVIDER_TIMEOUT_MS, TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { AI_TWIN_PATH, AI_TWIN_PREVIEW_PATH, type AiTwinView } from "../../../shared/ai-twin";
 import type { ZaloSourceLine } from "../../../shared/zalo-intelligence";
 import { withCurrentBrainPage } from "./brain-erasure";
@@ -45,7 +45,7 @@ export function ZaloKnowledgeDraft({ item, excerpt, viewSignal }: {
     try {
       await verify(signal);
       if (!view?.preview || !view.twin) {
-        const result = await api<AiTwinView>(AI_TWIN_PATH, { signal });
+        const result = await api<AiTwinView>(AI_TWIN_PATH, { signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS });
         signal.throwIfAborted();
         if (!result.preview || !result.twin || result.twin.paused) throw new Error("unavailable");
         await withCurrentBrainPage(page, signal, () => setView(result));

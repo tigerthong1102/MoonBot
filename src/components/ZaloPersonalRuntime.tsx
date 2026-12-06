@@ -1,0 +1,105 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { t } from "@/lib/i18n";
+import { api } from "@/state/api";
+import { Select } from "./Select";
+import { SETTINGS_INPUT } from "./SettingsPrimitives";
+
+const path = "/api/zalo-personal/runtime";
+const request = { mode: "same-origin", cache: "no-store", redirect: "error", timeoutMs: 30000 } as const;
+type Grant = { grantId: string; conversationId: string; conversationType: "direct" | "group"; senderId: string };
+type Event = { messageId: string; timestamp: number; text: string };
+type ReceiverState = "starting" | "connecting" | "listening" | "coverage-unknown" | "stopped";
+const receiverState = (value: string): ReceiverState => value === "starting" || value === "connecting" || value === "listening" ||
+  value === "coverage-unknown" || value === "stopped" ? value : "coverage-unknown";
+
+export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
+  const [account, setAccount] = useState(accounts[0] ?? ""), [available, setAvailable] = useState(false), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
+  const [grants, setGrants] = useState<Grant[]>([]), [selected, setSelected] = useState(""), [events, setEvents] = useState<Event[]>();
+  const [conversationId, setConversationId] = useState(""), [senderId, setSenderId] = useState(""), [kind, setKind] = useState<"direct" | "group">("direct");
+  const [confirmed, setConfirmed] = useState(false), [state, setState] = useState<ReceiverState>("stopped"), [removeConfirmed, setRemoveConfirmed] = useState(false);
+  useEffect(() => { if (!accounts.includes(account)) setAccount(accounts[0] ?? ""); }, [accounts, account]);
+  useEffect(() => {
+    setAvailable(false); setGrants([]); setSelected(""); setEvents(undefined); setState("stopped");
+    if (!account) return;
+    const controller = new AbortController();
+    void fetch(path, { ...request, method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "status", accountId: account }) }).then(async response => {
+      if (!response.ok || controller.signal.aborted) return;
+      const result = await response.json() as { state: string };
+      if (!controller.signal.aborted) { setState(receiverState(result.state)); setAvailable(true); }
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [account]);
+  useEffect(() => {
+    if (!available || !account) return;
+    const controller = new AbortController();
+    void api<{ grants: Grant[] }>(path, { ...request, signal: controller.signal, method: "POST", body: JSON.stringify({ action: "list", accountId: account }) })
+      .then(result => {
+        if (!Array.isArray(result.grants) || result.grants.length > 32 || result.grants.some(row => !row || typeof row.grantId !== "string" ||
+          !/^[0-9a-f-]{36}$/i.test(row.grantId) || !/^[1-9][0-9]{0,31}$/.test(row.conversationId) || !/^[1-9][0-9]{0,31}$/.test(row.senderId) ||
+          !["direct", "group"].includes(row.conversationType))) throw Error();
+        if (!controller.signal.aborted) setGrants(result.grants);
+      }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [account, available]);
+  useEffect(() => {
+    if (!available || !account || !["starting", "connecting", "listening"].includes(state)) return;
+    const controller = new AbortController(); let timer: number;
+    const check = () => { void api<{ state: string }>(path, { ...request, signal: controller.signal, method: "POST", body: JSON.stringify({ action: "status", accountId: account }) })
+      .then(result => { if (!controller.signal.aborted) { setState(receiverState(result.state)); timer = window.setTimeout(check, 5000); } })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); }); };
+    timer = window.setTimeout(check, 5000);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [account, available, state]);
+  async function call<T>(body: object) {
+    return api<T>(path, { ...request, method: "POST", body: JSON.stringify(body) });
+  }
+  async function enroll(event: FormEvent) {
+    event.preventDefault(); if (!confirmed || busy || ["starting", "connecting", "listening"].includes(state)) return;
+    setBusy(true); setFailed(false);
+    try {
+      const sender = kind === "direct" ? conversationId : senderId;
+      const result = await call<{ grantId: string }>({ action: "enroll", accountId: account, conversationId, senderId: sender, conversationType: kind, confirmed: true });
+      setGrants(current => [...current, { grantId: result.grantId, conversationId, conversationType: kind, senderId: sender }]);
+      setSelected(result.grantId); setConversationId(""); setSenderId(""); setConfirmed(false);
+    } catch { setFailed(true); } finally { setBusy(false); }
+  }
+  async function control(action: "start" | "stop" | "read" | "revoke") {
+    if (busy || (action !== "stop" && !selected) || (action === "revoke" && !removeConfirmed)) return;
+    setBusy(true); setFailed(false);
+    try {
+      const result = await call<{ state?: string; events?: Event[] }>({ action, accountId: account,
+        ...(action === "stop" ? {} : { grantId: selected }), ...(action === "revoke" ? { confirmed: true } : {}) });
+      if (action === "start" || action === "stop") setState(receiverState(result.state ?? "stopped"));
+      if (action === "read") {
+        if (!Array.isArray(result.events) || result.events.length > 100 || result.events.some(event => !event || typeof event.messageId !== "string" ||
+          typeof event.text !== "string" || event.text.length > 8000 || !Number.isSafeInteger(event.timestamp))) throw Error();
+        setEvents(result.events);
+      }
+      if (action === "revoke") { setGrants(current => current.filter(row => row.grantId !== selected)); setSelected(""); setEvents(undefined); setState("stopped"); setRemoveConfirmed(false); }
+    } catch { setFailed(true); } finally { setBusy(false); }
+  }
+  if (!available) return null;
+  return <section className="grid gap-2 border-t border-hairline pt-3 text-sm" aria-busy={busy}>
+    <h4 className="font-medium">{t("zaloPersonalRuntime.title")}</h4><p>{t("zaloPersonalRuntime.notice")}</p>
+    <label>{t("zaloPersonalRuntime.account")} <Select value={account} disabled={busy || ["starting", "connecting", "listening"].includes(state)} onChange={event => setAccount(event.target.value)}>{accounts.map(value => <option value={value} key={value}>{value}</option>)}</Select></label>
+    {failed && <p role="alert">{t("zaloPersonalRuntime.failed")}</p>}
+    <p role="status">{t(`zaloPersonalRuntime.state.${state}`)}</p>
+    <form className="grid gap-2" onSubmit={event => void enroll(event)}>
+      <label>{t("zaloPersonalRuntime.kind")} <Select value={kind} onChange={event => setKind(event.target.value === "group" ? "group" : "direct")}>
+        <option value="direct">{t("zaloPersonalRuntime.direct")}</option><option value="group">{t("zaloPersonalRuntime.group")}</option></Select></label>
+      <label>{t("zaloPersonalRuntime.conversation")} <input className={SETTINGS_INPUT} required pattern="[1-9][0-9]{0,31}" value={conversationId} onChange={event => setConversationId(event.target.value)} /></label>
+      {kind === "group" && <label>{t("zaloPersonalRuntime.sender")} <input className={SETTINGS_INPUT} required pattern="[1-9][0-9]{0,31}" value={senderId} onChange={event => setSenderId(event.target.value)} /></label>}
+      <label><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> {t("zaloPersonalRuntime.confirm")}</label>
+      <button className="ui-button justify-self-start" disabled={busy || !confirmed || ["starting", "connecting", "listening"].includes(state)}>{t("zaloPersonalRuntime.enroll")}</button>
+    </form>
+    {grants.length > 0 && <><label>{t("zaloPersonalRuntime.scope")} <Select value={selected} disabled={busy || ["starting", "connecting", "listening"].includes(state)} onChange={event => { setSelected(event.target.value); setEvents(undefined); }}>
+      <option value="">{t("zaloPersonalRuntime.choose")}</option>{grants.map(row => <option key={row.grantId} value={row.grantId}>{row.conversationType}: {row.conversationId} / {row.senderId}</option>)}</Select></label>
+      <div className="flex flex-wrap gap-2"><button type="button" className="ui-button" disabled={busy || !selected || state !== "stopped"} onClick={() => void control("start")}>{t("zaloPersonalRuntime.start")}</button>
+        <button type="button" className="ui-button" disabled={busy || state === "stopped"} onClick={() => void control("stop")}>{t("zaloPersonalRuntime.stop")}</button>
+        <button type="button" className="ui-button" disabled={busy || !selected} onClick={() => void control("read")}>{t("zaloPersonalRuntime.read")}</button></div>
+      <label><input type="checkbox" checked={removeConfirmed} onChange={event => setRemoveConfirmed(event.target.checked)} /> {t("zaloPersonalRuntime.revokeConfirm")}</label>
+      <button type="button" className="ui-button justify-self-start" disabled={busy || !selected || !removeConfirmed} onClick={() => void control("revoke")}>{t("zaloPersonalRuntime.revoke")}</button></>}
+    {events && <ol className="grid gap-2">{events.map(event => <li key={event.messageId} className="whitespace-pre-wrap break-words">{event.text}</li>)}</ol>}
+  </section>;
+}

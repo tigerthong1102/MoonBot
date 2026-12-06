@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
+import { ZaloPersonalRuntime } from "./ZaloPersonalRuntime";
 
 const path = "/api/zalo-personal/login";
 const request = { mode: "same-origin", cache: "no-store", redirect: "error", timeoutMs: 15000 } as const;
@@ -90,5 +91,6 @@ export function ZaloPersonalLogin() {
     {status?.state === "saved" && <p role="status">{t("zaloPersonal.saved")}</p>}
     {(status?.state === "failed" || status?.state === "expired") && <p role="alert">{t("zaloPersonal.failed")}</p>}
     {attempt && <button type="button" className="ui-button justify-self-start" disabled={busy} onClick={cancel}>{t("zaloPersonal.close")}</button>}
+    {accounts.length > 0 && <ZaloPersonalRuntime accounts={accounts} />}
   </section>;
 }

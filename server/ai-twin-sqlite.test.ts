@@ -339,6 +339,50 @@ it("keeps source identity intact when a verifier mutates its argument", () => {
   db.close();
 });
 
+it("does not return a sourced lesson when its source is revoked during verification", () => {
+  const { db } = open(), base = fixtureGuard(), twinId = randomUUID();
+  let allowed = true;
+  const memory = createTwinSqliteMemory(db, { ...base, allowsSource: (id, source) => allowed && base.allowsSource(id, source) });
+  const sourced = { ...lesson("When is delivery?"), origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [sourced]);
+  const revoke = () => { allowed = false; return "verified" as const; };
+  expect(memory.exact("workspace", twinId, sourced.question, revoke)).toBeUndefined();
+  allowed = true;
+  expect(memory.page("workspace", twinId, 10, () => true, undefined, revoke, () => "a".repeat(64)).items).toEqual([]);
+  db.close();
+});
+
+it("does not save a sourced lesson when its source is revoked during verification", () => {
+  const { db } = open(), base = fixtureGuard(), twinId = randomUUID();
+  let allowed = true;
+  const memory = createTwinSqliteMemory(db, { ...base, allowsSource: (id, source) => allowed && base.allowsSource(id, source) });
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), []);
+  const sourced = { ...lesson("When is delivery?"), origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  expect(() => memory.save("workspace", twinId, 1, sourced, () => { allowed = false; return "verified"; })).toThrow("Source access withdrawn");
+  expect(memory.profile("workspace")?.revision).toBe(1);
+  db.close();
+});
+
+it("withholds external candidates when a source is revoked during authorization", () => {
+  const { db } = open(), base = fixtureGuard(), twinId = randomUUID();
+  let allowed = true;
+  const memory = createTwinSqliteMemory(db, { ...base, allowsSource: (id, source) => allowed && base.allowsSource(id, source) });
+  const sourced = { ...lesson("Chính sách giao hàng trong 3 ngày?"), allowProvider: true as const, origin: { thread: "source-a", message: "m", digest: "a".repeat(64) } } satisfies SqliteTwinLesson;
+  memory.initialize("workspace", twinId, 1, profile("workspace", twinId, 1), [sourced]);
+  const proof = () => ({ status: "verified" as const, witness: "b".repeat(64) });
+  const revoke = () => { allowed = false; return true; };
+  const audience = () => ({ binding: "a".repeat(64), allowedLessonIds: [sourced.id] });
+  const question = "chinh sach giao hang 3 ngay?";
+  expect(() => memory.providerConversationLesson("workspace", twinId, 1, sourced.id, () => true, revoke, proof)).toThrow("Twin candidate unavailable");
+  allowed = true;
+  expect(() => memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", audience, revoke, proof)).toThrow("Twin candidate unavailable");
+  allowed = true;
+  const ready = memory.candidatesForProvider("workspace", twinId, question, "recipient", "recipient-a", audience, () => true, proof);
+  expect(ready.status).toBe("ready");
+  expect(() => memory.resolveCandidateForProvider("workspace", twinId, question, "recipient", "recipient-a", ready.candidates[0]!.handle, audience, revoke, proof)).toThrow("Twin candidate unavailable");
+  db.close();
+});
+
 it("requires current source, provider and recipient grants for an external conversation lesson", () => {
   const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), twinId = randomUUID();
   const source = { ...lesson("When is delivery?"), allowProvider: true as const,

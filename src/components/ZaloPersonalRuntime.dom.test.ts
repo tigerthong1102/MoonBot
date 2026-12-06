@@ -32,6 +32,7 @@ it("requires owner consent before enabling an explicit direct scope", async () =
     if (body.action === "enroll") return Response.json({ grantId });
     if (body.action === "start") return Response.json({ state: "listening" });
     if (body.action === "read") return Response.json({ events: [{ messageId: "42", timestamp: 1800000000000, text: "fixture" }] });
+    if (body.action === "send") return Response.json({ state: "sent" });
     return Response.json({ state: "stopped" });
   });
   const host = document.createElement("div"), root = createRoot(host);
@@ -50,5 +51,15 @@ it("requires owner consent before enabling an explicit direct scope", async () =
     expect(host.textContent).toContain("Đang nhận tin");
     const read = Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Xem tin đã nhận"))!;
     await act(async () => { read.click(); }); expect(host.textContent).toContain("fixture");
+    const reply = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Trả lời")!;
+    await act(async () => { reply.click(); });
+    const text = host.querySelector<HTMLTextAreaElement>("textarea")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(text, "Phản hồi"); text.dispatchEvent(new Event("input", { bubbles: true })); });
+    const confirm = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')).at(-1)!;
+    await act(async () => { confirm.click(); });
+    const send = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Gửi một lần")!;
+    await act(async () => { send.click(); });
+    expect(requests.find(row => row.action === "send")).toMatchObject({ accountId: "123", grantId, sourceId: "42", text: "Phản hồi", confirmed: true });
+    expect(host.textContent).toContain("Zalo đã xác nhận yêu cầu gửi");
   } finally { flushSync(() => root.unmount()); }
 });

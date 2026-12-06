@@ -8,6 +8,13 @@ import { api, ApiError } from "@/state/api";
 import { Select } from "./Select";
 import { SettingsField, SettingsFoldRow } from "./SettingsPrimitives";
 
+const discoveryMessages = {
+  scanning: "settings.aiTwin.personalScanning",
+  too_large: "settings.aiTwin.personalTooLarge",
+  workspace_changed: "settings.aiTwin.scanChanged",
+  source_changed: "settings.aiTwin.sourceChanged",
+} as const;
+
 export function AiTwinControls({ view, changed, refresh, reviewExample, learningRefresh = 0, reviewDisabled = false }: {
   view: AiTwinView;
   changed: (view: AiTwinView) => void;
@@ -102,9 +109,9 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
         })}</p>}
         {loading ? <><span role="status" className="sr-only">{t("settings.aiTwin.loadingSources")}</span><div aria-hidden="true" style={{ height: resultsHeight }} /></> : <div ref={results}>
         {scopes?.personalDiscovery && <p role="status" className="text-[13px]">
-          {t(scopes.personalDiscovery === "source_changed" ? "settings.aiTwin.sourceChanged" : scopes.personalDiscovery === "scanning" ? "settings.aiTwin.personalScanning" : "settings.aiTwin.personalTooLarge")}
+          {t(discoveryMessages[scopes.personalDiscovery])}
         </p>}
-        {scopes?.personalDiscovery === "scanning" && !loading && <button type="button" className="ui-button" onClick={() => {
+        {(scopes?.personalDiscovery === "scanning" || scopes?.personalDiscovery === "workspace_changed" || scopes?.personalDiscovery === "source_changed") && !loading && <button type="button" className="ui-button" onClick={() => {
           setAttempt(value => value + 1);
         }}>{t("settings.aiTwin.continueScanning")}</button>}
         {!!scopes?.incompleteSources?.length && <div role="status" className="text-[13px]">

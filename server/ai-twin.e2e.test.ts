@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 import { launchVerificationServer } from "../scripts/control-omb.ts";
 import { AI_TWIN_DELEGATION_PATH, AI_TWIN_FORGET_MANY_PATH, AI_TWIN_LEARNING_PATH, AI_TWIN_PHONE_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_LOOKUP_PATH, AI_TWIN_PATH, AI_TWIN_PREVIEW_PATH, type AiTwinView, type AiTwinLearningView } from "../shared/ai-twin.ts";
 import { AI_TWIN_PRIVATE_DIR, createAiTwinStore } from "./ai-twin.ts";
+import type { Message } from "./store.ts";
 import { createWorkspaceBackupSnapshot, stagedWorkspaceData, stageWorkspaceBackup } from "./workspace-backup.ts";
 
 async function launchTwin(provider: NodeJS.ProcessEnv = {}) {
@@ -497,6 +498,12 @@ it("reviews older private chat answers by revision and learns style only from pr
     expect(approvedAutomatic.status).toBe(200);
     const withAutomatic = await approvedAutomatic.json() as AiTwinView;
     expect(withAutomatic.lessons?.some(lesson => lesson.answer === future.answer)).toBe(true);
+    await expect.poll(async () => {
+      const response = await request(`/api/threads/${task.threadId}/messages`);
+      expect(response.status).toBe(200);
+      const { messages } = await response.json() as { messages: Message[] };
+      return messages.find(row => row.id === futureExample!.message)?.requestPending;
+    }, { timeout: 30_000 }).toBe(false);
     for (const signIn of [
       { admins: ["one@example.test", "two@example.test"], members: [] },
       { admins: ["@example.test"], members: [] },
@@ -512,7 +519,7 @@ it("reviews older private chat answers by revision and learns style only from pr
     }
     const current = await (await call()).json() as AiTwinView;
     const disable = await request(allPath, "PATCH", { id: current.twin!.id, revision: current.twin!.revision, enabled: false });
-    expect(disable.status).toBe(200);
+    expect(disable.status, await disable.clone().text()).toBe(200);
     expect(await disable.json()).toMatchObject({ statusOnly: true });
     const disabled = await (await call()).json() as AiTwinView;
     expect(disabled.lessons?.some(lesson => lesson.answer === future.answer)).toBe(false);

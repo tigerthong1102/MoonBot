@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -89,9 +91,13 @@ internal fun rememberPdfImport(guard: () -> (() -> Boolean)?, append: (String) -
                                 Text(stringResource(R.string.pdf_zoom,if (zoom==4) 1 else zoom*2))
                             }
                             if (zoom>1) {
-                                TextButton(enabled=tile>0,onClick={move(page.index,zoom,tile-1)}) { Text("◀") }
+                                val previousRegion = stringResource(R.string.pdf_previous_region)
+                                val nextRegion = stringResource(R.string.pdf_next_region)
+                                TextButton(enabled=tile>0,onClick={move(page.index,zoom,tile-1)},
+                                    modifier=Modifier.semantics { contentDescription=previousRegion }) { Text("◀") }
                                 Text(stringResource(R.string.pdf_tile,tile+1,zoom*zoom))
-                                TextButton(enabled=tile+1<zoom*zoom,onClick={move(page.index,zoom,tile+1)}) { Text("▶") }
+                                TextButton(enabled=tile+1<zoom*zoom,onClick={move(page.index,zoom,tile+1)},
+                                    modifier=Modifier.semantics { contentDescription=nextRegion }) { Text("▶") }
                             }
                         }
                         if (page.count > 1) Row {

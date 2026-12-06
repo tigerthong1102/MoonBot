@@ -14,7 +14,7 @@ const eventSchema = z.object({
  * exact request bytes and the OA webhook secret from its protected credential store. */
 export function receiveZaloOaText(options: {
   rawBody: Uint8Array; signature: string; appId: string; accountId: string; secret: string;
-  grantId: string; inbox: ReturnType<typeof createZaloInbox>; now?: number;
+  grantId: string | ((senderId: string) => string | undefined); inbox: ReturnType<typeof createZaloInbox>; now?: number;
 }): "accepted" | "ignored" | "invalid" | "unavailable" {
   const { rawBody, signature, appId, accountId, secret, grantId, inbox } = options;
   if (rawBody.byteLength === 0 || rawBody.byteLength > 65_536 || !/^[0-9]{1,32}$/.test(appId) ||
@@ -37,8 +37,10 @@ export function receiveZaloOaText(options: {
   try {
     // Do not acknowledge an event inside a surrounding transaction which may roll back.
     if (!inbox.canAcceptDurably()) return "unavailable";
+    const admittedGrant = typeof grantId === "function" ? grantId(event.sender.id) : grantId;
+    if (!admittedGrant) return "ignored";
     const result = inbox.accept({ adapter: "oa", accountId, conversationId: event.sender.id, conversationType: "direct",
-      senderId: event.sender.id, messageId: event.message.msg_id, timestamp, text: event.message.text, direction: "incoming" }, grantId);
+      senderId: event.sender.id, messageId: event.message.msg_id, timestamp, text: event.message.text, direction: "incoming" }, admittedGrant);
     if (result === "persisted" || result === "duplicate") return "accepted";
     if (result === "conflict") return "invalid";
     return "ignored";

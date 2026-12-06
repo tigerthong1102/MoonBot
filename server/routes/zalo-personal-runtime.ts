@@ -47,7 +47,7 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         try {
           const conversationId = await runtime.selfConversation(input.accountId, controller.signal);
           if (!enabled() || res.destroyed) return;
-          const unblock = runtime.blockAccount(input.accountId);
+          const unblock = runtime.blockIdleAccount(input.accountId);
           let release: (() => void) | undefined, db: DatabaseSync | undefined;
           try {
             release = acquireLease(input.accountId);

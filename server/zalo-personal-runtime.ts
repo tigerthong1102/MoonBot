@@ -125,6 +125,11 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     blocked.add(accountId); stop(accountId);
     return () => blocked.delete(accountId);
   }
+  function blockIdleAccount(accountId: string) {
+    if (active || blocked.has(accountId)) throw Error("unavailable");
+    blocked.add(accountId);
+    return () => blocked.delete(accountId);
+  }
   async function send(accountId: string, grantId: string, sourceId: string, text: string) {
     const session = active;
     if (!session || session.accountId !== accountId || session.grantId !== grantId || session.state !== "listening" || session.sending ||
@@ -223,5 +228,5 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
   }
   function autoStatus(accountId: string) { return active?.accountId === accountId ? active.auto?.status() : undefined; }
   function autoAvailable() { return options.enabled() && !!options.autoConfig?.(); }
-  return { start, stop, status, blockAccount, send, shutdown, autoStatus, autoAvailable, directory, selfConversation };
+  return { start, stop, status, blockAccount, blockIdleAccount, send, shutdown, autoStatus, autoAvailable, directory, selfConversation };
 }

@@ -21,6 +21,8 @@ function setup(cloud = "456") {
 it("accepts only explicit self commands in the provider-authenticated cloud and cannot loop on replies", async () => {
   const { runtime, inbox, grant, listener, sendMessage, client, message } = setup();
   await runtime.start("123", grant); expect(client).toHaveBeenCalledWith(true);
+  expect(() => runtime.blockIdleAccount("123")).toThrow();
+  expect(runtime.status("123")).toBe("listening");
   listener.emit("message", { ...message, threadId: "999" });
   listener.emit("message", { ...message, isSelf: false });
   listener.emit("message", { ...message, data: { ...message.data, content: "ordinary personal text" } });

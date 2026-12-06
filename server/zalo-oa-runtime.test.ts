@@ -25,6 +25,25 @@ it("invalidates in-flight reply guards after credential refresh or receiver repl
   } finally { runtime.shutdown(); db.close(); }
 });
 
+it("keeps an expired receiver eligible for reconciliation when a webhook arrives", async () => {
+  const db = new DatabaseSync(":memory:"); let time = Date.now(), expiresAt = time + 60000;
+  const credentials = { request: async (action: string) => action === "get" ? { credential: { value: {
+    accessToken: "token", webhookSecret: "secret", expiresAt } } } : {} } as unknown as ZaloOaDesktopCredentials;
+  const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true, now: () => time,
+    request: async () => Response.json({ error: 0, data: { oaid: "2", name: "fixture" } }) });
+  const signal = new AbortController().signal;
+  const active = await runtime.activate("1", "2", signal); expect(active).toBeDefined();
+  const server = createServer((req, res) => { void runtime.door(req, res, new URL(req.url!, "http://localhost")); });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    time += 61000;
+    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${active!.path}`, { method: "POST", headers: { "content-type": "application/json", "x-zevent-signature": `mac=${"0".repeat(64)}` }, body: "{}" });
+    expect(response.status).toBe(404);
+    expiresAt = time + 60000; await runtime.refreshActive("1", "2", signal, expiresAt);
+    expect(runtime.status("1", "2")).toBeDefined();
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); runtime.shutdown(); db.close(); }
+});
+
 it("admits OA messages only after a verified sender is explicitly approved", async () => {
   const db = new DatabaseSync(":memory:"); let time = Date.now();
   const credentials = { request: async () => ({ credential: { appId: "1", accountId: "2", revision: "revision",

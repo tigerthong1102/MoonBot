@@ -46,7 +46,7 @@ export function createZaloOaRuntime(options: { db: DatabaseSync; credentials: Za
     const binding = bindings.get(endpoint);
     if (!binding) return;
     if (!enabled()) { stop(binding.appId); return; }
-    if (binding.expiresAt <= now()) { stop(binding.appId); return; }
+    if (binding.expiresAt <= now()) return;
     return { appId: binding.appId, accountId: binding.accountId, secret: binding.secret, inbox,
       grantForSender(senderId: string) {
         if (!enabled() || bindings.get(endpoint) !== binding) return;

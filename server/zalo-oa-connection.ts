@@ -1,0 +1,94 @@
+import { randomUUID } from "node:crypto";
+import { createZaloOaAuthorizationAttempts } from "./zalo-oa-pkce.ts";
+import { createZaloOaCodeExchange } from "./zalo-oa-token.ts";
+import type { createZaloOaRotationLedger } from "./zalo-oa-rotation-ledger.ts";
+import type { ZaloOaDesktopCredentials } from "./zalo-oa-desktop-credentials.ts";
+import { verifyZaloOaIdentity } from "./zalo-oa-identity.ts";
+
+type Identity = Awaited<ReturnType<typeof verifyZaloOaIdentity>>;
+type Tokens = { accessToken: string; refreshToken: string; expiresIn: number };
+type Session = { appId: string; appSecret: string; webhookSecret: string; expires: number; controller: AbortController;
+  phase: "authorizing" | "exchanging" | "ready" | "saving" | "uncertain"; cancelled: boolean; timer: ReturnType<typeof setTimeout>;
+  id?: string; identity?: Identity; tokens?: Tokens };
+
+/** The caller authenticates the local owner and accepts secrets through a protected desktop channel. */
+export function createZaloOaConnectionManager(options: { ledger: ReturnType<typeof createZaloOaRotationLedger>;
+  credentials: ZaloOaDesktopCredentials; now?: () => number; request?: typeof fetch }) {
+  const now = options.now ?? Date.now, request = options.request ?? fetch;
+  const attempts = createZaloOaAuthorizationAttempts(now), sessions = new Map<string, Session>();
+  const discard = (owner: string, session: Session) => {
+    if (sessions.get(owner) !== session) return;
+    clearTimeout(session.timer); attempts.cancel(owner); session.controller.abort(); sessions.delete(owner);
+    session.tokens = undefined; session.appSecret = ""; session.webhookSecret = "";
+  };
+  const cancel = (owner: string) => {
+    const session = sessions.get(owner);
+    if (!session) return;
+    session.cancelled = true; session.controller.abort(); attempts.cancel(owner);
+    if (session.phase !== "saving" && session.phase !== "uncertain") discard(owner, session);
+  };
+  return {
+    start(owner: string, appId: string, appSecret: string, webhookSecret: string) {
+      if (!owner || owner.length > 256 || !/^[0-9]{1,32}$/.test(appId) ||
+        !/^[\x21-\x7e]{1,4096}$/.test(appSecret) || !/^[\x21-\x7e]{1,4096}$/.test(webhookSecret) ||
+        sessions.has(owner) || sessions.size >= 64) throw Error("oa-connection-unavailable");
+      const attempt = attempts.start(owner), controller = new AbortController();
+      const session: Session = { appId, appSecret, webhookSecret, expires: attempt.expires, controller,
+        phase: "authorizing", cancelled: false, timer: setTimeout(() => cancel(owner), 600_000) };
+      session.timer.unref(); sessions.set(owner, session);
+      return { state: attempt.state, challenge: attempt.challenge, expires: attempt.expires };
+    },
+    async prepare(owner: string, params: URLSearchParams) {
+      const session = sessions.get(owner);
+      if (!session || session.phase !== "authorizing" || session.cancelled || now() >= session.expires) throw Error("oa-connection-unavailable");
+      const callback = attempts.consume(owner, params);
+      if (!callback) throw Error("oa-connection-unavailable");
+      session.phase = "exchanging";
+      try {
+        const exchange = createZaloOaCodeExchange({ appId: session.appId, secretKey: session.appSecret,
+          code: callback.code, verifier: callback.verifier }, options.ledger, request);
+        const tokens = await exchange(session.controller.signal);
+        const identity = await verifyZaloOaIdentity(callback.accountId, tokens.accessToken, session.controller.signal, request);
+        if (session.cancelled || sessions.get(owner) !== session || now() >= session.expires) throw Error();
+        session.tokens = tokens; session.identity = identity; session.id = randomUUID(); session.phase = "ready";
+        return { id: session.id, identity, expires: session.expires };
+      } catch { discard(owner, session); throw Error("oa-connection-unavailable"); }
+    },
+    async approve(owner: string, id: string, accountId: string) {
+      const session = sessions.get(owner);
+      if (!session || session.phase !== "ready" || session.cancelled || session.id !== id ||
+        session.identity?.accountId !== accountId || !session.tokens || now() >= session.expires) throw Error("oa-connection-unavailable");
+      const expiresAt = now() + session.tokens.expiresIn * 1000;
+      if (!Number.isSafeInteger(expiresAt)) throw Error("oa-connection-unavailable");
+      session.phase = "saving";
+      let storedRevision: string | undefined;
+      try {
+        const saved = await options.credentials.request("put", session.appId, accountId, null, {
+          accessToken: session.tokens.accessToken, refreshToken: session.tokens.refreshToken,
+          appSecret: session.appSecret, webhookSecret: session.webhookSecret, expiresAt,
+        });
+        storedRevision = saved.revision;
+        if (!storedRevision) throw Error();
+        if (session.cancelled) {
+          await options.credentials.request("delete", session.appId, accountId, storedRevision);
+          discard(owner, session); throw Error();
+        }
+        const readback = await options.credentials.request("get", session.appId, accountId);
+        if (session.cancelled) {
+          await options.credentials.request("delete", session.appId, accountId, storedRevision);
+          discard(owner, session); throw Error();
+        }
+        const value = readback.credential?.value;
+        if (readback.credential?.revision !== storedRevision || !value || value.refreshToken !== session.tokens.refreshToken ||
+          value.accessToken !== session.tokens.accessToken || value.appSecret !== session.appSecret ||
+          value.webhookSecret !== session.webhookSecret || value.expiresAt !== expiresAt) throw Error();
+        const identity = session.identity; discard(owner, session);
+        return identity;
+      } catch {
+        if (sessions.get(owner) === session) { session.phase = "uncertain"; session.tokens = undefined; session.appSecret = ""; session.webhookSecret = ""; }
+        throw Error("oa-connection-outcome-unknown");
+      }
+    },
+    cancel,
+  };
+}

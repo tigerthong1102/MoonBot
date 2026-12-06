@@ -1,0 +1,54 @@
+import { DatabaseSync } from "node:sqlite";
+import { expect, it } from "vitest";
+import { createZaloOaConnectionManager } from "./zalo-oa-connection.ts";
+import type { ZaloOaDesktopCredentials } from "./zalo-oa-desktop-credentials.ts";
+import { createZaloOaRotationLedger } from "./zalo-oa-rotation-ledger.ts";
+
+it("requires explicit OA approval before persisting the verified tokens", async () => {
+  const db = new DatabaseSync(":memory:"), now = 1800000000000;
+  try {
+    let stored: unknown;
+    const revision = "6a084fce-214e-454f-843a-19aed7e7e870";
+    const credentials = { request: async (action: string, appId: string, accountId: string, _expected: unknown, value: unknown) => {
+      if (action === "put") { stored = { appId, accountId, revision, value }; return { revision }; }
+      if (action === "get") return { credential: stored };
+      stored = undefined; return {};
+    } } as unknown as ZaloOaDesktopCredentials;
+    const request: typeof fetch = async url => new Response(JSON.stringify(String(url).includes("oauth.zaloapp.com")
+      ? { access_token: "access", refresh_token: "refresh", expires_in: 3600 }
+      : { error: 0, data: { oaid: "2", name: "Example OA" } }));
+    const manager = createZaloOaConnectionManager({ ledger: createZaloOaRotationLedger(db), credentials, now: () => now, request });
+    const start = manager.start("owner", "1", "app-secret", "webhook-secret");
+    const preview = await manager.prepare("owner", new URLSearchParams({ code: "code", state: start.state, oa_id: "2" }));
+    expect(preview.identity.accountId).toBe("2");
+    expect(JSON.stringify(preview)).not.toContain("access");
+    expect(stored).toBeUndefined();
+    await expect(manager.approve("owner", preview.id, "3")).rejects.toThrow("oa-connection-unavailable");
+    expect((await manager.approve("owner", preview.id, "2")).accountId).toBe("2");
+    expect(stored).toMatchObject({ appId: "1", accountId: "2", value: { accessToken: "access", refreshToken: "refresh" } });
+  } finally { db.close(); }
+});
+
+it("removes newly stored credentials if the owner cancels while saving", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    let release!: () => void, deleted = false;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const revision = "6a084fce-214e-454f-843a-19aed7e7e870";
+    const credentials = { request: async (action: string) => {
+      if (action === "put") { await gate; return { revision }; }
+      if (action === "delete") { deleted = true; return {}; }
+      throw Error("unexpected read");
+    } } as unknown as ZaloOaDesktopCredentials;
+    const request: typeof fetch = async url => new Response(JSON.stringify(String(url).includes("oauth.zaloapp.com")
+      ? { access_token: "access", refresh_token: "refresh", expires_in: 3600 }
+      : { error: 0, data: { oaid: "2", name: "Example OA" } }));
+    const manager = createZaloOaConnectionManager({ ledger: createZaloOaRotationLedger(db), credentials, now: () => 1800000000000, request });
+    const start = manager.start("owner", "1", "app-secret", "webhook-secret");
+    const preview = await manager.prepare("owner", new URLSearchParams({ code: "code", state: start.state, oa_id: "2" }));
+    const approval = manager.approve("owner", preview.id, "2");
+    manager.cancel("owner"); release();
+    await expect(approval).rejects.toThrow("oa-connection-outcome-unknown");
+    expect(deleted).toBe(true);
+  } finally { db.close(); }
+});

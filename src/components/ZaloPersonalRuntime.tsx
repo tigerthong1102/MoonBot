@@ -9,6 +9,8 @@ const request = { mode: "same-origin", cache: "no-store", redirect: "error", tim
 type Grant = { grantId: string; conversationId: string; conversationType: "direct" | "group"; senderId: string };
 type Event = { messageId: string; timestamp: number; text: string };
 type ReceiverState = "starting" | "connecting" | "listening" | "sending" | "stopping" | "coverage-unknown" | "stopped";
+type AutoState = "idle" | "working" | "paused" | "unknown";
+const parseAutoState = (value: unknown): AutoState | undefined => value === "idle" || value === "working" || value === "paused" || value === "unknown" ? value : undefined;
 const receiverState = (value: string): ReceiverState => value === "starting" || value === "connecting" || value === "listening" ||
   value === "sending" || value === "stopping" || value === "coverage-unknown" || value === "stopped" ? value : "coverage-unknown";
 
@@ -19,16 +21,17 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
   const [confirmed, setConfirmed] = useState(false), [state, setState] = useState<ReceiverState>("stopped"), [removeConfirmed, setRemoveConfirmed] = useState(false);
   const [replySource, setReplySource] = useState<Event>(), [reply, setReply] = useState(""), [sendConfirmed, setSendConfirmed] = useState(false);
   const [sendState, setSendState] = useState<"sent" | "already-sent" | "unknown" | "held">();
+  const [autoAvailable, setAutoAvailable] = useState(false), [automatic, setAutomatic] = useState(false), [autoState, setAutoState] = useState<AutoState>();
   useEffect(() => { if (!accounts.includes(account)) setAccount(accounts[0] ?? ""); }, [accounts, account]);
   useEffect(() => {
-    setAvailable(false); setGrants([]); setSelected(""); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); setSendState(undefined); setState("stopped");
+    setAvailable(false); setGrants([]); setSelected(""); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); setSendState(undefined); setAutomatic(false); setAutoAvailable(false); setAutoState(undefined); setState("stopped");
     if (!account) return;
     const controller = new AbortController();
     void fetch(path, { ...request, method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "status", accountId: account }) }).then(async response => {
       if (!response.ok || controller.signal.aborted) return;
-      const result = await response.json() as { state: string };
-      if (!controller.signal.aborted) { setState(receiverState(result.state)); setAvailable(true); }
+      const result = await response.json() as { state: string; autoAvailable?: boolean; autoState?: unknown };
+      if (!controller.signal.aborted) { setState(receiverState(result.state)); setAutoAvailable(result.autoAvailable === true); setAutoState(parseAutoState(result.autoState)); setAvailable(true); }
     }).catch(() => {});
     return () => controller.abort();
   }, [account]);
@@ -47,8 +50,8 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
   useEffect(() => {
     if (!available || !account || !["starting", "connecting", "listening", "sending", "stopping"].includes(state)) return;
     const controller = new AbortController(); let timer: number;
-    const check = () => { void api<{ state: string }>(path, { ...request, signal: controller.signal, method: "POST", body: JSON.stringify({ action: "status", accountId: account }) })
-      .then(result => { if (!controller.signal.aborted) { setState(receiverState(result.state)); timer = window.setTimeout(check, 5000); } })
+    const check = () => { void api<{ state: string; autoAvailable?: boolean; autoState?: unknown }>(path, { ...request, signal: controller.signal, method: "POST", body: JSON.stringify({ action: "status", accountId: account }) })
+      .then(result => { if (!controller.signal.aborted) { setState(receiverState(result.state)); setAutoAvailable(result.autoAvailable === true); setAutoState(parseAutoState(result.autoState)); timer = window.setTimeout(check, 5000); } })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); }); };
     timer = window.setTimeout(check, 5000);
     return () => { controller.abort(); window.clearTimeout(timer); };
@@ -70,9 +73,12 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     if (busy || (action !== "stop" && !selected) || (action === "revoke" && !removeConfirmed)) return;
     setBusy(true); setFailed(false);
     try {
-      const result = await call<{ state?: string; events?: Event[] }>({ action, accountId: account,
-        ...(action === "stop" ? {} : { grantId: selected }), ...(action === "revoke" ? { confirmed: true } : {}) });
+      const result = await call<{ state?: string; autoState?: unknown; events?: Event[] }>({ action, accountId: account,
+        ...(action === "stop" ? {} : { grantId: selected }), ...(action === "revoke" ? { confirmed: true } : {}),
+        ...(action === "start" && automatic ? { automatic: true, autoConfirmed: true } : {}) });
       if (action === "start" || action === "stop") setState(receiverState(result.state ?? "stopped"));
+      if (action === "start") setAutoState(parseAutoState(result.autoState));
+      if (action === "stop") setAutoState(undefined);
       if (action === "read") {
         if (!Array.isArray(result.events) || result.events.length > 100 || result.events.some(event => !event || typeof event.messageId !== "string" ||
           typeof event.text !== "string" || event.text.length > 8000 || !Number.isSafeInteger(event.timestamp))) throw Error();
@@ -82,7 +88,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     } catch { setFailed(true); } finally { setBusy(false); }
   }
   async function sendReply() {
-    if (!replySource || !selected || !sendConfirmed || !reply.trim() || reply.length > 2000 || state !== "listening" || busy || sendState === "unknown" || sendState === "held") return;
+    if (!replySource || !selected || !sendConfirmed || !reply.trim() || reply.length > 2000 || state !== "listening" || busy || autoState === "unknown" || sendState === "unknown" || sendState === "held") return;
     setBusy(true); setFailed(false);
     try {
       const result = await call<{ state: string }>({ action: "send", accountId: account, grantId: selected, sourceId: replySource.messageId, text: reply, confirmed: true });
@@ -98,6 +104,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     <label>{t("zaloPersonalRuntime.account")} <Select value={account} disabled={busy || ["starting", "connecting", "listening", "sending", "stopping"].includes(state)} onChange={event => setAccount(event.target.value)}>{accounts.map(value => <option value={value} key={value}>{value}</option>)}</Select></label>
     {failed && <p role="alert">{t("zaloPersonalRuntime.failed")}</p>}
     <p role="status">{t(`zaloPersonalRuntime.state.${state}`)}</p>
+    {autoState && <p role="status">{t(`zaloPersonalRuntime.autoState.${autoState}`)}</p>}
     <form className="grid gap-2" onSubmit={event => void enroll(event)}>
       <label>{t("zaloPersonalRuntime.kind")} <Select value={kind} onChange={event => setKind(event.target.value === "group" ? "group" : "direct")}>
         <option value="direct">{t("zaloPersonalRuntime.direct")}</option><option value="group">{t("zaloPersonalRuntime.group")}</option></Select></label>
@@ -106,21 +113,22 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
       <label><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> {t("zaloPersonalRuntime.confirm")}</label>
       <button className="ui-button justify-self-start" disabled={busy || !confirmed || ["starting", "connecting", "listening", "sending", "stopping"].includes(state)}>{t("zaloPersonalRuntime.enroll")}</button>
     </form>
-    {grants.length > 0 && <><label>{t("zaloPersonalRuntime.scope")} <Select value={selected} disabled={busy || ["starting", "connecting", "listening", "sending", "stopping"].includes(state)} onChange={event => { setSelected(event.target.value); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); }}>
+    {grants.length > 0 && <><label>{t("zaloPersonalRuntime.scope")} <Select value={selected} disabled={busy || ["starting", "connecting", "listening", "sending", "stopping"].includes(state)} onChange={event => { setSelected(event.target.value); setAutomatic(false); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); }}>
       <option value="">{t("zaloPersonalRuntime.choose")}</option>{grants.map(row => <option key={row.grantId} value={row.grantId}>{row.conversationType}: {row.conversationId} / {row.senderId}</option>)}</Select></label>
+      {autoAvailable ? <label><input type="checkbox" checked={automatic} disabled={busy || state !== "stopped"} onChange={event => setAutomatic(event.target.checked)} /> {t("zaloPersonalRuntime.autoConfirm")}</label> : <p>{t("zaloPersonalRuntime.autoUnavailable")}</p>}
       <div className="flex flex-wrap gap-2"><button type="button" className="ui-button" disabled={busy || !selected || state !== "stopped"} onClick={() => void control("start")}>{t("zaloPersonalRuntime.start")}</button>
         <button type="button" className="ui-button" disabled={busy || state === "stopped"} onClick={() => void control("stop")}>{t("zaloPersonalRuntime.stop")}</button>
         <button type="button" className="ui-button" disabled={busy || !selected} onClick={() => void control("read")}>{t("zaloPersonalRuntime.read")}</button></div>
       <label><input type="checkbox" checked={removeConfirmed} onChange={event => setRemoveConfirmed(event.target.checked)} /> {t("zaloPersonalRuntime.revokeConfirm")}</label>
       <button type="button" className="ui-button justify-self-start" disabled={busy || !selected || !removeConfirmed} onClick={() => void control("revoke")}>{t("zaloPersonalRuntime.revoke")}</button></>}
     {events && <ol className="grid gap-2">{events.map(event => <li key={event.messageId} className="whitespace-pre-wrap break-words">{event.text}
-      <button type="button" className="ui-button ml-2" disabled={busy || state !== "listening" || sendState === "unknown" || sendState === "held"}
+      <button type="button" className="ui-button ml-2" disabled={busy || state !== "listening" || autoState === "unknown" || sendState === "unknown" || sendState === "held"}
         onClick={() => { setReplySource(event); setReply(""); setSendConfirmed(false); setSendState(undefined); }}>{t("zaloPersonalRuntime.reply")}</button></li>)}</ol>}
     {replySource && <div className="grid gap-2"><p>{t("zaloPersonalRuntime.replyTarget")} {grants.find(row => row.grantId === selected)?.conversationId}</p>
       <p className="whitespace-pre-wrap break-words">{replySource.text}</p>
       <label>{t("zaloPersonalRuntime.replyText")} <textarea className={SETTINGS_INPUT} maxLength={2000} value={reply} onChange={event => { setReply(event.target.value); setSendConfirmed(false); }} /></label>
       <label><input type="checkbox" checked={sendConfirmed} onChange={event => setSendConfirmed(event.target.checked)} /> {t("zaloPersonalRuntime.sendConfirm")}</label>
-      <button type="button" className="ui-button justify-self-start" disabled={busy || !sendConfirmed || !reply.trim() || state !== "listening" || sendState === "unknown" || sendState === "held"}
+      <button type="button" className="ui-button justify-self-start" disabled={busy || !sendConfirmed || !reply.trim() || state !== "listening" || autoState === "unknown" || sendState === "unknown" || sendState === "held"}
         onClick={() => void sendReply()}>{t("zaloPersonalRuntime.send")}</button>
       {sendState && <p role="status">{t(`zaloPersonalRuntime.sendState.${sendState}`)}</p>}</div>}
   </section>;

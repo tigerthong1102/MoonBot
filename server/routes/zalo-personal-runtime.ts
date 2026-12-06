@@ -11,7 +11,7 @@ const action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list"), accountId: id }).strict(),
   z.object({ action: z.literal("enroll"), accountId: id, conversationId: id, senderId: id,
     conversationType: z.enum(["direct", "group"]), confirmed: z.literal(true) }).strict(),
-  z.object({ action: z.literal("start"), accountId: id, grantId }).strict(),
+  z.object({ action: z.literal("start"), accountId: id, grantId, automatic: z.boolean().optional(), autoConfirmed: z.literal(true).optional() }).strict(),
   z.object({ action: z.literal("stop"), accountId: id }).strict(),
   z.object({ action: z.literal("status"), accountId: id }).strict(),
   z.object({ action: z.literal("read"), accountId: id, grantId }).strict(),
@@ -33,7 +33,7 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
       const input = parsed.data;
       if (!enabled() || res.destroyed) return;
       if (input.action === "stop") return json(res, 200, { state: runtime.stop(input.accountId) ? "stopped" : "stopping" });
-      if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId) });
+      if (input.action === "status") return json(res, 200, { state: runtime.status(input.accountId), autoAvailable: runtime.autoAvailable(), autoState: runtime.autoStatus(input.accountId) });
       if (!(await login.list()).includes(input.accountId) || !enabled() || res.destroyed) return json(res, 409, { error: "account-unavailable" });
       if (input.action === "send") {
         const result = await runtime.send(input.accountId, input.grantId, input.sourceId, input.text);
@@ -41,9 +41,10 @@ export function createZaloPersonalRuntimeRoutes(local: boolean, enabled: () => b
         return;
       }
       if (input.action === "start") {
+        if (input.automatic && !input.autoConfirmed) return json(res, 400, { error: "confirmation-required" });
         const disconnect = () => runtime.stop(input.accountId); res.once("close", disconnect);
-        try { await runtime.start(input.accountId, input.grantId); } finally { res.off("close", disconnect); }
-        if (!res.destroyed) return json(res, 200, { state: runtime.status(input.accountId) });
+        try { await runtime.start(input.accountId, input.grantId, input.automatic === true); } finally { res.off("close", disconnect); }
+        if (!res.destroyed) return json(res, 200, { state: runtime.status(input.accountId), autoState: runtime.autoStatus(input.accountId) });
         runtime.stop(input.accountId); return;
       }
       let release: (() => void) | undefined, unblock: (() => void) | undefined;

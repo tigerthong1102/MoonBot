@@ -14,7 +14,7 @@ import { createZaloPersonalRuntimeRoutes } from "./zalo-personal-runtime.ts";
 it("requires an owner-authorized account and restricts each scope to its account", async () => {
   const home = mkdtempSync(join(tmpdir(), "zalo-personal-route-"));
   const login = { list: async () => ["123"] } as unknown as ReturnType<typeof createZaloPersonalLogin>;
-  const unblock = vi.fn(), runtime = { stop: vi.fn(), status: () => "stopped", blockAccount: () => unblock } as unknown as ReturnType<typeof createZaloPersonalRuntime>;
+  const unblock = vi.fn(), start = vi.fn(async () => true), runtime = { stop: vi.fn(), status: () => "stopped", start, autoStatus: () => "idle", autoAvailable: () => true, blockAccount: () => unblock } as unknown as ReturnType<typeof createZaloPersonalRuntime>;
   let auth: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
   const open = () => new DatabaseSync(join(home, "inbox.sqlite"));
   const route = createZaloPersonalRuntimeRoutes(true, () => true, runtime, login, open, () => () => {});
@@ -31,6 +31,9 @@ it("requires an owner-authorized account and restricts each scope to its account
     expect((await call({ action: "enroll", accountId: "123", conversationId: "321", senderId: "999", conversationType: "direct", confirmed: true })).status).toBe(400);
     const response = await call({ action: "enroll", accountId: "123", conversationId: "321", senderId: "321", conversationType: "direct", confirmed: true });
     expect(response.status).toBe(200); const { grantId } = await response.json() as { grantId: string };
+    expect((await call({ action: "start", accountId: "123", grantId, automatic: true })).status).toBe(400);
+    expect((await call({ action: "start", accountId: "123", grantId, automatic: true, autoConfirmed: true })).status).toBe(200);
+    expect(start).toHaveBeenCalledExactlyOnceWith("123", grantId, true);
     expect((await call({ action: "read", accountId: "999", grantId })).status).toBe(409);
     expect(await (await call({ action: "read", accountId: "123", grantId })).json()).toEqual({ events: [] });
     expect(await (await call({ action: "revoke", accountId: "123", grantId, confirmed: true })).json()).toEqual({ removed: true });

@@ -12,10 +12,10 @@ it("requires owner consent before enabling an explicit direct scope", async () =
   setLocale("vi"); const calls: string[] = [], requests: Record<string, string>[] = [], grantId = "71ab96cd-b118-4055-9f3f-d8d1b66ee900";
   vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body)); calls.push(body.action); requests.push(body);
-    if (body.action === "status") return Response.json({ state: "stopped" });
+    if (body.action === "status") return Response.json({ state: "stopped", autoAvailable: true });
     if (body.action === "list") return Response.json({ grants: [] });
     if (body.action === "enroll") return Response.json({ grantId });
-    if (body.action === "start") return Response.json({ state: "listening" });
+    if (body.action === "start") return Response.json({ state: "listening", autoState: "idle" });
     if (body.action === "read") return Response.json({ events: [{ messageId: "42", timestamp: 1800000000000, text: "fixture" }] });
     if (body.action === "send") return Response.json({ state: "sent" });
     return Response.json({ state: "stopped" });
@@ -31,8 +31,11 @@ it("requires owner consent before enabling an explicit direct scope", async () =
     await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
     expect(calls).toContain("enroll");
     expect(requests.find(row => row.action === "enroll")).toMatchObject({ accountId: "123", conversationId: "321", senderId: "321", conversationType: "direct", confirmed: true });
+    const automatic = Array.from(host.querySelectorAll("label")).find(label => label.textContent?.includes("Cho phép mô hình cục bộ"))!;
+    await act(async () => { automatic.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
     const start = Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Bắt đầu nhận"))!;
     await act(async () => { start.click(); });
+    expect(requests.find(row => row.action === "start")).toMatchObject({ automatic: true, autoConfirmed: true });
     expect(host.textContent).toContain("Đang nhận tin");
     const read = Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Xem tin đã nhận"))!;
     await act(async () => { read.click(); }); expect(host.textContent).toContain("fixture");

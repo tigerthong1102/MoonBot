@@ -398,6 +398,20 @@ it("lists learning with saved lessons without loading unbounded history", async 
   } finally { path.mockRestore(); }
 });
 
+it("releases an explicitly selected history that fits each fresh preview snapshot", async () => {
+  const f = await fixture(false, undefined, false, true);
+  expect((await f.call("/lessons", f.approved)).status).toBe(200);
+  const at = Date.now(), text = "x".repeat(9_000);
+  f.store.appendLinkedMessages(f.thread, Array.from({ length: 450 }, (_, i) => ({
+    sourceId: String(i), message: { at: at + i, role: "bot", kind: "text", text },
+  })));
+  const request = { ...f.version(), question: f.approved.question };
+  expect((await f.call("/lookup", request)).data.lesson?.answer).toBe(f.approved.answer);
+  const key = (await f.call()).data.preview!.key;
+  expect((await f.call("/preview", { ...request, key, useProvider: true, useMemory: true })).status).toBe(200);
+  expect(f.writer).toHaveBeenCalledOnce();
+});
+
 it("hides saved lessons when source ownership cannot be checked within the budget", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", f.approved)).status).toBe(200);

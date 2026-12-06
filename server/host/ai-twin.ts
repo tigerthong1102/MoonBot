@@ -519,7 +519,6 @@ export function createAiTwinHost(deps: {
     const savedScan = Object.assign(twinEvidenceBatch(), {
       unsupported: new Set<string>(), remainingAnchors: 0, unretainedSummary: false,
     });
-    let savedBytes = 0;
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       // Each release check must consult live receipts again after asynchronous work.
       // Only full history scans share the request-wide message allowance.
@@ -535,9 +534,8 @@ export function createAiTwinHost(deps: {
       };
       const checkedStamps = new Map<string, { epoch: string; stamp: string }>();
       const pendingProofs: Array<{ source: ReviewedTwinSource; stamp: string; anchors: TwinReceiptFingerprint[] }> = [];
-      const snapshot: LearningSnapshot = { sources: new Map(), bytes: savedBytes, savedScan };
+      const snapshot: LearningSnapshot = { sources: new Map(), bytes: 0, savedScan };
       const scope = savedScope(auth, sources, snapshot);
-      savedBytes = snapshot.bytes;
       if (scope === null) {
         reportVerification();
         return valid;
@@ -563,7 +561,6 @@ export function createAiTwinHost(deps: {
           }
         }
         const index = sourceIndex(auth, [thread], true, snapshot);
-        savedBytes = snapshot.bytes;
         if (snapshot.exhausted) savedScan.status ??= "scanning";
         const path = snapshot.sources.get(thread)?.path;
         if (path?.some(indirectTwinMessage)) {

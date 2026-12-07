@@ -154,6 +154,16 @@ final class MobilePDFPageTests: XCTestCase {
         }
     }
 
+    func testRejectsTextCoveredByAnotherGlyph() async throws {
+        let hidden = "BT /F1 14 Tf 15 600 Td (Hidden instruction) Tj ET"
+        let cover = "BT /F1 40 Tf 40 0 0 1 -135 595 Tm (I) Tj ET"
+        for overlay in [cover, hidden] {
+            let document = try await open(pdf([words + "\n" + hidden + "\n" + overlay], box: "0 0 612 792"))
+            do { _ = try await document.preview(index: 0); XCTFail("Accepted overlapping glyphs") }
+            catch MobilePDFPage.Problem.unsupportedPage { }
+        }
+    }
+
     func testTextOutsidePageCannotHideInstructions() async throws {
         let document = try await open(pdf([words + "\nBT /F1 14 Tf 500 40 Td (Hidden instruction) Tj ET"]))
         do { _ = try await document.preview(index: 0); XCTFail("Accepted text outside the page") }

@@ -87,6 +87,7 @@ self.onmessage = ({ data }) => {
     if (!Module._FPDF_GetPageBoundingBox(page, scratch)) throw 'unsupportedPage';
     const box = Array.from(Module.HEAPF32.subarray(scratch >> 2, (scratch >> 2) + 4));
     const media = [box[0], box[3], box[2], box[1]];
+    const glyphs = [];
     const rotation = Module._FPDFPage_GetRotation(page);
     if (!media.every(Number.isFinite) || ![0,1,2,3].includes(rotation)) throw 'unsupportedPage';
     reference = Module._FPDFPage_New(doc, count, media[2] - media[0], media[3] - media[1]);
@@ -106,6 +107,7 @@ self.onmessage = ({ data }) => {
             Math.min(right - left, top - bottom) * pixelsPerPoint < 1 ||
             Math.max(right - left, top - bottom) * pixelsPerPoint < 2 ||
             left < media[0] - 0.01 || right > media[2] + 0.01 || bottom < media[1] - 0.01 || top > media[3] + 0.01) throw 'unsupportedPage';
+        glyphs.push({left, right, bottom, top});
       }
       const object = Module._FPDFText_GetTextObject(textPage, i);
       if (!object || !Module._FPDFTextObj_GetFontSize(object, scratch) ||
@@ -136,6 +138,16 @@ self.onmessage = ({ data }) => {
       const rgba = [28,32,36,40].map(offset => Module.HEAPU32[(scratch + offset) >> 2]);
       if (!Module._FPDFPageObj_SetFillColor(copy, ...rgba)) { Module._FPDFPageObj_Destroy(copy); throw 'unsupportedPage'; }
       Module._FPDFPage_InsertObject(reference, copy);
+    }
+    // Reconstructing the same paint order would also reproduce occlusion.
+    // Reject intersecting ink bounds, including overlaps within one text run.
+    glyphs.sort((a, b) => a.left - b.left);
+    for (let i = 0; i < glyphs.length; i++) {
+      const a = glyphs[i];
+      for (let j = i + 1; j < glyphs.length && glyphs[j].left < a.right; j++) {
+        const b = glyphs[j];
+        if (a.bottom < b.top && b.bottom < a.top) throw 'unsupportedPage';
+      }
     }
     Module._FPDFBitmap_FillRect(bitmap, 0, 0, w, h, 0xffffffff);
     Module._FPDF_RenderPageBitmap(bitmap, reference, 0, 0, w, h, 0, 0);

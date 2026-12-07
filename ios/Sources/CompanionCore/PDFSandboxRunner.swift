@@ -74,6 +74,11 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
                 pending = continuation
                 let config = WKWebViewConfiguration()
                 config.websiteDataStore = .nonPersistent()
+                // The parser view is deliberately detached. Keep its worker
+                // schedulable until completion or the existing hard deadline.
+                if #available(macOS 14.0, iOS 17.0, *) {
+                    config.preferences.inactiveSchedulingPolicy = .none
+                }
                 config.setURLSchemeHandler(self, forURLScheme: "startupbotpdf")
                 config.userContentController.add(self, name: "result")
                 let view = WKWebView(frame: .zero, configuration: config)

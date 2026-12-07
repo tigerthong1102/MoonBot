@@ -1441,7 +1441,7 @@ it.each(["selected", "all", "membership-race", "revoke-race", "expired-lease"] a
   15000,
 );
 
-async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number) {
+async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number, personalized = false) {
   const { generatedGrantMessage, generatedPostMessage } = await import("../../../electron/twin-generated-message.mjs");
   const enabled = { INBOX_GENERATED_ANSWER: "1" };
   const db = env.INBOX_DB,
@@ -1495,7 +1495,7 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
     await api(desktop.cookie, undefined, "?rooms=1")
   ).json<{ rooms: { ref: string; id: string }[] }>();
   const roomRef = choices.rooms.find((r) => r.id === room)!.ref;
-  const provider = { key: uuid(), name: "Fixture", model: "fixture-model", destination: "https://model.example.test" };
+  const provider = { key: uuid(), name: "Fixture", model: "fixture-model", destination: "https://model.example.test", ...(personalized && { release: "a".repeat(64), recipient: peer.id }) };
   const expires = Date.now() + 540000,
     fields = { origin, owner, id, twin, revision: 1, pairing, provider, expires, rooms: broad ?? [roomRef],dailyLimit };
   const grant = await api(desktop.cookie, {
@@ -1531,9 +1531,10 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
     job: { source: number; room: string; nonce: string; expires: number },
     inputHash: string,
     answer: string,
+    legacy = false,
   ) => {
-    const signature = await sign(generatedPostMessage({ ...fields, ...job, inputHash, answer }));
-    return { action: "finish", source: job.source, nonce: job.nonce, answer, signature };
+    const signature = await sign(generatedPostMessage({ ...fields, ...job, reviewed: legacy ? undefined : true, release: provider.release, recipient: provider.recipient, inputHash, answer }));
+    return { action: "finish", source: job.source, nonce: job.nonce, answer, ...(legacy ? {} : { reviewed: true }), signature };
   };
   return {
     room,
@@ -2123,4 +2124,35 @@ it("preserves owner Stop while rollout is disabled and never renews after it is 
   expect(await stopped.json()).toMatchObject({ revoked: true, id: f.id });
   expect((await f.api(f.desktop.cookie, { action: "lease" })).status).toBe(409);
   expect(await generatedNotice(f, f.room)).toBeUndefined();
+});
+
+it("accepts a previous desktop signature for an existing current-message-only grant", async () => {
+  const f = await generatedFixture();
+  expect((await f.approve()).ok).toBe(true);
+  await f.post("Can you help?");
+  const job = (await f.claim())!;
+  const input = await (await f.dispatch(job)).json<{ inputHash: string }>();
+  const signed = await f.finish(job, input.inputHash, "A current reply", true);
+  expect((await f.api(f.desktop.cookie, signed)).ok).toBe(true);
+});
+
+it("requires a named direct recipient and separate approval to post a personalized generated reply", async () => {
+  const f = await generatedFixture(false, false, undefined, undefined, true);
+  expect((await f.approve()).status).toBe(409);
+  expect((await f.approve("generated-approved-lesson-v4")).status).toBe(200);
+  const notice = async (params: string) => (await call("twin-generated?notice=" + f.room + params, f.peer.cookie, undefined, { INBOX_GENERATED_ANSWER: "1" })).json<{ notice: { id: string; personalized: boolean } | null }>();
+  expect((await notice("")).notice).toBeNull();
+  const consent = (await notice("&personalized=1")).notice!;
+  expect(consent.personalized).toBe(true);
+  expect(consent.id).not.toBe(f.id);
+  await f.post("No consent", f.id);
+  expect(await f.claim()).toBeNull();
+  await f.post("Use the approved information?", consent.id);
+  const job = (await f.claim())!;
+  const input = await (await f.dispatch(job)).json<{ inputHash: string }>();
+  const signed = await f.finish(job, input.inputHash, "Owner-approved answer");
+  const { reviewed: removed, ...unreviewed } = signed;
+  expect(removed).toBe(true);
+  expect((await f.api(f.desktop.cookie, unreviewed)).status).toBe(409);
+  expect((await f.api(f.desktop.cookie, signed)).ok).toBe(true);
 });

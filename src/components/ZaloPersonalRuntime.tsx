@@ -89,7 +89,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
       if (result.state === "unavailable") { setFailed(true); setSendConfirmed(false); return; }
       if (!["sent", "already-sent", "unknown", "held"].includes(result.state)) throw Error();
       setSendState(result.state as "sent" | "already-sent" | "unknown" | "held"); setSendConfirmed(false);
-      if (result.state === "sent" || result.state === "already-sent") setReply("");
+      if (result.state === "sent" || result.state === "already-sent") setReply(current => current === reply ? "" : current);
     } catch { setSendState("unknown"); setSendConfirmed(false); } finally { setBusy(false); }
   }
   if (!available) return null;

@@ -288,18 +288,30 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         sessions.issue(res, user.id, accountToken);
         return json(200, { ok: true });
       }
-      session = sessions.read(req, companion);
+      const logout = method === "POST" && (path === "/mobile/logout" || path === "/api/auth/logout");
+      session = sessions.read(req, companion, logout);
       const scheduleGeneration = routines?.generation(session.owner) ?? 0;
       session.scheduleGeneration = scheduleGeneration;
       session.transferSource = companion && req.headers["x-startupbot-transfer-source"] === "1";
-      if (method === "POST" && (path === "/mobile/logout" || path === "/api/auth/logout")) {
+      if (logout) {
+        // Block this session and invalidate its scheduled work atomically.
+        // A retry of an unconfirmed logout must not cancel newly created work.
         ledger.tx(() => {
-          routines?.revokeOwner(session.owner);
-          sessions.revoke(res, session.hash);
+          if (sessions.beginLogout(session.hash)) routines?.revokeOwner(session.owner);
         });
         try { await accounts.signOut(session.token); } catch (error) {
           if (!(error instanceof ControlPlaneError)) throw error;
+          // A previous sign-out may have succeeded despite a lost response.
+          // Only regard a 401 as confirmation after the issuer also rejects
+          // this credential at its account endpoint.
+          let confirmed = false;
+          if (error.status === 401) {
+            try { await accounts.me(session.token); }
+            catch (check) { confirmed = check instanceof ControlPlaneError && check.status === 401; }
+          }
+          if (!confirmed) throw new Fault(503, "logout_unconfirmed");
         }
+        sessions.revoke(res, session.hash);
         return json(200, { ok: true });
       }
       initialGeneration = historyGeneration(session.owner);

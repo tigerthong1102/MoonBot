@@ -209,6 +209,19 @@ it("stops schedules on sign-out",async()=>{
   expect(calls).toBe(0);
   expect(other.listing("alice").schedules[0].active).toBe(0);
 });
+it("does not cancel a new schedule when retrying an unconfirmed sign-out",async()=>{
+  const second=await f.login("alice");
+  await enable();
+  f.behavior.authOffline=true;
+  expect((await f.call("/logout",alice,{})).status).toBe(503);
+  expect(other.listing("alice").schedules[0].active).toBe(0);
+  f.behavior.authOffline=false;
+  const next={...body,id:randomUUID()};
+  const quote=await (await f.call("/ai-routines/quote",second,next)).json();
+  expect((await f.call("/ai-routines/enable",second,{...next,...quote,consent:"schedule-managed-ai"})).status).toBe(200);
+  expect((await f.call("/logout",alice,{})).status).toBe(200);
+  expect(other.listing("alice").schedules.find(row=>row.id===next.id).active).toBe(1);
+});
 it("preserves the hold after loss of a dispatched reply and never repeats that occurrence",async()=>{
  await enable();fail=true;await worker.tick();await other.tick();
  expect(calls).toBe(1);expect(other.listing("alice").runs[0].status).toBe("unconfirmed");

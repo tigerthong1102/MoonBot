@@ -43,9 +43,14 @@ self.onmessage = ({ data }) => {
       const clip = Module._FPDFPageObj_GetClipPath(object);
       if (clip && Module._FPDFClipPath_CountPaths(clip) > 0) throw 'unsupportedPage';
       if (!Module._FPDFPageObj_GetFillColor(object, colors, colors+4, colors+8, colors+12) || Module.HEAPU32[(colors+12)>>2] !== 255) throw 'unsupportedPage';
-      // The preview is painted on white, and white text is indistinguishable
-      // from that background even when reconstruction matches pixel-for-pixel.
-      if ([0, 4, 8].every(offset => Module.HEAPU32[(colors + offset) >> 2] === 255)) throw 'unsupportedPage';
+      // The preview has a white background. Reject low-contrast text that may
+      // be extracted but overlooked even when reconstruction pixels match.
+      const linear = [0, 4, 8].map(offset => {
+        const c = Module.HEAPU32[(colors + offset) >> 2] / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+      if (1.05 / (luminance + 0.05) < 4.5) throw 'unsupportedPage';
     }
     textPage = Module._FPDFText_LoadPage(page);
     if (!textPage) throw 'unsupportedPage';

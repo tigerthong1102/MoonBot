@@ -1,3 +1,8 @@
+export function visibleReviewText(value) {
+  return JSON.stringify(value).replace(/[\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu,
+    char => char.split("").map(unit => "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0")).join(""));
+}
+
 export function installExactReview({ api, me, t, el, generated = false }) {
   const mode = generated ? "generated" : "exact";
   const route = "twin-" + mode;
@@ -84,7 +89,7 @@ export function installExactReview({ api, me, t, el, generated = false }) {
         location.origin,
         me().email,
         ...(generated ? [g.provider.name, g.provider.model, g.provider.destination] : g.reviewer ? [g.question, g.answer] : []),
-        ...(g.provider?.release ? [t("personalInbox.personalizedScope"), t("personalInbox.temporaryLesson"), ...(g.reviewer && g.provider.lesson ? [g.provider.lesson.question, g.provider.lesson.answer, t("personalInbox.format" + g.provider.lesson.format)] : [])] : []),
+        ...(g.provider?.release ? [t("personalInbox.personalizedScope"), t("personalInbox.temporaryLesson"), ...(g.reviewer && g.provider.lesson ? [visibleReviewText(g.provider.lesson.question), visibleReviewText(g.provider.lesson.answer), t("personalInbox.format" + g.provider.lesson.format)] : [])] : []),
         names,
         ongoing ? t("personalInbox.generatedLeaseAt", {time:new Date(g.expires).toLocaleString()}) : new Date(g.expires).toLocaleString(),
         ...(ongoing && Number.isSafeInteger(g.authorizedUntil) ? [t("personalInbox.generatedAuthorityUntil", {time:new Date(g.authorizedUntil).toLocaleString()})] : []),

@@ -139,6 +139,12 @@ final class MobilePDFPageTests: XCTestCase {
         catch MobilePDFPage.Problem.unsupportedPage { }
     }
 
+    func testTextOutsidePageCannotHideInstructions() async throws {
+        let document = try await open(pdf([words + "\nBT /F1 14 Tf 500 40 Td (Hidden instruction) Tj ET"]))
+        do { _ = try await document.preview(index: 0); XCTFail("Accepted text outside the page") }
+        catch MobilePDFPage.Problem.unsupportedPage { }
+    }
+
     func testMalformedAndBounds() async throws {
         do { _ = try await open(Data("%PDF-broken".utf8)); XCTFail("Accepted malformed file") }
         catch MobilePDFPage.Problem.invalid {}

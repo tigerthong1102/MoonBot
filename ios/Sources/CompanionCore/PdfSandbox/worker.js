@@ -91,6 +91,14 @@ self.onmessage = ({ data }) => {
     for (let i = 0; i < chars; i++) {
       const code = Module._FPDFText_GetUnicode(textPage, i);
       if (Module._FPDFText_IsGenerated(textPage, i) === 1) continue;
+      // Do not import non-whitespace glyphs clipped by the page boundary:
+      // they could otherwise be in the extracted text but absent in preview.
+      if (!/\s/u.test(String.fromCodePoint(code))) {
+        if (!Module._FPDFText_GetCharBox(textPage, i, scratch + 64, scratch + 72, scratch + 80, scratch + 88)) throw 'unsupportedPage';
+        const [left, right, bottom, top] = [64, 72, 80, 88].map(offset => Module.HEAPF64[(scratch + offset) >> 3]);
+        if (![left, right, bottom, top].every(Number.isFinite) || left >= right || bottom >= top ||
+            left < media[0] - 0.01 || right > media[2] + 0.01 || bottom < media[1] - 0.01 || top > media[3] + 0.01) throw 'unsupportedPage';
+      }
       const object = Module._FPDFText_GetTextObject(textPage, i);
       if (!object || !Module._FPDFTextObj_GetFontSize(object, scratch) ||
           !Module._FPDFPageObj_GetMatrix(object, scratch + 4) ||

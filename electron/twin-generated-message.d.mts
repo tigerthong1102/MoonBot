@@ -2,8 +2,8 @@ export const generatedReviewWindowMs: number;
 export const generatedRoomLimit: 8;
 
 type Identity = { origin: string; owner: string; pairing: string; id: string };
-export function generatedGrantMessage(input: Identity & { dailyLimit?: number; twin: string; revision: number; rooms: string[]; expires: number; provider: { key: string; name: string; model: string; destination: string } }): string;
-export function generatedPostMessage(input: Identity & { dailyLimit?: number; source: number; room: string; rooms?: string[]; kind?: string; nonce: string; expires: number; inputHash: string; answer: string }): string;
+export function generatedGrantMessage(input: Identity & { dailyLimit?: number; twin: string; revision: number; rooms: string[]; expires: number; provider: { key: string; name: string; model: string; destination: string; release?: string; lesson?: { question: string; answer: string; format: string }; recipient?: string } }): string;
+export function generatedPostMessage(input: Identity & { dailyLimit?: number; source: number; room: string; rooms?: string[]; kind?: string; reviewed?: boolean; release?: string; recipient?: string; nonce: string; expires: number; inputHash: string; answer: string }): string;
 
 export function generatedRoomKinds(rooms: readonly string[]): ("direct" | "group")[];
 

@@ -23,6 +23,7 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
   openDatabase: () => DatabaseSync; acquireLease: (accountId: string) => () => void; client?: () => Client; now?: () => number; sendTimeoutMs?: number;
   autoConfig?: () => string | undefined; createDraft?: typeof createZaloOwnerDraft }) {
   let active: Active | undefined, last: { accountId: string; state: State } | undefined;
+  let draftCleanup: Promise<void> = Promise.resolve();
   const blocked = new Set<string>();
   const now = options.now ?? Date.now;
   function stop(accountId?: string, result: State = "stopped", force = false): boolean {
@@ -59,14 +60,24 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       if (signal?.aborted) cancel();
       const current = () => active === session && options.enabled() && !blocked.has(accountId) && !session?.pendingStop;
       if (!current()) throw Error("unavailable");
-      if (model) session.auto = createZaloPersonalAuto({ db, accountId, grantId, now,
+      const draft = model && (options.createDraft ?? createZaloOwnerDraft)(model);
+      if (draft) session.auto = createZaloPersonalAuto({ db, accountId, grantId, now,
         allowed: () => {
           if (!current() || session?.state !== "listening" || options.autoConfig?.() !== model) return false;
           const scope = inbox.grant(grantId);
           return !!scope && scope.adapter === "personal" && scope.accountId === accountId && scope.senderId === grant.senderId &&
             scope.conversationId === grant.conversationId && scope.conversationType === grant.conversationType;
         },
-        draft: (options.createDraft ?? createZaloOwnerDraft)(model), pendingSend: () => session?.sendingDone,
+        draft: async (text, draftSignal, beforePrompt) => {
+          const previous = draftCleanup;
+          let releaseDraft!: () => void;
+          draftCleanup = new Promise<void>(resolve => { releaseDraft = resolve; });
+          try {
+            await previous;
+            if (draftSignal.aborted || !beforePrompt()) return undefined;
+            return await draft(text, draftSignal, beforePrompt);
+          } finally { releaseDraft(); }
+        }, pendingSend: () => session?.sendingDone,
         send: (sourceId, text) => send(accountId, grantId, sourceId, text) });
       const saved = await options.credentials.request("get", accountId);
       if (!current() || !saved.credential) throw Error("unavailable");

@@ -168,3 +168,5 @@ header strong { display: none; }
 }
 
 #twin-pairing code, #twin-pair-fingerprint { overflow-wrap: anywhere; }
+
+#generated-terms p { overflow-wrap: anywhere; white-space: pre-wrap; }

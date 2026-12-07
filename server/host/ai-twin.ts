@@ -1,6 +1,7 @@
 import { collectTwinHistoryActors, createTwinOwnerHistoryCheckpoints } from "../ai-twin-owner-history.ts";
 import { createTwinEvidenceCheckpoints, twinEvidenceBatch, type TwinEvidenceBatch, type TwinEvidenceAuthority } from "./ai-twin-evidence-checkpoints.ts";
 import { createTwinPersonalSourceDiscovery } from "./ai-twin-personal-sources.ts";
+import { MAX_TWIN_HISTORY_MESSAGES } from "../twin-evidence-limits.ts";
 import { twinSourceIndex, type ReviewedTwinSource, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
@@ -19,7 +20,7 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
 type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch };
-const MAX_TWIN_EVIDENCE_MESSAGES = 2_000;
+const MAX_TWIN_EVIDENCE_MESSAGES = MAX_TWIN_HISTORY_MESSAGES;
 const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => holdsCredential(value) || redactSecretsInText(value) !== value);
 
@@ -212,7 +213,6 @@ export function createAiTwinHost(deps: {
           batch.remainingMessages -= count;
         }
         const desktopUsers = desktopEpoch && history ? history.filter(row => row.role === "user") : undefined;
-        if (desktopUsers && desktopUsers.length > 128) return [{ thread, message: "#limit", text: "\u0000", ts: 0, evidenceOnly: true as const, incompleteEvidence: true as const }];
         const verified = !desktopEpoch || (history && desktopUsers && history.every(row =>
           (row.role === "user" || row.role === "bot" || row.role === "system") && (row.kind === "text" || row.kind === "compaction") &&
           !row.card && !row.peerAsk && !row.automation && !row.webhookPost && !row.routineRun) && deps.desktopProof!.proves(desktopEpoch, thread, desktopUsers));

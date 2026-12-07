@@ -50,6 +50,24 @@ it("refuses imported and phone-created conversation origins", () => {
   expect(proof.ownsThread(f.epoch, f.bot.id, f.thread)).toBe(false);
 });
 
+it("checks receipt batches beyond 128 messages and refuses a missing receipt in a later batch", async () => {
+  const f = fixture();
+  const rows: Message[] = [];
+  for (let n = 0; n < 260; n++) {
+    const sendId = randomUUID(), text = `Synthetic owner message ${n}.`;
+    const result = await proof.capture(owner, f.thread, sendId, text, () => f.epoch, async () => ({
+      ok: true, threadId: f.thread, message: f.store.appendMessage(f.thread, { role: "user", kind: "text", sendId, text }),
+    }));
+    if (!("message" in result)) throw new Error("Missing chat message");
+    rows.push(result.message);
+  }
+  expect(proof.proves(f.epoch, f.thread, rows)).toBe(true);
+  const changed = rows[200]!;
+  f.store.patchMessage(f.thread, changed.id, { text: "Changed after approval." });
+  expect(proof.proves(f.epoch, f.thread, rows)).toBe(false);
+  expect(proof.proves(randomUUID(), f.thread, rows)).toBe(false);
+});
+
 it("keeps a committed chat message when staging its learning receipt fails", async () => {
   const f = fixture();
   prepared("CREATE TEMP TRIGGER reject_twin_proof BEFORE INSERT ON desktop_twin_sends BEGIN SELECT RAISE(ABORT,'fixture failure'); END").run();

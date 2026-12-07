@@ -264,6 +264,82 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun `managed schedule displays the exact quote and sends consent only on confirmation`() {
+        val empty = """{"schedules":[],"runs":[]}"""
+        answerAction = { request ->
+            when(request.path) {
+                "/api/ai-routines/quote" -> json("""{"model":"fixture-model","quoteId":"grant-quote","perRunMicros":12500,"totalMicros":12500,"nextAt":20000,"expires":90000}""")
+                "/api/ai-routines/receipt" -> json("""{"schedule":null}""")
+                else -> json(empty)
+            }
+        }
+        mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Instruction for the AI").performTextInput("fixture prompt")
+        compose.onNodeWithText("Review schedule and cost").performScrollTo().performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("external AI provider",substring=true).assertExists()
+        compose.onNodeWithText("Maximum total: USD 0.0125").assertExists()
+        compose.onNodeWithText("Authorization expires:",substring=true).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
+        compose.onNodeWithText("Review schedule and cost").performScrollTo().performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Authorize schedule").performClick()
+        compose.waitUntil(10000) { requests.any {it.path=="/api/ai-routines/enable"} }
+        val saved=org.json.JSONObject(requests.single {it.path=="/api/ai-routines/enable"}.body.readUtf8())
+        assertEquals("alice",saved.getString("account"))
+        assertEquals("schedule-managed-ai",saved.getString("consent"))
+        assertEquals("grant-quote",saved.getString("quoteId"))
+        assertEquals(90000,saved.getInt("expires"))
+    }
+
+    @Test
+    fun `server active grant remains revocable despite device time past expiry`() {
+        answerAction = { json("""{"schedules":[{"id":"r","prompt":"daily","time":"09:00","timeZone":"UTC","model":"fixture","remaining":1,"active":1,"version":2,"expires":1,"cap":100}],"runs":[]}""") }
+        mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Stop future runs").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Stop future runs").performClick()
+        compose.waitUntil(10000) { requests.any {it.path=="/api/ai-routines/revoke"} }
+    }
+
+    @Test
+    fun `replacing the client under the same id closes the old instruction editor`() {
+        answerAction = { json("""{"schedules":[],"runs":[]}""") }
+        val replacing=CompletableDeferred<Unit>()
+        val resume=CompletableDeferred<Unit>()
+        mount(mobile=true,beforeConnectionSave={replacing.complete(Unit);resume.await()}) {
+            ManagedAiScheduleButton(scene.session,"thread-fixture")
+        }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Instruction for the AI").performTextInput("alice private instruction")
+        compose.runOnIdle {assertTrue(scene.session.updateAddress(server.url("/").toString()))}
+        compose.waitUntil(10000) {replacing.isCompleted}
+        compose.runOnIdle {resume.complete(Unit)}
+        compose.waitUntil(10000) { compose.onAllNodesWithText("alice private instruction").fetchSemanticsNodes().isEmpty() }
+        assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
+    }
+
+    @Test
+    fun `failed poll hides a draft until the same account is verified again`() {
+        val offline=java.util.concurrent.atomic.AtomicBoolean(false)
+        answerAction = { if (offline.get()) MockResponse().setResponseCode(503) else json("""{"schedules":[],"runs":[]}""") }
+        mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) {compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("Instruction for the AI").performTextInput("unsubmitted instruction")
+        offline.set(true);compose.onNodeWithText("Refresh").performClick()
+        compose.waitUntil(10000) {compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isEmpty()}
+        assertTrue(compose.onAllNodesWithText("unsubmitted instruction").fetchSemanticsNodes().isEmpty())
+        offline.set(false);compose.onNodeWithText("Refresh").performClick()
+        compose.waitUntil(10000) {compose.onAllNodesWithText("unsubmitted instruction").fetchSemanticsNodes().isNotEmpty()}
+        assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
+    }
+
+    @Test
     @Config(qualifiers = "w390dp-h844dp")
     fun `native Today shows completed chats and defers deletion for Undo and uses the displayed revision`() {
         answerAction = { json("""{"account":"alice","revision":8,"reminders":[]}""") }

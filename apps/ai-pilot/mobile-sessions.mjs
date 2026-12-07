@@ -55,7 +55,7 @@ export function mobileSessions(db) {
     res.setHeader("Set-Cookie", name + "=" + flags + "; Max-Age=0");
   }
   function beginLogout(hash) {
-    db.prepare("INSERT OR IGNORE INTO mobile_pending_logout(session) VALUES (?)").run(hash);
+    return db.prepare("INSERT OR IGNORE INTO mobile_pending_logout(session) VALUES (?)").run(hash).changes;
   }
   return { issue, read, revoke, beginLogout };
 }

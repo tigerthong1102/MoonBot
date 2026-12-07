@@ -144,6 +144,16 @@ class ChatActionsTest {
     }
 
     @Test
+    @org.robolectric.annotation.Config(sdk = [35])
+    fun `PDF preview is available only on supported standalone chats`() {
+        val mobile = ChatActions.sheet(Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = false,
+            desktopControls = false, canImportText = true)
+        assertTrue(mobile.single { it.id == ChatActionId.PDF }.enabled)
+        val desktop = ChatActions.sheet(Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = true)
+        assertTrue(desktop.none { it.id == ChatActionId.PDF })
+    }
+
+    @Test
     fun `standalone chat enables text import without enabling desktop attachments`() {
         val actions = ChatActions.sheet(
             Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = false,

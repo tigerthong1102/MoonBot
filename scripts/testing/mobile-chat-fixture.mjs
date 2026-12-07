@@ -16,7 +16,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     catalog:join(dir, "catalog.json"), masterKey:randomBytes(32).toString("base64"), managementKey:"fixture-only" };
   const save = () => writeFileSync(settings.catalog, JSON.stringify(config));
   save();
-  const tokens = new Map(), codes = new Set(), generations = [];
+  const tokens = new Map(), codes = new Set(), generations = [], scheduleProofs = new Map();
   const behavior = { oauthLimit:1, keyCalls:0, chatKeys:[], delay:5, finish:"stop", disconnect:false, authOffline:false };
   function grant(id) {
     ledger.issue(id);
@@ -29,6 +29,14 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     if (url.origin === settings.accountOrigin) {
       if (behavior.authOffline) throw new Error("fixture offline");
       const token = new Headers(init.headers).get("authorization")?.slice(7);
+      if (url.pathname === "/v1/mobile-schedule-proof" && tokens.has(token)) {
+        const proof = randomUUID(); scheduleProofs.set(proof, token);
+        return Response.json({proof,expiresAt:behavior.scheduleExpiry ?? Date.now()+60*86400000});
+      }
+      if (url.pathname === "/v1/mobile-schedule-proof/check") {
+        const user = tokens.get(scheduleProofs.get(body.proof));
+        return Response.json({active:Boolean(user),owner:user?.id ?? null});
+      }
       if (url.pathname.endsWith("/send-verification-otp")) {
         codes.add(body.email);
         return Response.json({ success:true });

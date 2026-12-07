@@ -253,6 +253,7 @@ fun SettingsScreen(
                         key(id) {
                             AccountUsageButton(session, id)
                             NativeTodayButton(session, id)
+                            ManagedAiScheduleButton(session, id)
                             EraseMobileHistoryButton(session)
                         }
                     }

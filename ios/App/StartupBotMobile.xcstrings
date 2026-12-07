@@ -145,18 +145,18 @@
           }
         }
       },
-    "AI Routines need a connected workspace": {
+    "Workspace routines need a connected workspace": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lịch AI cần kết nối với không gian làm việc"
+            "value": "Lịch của không gian làm việc cần kết nối với không gian đó"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conecte um espaço de trabalho para usar as rotinas de IA"
+            "value": "As rotinas do espaço de trabalho precisam de uma conexão com esse espaço"
           }
         }
       }
@@ -177,18 +177,18 @@
         }
       }
     },
-    "AI routine reminders and results are unavailable in standalone chat.": {
+    "View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.": {
       "localizations": {
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chat độc lập chưa có thông báo nhắc lịch hoặc kết quả từ Lịch AI."
+            "value": "Xem kết quả AI cá nhân trong AI theo lịch. Hiện chưa có thông báo đẩy cho các lượt chạy này."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os lembretes e resultados das rotinas de IA não estão disponíveis no chat independente."
+            "value": "Veja os resultados pessoais em IA agendada. As notificações push dessas execuções não estão disponíveis."
           }
         }
       }

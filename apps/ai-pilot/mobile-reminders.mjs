@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const dailyTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
-function nextDaily(time, timeZone, now) {
+export function nextDaily(time, timeZone, now) {
   const {nextCronRuns} = require("../../shared/routine-schedule.ts");
   const [hour, minute] = time.split(":").map(Number);
   try {

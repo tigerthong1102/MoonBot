@@ -11698,6 +11698,7 @@
   "personalInbox.reviewedNotice": "Tin nhắn của bạn có thể được gửi tới {name} ({model}, {destination}). Chủ tài khoản phải duyệt câu trả lời của Twin trước khi đăng tại đây.",
   "personalInbox.personalizedNotice": "Nếu bạn đồng ý, tin nhắn của bạn cùng một cặp hỏi đáp và cách trình bày chủ tài khoản đã duyệt sẽ được gửi tới {name} ({model}, {destination}). Twin sẽ trả lời trong cuộc trò chuyện riêng này.",
   "personalInbox.personalizedConsent": "Cho phép đối với tin nhắn tiếp theo của tôi",
+  "personalInbox.temporaryLesson": "Inbox lưu tạm câu hỏi, câu trả lời và cách trình bày để duyệt lần hai. Dữ liệu được xóa sau khi duyệt, thu hồi hoặc ít lâu sau khi hết hạn.",
   "personalInbox.personalizedScope": "Cho phép nhà cung cấp sử dụng bài hỏi đáp và cách trình bày dưới đây cho đúng người nhận trong cuộc trò chuyện riêng này. Người nhận phải đồng ý cho từng tin nhắn.",
   "personalInbox.currentOnly": "Chỉ gửi tin nhắn đến",
   "personalInbox.shareLesson": "Cho phép dùng bài và cách trình bày này",

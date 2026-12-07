@@ -33,6 +33,7 @@ const providerShape = z.strictObject({
   key: uuid,
   release: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   recipient: uuid.optional(),
+  lesson: z.strictObject({ question: z.string().min(1).max(1000), answer: z.string().min(1).max(650), format: z.enum(["plain", "short", "list"]) }).optional(),
   model: label,
   name: label,
   destination: z
@@ -80,7 +81,7 @@ const body = z.discriminatedUnion("action", [
     review: uuid,
     purpose: z.enum([
       "generated-inbox-answer-v1",
-      "generated-approved-lesson-v4",
+      "generated-approved-lesson-v5",
       "generated-current-and-future-inbox-v2",
       "generated-while-online-v3",
     ]),
@@ -192,7 +193,11 @@ export async function inboxGeneratedAnswer(
         id: row.id,
         reviewer: Boolean(row.reviewer),
         enabled: row.after_seq !== null,
-        provider: JSON.parse(row.provider),
+        provider: (() => {
+          const provider = JSON.parse(row.provider);
+          if (!row.reviewer || row.after_seq !== null) delete provider.lesson;
+          return provider;
+        })(),
         rooms: JSON.parse(row.rooms),
         count: row.daily_limit === null ? row.attempts : row.usage_window,
         ...(row.daily_limit !== null && {
@@ -228,6 +233,7 @@ export async function inboxGeneratedAnswer(
     return json({ id: a.id, revoked: true });
   }
   if (a.action === "offer") {
+    if (Boolean(a.provider.release) !== Boolean(a.provider.lesson)) throw unavailable();
     await limitInboxAction(db, owner, "generated_offer", 6, 600000);
     if (Boolean(a.provider.release) !== Boolean(a.provider.recipient) ||
         (a.provider.release && (a.rooms.length !== 1 || generatedRoomKinds(a.rooms).length || a.dailyLimit !== undefined))) throw unavailable();
@@ -289,10 +295,10 @@ export async function inboxGeneratedAnswer(
         .bind(...args, a.review),
       db
         .prepare(
-          `UPDATE inbox_generated_grants SET review=NULL,after_seq=(SELECT COALESCE(max(seq),0) FROM inbox_posts),
+          `UPDATE inbox_generated_grants SET provider=json_remove(provider,'$.lesson'),review=NULL,after_seq=(SELECT COALESCE(max(seq),0) FROM inbox_posts),
          expires=CASE WHEN daily_limit IS NOT NULL THEN 0 ELSE expires END,
          authority_until=CASE WHEN daily_limit IS NOT NULL THEN MIN(authority_until,?7) END
-        WHERE ${reviewable} AND review=?5 AND ?6=CASE WHEN json_extract(provider,'$.release') IS NOT NULL THEN 'generated-approved-lesson-v4' WHEN daily_limit IS NOT NULL THEN 'generated-while-online-v3' WHEN EXISTS(SELECT 1 FROM json_each(rooms) WHERE value IN ('all-direct','all-managed-groups'))
+        WHERE ${reviewable} AND review=?5 AND ?6=CASE WHEN json_extract(provider,'$.release') IS NOT NULL THEN 'generated-approved-lesson-v5' WHEN daily_limit IS NOT NULL THEN 'generated-while-online-v3' WHEN EXISTS(SELECT 1 FROM json_each(rooms) WHERE value IN ('all-direct','all-managed-groups'))
           THEN 'generated-current-and-future-inbox-v2' ELSE 'generated-inbox-answer-v1' END AND NOT ${missingRoom("rooms", "?1")}
         AND NOT EXISTS(SELECT 1 FROM inbox_generated_rooms old JOIN json_each(inbox_generated_grants.rooms) pick ON old.room=substr(pick.value,1,36))`,
         )

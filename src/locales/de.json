@@ -4151,6 +4151,7 @@
   "personalInbox.reviewedNotice": "Ihre Nachricht kann an {name} ({model}, {destination}) gesendet werden. Der Kontoinhaber muss den Antwortentwurf des Twins vor der Veröffentlichung prüfen.",
   "personalInbox.personalizedNotice": "Mit Ihrer Zustimmung werden Ihre Nachricht, ein vom Kontoinhaber freigegebenes Frage-Antwort-Paar und dessen Format an {name} ({model}, {destination}) gesendet. Die Antwort des Twins erscheint in diesem Direktchat.",
   "personalInbox.personalizedConsent": "Für meine nächste Nachricht erlauben",
+  "personalInbox.temporaryLesson": "Inbox speichert Frage, Antwort und Format vorübergehend für die zweite Prüfung und löscht sie nach Freigabe, Widerruf oder kurz nach Ablauf.",
   "personalInbox.personalizedScope": "Ein freigegebenes Frage-Antwort-Paar samt Format für diesen Empfänger mit diesem Anbieter teilen. Der Empfänger muss jeder Nachricht einzeln zustimmen.",
   "personalInbox.currentOnly": "Nur die eingehende Nachricht senden",
   "personalInbox.shareLesson": "Dieses Frage-Antwort-Paar und Format erlauben",

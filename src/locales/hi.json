@@ -3773,6 +3773,7 @@
   "personalInbox.reviewedNotice": "आपका संदेश {name} ({model}, {destination}) को भेजा जा सकता है। यहाँ प्रकाशित करने से पहले खाता स्वामी को Twin के उत्तर की समीक्षा करनी होगी।",
   "personalInbox.personalizedNotice": "आपकी सहमति से आपका संदेश, खाता स्वामी का स्वीकृत एक प्रश्न और उत्तर तथा उसका प्रारूप {name} ({model}, {destination}) को भेजे जाएँगे। Twin का उत्तर इस निजी बातचीत में दिखेगा।",
   "personalInbox.personalizedConsent": "मेरे अगले संदेश के लिए अनुमति दें",
+  "personalInbox.temporaryLesson": "दूसरी समीक्षा के लिए Inbox सवाल, जवाब और प्रारूप अस्थायी रूप से रखता है और मंजूरी, निरस्तीकरण या समय समाप्त होने के बाद हटा देता है।",
   "personalInbox.personalizedScope": "इस प्राप्तकर्ता के लिए एक स्वीकृत प्रश्न और उत्तर तथा उसका प्रारूप इस प्रदाता के साथ साझा करें। प्राप्तकर्ता को हर संदेश के लिए अलग सहमति देनी होगी।",
   "personalInbox.currentOnly": "केवल आया हुआ संदेश भेजें",
   "personalInbox.shareLesson": "इस पाठ और प्रारूप की अनुमति दें",

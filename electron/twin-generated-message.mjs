@@ -2,8 +2,8 @@ export const generatedReviewWindowMs = 5 * 60_000;
 export const generatedRoomLimit = 8;
 
 export function generatedGrantMessage({ origin, owner, pairing, id, twin, revision, rooms, expires, provider, dailyLimit }) {
-  if (provider.release) return JSON.stringify(["startupbot.inbox.generated-release", 4, origin, owner, pairing, id, twin, revision, rooms, expires,
-    provider.key, provider.name, provider.model, provider.destination, provider.release, provider.recipient, "one-approved-lesson"]);
+  if (provider.release) return JSON.stringify(["startupbot.inbox.generated-release", 5, origin, owner, pairing, id, twin, revision, rooms, expires,
+    provider.key, provider.name, provider.model, provider.destination, provider.release, provider.recipient, provider.lesson?.question, provider.lesson?.answer, provider.lesson?.format, "one-approved-lesson"]);
   if (dailyLimit !== undefined) {
     return JSON.stringify(["startupbot.inbox.generated-release", 3, origin, owner, pairing, id, twin, revision, rooms, expires,
       provider.key, provider.name, provider.model, provider.destination, "while-online", 5, 600000, dailyLimit, 86400000, "current-message-only"]);

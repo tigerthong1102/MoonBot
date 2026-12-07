@@ -20,7 +20,7 @@ export function createTwinInboxPairing(deps: {
   generatedJournal?: Journal;
   confirmGeneration?(input: { room: string; title: string; question: string; provider: Provider; signal: AbortSignal }): Promise<boolean>;
   reviewGenerated?(input: { room: string; title: string; question: string; answer: string; signal: AbortSignal }): Promise<boolean>;
-  approveGenerated?(terms: { grant: Ref & { provider: Provider; expires: number; dailyLimit?: number }; chosen: Room[]; kinds: string[] }): Promise<boolean | { release: string }>;
+  approveGenerated?(terms: { grant: Ref & { provider: Provider; expires: number; dailyLimit?: number }; chosen: Room[]; kinds: string[] }): Promise<boolean | { release: string; lesson: { question: string; answer: string; format: string } }>;
   profile(): Promise<unknown>;
   inbox(path: string, data?: object): Promise<unknown>;
   exactJournal?: Journal;

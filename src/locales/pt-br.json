@@ -11496,6 +11496,7 @@
   "personalInbox.reviewedNotice": "Sua mensagem pode ser enviada a {name} ({model}, {destination}). O titular precisa revisar a resposta do Twin antes da publicação.",
   "personalInbox.personalizedNotice": "Com sua autorização, sua mensagem, uma pergunta e resposta aprovadas pelo titular e seu formato serão enviados a {name} ({model}, {destination}). A resposta do Twin aparecerá nesta conversa direta.",
   "personalInbox.personalizedConsent": "Permitir para minha próxima mensagem",
+  "personalInbox.temporaryLesson": "O Inbox armazena temporariamente a pergunta, a resposta e o formato para a segunda revisão e os exclui após aprovação, revogação ou expiração.",
   "personalInbox.personalizedScope": "Compartilhe uma pergunta e resposta aprovadas e seu formato com este provedor para este destinatário. O destinatário precisa autorizar cada mensagem.",
   "personalInbox.currentOnly": "Enviar somente a mensagem recebida",
   "personalInbox.shareLesson": "Permitir esta lição e este formato",

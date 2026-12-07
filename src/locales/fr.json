@@ -3919,6 +3919,7 @@
   "personalInbox.reviewedNotice": "Votre message peut être envoyé à {name} ({model}, {destination}). Le titulaire du compte doit vérifier la réponse du Twin avant de la publier ici.",
   "personalInbox.personalizedNotice": "Avec votre accord, votre message, une question et sa réponse approuvées par le titulaire ainsi que leur format seront envoyés à {name} ({model}, {destination}). La réponse du Twin apparaîtra dans cette conversation privée.",
   "personalInbox.personalizedConsent": "Autoriser pour mon prochain message",
+  "personalInbox.temporaryLesson": "Inbox conserve temporairement la question, la réponse et le format pour la seconde validation, puis les supprime après approbation, révocation ou expiration.",
   "personalInbox.personalizedScope": "Partager avec ce fournisseur une question et sa réponse approuvées, ainsi que leur format, pour ce destinataire précis. Le destinataire doit donner son accord pour chaque message.",
   "personalInbox.currentOnly": "Envoyer uniquement le message reçu",
   "personalInbox.shareLesson": "Autoriser cette leçon et son format",

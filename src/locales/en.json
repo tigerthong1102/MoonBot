@@ -11698,6 +11698,7 @@
   "personalInbox.reviewedNotice": "Your message may be sent to {name} ({model}, {destination}). The owner must review the Twin’s proposed answer before posting it here.",
   "personalInbox.personalizedNotice": "If you consent, your message and one owner-approved Q&A and its format will be sent to {name} ({model}, {destination}). This direct conversation will show the Twin’s reply.",
   "personalInbox.personalizedConsent": "Allow this for my next message",
+  "personalInbox.temporaryLesson": "Inbox temporarily stores this question, answer, and format for the second review. It deletes them after approval or revocation, or shortly after expiry.",
   "personalInbox.personalizedScope": "Share one approved Q&A and its format with this provider for this direct recipient. The recipient must opt in per message.",
   "personalInbox.currentOnly": "Only send the incoming message",
   "personalInbox.shareLesson": "Allow this lesson and format",

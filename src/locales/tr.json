@@ -6117,6 +6117,7 @@
   "personalInbox.reviewedNotice": "Mesajınız {name} ({model}, {destination}) sağlayıcısına gönderilebilir. Hesap sahibi Twin’in yanıtını burada yayımlamadan önce incelemelidir.",
   "personalInbox.personalizedNotice": "Onay verirseniz mesajınız, hesap sahibinin onayladığı bir soru-cevap ve biçimi {name} ({model}, {destination}) sağlayıcısına gönderilir. Twin’in yanıtı bu özel sohbette görünür.",
   "personalInbox.personalizedConsent": "Sonraki mesajım için izin ver",
+  "personalInbox.temporaryLesson": "Inbox ikinci inceleme için soruyu, yanıtı ve biçimi geçici olarak saklar ve onay, iptal veya sürenin dolmasından sonra siler.",
   "personalInbox.personalizedScope": "Bu alıcı için onaylanmış bir soru-cevabı ve biçimini bu sağlayıcıyla paylaş. Alıcının her mesaj için ayrı onay vermesi gerekir.",
   "personalInbox.currentOnly": "Yalnızca gelen mesajı gönder",
   "personalInbox.shareLesson": "Bu derse ve biçime izin ver",

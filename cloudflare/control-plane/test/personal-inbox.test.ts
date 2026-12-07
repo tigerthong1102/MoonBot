@@ -1495,7 +1495,7 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
     await api(desktop.cookie, undefined, "?rooms=1")
   ).json<{ rooms: { ref: string; id: string }[] }>();
   const roomRef = choices.rooms.find((r) => r.id === room)!.ref;
-  const provider = { key: uuid(), name: "Fixture", model: "fixture-model", destination: "https://model.example.test", ...(personalized && { release: "a".repeat(64), recipient: peer.id }) };
+  const provider = { key: uuid(), name: "Fixture", model: "fixture-model", destination: "https://model.example.test", ...(personalized && { release: "a".repeat(64), recipient: peer.id, lesson: { question: "Where?", answer: "At the office", format: "plain" as const } }) };
   const expires = Date.now() + 540000,
     fields = { origin, owner, id, twin, revision: 1, pairing, provider, expires, rooms: broad ?? [roomRef],dailyLimit };
   const grant = await api(desktop.cookie, {
@@ -2136,10 +2136,30 @@ it("accepts a previous desktop signature for an existing current-message-only gr
   expect((await f.api(f.desktop.cookie, signed)).ok).toBe(true);
 });
 
+it.each(["revoke", "expiry"])("removes pending private lesson content on %s", async mode => {
+  const f = await generatedFixture(false, false, undefined, undefined, true);
+  const stored = () => f.db.prepare("SELECT provider FROM inbox_generated_grants WHERE id=?").bind(f.id).first<{ provider: string }>();
+  expect(JSON.parse((await stored())!.provider).lesson.answer).toBe("At the office");
+  if (mode === "revoke") {
+    expect((await f.api(f.reviewer.cookie, { action: "revoke" })).ok).toBe(true);
+  } else {
+    await f.db.prepare("UPDATE inbox_generated_grants SET expires=0 WHERE id=?").bind(f.id).run();
+    await worker.scheduled(createScheduledController(), { ...testEnv, INBOX_GENERATED_ANSWER: "1" });
+  }
+  expect(await stored()).toBeNull();
+});
+
 it("requires a named direct recipient and separate approval to post a personalized generated reply", async () => {
   const f = await generatedFixture(false, false, undefined, undefined, true);
+  const reviewerView = await (await f.api(f.reviewer.cookie)).json<{ grant: { provider: { lesson?: unknown } } }>();
+  expect(reviewerView.grant.provider.lesson).toEqual({ question: "Where?", answer: "At the office", format: "plain" });
+  const desktopView = await (await f.api(f.desktop.cookie)).json<{ grant: { provider: { lesson?: unknown } } }>();
+  expect(desktopView.grant.provider.lesson).toBeUndefined();
   expect((await f.approve()).status).toBe(409);
-  expect((await f.approve("generated-approved-lesson-v4")).status).toBe(200);
+  expect((await f.approve("generated-approved-lesson-v4")).status).toBe(400);
+  expect((await f.approve("generated-approved-lesson-v5")).status).toBe(200);
+  const stored = await f.db.prepare("SELECT provider FROM inbox_generated_grants WHERE id=?").bind(f.id).first<{ provider: string }>();
+  expect(JSON.parse(stored!.provider).lesson).toBeUndefined();
   const notice = async (params: string) => (await call("twin-generated?notice=" + f.room + params, f.peer.cookie, undefined, { INBOX_GENERATED_ANSWER: "1" })).json<{ notice: { id: string; personalized: boolean } | null }>();
   expect((await notice("")).notice).toBeNull();
   const consent = (await notice("&personalized=1")).notice!;

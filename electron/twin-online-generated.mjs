@@ -76,7 +76,12 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (approved !== true) {
         if (dailyLimit !== undefined || kinds.length || chosen.length !== 1 || chosen[0].kind !== "direct" ||
             !uuid.test(chosen[0].recipient) || !/^[0-9a-f]{64}$/.test(approved.release)) throw unavailable();
+        const view = await profile(true);
+        const lesson = view.choices?.find(choice => choice.digest === approved.release);
+        if (!lesson || !approved.lesson || lesson.question !== approved.lesson.question ||
+            lesson.answer !== approved.lesson.answer || lesson.format !== approved.lesson.format) throw unavailable();
         grant.provider.release = approved.release;
+        grant.provider.lesson = approved.lesson;
         grant.provider.recipient = chosen[0].recipient;
       }
       if (!sameProvider(grant.provider, await provider(key)) || epoch !== version) throw unavailable();

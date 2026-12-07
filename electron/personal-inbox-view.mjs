@@ -290,7 +290,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
           for (const lesson of view.choices ?? []) {
             const review = await dialog.showMessageBox(win, {
               type: "question", message: translate("personalInbox.personalizedScope"),
-              detail: [chosen[0].title, p.name, p.model, p.destination, lesson.question, lesson.answer,
+              detail: [translate("personalInbox.temporaryLesson"), chosen[0].title, p.name, p.model, p.destination, lesson.question, lesson.answer,
                 translate("personalInbox.format" + lesson.format)].join("\n\n"),
               buttons: [translate("native.common.cancel"), translate("personalInbox.currentOnly"), translate("personalInbox.shareLesson"), translate("personalInbox.nextLesson")],
               cancelId: 0, defaultId: 1,
@@ -304,7 +304,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
                   lesson.question, lesson.answer, translate("personalInbox.format" + lesson.format)],
                 show: options => showInboxReview(win, options, skins.get(win)),
               });
-              return confirmed ? { release: lesson.digest } : false;
+              return confirmed ? { release: lesson.digest, lesson: { question: lesson.question, answer: lesson.answer, format: lesson.format } } : false;
             }
           }
           return true;

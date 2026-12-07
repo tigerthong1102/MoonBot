@@ -6616,6 +6616,7 @@
   "personalInbox.reviewedNotice": "Tu mensaje puede enviarse a {name} ({model}, {destination}). El titular debe revisar la respuesta del Twin antes de publicarla aquí.",
   "personalInbox.personalizedNotice": "Si aceptas, tu mensaje, una pregunta y respuesta aprobadas por el titular y su formato se enviarán a {name} ({model}, {destination}). La respuesta del Twin aparecerá en este chat directo.",
   "personalInbox.personalizedConsent": "Permitirlo para mi próximo mensaje",
+  "personalInbox.temporaryLesson": "Inbox guarda temporalmente la pregunta, respuesta y formato para la segunda revisión y los elimina tras aprobar, revocar o poco después del vencimiento.",
   "personalInbox.personalizedScope": "Compartir una pregunta y respuesta aprobadas y su formato con este proveedor para este destinatario. El destinatario debe dar su consentimiento para cada mensaje.",
   "personalInbox.currentOnly": "Enviar solo el mensaje recibido",
   "personalInbox.shareLesson": "Permitir esta lección y su formato",

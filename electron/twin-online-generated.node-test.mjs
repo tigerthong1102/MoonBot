@@ -292,7 +292,7 @@ test("a personalized answer requires the released source to remain available aft
   for (const revoke of [false, true]) {
     const release = "a".repeat(64);
     let choices = [{digest:release}];
-    const f = fixture(t, { personalized:true, choices:() => choices, approve:async () => ({ release }),
+    const f = fixture(t, { personalized:true, choices:() => choices.map(choice => ({ ...choice, question: "Where?", answer: "At the office", format: "plain" })), approve:async () => ({ release, lesson: { question: "Where?", answer: "At the office", format: "plain" } }),
       reviewReply:async () => { if (revoke) choices = []; return true; } });
     await f.offer();
     await f.service.tick();
@@ -302,7 +302,7 @@ test("a personalized answer requires the released source to remain available aft
 });
 test("withholds a personalized reply if the direct recipient changes during review", async t => {
   const release = "a".repeat(64);
-  const f = fixture(t, { personalized: true, choices: () => [{ digest: release }], approve: async () => ({ release }),
+  const f = fixture(t, { personalized: true, choices: () => [{ digest: release, question: "Where?", answer: "At the office", format: "plain" }], approve: async () => ({ release, lesson: { question: "Where?", answer: "At the office", format: "plain" } }),
     reviewReply: async () => { f.room.recipient = randomUUID(); return true; } });
   await f.offer();
   await f.service.tick();
@@ -325,4 +325,19 @@ test("personalized recipient consent resets after a send or a new grant", async 
   ui.emptyDraft(); assert(!ui.forDraft());
   consent.checked = true; consent.dispatchEvent(new Event("change"));
   id = "grant-two"; await ui.refresh(); assert(!ui.forDraft());
+});
+
+test("the grant signature covers the question, answer and format shown for review", () => {
+  const lesson = { question: "Where?", answer: "At the office", format: "plain" };
+  const grant = {
+    origin: "https://inbox.example.test", owner: randomUUID(), pairing: randomUUID(),
+    id: randomUUID(), twin: randomUUID(), revision: 1, rooms: [randomUUID()],
+    expires: 123456, provider: { key: randomUUID(), name: "Fixture", model: "model",
+      destination: "https://model.example.test", release: "a".repeat(64), recipient: randomUUID(), lesson },
+  };
+  const original = generatedGrantMessage(grant);
+  for (const field of ["question", "answer", "format"]) {
+    const altered = { ...grant, provider: { ...grant.provider, lesson: { ...lesson, [field]: "changed" } } };
+    assert.notEqual(generatedGrantMessage(altered), original);
+  }
 });

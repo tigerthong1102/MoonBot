@@ -7380,6 +7380,7 @@
   "personalInbox.reviewedNotice": "Twoja wiadomość może zostać wysłana do {name} ({model}, {destination}). Właściciel konta musi sprawdzić odpowiedź Twina przed jej opublikowaniem.",
   "personalInbox.personalizedNotice": "Za Twoją zgodą wiadomość, jedno pytanie z odpowiedzią zatwierdzone przez właściciela i ich format zostaną wysłane do {name} ({model}, {destination}). Odpowiedź Twina pojawi się w tej rozmowie prywatnej.",
   "personalInbox.personalizedConsent": "Zezwól dla mojej następnej wiadomości",
+  "personalInbox.temporaryLesson": "Inbox tymczasowo przechowuje pytanie, odpowiedź i format do drugiej weryfikacji, a następnie usuwa je po zatwierdzeniu, cofnięciu lub wygaśnięciu.",
   "personalInbox.personalizedScope": "Udostępnij temu dostawcy jedno zatwierdzone pytanie z odpowiedzią i ich format dla tego odbiorcy. Odbiorca musi wyrazić zgodę na każdą wiadomość.",
   "personalInbox.currentOnly": "Wyślij tylko otrzymaną wiadomość",
   "personalInbox.shareLesson": "Zezwól na tę lekcję i format",

@@ -7243,6 +7243,7 @@
   "personalInbox.reviewedNotice": "Il tuo messaggio può essere inviato a {name} ({model}, {destination}). Il titolare deve verificare la risposta del Twin prima di pubblicarla qui.",
   "personalInbox.personalizedNotice": "Con il tuo consenso, il tuo messaggio, una domanda e risposta approvate dal titolare e il loro formato saranno inviati a {name} ({model}, {destination}). La risposta del Twin apparirà in questa conversazione diretta.",
   "personalInbox.personalizedConsent": "Consenti per il mio prossimo messaggio",
+  "personalInbox.temporaryLesson": "Inbox conserva temporaneamente domanda, risposta e formato per la seconda verifica e li elimina dopo approvazione, revoca o scadenza.",
   "personalInbox.personalizedScope": "Condividi con questo fornitore una domanda e risposta approvate e il relativo formato per questo destinatario. Il destinatario deve dare il consenso per ogni messaggio.",
   "personalInbox.currentOnly": "Invia solo il messaggio ricevuto",
   "personalInbox.shareLesson": "Consenti questa lezione e il suo formato",

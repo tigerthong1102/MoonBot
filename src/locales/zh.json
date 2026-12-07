@@ -10374,6 +10374,7 @@
   "personalInbox.reviewedNotice": "您的消息可能会发送至 {name}（{model}，{destination}）。账号所有者必须先审核 Twin 的回复，才能在此发布。",
   "personalInbox.personalizedNotice": "如果您同意，您的消息以及所有者批准的一组问答和相应格式将发送至 {name}（{model}，{destination}）。Twin 的回复会显示在本次私聊中。",
   "personalInbox.personalizedConsent": "仅允许用于我的下一条消息",
+  "personalInbox.temporaryLesson": "Inbox 会临时保存问题、答案和格式供第二次审核，并在批准、撤销或到期后删除。",
   "personalInbox.personalizedScope": "仅针对这位接收者，与此服务提供商共享一组已批准的问答及其格式。接收者必须逐条同意。",
   "personalInbox.currentOnly": "仅发送收到的消息",
   "personalInbox.shareLesson": "允许使用这组问答及其格式",

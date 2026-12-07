@@ -286,13 +286,26 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         sessions.issue(res, user.id, accountToken);
         return json(200, { ok: true });
       }
-      session = sessions.read(req, companion);
+      const logout = method === "POST" && (path === "/mobile/logout" || path === "/api/auth/logout");
+      session = sessions.read(req, companion, logout);
       session.transferSource = companion && req.headers["x-startupbot-transfer-source"] === "1";
-      if (method === "POST" && (path === "/mobile/logout" || path === "/api/auth/logout")) {
-        sessions.revoke(res, session.hash);
+      if (logout) {
+        // Block local use immediately, but retain the sealed credential so a
+        // failed issuer revocation can be retried without claiming success.
+        sessions.beginLogout(session.hash);
         try { await accounts.signOut(session.token); } catch (error) {
           if (!(error instanceof ControlPlaneError)) throw error;
+          // A previous sign-out may have succeeded despite a lost response.
+          // Only regard a 401 as confirmation after the issuer also rejects
+          // this credential at its account endpoint.
+          let confirmed = false;
+          if (error.status === 401) {
+            try { await accounts.me(session.token); }
+            catch (check) { confirmed = check instanceof ControlPlaneError && check.status === 401; }
+          }
+          if (!confirmed) throw new Fault(503, "logout_unconfirmed");
         }
+        sessions.revoke(res, session.hash);
         return json(200, { ok: true });
       }
       initialGeneration = historyGeneration(session.owner);

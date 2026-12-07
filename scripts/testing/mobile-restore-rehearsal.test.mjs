@@ -61,6 +61,46 @@ function invalidateFixtureScopes(ledger) {
   });
 }
 
+it("does not report logout success until issuer revocation survives an old backup",async()=>{
+  const f=await startMobileFixture();
+  const snapshot=join(f.dir,"before-logout.sqlite");
+  try {
+    const alice=await createOwner(f,"alice");
+    await backup(f.ledger.db,snapshot);
+    f.behavior.authOffline=true;
+    expect((await request(f.url,alice.token,"/api/auth/logout",{})).status).toBe(503);
+    expect((await request(f.url,alice.token,"/api/bots")).status).toBe(401);
+    f.behavior.authOffline=false;
+    expect((await request(f.url,alice.token,"/api/auth/logout",{})).status).toBe(200);
+    const restored=new Ledger(snapshot),server=pilotServer(restored,f.settings,f.http);
+    try {
+      server.listen(0,"127.0.0.1");
+      await once(server,"listening");
+      const url="http://127.0.0.1:"+server.address().port;
+      expect((await request(url,alice.token,"/api/bots")).status).toBe(401);
+    } finally {
+      await new Promise(resolve=>server.close(resolve));
+      restored.db.close();
+    }
+  } finally {
+    f.behavior.authOffline=false;
+    await f.close();
+  }
+});
+
+it("confirms issuer revocation after the sign-out response is lost",async()=>{
+  const f=await startMobileFixture();
+  try {
+    const alice=await createOwner(f,"alice");
+    f.behavior.loseSignOutResponse=true;
+    f.behavior.unauthorizedSignedOut=true;
+    expect((await request(f.url,alice.token,"/api/auth/logout",{})).status).toBe(503);
+    expect((await request(f.url,alice.token,"/api/bots")).status).toBe(401);
+    expect((await request(f.url,alice.token,"/api/auth/logout",{})).status).toBe(200);
+    expect((await request(f.url,alice.token,"/api/bots")).status).toBe(401);
+  } finally { await f.close(); }
+});
+
 it("rehearses scoped draft invalidation on disposable SQLite backups and exposes remaining restore risks",async()=>{
   const f=await startMobileFixture();
   const raw=join(f.dir,"raw.sqlite"),rotated=join(f.dir,"rotated.sqlite");

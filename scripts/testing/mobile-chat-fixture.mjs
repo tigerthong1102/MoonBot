@@ -76,7 +76,13 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       if (url.pathname.endsWith("/sign-out")) {
         if (!init.body || new Headers(init.headers).get("content-type") !== "application/json")
           return Response.json({ error:"unsupported_media_type" }, { status:415 });
+        if (behavior.unauthorizedSignedOut && !tokens.has(token))
+          return Response.json({ error:"signed_out" }, { status:401 });
         tokens.delete(token);
+        if (behavior.loseSignOutResponse) {
+          behavior.loseSignOutResponse=false;
+          throw new Error("fixture response lost");
+        }
         return Response.json({ success:true });
       }
       return Response.json({ code:"unauthorized" }, { status:401 });

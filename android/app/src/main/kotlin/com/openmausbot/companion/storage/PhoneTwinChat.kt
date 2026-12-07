@@ -77,7 +77,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
     fun saveDraft(body: String, parent: Long?) {
         checkChatContent(body, parent)
         require(body.length <= 2000 && '\u0000' !in body)
-        db.execSQL("INSERT OR REPLACE INTO draft(slot,body,parent) VALUES(1,?,?)", arrayOf(body, parent))
+        db.execSQL("INSERT OR REPLACE INTO draft(slot,body,parent) VALUES(1,?,?)", arrayOf<Any?>(body, parent))
     }
 
     fun draft(): Draft {
@@ -112,7 +112,7 @@ internal class PhoneTwinChat(file: File) : Closeable {
     fun saveProfile(name: String, paused: Boolean) {
         if (PhoneTwinSensitive.blocks(name)) throw PhoneTwinSensitiveContent()
         require(name.length <= 100 && '\u0000' !in name)
-        db.execSQL("INSERT OR REPLACE INTO twin_profile VALUES(1,?,?)", arrayOf(name.trim(), if (paused) 1 else 0))
+        db.execSQL("INSERT OR REPLACE INTO twin_profile VALUES(1,?,?)", arrayOf<Any?>(name.trim(), if (paused) 1 else 0))
     }
 
     fun deleteTwin() {

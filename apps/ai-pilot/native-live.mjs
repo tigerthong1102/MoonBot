@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Fault } from "./ledger.mjs";
 
-export function nativeLive() {
+export function nativeLive(historyGeneration) {
   const subscribers = new Map();
   const turns = new Map();
 
@@ -9,14 +9,14 @@ export function nativeLive() {
     const group = subscribers.get(owner);
     if (group) group.revision++;
   }
-  function startTurn(owner, thread, id, controller, instance) {
+  function startTurn(owner, thread, id, controller, instance, generation) {
     const active = turns.get(owner) ?? new Map();
-    const turn = { id, instance, controller, text:"" };
+    const turn = { id, instance, controller, generation, text:"" };
     turns.set(owner,active);
     active.set(thread,turn);
     changed(owner);
     return {
-      append(text) { if (!controller.signal.aborted) turn.text += text; },
+      append(text) { if (!controller.signal.aborted && generation === historyGeneration(owner)) turn.text += text; },
       end() {
         if (active.get(thread) !== turn) return;
         active.delete(thread);
@@ -45,8 +45,9 @@ export function nativeLive() {
       if (!authorizePreview || res.writableNeedDrain) return;
       const active = turns.get(owner);
       if (!active) return;
+      const generation = historyGeneration(owner);
       const pending = [...active].filter(([thread,turn]) =>
-        !turn.controller.signal.aborted && turn.text.length > (offsets.get(thread) ?? 0));
+        turn.generation === generation && !turn.controller.signal.aborted && turn.text.length > (offsets.get(thread) ?? 0));
       if (!pending.length) return;
 
       checking = true;
@@ -55,7 +56,7 @@ export function nativeLive() {
         if (closed || res.destroyed || revision !== group.revision) return;
         for (const [thread,turn] of pending) {
           if (res.writableNeedDrain) break;
-          if (turn.controller.signal.aborted || active.get(thread) !== turn) continue;
+          if (turn.generation !== historyGeneration(owner) || turn.controller.signal.aborted || active.get(thread) !== turn) continue;
           const offset = offsets.get(thread) ?? 0;
           const delta = turn.text.slice(offset);
           write({kind:"runtime",event:{type:"content.delta",threadId:thread,mobileTurnId:turn.id,streamKind:"assistant_text",delta}});
@@ -87,5 +88,9 @@ export function nativeLive() {
       if (!res.destroyed) res.end();
     }
   }
-  return { changed,startTurn,events,turn:(owner,thread) => turns.get(owner)?.get(thread) };
+  function turn(owner,thread) {
+    const current = turns.get(owner)?.get(thread);
+    return current && current.generation === historyGeneration(owner) ? current : undefined;
+  }
+  return { changed,startTurn,events,turn };
 }

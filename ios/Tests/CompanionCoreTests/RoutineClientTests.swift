@@ -17,7 +17,22 @@ private final class RoutineRequestStub: URLProtocol {
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.response)
+        let data: Data
+        switch request.url?.path {
+        case "/api/ai-routines/quote":
+            data = Data(#"{"model":"fixture","quoteId":"quote-fixture","nextAt":20,"expires":40,"perRunMicros":10,"totalMicros":30}"#.utf8)
+        case "/api/ai-routines/receipt":
+            data = Data(#"{"schedule":null}"#.utf8)
+        case "/api/ai-routines/list", "/api/ai-routines/enable","/api/ai-routines/revoke":
+            data = Data(#"{"schedules":[{"id":"known","prompt":"fixture prompt","time":"09:00","timeZone":"UTC","model":"fixture","remaining":2,"active":1,"version":1,"expires":40,"cap":10}],"runs":[{"routine":"known","due":12,"status":"unconfirmed","output":null}]}"#.utf8)
+        case "/api/today":
+            data = Data(#"{"lines":[{"id":"a","title":"Done","at":11}],"moreLines":0,"reminders":[]}"#.utf8)
+        case "/api/reminders", "/api/reminders/create", "/api/reminders/remove", "/api/reminders/update":
+            data = Data(#"{"account":"alice","revision":7,"canEdit":true,"reminders":[{"id":"fixture","title":"Old","time":"08:00","timeZone":"UTC","nextAt":1}]}"#.utf8)
+        default:
+            data = Self.response
+        }
+        client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -53,6 +68,62 @@ private final class RoutineRequestStub: URLProtocol {
 }
 
 final class RoutineClientTests: XCTestCase {
+    func testRemovalRequiresTheOriginalUndoTicketClientOwnerAndRevision() throws {
+        func list(_ account: String = "alice", _ revision: Int = 7) throws -> CompanionClient.ReminderList {
+            let json = #"{"account":"\#(account)","revision":\#(revision),"reminders":[{"id":"same","title":"Morning","time":"09:00","timeZone":"UTC","nextAt":1}]}"#
+            return try JSONDecoder().decode(CompanionClient.ReminderList.self, from: Data(json.utf8))
+        }
+        let client = UUID(), original = try list()
+        let pending = PendingReminderRemoval(id: "same", scope: original, client: client)
+        let replacement = PendingReminderRemoval(id: "same", scope: original, client: client)
+        XCTAssertTrue(pending.matches(ticket: pending.ticket, list: original, client: client))
+        XCTAssertFalse(pending.matches(ticket: nil, list: original, client: client))
+        XCTAssertFalse(pending.matches(ticket: replacement.ticket, list: original, client: client))
+        XCTAssertFalse(pending.matches(ticket: pending.ticket, list: original, client: UUID()))
+        XCTAssertFalse(pending.matches(ticket: pending.ticket, list: try list("bob"), client: client))
+        XCTAssertFalse(pending.matches(ticket: pending.ticket, list: try list("alice", 8), client: client))
+    }
+
+    func testNativeTodayNormalizesFoundationGMT() {
+        XCTAssertEqual(DailyReminderDraft(zone: "GMT").zone, "UTC")
+        XCTAssertEqual(DailyReminderDraft(zone: "UTC").zone, "UTC")
+        XCTAssertEqual(DailyReminderDraft(zone: "Asia/Ho_Chi_Minh").zone, "Asia/Ho_Chi_Minh")
+    }
+
+    func testDraftSurvivesSameOwnerRefreshButNotAccountReplacement() {
+        var draft = DailyReminderDraft(zone: "UTC")
+        draft.bind(account: "alice")
+        draft.title = "Private"
+        draft.time = "12:30"
+        let original = draft.id
+        draft.bind(account: "alice")
+        XCTAssertEqual(draft.title, "Private")
+        XCTAssertEqual(draft.id, original)
+        draft.bind(account: "bob")
+        XCTAssertEqual(draft.title, "")
+        XCTAssertEqual(draft.time, "09:00")
+        XCTAssertNotEqual(draft.id, original)
+    }
+
+    func testNativeTodayPreservesChangesAfterDelayedAcknowledgement() {
+        var original = DailyReminderDraft(zone: "UTC")
+        original.title = "First"
+        for change in ["title", "time", "none"] {
+            var draft = original
+            if change == "title" { draft.title = "Second" }
+            if change == "time" { draft.time = "12:30" }
+            let edited = draft
+            draft.acknowledge(id: original.id, title: original.title, time: original.time, zone: original.zone)
+            XCTAssertNotEqual(draft.id, original.id)
+            XCTAssertEqual(draft.title, change == "none" ? "" : edited.title)
+            XCTAssertEqual(draft.time, edited.time)
+            let next = draft.id
+            draft.acknowledge(id: original.id, title: edited.title, time: edited.time, zone: edited.zone)
+            XCTAssertEqual(draft.id, next)
+            XCTAssertEqual(draft.title, change == "none" ? "" : edited.title)
+        }
+    }
+
     private var session: URLSession!
     private var client: CompanionClient!
 
@@ -75,6 +146,51 @@ final class RoutineClientTests: XCTestCase {
         session = nil
         client = nil
         super.tearDown()
+    }
+
+    func testStandaloneScheduleCarriesOwnerConsentAndExactQuoteAndResolvesReceipt() async throws {
+        let input=CompanionClient.AiInstruction(prompt:"fixture prompt",time:"09:00",timeZone:"UTC",runs:3)
+        let receipt=try await client.aiReceipt("alice",id:"pending")
+        XCTAssertNil(receipt.schedule)
+        let quote=try await client.aiQuote("alice",input:input)
+        let schedules=try await client.enableAiSchedule("alice",input:input,id:"pending",quote:quote)
+        let payload=try XCTUnwrap(JSONSerialization.jsonObject(with:XCTUnwrap(RoutineRequestStub.capturedBody)) as? [String:Any])
+        XCTAssertEqual(payload["account"] as? String,"alice")
+        XCTAssertEqual(payload["consent"] as? String,"schedule-managed-ai")
+        XCTAssertEqual(payload["id"] as? String,"pending")
+        XCTAssertEqual(payload["quoteId"] as? String,"quote-fixture")
+        XCTAssertEqual(payload["expires"] as? Int,40)
+        XCTAssertEqual(payload["nextAt"] as? Int,20)
+        XCTAssertEqual(payload["totalMicros"] as? Int,30)
+        XCTAssertEqual(schedules.runs.first?.status,"unconfirmed")
+        _ = try await client.revokeAiSchedule("alice",row:XCTUnwrap(schedules.schedules.first))
+        XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.path,"/api/ai-routines/revoke")
+    }
+
+    func testNativeTodayAndDailyReminderMutations() async throws {
+        let activity = try await client.mobileToday(since: 10)
+        XCTAssertEqual(activity.lines.first?.title, "Done")
+        XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.query, "since=10")
+        let list = try await client.mobileReminders()
+        _ = try await client.editMobileReminder(scope: list, id: "fixture", title: "Updated", time: "12:34", timeZone: "Asia/Tokyo", updating: true)
+        XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.path, "/api/reminders/update")
+        let update = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(RoutineRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(update["account"] as? String, "alice")
+        XCTAssertEqual(update["revision"] as? Int, 7)
+        XCTAssertEqual(update["id"] as? String, "fixture")
+        XCTAssertEqual(update["timeZone"] as? String, "Asia/Tokyo")
+        XCTAssertEqual(update["time"] as? String, "12:34")
+        XCTAssertEqual(update["title"] as? String, "Updated")
+        for title: String? in ["Morning", nil] {
+            _ = try await client.editMobileReminder(scope: list, id: "fixture", title: title, time: "09:00", timeZone: "UTC")
+            XCTAssertEqual(RoutineRequestStub.capturedRequest?.url?.path, title == nil ? "/api/reminders/remove" : "/api/reminders/create")
+            let data = try XCTUnwrap(RoutineRequestStub.capturedBody)
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(body["account"] as? String, "alice")
+            XCTAssertEqual(body["revision"] as? Int, 7)
+            XCTAssertEqual(body["title"] as? String, title)
+            XCTAssertEqual(body["id"] as? String, "fixture")
+        }
     }
 
     func testCreatesAnIntervalRoutineWithItsAnchorAndSafetyTimeout() async throws {

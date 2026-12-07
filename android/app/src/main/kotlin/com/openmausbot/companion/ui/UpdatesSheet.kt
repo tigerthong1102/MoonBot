@@ -235,7 +235,7 @@ private fun UpdateRow(update: ChatUpdate, face: MausState, onOpen: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
 
-            if (update.kind == UpdateKind.NEEDS_YOU && card != null && card.isPending) {
+            if (update.kind == UpdateKind.NEEDS_YOU && card != null && card.isPending && card.transferSource == null) {
                 if (card.skillRequest != null) {
                     Text(
                         stringResource(R.string.ui_open_the_chat_to_review_skill_md),

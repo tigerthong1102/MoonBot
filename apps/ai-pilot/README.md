@@ -8,11 +8,24 @@ Dùng Node 24.2 trở lên và một thư mục dữ liệu riêng, bên ngoài 
 
 ```sh
 export STARTUPBOT_PILOT_DB=/path/to/private-pilot/wallet.sqlite
+export STARTUPBOT_PILOT_AUTHORITY=/separate-protected-volume/pilot
+# Chỉ chạy một lần cho pilot mới, cả hai đường dẫn phải chưa tồn tại.
+node apps/ai-pilot/server.mjs init-empty
 export STARTUPBOT_PILOT_CATALOG=/path/to/private-pilot/pricing.json
 cp apps/ai-pilot/catalog.example.json "$STARTUPBOT_PILOT_CATALOG"
 node apps/ai-pilot/server.mjs issue-token IMMUTABLE_STARTUPBOT_ACCOUNT_ID
 node apps/ai-pilot/server.mjs serve
 ```
+
+### Khôi phục gateway một máy (POSIX)
+
+`STARTUPBOT_PILOT_AUTHORITY/live.sqlite` là sổ gốc duy nhất. Đặt thư mục 0700 này trên vùng lưu trữ bền vững, độc lập với mọi thao tác rollback và snapshot ứng dụng. Chỉ một tài khoản dịch vụ được truy cập. Phải có khóa SQLite và fsync cục bộ đáng tin cậy. Không dùng NFS, không sao chép hay khôi phục thư mục này từ backup, không khởi chạy binary cũ hoặc worker khác. Code không tự xác minh được ranh giới lưu trữ đó.
+
+`STARTUPBOT_PILOT_DB` nay là bản xuất riêng tư sau khi dừng sạch. Bản xuất có thể chứa dữ liệu cũ trong khi gateway hoạt động. Bảo vệ như dữ liệu gốc, không phục vụ từ bản xuất, áp dụng chính sách hủy bản cũ và backup. Dừng gateway bằng SIGTERM và đợi tiến trình thoát thành công trước mỗi lệnh quản trị. Không chạy CLI đồng thời với gateway.
+
+- Nếu bản xuất bị mất hoặc quay về quá khứ, giữ nguyên hiện trạng để điều tra, đặt `STARTUPBOT_PILOT_DB` tới tệp mới chưa tồn tại rồi chạy `node apps/ai-pilot/server.mjs restore-new`.
+- Nếu tiến trình chết bất thường, cô lập lưu lượng, xác nhận tiến trình cũ đã dừng và giữ nguyên cả WAL trên ổ gốc. Chọn tệp xuất mới như trên và chạy `node apps/ai-pilot/server.mjs recover-interrupted`. Lệnh chỉ mở lại SQLite gốc, kiểm tra toàn vẹn và xuất dữ liệu. Không tự gửi lại yêu cầu nhà cung cấp.
+- Giữ nguyên đường dẫn mới cho mọi lệnh tiếp theo. Chạy `budget-status`, đối chiếu giao dịch đang giữ và yêu cầu bên ngoài chưa rõ kết quả trước khi mở lại dịch vụ. Không xóa tệp active để ép chạy. Nếu mất ổ gốc, nghi ngờ rollback ổ gốc hoặc cần nhập pilot cũ, dừng triển khai để đối chiếu độc lập. Không có lệnh tin cậy tự động cho dữ liệu cũ.
 
 Để khách vào ví bằng tài khoản StartupBot, đặt `STARTUPBOT_PILOT_ACCOUNT_ORIGIN` thành origin control plane đã chọn và chạy `node apps/ai-pilot/server.mjs invite ACCOUNT_ID EMAIL`. Khách nhập email trong ví và xác nhận OTP. Gateway kiểm ID bất biến bằng phiên đã ký qua `/v1/me` trước khi tạo phiên ví 8 giờ. Các thiết bị dùng chung số dư của cùng ID. `revoke-token ACCOUNT_ID` thu hồi lời mời, phiên ví và mã engine.
 
@@ -62,11 +75,110 @@ Dùng `pnpm exec vitest run scripts/testing/mobile-standalone.test.mjs scripts/t
 
 Rollback bằng cách tắt admission, gỡ route thử khỏi proxy và điểm vào native, đợi request đang chạy, sao lưu ledger kèm WAL nhất quán bằng SQLite Backup API. Khi rollback binary, giữ schema bổ sung và đối soát các hold. Bản gateway cũ chưa hiểu global cap/suspension nên phải khóa inference tại ingress đến khi kiểm soát chi phí tương đương được phục hồi.
 
+## Danh mục engine cho chat độc lập
+
+### Phiên bản 2
+
+Native đọc `GET /api/mobile-providers/v2`. Web đọc `GET /mobile/providers/v2`.
+Giữ riêng kết quả theo tài khoản, phiên và kết nối. Bỏ phản hồi đến muộn sau khi
+đổi phiên. Mỗi engine có `instanceId`, `driverKind`, `displayName` và `execution`.
+Mỗi tuyến có `routeId` ổn định trong một instance. Đó là vị trí kết nối,
+không xác nhận danh tính khóa. Khi thay kết nối phải đọc lại và xác nhận lại.
+Trong từng tuyến, hiển thị riêng `provider`, `payer`, `auth`, `credentialScope`,
+`capabilities`, `defaultModel` và `models` cùng giới hạn. Hai engine có thể
+trùng tên model. Không ghép model của tuyến này với nguồn tiền của tuyến khác.
+
+Danh mục v2 có tối đa 64 instance, 64 tuyến mỗi instance và 128 model mỗi
+tuyến. Nhãn dài tối đa 256 đơn vị UTF-16. Máy chủ từ chối mã trùng nhau
+sau chuẩn hóa NFC để tránh nhập nhằng trên iOS, nhưng giữ nguyên mã gốc
+khi trả về và khi đối chiếu lựa chọn.
+
+Hai trần giá phải là số JSON dương, hữu hạn. Để iOS đọc đúng bằng
+`Decimal`, số mũ cơ số 10 sau khi chuyển phần định trị thành số nguyên
+phải nằm trong khoảng từ −128 đến 127. Ví dụ `1e-128` đọc được,
+`1.1e-128` bị từ chối vì cần biểu diễn thành `11e-129`. Máy chủ không
+làm tròn để ép giá vào khoảng này. Đây là giới hạn định dạng. Chính sách
+OpenRouter hiện vẫn kiểm tra trần 100 USD trên một triệu token trong
+catalog. Mỗi nhà cung cấp cần chứng cứ giá và chính sách riêng.
+
+Hiện gateway chỉ đăng ký chat văn bản qua OpenRouter. Native chỉ có ví tài khoản.
+Web có thêm OAuth cá nhân khi được bật. `reviewWallet` nhắc kiểm tra nguồn tiền,
+`connect` nhắc kết nối và `reviewConnection` nhắc kiểm tra kết nối hiện tại.
+`selection=reviewRequired` cho phép xem xét lựa chọn trước khi xin xác nhận.
+`selection=unavailable` yêu cầu dừng hoặc hoàn tất kết nối trước khi chọn.
+Mọi lượt vẫn cần kiểm tra khi gửi. Khi tạm dừng chat hay thiếu cấu hình, `action` là null. Không suy ra đủ tiền,
+khóa còn hiệu lực hoặc lượt sẽ được nhận từ trạng thái cấu hình. Không có nút
+chạy CLI hay ACP độc lập. Máy đã ghép dùng runtime và danh mục riêng của máy đó.
+
+Máy chủ tạo danh mục mới trong phiên đã xác minh. Adapter phía máy chủ
+khai báo các tổ hợp nhà cung cấp, nguồn tiền, phạm vi kết nối và cách xác thực.
+Hàm nội bộ `review` chỉ tra cứu đúng tài khoản, instance, driver, tuyến,
+khả năng và model trong bản danh mục đó. Hàm không nhận URL hay khóa từ
+ứng dụng, không tự chọn thay thế, không báo giá, giữ tiền hoặc gửi yêu cầu.
+Đọc lại danh mục khi trạng thái thay đổi. Kết quả xem xét cũ không cấp quyền
+thực thi. Hai driver giả trong kiểm thử không được đăng ký ở máy chủ.
+
+API này chỉ đọc. Khi thiếu phiên bản, tuyến hoặc khả năng, yêu cầu chọn lại.
+Không tự đổi engine, model hoặc nguồn tiền. Mỗi adapter mới phải kiểm lựa chọn
+và chính sách lúc nhận lượt, lưu theo lượt và từ chối retry khác lựa chọn trước
+khi được đăng ký. Danh mục không cấp quyền gửi hay tự bật adapter OpenAI.
+
+### Phiên bản 1
+
+Chuyển tiếp thêm `GET /api/mobile-providers` cho app native và `GET /mobile/providers` cho web. Cả hai yêu cầu phiên hiện tại đã xác minh với issuer. Phản hồi có `version: 1`, `account` và `engines`. Khi đổi tài khoản hoặc phiên, bỏ kết quả cũ. Nếu gateway cũ trả 404, tiếp tục luồng hiện có qua `/api/instances` hoặc `/mobile/threads`.
+
+Mỗi engine có `instanceId`, `driverKind`, nơi chạy `execution`, danh sách `capabilities`, `defaultModel`, `models` và `routes`. Hiện chỉ có `startupbot-text` chạy chat văn bản tại gateway qua OpenRouter. Tên model như `openai/gpt-4.1-mini` không chứng minh có kết nối trực tiếp tới OpenAI. Mỗi model công bố số token đầu ra tối đa và trần giá đầu vào, đầu ra tính bằng USD trên một triệu token. Không suy ra hỗ trợ công cụ, tệp, lịch tự động hay engine trên máy tính từ quyền chat văn bản.
+
+Mỗi route giữ giá trị `provider` của giao thức gửi hiện tại. `payer` cho biết nguồn chi phí và `credentialScope` cho biết phạm vi kết nối.
+
+- `managed` dùng ví tài khoản. Trạng thái `paused` khi thiếu hoặc tắt ngân sách chung, `unconfigured` khi thiếu cấu hình khóa, `configured` khi có cấu hình cục bộ.
+- `openrouter` dùng kết nối cá nhân của phiên web, chỉ xuất hiện khi bật OAuth. Trạng thái là `connectionRequired` hoặc `connected`. Đăng nhập cùng email trên điện thoại không chuyển kết nối từ trình duyệt.
+
+Danh mục chỉ mô tả cấu hình cho chat mới. Việc đọc danh mục không cấp credit, tạo khóa, đổi bên trả phí hay gọi model. Mỗi lần gửi vẫn kiểm tra ràng buộc hội thoại, quyền, ngân sách và hạn mức. Trạng thái cấu hình không xác nhận số dư hay kết nối thực tế. Giữ nguyên lựa chọn khi gặp engine hoặc route chưa hỗ trợ và yêu cầu người dùng quyết định trước khi đổi bên trả phí.
+
 ## OpenRouter của người dùng
 
 Đặt `STARTUPBOT_MOBILE_OPENROUTER_OAUTH=1` trong môi trường thử để hiện mục Nhà cung cấp AI. Mỗi phiên cần người dùng tự chọn kết nối. Gateway dùng callback cố định `/mobile/callback`, state một lần, S256, xác minh phiên và kiểm tra hạn mức còn dương qua API thông tin khóa. Cấu hình reverse proxy phải bỏ toàn bộ query string khỏi access log của callback. Trang callback bỏ mã khỏi URL trước khi xử lý. Không bật trên origin chứa script hoặc analytics bên thứ ba.
 
-Khóa được mã hóa riêng cho phiên và bị xóa khỏi gateway khi ngắt kết nối hoặc dọn phiên hết hạn. Người dùng có thể thu hồi khóa tại OpenRouter theo đường dẫn trong UI, kể cả khi exchange hỏng sau khi nhà cung cấp đã cấp khóa. Hội thoại dùng BYOK được gắn với hash của khóa đã chọn. Đổi payer hoặc dùng khóa khác trên một thiết bị khác cần hội thoại mới. Không chuyển hội thoại dùng khóa cá nhân sang ví StartupBot khi thiếu key hoặc hết credit. Chi phí BYOK được ghi vào bảng riêng; một account được giữ trước tối đa $0,25/ngày và 10 lượt/phút trên đường này. Khi thiếu usage hoặc kết nối gián đoạn, sổ BYOK ghi chi phí chưa xác định và tính toàn bộ dự phòng vào ngày UTC phát sinh. Các ngày sau có hạn mức riêng; đối chiếu generation với Activity của đúng khóa. Giảm thiểu khiếu nại bằng cách thử một kết nối thực có hạn mức, đối chiếu Activity rồi thu hồi key trước beta. Xem [hướng dẫn PKCE chính thức](https://openrouter.ai/docs/guides/overview/auth/oauth) và [điều khoản dịch vụ](https://openrouter.ai/terms).
+Khóa được mã hóa riêng cho phiên và bị xóa khỏi gateway khi ngắt kết nối hoặc dọn phiên hết hạn. Người dùng có thể thu hồi khóa tại OpenRouter theo đường dẫn trong UI, kể cả khi exchange hỏng sau khi nhà cung cấp đã cấp khóa. Hội thoại dùng BYOK được gắn với hash của khóa đã chọn. Đổi payer hoặc dùng khóa khác trên một thiết bị khác cần hội thoại mới. Không chuyển hội thoại dùng khóa cá nhân sang ví StartupBot khi thiếu key hoặc hết credit. Chi phí BYOK được ghi vào bảng riêng; một account được giữ trước tối đa $0,25/ngày và 10 lượt/phút trên đường này. Khi chưa rõ chi phí, toàn bộ dự phòng tiếp tục tính vào hạn mức của tài khoản tại nhà cung cấp đó, kể cả khi đổi khóa, đăng xuất, khởi động lại hoặc qua ngày UTC. Màn hình chi phí tách khoản còn giữ từ các ngày trước. Giảm thiểu khiếu nại bằng cách thử một kết nối thực có hạn mức, đối chiếu Activity rồi thu hồi key trước beta. Xem [hướng dẫn PKCE chính thức](https://openrouter.ai/docs/guides/overview/auth/oauth) và [điều khoản dịch vụ](https://openrouter.ai/terms).
+
+### Nâng cấp sổ BYOK
+
+Dừng nhận lượt mới trên mọi gateway, chờ các lượt đang chạy kết thúc và sao lưu SQLite nhất quán bằng Backup API. Không chạy lẫn hai phiên bản. Bản cũ ghi theo thứ tự cột và bỏ qua dự phòng từ ngày trước. Khi khởi động, gateway nâng cấp trong một giao dịch, gắn `openrouter` cho dữ liệu cũ và giữ nguyên số đã quyết toán. Mỗi lượt mới lưu chính sách model tại lúc giữ tiền. Chính sách lịch sử không có bằng chứng được để trống. Mỗi phiên vẫn chỉ có một kết nối cá nhân. Chưa bật nhà cung cấp khác.
+
+Mã lượt gửi thuộc về một nguồn thanh toán trong phạm vi tài khoản. Xóa lịch sử không giải phóng mã trong sổ. Gateway kiểm tra cả hai sổ trước khi nhận lượt mobile và kiểm tra lại trong giao dịch giữ tiền, kể cả khi gửi qua `/v1/chat/completions`. Nếu có bằng chứng chưa gửi hoặc nhà cung cấp từ chối và cho phép thử lại, giữ nguyên mã, nguồn thanh toán và nội dung theo quy tắc của nguồn đó. Không chuyển khoản chưa rõ sang ví khác.
+
+Trước khi mở lại, kiểm tra trên bản sao số tài khoản có khoản chưa rõ và tổng dự phòng theo từng tài khoản. Truy vấn sau chạy được cả trước nâng cấp khi chỉ có OpenRouter. Giá trị tính bằng phần triệu USD.
+
+```sql
+SELECT count(*) AS accounts, coalesce(sum(held),0) AS pending,
+       coalesce(sum(held >= 250000),0) AS at_limit
+FROM (SELECT owner, sum(reserved) AS held FROM mobile_byok_usage WHERE cost IS NULL GROUP BY owner);
+```
+
+Khoản chưa rõ từ trước nâng cấp cũng được tính. Một tài khoản có thể bị chặn vô thời hạn nếu tổng dự phòng đạt 250000, hoặc nếu cộng lượt mới và phí đã ghi trong ngày vượt mức này. Đây là hạn mức nội bộ. Không trừ lại ví StartupBot. Với từng khoản, đối chiếu tài khoản, nhà cung cấp, định danh khóa, thời điểm và generation với Activity của chủ khóa. Giữ nguyên khoản chưa xác minh, kể cả khi không có generation. Không gửi lại để dò kết quả. Lệnh `reconcile` của ví managed không xử lý BYOK. Chưa có lệnh quản trị để quyết toán BYOK thủ công. Nếu còn khoản cần xử lý, chuẩn bị quy trình đối soát có bằng chứng và dấu vết kiểm tra trước khi mở cho nhóm bị ảnh hưởng.
+
+Nếu nâng cấp lỗi, dừng mọi gateway và kiểm tra bản sao. Chỉ khôi phục bản trước nâng cấp cùng phần mềm cũ khi chưa nhận giao dịch mới và vẫn khóa gửi BYOK. Sau khi có ghi mới, giữ nguyên sổ và sửa tiến trên schema đã nâng cấp để tránh mất biên nhận. Không tự xóa khoản tạm giữ.
+
+### Đối soát phí OpenRouter
+
+Theo [Usage Accounting](https://openrouter.ai/docs/cookbook/administration/usage-accounting), Chat Completions trả usage mặc định, nhưng ví dụ stream không có cờ `is_byok`. Gateway lưu generation và số thập phân gốc đã chuẩn hóa ngay khi nhận frame, kể cả khi kết nối đóng trước thông báo kết thúc. Nếu các frame mâu thuẫn về phí hoặc generation, sổ giữ khoản dự phòng để kiểm tra. Khi metadata báo phí khác, cả hai cách đối soát đều giữ dự phòng. Khi stream kết thúc và câu trả lời đã lưu nhưng phí còn chờ, gateway thử đọc metadata của generation một lần ở nền nếu đủ điều kiện. Gateway đợi một giây, kiểm tra issuer trước và sau truy vấn, giới hạn bốn lượt nền đồng thời mỗi gateway, tối đa 15 giây mỗi yêu cầu mạng và 64 KiB cho phản hồi metadata. Trả lời chat không chờ đối soát. Không gửi lại prompt. Nếu gateway bận, khởi động lại, stream bị ngắt hoặc chưa có bằng chứng, khoản giữ vẫn còn và người dùng có thể kiểm tra lại khi đủ điều kiện.
+
+Mỗi lượt chỉ có một truy vấn metadata đang chạy trên tất cả gateway dùng chung sổ. Khi nhà cung cấp báo dùng khóa phía sau, gateway ghi ngay dấu chặn trước khi liên lạc lại với issuer. Chỉ quyết toán sau khi xác minh lại issuer và phiên. Nếu tiến trình dừng khi đang xác minh issuer sau khi nhận đủ bằng chứng, có thể kiểm tra lại sau 60 giây. Nếu tiến trình chết giữa stream hoặc lúc đọc metadata, không tự suy đoán phần bằng chứng còn thiếu. Các hàng có `streamEvidence` là `streaming` hoặc `conflict`, hay `reviewToken` còn tồn tại nhưng `reviewUntil` trống sau khi mọi gateway đã dừng, cần quản trị viên kiểm tra. Không tự xóa dấu chặn theo tuổi của khoản giữ.
+
+#### Kiểm tra thủ công trong phiên web
+
+Trong phần chi phí, chọn **Đối soát phí OpenRouter** bên cạnh lượt cần kiểm tra. Số tiền trên nút là dự phòng. Khi xác minh thành công, ứng dụng hiển thị phí và tải lại hạn mức. Thao tác chỉ đọc metadata từ nhà cung cấp, không gửi lại tin nhắn. Đối soát trước khi ngắt kết nối, thay khóa hoặc đăng xuất nếu có thể.
+
+`POST /mobile/provider/reconcile` nhận `account`, `id` và trường phiên bản lịch sử tùy chọn của web. Gateway tự tra generation đã ghi từ stream, chỉ dùng khóa gốc trong phiên cấp lượt đó. Sau khi đọc [metadata OpenRouter](https://openrouter.ai/docs/api/api-reference/generations/get-generation), gateway kiểm lại issuer, phiên và khóa, rồi ghi phí một lần trong giao dịch SQLite. Sổ giữ nguyên dự phòng ban đầu, thêm nguồn, thời điểm và mã băm bằng chứng. Gọi lại cùng lượt đã đối soát trả biên nhận cũ khi phiên và liên kết còn hợp lệ. Tuyến này không xử lý ví managed.
+
+Phạm vi tự động giới hạn ở kết quả stream đã kết thúc bình thường hoặc chạm giới hạn độ dài, không bị hủy, có số token hợp lệ và `total_cost` dương bằng USD. Gateway làm tròn lên micro-USD theo cùng quy tắc với phí trên stream. Chỉ chấp nhận khi `external_user` khớp mã băm tài khoản đã gửi và `model` trùng tên đã đặt. OpenRouter cho phép thiếu định danh người dùng và có thể trả tên model thực tế khác bí danh. Các trường hợp này, phí bằng không, generation thiếu hoặc trùng, lỗi mạng và phiên không còn hợp lệ đều cần giữ khoản chưa xác minh.
+
+Cả stream và đối soát cần cờ `is_byok=false` từ OpenRouter để xác nhận phí. Cờ này chỉ [khóa riêng ở nhà cung cấp phía sau OpenRouter](https://openrouter.ai/pricing). Khi cờ là true, phí trên OpenRouter có thể chưa bao gồm hóa đơn bên ngoài. Gateway giữ dự phòng, ghi nhận cờ này khi thấy trên lượt chưa quyết toán và không tự cộng `upstream_inference_cost`. Khi stream thiếu cờ, chỉ metadata đủ bằng chứng mới có thể quyết toán. Hạn mức nội bộ không bảo đảm chặn chi phí phát sinh bên ngoài. Cần kiểm tra riêng các tài khoản dùng khóa phía sau trước khi mở.
+
+Gateway đọc số thập phân gốc trong JSON và làm tròn lên một lần. Không tính lại các khoản đã ghi. Nếu generation đã được sử dụng ở sổ OpenRouter hoặc ví managed, giao dịch mới giữ nguyên dự phòng để kiểm tra. Khi tải lại hạn mức lỗi, biên nhận thành công vẫn hiện và số dư cũ được ẩn.
+
+Bằng chứng phiên chỉ được lưu cho lượt mới. Không suy đoán phiên của dữ liệu cũ từ email hoặc khóa hiện tại. Khi thiếu bằng chứng, cần quy trình quản trị riêng để đối chiếu với [Activity](https://openrouter.ai/blog/announcements/activity-dashboard/) và lưu vết quyết định. Chưa có cơ chế giải phóng những khoản này. Không khôi phục khóa từ bản sao lưu hay yêu cầu người dùng gửi khóa.
 
 ## Theo dõi ngân sách
 
@@ -76,7 +188,17 @@ Khi nâng cấp ledger lớn, lần mở đầu tiên dựng tổng quyết toá
 
 ## Kiểm soát phiên và hạn mức Mobile
 
+Catalog cũ tiếp tục dùng `model`, `maxOutput`, `maxPromptUsdPerMillion` và `maxOutputUsdPerMillion` ở cấp gốc. Để người dùng chọn thêm mô hình, khai báo `mobileModels` là mảng có tối đa 31 mục. Mỗi mục cần cả bốn trường trên. Ví dụ cấu trúc: `{"model":"vendor/model-id","maxOutput":512,"maxPromptUsdPerMillion":0.5,"maxOutputUsdPerMillion":2}`. Hai mức giá là trần USD trên một triệu token mà gateway chấp nhận. Quản trị viên xác nhận model và trần chi phí trước khi bật. Ví và khóa OpenRouter riêng dùng cùng danh sách; việc chọn mô hình giữ nguyên nguồn thanh toán.
+
+Khi đề nghị chuyển sang ví, gateway gắn xác nhận với khóa của hội thoại, mô hình đã chọn, mô hình yêu cầu và các trần giá, đầu ra. Nếu thông tin thay đổi hoặc thẻ cũ thiếu bằng chứng, hãy hủy thẻ rồi yêu cầu lại. Dừng toàn bộ worker cũ và đợi các yêu cầu đang chạy kết thúc trước khi nâng cấp. Giữ OpenRouter cá nhân đóng cho đến khi có quy trình đối soát đã kiểm chứng.
+
+Ứng dụng lưu mô hình theo tài khoản và cuộc trò chuyện. Thao tác chọn trực tiếp có hiệu lực ngay. Mô hình chỉ định khi gửi chỉ thay lựa chọn đã lưu khi gateway ghi thành công câu trả lời đầy đủ hoặc giới hạn độ dài. Với hội thoại cũ chưa có lựa chọn, gateway chỉ suy ra mô hình từ lượt cũ chưa có bản ghi mô hình và có bằng chứng sử dụng ví hoặc khóa riêng. Lượt mới bị dừng hoặc gián đoạn vẫn giữ thông tin mô hình riêng cho lượt đó. Nếu chưa có bằng chứng, lượt văn bản kế tiếp dùng và lưu mặc định hiện tại. Khi một model đã ghim bị gỡ khỏi catalog, người dùng cần chọn model đang được cung cấp.
+
 Trong catalog, đặt `managedLimits.trialPaused` thành `true` để dừng cả cấp lẫn chi credit dùng thử hiện hữu. Người có số dư trả phí đủ vẫn sử dụng được; khi mở lại, ngày hết hạn cũ vẫn áp dụng. `disabledMobileSkills` là danh sách ID ví dụ `["campaign-plan","draft-outreach"]`; gateway đọc lại ở mỗi request và kiểm trước khi gọi model. Người dùng có thể xem credit khả dụng và chi phí OpenRouter cá nhân đã ghi nhận/tạm giữ trong ngày UTC. Đây là số liệu gateway, hóa đơn nhà cung cấp là nguồn đối soát cuối.
+
+Mỗi ID gửi gắn với một nguồn trả phí trong cùng tài khoản. Xóa lịch sử vẫn giữ sổ phí. Khi ID đã có trên sổ, đổi giữa ví và OpenRouter cá nhân trả HTTP 409, kể cả sau khi qua ngày hoặc khởi động lại. Chỉ thử lại cùng ID và nguồn khi lần trước được xác nhận có thể thử lại, với nội dung và thông tin thanh toán khớp. Không tự đổi ID để gửi lại khi chưa rõ chi phí.
+
+Dự phòng chưa rõ từ các ngày UTC trước tiếp tục tính vào hạn mức. Khi nâng cấp, dừng nhận yêu cầu trên toàn bộ worker cũ trước khi mở lại để mọi worker cùng kiểm tra hai sổ. Sau nâng cấp, mở lại hội thoại để tải thẻ lựa chọn mới trước khi xác nhận hoặc hủy. Worker cũ vẫn có thể chấp nhận thẻ đã thay thế nên phải đợi mọi yêu cầu cũ kết thúc trước khi mở lại. Bản này không sửa các giao dịch cũ đã trùng ID.
 
 Mục Phiên đăng nhập hiển thị phiên tài khoản do issuer xác minh. Thu hồi một phiên tác động tới bearer issuer và phiên ví liên kết. Phiên ví cũ thiếu liên kết issuer được thu hồi theo owner khi có yêu cầu thu hồi riêng; đăng xuất mọi thiết bị thu hồi phiên issuer và các phiên Mobile/ví email trên ledger này. Credential máy đã được cấp riêng cần đi qua quản lý installation. Cookie Mobile giới hạn tám giờ và người dùng xác minh lại email khi hết hạn. Tạm dừng ingress trước khi rollback sang code không hiểu cờ dừng trial hoặc không kiểm thế hệ phiên ví.
 
@@ -96,4 +218,223 @@ Worker kiểm tra phiên email và chủ sở hữu installation. Mỗi ô soạ
 
 ### Chat đồng bộ theo tài khoản
 
-Bật `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1` ở gateway để iPhone và máy tính đọc cùng hội thoại sau khi đăng nhập. Khi cửa sổ đang hiển thị, danh sách hội thoại và nội dung mới được cập nhật tự động. Yêu cầu cần ứng dụng trên máy tính hiện một thông báo trong hội thoại và có thể đọc lại khi máy lên mạng. Trong pilot Electron, đặt `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` bằng origin HTTPS đã cấu hình trong `OMB_CONTROL_PLANE_URL` để mở chat tài khoản bằng phiên đăng nhập desktop hiện tại.
+Ứng dụng gửi `X-StartupBot-Transfer-Source: 1` khi hỗ trợ hiển thị nguyên văn bản nháp ngay trong thẻ chọn máy. Gateway vẫn kiểm tra quyền của phiên và chủ sở hữu. Thiếu khả năng này thì gateway ẩn thẻ chuyển và từ chối câu trả lời cũ. `parentId` giữ thứ tự phân trang. `card.sourceMessageId` trỏ tới tin nguồn và `card.transferSource` chứa nội dung để đối chiếu riêng trong chat, ngoài tiêu đề và dòng xem trước.
+
+Sau khi thẻ hết hạn, thử lại đúng `sendId`, luồng và nội dung qua API native để mở lại lựa chọn. Nếu gateway đã ghi lần chuyển đang chờ, chỉ phiên ban đầu được kiểm tra biên nhận. Không gửi lại bản nháp. Khi đã nhận, đọc biên nhận tại câu trả lời của tin nguồn. Chưa có nút riêng để mở lại từ lịch sử trên điện thoại. Bắt buộc dừng nhận yêu cầu, chờ xử lý hết và thay toàn bộ worker cũ trước khi bật chuyển. Ứng dụng mới vẫn có thể nhận thẻ cũ thiếu nguồn nếu gặp gateway cũ. Tải lại thẻ sau nâng cấp.
+
+Bật `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1` ở gateway để iPhone và máy tính đọc cùng hội thoại sau khi đăng nhập. Khi cửa sổ đang hiển thị, danh sách hội thoại và nội dung mới được cập nhật tự động. Yêu cầu cần ứng dụng trên máy tính hiện một thông báo trong hội thoại và có thể đọc lại khi máy lên mạng. Khi đồng thời bật chuyển bản nháp và kỹ năng desktop, người dùng web có thể chọn **Chuyển bản nháp đến máy tính** ngay bên dưới thông báo. Trong ứng dụng native, thẻ lựa chọn hiện khi phiên hiện tại đã cho phép chuyển bản nháp. Dù chỉ có một máy, người dùng vẫn chọn đúng tên và mã phiên. Gateway kiểm tra lại máy đang nhận trước khi gửi gói mã hóa. Sau khi mất xác nhận, thử lại cùng yêu cầu chỉ đọc trạng thái của lần gửi trước. Dòng xác nhận trên điện thoại ghi nhận bản nháp đã mở; việc thực thi vẫn cần một lần nhấn **Gửi** trên desktop. Trong pilot Electron, đặt `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` bằng origin HTTPS đã cấu hình trong `OMB_CONTROL_PLANE_URL` để mở chat tài khoản bằng phiên đăng nhập desktop hiện tại.
+
+### Native personal OpenAI text pilot (disabled by default)
+
+The independently reviewed model list is empty. Production refuses every
+quote and admission, even with a policy file. The isolated tests replace the
+list with a synthetic record. Leave `STARTUPBOT_MOBILE_OPENAI_POLICY_FILE` unset.
+Adding a real record requires a separately reviewed code change with evidence
+for the exact dated snapshot, project ID, tariff ID and pricing, tier, full context window,
+output bound and validity interval. Use a new revision for changed terms.
+Do not register models with variable charges outside the supported contract.
+This backend slice has isolated HTTP coverage only. It adds no mobile UI,
+managed billing, production credential, automatic settlement or deployment.
+Never embed a service key in an app. A personal key passes through the trusted
+gateway in memory on the confirmed HTTPS send. Disable body/header capture in the
+proxy, tracing, crash reporting and client. Never paste a real key into a
+ticket, shell command, repo, telemetry or chat.
+
+The optional private JSON file contains `owner`, `project` (OpenAI project ID),
+`keyHash` (lowercase SHA-256 of that owner's project-specific key),
+`contextTokens` (verified full model context window), and `policy` below.
+Verify ownership and project independently. Both contextTokens and maxInput
+must equal the reviewed full context window. Prices must match exactly and
+the requested output cap cannot exceed the reviewed bound. The gateway checks
+these constraints when quoting, inside admission and immediately before HTTP.
+The project and reviewed tariff (including validFrom and expiresAt in Unix
+milliseconds) are bound to confirmation and recorded with the specification
+digest. Show the tariff and expiry before consent. Clients must discard a quote
+outside its validity interval on receipt and again before send, fetch a fresh
+quote and obtain new consent. A quote checks exposure but
+does not reserve capacity. Admission repeats that check atomically.
+It reserves the full context at the uncached input rate plus the enforced
+output cap at the output rate, rounding the sum up to whole micro-USD.
+Unresolved rows from before independent bounds block new admissions until
+reviewed. A matching specification cannot verify an invoice. The project header selects the project.
+This single-owner pilot cannot share a founder key among other accounts.
+
+Use native session authorization and obtain account, historyGeneration, threadId
+and threadInstance from the authenticated messages scope. Start in an empty
+thread. POST JSON to `/api/bots/{bot}/personal-quote` with those fields plus
+`provider` (openai-direct), `payer` (personal), exact `model`, lowercase UUID
+`id`, and `prompt` (up to 8192 UTF-8 bytes). Omit the key from quotes. Show the project,
+terms, reservedMicros, provider, payer, single-prompt context and pending billing
+to the user before consent. The gateway sends only this prompt to OpenAI Chat
+Completions with store disabled. No tools, prior history or provider fallback.
+After explicit consent POST the same fields plus transient `key` and the returned `confirmation`
+to `/api/bots/{bot}/personal-messages`. Read the answer from thread history.
+Use a compatible client that understands the provider pin. Legacy send is refused.
+A pinned task reports its last admitted model, provider and personal payer.
+Its model selection is read-only. Each message reports the model of its turn.
+The bot default still applies to new ordinary tasks. UUID variants that differ
+only in case conflict within the same owner, including pre-upgrade mixed-case
+records. Preserve the original spelling for retries. Opaque IDs remain exact.
+After a lost response refresh history and check the original ID. A duplicate
+conflicts without dispatch. Never silently retry under a new ID.
+
+The account/provider limit is ten admissions per minute and 250000 micro-USD
+exposure including unresolved prior UTC days. This internal limit cannot cap
+external project spending. A committed request that fails before the HTTP function is invoked can record
+zero local cost with evidenceSource local-not-dispatched. The ID remains used.
+This is a local non-dispatch receipt, never a provider invoice. A crash before
+that receipt commits or any error after invoking HTTP leaves the hold unresolved.
+Even completed streams leave cost unknown. Timeout,
+stop, logout, erasure and HTTP errors do not prove absence of charges. Usage
+counts are evidence only. A parsed usage frame is recorded before DONE. An
+interruption before receipt can still leave no counts. Contradictory or
+over-limit evidence blocks new direct admissions for that owner across restarts
+and UTC boundaries. The original reserve can then understate exposure. Treat
+the total as unknown, investigate the provider project and review all in-flight
+work before resuming. Older lost observations cannot be reconstructed locally.
+The OpenRouter reconciler cannot settle these rows.
+Without approved independent reconciliation, holds can block future sends
+indefinitely. Keep rollout blocked pending that process, retention review,
+verified terms and project, client consent UI and an authorized real smoke.
+Drain writers before upgrade or rollback, preserve ledger rows and disable new
+admissions before restoring. Reconcile restored holds against external evidence.
+Use one process for live stop and preview.
+
+Supply a trusted, unambiguous operator record with explicit enablement,
+revision, provider `openai-direct`, exact model, tier `default`, currency
+`USD`, positive integer strings for maxInput and maxOutput, and usdPerMillion
+decimal strings for input, cached input (`cached`) and output. Up to nine
+fractional digits are supported. Cached input must be explicit, may be zero
+and cannot exceed regular input. No other tier, surcharge or pricing band
+is represented. Reject ambiguous source records before constructing objects.
+
+The immutable snapshot binds the personal payer, owner, session proof, key
+hash, thread and send ID to canonical terms. Keep the policy string private
+in the existing usage row and bind its digest into the request fingerprint.
+The ceiling assumes all input misses the cache and both token caps are
+enforced. It is neither evidence of a charge nor a safe limit without a
+verified bound on the entire encoded request including message overhead.
+
+The read-only pin check compares the expected digest, current terms and
+unsettled row inside the caller's transaction, including the separate session
+proof column when present. Use the ledger's immediate write transaction for
+admission. A match alone must never authorize dispatch or a retry. Keep uncertain charges pending until authoritative evidence is available.
+
+#### Đọc mức sử dụng từ ứng dụng di động
+
+`GET /api/account-usage` dùng phiên bearer của ứng dụng và trả `account` để đối chiếu trước khi hiển thị. Các số tiền tính theo micro-USD. `available` là số dư ví có thể dùng. Hai trường BYOK chỉ tính OpenRouter cá nhân trên toàn tài khoản, theo ngày UTC bắt đầu lượt. `byokTodayUTC` gồm phí đã ghi nhận và dự phòng còn chờ của hôm nay. `byokPendingBeforeTodayUTC` là tổng dự phòng còn chờ từ các ngày trước và vẫn tính vào hạn mức. Khi máy chủ cũ thiếu trường này, ứng dụng cần hiển thị trạng thái chưa có thông tin. Việc đọc số liệu không khởi chạy đối soát.
+
+#### Trực vận hành khi còn dự phòng BYOK sau sự cố
+
+Chỉ người vận hành được ủy quyền đọc bản sao nhất quán của đúng gateway. Dùng SQLite Backup API, bảo vệ bản sao như sổ gốc và giới hạn thời gian lưu. Từ thư mục này, chạy SQLite 3.42 trở lên trên snapshot đã nâng cấp schema.
+
+```sh
+sqlite3 -init /dev/null -readonly -bail "$SNAPSHOT" < byok-holds.sql
+```
+
+Mỗi khoản chưa rõ xuất hiện đúng một lần theo dấu hiệu đầu tiên. Tổng là dự phòng nội bộ tính bằng micro-USD. Báo cáo không xác minh chủ sở hữu hay phí. Kiểm tra đồng hồ và thời điểm snapshot trước khi đọc hạn. Nếu truy vấn lỗi hoặc có nhóm `clock_unavailable`, giữ nguyên dự phòng, kiểm tra phiên bản SQLite và đồng hồ rồi chạy lại. Trạng thái đang chạy được ưu tiên vì dấu stream có thể tạm thời. Kiểm tra lại trên snapshot mới khi lượt kết thúc. Không diễn giải lỗi thành số dư bằng không.
+
+1. Với lượt đang chạy hoặc lease còn hạn, chờ gateway xử lý rồi lấy snapshot mới. Khi nghi tiến trình chết, xác minh trạng thái trên mọi gateway dùng chung sổ. Lease có hạn đã hết có thể trở lại luồng kiểm tra trong phiên gốc. Dấu kiểm tra không hạn có thể che một phản hồi bất lợi chưa kịp ghi. Giữ nguyên kể cả sau khi mọi tiến trình dừng.
+2. Với `check_original_session`, hướng dẫn chủ tài khoản đã xác thực kiểm tra trong trang chi phí của chính phiên gốc. Chỉ dùng nút đối soát nếu gateway còn cho phép. Báo cáo không kiểm tra khóa, issuer hoặc metadata. Đăng nhập lại cùng email không thay thế bằng chứng phiên. Sau thành công đọc lại biên nhận và hạn mức, đối chiếu snapshot mới.
+3. Với dấu stream, cờ upstream, trùng generation ở bất kỳ sổ nào, mất nguồn gốc, nhà cung cấp khác, phiên không còn hiệu lực hoặc xác minh thất bại, giữ nguyên dự phòng và chuyển người phụ trách đối soát. Không sửa SQL, xóa marker, mượn khóa, gửi lại prompt hoặc dùng lệnh ví managed. Tuổi khoản giữ, lỗi mạng, ảnh Activity và việc thiếu dòng hóa đơn đều không chứng minh chưa phát sinh phí.
+4. Ghi hồ sơ hạn chế truy cập gồm mã vụ việc, thời điểm UTC, phạm vi gateway, nhóm dấu hiệu, dự phòng và kết quả kiểm tra. Không đưa snapshot, khóa, cookie, nội dung chat hoặc định danh giao dịch vào log hay ticket chung. Khi cần ngoại lệ, phải đối chiếu trong môi trường được phép chủ tài khoản, nguồn thanh toán, khóa và phiên cấp lượt, generation duy nhất, model, kết thúc, phí chính xác và mọi hóa đơn upstream với bằng chứng độc lập từ nhà cung cấp. Chưa có đường ghi ngoại lệ được duyệt. Giữ khoản chờ đến khi có quy trình xác minh, ghi nguyên tử một lần và kiểm toán riêng. Nếu hạn mức bị chặn, thông báo rõ cho chủ tài khoản và tạm ngừng mở rộng nhóm bị ảnh hưởng.
+
+### Phạm vi bản nháp riêng trên thiết bị
+
+Gateway thử nghiệm trả `account`, `historyGeneration` và `threadInstance` cùng trang tin nhắn đã xác thực ở `GET /api/threads/:id/messages`. Có thể dùng `?limit=1` để kiểm tra lại. Mã phiên bản hội thoại được cấp khi đọc lần đầu, lưu cùng cơ sở dữ liệu và bị xóa khi xóa hội thoại. Tạo lại cùng ID công khai sẽ nhận mã khác. Mã này không thay thế xác thực.
+
+Ứng dụng phải gắn bản nháp với kết nối, tài khoản, ID hội thoại và phạm vi gốc. Chỉ hiện lại sau khi xác nhận đủ các trường và đúng phiên đang dùng. Khi gửi bản nháp, gọi `POST /api/bots/:id/scoped-messages` với ba trường gốc bên cạnh `threadId`, `sendId`, `text` và tùy chọn model. Không gắn phạm vi mới cho nội dung cũ. Khi thiếu thông tin, mất kết nối, đổi phiên hoặc gateway từ chối, không tự chuyển sang tuyến gửi cũ. Tuyến cũ vẫn dùng được cho ứng dụng cũ và không bảo vệ bản nháp đã lưu. Tuyến mới từ chối chuyển tự động sang desktop kiểu cũ.
+
+Trước phát hành cần kiểm lại phạm vi bản nháp cùng xóa lịch sử, chọn model và đối soát trên đúng bản triển khai. Dừng nhận lượt, chờ xử lý xong và thay toàn bộ worker trước khi bật phía ứng dụng. Không dùng lẫn phiên bản. Khi quay lui hoặc khôi phục bản sao lưu, vô hiệu hóa bản nháp đã lưu trước khi cho phép khôi phục nội dung. Bản sao SQLite có thể chứa định danh cũ.
+
+### Lời nhắc hằng ngày và trang Hôm nay
+
+Trong phần lịch sử của web `/mobile`, người dùng đã đăng nhập có thể đặt tối đa 24 lời nhắc hằng ngày. Gateway lưu giờ địa phương cùng múi giờ IANA của trình duyệt. Bộ tính lịch Croner của dự án xử lý cả ngày chuyển giờ mùa hè. Cài dependency của workspace bằng `pnpm install --frozen-lockfile` khi triển khai tính năng này.
+
+Mỗi 15 giây, gateway kiểm tra lịch đến hạn và ghi một biên nhận SQLite cho từng lời nhắc, kể cả khi điện thoại ngoại tuyến. Khi gateway hoạt động trở lại sau nhiều ngày, nó ghi một biên nhận cho mốc đến hạn đầu tiên bị bỏ lỡ rồi chuyển đến lần kế tiếp trong tương lai. Mỗi lời nhắc giữ tối đa 32 biên nhận. Xóa lời nhắc cũng xóa các biên nhận của nó. Việc xóa lịch sử chat có phạm vi riêng.
+
+Web tải biên nhận và các phản hồi AI đã hoàn tất khi mở mục **Hôm nay và lời nhắc**, sau đó cập nhật mỗi 15 giây khi mục này đang hiển thị. Ngày được xác định theo lúc phản hồi hoàn tất. Các lượt cũ thiếu thời điểm hoàn tất và biên nhận bàn giao cho máy tính không xuất hiện trong danh sách hoàn tất. API native `GET /api/today?since=<epoch_ms>` dùng cấu trúc TodayReport hiện có và bổ sung mảng `reminders`; số routine đã chạy và ước lượng thời gian tiết kiệm chỉ tính khi có bằng chứng. Lời nhắc không khởi chạy Routine AI, không sử dụng ví và không gửi push khi ứng dụng đóng.
+
+Trên iOS và Android standalone, mở **Cài đặt → Hôm nay và lời nhắc** để xem phản hồi đã hoàn tất trong ngày địa phương, các lời nhắc đã ghi nhận và lần hẹn tiếp theo. Ứng dụng đọc lại mỗi 15 giây khi màn hình đang mở. Khi tạo hoặc xóa, ứng dụng gửi tài khoản và phiên bản danh sách vừa xem qua `POST /api/reminders/create` hoặc `POST /api/reminders/remove`. Khi chọn xóa, ứng dụng chờ 10 giây để người dùng hoàn tác trước khi gửi yêu cầu. Rời màn hình hoặc đưa ứng dụng xuống nền trong khoảng chờ sẽ hủy thao tác. Sau khi gửi, không thể dùng Hoàn tác để thu hồi yêu cầu. Xóa thành công cũng xóa các lần ghi nhận của lời nhắc. Nếu kết quả chưa rõ hoặc có xung đột, hãy kiểm tra danh sách mới trước khi thử lại.
+
+Reminder editing is disabled until all gateway writers understand updated schedules and retained receipt titles. Enable it only after a coordinated upgrade; do not roll back to an incompatible writer after editing. Push notifications require separate delivery qualification.
+
+Scheduled AI grants are limited by the issuer session's expiry, which is shown before approval. The control plane must expose the schedule proof endpoints before the gateway upgrade; an unavailable issuer or a grant without a proof fails closed. Pause and drain all old gateways before upgrading or rolling back: the SQLite dispatch fence blocks an old scheduler after migration, but cannot fence an old process before migration or a restored database that lacks the fence. The proof only checks session liveness; it cannot sign in or change the account. Revocation can race an already-authorized provider dispatch, whose cost may need reconciliation. Backup restoration still requires the independent restore authority and worker exclusion described in the restore qualification; this proof does not implement them.
+
+### Account deletion review (isolated pilot only)
+
+No production operator or external deletion worker is configured. The server CLI
+does not enable submission. Only an embedding with an assigned private reviewer
+may explicitly set `settings.accountDeletionReview=true`. The web account tools
+then show the scope, a warning to export and resolve credit first, and a separate
+confirmation. Do not enable this for customers until there is a staffed process,
+purpose-specific verification mail, a retention decision, a way to record external
+outcomes and a tested restore procedure that reapplies revocations.
+
+Native clients can check availability without sending mail by posting only
+`{"account":"<current account id>"}` to `/api/account-deletion/preflight` with
+their current gateway session. Show the option only on HTTP 200 with version
+`1`, acceptanceState `external_review_required`, and a valid maskedEmail hint
+(e.g. `a***@e***`). Hide it on any other result, including unsupported email
+formats. Discard stale responses after a session change. Never cache or log
+the hint. It may collide or change and is only for display. Bind requests to
+the same account and session. Preflight creates no challenge or receipt and
+does not guarantee eligibility. Start and confirm still enforce their own
+checks. Only an accepted confirmation establishes a pending review.
+
+This review depends on the integrated reminder, model and AI schedule
+tables. Do not apply it to a history-only gateway. Before any rollout, integrate
+and retest current session, payer and provider-ledger changes together. Drain
+old gateway writers before migration. Closing a session removes its personal
+provider key. A later reconciliation that requires the original session and key
+cannot run after closure. Any personal usage row for the owner with unknown
+cost blocks both start and confirmation (409, deletion_usage_pending), across
+all dates and providers. The block does not settle or release anything. A
+confirmed zero is distinct from an unknown cost. Start a new request after
+review. Before rollout, provide a private operator path for unresolved cases,
+including users who have already lost the original session. Do not infer a
+charge or release from missing credentials.
+
+Both `/mobile/account-deletion/` and `/api/account-deletion/` accept POST.
+`start` uses the verified session address and the existing issuer sign-in OTP.
+Save the private receipt key separately and re-enter it after hiding the original. Lost keys cannot be reissued. `confirm` checks the explicit
+action, fresh issuer identity and original identity. Under the SQLite write lock
+it checks the session again, the five-minute challenge, owner, address digest,
+receipt digest and outstanding billing. Pending orders and live subscriptions
+block closure. A committed request returns 202. After a lost response, submit
+the key in the body to `receipt`, including after logout. This status capability
+cannot authorize deletion. A missing receipt does not prove an in-flight
+confirmation failed. Never log the key.
+
+The receipt field `gateway=access_revoked_active_chat_removed` describes the
+local access and active chat changes only. Accounting and the issuer subject
+can remain. Neither this field nor HTTP 202 confirms account-wide erasure.
+
+The transaction fences gateway login and managed dispatch, removes active
+private chat, reminders, schedules and gateway sessions, and preserves
+accounting. Already admitted inference can still settle. A managed secret may
+remain while requests need reconciliation. The deletion marker prevents reuse
+of the same issuer subject at this gateway. Logical deletion does not scrub
+SQLite pages, WAL, copies, devices or backups.
+
+Run `node apps/ai-pilot/server.mjs account-deletion-queue` against the intended
+pilot database in a private operator environment. Protect the output containing
+issuer subjects. Track the reference in a restricted case record. Each receipt
+stays `external_review_required`. No automatic notification or completion is
+implemented. Verify each identity binding separately before any external action.
+
+* Inventory installations and provider grants before revoking the credentials
+  required for cleanup. The existing Composio broker erase operation needs
+  installation authority. Retry its 202 response and honor shared-user retention.
+* Revoke issuer sessions and installation access and verify endpoint, tunnel
+  and DNS cleanup independently. Review devices, local transcripts and caches.
+* Inbox has separate identity and storage. Never join by email or cascade a room
+  owner deletion through other members' posts. Review memberships, saved copies,
+  files and continuing shared rights.
+* Resolve holds, credit, subscriptions, refunds and disputes. Review retained
+  accounting fields for minimization and revoke remote keys when safe. No store
+  cancellation or retention deadline is implied. Review providers and backups.
+
+[OpenMausBot's published guidance](https://github.com/milind-soni/OpenMausBot/blob/f146eefbcc51e51c776625180c288b33c8b84a3f/docs/ios-privacy.md#L93-L113)
+separates privately verified hosted requests from local computer data. Its
+support channel does not operate this fork.

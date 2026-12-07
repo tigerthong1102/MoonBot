@@ -26,6 +26,7 @@ import {
 } from "./installations";
 
 import { mobileDraftAccount, mobileDraftDevice, sweepMobileDrafts } from "./mobile-desktop-drafts";
+import { checkScheduleProof, issueScheduleProof } from "./mobile-schedule-authority";
 
 const SIGN_IN_OTP_PATH = "/api/auth/sign-in/email-otp";
 const ROTATE_ROUTE = /^\/v1\/installations\/([^/]+)\/credentials\/rotate$/;
@@ -106,6 +107,8 @@ async function route(
   }
 
   const auth = createAuth(env, ctx, config, requestId);
+  if (request.method === "POST" && url.pathname === "/v1/mobile-schedule-proof") return issueScheduleProof(request, env, auth);
+  if (request.method === "POST" && url.pathname === "/v1/mobile-schedule-proof/check") return checkScheduleProof(request, env);
   if (url.pathname.startsWith("/v1/mobile-drafts") || url.pathname === "/v1/installations/self/mobile-drafts") {
     if ((env as Env & {STARTUPBOT_MOBILE_DESKTOP_HANDOFF?:string}).STARTUPBOT_MOBILE_DESKTOP_HANDOFF !== "1") throw new HTTPError(404,"not_found");
   }

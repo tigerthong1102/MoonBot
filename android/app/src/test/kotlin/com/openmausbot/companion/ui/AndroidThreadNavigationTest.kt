@@ -2,6 +2,21 @@
 package com.openmausbot.companion.ui
 
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,7 +31,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -36,6 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -62,9 +80,37 @@ class AndroidThreadNavigationTest {
         effectContext = object : MotionDurationScale { override val scaleFactor = 0f },
     )
 
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    fun `narrow transfer chooser wraps every listener suffix and selects the exact machine`() {
+        val names = listOf("aaaaaaaa", "bbbbbbbb", "cccccccc").map {
+            "Accounting workstation in the shared meeting room · $it"
+        }
+        var selected: String? = null
+        compose.setContent {
+            androidx.compose.foundation.layout.Box(Modifier.width(220.dp)) {
+                TransferOptions(names, true) { selected = it }
+            }
+        }
+        val bounds = names.map { name ->
+            val node = compose.onNodeWithText(name)
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val text = layouts.single()
+            kotlin.test.assertTrue(text.lineCount > 1 && !text.hasVisualOverflow, "lines=${text.lineCount}, overflow=${text.hasVisualOverflow}, size=${text.size}")
+            assertEquals(name.length, text.getLineEnd(text.lineCount - 1, visibleEnd = true))
+            node.fetchSemanticsNode().boundsInRoot
+        }
+        kotlin.test.assertTrue(bounds.zipWithNext().all { (a, b) -> a.bottom <= b.top && a.width == b.width })
+        compose.onNodeWithText(names.last()).performClick()
+        compose.runOnIdle { assertEquals(names.last(), selected) }
+    }
+
     private lateinit var server: MockWebServer
     private lateinit var scene: WiringScene
     private val requests = ConcurrentLinkedQueue<RecordedRequest>()
+    private var instanceCatalog = """{"instances":[]}"""
+    private var reminderListing = """{"account":"alice","revision":7,"reminders":[{"id":"fixture-id","title":"Morning","time":"09:30","timeZone":"UTC","nextAt":1000}]}"""
     private var answerAction: (RecordedRequest) -> MockResponse = { MockResponse().setResponseCode(503) }
     private var answerHistory: () -> MockResponse = { json("""{"messages":[],"hasMore":false}""") }
     private val unavailable = "The computer answered with an error (503)."
@@ -85,7 +131,12 @@ class AndroidThreadNavigationTest {
                 requests.add(request)
                 return when {
                     request.method != "GET" -> answerAction(request)
-                    request.path == "/api/instances" -> json("""{"instances":[]}""")
+                    request.path == "/.well-known/openmausbot/environment" -> json("""{"environmentId":"startupbot-mobile:fixture","label":"Fixture"}""")
+                    request.path?.startsWith("/api/today?since=") == true -> json("""{"lines":[{"id":"r","title":"Finished chat","at":1000}],"moreLines":0,"reminders":[]}""")
+                    request.path == "/api/mobile-history" -> json("""{"account":"alice","historyGeneration":1}""")
+                    request.path == "/api/account-usage" -> answerAction(request)
+                    request.path == "/api/reminders" -> json(reminderListing)
+                    request.path == "/api/instances" -> json(instanceCatalog)
                     request.path?.startsWith("/api/threads/") == true -> answerHistory()
                     else -> MockResponse().setResponseCode(404)
                 }
@@ -98,6 +149,324 @@ class AndroidThreadNavigationTest {
     fun stopServer() {
         if (::scene.isInitialized) scene.session.disconnect()
         server.shutdown()
+    }
+
+    @Test
+    fun `standalone model sheet applies the chosen model to the opened thread`() {
+        val selection = com.openmausbot.companion.core.ModelSelection("startupbot-text", "fixture/first")
+        val opened = fixture.copy(modelSelection = selection)
+        instanceCatalog = """{"instances":[{"instanceId":"startupbot-text","driverKind":"openrouter",
+            "snapshot":{"state":"available"},"models":{"default":"fixture/first",
+            "options":[{"id":"fixture/first","label":"First model"},{"id":"fixture/second","label":"Second model"}]}}]}"""
+        answerAction = {
+            val result = opened.copy(modelSelection = selection.copy(model = "fixture/second"))
+            json("""{"bot":${CompanionJson.encodeToString(Bot.serializer(), result)}}""")
+        }
+        mount(bot = opened) { AgentProfileSheet(opened, modelOnly = true, onDismiss = {}, onOpenOverview = {}) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("First model").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("First model").performClick()
+        compose.onNodeWithText("Second model").performClick()
+        compose.onNodeWithText("Apply model").performClick()
+        compose.waitUntil(5_000) { requests.any { it.method == "PATCH" } }
+        val patch = requests.single { it.method == "PATCH" }
+        assertEquals("/api/bots/${opened.id}/tasks/first", patch.path)
+        assertTrue(patch.body.readUtf8().contains("fixture/second"))
+        assertTrue(requests.none { it.path == "/api/config" || it.path == "/api/voices" })
+    }
+
+    @Test
+    fun `native Today preserves newer edits on delayed acknowledgement and rotates the consumed ID once`() {
+        val original = DailyReminderDraft("UTC", title = "First")
+        for (edited in listOf(original, original.copy(title = "Second"), original.copy(time = "12:30"))) {
+            val next = edited.acknowledge(original.id, original.title, original.time, original.zone)
+            kotlin.test.assertNotEquals(original.id, next.id)
+            assertEquals(if (edited == original) "" else edited.title, next.title)
+            assertEquals(edited.time, next.time)
+            assertEquals(next, next.acknowledge(original.id, edited.title, edited.time, edited.zone))
+        }
+    }
+
+    @Test
+    fun accountUsageClosesOnPauseEvenWhenResumePrecedesRecomposition() = checkUsagePause(delayed = false)
+
+    @Test
+    fun accountUsageDiscardsDelayedResponseAcrossPause() = checkUsagePause(delayed = true)
+
+    private fun checkUsagePause(delayed: Boolean) {
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this)
+        }
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        answerAction = { request ->
+            if (delayed && request.path == "/api/account-usage") {
+                entered.countDown()
+                release.await(20, TimeUnit.SECONDS)
+            }
+            json("""{"account":"alice","unit":"microUSD","available":42,"expires":null,"byokTodayUTC":{"settled":0,"pending":0}}""")
+        }
+        compose.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        mount(mobile = true) {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                AccountUsageButton(scene.session, "thread-fixture")
+            }
+        }
+        compose.onNodeWithText("Balance and usage").performClick()
+        try {
+            compose.waitUntil(10_000) {
+                if (delayed) compose.onAllNodesWithText("Loading balance and usage").fetchSemanticsNodes().isNotEmpty() && entered.count == 0L
+                else compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.runOnIdle {
+                owner.lifecycle.currentState = Lifecycle.State.STARTED
+                owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            }
+        } finally {
+            release.countDown()
+        }
+        compose.onNodeWithText("Refresh balance and usage").assertDoesNotExist()
+        compose.onNodeWithText("USD 0.000042").assertDoesNotExist()
+        assertEquals(1, requests.count { it.path == "/api/account-usage" })
+    }
+
+    @Test
+    fun accountUsageClosesWhenClientChangesUnderTheSameId() {
+        answerAction = {
+            json("""{"account":"alice","unit":"microUSD","available":42,"expires":2000000000000,"byokTodayUTC":{"settled":0,"pending":0}}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Next credit expires").assertExists()
+        compose.runOnIdle { assertTrue(scene.session.updateAddress(server.url("/").toString())) }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Refresh balance and usage").assertDoesNotExist()
+        assertEquals("thread-fixture", scene.session.connection.value?.id)
+    }
+
+    @Test
+    fun accountUsageRefreshHidesOldAmountsWhenOwnerChanges() {
+        val reads = AtomicInteger()
+        answerAction = {
+            val account = if (reads.getAndIncrement() == 0) "alice" else "bob"
+            json("""{"account":"$account","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("USD -0.000001").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Pending reservation").assertExists()
+        compose.onNodeWithText("USD 1.234567").assertExists()
+        compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Balance and usage are unavailable.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("USD -0.000001").assertDoesNotExist()
+        compose.onNodeWithText("USD 0").assertDoesNotExist()
+        assertEquals("USD -0,000001", usageAmount(-1, java.util.Locale.forLanguageTag("vi-VN")))
+    }
+
+    @Test
+    fun `managed schedule displays the exact quote and sends consent only on confirmation`() {
+        val empty = """{"schedules":[],"runs":[]}"""
+        answerAction = { request ->
+            when(request.path) {
+                "/api/ai-routines/quote" -> json("""{"model":"fixture-model","quoteId":"grant-quote","perRunMicros":12500,"totalMicros":12500,"nextAt":20000,"expires":90000}""")
+                "/api/ai-routines/receipt" -> json("""{"schedule":null}""")
+                else -> json(empty)
+            }
+        }
+        mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Instruction for the AI").performTextInput("fixture prompt")
+        compose.onNodeWithText("Review schedule and cost").performScrollTo().performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("external AI provider",substring=true).assertExists()
+        compose.onNodeWithText("Maximum total: USD 0.0125").assertExists()
+        compose.onNodeWithText("Authorization expires:",substring=true).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
+        compose.onNodeWithText("Review schedule and cost").performScrollTo().performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Authorize schedule").performClick()
+        compose.waitUntil(10000) { requests.any {it.path=="/api/ai-routines/enable"} }
+        val saved=org.json.JSONObject(requests.single {it.path=="/api/ai-routines/enable"}.body.readUtf8())
+        assertEquals("alice",saved.getString("account"))
+        assertEquals("schedule-managed-ai",saved.getString("consent"))
+        assertEquals("grant-quote",saved.getString("quoteId"))
+        assertEquals(90000,saved.getInt("expires"))
+    }
+
+    @Test
+    fun `server active grant remains revocable despite device time past expiry`() {
+        answerAction = { json("""{"schedules":[{"id":"r","prompt":"daily","time":"09:00","timeZone":"UTC","model":"fixture","remaining":1,"active":1,"version":2,"expires":1,"cap":100}],"runs":[]}""") }
+        mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Stop future runs").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Stop future runs").performClick()
+        compose.waitUntil(10000) { requests.any {it.path=="/api/ai-routines/revoke"} }
+    }
+
+    @Test
+    fun `replacing the client under the same id closes the old instruction editor`() {
+        answerAction = { json("""{"schedules":[],"runs":[]}""") }
+        val replacing=CompletableDeferred<Unit>()
+        val resume=CompletableDeferred<Unit>()
+        mount(mobile=true,beforeConnectionSave={replacing.complete(Unit);resume.await()}) {
+            ManagedAiScheduleButton(scene.session,"thread-fixture")
+        }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Instruction for the AI").performTextInput("alice private instruction")
+        compose.runOnIdle {assertTrue(scene.session.updateAddress(server.url("/").toString()))}
+        compose.waitUntil(10000) {replacing.isCompleted}
+        compose.runOnIdle {resume.complete(Unit)}
+        compose.waitUntil(10000) { compose.onAllNodesWithText("alice private instruction").fetchSemanticsNodes().isEmpty() }
+        assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
+    }
+
+    @Test
+    fun `failed poll hides a draft until the same account is verified again`() {
+        val offline=java.util.concurrent.atomic.AtomicBoolean(false)
+        answerAction = { if (offline.get()) MockResponse().setResponseCode(503) else json("""{"schedules":[],"runs":[]}""") }
+        mount(mobile=true) { ManagedAiScheduleButton(scene.session,"thread-fixture") }
+        compose.onNodeWithText("Scheduled AI").performClick()
+        compose.waitUntil(10000) {compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText("Instruction for the AI").performTextInput("unsubmitted instruction")
+        offline.set(true);compose.onNodeWithText("Refresh").performClick()
+        compose.waitUntil(10000) {compose.onAllNodesWithText("Instruction for the AI").fetchSemanticsNodes().isEmpty()}
+        assertTrue(compose.onAllNodesWithText("unsubmitted instruction").fetchSemanticsNodes().isEmpty())
+        offline.set(false);compose.onNodeWithText("Refresh").performClick()
+        compose.waitUntil(10000) {compose.onAllNodesWithText("unsubmitted instruction").fetchSemanticsNodes().isNotEmpty()}
+        assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp")
+    fun `native Today shows completed chats and defers deletion for Undo and uses the displayed revision`() {
+        answerAction = { json("""{"account":"alice","revision":8,"reminders":[]}""") }
+        mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Finished chat", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        val warning = compose.onNodeWithText("Removing this daily reminder also deletes its recorded occurrences from your account.")
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        warning.performScrollTo()
+        compose.mainClock.advanceTimeBy(1_000)
+        warning.assertIsDisplayed()
+        compose.onNodeWithText("Remove Morning").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Undo removal within 10 seconds").assertExists()
+        compose.mainClock.advanceTimeBy(5_000)
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+        compose.onNodeWithText("Undo removal within 10 seconds").performScrollTo().assertIsDisplayed().performClick()
+        compose.mainClock.advanceTimeBy(10_100)
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+        compose.onNodeWithText("Remove Morning").performClick()
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+        compose.onNodeWithText("Undo removal within 10 seconds").assertExists()
+        compose.mainClock.advanceTimeBy(10_100)
+        compose.onNodeWithText("Undo removal within 10 seconds").assertDoesNotExist()
+        compose.waitUntil(5_000) { requests.any { it.path == "/api/reminders/remove" } }
+        val body = requests.single { it.path == "/api/reminders/remove" }.body.readUtf8()
+        assertTrue(body.contains("\"revision\":7") && body.contains("\"account\":\"alice\"") && body.contains("fixture-id"))
+    }
+
+    @Test
+    fun `native Today cancels pending removal when the screen closes`() {
+        val visible = androidx.compose.runtime.mutableStateOf(true)
+        mount(mobile = true) { if (visible.value) NativeTodayButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Remove Morning").performClick()
+        compose.onNodeWithText("Undo removal within 10 seconds").assertExists()
+        compose.runOnIdle { visible.value = false }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(10_100)
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+    }
+
+    @Test
+    fun `native Today refreshes a conflicting revision and requires a fresh create confirmation`() {
+        val revisionConflict = AtomicInteger()
+        answerAction = {
+            if (revisionConflict.getAndIncrement() == 0) {
+                reminderListing = """{"account":"alice","revision":8,"reminders":[]}"""
+                MockResponse().setResponseCode(409)
+            } else json("""{"account":"alice","revision":9,"reminders":[]}""")
+        }
+        mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Add daily reminder").performClick()
+        compose.onNodeWithText("Reminder title").performTextInput("Sales review")
+        compose.onAllNodesWithText("Add daily reminder").onLast().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Could not confirm",substring = true).fetchSemanticsNodes().isNotEmpty() &&
+            compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().size == 1 }
+        assertEquals(1, revisionConflict.get())
+        compose.onNodeWithText("Add daily reminder").performClick()
+        compose.onAllNodesWithText("Add daily reminder").onLast().performClick()
+        compose.waitUntil(5_000) { revisionConflict.get() == 2 }
+        val bodies = requests.filter { it.path == "/api/reminders/create" }.map { org.json.JSONObject(it.body.readUtf8()) }
+        assertEquals(listOf(7,8), bodies.map { it.getInt("revision") })
+        assertEquals(1, bodies.map { it.getString("id") }.distinct().size)
+        assertTrue(bodies.all { it.getString("account") == "alice" && it.getString("time") == "09:00" })
+    }
+
+    @Test
+    fun `native Today retains edits across a conflict and requires fresh confirmation`() {
+        reminderListing = reminderListing.replace("\"revision\":7", "\"canEdit\":true,\"revision\":7")
+        val attempts = AtomicInteger()
+        answerAction = {
+            if (attempts.incrementAndGet() == 1) {
+                reminderListing = reminderListing.replace("Morning", "Peer").replace("\"revision\":7", "\"revision\":8")
+                MockResponse().setResponseCode(409)
+            } else json(reminderListing)
+        }
+        mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Edit Morning").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Edit Morning").performClick()
+        compose.onNodeWithText("Reminder title").performTextReplacement("My draft")
+        compose.onNodeWithText("Daily time (HH:mm)").performTextReplacement("18:45")
+        compose.onNodeWithText("Time zone (e.g. Asia/Tokyo)").performTextReplacement("Asia/Tokyo")
+        compose.onNodeWithText("Save changes").performClick()
+        compose.waitUntil(10000) { compose.onAllNodesWithText("Edit Peer").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, attempts.get())
+        compose.onNodeWithText("Edit Peer").performClick()
+        compose.onNodeWithText("My draft").assertExists()
+        compose.onNodeWithText("Save changes").performClick()
+        compose.waitUntil(10000) { attempts.get() == 2 }
+        val bodies = requests.filter { it.path == "/api/reminders/update" }.map { org.json.JSONObject(it.body.readUtf8()) }
+        assertEquals(listOf(7, 8), bodies.map { it.getInt("revision") })
+        assertTrue(bodies.all { it.getString("account") == "alice" && it.getString("id") == "fixture-id" &&
+            it.getString("title") == "My draft" && it.getString("time") == "18:45" && it.getString("timeZone") == "Asia/Tokyo" })
+    }
+
+    @Test
+    fun `native Today normalizes GMT device zone for schedules`() {
+        assertEquals("UTC", mobileScheduleTimeZone("GMT"))
+        assertEquals("Asia/Ho_Chi_Minh", mobileScheduleTimeZone("Asia/Ho_Chi_Minh"))
+    }
+
+    @Test
+    fun `native Today releases a cancelled save after the client changes under the same connection ID`() {
+        val replacing = CompletableDeferred<Unit>()
+        val resume = CompletableDeferred<Unit>()
+        mount(mobile = true, beforeConnectionSave = { replacing.complete(Unit); resume.await() }) {
+            NativeTodayButton(scene.session, "thread-fixture")
+        }
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Remove Morning").performClick()
+        compose.runOnIdle { assertTrue(scene.session.updateAddress(server.url("/").toString())) }
+        compose.waitUntil(5_000) { replacing.isCompleted }
+        compose.mainClock.advanceTimeBy(10_100)
+        compose.runOnIdle { resume.complete(Unit) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isEmpty() }
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
+        assertEquals("thread-fixture", scene.session.connection.value?.id)
+        compose.onNodeWithText("Today and reminders").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Remove Morning").performClick()
+        compose.onNodeWithText("Undo removal within 10 seconds").performScrollTo().assertIsDisplayed().performClick()
     }
 
     @Test
@@ -354,6 +723,8 @@ class AndroidThreadNavigationTest {
 
     private fun mount(
         bot: Bot = fixture,
+        mobile: Boolean = false,
+        beforeConnectionSave: suspend () -> Unit = {},
         events: (Int) -> Flow<StreamFrame> = {
             flow {
                 emit(StreamFrame(Frame.Hello(cursor = "fixture:1", resumed = false), seq = 1))
@@ -363,7 +734,9 @@ class AndroidThreadNavigationTest {
         content: @Composable () -> Unit,
     ) {
         scene = WiringScene(
-            connection = Connection(id = "thread-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port),
+            connection = Connection(id = "thread-fixture", name = "Offline fixture", host = "127.0.0.1", port = server.port,
+                serverEnvironmentId = if (mobile) "startupbot-mobile:fixture" else null),
+            beforeConnectionSave = beforeConnectionSave,
             fleet = Fleet(listOf(bot), emptyList()),
             events = events,
         )
@@ -371,12 +744,14 @@ class AndroidThreadNavigationTest {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
                 CompanionTheme(darkTheme = false) {
                     val state by scene.session.state.collectAsState()
-                    if (state.bot(bot.id) != null) content()
+                    if (mobile || state.bot(bot.id) != null) content()
                 }
             }
         }
-        compose.runOnIdle { scene.session.connect() }
-        compose.waitUntil(5_000) { scene.session.state.value.bot(bot.id) != null }
+        if (!mobile) {
+            compose.runOnIdle { scene.session.connect() }
+            compose.waitUntil(5_000) { scene.session.state.value.bot(bot.id) != null }
+        }
         compose.waitForIdle()
     }
 

@@ -98,6 +98,35 @@ final class ChatPreferencesTests: XCTestCase {
         XCTAssertEqual(QuickReply.defaults.map(\.title), ["Show diff", "Run tests", "Explain steps", "What's next?"])
     }
 
+    func testComposerDefaultsFollowConnectionEvenWhenPreferencesCannotDecode() {
+        for stored in ["", "{bad", QuickReply.encode(QuickReply.defaults)] {
+            XCTAssertEqual(QuickReply.composerReplies(stored, standalone: true).map(\.id),
+                           ["default.explain", "default.next"])
+            XCTAssertEqual(QuickReply.composerReplies(stored, standalone: false), QuickReply.defaults)
+        }
+    }
+
+    func testComposerPreservesCustomPromptsOrderAndDeletionAcrossConnections() {
+        var edited = QuickReply.defaults[0]
+        edited.prompt = "Compare the two paragraphs"
+        let custom = QuickReply(title: "Run tests", prompt: "Explain test design", icon: "doc.text")
+        let stored = QuickReply.encode([custom, QuickReply.defaults[1], edited])
+        XCTAssertEqual(QuickReply.composerReplies(stored, standalone: true), [custom, edited])
+        XCTAssertEqual(QuickReply.composerReplies(stored, standalone: false), [custom, QuickReply.defaults[1], edited])
+        XCTAssertTrue(QuickReply.composerReplies("[]", standalone: true).isEmpty)
+    }
+
+    func testComposerPreservesTitleOnlyAndIconOnlyEditsToDesktopDefaults() {
+        var renamed = QuickReply.defaults[0]
+        renamed.title = "Review my changes"
+        var restyled = QuickReply.defaults[1]
+        restyled.icon = "ladybug"
+        let edited = [restyled, renamed]
+        let stored = QuickReply.encode(edited)
+        XCTAssertEqual(QuickReply.composerReplies(stored, standalone: true), edited)
+        XCTAssertEqual(QuickReply.composerReplies(stored, standalone: false), edited)
+    }
+
     func testQuickRepliesSurviveARoundTrip() {
         let mine = [
             QuickReply(title: "Deploy", prompt: "Deploy to staging", icon: "paperplane"),

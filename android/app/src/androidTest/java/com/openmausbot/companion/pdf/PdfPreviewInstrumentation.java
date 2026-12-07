@@ -63,7 +63,7 @@ public class PdfPreviewInstrumentation extends Instrumentation {
             PdfDocument doc=new PdfDocument();
             try (FileOutputStream out=new FileOutputStream(pdf)) {
                 for (int i=1;i<=3;i++) {
-                    PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(360,480,i).create());
+                    PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(i==3 ? 361 : 360,480,i).create());
                     Paint paint=new Paint(); paint.setTextSize(20);
                     if(i==1) page.getCanvas().drawText("Fixture total -42",20,40,paint);
                     else if(i==2) page.getCanvas().drawRect(100,100,300,350,paint);

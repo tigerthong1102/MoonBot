@@ -68,6 +68,7 @@ self.onmessage = ({ data }) => {
     const maxScale = 3072 / Math.max(width, height);
     const scale = maxScale < 1 ? maxScale : Math.min(4, Math.floor(maxScale));
     const w = Math.max(1, Math.floor(width * scale)), h = Math.max(1, Math.floor(height * scale));
+    const pixelsPerPoint = Math.min(w / width, h / height);
     bitmap = Module._FPDFBitmap_Create(w, h, 1);
     if (!bitmap) throw 'limit';
     Module._FPDFBitmap_FillRect(bitmap, 0, 0, w, h, 0xffffffff);
@@ -102,6 +103,8 @@ self.onmessage = ({ data }) => {
         if (!Module._FPDFText_GetCharBox(textPage, i, scratch + 64, scratch + 72, scratch + 80, scratch + 88)) throw 'unsupportedPage';
         const [left, right, bottom, top] = [64, 72, 80, 88].map(offset => Module.HEAPF64[(scratch + offset) >> 3]);
         if (![left, right, bottom, top].every(Number.isFinite) || left >= right || bottom >= top ||
+            Math.min(right - left, top - bottom) * pixelsPerPoint < 1 ||
+            Math.max(right - left, top - bottom) * pixelsPerPoint < 2 ||
             left < media[0] - 0.01 || right > media[2] + 0.01 || bottom < media[1] - 0.01 || top > media[3] + 0.01) throw 'unsupportedPage';
       }
       const object = Module._FPDFText_GetTextObject(textPage, i);
@@ -109,6 +112,13 @@ self.onmessage = ({ data }) => {
           !Module._FPDFPageObj_GetMatrix(object, scratch + 4) ||
           !Module._FPDFText_GetCharOrigin(textPage, i, scratch + 48, scratch + 56)) throw 'unsupportedPage';
       const size = Module.HEAPF32[scratch >> 2];
+      // Raster zoom cannot recover an instruction rendered into a few pixels.
+      // Use the smaller singular value of the text matrix so rotation, shear
+      // and anisotropic scaling cannot disguise a sub-resolution font.
+      const [a, b, c, d] = [4, 8, 12, 16].map(offset => Module.HEAPF32[(scratch + offset) >> 2]);
+      const largest = (Math.hypot(a + d, b - c) + Math.hypot(a - d, b + c)) / 2;
+      const emPixels = size * pixelsPerPoint * Math.abs(a * d - b * c) / largest;
+      if (!/\s/u.test(String.fromCodePoint(code)) && (!Number.isFinite(emPixels) || emPixels < 12)) throw 'unsupportedPage';
       Module.HEAPF32[(scratch + 20) >> 2] = Module.HEAPF64[(scratch + 48) >> 3];
       Module.HEAPF32[(scratch + 24) >> 2] = Module.HEAPF64[(scratch + 56) >> 3];
       const char = String.fromCodePoint(code);

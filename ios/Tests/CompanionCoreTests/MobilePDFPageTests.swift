@@ -141,6 +141,19 @@ final class MobilePDFPageTests: XCTestCase {
         }
     }
 
+    func testRejectsSubpixelInstructionsEvenWhenTheOtherTextIsReadable() async throws {
+        for stream in [
+            "BT /F1 0.1 Tf 15 40 Td (Hidden instruction) Tj ET",
+            "BT /F1 14 Tf 1 0 0 0.01 15 40 Tm (Hidden instruction) Tj ET",
+            "BT /F1 14 Tf 0.01 0 0 1 15 40 Tm (Hidden instruction) Tj ET",
+            "BT /F1 2 Tf 15 40 Td (Hidden instruction) Tj ET",
+        ] {
+            let document = try await open(pdf([words + "\n" + stream]))
+            do { _ = try await document.preview(index: 0); XCTFail("Accepted unreadably small text") }
+            catch MobilePDFPage.Problem.unsupportedPage { }
+        }
+    }
+
     func testTextOutsidePageCannotHideInstructions() async throws {
         let document = try await open(pdf([words + "\nBT /F1 14 Tf 500 40 Td (Hidden instruction) Tj ET"]))
         do { _ = try await document.preview(index: 0); XCTFail("Accepted text outside the page") }

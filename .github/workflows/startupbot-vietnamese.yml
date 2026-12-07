@@ -69,6 +69,7 @@ jobs:
       - name: Test native stop and stream replay
         working-directory: ios
         run: |
+          python3 verify_pdf_sandbox.py
           swift test --filter MobilePDFPageTests
           swift test --filter MobileTextDraftTests
           swift test --filter BotModelClientTests

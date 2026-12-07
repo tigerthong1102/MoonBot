@@ -1,4 +1,5 @@
 import CompanionCore
+import CoreText
 import Foundation
 import XCTest
 
@@ -62,6 +63,76 @@ final class MobilePDFPageTests: XCTestCase {
         XCTAssertLessThanOrEqual(max(result.image.width, result.image.height), 3072)
     }
 
+    func testCompressedBombFailsWithinBudgetAndNextImportWorks() async throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "pdf-compressed-bomb", withExtension: "pdf", subdirectory: "Fixtures"))
+        let start = Date()
+        do {
+            let doc = try await open(Data(contentsOf: url))
+            _ = try await doc.preview(index: 0)
+            XCTFail("Imported a stream that expands beyond the worker memory budget")
+        } catch is MobilePDFPage.Problem { }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 35)
+        let next = try await open(pdf([words]))
+        let recovered = try await next.preview(index: 0)
+        XCTAssertEqual(recovered.text, "Invoice 0012: -12.50")
+    }
+
+    func testConcurrentImportsDoNotCancelOrCrossDocuments() async throws {
+        let firstData = pdf([words])
+        let secondData = pdf(["BT /F1 14 Tf 15 80 Td (Second document) Tj ET"])
+        async let first = open(firstData)
+        async let second = open(secondData)
+        let (one, two) = try await (first, second)
+        async let firstPage = one.preview(index: 0)
+        async let secondPage = two.preview(index: 0)
+        let (onePage, twoPage) = try await (firstPage, secondPage)
+        XCTAssertEqual(onePage.text, "Invoice 0012: -12.50")
+        XCTAssertEqual(twoPage.text, "Second document")
+    }
+
+    func testVietnameseTextAndOriginalPixels() async throws {
+        let bytes = NSMutableData()
+        let consumer = try XCTUnwrap(CGDataConsumer(data: bytes as CFMutableData))
+        var bounds = CGRect(x: 0, y: 0, width: 300, height: 100)
+        let context = try XCTUnwrap(CGContext(consumer: consumer, mediaBox: &bounds, nil))
+        context.beginPDFPage(nil)
+        let font = CTFontCreateWithName("Helvetica" as CFString, 14, nil)
+        let line = NSAttributedString(string: "Tiếng Việt 12.500đ", attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+        context.textPosition = CGPoint(x: 15, y: 60)
+        CTLineDraw(CTLineCreateWithAttributedString(line), context)
+        context.endPDFPage(); context.closePDF()
+        let document = try await open(Data(referencing: bytes))
+        let result = try await document.preview(index: 0)
+        XCTAssertEqual(result.text, "Tiếng Việt 12.500đ")
+        let w = result.image.width, h = result.image.height
+        var pixels = [UInt8](repeating: 255, count: w * h * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let canvas = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                                         bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            canvas.draw(result.image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        XCTAssertTrue(drawn)
+        XCTAssertTrue(stride(from: 0, to: pixels.count, by: 4).contains { pixels[$0] < 200 })
+    }
+
+    func testType3FontCannotHideAnImageBehindDifferentText() async throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "pdf-type3-mismatch", withExtension: "pdf", subdirectory: "Fixtures"))
+        let doc = try await open(Data(contentsOf: url))
+        do { _ = try await doc.preview(index: 0); XCTFail("Accepted a Type 3 glyph that draws a box but extracts as A") }
+        catch MobilePDFPage.Problem.unsupportedPage { }
+    }
+
+    func testGraphicsStateCannotHideExtractedText() async throws {
+        for name in ["pdf-hidden-blend", "pdf-hidden-transfer"] {
+            let url = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "pdf", subdirectory: "Fixtures"))
+            let doc = try await open(Data(contentsOf: url))
+            do { _ = try await doc.preview(index: 0); XCTFail("Accepted text hidden by \(name)") }
+            catch MobilePDFPage.Problem.unsupportedPage { }
+        }
+    }
+
     func testMalformedAndBounds() async throws {
         do { _ = try await open(Data("%PDF-broken".utf8)); XCTFail("Accepted malformed file") }
         catch MobilePDFPage.Problem.invalid {}
@@ -82,5 +153,19 @@ final class MobilePDFPageTests: XCTestCase {
         }
         do { _ = try await task.value; XCTFail("Returned cancelled preview") }
         catch is CancellationError {}
+    }
+
+    func testCancellingSlowImportStillAllowsAnotherDocument() async throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "pdf-compressed-bomb", withExtension: "pdf", subdirectory: "Fixtures"))
+        let doc = try await open(Data(contentsOf: url))
+        let task = Task { try await doc.preview(index: 0) }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        task.cancel()
+        do { _ = try await task.value; XCTFail("A cancelled or oversized import returned text") }
+        catch is CancellationError { }
+        catch is MobilePDFPage.Problem { }
+        let next = try await open(pdf([words]))
+        let recovered = try await next.preview(index: 0)
+        XCTAssertEqual(recovered.text, "Invoice 0012: -12.50")
     }
 }

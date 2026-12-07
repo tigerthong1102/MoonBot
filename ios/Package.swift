@@ -9,7 +9,7 @@ let package = Package(
         .library(name: "CompanionCore", targets: ["CompanionCore"])
     ],
     targets: [
-        .target(name: "CompanionCore"),
+        .target(name: "CompanionCore", resources: [.copy("PdfSandbox")]),
         .testTarget(
             name: "CompanionCoreTests",
             dependencies: ["CompanionCore"],

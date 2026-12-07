@@ -58,7 +58,7 @@ export function AiTwinGeneratedRelease({ paired }: { paired: boolean }) {
   }
   return <details data-generated-release>
     <summary>{t("personalInbox.generatedTitle")}</summary>
-    <p>{t("personalInbox.generatedTerms")}</p>
+    <p>{t("personalInbox.reviewedTerms")}</p>
     <fieldset disabled={busy}>
       {paired && !manageOnly && !target && <button type="button" className="ui-button" onClick={() => void run("choose")}>{t("personalInbox.generatedChoose")}</button>}
       {paired && !manageOnly && !target && choices && <>

@@ -10,7 +10,7 @@ function validateFile(stat: Stats) {
   if (!stat.isFile() || stat.nlink !== 1 || !privateToOwner(stat, 0o077)) throw Error("unsafe-journal");
 }
 
-export function openZaloPrivateDatabase(home: string, file: "receipts.sqlite" | "inbox.sqlite", create = file === "receipts.sqlite") {
+export function openZaloPrivateDatabase(home: string, file: "receipts.sqlite" | "inbox.sqlite" | "oa-inbox.sqlite", create = file === "receipts.sqlite") {
   const ownerHome = lstatSync(home);
   if (!ownerHome.isDirectory() || !privateToOwner(ownerHome, 0o022)) throw Error("unsafe-home");
   let folder = home;

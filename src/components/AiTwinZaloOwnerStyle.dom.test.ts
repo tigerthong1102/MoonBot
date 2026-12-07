@@ -49,8 +49,8 @@ it("opens a blank editor, requires an authorship attestation, clears raw text an
     host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
     await vi.waitFor(() => expect(button("Đề xuất đặc điểm cách viết").disabled).toBe(false));
     host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    expect(field.value).toBe("");
     await vi.waitFor(() => expect(host.textContent).toContain("Chọn các đặc điểm"));
+    expect(field.value).toBe("");
     expect(host.textContent).not.toContain("một ví dụ mới");
     host.querySelector<HTMLElement>("fieldset input")!.click();
     button("Lưu các đặc điểm đã chọn").click();

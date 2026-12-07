@@ -77,7 +77,8 @@ where they belong instead of adding new places.
   disclose the rolling account limits and the owner chooses a daily attempt limit. Any owner Inbox
   session can stop the permission, including while sending is disabled.
   Senders see the provider notice before composing. The provider receives the current text only,
-  and the shared reply identifies itself as AI-generated.
+  and the shared reply identifies itself as AI-generated. The owner reviews the incoming question and its
+  provider destination before dispatch, then the proposed reply and room before publication.
   In desktop Twin preview, the owner can ask a private question using individually approved Second brain pages.
   Each lookup checks up to twelve pages and offers the next group when more remain. Each grant binds
   one page revision to one Twin. A unique keyword match in that group shows the approved
@@ -107,6 +108,11 @@ where they belong instead of adding new places.
   the complete action, approve or cancel in the originating conversation.
   Keep the composer available. Steps without a review prompt follow the
   conversation's usual access rules.
+  When a Twin operation would use private credential filters on editable text
+  or conversation history, the desktop owner reviews that operation in the
+  native app. Show the proposed operation and its destination before approval.
+  Approval covers one request and expires when its review closes. Keep drafts
+  editable after cancellation and allow immediate pause or revocation.
   Permanently clearing the current conversation's messages is an exception.
   Show one confirmation in that conversation naming what will be erased and
   what will be kept. The person can cancel before deletion. Retaining a copy

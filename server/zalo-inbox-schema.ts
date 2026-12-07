@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const id = z.string().min(1).max(256).regex(/^\P{C}+$/u).refine(value => !/\s/u.test(value));
 export const zaloScope = z.object({
-  adapter: z.enum(["official", "personal", "manual"]), accountId: id, conversationId: id,
+  adapter: z.enum(["official", "oa", "personal", "manual"]), accountId: id, conversationId: id,
   conversationType: z.enum(["direct", "group"]), senderId: id,
 });
 export const zaloGrantInput = zaloScope.extend({ retentionDays: z.number().int().min(1).max(365) });

@@ -95,7 +95,6 @@
     "control-plane:dry-run": "pnpm --filter @openmausbot/control-plane dry-run"
   },
   "dependencies": {
-    "@typescript/typescript6": "^6.0.2",
     "@1password/sdk": "0.5.0",
     "@clack/prompts": "1.7.0",
     "@codemirror/lang-sql": "6.10.0",
@@ -114,6 +113,7 @@
     "@resvg/resvg-js": "2.6.2",
     "@tanstack/react-virtual": "^3.14.13",
     "@trycua/cua-driver": "0.45.4",
+    "@typescript/typescript6": "^6.0.2",
     "ag-grid-community": "36.2.0",
     "ag-grid-react": "36.2.0",
     "ajv": "8.20.0",
@@ -156,6 +156,7 @@
     "vega-themes": "3.0.0",
     "ws": "8.23.0",
     "yaml": "^2.9.0",
+    "zca-js": "2.2.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

@@ -165,7 +165,12 @@ function invokeWithPlainError(channel, ...args) {
   });
 }
 
+let twinReviewFocusUntil = 0;
+ipcRenderer.on("twin:review-focus", (_event, open) => {
+  twinReviewFocusUntil = open === true ? Infinity : performance.now() + 1000;
+});
 const bridge = {
+  isReturningFromTwinReview: () => performance.now() < twinReviewFocusUntil,
   platform: process.platform,
   ...(personalAccountEnabled ? {
     inboxDictation: {

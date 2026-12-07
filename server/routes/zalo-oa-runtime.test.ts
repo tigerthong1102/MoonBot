@@ -1,0 +1,45 @@
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { expect, it } from "vitest";
+import { json, readBody } from "../harness/http.ts";
+import type { RequestAuth } from "../request-auth.ts";
+import type { createZaloOaRuntimeHost } from "../zalo-oa-runtime-host.ts";
+import { createZaloOaRuntimeRoutes } from "./zalo-oa-runtime.ts";
+
+it("requires the desktop owner and explicit consent before OA receiver activation", async () => {
+  let starts = 0, replies = 0, cursor: unknown;
+  const runtime = { activate: async () => { starts++; return { url: "https://example.test/hooks/zalo-oa/fixture" }; },
+    read: (_app: string, _account: string, _grant: string, after: unknown) => { cursor = after; return []; },
+    sendReply: async () => { replies++; return { state: "acknowledged" }; } } as unknown as ReturnType<typeof createZaloOaRuntimeHost>;
+  const route = createZaloOaRuntimeRoutes(true, runtime, () => true);
+  const owner: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
+  let auth: RequestAuth = { ...owner, trust: "service" };
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://localhost");
+    await route({ req, res, url, path: url.pathname, method: req.method!, auth, readBody, json });
+  });
+  server.listen(0, "127.0.0.1"); await once(server, "listening");
+  const address = server.address(); if (!address || typeof address === "string") throw Error();
+  const call = (body: object) => fetch(`http://127.0.0.1:${address.port}/api/zalo-oa/runtime`, { method: "POST",
+    headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const input = { action: "activate", appId: "1", accountId: "2", consent: true, acceptFirstMessageLoss: true };
+  try {
+    expect((await call(input)).status).toBe(403);
+    auth = owner;
+    expect((await call({ ...input, acceptFirstMessageLoss: false })).status).toBe(400);
+    expect(starts).toBe(0);
+    const response = await call(input);
+    expect(response.status).toBe(200); expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(starts).toBe(1);
+    const after = { timestamp: 100, messageId: "m100" };
+    expect((await call({ action: "read", appId: "1", accountId: "2", grantId: "09973775-cfe2-41dd-991a-7f364776b435", after })).status).toBe(200);
+    expect(cursor).toEqual(after);
+    const send = { action: "sendReply", appId: "1", accountId: "2", grantId: "09973775-cfe2-41dd-991a-7f364776b435",
+      sourceId: "message", text: "reply", actionId: "68487dd3-1e4e-4146-bb35-c793f0487198", digest: "a".repeat(64), confirmed: true, acknowledgePossibleFees: true };
+    expect((await call({ ...send, acknowledgePossibleFees: false })).status).toBe(400);
+    expect((await call({ ...send, confirmed: false })).status).toBe(400);
+    expect(replies).toBe(0);
+    expect((await call(send)).status).toBe(200);
+    expect(replies).toBe(1);
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+});

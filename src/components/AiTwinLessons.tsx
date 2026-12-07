@@ -5,6 +5,7 @@ import {
 } from "../../shared/ai-twin";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
+import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { SETTINGS_INPUT, SettingsField, SettingsFoldRow } from "./SettingsPrimitives";
 import { ConfirmDialog } from "./ConfirmDialog";
 
@@ -87,7 +88,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
     setError(null);
     try {
       const result = await api<AiTwinView>(path, {
-        method, body: JSON.stringify({ id: twinId, revision, ...data }), timeoutMs: 8_000,
+        method, body: JSON.stringify({ id: twinId, revision, ...data }), timeoutMs: method === "POST" && path === AI_TWIN_LESSONS_PATH ? TWIN_REVIEW_TIMEOUT_MS : 8_000,
       });
       setForm(null);
       setConfirmation(null);

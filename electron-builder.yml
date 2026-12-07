@@ -57,6 +57,9 @@ extraResources:
   # Ship the app's own license terms in every desktop distribution.
   - from: LICENSE
     to: licenses/OpenMausBot-LICENSE.txt
+  - from: node_modules/@fontsource-variable/geist
+    to: review-font
+    filter: [index.css, "files/*-wght-normal.woff2"]
   - from: node_modules/@fontsource-variable/geist/LICENSE
     to: licenses/Geist-OFL.txt
   - from: node_modules/@fontsource-variable/geist-mono/LICENSE
@@ -69,6 +72,8 @@ extraResources:
     to: licenses/Orca-MIT.txt
   - from: public/licenses/reconciliation-document-parsers.txt
     to: licenses/Reconciliation-Document-Parsers.txt
+  - from: public/licenses/zca-js.txt
+    to: licenses/zca-js.txt
   - from: NOTICE
     to: licenses/OpenMausBot-NOTICE.txt
   # Cua Driver and its JS SDK are bundled from the 0.45.4 release.

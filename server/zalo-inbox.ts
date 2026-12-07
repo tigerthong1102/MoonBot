@@ -9,7 +9,7 @@ import { zaloEventInput, zaloGrantInput, zaloInboxSchema } from "./zalo-inbox-sc
 const DAY = 86_400_000;
 type Scope = z.infer<typeof zaloGrantInput>;
 type Grant = Scope & { grantId: string; since: number; lastPoll: number | null };
-export type ZaloReceipt = "persisted" | "duplicate" | "conflict" | "revoked" | "expired" | "erased";
+export type ZaloReceipt = "persisted" | "duplicate" | "conflict" | "revoked" | "expired" | "erased" | "quota";
 
 /** The host supplies a private database dedicated to this principal, outside backup and cloud replication. */
 export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) {
@@ -33,7 +33,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
     canAcceptDurably: () => !db.isTransaction,
     enroll(input: Scope) {
       const scope = zaloGrantInput.safeParse(input);
-      if (!scope.success || (input.adapter === "official" && input.conversationType !== "direct")) throw new Error("Invalid Zalo enrollment");
+      if (!scope.success || ((input.adapter === "official" || input.adapter === "oa") && input.conversationType !== "direct")) throw new Error("Invalid Zalo enrollment");
       const value = scope.data;
       const grantId = randomUUID();
       return write(() => {
@@ -62,7 +62,8 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         return Number(db.prepare("DELETE FROM zalo_events WHERE grantId=? AND timestamp BETWEEN ? AND ?").run(grantId, start, end).changes);
       });
     },
-    accept(input: ZaloEvent, grantId: string, lease?: string, onInserted?: (event: ZaloEvent) => void, distinguishErasure = false): ZaloReceipt {
+    accept(input: ZaloEvent, grantId: string, lease?: string, onInserted?: (event: ZaloEvent) => void, distinguishErasure = false,
+      quota?: { perGrant: number; total: number; bytes: number; grantBytes: number }): ZaloReceipt {
       const parsed = zaloEventInput.safeParse(input);
       if (!parsed.success) throw new Error("Invalid Zalo event");
       if (onInserted && db.isTransaction) throw new Error("Zalo queue requires autocommit");
@@ -73,7 +74,7 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         const scope = grant(grantId);
         if (!scope || scope.adapter !== e.adapter || scope.accountId !== e.accountId || scope.conversationId !== e.conversationId ||
           scope.conversationType !== e.conversationType || scope.senderId !== e.senderId ||
-          (scope.adapter === "official" && e.direction !== "incoming")) return "revoked";
+          ((scope.adapter === "official" || scope.adapter === "oa") && e.direction !== "incoming")) return "revoked";
         if (lease !== undefined && !db.prepare("SELECT 1 FROM zalo_poll_leases WHERE lease=? AND grantedTo=? AND until>?").get(lease, grantId, time)) return "revoked";
         const expires = e.timestamp + scope.retentionDays * DAY;
         if (e.timestamp < scope.since || expires <= time) return "expired";
@@ -84,6 +85,13 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
         if (existing) {
           return existing.grantId === grantId && existing.timestamp === e.timestamp && existing.text === e.text &&
             existing.direction === e.direction ? "duplicate" : "conflict";
+        }
+        if (quota) {
+          const totals = db.prepare(`SELECT count(*) AS total, coalesce(sum(length(CAST(text AS BLOB))),0) AS bytes,
+            coalesce(sum(grantId=?),0) AS grantTotal, coalesce(sum(CASE WHEN grantId=? THEN length(CAST(text AS BLOB)) ELSE 0 END),0) AS grantBytes FROM zalo_events`)
+            .get(grantId, grantId) as { total: number; bytes: number; grantTotal: number; grantBytes: number };
+          const bytes = Buffer.byteLength(e.text, "utf8");
+          if (totals.total >= quota.total || totals.grantTotal >= quota.perGrant || totals.bytes + bytes > quota.bytes || totals.grantBytes + bytes > quota.grantBytes) return "quota";
         }
         db.prepare("INSERT INTO zalo_events(adapter,accountId,conversationId,conversationType,messageId,grantId,timestamp,text,direction,expires) VALUES(?,?,?,?,?,?,?,?,?,?)")
           .run(...key, grantId, e.timestamp, e.text, e.direction, expires);
@@ -99,6 +107,16 @@ export function createZaloInbox(db: DatabaseSync, now: () => number = Date.now) 
           FROM zalo_events e JOIN zalo_grants g USING(grantId)
           WHERE e.grantId=? AND (e.timestamp,e.messageId)>(?,?) ORDER BY e.timestamp,e.messageId LIMIT ?`)
           .all(grantId, after?.timestamp ?? 0, after?.messageId ?? "", limit) as unknown as ZaloEvent[];
+      });
+    },
+    readLatest(grantId: string, limit = 100): ZaloEvent[] {
+      if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error("Invalid Zalo page size");
+      return write(() => {
+        prune(now());
+        const rows = db.prepare(`SELECT e.adapter,e.accountId,e.conversationId,g.conversationType,e.messageId,g.senderId,e.timestamp,e.text,e.direction
+          FROM zalo_events e JOIN zalo_grants g USING(grantId) WHERE e.grantId=? ORDER BY e.timestamp DESC,e.messageId DESC LIMIT ?`)
+          .all(grantId, limit) as unknown as ZaloEvent[];
+        return rows.reverse();
       });
     },
     coverage(grantId: string) {

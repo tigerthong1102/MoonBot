@@ -11,6 +11,8 @@ import { importOutcome, localSetupImport, setupImportApi, skillsSummary, toolsSu
 import { useStore } from "@/state/store";
 import { detectionCount, detectionSources, type SetupDetection, type SetupImportResult, type SetupSource } from "../../shared/setup-import";
 import { ZaloOfficialSetup } from "./ZaloOfficialSetup";
+import { ZaloPersonalLogin } from "./ZaloPersonalLogin";
+import { ZaloOaPilot } from "./ZaloOaPilot";
 import { ZaloImportSection } from "./ZaloImportSection";
 import { GrokBotMark } from "./GrokBotMark";
 import { GrokMoveDialog } from "./lazy-screens";
@@ -247,7 +249,7 @@ export function ImportSettings({ client = setupImportApi, children }: { client?:
   const { state } = useStore();
   const local = localSetupImport(state.config?.cloudHome === true);
   const bot = state.bots?.find(item => item.id === state.selectedId);
-  const zalo = local && <><ZaloOfficialSetup /><ZaloImportSection key={bot?.threadId} bot={bot} twinEnabled={state.config?.features?.aiTwin === true} /></>;
+  const zalo = local && <><ZaloOfficialSetup /><ZaloPersonalLogin /><ZaloOaPilot /><ZaloImportSection key={bot?.threadId} bot={bot} twinEnabled={state.config?.features?.aiTwin === true} /></>;
   if (useContext(SettingsLook)) {
     return (
       <SettingsRows>

@@ -29,8 +29,10 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const policy = { source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false };
   const ownerThread = vi.fn(() => policy.source);
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
-  const instance = { driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  const instance = { isolatedTextOrigin: undefined as string | undefined, driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
+  const review = vi.fn(async (_payload: string) => true);
   const host = createAiTwinHost({
+    review,
     enabled: true, desktop: true, dataDir: dir, workspace: "fixture", store,
     preview: { selection: () => ({ instanceId: "fixture", model: "fixture" }), jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: writer }) } },
     blocked: () => false, liveSession: () => false, sessionRecord: () => null,
@@ -62,7 +64,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const version = () => ({ id: twin.id, revision: disk.get().twin!.revision });
   const candidate = (await call("/learning")).data.examples[0]!;
   const approved = { ...version(), saveAsLesson: true, allowProvider: true, question: "When do we inspect units?", answer: "On the third Tuesday.", example: { thread, message: a.id, digest: candidate.digest } };
-  return { store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host, ownerThread };
+  return { instance, review, store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host, ownerThread };
 }
 
 it("checks source ownership once before reading a broad learning source", async () => {
@@ -1058,3 +1060,108 @@ it("allows individual review of an ordinary queued follow-up without treating th
   expect((await f.call("/lessons", { ...save, example: { ...save.example, confirmMyAnswer: true } })).status).toBe(200);
   expect(review).not.toHaveProperty("style");
 });
+
+it("keeps pause available and rejects a phone approval after revocation", async () => {
+  const f = await fixture();
+  await f.call("/phone", { ...f.version(), enabled: true }, "PATCH");
+  f.policy.phone = true;
+  const request = { ...f.version(), key: (await f.call()).data.preview!.key, question: "What time?", useProvider: true };
+  f.review.mockClear().mockImplementationOnce(async () => { f.host.revokeDevice("fixture"); return true; });
+  expect((await f.call("/preview", request)).status).toBe(409);
+  expect(f.writer).not.toHaveBeenCalled();
+  f.policy.phone = false;
+  f.review.mockResolvedValue(false);
+  expect((await f.call("", { ...f.version(), paused: true }, "PATCH")).data.twin?.paused).toBe(true);
+  expect(f.review).toHaveBeenCalledTimes(1);
+});
+
+it("requires independent review for exact lookups", async () => {
+  const f = await fixture();
+  f.review.mockClear().mockResolvedValue(false);
+  const result = await f.call("/lookup", { ...f.version(), question: "What is the fixture phrase?" });
+  expect(result).toMatchObject({ status: 409, data: { error: "twin_review_declined" } });
+  expect(f.review).toHaveBeenCalledTimes(1);
+});
+
+it("discards a learning review if the owner changes the selected sources while it is open", async () => {
+  const f = await fixture();
+  f.review.mockImplementationOnce(async () => {
+    f.disk.setLearning({ ...f.version(), thread: f.thread, enabled: false });
+    return true;
+  });
+  expect(await f.call("/learning")).toMatchObject({ status: 409, data: { error: "twin_changed" } });
+});
+
+it("returns only the pause acknowledgment when private profile reads have been declined", async () => {
+  const f = await fixture();
+  f.review.mockResolvedValue(false);
+  for (const path of ["", "/inbox-exact-lessons"]) {
+    expect(await f.call(path)).toMatchObject({ status: 409, data: { error: "twin_review_declined" } });
+  }
+  const { data } = await f.call("", { ...f.version(), paused: true }, "PATCH");
+  expect(data).toMatchObject({ statusOnly: true, twin: { paused: true, style: "" } });
+  expect(data).not.toHaveProperty("lessons");
+  expect(data).not.toHaveProperty("unavailableLessonIds");
+  expect(data).not.toHaveProperty("preview");
+});
+
+it("requires the same approved provider origin when a private preview is dispatched", async () => {
+  const f = await fixture();
+  f.instance.driverKind = "openai-compat";
+  f.instance.isolatedTextOrigin = "https://first.example";
+  const key = (await f.call()).data.preview!.key;
+  f.review.mockImplementationOnce(async payload => {
+    expect(JSON.parse(payload).provider.destination).toBe("https://first.example");
+    f.instance.isolatedTextOrigin = "https://second.example";
+    return true;
+  });
+  expect((await f.call("/preview", { ...f.version(), key, question: "What time?", useProvider: true })).status).toBe(409);
+  expect(f.writer).not.toHaveBeenCalled();
+  f.instance.isolatedTextOrigin = undefined;
+  expect((await f.call()).data.preview).toBeUndefined();
+});
+
+it("leaves edits and lessons unchanged and skips the provider when native review is declined", async () => {
+  const f = await fixture();
+  const version = f.version(), key = (await f.call()).data.preview!.key;
+  f.review.mockResolvedValue(false);
+  const denied = [
+    await f.call("", { ...version, name: "New name", style: "Short replies", paused: false }, "PATCH"),
+    await f.call("/lessons", { ...version, saveAsLesson: true, question: "When?", answer: "Tomorrow" }),
+    await f.call("/learning"),
+    await f.call("/preview", { ...version, key, question: "What time?", useProvider: true }),
+  ];
+  for (const result of denied) expect(result).toMatchObject({ status: 409, data: { error: "twin_review_declined" } });
+  expect(f.version()).toEqual(version);
+  expect(f.disk.get().lessons).toEqual([]);
+  expect(f.writer).not.toHaveBeenCalled();
+});
+it("checks every owner receipt when an eligible conversation exceeds 128 owner messages", async () => {
+  const f = await fixture(false, undefined, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
+  const bot = f.store.createBot({ name: "Long owner conversation" });
+  const thread = bot.threadId;
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+  const write = async (text: string, replyToId?: string) => {
+    const sendId = randomUUID();
+    const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+      ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", sendId, text, replyToId }),
+    }));
+    if (!("message" in result)) throw new Error("Missing desktop row");
+    return result.message;
+  };
+  for (let n = 0; n < 130; n++) await write(`Owner note ${n}.`);
+  const question = await write("When are deliveries dispatched?");
+  const answer = await write("Every Friday at noon.", question.id);
+  const learning = async () => (await f.call("/learning")).data;
+  const offered = (await learning()).examples.find(row => row.message === answer.id);
+  expect(offered?.digest).toBeTruthy();
+  const approval = { ...f.version(), question: "When are deliveries dispatched?", answer: "Every Friday at noon.", saveAsLesson: true,
+    example: { thread, message: answer.id, digest: offered!.digest } };
+  expect((await f.call("/lessons", approval)).status).toBe(200);
+  f.store.patchMessage(thread, answer.id, { text: "Every Monday." });
+  expect((await learning()).examples.some(row => row.thread === thread)).toBe(false);
+  expect((await f.call()).data.lessons).toEqual([]);
+}, 30_000);

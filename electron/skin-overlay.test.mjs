@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { SKIN_CHROME, DEFAULT_SKIN, skinChrome, isKnownSkin, skinIsLight } = require("./skin-overlay.cjs");
+const { SKIN_CHROME, DEFAULT_SKIN, skinChrome, isKnownSkin, skinIsLight, skinTextFont } = require("./skin-overlay.cjs");
 
 const here = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(join(here, "../src/styles.css"), "utf8");
@@ -23,6 +23,13 @@ describe("skin overlay chrome", () => {
       .map(([, id]) => id)
       .filter((id) => css.includes(`[data-skin="${id}"]`));
     expect(new Set(registered)).toEqual(new Set(Object.keys(SKIN_CHROME)));
+  });
+
+  it("uses each renderer skin's text font in isolated native windows", () => {
+    for (const skin of Object.keys(SKIN_CHROME)) {
+      const block = css.split(`[data-skin="${skin}"] {`)[1].split("}")[0];
+      expect(skinTextFont(skin)).toBe(block.match(/--font-sans:\s*([^;]+);/)[1].replace(/\s+/g, " ").trim());
+    }
   });
 
   it("matches each skin's --color-app (the header strip is bg-app)", () => {

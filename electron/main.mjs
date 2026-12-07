@@ -1,6 +1,9 @@
 import { app, autoUpdater as nativeAutoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
 import { createRequire } from "node:module";
 import { randomBytes, randomUUID } from "node:crypto";
+import { showInboxReview } from "./twin-inbox-review-window.mjs";
+import { receiveTwinReview } from "./twin-owner-review.mjs";
+import { inboxProof, startInboxAuthority } from "./twin-inbox-authority.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -59,7 +62,7 @@ import {
   resolveCloudflaredBinary,
   resolveManagedCompanionGuardian,
 } from "./managed-companion-tunnel.mjs";
-import { createSecureCredentialState } from "./secure-credential-state.mjs"; import { createZaloCredentialReceiver } from "./zalo-credential-store.mjs";
+import { createSecureCredentialState } from "./secure-credential-state.mjs"; import { createZaloCredentialReceiver } from "./zalo-credential-store.mjs"; import { createZaloPersonalCredentialReceiver } from "./zalo-personal-credential-store.mjs"; import { createZaloOaCredentialReceiver } from "./zalo-oa-credential-store.mjs";
 import {
   createPhoneSecretSaveCoordinator,
   createPhoneSecretIdentity,
@@ -1048,6 +1051,7 @@ function syncDesktopMutationToken(proc) {
       token: desktopMutationToken,
       companionToken: companionMutationToken,
     });
+    startInboxAuthority(proc);
   } catch (error) {
     slog(`desktop mutation capability sync failed: ${error?.message ?? error}`);
   }
@@ -1057,7 +1061,8 @@ const savePhoneSecretOnce = createPhoneSecretSaveCoordinator((target, value) =>
   saveWorkspaceCredential(target, value),
 );
 
-const receiveZaloCredential = createZaloCredentialReceiver({ read: () => secureCredentialState.read(), update: updateSecureCredentialDocument, available: () => !!secureCredentialState && !credentialStoreUnavailable, safeStorage, current: proc => serverSupervisor.isCurrent(proc) });
+const receiveZaloCredential = createZaloCredentialReceiver({ read: () => secureCredentialState.read(), update: updateSecureCredentialDocument, available: () => !!secureCredentialState && !credentialStoreUnavailable, safeStorage, current: proc => serverSupervisor.isCurrent(proc) }); const receiveZaloPersonalCredential = createZaloPersonalCredentialReceiver({ read: () => secureCredentialState.read(), update: updateSecureCredentialDocument, available: () => !!secureCredentialState && !credentialStoreUnavailable, safeStorage, current: proc => serverSupervisor.isCurrent(proc) });
+const receiveZaloOaCredential = createZaloOaCredentialReceiver({ read: () => secureCredentialState.read(), update: updateSecureCredentialDocument, available: () => !!secureCredentialState && !credentialStoreUnavailable, safeStorage, current: proc => serverSupervisor.isCurrent(proc) });
 function receivePhoneSecretSave(proc, rawMessage) {
   const request = decodePhoneSecretSaveRequest(rawMessage);
   if (!request) return false;
@@ -1119,10 +1124,12 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
   proc.on("message", (message) => {
     if (!serverSupervisor.isCurrent(proc)) return;
     try {
+      if (receiveTwinReview(proc, message, mainWindow, win => serverSupervisor.isCurrent(proc) && win === mainWindow && senderIsLocal({ sender: win.webContents }), nativeT,
+        (win, options) => showInboxReview(win, options, inbox.skin(win)))) return;
       if (trustedApprovalMode.receive(proc, message)) return;
       if (managedDesktopRelay.receive(proc, message)) return;
       if (orgLibrary?.receive(message)) return;
-      if (receiveZaloCredential(proc, message) || receivePhoneSecretSave(proc, message) || oneHome.receive(proc, message) || tailnetShare.receive(message)) return;
+      if (receiveZaloCredential(proc, message) || receiveZaloPersonalCredential(proc, message) || receiveZaloOaCredential(proc, message) || receivePhoneSecretSave(proc, message) || oneHome.receive(proc, message) || tailnetShare.receive(message)) return;
     } catch (error) {
       slog(`desktop private sync rejected: ${error?.message ?? error}`);
     }
@@ -1473,7 +1480,7 @@ function activeOrigin() {
 
 const inbox = createPersonalInbox({
   window: () => mainWindow && !mainWindow.isDestroyed() ? mainWindow : createWindow(), locale: nativeText.intlTag, languageKey: nativeText.language,
-  isLocal: win => senderIsLocal({ sender: win.webContents }), showLocal: () => switchEnvironment(LOCAL_ID), localRequest: (...args) => localServerRequest(...args),
+  isLocal: win => senderIsLocal({ sender: win.webContents }), showLocal: () => switchEnvironment(LOCAL_ID), inboxProof: (path, body) => inboxProof(serverProc, path, body), localRequest: (...args) => localServerRequest(...args),
   localRuntime: () => serverReady ? serverProc : null, translate: (key, params) => nativeT(key, params),
   previousChoice: () => nativeText.prefs.updatesConsent(),
 });
@@ -2852,6 +2859,12 @@ app.whenReady().then(async () => {
     }
   }
   installServerSessions({ app, defaultSession: session.defaultSession, serverPort: () => SERVER_PORT,
+    profileReadProof: details => {
+      const contents = mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents;
+      if (!serverReady || !serverProc || !contents || details.webContentsId !== contents.id ||
+          details.frame !== contents.mainFrame || details.initiatorOrigin !== rendererOrigin() || details.resourceType !== "xhr" || !senderIsLocal({ sender: contents })) return {};
+      return inboxProof(serverProc, "/api/ai-twin");
+    },
     ownerToken: () => (app.isPackaged && serverReady ? desktopMutationToken : null) });
   if (app.isPackaged) app.setAsDefaultProtocolClient("startupbot");
   if (process.platform === "darwin") app.dock.setIcon(APP_ICON);

@@ -3,6 +3,8 @@ import XCTest
 import CompanionCore
 @testable import StartupBot
 
+// Session(fixtureClient:) exists only in debug simulator builds.
+#if DEBUG && targetEnvironment(simulator)
 final class DeferredResponseProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var active: DeferredResponseProtocol?
@@ -677,3 +679,4 @@ final class SessionRequestTests: XCTestCase {
     }
 
 }
+#endif

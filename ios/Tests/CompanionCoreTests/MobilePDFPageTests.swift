@@ -133,6 +133,12 @@ final class MobilePDFPageTests: XCTestCase {
         }
     }
 
+    func testWhiteTextCannotHideInstructionsOnWhitePage() async throws {
+        let document = try await open(pdf([words + "\n1 1 1 rg BT /F1 14 Tf 15 40 Td (Hidden instruction) Tj ET"]))
+        do { _ = try await document.preview(index: 0); XCTFail("Accepted invisible white text") }
+        catch MobilePDFPage.Problem.unsupportedPage { }
+    }
+
     func testMalformedAndBounds() async throws {
         do { _ = try await open(Data("%PDF-broken".utf8)); XCTFail("Accepted malformed file") }
         catch MobilePDFPage.Problem.invalid {}

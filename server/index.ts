@@ -601,7 +601,7 @@ import {
 } from "./bot-visibility.ts";
 import { describeBrand, loadBrand } from "./brand.ts";
 import { deliverSseFrame, openSseHeartbeat } from "./sse-fanout.ts"; import { createBotFrames, takesFrame, type BotFrameForm } from "./host/bot-frames.ts";
-import { PhoneSecretBridge, PhoneSecretSubmissionRegistry } from "./phone-secret.ts"; import { ZaloDesktopCredentials, type ZaloCredentialRequest } from "./zalo-desktop-credentials.ts"; import { ZaloOaDesktopCredentials, type ZaloOaCredentialRequest } from "./zalo-oa-desktop-credentials.ts"; import { createZaloOaRuntimeHost } from "./zalo-oa-runtime-host.ts";
+import { PhoneSecretBridge, PhoneSecretSubmissionRegistry } from "./phone-secret.ts"; import { ZaloDesktopCredentials, type ZaloCredentialRequest } from "./zalo-desktop-credentials.ts"; import { ZaloPersonalDesktopCredentials, type ZaloPersonalCredentialRequest } from "./zalo-personal-desktop-credentials.ts"; import { ZaloOaDesktopCredentials, type ZaloOaCredentialRequest } from "./zalo-oa-desktop-credentials.ts"; import { createZaloOaRuntimeHost } from "./zalo-oa-runtime-host.ts";
 // Keep these two last, so loading the route table leaves module start-up order as is.
 import { gzipTunnelReplies, json, onJsonBody, parsedBodyOf, readBody } from "./harness/http.ts";
 import { holdBodyDeadline } from "./body-deadline.ts";
@@ -1446,7 +1446,7 @@ type UtilityParentPort = {
 };
 // Only Electron's utility process supplies parentPort, private to the desktop main process; plain Node leaves it absent.
 const utilityParentPort = (process as NodeJS.Process & { parentPort?: UtilityParentPort }).parentPort;
-type DesktopPrivateMessage = BrowserCleanupWireRequest | import("./login-handoff.ts").LoginHandoffResult | ZaloCredentialRequest | ZaloOaCredentialRequest | {
+type DesktopPrivateMessage = BrowserCleanupWireRequest | import("./login-handoff.ts").LoginHandoffResult | ZaloCredentialRequest | ZaloPersonalCredentialRequest | ZaloOaCredentialRequest | {
   type: "openmausbot:browser-control";
   botId: string;
   held: true;
@@ -1497,7 +1497,7 @@ const browserCleanup: BrowserCleanupCoordinator = new BrowserCleanupCoordinator(
     return true;
   },
 });
-const zaloCredentials = new ZaloDesktopCredentials(postDesktopPrivateMessage); const zaloOaCredentials = new ZaloOaDesktopCredentials(postDesktopPrivateMessage); const zaloOaRuntime = createZaloOaRuntimeHost({ credentials: zaloOaCredentials, enabled: () => DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE && process.platform !== "win32" && process.env.STARTUPBOT_ZALO_OA_PILOT === "1", replyEnabled: () => process.env.STARTUPBOT_ZALO_OA_PILOT === "1", publicBase: WEBHOOK_PUBLIC_URL, ingressAvailable: () => webhookIngress !== null }); const zaloOaConnection = createZaloOaConnectionRoutes(DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, zaloOaCredentials, undefined, undefined, undefined, zaloOaRuntime.beginRemoval, zaloOaRuntime.refreshActive, zaloOaRuntime.beginCredentialMutation); const phoneSecrets = new PhoneSecretBridge(postDesktopPrivateMessage, undefined, undefined, DESKTOP_MANAGED); const phonePushAccess = new PhonePushAccessSource({ tunnelFile: join(DATA_DIR, TUNNEL_CREDENTIALS_FILE), defaultControlPlane: DEFAULT_COMPANION_CONTROL_PLANE_URL });
+const zaloCredentials = new ZaloDesktopCredentials(postDesktopPrivateMessage); const zaloPersonalCredentials = new ZaloPersonalDesktopCredentials(postDesktopPrivateMessage); const zaloOaCredentials = new ZaloOaDesktopCredentials(postDesktopPrivateMessage); const zaloOaRuntime = createZaloOaRuntimeHost({ credentials: zaloOaCredentials, enabled: () => DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE && process.platform !== "win32" && process.env.STARTUPBOT_ZALO_OA_PILOT === "1", replyEnabled: () => process.env.STARTUPBOT_ZALO_OA_PILOT === "1", publicBase: WEBHOOK_PUBLIC_URL, ingressAvailable: () => webhookIngress !== null }); const zaloOaConnection = createZaloOaConnectionRoutes(DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, zaloOaCredentials, undefined, undefined, undefined, zaloOaRuntime.beginRemoval, zaloOaRuntime.refreshActive, zaloOaRuntime.beginCredentialMutation); const phoneSecrets = new PhoneSecretBridge(postDesktopPrivateMessage, undefined, undefined, DESKTOP_MANAGED); const phonePushAccess = new PhonePushAccessSource({ tunnelFile: join(DATA_DIR, TUNNEL_CREDENTIALS_FILE), defaultControlPlane: DEFAULT_COMPANION_CONTROL_PLANE_URL });
 utilityParentPort?.on("message", (event) => {
   const message = event?.data;
   try {
@@ -1505,7 +1505,7 @@ utilityParentPort?.on("message", (event) => {
     if (desktopComputer.receive(message) || tailnetShare.receive(message, (answer) => utilityParentPort?.postMessage(answer))) return;
     if (handleDesktopTrustedApprovalMessage(message)) return;
     if (browserCleanup.receive(message)) return;
-    if (zaloCredentials.receive(message) || zaloOaCredentials.receive(message) || phoneSecrets.receive(message) || botLogins.receiveHandoff(message, postDesktopPrivateMessage, (what) => cloudConnections.handoff(what))) return;
+    if (zaloCredentials.receive(message) || zaloPersonalCredentials.receive(message) || zaloOaCredentials.receive(message) || phoneSecrets.receive(message) || botLogins.receiveHandoff(message, postDesktopPrivateMessage, (what) => cloudConnections.handoff(what))) return;
     if (applyIncludedPagesMessage(message)) return; if (applyIncludedXMessage(message)) return void broadcast({ kind: "config", ...configStatus() }); if (applyPhoneLinkMessage(message) || phonePushAccess.receive(message)) return;
     composio.applyManagedBrokerMessage(message);
   } catch (error) {
@@ -12352,7 +12352,7 @@ ROUTES.push(createMcpServerRoutes({
   cloudHome: CLOUD_HOME,
   fallbackPublicUrl: FALLBACK_PUBLIC_URL,
   mcpServerResponse, savedCustomDomain, appCatalog: chatAppsMcp, config: mcpConfig, lender: sessionLendingPrincipal, connectionHealth, ownsVault: () => !CLOUD_TEAM && !HOSTED_WORKSPACE, place: (server, auth) => lentMcp.place(server, { principal: sessionLendingPrincipal(auth), ...(auth.kind === "session" ? { session: auth.session.id } : {}), newest: true }) }));
-ROUTES.push(...createDesktopImportRoutes({ zaloCredentials, zaloOaCredentials, zaloOaRuntime, zaloOaConnection, onLocalReportScheduleChanged: () => routines?.pokeSchedule(), local: DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, cfg, mcpPolicyRefusal, persistMcpServers: persistAnnouncedMcpServers,
+ROUTES.push(...createDesktopImportRoutes({ zaloCredentials, zaloPersonalCredentials, zaloOaCredentials, zaloOaRuntime, zaloOaConnection, onLocalReportScheduleChanged: () => routines?.pokeSchedule(), local: DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, cfg, mcpPolicyRefusal, persistMcpServers: persistAnnouncedMcpServers,
   mcpConfigBusy: mcpConfig.busy }));
 ROUTES.push(createComputerRoutes({
   store, cfg, sessions, teamComputers, computerControl,

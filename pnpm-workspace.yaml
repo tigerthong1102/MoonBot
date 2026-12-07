@@ -25,3 +25,5 @@ overrides:
   dompurify: 3.5.1
   fast-uri: 3.1.9
   source-map-js: 1.2.2
+  # zca-js 2.2 needs the CommonJS default; tough-cookie 6's ESM entry does not export one.
+  "zca-js>tough-cookie": 5.1.2

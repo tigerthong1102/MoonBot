@@ -46,6 +46,7 @@ const NODE_REQUIRE = {
 // Every file run as its own process.
 mkdirSync(join(root, "dist-server", "licenses"), { recursive: true });
 copyFileSync(join(root, "public", "licenses", "reconciliation-document-parsers.txt"), join(root, "dist-server", "licenses", "reconciliation-document-parsers.txt"));
+copyFileSync(join(root, "public", "licenses", "zca-js.txt"), join(root, "dist-server", "licenses", "zca-js.txt"));
 
 const ENTRY_POINTS = [
   "index.ts",

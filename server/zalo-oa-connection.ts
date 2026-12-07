@@ -10,11 +10,12 @@ type Identity = Awaited<ReturnType<typeof verifyZaloOaIdentity>>;
 type Tokens = { accessToken: string; refreshToken: string; expiresIn: number };
 type Session = { appId: string; appSecret: string; webhookSecret: string; expires: number; controller: AbortController;
   phase: "authorizing" | "exchanging" | "ready" | "saving" | "uncertain"; cancelled: boolean; timer: ReturnType<typeof setTimeout>;
-  startId?: string; id?: string; identity?: Identity; tokens?: Tokens; tokensExpireAt?: number };
+  startId?: string; expectedAccountId?: string; id?: string; identity?: Identity; tokens?: Tokens; tokensExpireAt?: number };
 
 /** The caller authenticates the local owner and accepts secrets through a protected desktop channel. */
 export function createZaloOaConnectionManager(options: { ledger: ReturnType<typeof createZaloOaRotationLedger>;
-  credentials: ZaloOaDesktopCredentials; now?: () => number; request?: typeof fetch; allowed?: () => boolean }) {
+  credentials: ZaloOaDesktopCredentials; now?: () => number; request?: typeof fetch; allowed?: () => boolean;
+  acquireCredentialMutation?: (appId: string, accountId: string) => { stop(): void; invalidate(): void; release(): void } }) {
   const now = options.now ?? Date.now, request = options.request ?? fetch, allowed = options.allowed ?? (() => true);
   const attempts = createZaloOaAuthorizationAttempts(now), sessions = new Map<string, Session>(), operating = new Set<string>();
   const discard = (owner: string, session: Session) => {
@@ -29,12 +30,16 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
     if (session.phase !== "saving") discard(owner, session);
   };
   return {
-    start(owner: string, appId: string, appSecret: string, webhookSecret: string, startId?: string) {
+    needsReauthorization(appId: string, accountId: string) {
+      return !!(options.ledger.quarantined(appId, accountId) || options.ledger.pending(appId, accountId) || options.ledger.pendingReauthorization(appId, accountId) ||
+        options.ledger.pendingRotationRecovery(appId, accountId));
+    },
+    start(owner: string, appId: string, appSecret: string, webhookSecret: string, startId?: string, expectedAccountId?: string) {
       if (!allowed() || !owner || owner.length > 256 || !/^[0-9]{1,32}$/.test(appId) ||
         !/^[\x21-\x7e]{1,4096}$/.test(appSecret) || !/^[\x21-\x7e]{1,4096}$/.test(webhookSecret) ||
-        sessions.has(owner) || sessions.size >= 64 || operating.size > 0) throw Error("oa-connection-unavailable");
+        (expectedAccountId !== undefined && !/^[0-9]{1,32}$/.test(expectedAccountId)) || sessions.has(owner) || sessions.size >= 64 || operating.size > 0) throw Error("oa-connection-unavailable");
       const attempt = attempts.start(owner), controller = new AbortController();
-      const session: Session = { appId, appSecret, webhookSecret, startId, expires: attempt.expires, controller,
+      const session: Session = { appId, appSecret, webhookSecret, startId, expectedAccountId, expires: attempt.expires, controller,
         phase: "authorizing", cancelled: false, timer: setTimeout(() => cancel(owner, startId), 600_000) };
       session.timer.unref(); sessions.set(owner, session);
       return { state: attempt.state, challenge: attempt.challenge, expires: attempt.expires };
@@ -44,6 +49,7 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
       if (!allowed() || !session || session.phase !== "authorizing" || session.cancelled || now() >= session.expires) throw Error("oa-connection-unavailable");
       const callback = attempts.consume(owner, params);
       if (!callback) throw Error("oa-connection-unavailable");
+      if (session.expectedAccountId && callback.accountId !== session.expectedAccountId) { discard(owner, session); throw Error("oa-connection-unavailable"); }
       session.phase = "exchanging";
       try {
         const exchangeStartedAt = now();
@@ -66,33 +72,47 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
       if (expiresAt === undefined || now() >= expiresAt) { discard(owner, session); throw Error("oa-connection-unavailable"); }
       session.phase = "saving";
       let storedRevision: string | undefined;
+      let guard: { stop(): void; invalidate(): void; release(): void } | undefined;
+      let receiptAttempted = false;
       try {
         await options.credentials.request("fence", "0", "0");
         const previous = await options.credentials.request("get", session.appId, accountId);
-        if (!allowed() || session.cancelled || now() >= expiresAt || previous.credential) throw Error();
+        if (!allowed() || session.cancelled || now() >= expiresAt) throw Error();
         const generation = options.ledger.currentGeneration(session.appId, accountId);
         const pending = options.ledger.pendingReauthorization(session.appId, accountId);
         const rotation = options.ledger.pending(session.appId, accountId);
         const recovery = options.ledger.pendingRotationRecovery(session.appId, accountId);
-        const receipt = rotation ? (recovery ? options.ledger.supersedeRotationRecovery(session.appId, accountId, recovery, { status: "empty" }, session.tokens.refreshToken) :
+        const existing = previous.credential;
+        if (existing && session.expectedAccountId !== accountId) throw Error();
+        if (existing && !rotation && !pending && !recovery && !options.ledger.quarantined(session.appId, accountId)) throw Error();
+        if (existing && rotation && !recovery && !options.ledger.rotationReadbackMatches(session.appId, accountId, rotation, existing.value.refreshToken)) throw Error();
+        guard = options.acquireCredentialMutation?.(session.appId, accountId);
+        receiptAttempted = true;
+        const receipt = rotation ? (recovery ? options.ledger.supersedeRotationRecovery(session.appId, accountId, recovery,
+          existing ? { status: "present", token: existing.value.refreshToken } : { status: "empty" }, session.tokens.refreshToken) :
           options.ledger.beginRotationRecovery(session.appId, accountId, rotation, session.tokens.refreshToken)) :
-          pending ? options.ledger.supersedeReauthorization(session.appId, accountId, pending, undefined, session.tokens.refreshToken) :
+          pending ? options.ledger.supersedeReauthorization(session.appId, accountId, pending, existing?.value.refreshToken, session.tokens.refreshToken) :
+            existing ? (generation ? options.ledger.beginReauthorization(session.appId, accountId, existing.value.refreshToken, session.tokens.refreshToken) :
+              options.ledger.beginQuarantinedReauthorization(session.appId, accountId, existing.value.refreshToken, session.tokens.refreshToken)) :
             generation ? options.ledger.beginReauthorizationAfterLoss(session.appId, accountId, generation, session.tokens.refreshToken) :
               options.ledger.beginReauthorization(session.appId, accountId, undefined, session.tokens.refreshToken);
         if (!receipt) throw Error();
-        const saved = await options.credentials.request("put", session.appId, accountId, null, {
+        guard?.stop();
+        const saved = await options.credentials.request("put", session.appId, accountId, existing?.revision ?? null, {
           accessToken: session.tokens.accessToken, refreshToken: session.tokens.refreshToken,
           appSecret: session.appSecret, webhookSecret: session.webhookSecret, expiresAt,
         });
         storedRevision = saved.revision;
         if (!storedRevision) throw Error();
         if (!allowed() || session.cancelled || now() >= expiresAt) {
-          await options.credentials.request("delete", session.appId, accountId, storedRevision);
+          if (existing) await options.credentials.request("put", session.appId, accountId, storedRevision, existing.value);
+          else await options.credentials.request("delete", session.appId, accountId, storedRevision);
           discard(owner, session); throw Error();
         }
         const readback = await options.credentials.request("get", session.appId, accountId);
         if (!allowed() || session.cancelled || now() >= expiresAt) {
-          await options.credentials.request("delete", session.appId, accountId, storedRevision);
+          if (existing) await options.credentials.request("put", session.appId, accountId, storedRevision, existing.value);
+          else await options.credentials.request("delete", session.appId, accountId, storedRevision);
           discard(owner, session); throw Error();
         }
         const value = readback.credential?.value;
@@ -105,17 +125,22 @@ export function createZaloOaConnectionManager(options: { ledger: ReturnType<type
         const identity = session.identity; discard(owner, session);
         return identity;
       } catch {
-        if (sessions.get(owner) === session) { session.phase = "uncertain"; session.tokens = undefined; session.appSecret = ""; session.webhookSecret = ""; }
+        if (sessions.get(owner) === session) {
+          if (!receiptAttempted && allowed() && !session.cancelled && now() < expiresAt && now() < session.expires) session.phase = "ready";
+          else { session.phase = "uncertain"; session.tokens = undefined; session.appSecret = ""; session.webhookSecret = ""; }
+        }
         throw Error("oa-connection-outcome-unknown");
-      }
+      } finally { guard?.release(); }
     },
     async refresh(owner: string, appId: string, accountId: string, signal: AbortSignal) {
       const scope = JSON.stringify([appId, accountId]);
       if (!allowed() || !owner || sessions.has(owner) || operating.has(scope)) return "unavailable" as const;
       operating.add(scope);
-      try { return await refreshZaloOaCredential({ appId, accountId, signal, credentials: options.credentials,
-        ledger: options.ledger, request, now, allowed }); }
-      finally { operating.delete(scope); }
+      let guard: { stop(): void; invalidate(): void; release(): void } | undefined;
+      try { guard = options.acquireCredentialMutation?.(appId, accountId); guard?.invalidate();
+        return await refreshZaloOaCredential({ appId, accountId, signal, credentials: options.credentials, ledger: options.ledger, request, now, allowed }); }
+      catch { return "unavailable" as const; }
+      finally { guard?.release(); operating.delete(scope); }
     },
     async disconnect(owner: string, appId: string, accountId: string) {
       const scope = JSON.stringify([appId, accountId]);

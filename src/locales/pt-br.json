@@ -12442,5 +12442,8 @@
   "zaloOaReply.acknowledged": "O Zalo confirmou o envio. A entrega ao destinatário ainda não foi confirmada.",
   "zaloOaReply.unknown": "A entrega é desconhecida. Não tente novamente antes de verificar a conversa no Zalo.",
   "zaloOaReply.unavailable": "Esta resposta não está disponível; verifique a conexão e as permissões da OA.",
-  "zaloOaReply.another": "Escrever outra resposta"
+  "zaloOaReply.another": "Escrever outra resposta",
+  "zaloOaPilot.existing": "Voltar às contas salvas",
+  "zaloOaPilot.reauthorizeNeeded": "A autorização precisa ser renovada. O recebimento pode ser pausado até você autorizar esta OA novamente.",
+  "zaloOaPilot.reauthorize": "Autorizar esta OA novamente"
 }

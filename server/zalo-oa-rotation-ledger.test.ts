@@ -286,6 +286,23 @@ it("quarantines conflicting legacy recovery rows until verified reauthorization"
   } finally { db.close(); }
 });
 
+it("accepts only a scoped quarantined readback when replacing retained credentials", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    createZaloOaRotationLedger(db);
+    const key = (db.prepare("SELECT secret FROM zalo_oa_rotation_key WHERE id=1").get() as { secret: Uint8Array }).secret;
+    const digest = (...parts: string[]) => createHmac("sha256", key).update(JSON.stringify(parts)).digest("hex");
+    const scope = digest("scope", "123", "456"); db.exec("DROP INDEX zalo_oa_rotation_current_scope");
+    const insert = db.prepare("INSERT INTO zalo_oa_rotation_recovery VALUES (?,?)");
+    insert.run(digest("refresh", "legacy-a"), scope); insert.run(digest("refresh", "legacy-b"), scope);
+    const ledger = createZaloOaRotationLedger(db);
+    expect(ledger.beginQuarantinedReauthorization("123", "456", "unrelated", "fresh")).toBeUndefined();
+    const receipt = ledger.beginQuarantinedReauthorization("123", "456", "legacy-a", "fresh")!;
+    expect(ledger.completeReauthorization("123", "456", receipt, "fresh")).toBe(true);
+    expect(ledger.reserve("123", "456", "legacy-a")).toBeUndefined();
+  } finally { db.close(); }
+});
+
 it("bounds readback history while allowing recovery after repeated lost authorizations", () => {
   const db = new DatabaseSync(":memory:");
   try {

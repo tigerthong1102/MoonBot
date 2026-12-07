@@ -13,19 +13,40 @@ const id = /^[0-9]{1,32}$/;
 export function createZaloOaRuntime(options: { db: DatabaseSync; credentials: ZaloOaDesktopCredentials; enabled: () => boolean;
   request?: typeof fetch; now?: () => number }) {
   const { db, credentials, enabled } = options, now = options.now ?? Date.now, inbox = createZaloInbox(db, now);
-  const bindings = new Map<string, Binding>(), versions = new Map<string, number>(), pending = new Set<string>();
+  const bindings = new Map<string, Binding>(), versions = new Map<string, number>(), pending = new Map<string, Promise<void>>();
+  const accountVersions = new Map<string, number>();
+  const accountKey = (appId: string, accountId: string) => JSON.stringify([appId, accountId]);
+  const pendingAccounts = new Map<string, string>();
+  function begin(appId: string, accountId: string) {
+    let finish!: () => void;
+    const done = new Promise<void>(resolve => { finish = resolve; });
+    pending.set(appId, done); pendingAccounts.set(appId, accountId);
+    return () => { if (pending.get(appId) === done) { pending.delete(appId); pendingAccounts.delete(appId); }
+      if (![...bindings.values()].some(row => row.appId === appId && row.accountId === accountId)) accountVersions.delete(accountKey(appId, accountId)); finish(); };
+  }
   db.exec(`CREATE TABLE IF NOT EXISTS zalo_oa_endpoints (
     appId TEXT PRIMARY KEY, accountId TEXT NOT NULL UNIQUE, endpoint TEXT NOT NULL UNIQUE
   )`);
   const stop = (appId: string) => {
     versions.set(appId, (versions.get(appId) ?? 0) + 1);
     for (const [endpoint, binding] of bindings) if (binding.appId === appId) bindings.delete(endpoint);
+    for (const key of accountVersions.keys()) if (JSON.parse(key)[0] === appId && accountKey(appId, pendingAccounts.get(appId) ?? "") !== key) accountVersions.delete(key);
+  };
+  const invalidateAccount = (appId: string, accountId: string) => {
+    if (pendingAccounts.get(appId) !== accountId && ![...bindings.values()].some(row => row.appId === appId && row.accountId === accountId)) return;
+    const key = accountKey(appId, accountId);
+    accountVersions.set(key, (accountVersions.get(key) ?? 0) + 1);
+  };
+  const stopAccount = (appId: string, accountId: string) => {
+    invalidateAccount(appId, accountId);
+    for (const [endpoint, binding] of bindings) if (binding.appId === appId && binding.accountId === accountId) bindings.delete(endpoint);
+    if (pendingAccounts.get(appId) !== accountId) accountVersions.delete(accountKey(appId, accountId));
   };
   const resolve = (endpoint: string) => {
     const binding = bindings.get(endpoint);
     if (!binding) return;
     if (!enabled()) { stop(binding.appId); return; }
-    if (binding.expiresAt <= now()) { stop(binding.appId); return; }
+    if (binding.expiresAt <= now()) return;
     return { appId: binding.appId, accountId: binding.accountId, secret: binding.secret, inbox,
       grantForSender(senderId: string) {
         if (!enabled() || bindings.get(endpoint) !== binding) return;
@@ -42,9 +63,10 @@ export function createZaloOaRuntime(options: { db: DatabaseSync; credentials: Za
     door: createZaloOaWebhookDoor(resolve),
     async activate(appId: string, accountId: string, signal: AbortSignal) {
       if (!enabled() || !id.test(appId) || !id.test(accountId) || signal.aborted || pending.has(appId) || db.isTransaction) return;
-      pending.add(appId);
+      const finish = begin(appId, accountId);
       const version = versions.get(appId) ?? 0;
-      const current = () => enabled() && !signal.aborted && (versions.get(appId) ?? 0) === version;
+      const key = accountKey(appId, accountId), accountVersion = accountVersions.get(key) ?? 0;
+      const current = () => enabled() && !signal.aborted && (versions.get(appId) ?? 0) === version && (accountVersions.get(key) ?? 0) === accountVersion;
       try {
         await credentials.request("fence", "0", "0");
         if (!current()) return;
@@ -66,11 +88,44 @@ export function createZaloOaRuntime(options: { db: DatabaseSync; credentials: Za
         bindings.set(endpoint, { appId, accountId, endpoint, secret: stored.value.webhookSecret, expiresAt: stored.value.expiresAt, candidates: new Map() });
         return { endpoint, path: `/hooks/zalo-oa/${endpoint}` };
       } catch { return; }
-      finally { pending.delete(appId); }
+      finally { finish(); }
     },
-    stop,
+    async refreshActive(appId: string, accountId: string, signal: AbortSignal, expectedExpiresAt?: number) {
+      if (!enabled() || signal.aborted) return;
+      const waiting = pending.get(appId);
+      if (waiting) {
+        let cancel!: () => void;
+        const stopped = new Promise<void>(resolve => { cancel = resolve; signal.addEventListener("abort", cancel, { once: true }); });
+        try { await Promise.race([waiting, stopped]); }
+        finally { signal.removeEventListener("abort", cancel); }
+      }
+      const binding = [...bindings.values()].find(row => row.appId === appId && row.accountId === accountId);
+      if (!binding || !enabled() || signal.aborted || pending.has(appId) || binding.expiresAt === expectedExpiresAt) return;
+      const version = versions.get(appId) ?? 0;
+      const key = accountKey(appId, accountId), accountVersion = accountVersions.get(key) ?? 0;
+      const current = () => enabled() && !signal.aborted && (versions.get(appId) ?? 0) === version &&
+        (accountVersions.get(key) ?? 0) === accountVersion && bindings.get(binding.endpoint) === binding;
+      const finish = begin(appId, accountId);
+      try {
+        await credentials.request("fence", "0", "0");
+        if (!current()) return;
+        const stored = (await credentials.request("get", appId, accountId)).credential;
+        if (!stored || !current() || stored.value.expiresAt <= now()) return;
+        await verifyZaloOaIdentity(accountId, stored.value.accessToken, signal, options.request);
+        if (!current()) return;
+        binding.secret = stored.value.webhookSecret; binding.expiresAt = stored.value.expiresAt;
+        accountVersions.set(key, (accountVersions.get(key) ?? 0) + 1);
+      } catch { return; }
+      finally { finish(); }
+    },
+    stop, stopAccount, invalidateAccount,
+    receiverGuard(appId: string, accountId: string) {
+      const binding = [...bindings.values()].find(row => row.appId === appId && row.accountId === accountId);
+      const key = accountKey(appId, accountId), version = accountVersions.get(key) ?? 0;
+      return () => !!binding && enabled() && bindings.get(binding.endpoint) === binding && binding.expiresAt > now() && (accountVersions.get(key) ?? 0) === version;
+    },
     shutdown() {
-      for (const appId of new Set([...pending, ...[...bindings.values()].map(row => row.appId)])) stop(appId);
+      for (const appId of new Set([...pending.keys(), ...[...bindings.values()].map(row => row.appId)])) stop(appId);
     },
     status(appId: string, accountId: string) {
       if (!enabled()) { stop(appId); return; }

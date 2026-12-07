@@ -77,9 +77,11 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
       throw error;
     }
   }
-  function startReauthorization(scope: string, expected: string | undefined, fingerprint: string, allowEmpty = false) {
+  function startReauthorization(scope: string, expected: string | undefined, fingerprint: string, allowEmpty = false, quarantinedReadback?: string) {
     return transaction(() => {
       const current = db.prepare("SELECT fingerprint FROM zalo_oa_rotation_recovery WHERE scope=?").get(scope) as { fingerprint: string } | undefined;
+      if (quarantinedReadback && (!db.prepare("SELECT 1 FROM zalo_oa_rotation_quarantine WHERE scope=?").get(scope) ||
+        !db.prepare("SELECT 1 FROM zalo_oa_reauth_readback WHERE scope=? AND fingerprint=?").get(scope, quarantinedReadback))) return;
       if (current?.fingerprint !== expected || db.prepare("SELECT 1 FROM zalo_oa_rotation_attempt WHERE scope=? AND status='unknown'").get(scope) ||
           db.prepare("SELECT 1 FROM zalo_oa_rotation_attempt WHERE fingerprint=?").get(fingerprint) ||
           db.prepare("SELECT 1 FROM zalo_oa_rotation_recovery WHERE fingerprint=?").get(fingerprint) ||
@@ -159,6 +161,17 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
         .get(digest("scope", appId, accountId)) as { nonce: string } | undefined;
       return row?.nonce;
     },
+    rotationReadbackMatches(appId: string, accountId: string, nonce: string, storedToken: string) {
+      if (!valid(appId, accountId, storedToken) || !/^[a-f0-9-]{36}$/.test(nonce)) throw new Error("invalid-input");
+      const scope = digest("scope", appId, accountId), fingerprint = digest("refresh", storedToken);
+      return !!db.prepare(`SELECT 1 FROM zalo_oa_rotation_attempt a LEFT JOIN zalo_oa_rotation_replacement r ON r.nonce=a.nonce
+        WHERE a.scope=? AND a.nonce=? AND a.status='unknown' AND (a.fingerprint=? OR r.fingerprint=? OR EXISTS
+          (SELECT 1 FROM zalo_oa_reauth_readback b WHERE b.scope=a.scope AND b.fingerprint=?))`).get(scope, nonce, fingerprint, fingerprint, fingerprint);
+    },
+    quarantined(appId: string, accountId: string) {
+      if (!/^[0-9]{1,32}$/.test(appId) || !/^[0-9]{1,32}$/.test(accountId)) throw new Error("invalid-input");
+      return !!db.prepare("SELECT 1 FROM zalo_oa_rotation_quarantine WHERE scope=?").get(digest("scope", appId, accountId));
+    },
     /** Call after provider identity verification and before writing replacement credentials. */
     beginReauthorization(appId: string, accountId: string, expectedCurrent: string | undefined, replacementRefreshToken: string) {
       if (!valid(appId, accountId, replacementRefreshToken) ||
@@ -166,6 +179,10 @@ export function createZaloOaRotationLedger(db: DatabaseSync) {
       const scope = digest("scope", appId, accountId), fingerprint = digest("refresh", replacementRefreshToken);
       const expected = expectedCurrent === undefined ? undefined : digest("refresh", expectedCurrent);
       return startReauthorization(scope, expected, fingerprint);
+    },
+    beginQuarantinedReauthorization(appId: string, accountId: string, storedToken: string, replacementRefreshToken: string) {
+      if (!valid(appId, accountId, storedToken) || !valid(appId, accountId, replacementRefreshToken)) throw new Error("invalid-input");
+      return startReauthorization(digest("scope", appId, accountId), undefined, digest("refresh", replacementRefreshToken), false, digest("refresh", storedToken));
     },
     currentGeneration(appId: string, accountId: string) {
       if (!/^[0-9]{1,32}$/.test(appId) || !/^[0-9]{1,32}$/.test(accountId)) throw new Error("invalid-input");

@@ -35,12 +35,11 @@ export function createZaloOaRuntimeRoutes(local: boolean, runtime: ReturnType<ty
       if (action.action === "activate") {
         const result = await runtime.activate(appId, accountId, controller.signal);
         if (!res.destroyed && enabled()) return json(res, result ? 200 : 503, result ?? { error: "runtime-unavailable" });
-        runtime.stop(appId); return;
+        runtime.stopAccount(appId, accountId); return;
       }
       if (action.action === "status") return json(res, 200, runtime.status(appId, accountId) ?? { state: "stopped" });
       if (action.action === "stop") {
-        if (!runtime.status(appId, accountId)) return json(res, 409, { error: "runtime-unavailable" });
-        runtime.stop(appId); return json(res, 200, { state: "stopped" });
+        runtime.stopAccount(appId, accountId); return json(res, 200, { state: "stopped" });
       }
       if (action.action === "approve") {
         const grantId = runtime.approve(appId, accountId, action.senderId, action.retentionDays);

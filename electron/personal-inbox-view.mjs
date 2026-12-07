@@ -254,7 +254,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       };
       const instance = createTwinInboxPairing({
         exactJournal, generatedJournal,
-        generatedProfile: () => localView("/api/ai-twin/inbox-generated"),
+        generatedProfile: choices => localView("/api/ai-twin/inbox-generated" + (choices ? "?release=choices" : "")),
         confirmGeneration: ({ room, title, question, provider, signal }) => confirmInboxPages({
           fields: [provider.name, provider.model, provider.destination, title, room, question],
           current, signal, translate, show: options => showInboxReview(win, options, skins.get(win)),
@@ -264,7 +264,13 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
           const res = await localRequest("/api/ai-twin/inbox-generated", { method: "POST", cache: "no-store", signal,
             headers: { "content-type": "application/json", ...inboxProof("/api/ai-twin/inbox-generated", body) }, body: JSON.stringify(body) });
           if (!res.ok || !current()) throw Error("generated_reply_unavailable");
-          return res.json();
+          const result = await res.json();
+          if (body.release && typeof result.reviewedLesson === "boolean") {
+            if (!result.reviewedLesson) return { answer: translate("personalInbox.ownerReview") };
+            const answer = result.format === "list" ? "\n• " + result.answer : result.format === "short" ? result.answer : "\n" + result.answer;
+            return { answer: translate("personalInbox.releasedAnswer", { answer }) };
+          }
+          return result;
         },
         reviewGenerated: ({ room, title, question, answer, signal }) => confirmInboxPages({
           fields: [title, room, question, answer], purpose: "publish",
@@ -278,7 +284,30 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
               grant.origin, grant.owner, ...kinds.map(kind => translate(kind === "direct" ? "personalInbox.generatedAllDirect" : "personalInbox.generatedAllGroups")), ...chosen.map(r => r.title + " (" + r.id + ")"), ...(grant.dailyLimit !== undefined ? [translate("personalInbox.generatedOngoingTerms", {count: grant.dailyLimit})] : []), new Date(grant.expires).toLocaleString()].join("\n\n"),
             buttons: [translate("native.common.cancel"), translate("personalInbox.generatedOffer")], defaultId: 0, cancelId: 0,
           });
-          return consent.response === 1;
+          if (consent.response !== 1) return false;
+          if (grant.dailyLimit !== undefined || kinds.length || chosen.length !== 1 || chosen[0].kind !== "direct" || !chosen[0].recipient) return true;
+          const view = await localView("/api/ai-twin/inbox-generated?release=choices");
+          for (const lesson of view.choices ?? []) {
+            const review = await dialog.showMessageBox(win, {
+              type: "question", message: translate("personalInbox.personalizedScope"),
+              detail: [translate("personalInbox.temporaryLesson"), chosen[0].title, p.name, p.model, p.destination, lesson.question, lesson.answer,
+                translate("personalInbox.format" + lesson.format)].join("\n\n"),
+              buttons: [translate("native.common.cancel"), translate("personalInbox.currentOnly"), translate("personalInbox.shareLesson"), translate("personalInbox.nextLesson")],
+              cancelId: 0, defaultId: 1,
+            });
+            if (review.response === 0) return false;
+            if (review.response === 1) return true;
+            if (review.response === 2) {
+              const confirmed = await confirmInboxPages({
+                purpose: "release", current, translate, signal: AbortSignal.timeout(Math.max(1, grant.expires - Date.now())),
+                fields: [p.name, p.model, p.destination, chosen[0].title, chosen[0].id, chosen[0].recipient,
+                  lesson.question, lesson.answer, translate("personalInbox.format" + lesson.format)],
+                show: options => showInboxReview(win, options, skins.get(win)),
+              });
+              return confirmed ? { release: lesson.digest, lesson: { question: lesson.question, answer: lesson.answer, format: lesson.format } } : false;
+            }
+          }
+          return true;
         },
         approveExact: async ({ grant, all, chosen }) => {
           const roomNames = all

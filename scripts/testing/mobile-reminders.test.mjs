@@ -199,15 +199,47 @@ it.each(["/reminders/create","/reminders/remove","/today","/history/erase","/ren
   } finally {f.ledger.tx=tx;peer.db.close();}
 });
 
-it("edits only an existing native schedule and keeps original receipt titles through retries and removal", async () => {
-  async function login(owner) {
-    const email=owner+"@example.test";
-    await f.call("/code",null,{email});
-    return (await (await f.call("/login",null,{client:"companion",email,otp:"12345678"})).json()).token;
+async function nativeLogin(owner) {
+  const email=owner+"@example.test";
+  await f.call("/code",null,{email});
+  return (await (await f.call("/login",null,{client:"companion",email,otp:"12345678"})).json()).token;
+}
+const nativePost=(token,body,path="/reminders/update")=>fetch(f.url+"/api"+path,{method:"POST",
+  headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify(body)});
+
+it("rejects an edit paused across closure and preserves the other owner’s matching reminder and history", async () => {
+  f.settings.accountDeletionReview=true;
+  const db=f.ledger.db, input=make(), a=await nativeLogin("alice"), b=await nativeLogin("bob");
+  const counts=owner=>["mobile_reminders","mobile_reminder_receipts","mobile_reminder_original_titles","mobile_reminder_versions"]
+    .map(table=>db.prepare("SELECT count(*) n FROM "+table+" WHERE owner=?").get(owner).n);
+  for (const [account,cookie,token] of [["alice",alice,a],["bob",bob,b]]) {
+    expect((await create({...input,account},cookie)).status).toBe(200);
+    db.prepare("UPDATE mobile_reminders SET nextAt=? WHERE owner=?").run(Date.now()-1,account);
+    expect((await nativePost(token,{...input,account,title:"Edited",revision:1})).status).toBe(200);
+    expect(counts(account)).toEqual([1,1,1,1]);
   }
-  const a=await login("alice"), b=await login("bob");
-  const post=(token,body)=>fetch(f.url+"/api/reminders/update",{method:"POST",
-    headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify(body)});
+  const {receipt}=await (await nativePost(a,{account:"alice"},"/account-deletion/start")).json();
+  const paused=Promise.withResolvers(), resume=Promise.withResolvers();
+  f.behavior.beforeMe=async()=>{ f.behavior.beforeMe=undefined; paused.resolve(true); await resume.promise; };
+  const edit=nativePost(a,{...input,title:"Late",revision:2});
+  try {
+    expect(await Promise.race([paused.promise,edit.then(()=>false)])).toBe(true);
+    const result=await nativePost(a,{account:"alice",receipt,otp:"12345678",
+      confirm:"erase-personal-gateway-data-and-request-account-review"},"/account-deletion/confirm");
+    expect(result.status).toBe(202);
+  } finally {
+    resume.resolve();
+    await edit;
+  }
+  expect((await edit).status).toBe(401);
+  expect(counts("alice")).toEqual([0,0,0,0]);
+  expect(counts("bob")).toEqual([1,1,1,1]);
+  expect((await nativePost(b,{...input,account:"bob",title:"Still editable",revision:2})).status).toBe(200);
+  expect(f.generations).toEqual([]);
+});
+
+it("edits only an existing native schedule and keeps original receipt titles through retries and removal", async () => {
+  const a=await nativeLogin("alice"), b=await nativeLogin("bob"), post=nativePost;
   const input=make();
   await create(input);
   await create({...input,account:"bob"},bob);

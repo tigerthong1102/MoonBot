@@ -21,7 +21,7 @@ uses a protected live database for the entire process, including scheduler, webh
 history and wallet writes. The disposable export is never imported. This is a new
 pilot storage contract, not an in-place migration. See apps/ai-pilot/README.md.
 
-Run both mobile-restore-rehearsal.test.mjs and mobile-restore-process.test.mjs on
+Run both `scripts/testing/mobile-restore-rehearsal.test.mjs` and `scripts/testing/mobile-restore-process.test.mjs` on
 POSIX. The protected case compares every table, rejects duplicate reservation after
 reopen and checks revoked access via HTTP. Subprocess tests exercise exclusive
 ownership, SIGTERM, SIGKILL, SQLite WAL recovery and rejection of an older export.

@@ -329,3 +329,26 @@ it("requires fresh confirmation when the quoted first scheduled minute has passe
    expect(worker.listing("alice").schedules[0].expires).toBe(revised.expires);
  } finally {clock.mockRestore();}
 });
+
+it("retires the schedule and private output while a restarted worker settles staged usage exactly once",async()=>{
+ await enable();
+ f.ledger.settle=()=>{throw Error("simulated crash");};
+ await worker.tick();
+ f.settings.accountDeletionReview=true;
+ const {receipt}=await (await f.call("/account-deletion/start",alice,{account:"alice"})).json();
+ const result=await f.call("/account-deletion/confirm",alice,{account:"alice",receipt,otp:"12345678",confirm:"erase-personal-gateway-data-and-request-account-review"});
+ expect(result.status).toBe(202);
+ expect(other.listing("alice").schedules).toEqual([]);
+ expect(peer.db.prepare("SELECT output FROM ai_schedule_runs").get().output).toBeNull();
+ peer.db.exec("UPDATE ai_schedule_runs SET reconcileAt=0");
+ const restarted=new Ledger(f.file);
+ try {
+   const tick=mobileAiRoutines(restarted,router(restarted,f.settings,async()=>Response.json({data:{id:restarted.db.prepare("SELECT generation FROM requests").get().generation,total_cost:0.0001}})),()=>f.config);
+   await tick.tick();await tick.tick();
+   expect(restarted.db.prepare("SELECT spent FROM grants").get().spent).toBe(100);
+   expect(restarted.db.prepare("SELECT secret FROM users").get().secret).toBeNull();
+   expect(tick.listing("alice")).toEqual({schedules:[],runs:[]});
+   expect(()=>restarted.issue("alice")).toThrow();
+   expect(calls).toBe(1);
+ } finally {restarted.db.close()}
+});

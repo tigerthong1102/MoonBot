@@ -360,3 +360,81 @@ Trên iOS và Android standalone, mở **Cài đặt → Hôm nay và lời nh�
 Reminder editing is disabled until all gateway writers understand updated schedules and retained receipt titles. Enable it only after a coordinated upgrade; do not roll back to an incompatible writer after editing. Push notifications require separate delivery qualification.
 
 Scheduled AI grants are limited by the issuer session's expiry, which is shown before approval. The control plane must expose the schedule proof endpoints before the gateway upgrade; an unavailable issuer or a grant without a proof fails closed. Pause and drain all old gateways before upgrading or rolling back: the SQLite dispatch fence blocks an old scheduler after migration, but cannot fence an old process before migration or a restored database that lacks the fence. The proof only checks session liveness; it cannot sign in or change the account. Revocation can race an already-authorized provider dispatch, whose cost may need reconciliation. Backup restoration still requires the independent restore authority and worker exclusion described in the restore qualification; this proof does not implement them.
+
+### Account deletion review (isolated pilot only)
+
+No production operator or external deletion worker is configured. The server CLI
+does not enable submission. Only an embedding with an assigned private reviewer
+may explicitly set `settings.accountDeletionReview=true`. The web account tools
+then show the scope, a warning to export and resolve credit first, and a separate
+confirmation. Do not enable this for customers until there is a staffed process,
+purpose-specific verification mail, a retention decision, a way to record external
+outcomes and a tested restore procedure that reapplies revocations.
+
+Native clients can check availability without sending mail by posting only
+`{"account":"<current account id>"}` to `/api/account-deletion/preflight` with
+their current gateway session. Show the option only on HTTP 200 with version
+`1`, acceptanceState `external_review_required`, and a valid maskedEmail hint
+(e.g. `a***@e***`). Hide it on any other result, including unsupported email
+formats. Discard stale responses after a session change. Never cache or log
+the hint. It may collide or change and is only for display. Bind requests to
+the same account and session. Preflight creates no challenge or receipt and
+does not guarantee eligibility. Start and confirm still enforce their own
+checks. Only an accepted confirmation establishes a pending review.
+
+This review depends on the integrated reminder, model and AI schedule
+tables. Do not apply it to a history-only gateway. Before any rollout, integrate
+and retest current session, payer and provider-ledger changes together. Drain
+old gateway writers before migration. Closing a session removes its personal
+provider key. A later reconciliation that requires the original session and key
+cannot run after closure. Any personal usage row for the owner with unknown
+cost blocks both start and confirmation (409, deletion_usage_pending), across
+all dates and providers. The block does not settle or release anything. A
+confirmed zero is distinct from an unknown cost. Start a new request after
+review. Before rollout, provide a private operator path for unresolved cases,
+including users who have already lost the original session. Do not infer a
+charge or release from missing credentials.
+
+Both `/mobile/account-deletion/` and `/api/account-deletion/` accept POST.
+`start` uses the verified session address and the existing issuer sign-in OTP.
+Save the private receipt key separately and re-enter it after hiding the original. Lost keys cannot be reissued. `confirm` checks the explicit
+action, fresh issuer identity and original identity. Under the SQLite write lock
+it checks the session again, the five-minute challenge, owner, address digest,
+receipt digest and outstanding billing. Pending orders and live subscriptions
+block closure. A committed request returns 202. After a lost response, submit
+the key in the body to `receipt`, including after logout. This status capability
+cannot authorize deletion. A missing receipt does not prove an in-flight
+confirmation failed. Never log the key.
+
+The receipt field `gateway=access_revoked_active_chat_removed` describes the
+local access and active chat changes only. Accounting and the issuer subject
+can remain. Neither this field nor HTTP 202 confirms account-wide erasure.
+
+The transaction fences gateway login and managed dispatch, removes active
+private chat, reminders, schedules and gateway sessions, and preserves
+accounting. Already admitted inference can still settle. A managed secret may
+remain while requests need reconciliation. The deletion marker prevents reuse
+of the same issuer subject at this gateway. Logical deletion does not scrub
+SQLite pages, WAL, copies, devices or backups.
+
+Run `node apps/ai-pilot/server.mjs account-deletion-queue` against the intended
+pilot database in a private operator environment. Protect the output containing
+issuer subjects. Track the reference in a restricted case record. Each receipt
+stays `external_review_required`. No automatic notification or completion is
+implemented. Verify each identity binding separately before any external action.
+
+* Inventory installations and provider grants before revoking the credentials
+  required for cleanup. The existing Composio broker erase operation needs
+  installation authority. Retry its 202 response and honor shared-user retention.
+* Revoke issuer sessions and installation access and verify endpoint, tunnel
+  and DNS cleanup independently. Review devices, local transcripts and caches.
+* Inbox has separate identity and storage. Never join by email or cascade a room
+  owner deletion through other members' posts. Review memberships, saved copies,
+  files and continuing shared rights.
+* Resolve holds, credit, subscriptions, refunds and disputes. Review retained
+  accounting fields for minimization and revoke remote keys when safe. No store
+  cancellation or retention deadline is implied. Review providers and backups.
+
+[OpenMausBot's published guidance](https://github.com/milind-soni/OpenMausBot/blob/f146eefbcc51e51c776625180c288b33c8b84a3f/docs/ios-privacy.md#L93-L113)
+separates privately verified hosted requests from local computer data. Its
+support channel does not operate this fork.

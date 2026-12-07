@@ -83,6 +83,7 @@ export function mobileOpenRouter(ledger, settings, http) {
     const {bearer,now} = ledger.tx(() => {
       stream.requireCurrentSession();
       const now = Date.now();
+      ledger.requireOpen(session.owner);
       const key = settings.openRouterOAuth && personal.get(session.hash);
       if (!key) throw new Fault(409,"provider_disconnected");
       const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE owner=? AND thread=? AND provider='openrouter'").get(session.owner,stream.mobileThread);
@@ -113,7 +114,7 @@ export function mobileOpenRouter(ledger, settings, http) {
     if (!response.ok) {
       if (response.status === 402 || response.status === 429) {
         ledger.tx(() => {
-          db.prepare("INSERT INTO mobile_byok_rejections(owner,id,created,keyHash,model,fingerprint,httpStatus,provider) VALUES (?,?,?,?,?,?,?,'openrouter')")
+          if (!db.prepare("SELECT 1 FROM account_deletions WHERE owner=?").get(session.owner)) db.prepare("INSERT INTO mobile_byok_rejections(owner,id,created,keyHash,model,fingerprint,httpStatus,provider) VALUES (?,?,?,?,?,?,?,'openrouter')")
             .run(session.owner,id,now,expectedKeyHash,config.model,fingerprint,response.status);
           const removed = db.prepare("DELETE FROM mobile_byok_usage WHERE owner=? AND id=? AND provider='openrouter' AND keyHash=? AND cost IS NULL")
             .run(session.owner,id,expectedKeyHash);

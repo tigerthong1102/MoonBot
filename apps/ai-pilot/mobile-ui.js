@@ -1,3 +1,4 @@
+import { installDeletion } from "./mobile-account-deletion-ui.js";
 import { installAiRoutines } from "./mobile-ai-routine-ui.js";
 import { installInboxSelects } from "./inbox-select.js";
 import { installReminders } from "./mobile-reminder-ui.js";
@@ -36,7 +37,11 @@ function status(message = "", announcement = message) {
 }
 const clearAiRoutines=installAiRoutines({el,t,api,action,owner:()=>account,locale,status});
 const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
+const clearDeletion=installDeletion({el,t,api,action,status,signedOut,channel});
 function signedOut() {
+  clearDeletion();
+  el("deletionOwner").textContent="";
+  el("deletionPanel").hidden=true;
   clearReminders();
   clearAiRoutines();
   clearTimeout(syncTimer);
@@ -98,6 +103,8 @@ function applyList(data) {
   historyGeneration = data.historyGeneration;
   transferFromHistory = data.transferFromHistory === true;
   account = data.account;
+  el("deletionOwner").textContent=data.accountDeletionReview===true ? account : "";
+  el("deletionPanel").hidden=data.accountDeletionReview!==true;
   conversations = data.threads;
   if (conversations.some(item => item.id === newThread)) newThread = undefined;
   for (const id of drafts.keys()) {

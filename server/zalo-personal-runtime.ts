@@ -24,6 +24,7 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
   openDatabase: () => DatabaseSync; acquireLease: (accountId: string) => () => void; client?: (selfListen: boolean) => Client; now?: () => number; sendTimeoutMs?: number;
   autoConfig?: () => string | undefined; createDraft?: typeof createZaloOwnerDraft }) {
   let active: Active | undefined, last: { accountId: string; state: State } | undefined;
+  let draftCleanup: Promise<void> = Promise.resolve();
   const blocked = new Set<string>();
   const directories = new Set<AbortController>();
   const now = options.now ?? Date.now;
@@ -70,11 +71,19 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
           return !!scope && scope.adapter === "personal" && scope.accountId === accountId && scope.senderId === grant.senderId &&
             scope.conversationId === grant.conversationId && scope.conversationType === grant.conversationType;
         },
-        draft: async (...args) => {
-          const result = await draft(...args);
-          if (!selfScope || typeof result !== "string" || result.length <= 1988) return result;
-          return `${result.slice(0, 1987).replace(/[\uD800-\uDBFF]$/, "")}…`;
-        }, pendingSend: () => session?.sendingDone, send: (sourceId, text) => send(accountId, grantId, sourceId, text) });
+        draft: async (text, draftSignal, beforePrompt) => {
+          const previous = draftCleanup;
+          let releaseDraft!: () => void;
+          draftCleanup = new Promise<void>(resolve => { releaseDraft = resolve; });
+          try {
+            await previous;
+            if (draftSignal.aborted || !beforePrompt()) return undefined;
+            const result = await draft(text, draftSignal, beforePrompt);
+            if (!selfScope || typeof result !== "string" || result.length <= 1988) return result;
+            return `${result.slice(0, 1987).replace(/[\uD800-\uDBFF]$/, "")}…`;
+          } finally { releaseDraft(); }
+        }, pendingSend: () => session?.sendingDone,
+        send: (sourceId, text) => send(accountId, grantId, sourceId, text) });
       const saved = await options.credentials.request("get", accountId);
       if (!current() || !saved.credential) throw Error("unavailable");
       const credentials: unknown = JSON.parse(saved.credential);

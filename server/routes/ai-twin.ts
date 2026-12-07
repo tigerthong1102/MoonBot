@@ -1,4 +1,5 @@
 import { desktopInboxAuthority } from "../ai-twin-inbox-authority.ts";
+import { inboxLessonChoices } from "../ai-twin-inbox-release.ts";
 import { generatedTwinPath, generatedTwinRoute } from "./ai-twin-generated.ts";
 import { ZALO_OWNER_STYLE_PATH } from "../../shared/zalo-owner-style.ts";
 import { ZALO_RECIPES, type ZaloRecipe } from "../../shared/zalo-intelligence.ts";
@@ -77,7 +78,7 @@ export function createAiTwinRoutes(deps: {
   learnedStyle: (auth: RequestAuth, sources: readonly string[], allPersonal?: boolean) => AiTwinLearningView["style"];
   blocked: () => boolean;
 }): RouteHandler {
-  const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, getTwin: () => deps.store.reviewContext().twin, blocked: deps.blocked, assertUnattended: deps.assertUnattended }) : null;
+  const generated = deps.desktop && deps.assertUnattended ? generatedTwinRoute({ ...deps.preview, choices(auth) { const view = deps.storeFor(auth, () => true).get(); return inboxLessonChoices(view, deps.learnedStyle(auth, view.controls?.sourceIds ?? [], view.controls?.allPersonal)); }, getTwin: () => deps.store.reviewContext().twin, blocked: deps.blocked, assertUnattended: deps.assertUnattended }) : null;
   const drafts = createAiTwinPreview({ ...deps.preview, desktop: deps.desktop });
   const ownerStyle = createOwnerStyleRoutes({ review: deps.review, store: deps.store, owner: auth => deps.desktop === true && deps.owner(auth), blocked: deps.blocked, cancelDrafts: () => drafts.cancel() });
   return async ctx => {

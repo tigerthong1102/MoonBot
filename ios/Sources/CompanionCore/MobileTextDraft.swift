@@ -17,6 +17,18 @@ public enum MobileTextDraft {
         guard url.isFileURL, ["txt", "md", "csv"].contains(url.pathExtension.lowercased()) else {
             throw Problem.invalidFile
         }
+        var data = try await readData(url, maximumBytes: maximumBytes)
+        if data.starts(with: [0xef, 0xbb, 0xbf]) { data.removeFirst(3) }
+        guard let text = String(data: data, encoding: .utf8),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              text.unicodeScalars.allSatisfy({ scalar in
+                  let value = scalar.value
+                  return [9, 10, 13].contains(value) || (value >= 32 && !(127...159).contains(value))
+              }) else { throw Problem.invalidFile }
+        return text
+    }
+
+    static func readData(_ url: URL, maximumBytes: Int) async throws -> Data {
         try Task.checkCancellation()
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -25,9 +37,9 @@ public enum MobileTextDraft {
         return try await withTaskCancellationHandler {
             try Task.checkCancellation()
             var error: NSError?
-            var result: Result<String, Error>?
+            var result: Result<Data, Error>?
             coordinator.coordinate(readingItemAt: url, options: [], error: &error) { readableURL in
-                result = Result { try readContents(at: readableURL) }
+                result = Result { try readContents(at: readableURL, maximumBytes: maximumBytes) }
             }
             try Task.checkCancellation()
             if let error { throw error }
@@ -38,7 +50,7 @@ public enum MobileTextDraft {
         }
     }
 
-    private static func readContents(at url: URL) throws -> String {
+    private static func readContents(at url: URL, maximumBytes: Int) throws -> Data {
         try Task.checkCancellation()
         let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard values.isRegularFile == true, values.isSymbolicLink != true else { throw Problem.invalidFile }
@@ -53,14 +65,7 @@ public enum MobileTextDraft {
             data.append(chunk)
         }
         guard data.count <= maximumBytes else { throw Problem.tooLarge }
-        if data.starts(with: [0xef, 0xbb, 0xbf]) { data.removeFirst(3) }
-        guard let text = String(data: data, encoding: .utf8),
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              text.unicodeScalars.allSatisfy({ scalar in
-                  let value = scalar.value
-                  return [9, 10, 13].contains(value) || (value >= 32 && !(127...159).contains(value))
-              }) else { throw Problem.invalidFile }
-        return text
+        return data
     }
 
     public static func appending(_ text: String, to draft: String) throws -> String {

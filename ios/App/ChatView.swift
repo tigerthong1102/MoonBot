@@ -110,11 +110,15 @@ struct ChatView: View {
     @State private var typedCommandQuery: String?
     @State private var shareFile: ShareFile?
     @State private var showingPhotoPicker = false
-    private struct TextImportTarget: Identifiable {
+    struct TextImportTarget: Identifiable {
         let id = UUID()
         let connectionID: String
         let revision: UUID
         let threadID: String
+
+        func matches(presentation: UUID?, connection: String?, revision: UUID, thread: String) -> Bool {
+            id == presentation && connectionID == connection && self.revision == revision && threadID == thread
+        }
     }
 
     @State private var textImport: TextImportTarget?
@@ -467,6 +471,7 @@ struct ChatView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { dictation.stop() }
+            if phase == .background { textImport = nil }
         }
         .onChange(of: showingComputer) { _, shown in
             if shown { dictation.stop() }
@@ -510,8 +515,8 @@ struct ChatView: View {
         }
         .sheet(item: $textImport) { target in
             MobileTextImportSheet { text in
-                guard textImport?.id == target.id, scenePhase == .active, session.isMobileAccount, session.clientRevision == target.revision,
-                      session.connection?.id == target.connectionID, threadId == target.threadID,
+                guard scenePhase == .active, session.isMobileAccount,
+                      target.matches(presentation: textImport?.id, connection: session.connection?.id, revision: session.clientRevision, thread: threadId),
                       !sendingMessage, !dictation.isListening, !dictation.isStarting else { return }
                 replaceComposerText(try MobileTextDraft.appending(text, to: draft))
                 textImport = nil
@@ -727,7 +732,7 @@ struct ChatView: View {
             ) { showingPhotoPicker = true },
             session.isMobileAccount ? PlusAction(
                 id: "import-text", systemImage: "doc.text", title: "Import text",
-                subtitle: "Preview a .txt, .md or .csv file", disabled: sendingMessage || dictation.isListening || dictation.isStarting
+                subtitle: "Preview a text file or a PDF page", disabled: sendingMessage || dictation.isListening || dictation.isStarting
             ) {
                 guard let connectionID = session.connection?.id else { return }
                 textImport = TextImportTarget(connectionID: connectionID, revision: session.clientRevision, threadID: threadId)

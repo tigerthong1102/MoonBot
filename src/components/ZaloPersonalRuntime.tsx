@@ -109,7 +109,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
         setEvents(current => current?.map(event => event.messageId === replySource.messageId ? { ...event, needsManualReply: false } : event));
         setManualCount(current => Math.max(0, current - (replySource.needsManualReply ? 1 : 0)));
       }
-      if (result.state === "sent" || result.state === "already-sent") setReply("");
+      if (result.state === "sent" || result.state === "already-sent") setReply(current => current === reply ? "" : current);
     } catch { setSendState("unknown"); setSendConfirmed(false); } finally { setBusy(false); }
   }
   async function loadDirectory(nextPage: number) {

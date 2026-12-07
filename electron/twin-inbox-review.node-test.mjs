@@ -42,3 +42,21 @@ test("publishing requires the destination and complete reply through the final p
     response: page.buttons[1] === "personalInbox.publishReviewed" ? 0 : 1,
   }) }), false);
 });
+
+test("lesson release reviews the full answer and named recipient before approval", async () => {
+  const pages = [];
+  const fields = ["provider", "model", "https://example.test", "room", "room-id", "recipient-id",
+    "question", "x".repeat(700) + "ANSWER-END", "plain"];
+  const options = {
+    purpose: "release", fields, current: () => true, signal: new AbortController().signal,
+    translate: key => key,
+    show: async page => { pages.push(page); return { response: 1 }; },
+  };
+  assert.equal(await confirmInboxPages(options), true);
+  const shown = pages.map(page => page.detail).join("").replaceAll("\n", "");
+  for (const value of ["recipient-id", "question", "ANSWER-END", "plain"]) assert.ok(shown.includes(value));
+  assert.equal(pages.at(-1).buttons[1], "personalInbox.shareLesson");
+  assert.equal(await confirmInboxPages({ ...options, show: async page => ({
+    response: page.buttons[1] === "personalInbox.shareLesson" ? 0 : 1,
+  }) }), false);
+});

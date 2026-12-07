@@ -7,7 +7,7 @@ type Attempt = { id: string; state: State; expires: number; controller: AbortCon
 const account = /^[1-9][0-9]{0,31}$/;
 
 export function createZaloPersonalLogin(options: { allowed: () => boolean; credentials: ZaloPersonalDesktopCredentials;
-  createClient?: (signal: AbortSignal) => Pick<Zalo, "loginQR">; now?: () => number }) {
+  createClient?: (signal: AbortSignal) => Pick<Zalo, "loginQR">; onRemove?: (accountId: string) => (() => void); onRemoved?: (accountId: string) => void; now?: () => number }) {
   const now = options.now ?? Date.now;
   let current: Attempt | undefined;
   const removing = new Set<string>();
@@ -62,8 +62,10 @@ export function createZaloPersonalLogin(options: { allowed: () => boolean; crede
     const attempt = current;
     if (!attempt || attempt.id !== id || !valid(attempt) || attempt.state !== "review" || attempt.accountId !== accountId || !attempt.api || removing.has(accountId) || signal?.aborted) throw Error("unavailable");
     attempt.state = "saving";
+    let release: (() => void) | undefined;
     let pendingRevision: string | undefined, previous: { revision?: string; credential?: string } | undefined;
     try {
+      release = options.onRemove?.(accountId);
       const ctx = attempt.api.getContext(), cookies = attempt.api.getCookie().toJSON().cookies;
       const value = JSON.stringify({ imei: ctx.imei, userAgent: ctx.userAgent, cookie: cookies, ...(ctx.language ? { language: ctx.language } : {}) });
       previous = await options.credentials.request("get", accountId);
@@ -91,6 +93,7 @@ export function createZaloPersonalLogin(options: { allowed: () => boolean; crede
       }
       if (current === attempt) { attempt.state = "failed"; attempt.api = undefined; } throw Error("unavailable");
     }
+    finally { release?.(); }
   }
   async function list() {
     if (!options.allowed()) throw Error("unavailable");
@@ -101,12 +104,15 @@ export function createZaloPersonalLogin(options: { allowed: () => boolean; crede
   async function remove(accountId: string) {
     if (!account.test(accountId) || !options.allowed() || current?.state === "saving" || removing.has(accountId)) throw Error("unavailable");
     removing.add(accountId);
+    let release: (() => void) | undefined;
     try {
       if (current?.accountId === accountId) cancel();
+      release = options.onRemove?.(accountId);
       const saved = await options.credentials.request("get", accountId);
       if (!options.allowed()) throw Error("unavailable");
+      options.onRemoved?.(accountId);
       if (saved.revision) await options.credentials.request("delete", accountId, saved.revision);
-    } finally { removing.delete(accountId); }
+    } finally { release?.(); removing.delete(accountId); }
   }
   return { start, status, save, cancel, list, remove };
 }

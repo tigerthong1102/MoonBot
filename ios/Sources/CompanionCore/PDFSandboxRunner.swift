@@ -55,6 +55,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
     private var stopTimer: Task<Void, Never>?
     private var finishing = false
     private var dispatched = false
+    private var workerReady = false
 
     private init(data: Data, page: Int?) { self.data = data; self.page = page }
 
@@ -78,15 +79,22 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
                 let view = WKWebView(frame: .zero, configuration: config)
                 view.navigationDelegate = self
                 web = view
-                timer = Task { [weak self] in
-                    try? await Task.sleep(nanoseconds: 20_000_000_000)
-                    guard !Task.isCancelled else { return }
-                    self?.finish(.failure(MobilePDFPage.Problem.limit))
-                }
+                // WebKit and WASM startup can be slow on a cold device. Once
+                // ready, the worker has a separate, shorter processing limit.
+                armTimer(nanoseconds: 60_000_000_000)
                 view.load(URLRequest(url: URL(string: "startupbotpdf://bundle/index.html")!))
             }
         } onCancel: {
             Task { @MainActor [weak self] in self?.finish(.failure(CancellationError())) }
+        }
+    }
+
+    private func armTimer(nanoseconds: UInt64) {
+        timer?.cancel()
+        timer = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            guard !Task.isCancelled else { return }
+            self?.finish(.failure(MobilePDFPage.Problem.limit))
         }
     }
 
@@ -137,7 +145,13 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard pending != nil, let payload = message.body as? [String: Any] else { return }
+        guard pending != nil, !finishing, let payload = message.body as? [String: Any] else { return }
+        if payload["ready"] as? Bool == true {
+            guard !workerReady else { finish(.failure(MobilePDFPage.Problem.invalid)); return }
+            workerReady = true
+            armTimer(nanoseconds: 20_000_000_000)
+            return
+        }
         if let error = payload["error"] as? String {
             let issue: MobilePDFPage.Problem = error == "limit" ? .limit : (error == "unsupportedPage" ? .unsupportedPage : .invalid)
             finish(.failure(issue)); return

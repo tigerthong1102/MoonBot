@@ -5,7 +5,11 @@ window.run = request => {
   worker = new Worker('worker.js');
   worker.onerror = () => window.webkit.messageHandlers.result.postMessage({ error: 'invalid' });
   worker.onmessage = ({ data }) => {
-    if (data.ready) { worker.postMessage(request); return; }
+    if (data.ready) {
+      window.webkit.messageHandlers.result.postMessage({ ready: true });
+      worker.postMessage(request);
+      return;
+    }
     if (data.rgba) {
       const canvas = document.createElement('canvas'); canvas.width = data.width; canvas.height = data.height;
       canvas.getContext('2d').putImageData(new ImageData(data.rgba, data.width, data.height), 0, 0);

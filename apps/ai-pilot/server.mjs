@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { deletionQueue } from "./account-deletion.mjs";
 import { accountSignIn, invite, validateWalletIssuer } from "./accounts.mjs";
 import { acquireLedger } from "./restore-guard.mjs";
 import { Fault, catalog, digest } from "./ledger.mjs";
@@ -104,6 +105,7 @@ export function pilotServer(ledger, settings, http = fetch) {
       }
       if (bearer.startsWith("sbpilot_session_"))
         await validateWalletIssuer(ledger, settings.accountOrigin, http, bearer, owner);
+      ledger.requireOpen(owner);
       const config = catalog(settings.catalog);
       if (method === "GET" && path === "/wallet")
         return json(200, {
@@ -145,20 +147,26 @@ export function pilotServer(ledger, settings, http = fetch) {
         if (!existing && (body.sku === "monthly" || body.sku === "annual"))
           await pay.refreshSubscription(ledger.recurringOrder(owner));
         const order = ledger.order(owner, body.sku, config, body.id);
-        return json(200, { url: await pay.checkout(order) });
+        const url=await pay.checkout(order);
+        ledger.requireOpen(owner);
+        return json(200, { url });
       }
       if (path === "/wallet/cancel-renewal") {
         await pay.cancel(owner);
         return json(200, { ok: true });
       }
       if (path === "/wallet/use-purchased" && typeof body.enabled === "boolean") {
-        ledger.db.prepare("UPDATE users SET spendExtras=? WHERE id=?").run(Number(body.enabled), owner);
+        ledger.tx(()=>{
+          ledger.requireOpen(owner);
+          ledger.db.prepare("UPDATE users SET spendExtras=? WHERE id=?").run(Number(body.enabled), owner);
+        });
         return json(200, { ok: true });
       }
       if (path === "/v1/chat/completions") {
         const id = identifier(req.headers["idempotency-key"] ?? randomUUID());
         res.setHeader("x-request-id", id);
         const result = await gateway.run(owner, id, body, config);
+        ledger.requireOpen(owner);
         if (!body.stream) return json(200, result);
         res.writeHead(200, { "content-type": "text/event-stream" });
         res.end(asEventStream(result));
@@ -211,7 +219,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     masterKey: process.env.STARTUPBOT_PILOT_ENCRYPTION_KEY,
   };
   if (!["init-empty","restore-new","recover-interrupted","serve","invite","issue-token","revoke-token",
-    "resume-managed","budget-status","reconcile"].includes(command)) throw new Error("invalid_pilot_command");
+    "account-deletion-queue","resume-managed","budget-status","reconcile"].includes(command)) throw new Error("invalid_pilot_command");
   if (command === "serve" || command === "budget-status") catalog(settings.catalog);
   const lease = acquireLedger(file, process.env.STARTUPBOT_PILOT_AUTHORITY, command);
   const { ledger } = lease;
@@ -221,7 +229,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   });
   if (command === "init-empty" || command === "restore-new" || command === "recover-interrupted") {
     // Only the verified checkpoint can seed a replacement file.
-  } else if (command === "budget-status") {
+  } else if (command === "account-deletion-queue") console.log(JSON.stringify(deletionQueue(ledger.db)));
+  else if (command === "budget-status") {
     const limits = catalog(settings.catalog).managedLimits ?? null;
     const exposure = budgetExposure(ledger.db);
     const unresolved = ledger.db.prepare("SELECT count(*) requests,min(created) oldest FROM requests WHERE state='held'").get();

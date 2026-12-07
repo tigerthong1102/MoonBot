@@ -255,3 +255,55 @@ it.skipIf(process.platform === "win32")("refuses a silent rewind and recovers er
     else rmSync(f.dir,{recursive:true,force:true});
   }
 });
+
+it.skipIf(process.platform === "win32")("rolls back interrupted closure and preserves the accepted tombstone across recovery",async()=>{
+  let lease;
+  const f=await startMobileFixture({openLedger(file) {
+    lease=acquireLedger(file,file+"-authority","init-empty");
+    return lease.ledger;
+  }});
+  const root=f.file+"-authority",old=join(f.dir,"prior.sqlite");
+  try {
+    f.settings.accountDeletionReview=true;
+    const owner=await createOwner(f,"alice");
+    expect((await send(f.url,owner,owner.scope,"erase this")).status).toBe(200);
+    const post=(op,body={})=>request(f.url,owner.token,"/api/account-deletion/"+op,{account:"alice",...body});
+    const confirm=async()=>{
+      const {receipt}=(await post("start")).body;
+      const result=await post("confirm",{receipt,otp:"12345678",confirm:"erase-personal-gateway-data-and-request-account-review"});
+      return {receipt,result};
+    };
+    const db=f.ledger.db;
+    await backup(db,old);
+    db.exec("CREATE TEMP TRIGGER interrupt_close BEFORE DELETE ON mobile_threads BEGIN SELECT RAISE(ABORT,'interrupted'); END");
+    expect((await confirm()).result.status).toBe(503);
+    expect(db.prepare("SELECT count(*) n FROM account_deletions").get().n).toBe(0);
+    expect(await readScope(f.url,owner)).toEqual(owner.scope);
+    db.exec("DROP TRIGGER interrupt_close");
+    const {receipt,result}=await confirm();
+    expect(result.status).toBe(202);
+    expect(result.body.state).toBe("external_review_required");
+    const expected=contents(db);
+    await new Promise(resolve=>f.server.close(resolve));
+    lease.finish();
+    expect(()=>acquireLedger(old,root,"serve")).toThrow("ledger_rewind");
+    const recovered=acquireLedger(join(f.dir,"recovered.sqlite"),root,"restore-new");
+    expect(contents(recovered.ledger.db)).toEqual(expected);
+    expect(()=>recovered.ledger.issue("alice")).toThrow("gateway_access_closed");
+    const server=pilotServer(recovered.ledger,f.settings,f.http);
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    try {
+      const url="http://127.0.0.1:"+server.address().port;
+      expect((await request(url,owner.token,"/api/bots")).status).toBe(401);
+      expect((await request(url,"","/api/account-deletion/receipt",{receipt})).body).toEqual(result.body);
+      expect(recovered.ledger.db.prepare("SELECT count(*) n FROM mobile_turns").get().n).toBe(0);
+    } finally {
+      await new Promise(resolve=>server.close(resolve));
+      recovered.finish();
+    }
+  } finally {
+    if (f.server.listening) await f.close();
+    else rmSync(f.dir,{recursive:true,force:true});
+  }
+});

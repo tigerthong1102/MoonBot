@@ -45,10 +45,18 @@ internal data class DailyReminderDraft(
 }
 
 private class Removal(val snapshot: Session.TodaySnapshot, val id: String)
+private data class ReminderDraft(val title: String, val time: String, val zone: String)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NativeTodayButton(session: Session, connectionId: String) {
+    val epoch by session.clientEpoch.collectAsState()
+    key(session, connectionId, epoch) { TodaySheet(session, connectionId) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TodaySheet(session: Session, connectionId: String) {
     var open by remember { mutableStateOf(false) }
     SettingsButton(stringResource(R.string.today_title)) { open = true }
     if (!open) return
@@ -56,6 +64,8 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
     var failed by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CompanionClient.ReminderList?>(null) }
     var removal by remember(connectionId) { mutableStateOf<Removal?>(null) }
+    var updating by remember { mutableStateOf<CompanionClient.ReminderSchedule?>(null) }
+    val drafts = remember { mutableStateMapOf<Pair<String?, String>, ReminderDraft>() }
     var draft by remember { mutableStateOf(DailyReminderDraft(mobileScheduleTimeZone(ZoneId.systemDefault().id))) }
     val (zone, title, time) = draft
     var saving by remember { mutableStateOf(false) }
@@ -103,6 +113,12 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
                 if (original != null && (snapshot?.list?.account != original.account || snapshot?.list?.revision != original.revision)) removal = null
                 failed = snapshot == null
                 currentCoroutineContext().ensureActive()
+                snapshot?.list?.let { list ->
+                    if (editing != null && editing?.account != list.account) { editing = null; updating = null }
+                    drafts.keys.toList().filter { it.first != list.account || list.reminders.none { row -> row.id == it.second } }
+                        .forEach { drafts.remove(it) }
+                    if (updating != null && list.reminders.none { it.id == updating?.id }) { editing = null; updating = null; review = true }
+                }
                 if (!saving) snapshot?.list?.reminders?.firstOrNull { it.id == draft.id }?.let {
                     draft = draft.acknowledge(it.id, it.title, it.time, it.timeZone)
                 }
@@ -133,6 +149,13 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
                 list.reminders.forEach { reminder ->
                     Text(reminder.title + " · " + reminder.time + " · " + reminder.timeZone)
                     Text(stringResource(R.string.today_next, DateFormat.getDateTimeInstance().format(Date(reminder.nextAt))))
+                    if (editing == null && list.canEdit && drafts.containsKey(list.account to reminder.id)) Text(stringResource(R.string.today_draft))
+                    if (list.account != null && list.canEdit) TextButton(onClick = {
+                        val key = list.account to reminder.id
+                        drafts.putIfAbsent(key, ReminderDraft(reminder.title, reminder.time, reminder.timeZone))
+                        updating = reminder
+                        editing = list
+                    }, enabled = !saving && removal == null) { Text(stringResource(R.string.today_edit, reminder.title)) }
                     if (list.account != null) {
                         Text(stringResource(R.string.today_remove_scope))
                         if (removal?.id == reminder.id) {
@@ -145,28 +168,36 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
                         }
                     }
                 }
-                if (list.account != null) TextButton(onClick = { editing = list }, enabled = !saving && removal == null) {
+                if (list.account != null) TextButton(onClick = { updating = null; editing = list }, enabled = !saving && removal == null) {
                     Text(stringResource(R.string.today_add))
                 }
             }
         }
     }
     val editScope = editing ?: return
-    val valid = title.isNotBlank() && title.trim().toByteArray().size <= 480 &&
-        time.matches(Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]"))
+    val selected = updating
+    val draftKey = editScope.account to (selected?.id ?: "")
+    val change = drafts[draftKey]
+    val name = change?.title ?: title
+    val clock = change?.time ?: time
+    val changeZone = change?.zone ?: zone
+    val valid = name.isNotBlank() && name.trim().toByteArray().size <= 480 && changeZone.isNotBlank() &&
+        clock.matches(Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]"))
     AlertDialog(
         onDismissRequest = { if (!saving) editing = null },
-        title = { Text(stringResource(R.string.today_add)) },
+        title = { Text(stringResource(if (selected == null) R.string.today_add else R.string.today_edit_heading)) },
         text = {
             Column {
-                OutlinedTextField(title, { draft = draft.copy(title = it) }, singleLine = true, enabled = !saving,
+                OutlinedTextField(name, { if (change == null) draft = draft.copy(title = it) else drafts[draftKey] = (drafts[draftKey] ?: change).copy(title = it) }, singleLine = true, enabled = !saving,
                     label = { Text(stringResource(R.string.today_name)) })
-                OutlinedTextField(time, { draft = draft.copy(time = it) }, singleLine = true, enabled = !saving,
+                OutlinedTextField(clock, { if (change == null) draft = draft.copy(time = it) else drafts[draftKey] = (drafts[draftKey] ?: change).copy(time = it) }, singleLine = true, enabled = !saving,
                     label = { Text(stringResource(R.string.today_clock)) })
-                Text(zone)
+                if (change == null) Text(zone) else OutlinedTextField(changeZone,
+                    { drafts[draftKey] = (drafts[draftKey] ?: change).copy(zone = it) }, singleLine = true, enabled = !saving,
+                    label = { Text(stringResource(R.string.today_zone)) })
             }
         },
-        dismissButton = { TextButton(onClick = { editing = null }, enabled = !saving) { Text(stringResource(R.string.ui_cancel)) } },
+        dismissButton = { TextButton(onClick = { if (selected != null) drafts.remove(draftKey); updating = null; editing = null }, enabled = !saving) { Text(stringResource(R.string.ui_cancel)) } },
         confirmButton = {
             TextButton(enabled = !saving && valid, onClick = {
                 if (!saving) {
@@ -174,23 +205,25 @@ internal fun NativeTodayButton(session: Session, connectionId: String) {
                     saving = true
                     scope.launch {
                         try {
-                            val result = session.editMobileReminder(connectionId, editScope, submitted.id,
-                                submitted.title.trim(), submitted.time, submitted.zone)
+                            val result = session.editMobileReminder(connectionId, editScope, selected?.id ?: submitted.id,
+                                name.trim(), clock, changeZone.trim(), updating = selected != null)
                             review = result == null
                             if (result != null) {
-                                draft = draft.acknowledge(submitted.id, submitted.title, submitted.time, submitted.zone)
+                                if (selected == null) draft = draft.acknowledge(submitted.id, submitted.title, submitted.time, submitted.zone)
+                                else drafts.remove(draftKey)
                             }
                         } catch (error: CancellationException) {
                             currentCoroutineContext().ensureActive()
                             review = true
                         } finally {
                             snapshot = null
+                            updating = null
                             editing = null
                             saving = false
                         }
                     }
                 }
-            }) { Text(stringResource(R.string.today_add)) }
+            }) { Text(stringResource(if (selected == null) R.string.today_add else R.string.today_save)) }
         },
     )
 }

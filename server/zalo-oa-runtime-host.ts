@@ -21,6 +21,8 @@ export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCre
   let db: DatabaseSync | undefined, runtime: ReturnType<typeof createZaloOaRuntime> | undefined, closed = false;
   const starting = new Map<string, string>();
   const removing = new Set<string>();
+  const mutating = new Map<string, string>();
+  const blocked = (appId: string, accountId: string) => removing.has(appId) || mutating.get(appId) === accountId;
   function get(create: boolean) {
     if (closed) throw Error("unavailable");
     if (!runtime) {
@@ -47,13 +49,13 @@ export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCre
     door,
     async activate(appId: string, accountId: string, signal: AbortSignal) {
       const origin = publicOrigin(options.publicBase);
-      if (!options.enabled() || options.ingressAvailable?.() === false || !origin || signal.aborted || starting.has(appId) || removing.has(appId)) return;
+      if (!options.enabled() || options.ingressAvailable?.() === false || !origin || signal.aborted || starting.has(appId) || blocked(appId, accountId)) return;
       starting.set(appId, accountId);
-      const cancel = () => runtime?.stop(appId);
+      const cancel = () => runtime?.invalidateAccount(appId, accountId);
       signal.addEventListener("abort", cancel, { once: true });
       try {
         const binding = await get(true).activate(appId, accountId, signal);
-        if (!options.enabled() || options.ingressAvailable?.() === false || signal.aborted || removing.has(appId)) { runtime?.stop(appId); return; }
+        if (!options.enabled() || options.ingressAvailable?.() === false || signal.aborted || blocked(appId, accountId)) { if (binding) runtime?.stopAccount(appId, accountId); return; }
         return binding ? { url: origin + binding.path } : undefined;
       } catch { return; }
       finally { signal.removeEventListener("abort", cancel); starting.delete(appId); }
@@ -68,28 +70,38 @@ export function createZaloOaRuntimeHost(options: { credentials: ZaloOaDesktopCre
     approve: (appId: string, accountId: string, senderId: string, days: number) => runtime?.approve(appId, accountId, senderId, days),
     read: (appId: string, accountId: string, grantId: string, after?: { timestamp: number; messageId: string }) => runtime?.read(appId, accountId, grantId, after),
     revoke: (appId: string, accountId: string, grantId: string) => runtime?.revoke(appId, accountId, grantId) ?? false,
+    async refreshActive(appId: string, accountId: string, signal: AbortSignal, expectedExpiresAt?: number) {
+      if (!blocked(appId, accountId)) await runtime?.refreshActive(appId, accountId, signal, expectedExpiresAt);
+    },
     previewReply(appId: string, accountId: string, grantId: string, sourceId: string, text: string) {
-      if (!db || !runtime || !options.replyEnabled?.() || removing.has(appId) || !runtime.status(appId, accountId)) return;
-      const allowed = () => options.replyEnabled?.() === true && !removing.has(appId) && !!runtime?.status(appId, accountId);
+      if (!db || !runtime || !options.replyEnabled?.() || blocked(appId, accountId) || !runtime.status(appId, accountId)) return;
+      const allowed = () => options.replyEnabled?.() === true && !blocked(appId, accountId) && !!runtime?.status(appId, accountId);
       return createZaloOaApprovedReply(db, appId, accountId, allowed).preview(grantId, sourceId, text);
     },
     async sendReply(appId: string, accountId: string, input: { grantId: string; sourceId: string; actionId: string; digest: string; text: string }, signal: AbortSignal) {
-      if (!db || !runtime || !options.replyEnabled?.() || removing.has(appId) || !runtime.status(appId, accountId) || signal.aborted) return { state: "changed" } as const;
+      if (!db || !runtime || !options.replyEnabled?.() || blocked(appId, accountId) || !runtime.status(appId, accountId) || signal.aborted) return { state: "changed" } as const;
+      const receiverCurrent = runtime.receiverGuard(appId, accountId);
       let started = false;
       try {
         await options.credentials.request("fence", "0", "0");
         const credential = (await options.credentials.request("get", appId, accountId)).credential;
         if (!credential || credential.value.expiresAt <= Date.now() || signal.aborted || !db) return { state: "changed" } as const;
-        const allowed = () => options.replyEnabled?.() === true && credential.value.expiresAt > Date.now() &&
-          !removing.has(appId) && !!runtime?.status(appId, accountId);
+        const allowed = () => options.replyEnabled?.() === true && receiverCurrent() && credential.value.expiresAt > Date.now() &&
+          !blocked(appId, accountId) && !!runtime?.status(appId, accountId);
         const store = createZaloOaApprovedReply(db, appId, accountId, allowed);
         started = true;
         return await store.send(input, credential.value.accessToken, signal, options.request);
       } catch { return started ? { state: "unknown" } as const : { state: "changed" } as const; }
     },
     stop: (appId: string) => { runtime?.stop(appId); },
+    stopAccount: (appId: string, accountId: string) => { runtime?.stopAccount(appId, accountId); },
+    beginCredentialMutation(appId: string, accountId: string) {
+      if (removing.has(appId) || mutating.has(appId) || (starting.has(appId) && starting.get(appId) !== accountId)) throw Error("unavailable");
+      mutating.set(appId, accountId);
+      return { stop: () => runtime?.stopAccount(appId, accountId), invalidate: () => runtime?.invalidateAccount(appId, accountId), release: () => { mutating.delete(appId); } };
+    },
     beginRemoval(appId: string, accountId: string) {
-      if (removing.has(appId)) return;
+      if (removing.has(appId) || mutating.has(appId)) return;
       const pendingAccount = starting.get(appId);
       if (pendingAccount && pendingAccount !== accountId) return;
       removing.add(appId);

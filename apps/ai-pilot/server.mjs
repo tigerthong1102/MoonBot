@@ -4,7 +4,8 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { accountSignIn, invite, validateWalletIssuer } from "./accounts.mjs";
-import { Ledger, Fault, catalog, digest } from "./ledger.mjs";
+import { acquireLedger } from "./restore-guard.mjs";
+import { Fault, catalog, digest } from "./ledger.mjs";
 import { budgetExposure } from "./managed-budget.mjs";
 import { nativePath } from "./native-chat.mjs";
 import { mobileAiRoutines } from "./mobile-ai-routines.mjs";
@@ -192,7 +193,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const file = process.env.STARTUPBOT_PILOT_DB;
   if (!file) throw new Error("Set STARTUPBOT_PILOT_DB to a private pilot database path.");
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  const ledger = new Ledger(file);
+  const [command, owner, id, generation] = process.argv.slice(2);
   const port = Number(process.env.PORT || 8537);
   const settings = {
     origin: "http://127.0.0.1:" + port,
@@ -209,8 +210,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     managementKey: process.env.OPENROUTER_PILOT_MANAGEMENT_KEY,
     masterKey: process.env.STARTUPBOT_PILOT_ENCRYPTION_KEY,
   };
-  const [command, owner, id, generation] = process.argv.slice(2);
-  if (command === "budget-status") {
+  if (!["init-empty","restore-new","recover-interrupted","serve","invite","issue-token","revoke-token",
+    "resume-managed","budget-status","reconcile"].includes(command)) throw new Error("invalid_pilot_command");
+  if (command === "serve" || command === "budget-status") catalog(settings.catalog);
+  const lease = acquireLedger(file, process.env.STARTUPBOT_PILOT_AUTHORITY, command);
+  const { ledger } = lease;
+  let drained = false;
+  process.once("beforeExit", (code) => {
+    if (code === 0 && drained) lease.finish();
+  });
+  if (command === "init-empty" || command === "restore-new" || command === "recover-interrupted") {
+    // Only the verified checkpoint can seed a replacement file.
+  } else if (command === "budget-status") {
     const limits = catalog(settings.catalog).managedLimits ?? null;
     const exposure = budgetExposure(ledger.db);
     const unresolved = ledger.db.prepare("SELECT count(*) requests,min(created) oldest FROM requests WHERE state='held'").get();
@@ -230,10 +241,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   else if (command === "reconcile") {
     await router(ledger, settings).reconcile(owner, id, generation);
   } else if (command === "serve") {
-    catalog(settings.catalog);
-    pilotServer(ledger, settings).listen(port, "127.0.0.1", () => console.log(settings.origin));
+    const server = pilotServer(ledger, settings);
+    const stop = () => server.close((error) => { drained = !error; });
+    process.once("SIGTERM", stop);
+    process.once("SIGINT", stop);
+    server.listen(port, "127.0.0.1", () => console.log(settings.origin));
   } else
     throw new Error(
-      "Use serve, invite ACCOUNT EMAIL, issue-token ACCOUNT, revoke-token ACCOUNT or reconcile ACCOUNT REQUEST [GENERATION].",
+      "Use init-empty, restore-new, recover-interrupted, serve, invite ACCOUNT EMAIL, issue-token ACCOUNT, revoke-token ACCOUNT or reconcile ACCOUNT REQUEST [GENERATION].",
     );
+  if (command !== "serve") drained = true;
 }

@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { Ledger, catalog } from "../../apps/ai-pilot/ledger.mjs";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
 
-export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test", mobileReminderEditing = false } = {}) {
+export async function startMobileFixture({ mobileOrigin = "https://mobile.example.test", mobileReminderEditing = false, openLedger = file => new Ledger(file) } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "startupbot-mobile-"));
   const file = join(dir, "pilot.sqlite");
-  let ledger = new Ledger(file);
+  let ledger = openLedger(file);
   const config = catalog(new URL("../../apps/ai-pilot/catalog.example.json", import.meta.url));
   config.managedLimits = { enabled:true, dailyMicros:1000000, monthlyMicros:2000000, requestsPerMinute:10, concurrent:2 };
   const settings = { origin:"http://127.0.0.1", accountOrigin:"https://account.example.test", mobileOrigin, mobileReminderEditing,
@@ -175,7 +175,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
   }
   async function reopen() {
     await stop();
-    ledger = new Ledger(file);
+    ledger = openLedger(file);
     await listen();
   }
   async function close() {

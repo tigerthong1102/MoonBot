@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { copyFileSync,renameSync,rmSync,writeFileSync } from "node:fs";
+import { acquireLedger } from "../../apps/ai-pilot/restore-guard.mjs";
 import { join } from "node:path";
 import { backup } from "node:sqlite";
 import { expect,it } from "vitest";
@@ -199,5 +201,57 @@ it("rehearses scoped draft invalidation on disposable SQLite backups and exposes
     });
   } finally {
     await f.close();
+  }
+});
+
+it.skipIf(process.platform === "win32")("refuses a silent rewind and recovers erased history and held charges together",async()=>{
+  let lease;
+  const f=await startMobileFixture({openLedger(file) {
+    lease=acquireLedger(file,file+"-protected","init-empty");
+    return lease.ledger;
+  }});
+  const root=f.file+"-protected",old=join(f.dir,"old.sqlite");
+  try {
+    const alice=await createOwner(f,"alice");
+    expect((await send(f.url,alice,alice.scope,"must stay erased")).status).toBe(200);
+    await backup(f.ledger.db,old);
+    expect((await erase(f.url,alice)).status).toBe(200);
+    const id=randomUUID();
+    f.ledger.reserve("alice",id,"unresolved",100);
+    f.ledger.db.exec("DELETE FROM mobile_sessions");
+    const expected=contents(f.ledger.db);
+    expect(()=>acquireLedger(old,root,"serve")).toThrow(/locked/);
+    await new Promise(resolve=>f.server.close(resolve));
+    lease.finish();
+    copyFileSync(old,f.file);
+    expect(()=>acquireLedger(f.file,root,"serve")).toThrow("ledger_rewind");
+    expect(()=>acquireLedger(f.file,root,"restore-new")).toThrow("refuse_existing_ledger");
+    const replacement=join(f.dir,"recovered.sqlite");
+    const recovered=acquireLedger(replacement,root,"restore-new");
+    expect(contents(recovered.ledger.db)).toEqual(expected);
+    expect(recovered.ledger.db.prepare("SELECT state FROM requests WHERE id=?").get(id).state).toBe("held");
+    expect(()=>recovered.ledger.reserve("alice",id,"unresolved",100)).toThrow("request_held");
+    expect(contents(recovered.ledger.db)).toEqual(expected);
+    recovered.finish();
+    const restart=acquireLedger(replacement,root,"serve");
+    const server=pilotServer(restart.ledger,f.settings,f.http);
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    try {
+      const url="http://127.0.0.1:"+server.address().port;
+      expect((await request(url,alice.token,"/api/bots")).status).toBe(401);
+      expect(restart.ledger.db.prepare("SELECT count(*) n FROM mobile_turns").get().n).toBe(0);
+    } finally {
+      await new Promise(resolve=>server.close(resolve));
+      restart.finish();
+    }
+    writeFileSync(replacement+"-wal","stale");
+    expect(()=>acquireLedger(replacement,root,"serve")).toThrow("ledger_sidecars_present");
+    renameSync(replacement+"-wal",join(f.dir,"unused"));
+    writeFileSync(join(root,"live.sqlite"),"corrupt");
+    expect(()=>acquireLedger(replacement,root,"serve")).toThrow("checkpoint_corrupt");
+  } finally {
+    if (f.server.listening) await f.close();
+    else rmSync(f.dir,{recursive:true,force:true});
   }
 });

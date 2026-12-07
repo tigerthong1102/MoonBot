@@ -13,3 +13,17 @@ The final assertions deliberately demonstrate unresolved risks. A restored local
 A real restore needs an independently maintained revocation and history boundary outside the restored snapshot, including deleted data, local sessions, device drafts, erase confirmations and older clients. Preserve accounting evidence and plan for pending reviews that lose access to their original session. Never infer zero cost from a missing receipt.
 
 Keep ingress closed. Verify externally that all old processes, queued requests, streams and background reviews have drained. Empty writer tables cannot prove this. Use a consistent backup and account for every later write. After new financial writes, preserve the current ledger and repair forward. Do not use this test as a migration or a release gate by itself.
+
+## Protected single-owner pilot
+
+The negative controls above deliberately construct Ledger directly. The pilot CLI now
+uses a protected live database for the entire process, including scheduler, webhook,
+history and wallet writes. The disposable export is never imported. This is a new
+pilot storage contract, not an in-place migration. See apps/ai-pilot/README.md.
+
+Run both mobile-restore-rehearsal.test.mjs and mobile-restore-process.test.mjs on
+POSIX. The protected case compares every table, rejects duplicate reservation after
+reopen and checks revoked access via HTTP. Subprocess tests exercise exclusive
+ownership, SIGTERM, SIGKILL, SQLite WAL recovery and rejection of an older export.
+They do not prove fencing of legacy binaries, external provider settlement, physical
+storage independence, disaster recovery after loss of the authority or issuer rollback.

@@ -8,11 +8,24 @@ Dùng Node 24.2 trở lên và một thư mục dữ liệu riêng, bên ngoài 
 
 ```sh
 export STARTUPBOT_PILOT_DB=/path/to/private-pilot/wallet.sqlite
+export STARTUPBOT_PILOT_AUTHORITY=/separate-protected-volume/pilot
+# Chỉ chạy một lần cho pilot mới, cả hai đường dẫn phải chưa tồn tại.
+node apps/ai-pilot/server.mjs init-empty
 export STARTUPBOT_PILOT_CATALOG=/path/to/private-pilot/pricing.json
 cp apps/ai-pilot/catalog.example.json "$STARTUPBOT_PILOT_CATALOG"
 node apps/ai-pilot/server.mjs issue-token IMMUTABLE_STARTUPBOT_ACCOUNT_ID
 node apps/ai-pilot/server.mjs serve
 ```
+
+### Khôi phục gateway một máy (POSIX)
+
+`STARTUPBOT_PILOT_AUTHORITY/live.sqlite` là sổ gốc duy nhất. Đặt thư mục 0700 này trên vùng lưu trữ bền vững, độc lập với mọi thao tác rollback và snapshot ứng dụng. Chỉ một tài khoản dịch vụ được truy cập. Phải có khóa SQLite và fsync cục bộ đáng tin cậy. Không dùng NFS, không sao chép hay khôi phục thư mục này từ backup, không khởi chạy binary cũ hoặc worker khác. Code không tự xác minh được ranh giới lưu trữ đó.
+
+`STARTUPBOT_PILOT_DB` nay là bản xuất riêng tư sau khi dừng sạch. Bản xuất có thể chứa dữ liệu cũ trong khi gateway hoạt động. Bảo vệ như dữ liệu gốc, không phục vụ từ bản xuất, áp dụng chính sách hủy bản cũ và backup. Dừng gateway bằng SIGTERM và đợi tiến trình thoát thành công trước mỗi lệnh quản trị. Không chạy CLI đồng thời với gateway.
+
+- Nếu bản xuất bị mất hoặc quay về quá khứ, giữ nguyên hiện trạng để điều tra, đặt `STARTUPBOT_PILOT_DB` tới tệp mới chưa tồn tại rồi chạy `node apps/ai-pilot/server.mjs restore-new`.
+- Nếu tiến trình chết bất thường, cô lập lưu lượng, xác nhận tiến trình cũ đã dừng và giữ nguyên cả WAL trên ổ gốc. Chọn tệp xuất mới như trên và chạy `node apps/ai-pilot/server.mjs recover-interrupted`. Lệnh chỉ mở lại SQLite gốc, kiểm tra toàn vẹn và xuất dữ liệu. Không tự gửi lại yêu cầu nhà cung cấp.
+- Giữ nguyên đường dẫn mới cho mọi lệnh tiếp theo. Chạy `budget-status`, đối chiếu giao dịch đang giữ và yêu cầu bên ngoài chưa rõ kết quả trước khi mở lại dịch vụ. Không xóa tệp active để ép chạy. Nếu mất ổ gốc, nghi ngờ rollback ổ gốc hoặc cần nhập pilot cũ, dừng triển khai để đối chiếu độc lập. Không có lệnh tin cậy tự động cho dữ liệu cũ.
 
 Để khách vào ví bằng tài khoản StartupBot, đặt `STARTUPBOT_PILOT_ACCOUNT_ORIGIN` thành origin control plane đã chọn và chạy `node apps/ai-pilot/server.mjs invite ACCOUNT_ID EMAIL`. Khách nhập email trong ví và xác nhận OTP. Gateway kiểm ID bất biến bằng phiên đã ký qua `/v1/me` trước khi tạo phiên ví 8 giờ. Các thiết bị dùng chung số dư của cùng ID. `revoke-token ACCOUNT_ID` thu hồi lời mời, phiên ví và mã engine.
 

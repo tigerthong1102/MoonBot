@@ -1,5 +1,5 @@
 import Foundation
-import ImageIO
+import CoreGraphics
 import WebKit
 
 @MainActor
@@ -56,6 +56,7 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
     private var finishing = false
     private var dispatched = false
     private var workerReady = false
+    private var pixels = Data()
 
     private init(data: Data, page: Int?) { self.data = data; self.page = page }
 
@@ -157,6 +158,17 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
             armTimer(nanoseconds: 20_000_000_000)
             return
         }
+        if let encoded = payload["pixels"] as? String {
+            guard workerReady, page != nil, payload["offset"] as? Int == pixels.count,
+                  encoded.utf8.count <= 256 * 1024,
+                  let chunk = Data(base64Encoded: encoded), !chunk.isEmpty,
+                  chunk.count <= 192 * 1024, chunk.count.isMultiple(of: 4),
+                  pixels.count + chunk.count <= 3072 * 3072 * 4 else {
+                finish(.failure(MobilePDFPage.Problem.invalid)); return
+            }
+            pixels.append(chunk)
+            return
+        }
         if let error = payload["error"] as? String {
             let issue: MobilePDFPage.Problem = error == "limit" ? .limit : (error == "unsupportedPage" ? .unsupportedPage : .invalid)
             finish(.failure(issue)); return
@@ -172,14 +184,14 @@ final class PDFSandboxRunner: NSObject, WKURLSchemeHandler, WKNavigationDelegate
               }),
               let width = payload["width"] as? Int, let height = payload["height"] as? Int,
               (1...3072).contains(width), (1...3072).contains(height),
-              let encoded = payload["png"] as? String, encoded.utf8.count <= 24 * 1024 * 1024,
-              let imageData = Data(base64Encoded: encoded),
-              let source = CGImageSourceCreateWithData(imageData as CFData, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              (properties[kCGImagePropertyPixelWidth] as? Int) == width,
-              (properties[kCGImagePropertyPixelHeight] as? Int) == height,
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-              image.width == width, image.height == height else {
+              pixels.count == width * height * 4,
+              let provider = CGDataProvider(data: pixels as CFData),
+              let image = CGImage(width: width, height: height, bitsPerComponent: 8,
+                                  bitsPerPixel: 32, bytesPerRow: width * 4,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: false,
+                                  intent: .defaultIntent) else {
             finish(.failure(MobilePDFPage.Problem.invalid)); return
         }
         finish(.success(Output(count: count, text: text, image: image)))

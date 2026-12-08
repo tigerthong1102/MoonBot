@@ -92,7 +92,12 @@ function exists(pid: number): boolean {
 }
 
 function sameStart(leader: Leader, listed: string): boolean {
-  if (leader.start) return leader.start === listed;
+  if (leader.start) {
+    // macOS ps pads single-digit days in lstart. The process table parser
+    // rejoins those same five fields with one space. Keep every field exact.
+    const recorded = leader.start.replace(/^([A-Z][a-z]{2} [A-Z][a-z]{2})  ([1-9] )/, "$1 $2");
+    return recorded === listed;
+  }
   if (leader.at === null) return false;
   const seen = Date.parse(listed);
   return Number.isFinite(seen) && Math.abs(seen - leader.at) < 2_000;

@@ -74,3 +74,5 @@ skills/catalog/media-use/audio/assets/sfx/*.mp3 binary
 
 server/testing/fixtures/reconciliation/*.pdf binary
 server/testing/fixtures/reconciliation/*.xlsx binary
+
+ios/Tests/CompanionCoreTests/Fixtures/*.pdf binary

@@ -1,0 +1,114 @@
+package com.openmausbot.companion.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.openmausbot.companion.R
+import com.openmausbot.companion.core.CompanionClient
+import com.openmausbot.companion.core.Session
+import java.math.BigDecimal
+import java.text.DateFormat
+import java.text.NumberFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+
+internal fun usageAmount(micros: Long, locale: Locale): String {
+    val format = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 6 }
+    return "USD " + format.format(BigDecimal.valueOf(micros, 6))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AccountUsageButton(session: Session, connectionId: String) {
+    val epoch by session.clientEpoch.collectAsState()
+    val status by session.status.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var open by remember(connectionId, epoch) { mutableStateOf(false) }
+    SettingsButton(stringResource(R.string.usage_title)) { open = true }
+    if (!open) return
+    DisposableEffect(lifecycle, epoch, connectionId) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) open = false
+        }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState != Lifecycle.State.RESUMED) open = false
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    ModalBottomSheet(onDismissRequest = { open = false }) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.usage_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            if (status == Session.Status.Unauthorized) Text(stringResource(R.string.usage_failed))
+            else key(connectionId, epoch) { UsageSnapshot(session, connectionId, lifecycle) { open } }
+            TextButton(onClick = { open = false }) { Text(stringResource(R.string.usage_close)) }
+        }
+    }
+}
+
+@Composable
+private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lifecycle, isOpen: () -> Boolean) {
+    var refresh by remember { mutableIntStateOf(0) }
+    var usage by remember(refresh) { mutableStateOf<CompanionClient.AccountUsage?>(null) }
+    var loading by remember(refresh) { mutableStateOf(true) }
+    LaunchedEffect(refresh, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (isActive && isOpen()) {
+                val result = try {
+                    session.mobileAccountRequest(connectionId) { it.accountUsage(it.mobileHistoryScope().account) }
+                } catch (error: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    null
+                }
+                currentCoroutineContext().ensureActive()
+                usage = result
+                loading = false
+                delay(60_000)
+            }
+        }
+    }
+    val locale = LocalConfiguration.current.locales[0]
+    val current = usage
+    if (current != null) {
+        UsageValue(R.string.usage_available, usageAmount(current.available, locale))
+        current.expires?.let {
+            val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG, locale)
+            UsageValue(R.string.usage_expiry, format.format(Date(it)))
+        }
+        UsageValue(R.string.usage_prior, current.pendingBeforeToday?.let { usageAmount(it, locale) }
+            ?: stringResource(R.string.usage_missing))
+        Text(stringResource(R.string.usage_byok), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        UsageValue(R.string.usage_settled, usageAmount(current.settled, locale))
+        UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
+    } else Text(stringResource(if (loading) R.string.usage_loading else R.string.usage_failed))
+    TextButton(onClick = { refresh++ }, enabled = !loading) { Text(stringResource(R.string.usage_refresh)) }
+}
+
+@Composable
+private fun UsageValue(label: Int, value: String) {
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        Text(stringResource(label))
+        Text(value, style = MaterialTheme.typography.titleMedium)
+    }
+}

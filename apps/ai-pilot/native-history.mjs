@@ -1,14 +1,32 @@
+import { createHash } from "node:crypto";
 import { Fault } from "./ledger.mjs";
+
+export function choiceRequestId(choice) {
+  // A stale answer must never authorize a replacement offer. This relies on sealing the prompt afresh for every offer.
+  const fields = [choice.session,choice.owner,choice.thread,choice.id,choice.devices,choice.title,choice.expires];
+  if (JSON.parse(choice.devices).some(d => d.id === "transfer" || d.id === "check-transfer")) fields.push("source-visible-v1");
+  const scope = JSON.stringify(fields);
+  return "offer-" + createHash("sha256").update(scope).update(choice.prompt).digest("hex");
+}
 
 export function nativeHistory(db) {
   const latestTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? ORDER BY created DESC,id DESC LIMIT 1");
   const cursorTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? AND id=?");
-  const precedingTurns = db.prepare(`SELECT id,prompt,answer,created FROM mobile_turns WHERE owner=? AND thread=? AND (created,id)<=(?,?)
-    ORDER BY created DESC,id DESC LIMIT ?`);
+  const precedingTurns = db.prepare(`SELECT t.id,t.prompt,t.answer,t.created,u.model FROM mobile_turns t
+    LEFT JOIN mobile_byok_usage u ON u.owner=t.owner AND u.id=t.id AND u.provider='openai-direct'
+    WHERE t.owner=? AND t.thread=? AND (t.created,t.id)<=(?,?)
+    ORDER BY t.created DESC,t.id DESC LIMIT ?`);
   function threadPage(owner, thread, session, limit, before, around) {
     const latest = latestTurn.get(owner,thread);
-    const choice = db.prepare("SELECT id,devices,title,expires FROM mobile_native_choices WHERE session=? AND thread=? AND expires>?").get(session.hash,thread,Date.now());
-    const choiceId = choice && choice.id+"-choice";
+    let choice = db.prepare("SELECT * FROM mobile_native_choices WHERE session=? AND owner=? AND thread=? AND expires>?").get(session.hash,owner,thread,Date.now());
+    const options = choice && JSON.parse(choice.devices);
+    const transfer = options?.some(d => d.id === "transfer" || d.id === "check-transfer");
+    if (transfer && !session.transferSource) choice = null;
+    const source = choice && transfer && db.prepare("SELECT prompt FROM mobile_turns WHERE owner=? AND thread=? AND id=? AND state='computer_needed'")
+      .get(owner,thread,choice.id);
+    if (choice && transfer && (!source || source.prompt !== session.open("native-choice:"+choice.id,choice.prompt))) throw new Fault(409,"desktopUnconfirmed");
+    const requestId = choice && choiceRequestId(choice);
+    const choiceId = choice && requestId+"-choice";
     const activeLeafId = choiceId ?? (latest?.answered ? latest.id+"-answer" : latest?.id);
     let cursor = latest;
     const anchor = before || around;
@@ -20,16 +38,17 @@ export function nativeHistory(db) {
     let parentId;
     const messages = [];
     for (const turn of turns) {
-      const user = { id:turn.id, role:"user", kind:"text", at:turn.created, text:turn.prompt, parentId };
+      const source = turn.model ? {provider:"openai-direct",payer:"personal",model:turn.model} : {};
+      const user = { ...source,id:turn.id, role:"user", kind:"text", at:turn.created, text:turn.prompt, parentId };
       messages.push(user);
       parentId = user.id;
       if (turn.answer) {
         parentId = turn.id + "-answer";
-        messages.push({ id:parentId, parentId:user.id, role:"bot", kind:"text", text:turn.answer, at:turn.created });
+        messages.push({ ...source,id:parentId, parentId:user.id, role:"bot", kind:"text", text:turn.answer, at:turn.created });
       }
     }
     if (choice && (!anchor || anchor === choiceId)) messages.push({ id:choiceId, parentId, role:"bot",kind:"options",at:choice.expires-120000,
-      card:{title:choice.title,subtitle:"",requestId:choice.id,options:JSON.parse(choice.devices).map(d => d.label)} });
+      card:{title:choice.title,subtitle:"",...(source ? {sourceMessageId:choice.id,transferSource:source.prompt} : {}),requestId,options:options.map(d => d.label)} });
     const position = anchor ? messages.findIndex(message => message.id === anchor) : messages.length;
     if (position < 0) throw new Fault(404, "message_not_found");
     const end = around && !before ? position + 1 : position;

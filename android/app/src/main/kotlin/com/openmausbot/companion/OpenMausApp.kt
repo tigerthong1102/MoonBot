@@ -15,6 +15,7 @@ import com.openmausbot.companion.lifecycle.SessionLingerController
 import com.openmausbot.companion.lifecycle.installSessionLinger
 import com.openmausbot.companion.notifications.LocalNotificationPoster
 import com.openmausbot.companion.permissions.CompanionPermissions
+import com.openmausbot.companion.pdf.isPdfSandboxProcess
 import com.openmausbot.companion.sharing.ShareInbox
 import com.openmausbot.companion.storage.AlwaysOnPreferences
 import com.openmausbot.companion.storage.DataStoreConnectionStore
@@ -58,6 +59,7 @@ class OpenMausApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (isPdfSandboxProcess(this)) return
         shareInbox = ShareInbox()
         ShareInbox.cleanStale(cacheDir)
         FilePreviews.startStaleCleanup(this, appScope)

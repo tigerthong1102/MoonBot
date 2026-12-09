@@ -31,7 +31,7 @@ public struct BotActivityContent: Codable, Hashable, Sendable {
         self.threadId = threadId
         self.connectionID = connectionID
         self.requestId = card?.isPending == true ? card?.requestId : nil
-        self.options = card?.isPending == true && card?.skillRequest == nil ? (card?.options ?? []) : []
+        self.options = card?.isPending == true && card?.skillRequest == nil && card?.transferSource == nil ? (card?.options ?? []) : []
         self.isPermission = card?.isPermission ?? false
         self.since = since
     }

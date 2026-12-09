@@ -121,3 +121,19 @@ it("requires fresh removal approval after connecting a different OA", async () =
     expect(remove.disabled).toBe(true);
   } finally { flushSync(() => root.unmount()); }
 });
+
+it("keeps the selected OA when reauthorization is cancelled", async () => {
+  setLocale("vi");
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit = {}) => init.method === "POST" ? Response.json({}) :
+    Response.json({ connections: [{ appId: "1", accountId: "2", reauthorizeRequired: true }] }));
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    flushSync(() => root.render(createElement(ZaloOaPilot)));
+    await vi.waitFor(() => expect(host.textContent).toContain("Cấp quyền lại cho OA này"));
+    [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Cấp quyền lại cho OA này"))!.click();
+    await vi.waitFor(() => expect(host.querySelectorAll("form input")).toHaveLength(4));
+    [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Hủy"))!.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Cấp quyền lại cho OA này"));
+    expect(host.textContent).toContain("2 (1)");
+  } finally { flushSync(() => root.unmount()); }
+});

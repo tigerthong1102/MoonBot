@@ -1,4 +1,7 @@
+import { installDeletion } from "./mobile-account-deletion-ui.js";
+import { installAiRoutines } from "./mobile-ai-routine-ui.js";
 import { installInboxSelects } from "./inbox-select.js";
+import { installReminders } from "./mobile-reminder-ui.js";
 import { copyText } from "./clipboard-write.js";
 
 let callback = location.pathname === "/mobile/callback" ? new URLSearchParams(location.search) : null;
@@ -18,8 +21,10 @@ if (catalog) {
   for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
   for (const node of document.querySelectorAll("[data-t-label]")) node.setAttribute("aria-label", t(node.dataset.tLabel));
 }
-let account, thread, busy = false, active, pending, connection;
+let transferFromHistory = false;
+let historyGeneration, account, thread, busy = false, active, pending, connection;
 let conversations = [], before, newThread, syncRevision, syncTimer, syncing = false, viewVersion = 0, explicitNew = false;
+let usageVersion = 0;
 const drafts = new Map();
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-account") : null;
 channel?.addEventListener("message", () => location.reload());
@@ -30,7 +35,15 @@ function status(message = "", announcement = message) {
   const live = el("announcement");
   if (live.textContent !== announcement) live.textContent = announcement;
 }
+const clearAiRoutines=installAiRoutines({el,t,api,action,owner:()=>account,locale,status});
+const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
+const clearDeletion=installDeletion({el,t,api,action,status,signedOut,channel});
 function signedOut() {
+  clearDeletion();
+  el("deletionOwner").textContent="";
+  el("deletionPanel").hidden=true;
+  clearReminders();
+  clearAiRoutines();
   clearTimeout(syncTimer);
   syncRevision = undefined;
   explicitNew = false;
@@ -40,6 +53,8 @@ function signedOut() {
   drafts.clear();
   active?.abort();
   status();
+  historyGeneration = undefined;
+  transferFromHistory = false;
   account = undefined;
   thread = undefined;
   conversations = [];
@@ -51,8 +66,11 @@ function signedOut() {
   el("email").readOnly = false;
   el("loginButton").textContent = t("code");
   el("transcript").replaceChildren();
+  usageVersion++;
   el("usage").open = false;
+  el("usageReceipt").textContent = "";
   el("usageText").textContent = "";
+  el("usageReview").replaceChildren();
   el("sessions").open = false;
   el("sessionList").replaceChildren();
   el("tools").open = el("skills").open = false;
@@ -65,12 +83,12 @@ function signedOut() {
 async function api(path, body, signal) {
   const response = await fetch("/mobile/" + path, {
     method: body ? "POST" : "GET", headers: body ? { "content-type":"application/json" } : {},
-    body: body ? JSON.stringify({ ...body, account }) : undefined, signal, redirect:"error", cache:"no-store"
+    body: body ? JSON.stringify({ historyGeneration, ...body, account }) : undefined, signal, redirect:"error", cache:"no-store"
   });
   if (!response.ok) {
     const code = (await response.json().catch(() => null))?.error?.code;
     if (response.status === 401 && path !== "login") signedOut();
-    if (code === "account_changed") location.reload();
+    if (code === "account_changed" || code === "history_changed") location.reload();
     const message = code === "request_exists" ? t("interrupted") : t(code) || (code === "account_unavailable" ? t("unavailable") : t("error"));
     throw Object.assign(Error(message), { code });
   }
@@ -81,7 +99,12 @@ async function list() {
 }
 function applyList(data) {
   if (account && account !== data.account) { location.reload(); return; }
+  if (historyGeneration !== undefined && historyGeneration !== data.historyGeneration) { location.reload(); return []; }
+  historyGeneration = data.historyGeneration;
+  transferFromHistory = data.transferFromHistory === true;
   account = data.account;
+  el("deletionOwner").textContent=data.accountDeletionReview===true ? account : "";
+  el("deletionPanel").hidden=data.accountDeletionReview!==true;
   conversations = data.threads;
   if (conversations.some(item => item.id === newThread)) newThread = undefined;
   for (const id of drafts.keys()) {
@@ -183,12 +206,61 @@ async function show(id) {
   el("older").hidden = true;
   if (id) { await loadHistory(); el("history").scrollTop = el("history").scrollHeight; }
 }
+function addTransferButton(answer,source) {
+  if (!transferFromHistory) return;
+  const conversation = thread, originOwner = account;
+  const controls = document.createElement("div");
+  controls.dataset.transfer = source;
+  function button(label,work) {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.className = "ui-button";
+    node.textContent = label;
+    node.onclick = () => action(work);
+    return node;
+  }
+  const current = () => controls.isConnected && conversation === thread && originOwner === account;
+  async function offer(selection) {
+    if (!current()) return;
+    const request = {thread:conversation,source,selection,language:locale};
+    const send = async () => (await (await api("desktop-draft",request)).json()).desktop;
+    let result = await send();
+    if (!current()) return;
+    if (result.state === "choose") {
+      const label = document.createElement("p");
+      label.textContent = t("transferTarget");
+      controls.replaceChildren(label,...result.devices.map(device=>button(device.label,()=>offer(device.selection))),
+        button(t("cancel"),async () => reset()));
+      return;
+    }
+    for (let i=0; result.state === "waiting" && i<8 && current(); i++) {
+      status(t("desktopWaiting"));
+      await new Promise(resolve=>setTimeout(resolve,1000));
+      if (!current()) return;
+      result = await send();
+    }
+    if (!current()) return;
+    if (result.state === "received") {
+      status(t("desktopReceived"));
+      await loadHistory(true);
+    } else {
+      reset();
+      status(t(["expired","waiting"].includes(result.state) ? "desktopUnconfirmed" : "desktop_unavailable"));
+    }
+  }
+  function reset() { controls.replaceChildren(button(t("transferDraft"),()=>offer())); }
+  reset();
+  answer.parentElement.append(controls);
+}
 function renderAnswer(answer, turn) {
+  answer.parentElement.querySelector("[data-transfer]")?.remove();
   answer.parentElement.querySelector("button")?.remove();
   answer.replaceChildren();
   if (turn.answer) formatAnswer(answer, turn.answer);
   if (t(turn.state)) answer.append(document.createTextNode(t(turn.state)));
   answer.dataset.state = turn.state;
+  answer.dataset.draftReceived = String(Boolean(turn.draftReceived));
+  if (turn.state === "computer_needed" && !turn.draftReceived) addTransferButton(answer,turn.id);
 }
 function appendTurns(turns, container) {
   for (const turn of turns) {
@@ -267,7 +339,7 @@ async function refreshAccountChat() {
       } else {
         for (const turn of data.turns) {
           const answer = transcript.querySelector('[data-answer="' + turn.id + '"]');
-          if (answer && answer.dataset.state !== turn.state) renderAnswer(answer,turn);
+          if (answer && (answer.dataset.state !== turn.state || answer.dataset.draftReceived !== String(Boolean(turn.draftReceived)))) renderAnswer(answer,turn);
         }
       }
       if (following) history.scrollTop = history.scrollHeight;
@@ -333,18 +405,48 @@ el("retry").onclick = () => action(async () => {
     throw error;
   }
 });
-el("usage").ontoggle = async () => {
+async function showUsage() {
+  const version = ++usageVersion;
+  el("usageText").textContent = "";
+  el("usageReview").replaceChildren();
   if (!el("usage").open) return;
   const initiatingAccount = account;
   try {
     const usage = await (await api("account-usage", {})).json();
-    if (!account || account !== initiatingAccount || !el("usage").open) return;
+    if (version !== usageVersion || !account || account !== initiatingAccount || !el("usage").open) return;
     const usd = micros => (micros/1000000).toLocaleString(locale, { style:"currency", currency:"USD", maximumFractionDigits:6 });
     el("usageText").textContent = [t("balance") + " · " + usd(usage.available),
       usage.expires && t("expires") + " · " + new Date(usage.expires).toLocaleDateString(locale),
-      t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending)].filter(Boolean).join("\n");
-  } catch (error) { status(error.message); }
-};
+      t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending),
+      usage.byokPendingBeforeTodayUTC > 0 && t("byokCarried") + " · " + usd(usage.byokPendingBeforeTodayUTC)].filter(Boolean).join("\n");
+    for (const item of usage.byokReview ?? []) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ui-button";
+      button.textContent = [t("byokCheck"),item.model,new Date(item.created).toLocaleString(locale),usd(item.reserved)].join(" · ");
+      button.onclick = async () => {
+        if (version !== usageVersion || account !== initiatingAccount || button.disabled) return;
+        el("usageReceipt").textContent = "";
+        const buttons = el("usageReview").querySelectorAll("button");
+        for (const item of buttons) item.disabled = true;
+        try {
+          const receipt = await (await api("provider/reconcile",{id:item.id})).json();
+          if (version === usageVersion && account === initiatingAccount) {
+            el("usageReceipt").textContent = t("byokChecked") + " " + usd(receipt.costMicros);
+            await showUsage();
+          }
+        } catch (error) {
+          if (version === usageVersion && account === initiatingAccount) {
+            status(error.message);
+            await showUsage();
+          }
+        } finally { for (const item of buttons) item.disabled = false; }
+      };
+      el("usageReview").append(button);
+    }
+  } catch (error) { if (version === usageVersion && account === initiatingAccount) status(error.message); }
+}
+el("usage").ontoggle = showUsage;
 async function showSessions() {
   const initiatingAccount = account;
   const { sessions } = await (await api("sessions", {})).json();
@@ -400,6 +502,12 @@ el("rename").onclick = () => action(async () => {
   if (!el("threads").value) return;
   const title = window.prompt(t("rename"), el("threads").selectedOptions[0].textContent);
   if (title?.trim()) { await api("rename", { thread, title }); await list(); }
+});
+el("eraseHistory").onclick = () => action(async () => {
+  if (!window.confirm(t("eraseHistoryConfirm"))) return;
+  await api("history/erase", {confirm:"erase-standalone-history"});
+  channel?.postMessage("changed");
+  location.reload();
 });
 el("remove").onclick = () => action(async () => {
   if (el("threads").value && window.confirm(t("confirm"))) {
@@ -481,7 +589,7 @@ el("compose").onsubmit = event => {
       bubble(t("you"), prompt);
       const answer = bubble(t("bot"), "");
       if (following) history.scrollTop = history.scrollHeight;
-      let buffer = "", state;
+      let buffer = "", state, computerNeeded = false;
       while (true) {
         const chunk = await reader.read();
         active.signal.throwIfAborted();
@@ -498,9 +606,11 @@ el("compose").onsubmit = event => {
             status();
           }
           if (frame.state) state = frame.state;
+          if (frame.computerNeeded === true) computerNeeded = true;
         }
       }
       if (answer.textContent) formatAnswer(answer, answer.textContent);
+      if (computerNeeded) addTransferButton(answer,id);
       pending = undefined;
       const notice = state === "complete" ? "" : t(state) || t("interrupted");
       const reply = state === "complete" || state === "limited" ? answer.textContent.trim() : "";

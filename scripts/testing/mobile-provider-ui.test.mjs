@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 const el = id => document.getElementById(id);
 const idle = () => vi.waitFor(() => expect(el("send").disabled).toBe(false));
 
-async function open(path, connected) {
+async function open(path, connected, usage, failRefresh = false) {
   vi.resetModules();
   history.replaceState(null, "", path);
   document.documentElement.lang = "en";
@@ -20,6 +20,16 @@ async function open(path, connected) {
   });
   const requests = [];
   vi.stubGlobal("fetch", async (url, init) => {
+    if (url === "/mobile/account-usage" && usage) {
+      if (failRefresh && requests.length) return Response.json({error:{code:"account_unavailable"}},{status:503});
+      return Response.json(usage);
+    }
+    if (url === "/mobile/provider/reconcile" && usage) {
+      requests.push(JSON.parse(init.body));
+      usage.byokReview = [];
+      usage.byokPendingBeforeTodayUTC = 0;
+      return Response.json({costMicros:30000});
+    }
     if (url === "/mobile/threads") return Response.json({ account:"fixture", threads:[], provider:{ enabled:true, connected } });
     if (url === "/mobile/provider/complete") return Response.json({ error:{ code:"provider_denied" } }, { status:400 });
     if (url === "/mobile/provider/disconnect") { connected = false; return Response.json({ ok:true }); }
@@ -54,4 +64,38 @@ it("keeps the selected funding source when personal credit disconnects", async (
   expect(el("provider").value).toBe("openrouter");
   expect(el("consent")).toBeNull();
   expect(el("billing").hidden).toBe(false);
+});
+
+it("shows earlier unresolved holds separately from today's personal usage", async () => {
+  await open("/mobile",true,{available:0,byokTodayUTC:{settled:10000,pending:20000},byokPendingBeforeTodayUTC:220000});
+  el("usage").open = true;
+  await el("usage").ontoggle();
+  expect(el("usageText").textContent).toContain("$0.01 / $0.02");
+  expect(el("usageText").textContent).toContain("OpenRouter awaiting cost from earlier days (UTC) · $0.22");
+});
+
+it("checks the selected personal cost only on request and refreshes the held amount", async () => {
+  const requests = await open("/mobile",true,{available:0,byokTodayUTC:{settled:0,pending:0},
+    byokPendingBeforeTodayUTC:50000,byokReview:[{id:"turn",created:0,model:"fixture/text",reserved:50000}]});
+  el("usage").open = true;
+  await vi.waitFor(() => expect(el("usageReview").querySelector("button")?.textContent).toContain("fixture/text"));
+  expect(requests).toEqual([]);
+  el("usageReview").querySelector("button").click();
+  await vi.waitFor(() => expect(el("usageReceipt").textContent).toContain("$0.03"));
+  expect(requests).toEqual([{id:"turn",account:"fixture"}]);
+  expect(el("usageReview").children).toHaveLength(0);
+  expect(el("usageText").textContent).not.toContain("$0.05");
+});
+
+it("keeps a confirmed receipt and clears stale balances when refresh fails", async () => {
+  const requests = await open("/mobile",true,{available:100000,byokTodayUTC:{settled:0,pending:50000},
+    byokReview:[{id:"turn",created:0,model:"fixture/text",reserved:50000}]},true);
+  el("usage").open = true;
+  await vi.waitFor(() => expect(el("usageText").textContent).toContain("$0.05"));
+  el("usageReview").querySelector("button").click();
+  await vi.waitFor(() => expect(el("usageReceipt").textContent).toContain("$0.03"));
+  expect(el("status").textContent).not.toBe("");
+  expect(el("usageText").textContent).toBe("");
+  expect(el("usageReview").children).toHaveLength(0);
+  expect(requests).toHaveLength(1);
 });

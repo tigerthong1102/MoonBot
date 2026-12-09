@@ -392,6 +392,11 @@ it("keeps a user-selected native task when recovering its first turn", async () 
 for (const {recoverBeforeReply, editDuring} of [
   {recoverBeforeReply:false,editDuring:false}, {recoverBeforeReply:true,editDuring:false},
   {recoverBeforeReply:true,editDuring:true},
+  {recoverBeforeReply:true,editDuring:"model"},
+  {recoverBeforeReply:true,editDuring:"default"},
+  {recoverBeforeReply:false,editDuring:"default"},
+  {recoverBeforeReply:true,editDuring:"default-remove-sibling"},
+  {recoverBeforeReply:true,editDuring:"default-keep-sibling"},
 ]) {
   it(`handles an offline handoff (recovery first: ${recoverBeforeReply}, edited: ${editDuring})`, async () => {
     f.settings.mobileDesktopHandoff = true;
@@ -413,14 +418,59 @@ for (const {recoverBeforeReply, editDuring} of [
         method:"POST",headers,body:JSON.stringify({threadId:body.thread,sendId:randomUUID(),text:"Mở MISA trên máy tính"}),
       });
       await offered.promise;
-      if (editDuring) expect((await f.call("/rename",cookie,{account:"alice",thread:body.thread,title:"Keep me"})).status).toBe(200);
-      f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
-      if (recoverBeforeReply) expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
+      if (editDuring === true) expect((await f.call("/rename",cookie,{account:"alice",thread:body.thread,title:"Keep me"})).status).toBe(200);
+      const expire = () => f.ledger.db.prepare("UPDATE inference_attempts SET expires=0 WHERE owner=? AND id=?").run("alice",body.id);
+      if (recoverBeforeReply) {
+        expire();
+        expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
+      }
+      if (editDuring === "model") {
+        const selected = {instanceId:"startupbot-text",model:f.config.model};
+        const patch = await fetch(f.url + "/api/bots/" + bot.id + "/tasks/" + body.thread,{
+          method:"PATCH",headers,body:JSON.stringify({modelSelection:selected,requireAvailableModel:true}),
+        });
+        expect(patch.status).toBe(200);
+      }
+      const botPath = f.url + "/api/bots/" + bot.id;
+      const selection = {instanceId:"startupbot-text",model:"fixture/new"};
+      const editsDefault = String(editDuring).startsWith("default");
+      if (editsDefault) {
+        f.config.mobileModels = [{model:selection.model,maxOutput:32,maxPromptUsdPerMillion:1,maxOutputUsdPerMillion:1}];
+        f.save();
+        let sibling;
+        if (editDuring !== "default") {
+          const created = await fetch(botPath + "/tasks",{method:"POST",headers,body:"{}"});
+          sibling = (await created.json()).bot.threadId;
+        }
+        const patch = await fetch(botPath + "/model",{method:"PATCH",headers,body:JSON.stringify(selection)});
+        expect(patch.status).toBe(200);
+        if (editDuring === "default-remove-sibling")
+          expect((await fetch(botPath + "/tasks/" + sibling,{method:"DELETE",headers})).status).toBe(200);
+      }
+      if (!recoverBeforeReply) expire();
       answer.resolve();
       expect((await handoff).status).toBe(409);
       if (!recoverBeforeReply) expect(f.ledger.recoverPreparing("alice",body.id)).toBe(true);
       const remaining = f.ledger.db.prepare("SELECT title FROM mobile_threads WHERE owner=? AND id=?").get("alice",body.thread);
-      if (editDuring) expect(remaining).toEqual({title:"Keep me"});
+      if (editsDefault) {
+        expect(Boolean(remaining)).toBe(editDuring !== "default-keep-sibling");
+        const {bots:[retained]} = await (await fetch(f.url + "/api/bots",{headers})).json();
+        expect(retained.id).toBe(bot.id);
+        expect(retained.modelSelection).toEqual(selection);
+        expect(retained.tasks[0].modelSelection.model).toBe(f.config.model);
+        const created = await fetch(botPath + "/tasks",{method:"POST",headers,body:"{}"});
+        const {bot:updated} = await created.json();
+        expect(updated.tasks.find(t => t.threadId === updated.threadId).modelSelection).toEqual(selection);
+        expect(f.generations).toHaveLength(0);
+        expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE owner=? AND id=?").get("alice",body.id))
+          .toEqual({state:"retryable",cost:0});
+        for (const task of updated.tasks)
+          expect((await f.call("/delete",cookie,{account:"alice",thread:task.threadId})).status).toBe(200);
+        expect(f.ledger.db.prepare("SELECT 1 FROM mobile_bot_models WHERE owner=? AND bot=?").get("alice",bot.id)).toBeUndefined();
+      } else if (editDuring === "model") {
+        expect(f.ledger.db.prepare("SELECT model FROM mobile_thread_models WHERE owner=? AND thread=?").get("alice",body.thread))
+          .toEqual({model:f.config.model});
+      } else if (editDuring) expect(remaining).toEqual({title:"Keep me"});
       else expect(remaining).toBeUndefined();
     } finally {
       answer.resolve(); release.resolve();
@@ -428,6 +478,26 @@ for (const {recoverBeforeReply, editDuring} of [
     }
   });
 }
+
+it("protects an existing sole bot default on upgrade without touching another owner's cleanup", () => {
+  const {db} = f.ledger;
+  for (const owner of ["alice","bob"]) {
+    db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner,thread,"Draft",Date.now());
+    db.prepare("INSERT INTO mobile_native_task_groups VALUES (?,?,?)").run(owner,thread,thread);
+    if (owner === "alice") db.prepare("INSERT INTO mobile_bot_models VALUES (?,?,?)").run(owner,thread,f.config.model);
+    db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,?,?)")
+      .run(owner,thread,"first","Draft","running",Date.now());
+    db.prepare("INSERT INTO mobile_new_thread_marks VALUES (?,?,?)").run(owner,"first",thread);
+    db.prepare("INSERT INTO mobile_handoff_guards VALUES (?,?,?,?,1,?)").run(owner,thread,"guard","first",Date.now()+300000);
+  }
+  const reopened = new Ledger(f.file);
+  try {
+    pilotServer(reopened,f.settings,f.http);
+    expect(db.prepare("SELECT owner FROM mobile_new_thread_marks").all()).toEqual([{owner:"bob"}]);
+    expect(db.prepare("SELECT owner,valid FROM mobile_handoff_guards ORDER BY owner").all())
+      .toEqual([{owner:"alice",valid:0},{owner:"bob",valid:1}]);
+  } finally { reopened.db.close(); }
+});
 
 it("preserves an explicitly switched wallet after an offline handoff", async () => {
   f.settings.mobileDesktopHandoff = true;
@@ -641,6 +711,44 @@ it("leaves a cancelled request unsent while the issuer is verifying its session"
   await new Promise(resolve => setTimeout(resolve, 30));
   expect(f.generations).toHaveLength(0);
   expect(f.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+});
+
+it.each([["/sessions","beforeListSessions"],["/devices","beforeInstallations"],["/sessions/revoke","beforeListSessions"]])("withholds %s after logout during issuer lookup",async(path,hook)=>{
+  const second=await f.login("alice");
+  const listed=await (await f.call("/sessions",cookie,{account:"alice"})).json();
+  const sessionId=listed.sessions.find(item=>!item.current).id;
+  const started=Promise.withResolvers(),release=Promise.withResolvers();
+  f.behavior[hook]=()=>{started.resolve();return release.promise;};
+  const pending=f.call(path,cookie,{account:"alice",sessionId});
+  await started.promise;
+  try {
+    expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  } finally {release.resolve();}
+  const response=await pending;
+  expect(response.status).toBe(401);
+  expect((await response.json()).error.code).toBe("signed_out");
+  expect((await f.call("/threads",second)).status).toBe(200);
+});
+
+it.each(["targets","status"])("rejects legacy desktop %s after logout while the broker is pending",async operation=>{
+  f.settings.mobileDesktopHandoff=true;
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();
+  let offers=0;
+  f.behavior.desktopDraft=async path=>{
+    if (!path.endsWith("/"+operation)) {offers++;return {state:"waiting"};}
+    entered.resolve();
+    await release.promise;
+    return operation==="status"?{state:"received"}:{state:"ready",id:randomUUID(),listener:randomUUID()};
+  };
+  const pending=operation==="targets"?f.call("/send",cookie,message({prompt:"Mở Excel"}))
+    :f.call("/desktop-status",cookie,{account:"alice",id:randomUUID()});
+  await entered.promise;
+  try {expect((await f.call("/logout",cookie,{})).status).toBe(200);}
+  finally {release.resolve();}
+  const response=await pending;
+  expect(response.status).toBe(401);
+  expect((await response.json()).error.code).toBe("signed_out");
+  expect(offers).toBe(0);
 });
 
 it("admits a verified new account once within an explicitly funded trial cohort", async () => {
@@ -895,4 +1003,151 @@ it("enforces the effective desktop skill pause before routing or charging",async
     expect((await response.json()).error.code).toBe("skill_paused");
   }
   expect(f.generations).toHaveLength(0);
+});
+
+it("erases only the confirmed owner's chat, fences stale writes and preserves newer chats on retry", async () => {
+  const bob = await f.login("bob");
+  f.grant("bob");
+  const send = (auth,extra) => f.call("/send",auth,message(extra));
+  await (await send(cookie,{})).text();
+  await (await send(bob,{account:"bob"})).text();
+  const ledgerRows = () => f.ledger.db.prepare("SELECT * FROM requests ORDER BY owner,id").all();
+  const billing = ledgerRows();
+  expect(billing.length).toBe(2);
+  const erase = {account:"alice",historyGeneration:0,confirm:"erase-standalone-history"};
+  expect((await f.call("/history/erase",bob,erase)).status).toBe(409);
+  expect((await f.call("/history/erase",cookie,{...erase,confirm:false})).status).toBe(400);
+  let acknowledge;
+  const started = new Promise(resolve => { f.behavior.onProviderStream = stream => { acknowledge = stream.finish; resolve(); }; });
+  f.behavior.delay = 5000;
+  const pending = send(cookie,{});
+  await started;
+  expect((await f.call("/history/erase",cookie,erase)).status).toBe(409);
+  acknowledge();
+  await (await pending).text();
+  f.behavior.delay = 5;
+  const settled = ledgerRows();
+  expect((await f.call("/history/erase",cookie,erase)).status).toBe(200);
+  expect(ledgerRows()).toEqual(settled);
+  expect((await (await f.call("/threads",cookie)).json()).threads).toEqual([]);
+  expect((await (await f.call("/threads",bob)).json()).threads).toHaveLength(1);
+  expect((await send(cookie,{})).status).toBe(409);
+  const fresh = randomUUID();
+  await (await send(cookie,{thread:fresh,historyGeneration:1})).text();
+  expect((await f.call("/history/erase",cookie,erase)).status).toBe(200);
+  expect((await (await f.call("/threads",cookie)).json()).threads.map(t=>t.id)).toEqual([fresh]);
+});
+
+it("recovers an expired pre-dispatch hold before erasing its history", async () => {
+  const original = f.ledger.summary("alice").purchased;
+  const paused = Promise.withResolvers(), resume = Promise.withResolvers();
+  f.behavior.beforeKey = async () => { paused.resolve(); await resume.promise; };
+  const body = message(), sending = f.call("/send",cookie,body);
+  try {
+    await paused.promise;
+    f.ledger.db.exec("UPDATE inference_attempts SET expires=0; UPDATE mobile_history_writers SET expires=0");
+    expect((await f.call("/history/erase",cookie,{account:"alice",historyGeneration:0,confirm:"erase-standalone-history"})).status).toBe(200);
+    expect(f.ledger.summary("alice").purchased).toBe(original);
+    expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toEqual({state:"retryable",cost:0});
+    resume.resolve();
+    expect((await sending).status).toBe(409);
+    expect(f.generations).toHaveLength(0);
+    expect(f.ledger.db.prepare("SELECT * FROM mobile_turns").all()).toEqual([]);
+  } finally {
+    resume.resolve();
+    await sending;
+  }
+});
+
+it("honors an explicit mobile model and reconstructs historical model identity after a default change", async () => {
+  const firstModel = f.config.model;
+  const next = {model:"fixture/new",maxOutput:32,maxPromptUsdPerMillion:1,maxOutputUsdPerMillion:1};
+  f.config.mobileModels = [next];
+  f.save();
+  const send = message({model:firstModel});
+  expect(await (await f.call("/send",cookie,send)).text()).toContain('"state":"complete"');
+  f.ledger.db.exec("DELETE FROM mobile_thread_models; DELETE FROM mobile_turn_models");
+  f.config.mobileModels = [{model:firstModel,maxOutput:17,maxPromptUsdPerMillion:0.8,maxOutputUsdPerMillion:1.5}];
+  Object.assign(f.config,next);
+  f.save();
+  expect(await (await f.call("/send",cookie,message())).text()).toContain('"state":"complete"');
+  expect(f.generations.at(-1)).toMatchObject({model:firstModel,max_tokens:17});
+  expect(await (await f.call("/send",cookie,message({model:next.model}))).text()).toContain('"state":"complete"');
+  expect(f.generations.at(-1)).toMatchObject({model:next.model,max_tokens:32});
+  expect((await f.call("/send",cookie,message({model:"unlisted/model"}))).status).toBe(409);
+  f.config.mobileModels = [{model:firstModel,maxOutput:10}];
+  f.save();
+  expect((await f.call("/send",cookie,message())).status).toBe(503);
+  expect(f.generations).toHaveLength(3);
+});
+
+it("rejects a selected model whose own cost bound exceeds the shared budget", async () => {
+  const costly = {model:"fixture/costly",maxOutput:32768,maxPromptUsdPerMillion:100,maxOutputUsdPerMillion:100};
+  f.config.mobileModels = [costly];
+  f.save();
+  const response = await f.call("/send",cookie,message({model:costly.model}));
+  expect(response.status).toBe(429);
+  expect((await response.json()).error.code).toBe("managed_budget_exhausted");
+  expect(f.generations).toHaveLength(0);
+  expect(f.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+});
+it.each([true,false])("stops browser delivery on logout and settles admitted work (headers sent %s)", async sent => {
+  const started = Promise.withResolvers(), body = message();
+  f.behavior.deferFirstDelta = !sent;
+  f.behavior.delay = 60000;
+  f.behavior.onProviderStream = started.resolve;
+  const pending = f.call("/send", cookie, body);
+  const stream = await started.promise;
+  const reader = sent ? (await pending).body.getReader() : null;
+  if (reader) expect(new TextDecoder().decode((await reader.read()).value)).toContain("Xin ");
+  expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  try {
+    stream.delta("private");
+    if (reader) expect((await reader.read()).done).toBe(true);
+    else {
+      const response = await pending;
+      expect(response.status).toBe(401);
+      expect(await response.text()).toBe("");
+    }
+  } finally {
+    stream.finish();
+  }
+  await vi.waitFor(() => {
+    expect(f.generations).toHaveLength(1);
+    expect(f.ledger.db.prepare("SELECT sum(spent) AS spent FROM grants WHERE owner=?").get("alice").spent).toBe(100);
+    expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toMatchObject({state:"settled",cost:100});
+    expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(body.id).state).toBe("complete");
+  });
+});
+
+it("withholds a truncated provider error after logout and keeps the uncertain charge held", async () => {
+  const started = Promise.withResolvers(), body = message();
+  Object.assign(f.behavior,{deferFirstDelta:true,disconnect:true,delay:60000,onProviderStream:started.resolve});
+  const pending = f.call("/send",cookie,body);
+  const stream = await started.promise;
+  try {
+    expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  } finally { stream.finish(); }
+  const response = await pending;
+  expect(response.status).toBe(401);
+  expect(await response.text()).toBe("");
+  expect(f.generations).toHaveLength(1);
+  expect(f.ledger.db.prepare("SELECT state FROM requests WHERE id=?").get(body.id).state).toBe("held");
+  expect(f.ledger.db.prepare("SELECT state FROM mobile_turns WHERE id=?").get(body.id).state).toBe("interrupted");
+});
+
+it("withholds a preparation failure after logout and releases the unsent charge", async () => {
+  const paused = Promise.withResolvers(), resume = Promise.withResolvers(), body = message();
+  f.behavior.beforeKey = async () => { paused.resolve(); await resume.promise; throw Error("fixture unavailable"); };
+  const pending = f.call("/send",cookie,body);
+  await paused.promise;
+  try {
+    expect((await f.call("/logout",cookie,{})).status).toBe(200);
+  } finally { resume.resolve(); }
+  const response = await pending;
+  expect(response.status).toBe(401);
+  expect(await response.text()).toBe("");
+  expect(f.generations).toHaveLength(0);
+  expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toEqual({state:"retryable",cost:0});
+  expect(f.ledger.db.prepare("SELECT id FROM mobile_turns WHERE id=?").get(body.id)).toBeUndefined();
 });

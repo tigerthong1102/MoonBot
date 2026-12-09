@@ -32,13 +32,50 @@ class BotModelClientTest {
     }
 
     @Test
+    fun accountUsagePreservesSignedMicrosAndRejectsUnknownValues() = runBlocking {
+        val body = """{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"""
+        server.enqueue(json(body))
+        assertEquals(CompanionClient.AccountUsage(-1, null, 0, 1234567), client.accountUsage("alice"))
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/api/account-usage", request.path)
+        assertEquals("Bearer paired-token", request.getHeader("Authorization"))
+        fun withPrior(value: String) = body.dropLast(1) + ""","byokPendingBeforeTodayUTC":$value}"""
+        for (amount in listOf(0L, 1L, Long.MAX_VALUE)) {
+            server.enqueue(json(withPrior(amount.toString())))
+            assertEquals(amount, client.accountUsage("alice").pendingBeforeToday)
+        }
+        for (value in listOf("null", "-1", "1.5", "9223372036854775808", "\"1\"")) {
+            server.enqueue(json(withPrior(value)))
+            assertFailsWith<Exception> { client.accountUsage("alice") }
+        }
+        for (bad in listOf(body.replace("alice", "bob"), body.replace("microUSD", "USD"),
+            body.replace("1234567", "null"), body.replace("expires", "missing"), body.replace("-1", "0.5"))) {
+            server.enqueue(json(bad))
+            assertFailsWith<Exception> { client.accountUsage("alice") }
+        }
+    }
+
+    @Test
+    fun transferSourceIsSeparateFromPreview() {
+        val card = CompanionJson.decodeFromString<OptionCard>(
+            """{"title":"Draft","subtitle":"","options":["Choose"],"sourceMessageId":"a","transferSource":"שלום • Việt"}"""
+        )
+        assertEquals("שלום • Việt", card.transferSource)
+        assertEquals("a", card.sourceMessageId)
+        assertEquals("", card.subtitle)
+    }
+
+    @Test
     fun interruptSendsTheCurrentLanguage() = runBlocking {
         val previous = java.util.Locale.getDefault()
         try {
             java.util.Locale.setDefault(java.util.Locale.forLanguageTag("vi-VN"))
             server.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
             client.interrupt("bot-1", "thread-1", "turn-1")
-            assertEquals("vi-VN", server.takeRequest().getHeader("Accept-Language"))
+            val request = server.takeRequest()
+            assertEquals("1", request.getHeader("X-StartupBot-Transfer-Source"))
+            assertEquals("vi-VN", request.getHeader("Accept-Language"))
         } finally {
             java.util.Locale.setDefault(previous)
         }

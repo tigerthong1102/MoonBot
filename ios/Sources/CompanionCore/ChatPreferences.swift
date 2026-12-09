@@ -50,12 +50,21 @@ public struct QuickReply: Codable, Hashable, Identifiable, Sendable {
         self.icon = icon
     }
 
-    public static let defaults: [QuickReply] = [
+    private static let desktopDefaults: [QuickReply] = [
         QuickReply(id: "default.diff", title: "Show diff", prompt: "Show latest git diff", icon: "arrow.triangle.pull"),
         QuickReply(id: "default.tests", title: "Run tests", prompt: "Run all automated tests", icon: "checkmark.seal"),
+    ]
+
+    public static let defaults: [QuickReply] = desktopDefaults + [
         QuickReply(id: "default.explain", title: "Explain steps", prompt: "Explain the changes in detail", icon: "text.bubble"),
         QuickReply(id: "default.next", title: "What's next?", prompt: "What should we do next?", icon: "sparkles"),
     ]
+
+    public static func composerReplies(_ json: String, standalone: Bool) -> [QuickReply] {
+        let replies = decode(json)
+        guard standalone else { return replies }
+        return replies.filter { !desktopDefaults.contains($0) }
+    }
 
     public static let iconChoices = [
         "sparkles", "arrow.triangle.pull", "checkmark.seal", "text.bubble",
@@ -108,7 +117,7 @@ public enum TranscriptRow: Identifiable, Hashable, Sendable {
 }
 
 public func rosterPreview(_ messages: [Message], detail: ActivityDetail) -> String {
-    guard let last = transcriptRows(messages, detail: detail).last else { return "" }
+    guard let last = transcriptRows(messages, detail: detail).last(where: { $0.kind != .digest }) else { return "" }
     switch last {
     case let .message(message):
         return previewText(of: message)
@@ -127,12 +136,14 @@ func previewText(of message: Message) -> String {
     case .secret:
         return message.secret?.label ?? message.text ?? "Credential required"
     case .activity: return message.tool?.name ?? ""
+    case .digest: return ""
     case .screen: return "Screenshot"
     case .unknown: return message.text ?? ""
     }
 }
 
-public func transcriptRows(_ messages: [Message], detail: ActivityDetail) -> [TranscriptRow] {
+public func transcriptRows(_ input: [Message], detail: ActivityDetail) -> [TranscriptRow] {
+    let messages = input.filter { $0.kind != .digest || (detail != .hidden && $0.digest?.isVisible == true) }
     switch detail {
     case .full:
         return messages.map(TranscriptRow.message)

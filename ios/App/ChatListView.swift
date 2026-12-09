@@ -106,7 +106,7 @@ struct ChatListView: View {
             }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Chat.self) { ChatView(chat: $0) }
+            .navigationDestination(for: Chat.self) { ChatView(chat: $0).id(session.localDrafts).id(session.localDrafts?.enabled == true ? session.clientRevision : nil) }
             .onChange(of: session.notificationChat) { _, chat in
                 guard let chat else { return }
                 path.append(chat)
@@ -185,7 +185,7 @@ struct ChatListView: View {
                 Text("Threads")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Color.primary)
-                Text(headerSubtitle)
+                headerSubtitle
                     .font(.system(size: 13))
                     .foregroundStyle(Color.secondary)
                     .lineLimit(1)
@@ -208,14 +208,14 @@ struct ChatListView: View {
         .padding(.bottom, 12)
     }
 
-    private var headerSubtitle: String {
-        let name = session.connection?.name ?? "Not paired"
+    private var headerSubtitle: Text {
+        let name = Text(verbatim: session.connection?.name ?? "")
+        let separator = Text(verbatim: " · ")
         switch session.status {
-        case .live: return "\(name) · connected"
-        case .connecting: return "\(name) · connecting…"
-        case .offline: return "\(name) · offline"
-        case .unauthorized: return "\(name) · unpaired"
-        case .unpaired: return "Not paired"
+        case .live: return name + separator + Text("Connected")
+        case .connecting: return name + separator + Text("Connecting…")
+        case .offline: return name + separator + Text("Offline")
+        case .unauthorized, .unpaired: return Text("Not paired")
         }
     }
 
@@ -568,7 +568,7 @@ struct GroupTile: View {
             }
             .frame(width: 64, height: 64)
 
-            Text(room?.name ?? "New group")
+            (room.map { Text(verbatim: $0.name) } ?? Text("New group"))
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(room == nil ? Color.secondary : Color.primary)
                 .lineLimit(1)
@@ -703,7 +703,7 @@ struct UpdatesPill: View {
                     .foregroundStyle(updates.isEmpty ? Color.secondary : Color.primary)
                     .lineLimit(1)
 
-                    Text(subline)
+                    subline
                         .font(.system(size: 12))
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
@@ -724,11 +724,11 @@ struct UpdatesPill: View {
         .accessibilityIdentifier("updates-button")
     }
 
-    private var subline: String {
-        guard let first = updates.first else { return "Nothing needs you" }
+    private var subline: Text {
+        guard let first = updates.first else { return Text("Nothing needs you") }
         let rest = updates.count - 1
-        if rest == 0 { return first.line.isEmpty ? " " : first.line }
-        return rest == 1 ? "1 more update" : "\(rest) more updates"
+        if rest == 0 { return Text(verbatim: first.line.isEmpty ? " " : first.line) }
+        return rest == 1 ? Text("1 more update") : Text("\(rest) more updates")
     }
 }
 
@@ -819,7 +819,7 @@ enum RelativeStamp {
         if calendar.isDateInToday(date) {
             return date.formatted(date: .omitted, time: .shortened)
         }
-        if calendar.isDateInYesterday(date) { return "Yesterday" }
+        if calendar.isDateInYesterday(date) { return AppLanguage.message("Yesterday") }
         if let week = calendar.date(byAdding: .day, value: -6, to: Date()), date > week {
             return date.formatted(.dateTime.weekday(.wide))
         }
@@ -829,8 +829,8 @@ enum RelativeStamp {
     static func separator(_ date: Date) -> String {
         let calendar = Calendar.current
         let time = date.formatted(date: .omitted, time: .shortened)
-        if calendar.isDateInToday(date) { return "Today \(time)" }
-        if calendar.isDateInYesterday(date) { return "Yesterday \(time)" }
+        if calendar.isDateInToday(date) { return AppLanguage.message("Today \(time)") }
+        if calendar.isDateInYesterday(date) { return AppLanguage.message("Yesterday \(time)") }
         return "\(date.formatted(.dateTime.day().month(.abbreviated))) \(time)"
     }
 }

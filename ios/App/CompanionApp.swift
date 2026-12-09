@@ -29,6 +29,7 @@ struct CompanionApp: App {
                     StartupBotInternalProbe.runIfRequested()
                     #endif
                     OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
+                    LocalChatDrafts.sweep()
                     session.connect()
                     liveActivities.attach(to: session)
                 }
@@ -37,6 +38,7 @@ struct CompanionApp: App {
                     switch phase {
                     case .active:
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
+                        LocalChatDrafts.sweep()
                         session.connect()
                         Task { await session.refreshNotificationAuthorization() }
                     case .background: session.linger()

@@ -70,6 +70,9 @@ it("offers only to the signed-in owner's active receiver and acknowledges only a
   expect((await arm(token, a.installation.id, listener)).status).toBe(200);
   await poll(a.credential, listener);
   expect(await targets()).toMatchObject({ state: "ready", id: a.installation.id });
+  expect(await (await post(path + "/targets",{...routing,selectOnly:true},token)).json()).toEqual({
+    state:"choose",devices:[{id:a.installation.id,name:"Desk",listener,code:listener.slice(0,8)}],
+  });
   expect((await arm(token, b.installation.id, second)).status).toBe(200);
   await poll(b.credential, second);
   expect(await targets()).toMatchObject({

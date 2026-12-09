@@ -15,22 +15,127 @@ struct ChatView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft = ""
+    private struct DraftRequest: Equatable {
+        let store: LocalChatDrafts?
+        let revision: UUID
+        let thread: String
+        let active: Bool
+        let retry: Int
+        var key: TemporaryChatText.Key { .init(store: store, revision: revision, thread: thread) }
+    }
+    private var draftRequest: DraftRequest {
+        DraftRequest(store: session.localDrafts.flatMap { $0.enabled ? $0 : nil },
+                     revision: session.clientRevision, thread: threadId, active: scenePhase == .active, retry: draftRetry)
+    }
+    @State private var temporaryText = TemporaryChatText()
+    @State private var draftRetry = 0
+    @State private var verifiedDraft: DraftRequest?
+    @State private var draftScope: CompanionClient.DraftScope?
+    @State private var draftUnavailable = false
+    @State private var excludedDraft: String?
+
+    private func restoreDraft(_ request: DraftRequest) async {
+        guard request == draftRequest else { return }
+        verifiedDraft = nil
+        guard let store = request.store, request.active, !temporaryText.blocked.contains(request.key) else { return }
+        do {
+            let scope = try await session.verifiedDraftScope(thread: request.thread, revision: request.revision)
+            guard !Task.isCancelled, draftRequest == request, !temporaryText.blocked.contains(request.key) else { return }
+            temporaryText.revalidate(request.key, scope: scope)
+            if let previous = draftScope, previous != scope {
+                refuseDraft(request, scope: previous)
+                return
+            }
+            guard !temporaryText.blocked.contains(request.key) else { return }
+            let saved = try store.restore(request.thread, scope: scope)
+            draftScope = scope
+            verifiedDraft = request
+            draftUnavailable = false
+            if draft.isEmpty, let saved {
+                excludedDraft = saved
+                draft = saved
+            }
+        } catch {
+            guard !Task.isCancelled, draftRequest == request else { return }
+            verifiedDraft = nil
+            draftUnavailable = true
+        }
+    }
+
+    private func refuseDraft(_ request: DraftRequest, scope: CompanionClient.DraftScope) {
+        guard request.store == draftRequest.store, request.revision == session.clientRevision else { return }
+        if request.thread == threadId {
+            guard draftScope == scope else { return }
+            textImport = nil
+            verifiedDraft = nil
+            temporaryText.reject(request.key, text: draft)
+            draftScope = nil
+            excludedDraft = nil
+            dictation.stop()
+            draft = ""
+            attachments = []
+            council = .off
+            draftRetry += 1
+        } else {
+            guard let snapshot = threadDrafts[request.thread], snapshot.scope == scope else { return }
+            temporaryText.reject(request.key, text: snapshot.text)
+            threadDrafts[request.thread] = nil
+        }
+        try? request.store?.clear(request.thread, scope: scope)
+    }
+
+    private func replaceComposerText(_ text: String) {
+        draft = text
+        persistDraft(text)
+    }
+
+    private func persistDraft(_ text: String) {
+        let request = draftRequest
+        guard verifiedDraft == request, let store = request.store, let draftScope else { return }
+        guard excludedDraft?.utf8.elementsEqual(text.utf8) != true else { return }
+        excludedDraft = nil
+        do {
+            try store.save(text, thread: request.thread, scope: draftScope)
+            excludedDraft = text
+            draftUnavailable = false
+        } catch { draftUnavailable = true }
+    }
+
     @State private var council = RoomCouncilMode.off
     @State private var showingTasks = false
     @State private var showingComputer = false
     @State private var showingPlus = false
     @State private var showingProfile = false
     @State private var showCommandHUD = false
+    @State private var typedCommandQuery: String?
     @State private var shareFile: ShareFile?
     @State private var showingPhotoPicker = false
+    struct TextImportTarget: Identifiable {
+        let id = UUID()
+        let connectionID: String
+        let revision: UUID
+        let threadID: String
+
+        func matches(presentation: UUID?, connection: String?, revision: UUID, thread: String) -> Bool {
+            id == presentation && connectionID == connection && self.revision == revision && threadID == thread
+        }
+    }
+
+    @State private var textImport: TextImportTarget?
     @State private var showingFileImporter = false
     @State private var selectedPhotos: [PhotosPickerItem] = []
     @State private var attachments: [PendingMessageAttachment] = []
-    private struct ComposerSnapshot {
+    struct ComposerSnapshot {
         var text = ""
+        var scope: CompanionClient.DraftScope?
+        var excluded: String?
         var council = RoomCouncilMode.off
         var attachments: [PendingMessageAttachment] = []
         var error: String?
+
+        @MainActor mutating func acknowledge(_ submitted: String) {
+            ChatView.acknowledge(submitted, text: &text, council: &council)
+        }
     }
     @State private var threadDrafts: [String: ComposerSnapshot] = [:]
     @State private var preparingAttachments = false
@@ -48,6 +153,7 @@ struct ChatView: View {
     @State private var steering = false
     @FocusState private var composerFocused: Bool
     @StateObject private var dictation = SpeechDictation()
+    @State private var dictationRequest: DraftRequest?
     @State private var islandExpanded = false
     @State private var islandVisible = false
     @State private var facePhase: CGFloat = 0
@@ -101,8 +207,9 @@ struct ChatView: View {
     }
 
     private var storedChips: [ActionChipItem] {
-        QuickReply.decode(quickReplies).map {
-            ActionChipItem(id: $0.id, title: $0.title, icon: $0.icon, prompt: $0.prompt)
+        QuickReply.composerReplies(quickReplies, standalone: session.isMobileAccount).map {
+            ActionChipItem(id: $0.id, title: $0.title, icon: $0.icon, prompt: $0.prompt,
+                           localizeTitle: QuickReply.defaults.contains($0))
         }
     }
 
@@ -111,7 +218,8 @@ struct ChatView: View {
         return max(0, session.state.unreadCount - mine)
     }
 
-    var body: some View {
+    @ViewBuilder
+    private var chatContent: some View {
         let transcript = rows
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
@@ -250,15 +358,59 @@ struct ChatView: View {
             .id(threadId)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            composer
+            if let copies = temporaryText.copies[draftRequest.key], draftRequest.active {
+                Text("This chat changed or could not be verified. The text below is only on this screen. Check the chat again and copy what you need.", tableName: "StartupBotMobile").font(.footnote)
+                ScrollView {
+                    ForEach(copies.indices, id: \.self) { i in Text(verbatim: copies[i]).textSelection(.enabled) }
+                }.frame(maxHeight: 100)
+                Button { temporaryText.dismissCopies(draftRequest.key) } label: {
+                    Text("Discard copies", tableName: "StartupBotMobile")
+                }
+            }
+            if draftRequest.store != nil && verifiedDraft != draftRequest {
+                if draftRequest.active {
+                    temporaryComposer
+                    if draftUnavailable || temporaryText.blocked.contains(draftRequest.key) {
+                        draftWarning
+                        Button {
+                            temporaryText.retry(draftRequest.key)
+                            draftRetry += 1
+                        } label: {
+                            Text("Retry draft check", tableName: "StartupBotMobile")
+                        }
+                    } else {
+                        ProgressView()
+                    }
+                }
+            } else {
+                if !temporaryText.text(for: draftRequest.key).isEmpty { temporaryComposer }
+                composer
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .overlay(alignment: .bottom) { plusSheet }
+        .overlay(alignment: .top) {
+            HStack {
+                backButton.padding(.leading, 16).padding(.top, 4)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: CompanionLayout.headerWidth)
+            .frame(maxWidth: .infinity)
+            .allowsHitTesting(!showingPlus)
+            .accessibilityHidden(showingPlus)
+        }
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
         .navigationDestination(isPresented: $showingComputer) {
             if case let .bot(bot) = current { ComputerView(bot: bot) }
         }
+    }
+
+    private var threadContent: some View {
+        chatContent
+        .onChange(of: draftRequest.key) { _, key in temporaryText.retainSession(of: key) }
+        .task(id: draftRequest) { [request = draftRequest] in await restoreDraft(request) }
+        .onChange(of: draft) { _, _ in persistDraft(draft) }
         .task(id: threadId) {
             if selectedThreadWasRemoved { dismiss(); return }
             let openedChat = current
@@ -281,33 +433,45 @@ struct ChatView: View {
             if unread { Task { await session.markRead(readChat) } }
         }
         .onChange(of: threadId) { previous, next in
+            textImport = nil
             dictation.stop()
-            threadDrafts[previous] = ComposerSnapshot(text: draft, council: council, attachments: attachments, error: attachmentError)
+            threadDrafts[previous] = ComposerSnapshot(text: draft, scope: draftScope, excluded: excludedDraft, council: council, attachments: attachments, error: attachmentError)
             let restored = threadDrafts.removeValue(forKey: next) ?? ComposerSnapshot()
+            verifiedDraft = nil
+            draftScope = restored.scope
+            excludedDraft = restored.excluded
             draft = restored.text
             council = restored.council
             attachments = restored.attachments
             attachmentError = restored.error
             selectedPhotos = []
             acceptsNextHardwareLineBreak = false
+            typedCommandQuery = nil
             showCommandHUD = false
             showingPlus = false
             resetFilePreview()
             cancelThreadOpen()
         }
-        .onChange(of: session.connection?.id) { _, _ in
+        .onChange(of: session.clientRevision) { _, _ in
+            textImport = nil
             cancelThreadOpen()
         }
         .onDisappear {
+            textImport = nil
             dictation.stop()
             resetFilePreview()
             cancelThreadOpen()
         }
+    }
+
+    private var conversation: some View {
+        threadContent
         .onChange(of: steerSettled) { _, settled in
             if settled { steering = false }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { dictation.stop() }
+            if phase == .background { textImport = nil }
         }
         .onChange(of: showingComputer) { _, shown in
             if shown { dictation.stop() }
@@ -328,12 +492,19 @@ struct ChatView: View {
                 dictation.stop()
             }
         }
-        .onChange(of: dictation.transcript) { _, spoken in
-            draft = Dictation.draft(base: dictation.base, transcript: spoken)
+        .onReceive(dictation.$transcript.dropFirst()) { spoken in
+            guard !spoken.isEmpty, let request = dictationRequest,
+                  request == draftRequest, request.active,
+                  request.store == nil || request == verifiedDraft else { return }
+            replaceComposerText(Dictation.draft(base: dictation.base, transcript: spoken))
         }
         .onChange(of: dictation.isListening) { _, listening in
             if listening { composerFocused = false }
         }
+    }
+
+    var body: some View {
+        conversation
         .sheet(isPresented: $showingTasks) {
             if current.supportsTasks {
                 TaskManagerView(chat: current) { selectedThreadId = $0 }
@@ -341,6 +512,15 @@ struct ChatView: View {
         }
         .sheet(isPresented: $showingProfile) {
             if case let .bot(bot) = current { AgentProfileView(bot: bot) }
+        }
+        .sheet(item: $textImport) { target in
+            MobileTextImportSheet { text in
+                guard scenePhase == .active, session.isMobileAccount,
+                      target.matches(presentation: textImport?.id, connection: session.connection?.id, revision: session.clientRevision, thread: threadId),
+                      !sendingMessage, !dictation.isListening, !dictation.isStarting else { return }
+                replaceComposerText(try MobileTextDraft.appending(text, to: draft))
+                textImport = nil
+            }
         }
         .sheet(item: $shareFile) { file in
             ActivityShareSheet(items: [file.url])
@@ -369,29 +549,33 @@ struct ChatView: View {
         }
     }
 
+    private var backButton: some View {
+        Button { dismiss() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 17, weight: .semibold))
+                if unreadElsewhere > 0 {
+                    Text("\(unreadElsewhere)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .padding(.horizontal, 7)
+                        .frame(minWidth: 22, minHeight: 22)
+                        .background(Capsule().fill(Color.secondary.opacity(0.22)))
+                }
+            }
+            .foregroundStyle(Color.primary)
+            .padding(.leading, 12)
+            .padding(.trailing, unreadElsewhere > 0 ? 8 : 12)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(.ultraThinMaterial, in: Capsule())
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back")
+    }
+
     private var headerBar: some View {
         HStack(alignment: .top) {
-            Button { dismiss() } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 17, weight: .semibold))
-                    if unreadElsewhere > 0 {
-                        Text("\(unreadElsewhere)")
-                            .font(.system(size: 13, weight: .semibold))
-                            .padding(.horizontal, 7)
-                            .frame(minWidth: 22, minHeight: 22)
-                            .background(Capsule().fill(Color.secondary.opacity(0.22)))
-                    }
-                }
-                .foregroundStyle(Color.primary)
-                .padding(.leading, 12)
-                .padding(.trailing, unreadElsewhere > 0 ? 8 : 12)
-                .frame(height: 44)
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .glassCapsule()
-            .accessibilityLabel("Back")
+            Color.clear.frame(width: 44, height: 44).allowsHitTesting(false)
 
             Spacer(minLength: 4)
 
@@ -546,7 +730,13 @@ struct ChatView: View {
                 id: "photos", systemImage: "photo.on.rectangle", title: "Photo Library",
                 subtitle: "Add a photo to this message", disabled: !canAddAttachment
             ) { showingPhotoPicker = true },
-            PlusAction(
+            session.isMobileAccount ? PlusAction(
+                id: "import-text", systemImage: "doc.text", title: "Import text",
+                subtitle: "Preview a text file or a PDF page", disabled: sendingMessage || dictation.isListening || dictation.isStarting
+            ) {
+                guard let connectionID = session.connection?.id else { return }
+                textImport = TextImportTarget(connectionID: connectionID, revision: session.clientRevision, threadID: threadId)
+            } : PlusAction(
                 id: "files", systemImage: "paperclip", title: "Choose File",
                 subtitle: "Add a document from Files", disabled: !canAddAttachment
             ) { showingFileImporter = true },
@@ -565,8 +755,8 @@ struct ChatView: View {
                 subtitle: "Switch, rename or remove one"
             ) { showingTasks = true })
             out.append(PlusAction(
-                id: "settings", systemImage: "gearshape", title: "Bot settings",
-                subtitle: "Model, profile, voice and notifications", disabled: session.isMobileAccount
+                id: "settings", systemImage: "gearshape", title: session.isMobileAccount ? "Model" : "Bot settings",
+                subtitle: session.isMobileAccount ? "Choose a model for this thread" : "Model, profile, voice and notifications"
             ) { showingProfile = true })
             out.append(PlusAction(
                 id: "computer", systemImage: "display", title: "Watch computer",
@@ -642,23 +832,40 @@ struct ChatView: View {
         return (acceptsAttachmentsOnly || attachments.isEmpty) && (hasText || !attachments.isEmpty) && !preparingAttachments && !sendingMessage && !(session.isMobileAccount && current.busy)
     }
 
+    private var commandOptions: [CommandSkillItem] {
+        CommandSkillHUDView.commands(standalone: session.isMobileAccount, bot: current.isBot,
+                                     supportsTasks: current.supportsTasks)
+    }
+
     private var composerDraft: Binding<String> {
-        Binding(
-            get: { draft },
-            set: { proposed in
-                if acceptsNextHardwareLineBreak {
-                    acceptsNextHardwareLineBreak = false
-                    draft = proposed
-                } else if ComposerKeyboard.shouldSubmit(
-                    previousText: draft,
-                    proposedText: proposed
-                ) {
-                    submit()
-                } else {
-                    draft = proposed
-                }
+        let request = draftRequest
+        let scope = draftScope
+        return Self.composerBinding(text: $draft, lineBreak: $acceptsNextHardwareLineBreak,
+                                    isCurrent: {
+                                        request == draftRequest && scope == draftScope &&
+                                        (request.store == nil || verifiedDraft == request)
+                                    },
+                                    save: { value in
+                                        persistDraft(value)
+                                        typedCommandQuery = value.hasPrefix("/") && !CommandSkillHUDView.matching(commandOptions, text: value).isEmpty ? value : nil
+                                        showCommandHUD = typedCommandQuery != nil
+                                    }, submit: { submit() })
+    }
+
+    static func composerBinding(text: Binding<String>, lineBreak: Binding<Bool>,
+                                isCurrent: @escaping () -> Bool,
+                                save: @escaping (String) -> Void, submit: @escaping () -> Void) -> Binding<String> {
+        Binding(get: { text.wrappedValue }, set: { proposed in
+            guard isCurrent() else { return }
+            if lineBreak.wrappedValue {
+                lineBreak.wrappedValue = false
+            } else if ComposerKeyboard.shouldSubmit(previousText: text.wrappedValue, proposedText: proposed) {
+                submit()
+                return
             }
-        )
+            text.wrappedValue = proposed
+            save(proposed)
+        })
     }
 
     private var hasPendingApproval: Bool {
@@ -693,40 +900,102 @@ struct ChatView: View {
     }
 
     private var composerPrompt: String {
-        if sendingMessage { return "Sending…" }
-        if dictation.isListening { return "Listening…" }
+        if sendingMessage { return AppLanguage.message("Sending…") }
+        if dictation.isListening { return AppLanguage.message("Listening…") }
         if session.isMobileAccount && current.busy { return AppLanguage.message("Wait for this turn to finish") }
-        guard current.busy else { return "Ask \(current.name)" }
-        if engineCanSteer { return "Sends into this turn" }
-        return "Sends after this turn"
+        guard current.busy else { return AppLanguage.message("Ask \(current.name)") }
+        if engineCanSteer { return AppLanguage.message("Sends into this turn") }
+        return AppLanguage.message("Sends after this turn")
     }
 
-    private func submit(_ explicitText: String? = nil) {
+    static func acknowledge(_ submitted: String, text: inout String, council: inout RoomCouncilMode) {
+        guard text.utf8.elementsEqual(submitted.utf8) else { return }
+        text = ""
+        council = .off
+    }
+
+    static func selectedCommandQuery(_ query: String?, draft: String, command: CommandSkillItem) -> String? {
+        guard let query, query.hasPrefix("/"), draft.utf8.elementsEqual(query.utf8),
+              !CommandSkillHUDView.matching([command], text: query).isEmpty else { return nil }
+        return query
+    }
+
+    struct ComposerSubmission {
+        let text: String
+        let submittedDraft: String?
+        let attachments: [PendingMessageAttachment]
+
+        init(draft: String, attachments: [PendingMessageAttachment], explicitText: String?, commandQuery: String?) {
+            self.text = (explicitText ?? draft).trimmingCharacters(in: .whitespacesAndNewlines)
+            self.submittedDraft = explicitText == nil ? draft : commandQuery
+            self.attachments = explicitText == nil ? attachments : []
+        }
+    }
+
+    private func submit(_ explicitText: String? = nil, commandQuery: String? = nil) {
         // This also cancels an in-flight permission prompt before it can
         // open the microphone after the message has already been sent.
         dictation.stop()
-        let draftAtSend = draft
-        let text = (explicitText ?? draftAtSend).trimmingCharacters(in: .whitespacesAndNewlines)
+        let submission = ComposerSubmission(draft: draft, attachments: attachments, explicitText: explicitText, commandQuery: commandQuery)
+        let submittedDraft = submission.submittedDraft
+        let text = submission.text
         let modeAtSend = explicitText == nil && supportsCouncil ? council : .off
         guard modeAtSend == .off || (!text.isEmpty && attachments.isEmpty) else { return }
-        let outgoingAttachments = attachments
+        let outgoingAttachments = submission.attachments
         let chatAtSend = current
         guard !text.isEmpty || !outgoingAttachments.isEmpty,
               !preparingAttachments,
               !sendingMessage,
               !(session.isMobileAccount && chatAtSend.busy)
         else { return }
+        let request = draftRequest
+        let scope = draftScope
+        if request.store != nil || scope != nil {
+            guard verifiedDraft == request, request.store != nil, scope != nil else {
+                draftUnavailable = true
+                return
+            }
+        }
         sendingMessage = true
         attachmentError = nil
         showCommandHUD = false
         showingPlus = false
         Task {
+            var excludedSubmission: UUID?
             let sent = await session.send(
                 text: modeAtSend.message(text),
                 attachments: outgoingAttachments,
-                to: chatAtSend
+                to: chatAtSend, draftScope: scope, expectedRevision: request.revision,
+                prepareScopedSend: {
+                    guard request == draftRequest, verifiedDraft == request, let store = request.store,
+                          let scope, draftScope == scope else { return false }
+                    guard let submittedDraft else { return true }
+                    guard draft.utf8.elementsEqual(submittedDraft.utf8) else { return false }
+                    do { excludedSubmission = try store.excludeForSend(submittedDraft, thread: request.thread, scope: scope) }
+                    catch { draftUnavailable = true; return false }
+                    excludedDraft = submittedDraft
+                    return true
+                },
+                scopeRefused: { if let scope { refuseDraft(request, scope: scope) } },
+                scopeUnavailable: {
+                    guard request == verifiedDraft, request == draftRequest, scope == draftScope else { return }
+                    verifiedDraft = nil
+                    draftUnavailable = true
+                },
+                sendUnadmitted: {
+                    guard let submittedDraft, let excludedSubmission, let scope, let store = request.store,
+                          session.clientRevision == request.revision, session.localDrafts == store else { return }
+                    do {
+                        try store.restoreUnadmitted(submittedDraft, thread: request.thread, scope: scope, submission: excludedSubmission)
+                    } catch {
+                        if request == draftRequest { draftUnavailable = true }
+                    }
+                }
             )
             sendingMessage = false
+            guard request.store == draftRequest.store, request.revision == session.clientRevision else { return }
+            let activeScope = threadId == chatAtSend.threadId ? draftScope : threadDrafts[chatAtSend.threadId]?.scope
+            guard activeScope == scope else { return }
             guard sent else {
                 let failure = session.actionError ?? AppLanguage.message("Couldn't send this message. Try again.")
                 if threadId == chatAtSend.threadId { attachmentError = failure }
@@ -735,19 +1004,13 @@ struct ChatView: View {
                 return
             }
             if threadId != chatAtSend.threadId {
-                if threadDrafts[chatAtSend.threadId]?.text == draftAtSend {
-                    threadDrafts[chatAtSend.threadId]?.text = ""
-                    threadDrafts[chatAtSend.threadId]?.council = .off
-                }
+                if let submittedDraft { threadDrafts[chatAtSend.threadId]?.acknowledge(submittedDraft) }
                 if threadDrafts[chatAtSend.threadId]?.attachments.map(\.id) == outgoingAttachments.map(\.id) {
                     threadDrafts[chatAtSend.threadId]?.attachments = []
                 }
                 return
             }
-            if draft == draftAtSend {
-                draft = ""
-                council = .off
-            }
+            if let submittedDraft { Self.acknowledge(submittedDraft, text: &draft, council: &council) }
             if attachments.map(\.id) == outgoingAttachments.map(\.id) {
                 attachments = []
             }
@@ -984,6 +1247,47 @@ struct ChatView: View {
         filePreview = nil
     }
 
+    private var temporaryComposer: some View {
+        let request = draftRequest
+        let scope = request == verifiedDraft ? draftScope : nil
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Temporary text stays separate. It is lost when you leave this chat.", tableName: "StartupBotMobile")
+                .font(.footnote)
+            TextField(text: Binding(
+                get: { request.key == draftRequest.key ? temporaryText.text(for: request.key) : "" },
+                set: { value in
+                    guard request.key == draftRequest.key else { return }
+                    temporaryText.edit(value, key: request.key, original: draftScope)
+                }
+            ), axis: .vertical) {
+                Text("Write temporary text", tableName: "StartupBotMobile")
+            }
+            .textFieldStyle(.roundedBorder)
+            .lineLimit(1...4)
+            .id(request.key)
+            if temporaryText.canUse(key: request.key, verified: scope, composer: draft) {
+                Button {
+                    guard request == draftRequest, verifiedDraft == request, scope == draftScope,
+                          let text = temporaryText.take(key: request.key, verified: scope, composer: draft) else { return }
+                    replaceComposerText(text)
+                } label: {
+                    Text("Move to empty draft", tableName: "StartupBotMobile")
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+            } else if scope != nil {
+                Text("This text cannot be moved automatically. Check the chat and copy only what you need.", tableName: "StartupBotMobile")
+                    .font(.footnote)
+            }
+        }
+        .padding(.horizontal)
+    }
+
+    private var draftWarning: some View {
+        Text("Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings.", tableName: "StartupBotMobile")
+            .font(.footnote)
+    }
+
     private var composer: some View {
         VStack(spacing: 6) {
             if supportsCouncil {
@@ -1036,6 +1340,7 @@ struct ChatView: View {
                 .accessibilityElement(children: .combine)
             }
 
+            if draftUnavailable { draftWarning }
             if let error = fileOpenError ?? attachmentError {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -1065,26 +1370,27 @@ struct ChatView: View {
                     .padding(.horizontal, 4)
             }
 
-            if showCommandHUD {
+            if showCommandHUD && !commandOptions.isEmpty {
                 CommandSkillHUDView(
-                    text: $draft,
+                    text: Binding(get: { typedCommandQuery ?? "" }, set: { value in
+                        guard typedCommandQuery == "/", draft == "/" else { return }
+                        replaceComposerText(value)
+                        typedCommandQuery = nil
+                    }),
                     isVisible: $showCommandHUD,
-                    commands: current.isBot && !session.isMobileAccount
-                        ? CommandSkillHUDView.defaultCommands
-                        : CommandSkillHUDView.defaultCommands.filter {
-                            $0.id != "computer" && (current.supportsTasks || $0.id != "tasks")
-                        },
-                    accentColor: MausPalette.color(current.color),
-                    disabledCommand: { session.isMobileAccount && current.busy && $0.id != "computer" && $0.id != "tasks" }
+                    commands: commandOptions,
+                    accentColor: MausPalette.color(current.color)
                 ) { command in
+                    let query = Self.selectedCommandQuery(typedCommandQuery, draft: draft, command: command)
+                    typedCommandQuery = nil
                     switch command.id {
-                    case "computer":
-                        draft = ""
-                        showingComputer = true
-                    case "tasks":
-                        draft = ""
-                        showingTasks = true
-                    default: submit(command.command)
+                    case "computer", "tasks":
+                        if query != nil {
+                            replaceComposerText("")
+                        }
+                        if command.id == "computer" { showingComputer = true }
+                        else { showingTasks = true }
+                    default: submit(command.command, commandQuery: query)
                     }
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -1144,23 +1450,26 @@ struct ChatView: View {
                     .accessibilityLabel(showingPlus ? "Close" : "More")
 
                     HStack(alignment: .bottom, spacing: 6) {
-                        Button {
-                            dictation.stop()
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
-                                showCommandHUD.toggle()
+                        if !commandOptions.isEmpty {
+                            Button {
+                                dictation.stop()
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+                                    typedCommandQuery = nil
+                                    showCommandHUD.toggle()
+                                }
+                                Haptics.selection()
+                            } label: {
+                                Image(systemName: "command")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(showCommandHUD ? Color.primary : Color.secondary)
+                                    .frame(width: 30, height: 32)
                             }
-                            Haptics.selection()
-                        } label: {
-                            Image(systemName: "command")
-                                .font(.system(size: 13, weight: .bold))
-                                .foregroundStyle(showCommandHUD ? Color.primary : Color.secondary)
-                                .frame(width: 30, height: 32)
+                            .buttonStyle(.plain)
+                            .disabled(preparingAttachments || sendingMessage)
+                            .accessibilityLabel("Slash commands")
+                            .padding(.leading, 6)
+                            .padding(.bottom, 6)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(preparingAttachments || sendingMessage)
-                        .accessibilityLabel("Slash commands")
-                        .padding(.leading, 6)
-                        .padding(.bottom, 6)
 
                         TextField(
                             composerPrompt,
@@ -1177,11 +1486,6 @@ struct ChatView: View {
                                 !dictation.isListening && !dictation.isStarting
                                     && !preparingAttachments && !sendingMessage
                             )
-                            .onChange(of: draft) { _, value in
-                                withAnimation(.easeInOut(duration: 0.15)) {
-                                    showCommandHUD = value.hasPrefix("/")
-                                }
-                            }
                             .onKeyPress(.return, phases: .down) { press in
                                 if press.modifiers.contains(.shift) {
                                     acceptsNextHardwareLineBreak = true
@@ -1195,6 +1499,7 @@ struct ChatView: View {
 
                         Button {
                             composerFocused = false
+                            dictationRequest = draftRequest
                             dictation.toggle(capturing: draft)
                         } label: {
                             Image(systemName: dictation.isListening ? "mic.fill" : "mic")
@@ -1255,6 +1560,7 @@ struct MessageRow: View {
     var endsRun = true
     let openLink: (URL, Message) -> OpenURLAction.Result
     var openThread: ((ThreadRef) -> Void)? = nil
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
     @State private var editingText = ""
     @State private var showingEdit = false
@@ -1321,14 +1627,12 @@ struct MessageRow: View {
                     }
                 }
             }
-            let visibleText = attachedContent.text
+            let visibleText = message.selectableText
             if !visibleText.isEmpty {
                 Divider()
                 Button("Copy", systemImage: "doc.on.doc") {
                     PlatformBridge.copyToPasteboard(visibleText)
                 }
-            }
-            if !visibleText.isEmpty {
                 Button("Select Text", systemImage: "selection.pin.in.out") {
                     selecting = SelectableText(text: visibleText)
                 }
@@ -1374,6 +1678,23 @@ struct MessageRow: View {
                 CredentialRequestCardView(chat: chat, message: message, secret: secret)
             } else if let text = message.text, !text.isEmpty {
                 TextBubble(message: message, chat: chat, tailed: endsRun, openLink: openLink)
+            }
+        case .digest:
+            if let summary = message.digest {
+                HStack(spacing: 6) {
+                    Image(systemName: "list.clipboard").accessibilityHidden(true)
+                    if let ms = summary.durationMs {
+                        Text("Worked for \(Duration.milliseconds(ms).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated).locale(locale)))")
+                    }
+                    if let calls = summary.toolCalls {
+                        Text("Tool calls: \(calls)")
+                    } else if summary.hasActivity {
+                        Text("Turn activity")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityElement(children: .combine)
             }
         case .activity:
             ActivityChip(tool: message.tool, threadRef: message.threadRef, openThread: openThread)
@@ -1988,6 +2309,34 @@ struct CredentialRequestCardView: View {
 
 }
 
+struct TransferOptions: View {
+    let options: [String]
+    let tint: Color
+    let choose: (String) -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(options, id: \.self) { option in
+                Button { choose(option) } label: {
+                    Text(verbatim: option)
+                        .font(.body.weight(.semibold))
+                        .lineLimit(nil)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .foregroundStyle(OptionCard.isRefusal(option) ? Color.primary : .white)
+                        .background(OptionCard.isRefusal(option) ? Color.secondary.opacity(0.18) : tint,
+                                    in: RoundedRectangle(cornerRadius: 12))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
 struct CardView: View {
     let chat: Chat
     let message: Message
@@ -2016,6 +2365,13 @@ struct CardView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Color.primary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let source = card.transferSource {
+                    Text(verbatim: source)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(10)
+                        .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
+                }
                 if !card.subtitle.isEmpty {
                     Text(card.subtitle)
                         .font(.system(size: 15))
@@ -2083,6 +2439,17 @@ struct CardView: View {
                 if card.isPending {
                     if let request = card.questionRequest {
                         StructuredQuestionCardView(chat: chat, card: card, request: request)
+                    } else if card.transferSource != nil {
+                        TransferOptions(options: card.options, tint: tint) { option in
+                            guard !answering else { return }
+                            Haptics.selection()
+                            answering = true
+                            Task {
+                                await session.answer(chat: chat, card: card, choice: option)
+                                answering = false
+                            }
+                        }
+                        .disabled(answering)
                     } else {
                     HStack(spacing: 8) {
                         ForEach(card.options, id: \.self) { option in

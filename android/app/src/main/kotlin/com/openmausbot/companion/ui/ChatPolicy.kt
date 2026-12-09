@@ -119,7 +119,7 @@ object SearchPolicy {
         if (query.isEmpty()) summaries else summaries.filter { matches(it, query) }
 }
 
-enum class ChatActionId { PHOTOS, FILES, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT }
+enum class ChatActionId { PHOTOS, FILES, PDF, NEW_TASK, TASKS, WATCH_COMPUTER, SETTINGS, SHARE_MARKDOWN, SHARE_JSON, INTERRUPT }
 
 data class ChatAction(
     val id: ChatActionId,
@@ -152,6 +152,8 @@ object ChatActions {
             subtitle = if (desktopControls) R.string.chat_add_a_document_from_files else R.string.mobile_import_text_description,
             enabled = if (desktopControls) canAddAttachment else canImportText,
         )
+        if (!desktopControls)
+            out += ChatAction(ChatActionId.PDF, R.string.pdf_preview, R.string.pdf_description, enabled = canImportText)
         if (bot != null) {
             out += ChatAction(
                 id = ChatActionId.NEW_TASK,
@@ -167,9 +169,8 @@ object ChatActions {
             )
             out += ChatAction(
                 id = ChatActionId.SETTINGS,
-                enabled = desktopControls,
-                title = R.string.ui_bot_settings,
-                subtitle = R.string.chat_model_profile_voice_and_notifications,
+                title = if (desktopControls) R.string.ui_bot_settings else R.string.ui_model,
+                subtitle = if (desktopControls) R.string.chat_model_profile_voice_and_notifications else R.string.chat_choose_thread_model,
             )
             out += ChatAction(
                 id = ChatActionId.WATCH_COMPUTER,

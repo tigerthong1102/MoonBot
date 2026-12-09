@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ENGINE_RUNS_DIR, ENGINE_TAG_ENV, engineRunTag, leftBehind, markEngineRunClean, resetEngineRecordsForTest, startEngineRecords, stopRecordedEngines, type Listed } from "./engine-records.ts";
 import { killCliTree, spawnCli } from "./procs.ts";
-import { removeTempDir } from "./testing/cleanup.ts";
+import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 
 const posix = process.platform !== "win32";
 const folders: string[] = [];
@@ -15,7 +15,10 @@ const strays: number[] = [];
 
 afterEach(async () => {
   resetEngineRecordsForTest();
-  for (const child of started.splice(0)) { try { process.kill(-child.pid!, "SIGKILL"); } catch {} }
+  const children = started.splice(0);
+  for (const child of children) { try { process.kill(-child.pid!, "SIGKILL"); } catch {} }
+  // Drain exit callbacks before the next test installs its process.kill spy.
+  await Promise.all(children.map((child) => waitForExit(child)));
   for (const pid of strays.splice(0)) { try { process.kill(pid, "SIGKILL"); } catch {} }
   for (const folder of folders.splice(0)) await removeTempDir(folder);
 });
@@ -126,7 +129,12 @@ const daemonize = "const d = require('node:child_process').spawn(process.execPat
 const starter = spawn(process.execPath, ["-e", daemonize], { stdio: ["ignore", "pipe", "ignore"] });
 let said = "";
 starter.stdout.on("data", (chunk) => { said += chunk; });
-starter.on("close", () => require("node:fs").writeFileSync(process.argv[2], JSON.stringify({ child: child.pid, daemon: Number(said.trim()) })));
+starter.on("close", () => {
+  const fs = require("node:fs");
+  const path = process.argv[2];
+  fs.writeFileSync(path + ".tmp", JSON.stringify({ child: child.pid, daemon: Number(said.trim()) }));
+  fs.renameSync(path + ".tmp", path);
+});
 setInterval(() => {}, 60000);
 `;
 
@@ -207,6 +215,15 @@ describe("what of an earlier run is still running", () => {
   it("still takes a gone leader's group, but not the group of another process that now has that number", () => {
     expect(leftBehind([row(11, { pgid: 10, sid: 10 })], tag, leaders, self)).toEqual([11]);
     expect(leftBehind([row(10, { start: at(3), env: null }), row(11, { pgid: 10, sid: 10, start: at(4) })], tag, leaders, self)).toEqual([]);
+  });
+
+  it("matches macOS day padding without accepting a reused PID or a changed time", () => {
+    const recorded = new Map([[10, { start: "Tue Dec  8 20:11:58 2026", at: null }]]);
+    const snapshot = { ...self, start: null };
+    const entry = row(10, { start: "Tue Dec 8 20:11:58 2026", env: null });
+    expect(leftBehind([entry], tag, recorded, snapshot)).toEqual([10]);
+    expect(leftBehind([{ ...entry, start: "Tue Dec 8 20:11:59 2026" }], tag, recorded, snapshot)).toEqual([]);
+    expect(leftBehind([{ ...entry, start: "Tue Dec 18 20:11:58 2026" }], tag, recorded, snapshot)).toEqual([]);
   });
 
   it("requires the run tag when only an approximate leader start time was recorded", () => {

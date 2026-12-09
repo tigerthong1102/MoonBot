@@ -776,6 +776,94 @@ class CompanionClient(
         sendUnit(makeRequest("POST", "/api/groups/${segment(roomId)}/read", body = jsonBody("threadId" to threadId)))
     }
 
+    @Serializable data class AiSchedule(val id: String, val prompt: String, val time: String, val timeZone: String,
+        val model: String, val remaining: Int, val active: Int, val version: Int, val expires: Long, val cap: Long)
+    @Serializable data class AiRun(val routine: String, val due: Long, val status: String, val output: String? = null)
+    @Serializable data class AiScheduleList(val schedules: List<AiSchedule>, val runs: List<AiRun>)
+    @Serializable data class AiQuote(val model: String, val perRunMicros: Long, val totalMicros: Long,
+        val nextAt: Long, val expires: Long, val quoteId: String)
+    @Serializable data class AiReceipt(val schedule: Entry?) {
+        @Serializable data class Entry(val id: String, val model: String, val cap: Long, val expires: Long, val active: Int)
+    }
+    data class AiInstruction(val prompt: String, val time: String, val timeZone: String, val runs: Int)
+    private fun aiScheduleRequest(op: String, account: String, input: AiInstruction? = null,
+        fields: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit = {}) = makeRequest("POST", "/api/ai-routines/$op", body = buildJsonObject {
+        put("account", account)
+        input?.let { put("prompt", it.prompt); put("time", it.time); put("timeZone", it.timeZone); put("runs", it.runs) }
+        fields()
+    })
+    suspend fun aiSchedules(account: String): AiScheduleList = send(aiScheduleRequest("list",account))
+    suspend fun aiReceipt(account: String,id: String): AiReceipt = send(aiScheduleRequest("receipt",account) { put("id",id) })
+    suspend fun aiQuote(account: String,input: AiInstruction): AiQuote = send(aiScheduleRequest("quote",account,input))
+    suspend fun enableAiSchedule(account: String,input: AiInstruction,id: String,q: AiQuote): AiScheduleList =
+        send(aiScheduleRequest("enable",account,input) {
+            put("id",id); put("consent","schedule-managed-ai"); put("model",q.model); put("perRunMicros",q.perRunMicros)
+            put("totalMicros",q.totalMicros); put("nextAt",q.nextAt); put("expires",q.expires); put("quoteId",q.quoteId)
+        })
+    suspend fun revokeAiSchedule(account: String,row: AiSchedule): AiScheduleList =
+        send(aiScheduleRequest("revoke",account) { put("id",row.id); put("version",row.version) })
+
+    @Serializable data class TodayReply(val id: String, val title: String, val at: Long)
+    @Serializable data class TodayReceipt(val id: String, val title: String, val scheduledFor: Long, val recordedAt: Long)
+    @Serializable data class TodayActivity(val lines: List<TodayReply>, val moreLines: Int, val reminders: List<TodayReceipt>)
+    @Serializable data class ReminderSchedule(val id: String, val title: String, val time: String, val timeZone: String, val nextAt: Long)
+    @Serializable data class ReminderList(val account: String? = null, val revision: Long, val reminders: List<ReminderSchedule>, val canEdit: Boolean = false)
+
+    suspend fun mobileToday(since: Long): TodayActivity = send(makeRequest("GET", "/api/today", query = listOf("since" to since.toString())))
+    suspend fun mobileReminders(): ReminderList = send(makeRequest("GET", "/api/reminders"))
+
+    @Serializable
+    data class MobileHistoryScope(val account: String, val historyGeneration: Long)
+
+    suspend fun editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String, updating: Boolean = false): ReminderList {
+        require(!updating || (scope.canEdit && title != null && scope.reminders.any { it.id == id }))
+        val path = if (updating) "/api/reminders/update" else if (title == null) "/api/reminders/remove" else "/api/reminders/create"
+        return send(makeRequest("POST", path, body = buildJsonObject {
+            put("account", requireNotNull(scope.account))
+            put("revision", scope.revision)
+            put("id", id)
+            if (title != null) {
+                put("title", title)
+                put("time", time)
+                put("timeZone", timeZone)
+            }
+        }))
+    }
+
+    data class AccountUsage(
+        val available: Long,
+        val expires: Long?,
+        val settled: Long,
+        val pending: Long,
+        val pendingBeforeToday: Long? = null,
+    )
+
+    suspend fun accountUsage(account: String): AccountUsage {
+        val data: JsonObject = send(makeRequest("GET", "/api/account-usage"))
+        fun JsonObject.amount(key: String): Long {
+            val value = getValue(key) as JsonPrimitive
+            require(!value.isString)
+            return value.content.toLong()
+        }
+        require(account.isNotBlank() && data["account"] == JsonPrimitive(account) && data["unit"] == JsonPrimitive("microUSD"))
+        val byok = data.getValue("byokTodayUTC").jsonObject
+        val expires = if (data.getValue("expires") == JsonNull) null else data.amount("expires")
+        val prior = if ("byokPendingBeforeTodayUTC" in data) {
+            data.amount("byokPendingBeforeTodayUTC").also { require(it >= 0) }
+        } else null
+        return AccountUsage(data.amount("available"), expires, byok.amount("settled"), byok.amount("pending"), prior)
+    }
+
+    suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))
+
+    suspend fun eraseMobileHistory(scope: MobileHistoryScope, language: String) {
+        sendUnit(makeRequest("POST", "/api/mobile-history/erase", body = buildJsonObject {
+            put("account", scope.account)
+            put("historyGeneration", scope.historyGeneration)
+            put("confirm", "erase-standalone-history")
+        }).newBuilder().header("Accept-Language", language).build())
+    }
+
     @Serializable
     data class MobileLogin(val token: String, val environment: ServerEnvironment, val connectionId: String)
 
@@ -848,7 +936,12 @@ class CompanionClient(
         return Request.Builder()
             .url(url)
             .method(method, requestBody)
-            .apply { token?.let { header("Authorization", "Bearer $it") } }
+            .apply {
+                token?.let {
+                    header("Authorization", "Bearer $it")
+                    if (path.startsWith("/api/")) header("X-StartupBot-Transfer-Source", "1")
+                }
+            }
             .build()
     }
 

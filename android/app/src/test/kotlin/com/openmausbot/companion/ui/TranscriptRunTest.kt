@@ -136,10 +136,21 @@ class ChatActionsTest {
     @Test
     fun `a text-only mobile account can manage and share its threads`() {
         val actions = ChatActions.sheet(Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = false, desktopControls = false)
+        assertEquals(R.string.ui_model, actions.single { it.id == ChatActionId.SETTINGS }.title)
         assertEquals(
-            listOf(ChatActionId.NEW_TASK, ChatActionId.TASKS, ChatActionId.SHARE_MARKDOWN, ChatActionId.SHARE_JSON),
+            listOf(ChatActionId.NEW_TASK, ChatActionId.TASKS, ChatActionId.SETTINGS, ChatActionId.SHARE_MARKDOWN, ChatActionId.SHARE_JSON),
             actions.filter { it.enabled }.map { it.id },
         )
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(sdk = [35])
+    fun `PDF preview is available only on supported standalone chats`() {
+        val mobile = ChatActions.sheet(Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = false,
+            desktopControls = false, canImportText = true)
+        assertTrue(mobile.single { it.id == ChatActionId.PDF }.enabled)
+        val desktop = ChatActions.sheet(Chat.BotChat(bot()), hasPendingApproval = false, canAddAttachment = true)
+        assertTrue(desktop.none { it.id == ChatActionId.PDF })
     }
 
     @Test

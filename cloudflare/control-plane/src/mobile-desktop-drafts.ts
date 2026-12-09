@@ -10,6 +10,7 @@ const destination = z.strictObject({
   fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
   target: uuid.optional(),
 });
+const discover = destination.extend({ selectOnly: z.literal(true).optional() });
 const packet = z.strictObject({
   key: publicKey,
   iv: z.string().regex(/^[A-Za-z0-9+/]{16}$/),
@@ -87,7 +88,7 @@ export async function mobileDraftAccount(req: Request, env: Env, auth: ControlPl
       .first<{ state: string; expires: number }>();
     return json({ state: row ? publicState(row.state, row.expires, now) : "expired" });
   }
-  const parsed = (operation === "targets" ? destination : offer).safeParse(body);
+  const parsed = (operation === "targets" ? discover : offer).safeParse(body);
   if (!parsed.success) throw new HTTPError(400, "invalid_request");
   const { id, target, fingerprint } = parsed.data;
   const available = (
@@ -109,6 +110,10 @@ export async function mobileDraftAccount(req: Request, env: Env, auth: ControlPl
       )
         throw new HTTPError(409, "request_conflict");
       return json({ state: publicState(String(existing.state), Number(existing.expires), now) });
+    }
+    if ("selectOnly" in parsed.data && parsed.data.selectOnly) {
+      if (!available.length) return json({ state:"offline" });
+      return json({ state:"choose", devices:available.map(({ id,name,listener }) => ({ id,name,listener,code:listener.slice(0,8) })) });
     }
     if (!target && available.length > 1)
       return json({

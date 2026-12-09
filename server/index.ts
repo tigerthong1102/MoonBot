@@ -657,7 +657,7 @@ import { createInstanceRoutes } from "./routes/instances.ts";
 import { createMcpConfig } from "./host/mcp-config.ts";
 import { createMcpServerRoutes } from "./routes/mcp-servers.ts";
 import { teamAdminSummary } from "./cloud-team-admin.ts"; import { createConnectionHealthHost } from "./host/connection-health-host.ts";
-import { attachZaloRetention } from "./zalo-retention.ts";
+import { attachZaloRetention } from "./zalo-retention.ts"; import { attachZaloOaAutoRefresh } from "./zalo-oa-auto-refresh.ts"; import { createZaloOaConnectionRoutes } from "./routes/zalo-oa-connection.ts";
 import { zaloPeriodService, createDesktopImportRoutes } from "./routes/setup-import.ts";
 import { createComputerRoutes } from "./routes/computers.ts";
 import { createStatusRoutes } from "./routes/status.ts";
@@ -1497,7 +1497,7 @@ const browserCleanup: BrowserCleanupCoordinator = new BrowserCleanupCoordinator(
     return true;
   },
 });
-const zaloCredentials = new ZaloDesktopCredentials(postDesktopPrivateMessage); const zaloPersonalCredentials = new ZaloPersonalDesktopCredentials(postDesktopPrivateMessage); const zaloOaCredentials = new ZaloOaDesktopCredentials(postDesktopPrivateMessage); const zaloOaRuntime = createZaloOaRuntimeHost({ credentials: zaloOaCredentials, enabled: () => DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE && process.platform !== "win32" && process.env.STARTUPBOT_ZALO_OA_PILOT === "1", replyEnabled: () => process.env.STARTUPBOT_ZALO_OA_PILOT === "1", publicBase: WEBHOOK_PUBLIC_URL, ingressAvailable: () => webhookIngress !== null }); const phoneSecrets = new PhoneSecretBridge(postDesktopPrivateMessage, undefined, undefined, DESKTOP_MANAGED); const phonePushAccess = new PhonePushAccessSource({ tunnelFile: join(DATA_DIR, TUNNEL_CREDENTIALS_FILE), defaultControlPlane: DEFAULT_COMPANION_CONTROL_PLANE_URL });
+const zaloCredentials = new ZaloDesktopCredentials(postDesktopPrivateMessage); const zaloPersonalCredentials = new ZaloPersonalDesktopCredentials(postDesktopPrivateMessage); const zaloOaCredentials = new ZaloOaDesktopCredentials(postDesktopPrivateMessage); const zaloOaRuntime = createZaloOaRuntimeHost({ credentials: zaloOaCredentials, enabled: () => DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE && process.platform !== "win32" && process.env.STARTUPBOT_ZALO_OA_PILOT === "1", replyEnabled: () => process.env.STARTUPBOT_ZALO_OA_PILOT === "1", publicBase: WEBHOOK_PUBLIC_URL, ingressAvailable: () => webhookIngress !== null }); const zaloOaConnection = createZaloOaConnectionRoutes(DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, zaloOaCredentials, undefined, undefined, undefined, zaloOaRuntime.beginRemoval, zaloOaRuntime.refreshActive, zaloOaRuntime.beginCredentialMutation); const phoneSecrets = new PhoneSecretBridge(postDesktopPrivateMessage, undefined, undefined, DESKTOP_MANAGED); const phonePushAccess = new PhonePushAccessSource({ tunnelFile: join(DATA_DIR, TUNNEL_CREDENTIALS_FILE), defaultControlPlane: DEFAULT_COMPANION_CONTROL_PLANE_URL });
 utilityParentPort?.on("message", (event) => {
   const message = event?.data;
   try {
@@ -12352,7 +12352,7 @@ ROUTES.push(createMcpServerRoutes({
   cloudHome: CLOUD_HOME,
   fallbackPublicUrl: FALLBACK_PUBLIC_URL,
   mcpServerResponse, savedCustomDomain, appCatalog: chatAppsMcp, config: mcpConfig, lender: sessionLendingPrincipal, connectionHealth, ownsVault: () => !CLOUD_TEAM && !HOSTED_WORKSPACE, place: (server, auth) => lentMcp.place(server, { principal: sessionLendingPrincipal(auth), ...(auth.kind === "session" ? { session: auth.session.id } : {}), newest: true }) }));
-const desktopImportRoutes = createDesktopImportRoutes({ zaloCredentials, zaloPersonalCredentials, zaloOaCredentials, zaloOaRuntime, onLocalReportScheduleChanged: () => routines?.pokeSchedule(), local: DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, cfg, mcpPolicyRefusal, persistMcpServers: persistAnnouncedMcpServers,
+const desktopImportRoutes = createDesktopImportRoutes({ zaloCredentials, zaloPersonalCredentials, zaloOaCredentials, zaloOaRuntime, zaloOaConnection, onLocalReportScheduleChanged: () => routines?.pokeSchedule(), local: DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, cfg, mcpPolicyRefusal, persistMcpServers: persistAnnouncedMcpServers,
   mcpConfigBusy: mcpConfig.busy }); ROUTES.push(...desktopImportRoutes);
 ROUTES.push(createComputerRoutes({
   store, cfg, sessions, teamComputers, computerControl,
@@ -15233,7 +15233,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
 };
 const server = createServer(IDLE_HTTP_SERVER, handleRequest);
 upgrades.attach(server, handleRequest);
-attachZaloRetention(server, DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE); server.once("close", () => desktopImportRoutes.shutdown());
+attachZaloRetention(server, DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE); attachZaloOaAutoRefresh(server, { enabled: () => DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE && process.platform !== "win32" && process.env.STARTUPBOT_ZALO_OA_PILOT === "1", credentials: zaloOaCredentials, refresh: zaloOaConnection.refreshScheduled, onRotated: zaloOaRuntime.refreshActive }); server.once("close", () => desktopImportRoutes.shutdown());
 moveFreeze.hold(() => calendarCalls.start(), () => calendarCalls.stop());
 
 // Resolve the edition before accepting requests so /api/edition is never a guess.
@@ -15309,7 +15309,7 @@ if (CLOUD_HOME) registerCloudPower(cloudPower = createCloudPower({ dataDir: DATA
 botLink.start(); let pausedSent = starterAwake.paused().join(); store.onChange((change) => { if (change.type === "bot.deleted") botHolds.forget("bot", change.botId); if (change.type !== "bot" && change.type !== "bot.deleted") return; const paused = starterAwake.paused().join(); if (paused !== pausedSent) { pausedSent = paused; broadcast({ kind: "config", ...configStatus() }); } });
 server.listen(PORT, listenHost(server), async () => {
   companyRuntimeReady(); cloudHealth?.speed.ready(); void tailnetShare.start(process.env);
-  console.log(`openmausbot server on http://127.0.0.1:${PORT}`);
+  const address = server.address(); console.log(`openmausbot server on http://127.0.0.1:${address && typeof address === "object" ? address.port : PORT}`);
   personWaits.boot(); browserSweep.start(); startCloudTeamPolicy({ cloudHome: CLOUD_HOME, dataDir: DATA_DIR, managed: managedPolicy, sessions }); startCloudTeamRoster({ cloudHome: CLOUD_HOME, sessions }); moveFreeze.hold(() => appTriggers.start(), () => void appTriggers.stop()); startCloudHomeConnectedApps({ cloudHome: CLOUD_HOME !== null, dataDir: DATA_DIR, cloudGrant: CLOUD_ENV.OMB_CLOUD_CONNECTED_APPS_GRANT, ownKey: () => composio.connectionMode(cfg) === "self-hosted", apply: (access) => { composio.setManagedBrokerAccess(access); broadcast({ kind: "config", ...configStatus() }); } });
   void afterFirstEngineRead().then(() => { if (builtInBrowserEnabled(cfg)) chromeLauncher.start(); });
   followupsReady = true; engineUpdates.start();

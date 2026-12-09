@@ -1,0 +1,25 @@
+<resources>
+    <string name="ai_schedule_title">IA agendada</string>
+    <string name="ai_schedule_error">Não foi possível confirmar. Revise a agenda antes de tentar novamente.</string>
+    <string name="ai_schedule_remaining">Execuções restantes: %1$d</string>
+    <string name="ai_schedule_expiry">A autorização expira em: %1$s</string>
+    <string name="ai_schedule_first">Primeira execução: %1$s</string>
+    <string name="ai_schedule_revoke">Interromper próximas execuções</string>
+    <string name="ai_schedule_prompt">Instrução para a IA</string>
+    <string name="ai_schedule_runs">Máximo de execuções (1–30)</string>
+    <string name="ai_schedule_recovered">Uma solicitação anterior já salvou a agenda. Revise a lista.</string>
+    <string name="ai_schedule_review">Revisar agenda e custo</string>
+    <string name="ai_schedule_consent">Permitir que o StartupBot envie esta instrução ao provedor externo de IA e cobre sua carteira conforme a agenda, mesmo com o telefone offline? Você pode interromper as próximas execuções aqui. Sair da conta ou revogar uma sessão interrompe as agendas ativas.</string>
+    <string name="ai_schedule_count">Máximo de execuções: %1$d</string>
+    <string name="ai_schedule_per">Máximo por execução: %1$s</string>
+    <string name="ai_schedule_total">Máximo total: %1$s</string>
+    <string name="ai_schedule_enable">Autorizar agenda</string>
+    <string name="ai_run_planned">Agendada</string>
+    <string name="ai_run_reserved">Créditos reservados</string>
+    <string name="ai_run_dispatched">Enviada ao provedor</string>
+    <string name="ai_run_received">Aguardando conciliação</string>
+    <string name="ai_run_skipped">Ignorada</string>
+    <string name="ai_run_completed">Concluída</string>
+    <string name="ai_run_incomplete">Incompleta</string>
+    <string name="ai_run_unconfirmed">Resultado não confirmado</string>
+</resources>

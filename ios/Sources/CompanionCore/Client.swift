@@ -490,12 +490,14 @@ public struct CompanionClient: Sendable {
         var request = URLRequest(url: url)
         request.httpShouldHandleCookies = false
         request.httpMethod = method
-        request.timeoutInterval = token?.hasPrefix("sb_mobile_") == true && path.hasSuffix("/messages") && method == "POST" ? 120 : requestTimeout
+        let chatSend = method == "POST" && (path.hasSuffix("/messages") || path.hasSuffix("/scoped-messages"))
+        request.timeoutInterval = token?.hasPrefix("sb_mobile_") == true && chatSend ? 120 : requestTimeout
         if let token {
             if token.hasPrefix("sb_mobile_"),
                connection.serverEnvironmentId != "startupbot-mobile:" + base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) {
                 throw APIError.badURL
             }
+            if path.hasPrefix("/api/") { request.setValue("1", forHTTPHeaderField: "X-StartupBot-Transfer-Source") }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
         if let body {
@@ -674,6 +676,138 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: MobileLogin.self, mobileAuth: .verifyCode)
     }
 
+    public struct TodayActivity: Decodable, Sendable {
+        public struct Reply: Decodable, Sendable { public let id, title: String; public let at: Int64 }
+        public struct Receipt: Decodable, Sendable { public let id, title: String; public let scheduledFor, recordedAt: Int64 }
+        public let lines: [Reply]
+        public let moreLines: Int
+        public let reminders: [Receipt]
+    }
+
+    public struct AiSchedule: Decodable, Identifiable, Sendable {
+        public let id, prompt, time, timeZone, model: String
+        public let remaining, active, version: Int
+        public let expires, cap: Int64
+    }
+    public struct AiRun: Decodable, Sendable { public let routine, status: String; public let due: Int64; public let output: String? }
+    public struct AiScheduleList: Decodable, Sendable { public let schedules: [AiSchedule]; public let runs: [AiRun] }
+    public struct AiQuote: Decodable, Sendable {
+        public let model, quoteId: String
+        public let perRunMicros, totalMicros, nextAt, expires: Int64
+    }
+    public struct AiReceipt: Decodable, Sendable {
+        public struct Entry: Decodable, Sendable { public let id, model: String; public let cap, expires: Int64; public let active: Int }
+        public let schedule: Entry?
+    }
+    public struct AiInstruction: Sendable {
+        public let prompt, time, timeZone: String
+        public let runs: Int
+        public init(prompt: String, time: String, timeZone: String, runs: Int) {
+            self.prompt=prompt; self.time=time; self.timeZone=timeZone; self.runs=runs
+        }
+    }
+    private func aiScheduleRequest<T: Decodable>(_ op: String, _ account: String, _ input: AiInstruction? = nil,
+                                                 _ fields: [String: Any] = [:], as type: T.Type) async throws -> T {
+        var body = fields
+        body["account"] = account
+        if let input { body["prompt"]=input.prompt; body["time"]=input.time; body["timeZone"]=input.timeZone; body["runs"]=input.runs }
+        return try await send(makeRequest("POST","/api/ai-routines/"+op,body:body),as:type)
+    }
+    public func aiSchedules(_ account: String) async throws -> AiScheduleList { try await aiScheduleRequest("list",account,as:AiScheduleList.self) }
+    public func aiReceipt(_ account: String, id: String) async throws -> AiReceipt {
+        try await aiScheduleRequest("receipt",account,nil,["id":id],as:AiReceipt.self)
+    }
+    public func aiQuote(_ account: String, input: AiInstruction) async throws -> AiQuote {
+        try await aiScheduleRequest("quote",account,input,as:AiQuote.self)
+    }
+    public func enableAiSchedule(_ account: String,input: AiInstruction,id: String,quote: AiQuote) async throws -> AiScheduleList {
+        try await aiScheduleRequest("enable",account,input,["id":id,"consent":"schedule-managed-ai","model":quote.model,
+          "perRunMicros":quote.perRunMicros,"totalMicros":quote.totalMicros,"nextAt":quote.nextAt,"expires":quote.expires,
+          "quoteId":quote.quoteId],as:AiScheduleList.self)
+    }
+    public func revokeAiSchedule(_ account: String,row: AiSchedule) async throws -> AiScheduleList {
+        try await aiScheduleRequest("revoke",account,nil,["id":row.id,"version":row.version],as:AiScheduleList.self)
+    }
+
+    public struct ReminderList: Decodable, Sendable {
+        public struct Schedule: Decodable, Sendable { public let id, title, time, timeZone: String; public let nextAt: Int64 }
+        public let account: String?
+        public let revision: Int
+        public let reminders: [Schedule]
+        public let canEdit: Bool?
+    }
+
+    public func mobileToday(since: Int64) async throws -> TodayActivity {
+        try await send(makeRequest("GET", "/api/today", query: [URLQueryItem(name: "since", value: String(since))]), as: TodayActivity.self)
+    }
+
+    public func mobileReminders() async throws -> ReminderList {
+        try await send(makeRequest("GET", "/api/reminders"), as: ReminderList.self)
+    }
+
+    public func editMobileReminder(scope: ReminderList, id: String, title: String?, time: String, timeZone: String, updating: Bool = false) async throws -> ReminderList {
+        if updating && (scope.canEdit != true || title == nil || !scope.reminders.contains(where: { $0.id == id })) { throw APIError.badURL }
+        guard let account = scope.account else { throw APIError.badURL }
+        var body: [String: Any] = ["account": account, "revision": scope.revision, "id": id]
+        if let title {
+            body["title"] = title
+            body["time"] = time
+            body["timeZone"] = timeZone
+        }
+        let path = updating ? "/api/reminders/update" : (title == nil ? "/api/reminders/remove" : "/api/reminders/create")
+        return try await send(makeRequest("POST", path, body: body), as: ReminderList.self)
+    }
+
+    public struct MobileHistoryScope: Decodable, Sendable {
+        public let account: String
+        public let historyGeneration: Int
+    }
+
+    public struct AccountUsage: Decodable, Sendable {
+        public struct Usage: Decodable, Sendable {
+            public let settled, pending: Int64
+        }
+        let account, unit: String
+        public let available: Int64
+        public let expires: Int64?
+        public let byokTodayUTC: Usage
+        public let byokPendingBeforeTodayUTC: Int64?
+
+        private enum Keys: String, CodingKey { case account, unit, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC }
+
+        public init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Keys.self)
+            account = try fields.decode(String.self, forKey: .account)
+            unit = try fields.decode(String.self, forKey: .unit)
+            available = try fields.decode(Int64.self, forKey: .available)
+            expires = try fields.decode(Int64?.self, forKey: .expires)
+            byokTodayUTC = try fields.decode(Usage.self, forKey: .byokTodayUTC)
+            byokPendingBeforeTodayUTC = fields.contains(.byokPendingBeforeTodayUTC)
+                ? try fields.decode(Int64.self, forKey: .byokPendingBeforeTodayUTC) : nil
+            guard (byokPendingBeforeTodayUTC ?? 0) >= 0 else { throw URLError(.cannotParseResponse) }
+        }
+    }
+
+    public func accountUsage(_ account: String) async throws -> AccountUsage {
+        let result = try await send(makeRequest("GET", "/api/account-usage"), as: AccountUsage.self)
+        guard !account.isEmpty, result.account == account, result.unit == "microUSD" else {
+            throw URLError(.cannotParseResponse)
+        }
+        return result
+    }
+
+    public func mobileHistoryScope() async throws -> MobileHistoryScope {
+        try await send(makeRequest("GET", "/api/mobile-history"), as: MobileHistoryScope.self)
+    }
+
+    public func eraseMobileHistory(_ scope: MobileHistoryScope, language: String) async throws {
+        let body: [String: Any] = ["account": scope.account, "historyGeneration": scope.historyGeneration,
+                                   "confirm": "erase-standalone-history"]
+        var request = try makeRequest("POST", "/api/mobile-history/erase", body: body)
+        request.setValue(language, forHTTPHeaderField: "Accept-Language")
+        try await send(request)
+    }
+
     public func logout() async throws {
         try await send(makeRequest("POST", "/api/auth/logout"))
     }
@@ -816,6 +950,25 @@ public struct CompanionClient: Sendable {
         }
         try Task.checkCancellation()
         return (fleet, waitingThreads)
+    }
+
+    public struct ScopedSendRefusal: LocalizedError, Sendable {
+        public let errorDescription: String?
+    }
+
+    public struct DraftScope: Codable, Hashable, Sendable {
+        public let account: String
+        public let historyGeneration: Int
+        public let threadInstance: UUID
+    }
+
+    public func draftScope(threadId: String) async throws -> DraftScope {
+        guard Self.validRouteID(threadId) else { throw APIError.badURL }
+        let request = try makeRequest("GET", "/api/threads/\(threadId)/messages",
+                                      query: [URLQueryItem(name: "limit", value: "1")])
+        let scope = try await send(request, as: DraftScope.self)
+        guard !scope.account.isEmpty, scope.historyGeneration >= 0 else { throw APIError.badURL }
+        return scope
     }
 
     public func messages(threadId: String, before: String? = nil, limit: Int = 50) async throws -> ThreadPage {
@@ -1323,26 +1476,60 @@ public struct CompanionClient: Sendable {
     public func send(
         text: String,
         to destination: MessageDestination,
-        sendId: String
+        sendId: String,
+        draftScope: DraftScope? = nil,
+        requireAcknowledgement: Bool = false
     ) async throws -> SendReceipt {
         let route: String
         let threadId: String
         switch destination {
         case let .bot(id, selectedThreadId):
             guard Self.validRouteID(id) else { throw APIError.badURL }
-            route = "/api/bots/\(id)/messages"
+            route = "/api/bots/\(id)/" + (draftScope == nil ? "messages" : "scoped-messages")
             threadId = selectedThreadId
         case let .room(id, selectedThreadId):
+            guard draftScope == nil else { throw APIError.badURL }
             guard Self.validRouteID(id) else { throw APIError.badURL }
             route = "/api/groups/\(id)/messages"
             threadId = selectedThreadId
         }
         guard Self.validRouteID(threadId), Self.validSendID(sendId) else { throw APIError.badURL }
-        return try await sendForReceipt(try makeRequest(
-            "POST",
-            route,
-            body: ["text": text, "threadId": threadId, "sendId": sendId]
-        ))
+        var body: [String: Any] = ["text": text, "threadId": threadId, "sendId": sendId]
+        if let draftScope {
+            body["account"] = draftScope.account
+            body["historyGeneration"] = draftScope.historyGeneration
+            body["threadInstance"] = draftScope.threadInstance.uuidString.lowercased()
+        }
+        let request = try makeRequest("POST", route, body: body)
+        guard draftScope != nil || requireAcknowledgement else { return try await sendForReceipt(request) }
+        struct Acknowledgement: Decodable {
+            let ok: Bool
+            let threadId: String
+        }
+        let (data, response) = try await perform(request)
+        if let draftScope, (response as? HTTPURLResponse)?.statusCode == 409 {
+            struct Refusal: Decodable {
+                struct Evidence: Decodable {
+                    let sendId: String
+                    let threadId: String
+                    let scope: DraftScope
+                }
+                let error: String
+                let unadmitted: Evidence
+            }
+            if let refusal = try? JSONDecoder().decode(Refusal.self, from: data),
+               refusal.unadmitted.sendId == sendId, refusal.unadmitted.threadId == threadId,
+               refusal.unadmitted.scope == draftScope {
+                throw ScopedSendRefusal(errorDescription: refusal.error)
+            }
+        }
+        try Self.check(response, data)
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              let ack = try? JSONDecoder().decode(Acknowledgement.self, from: data),
+              ack.ok, ack.threadId == threadId else {
+            throw APIError.transport("The computer sent something this app couldn't read.")
+        }
+        return .sent(threadId: threadId, steered: false)
     }
 
     private static func validRouteID(_ value: String) -> Bool {
@@ -1534,5 +1721,51 @@ public struct CompanionClient: Sendable {
         streamRequest.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         streamRequest.timeoutInterval = 90
         return eventStream(request: streamRequest, session: streamingSession ?? Self.streaming, beforeConnect: { try await validateServerIdentity() })
+    }
+}
+
+public struct DailyReminderDraft {
+    public private(set) var id = UUID().uuidString
+    public var title = ""
+    public var time = "09:00"
+    public let zone: String
+
+    private var account: String?
+
+    public init(zone: String) { self.zone = zone == "GMT" ? "UTC" : zone }
+
+    public mutating func bind(account: String?) {
+        guard self.account != account else { return }
+        self = DailyReminderDraft(zone: zone)
+        self.account = account
+    }
+
+    public mutating func acknowledge(id: String, title: String, time: String, zone: String) {
+        guard self.id == id else { return }
+        self.id = UUID().uuidString
+        let current = self.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let saved = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if current.utf8.elementsEqual(saved.utf8), self.time == time, self.zone == zone {
+            self.title = ""
+        }
+    }
+}
+
+public struct PendingReminderRemoval {
+    public let ticket = UUID()
+    public let id: String
+    public let scope: CompanionClient.ReminderList
+    private let client: UUID
+
+    public init(id: String, scope: CompanionClient.ReminderList, client: UUID) {
+        self.id = id
+        self.scope = scope
+        self.client = client
+    }
+
+    public func matches(ticket: UUID?, list: CompanionClient.ReminderList?, client: UUID) -> Bool {
+        guard let list, let account = scope.account else { return false }
+        return self.ticket == ticket && self.client == client && list.account == account && list.revision == scope.revision &&
+            list.reminders.contains { $0.id == id }
     }
 }

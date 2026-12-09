@@ -3,6 +3,25 @@ import XCTest
 
 final class ThreadNavigationUITests: XCTestCase {
     @MainActor
+    func testBackCenterReturnsToRosterWithFocusedComposer() throws {
+        let app = launchPreview()
+        openGmail(in: app)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        try XCTSkipUnless(app.keyboards.firstMatch.waitForExistence(timeout: 10),
+                          "Disconnect the hardware keyboard to exercise the software keyboard.")
+        input.typeText("Unsent navigation test")
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Unsent navigation test"), object: input)
+        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 20), .completed)
+        XCTAssertEqual(input.value as? String, "Unsent navigation test")
+        let back = app.buttons["Back"]
+        XCTAssertTrue(back.isHittable)
+        back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testRosterShowsFolderThreadsAndSwitchesLocally() {
         let app = launchPreview()
         openGmail(in: app)
@@ -57,6 +76,49 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].exists)
         XCTAssertEqual(app.buttons["threads-toggle.preview-pepper"].value as? String, "Expanded, 3 threads")
+    }
+
+    @MainActor
+    func testOpeningThreadsFromSlashButtonPreservesUnsentDraft() {
+        let app = launchPreview()
+        openGmail(in: app)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        input.tap()
+        input.typeText("Unsent manual command draft")
+        app.buttons["Slash commands"].tap()
+        let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
+        XCTAssertTrue(threads.waitForExistence(timeout: 15))
+        threads.tap()
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertEqual(input.value as? String, "Unsent manual command draft")
+    }
+
+    @MainActor
+    func testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone() {
+        let app = launchPreview(standalone: true)
+        openGmail(in: app)
+        app.buttons["Slash commands"].tap()
+        let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
+        XCTAssertTrue(threads.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/steer")).firstMatch.exists)
+        app.buttons["Close slash commands"].tap()
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        input.tap()
+        input.typeText("/steer")
+        XCTAssertEqual(input.value as? String, "/steer")
+        XCTAssertFalse(app.buttons["Close slash commands"].exists)
+
+        selectThread("preview-icloud", title: "Triage iCloud", in: app)
+        input.tap()
+        input.typeText("/thr")
+        XCTAssertEqual(input.value as? String, "/thr")
+        XCTAssertTrue(threads.waitForExistence(timeout: 15))
+        app.buttons["Close slash commands"].tap()
+        selectThread("preview-gmail", title: "Triage Gmail", in: app)
+        XCTAssertEqual(input.value as? String, "/steer")
     }
 
     @MainActor
@@ -121,7 +183,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchPreview() -> XCUIApplication {
+    private func launchPreview(standalone: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.terminate()
@@ -132,6 +194,7 @@ final class ThreadNavigationUITests: XCTestCase {
             "-companion.onboarding.welcomeSeen", "YES",
             "-companion.onboarding.notificationsSeen", "YES"
         ]
+        if standalone { app.launchArguments.append("-standalone-threads-preview") }
         app.launch()
         if app.buttons["Connect computer"].exists {
             app.terminate()
@@ -170,7 +233,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let header = app.buttons["thread-switcher"]
         let expected = NSPredicate(format: "label == %@", "Switch thread: \(title)")
         let appeared = XCTNSPredicateExpectation(predicate: expected, object: header)
-        XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [appeared], timeout: 15), .completed)
     }
 
     @MainActor

@@ -2,10 +2,17 @@ import { draftKeys, unsealDraft } from "../../electron/mobile-desktop-envelope.m
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { join } from "node:path";
-import { Ledger } from "../../apps/ai-pilot/ledger.mjs";
+import { digest, Ledger } from "../../apps/ai-pilot/ledger.mjs";
 import { pilotServer } from "../../apps/ai-pilot/server.mjs";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
+
+const specOverride=vi.hoisted(()=>({}));
+vi.mock("../../apps/ai-pilot/mobile-openai-specs.mjs",()=>({
+  reviewedOpenAISpec:()=>({project:"proj_fixture",tariff:"fixture-standard",model:"fixture",revision:"one",tier:"default",currency:"USD",
+    validFrom:0,expiresAt:4102444800000,contextTokens:100000,maxOutput:32,
+    usdPerMillion:{input:"1",cached:"0.5",output:"2"},...specOverride}),
+}));
 
 let fixture;
 beforeEach(async () => { fixture = await startMobileFixture(); });
@@ -166,15 +173,44 @@ it("continues a web OpenRouter conversation natively only after its owner select
   const bot = (await (await request(token,"/api/bots")).json()).bots.find(b=>b.threadId===thread);
   const send = {threadId:thread,sendId:crypto.randomUUID(),text:"And in French?"};
   const route = "/api/bots/"+bot.id+"/messages", respond="/api/threads/"+thread+"/respond";
-  const currentCard = async () => (await (await request(token,"/api/threads/"+thread+"/messages")).json()).messages.at(-1).card;
+  const currentMessage = async () => (await (await request(token,"/api/threads/"+thread+"/messages")).json()).messages.at(-1);
+  const currentCard = async () => (await currentMessage()).card;
   expect((await request(token,route,send)).status).toBe(409);
-  let card=await currentCard();
+  const original = await currentMessage();
+  let card=original.card;
   const choice=label=>({requestId:card.requestId,behavior:"answer",message:label});
   expect((await request(other,respond,choice(card.options[0]))).status).toBe(409);
   expect((await request(token,respond,choice(card.options[1]))).status).toBe(200);
   expect((await (await fixture.call("/threads",web)).json()).threads[0].provider).toBe("openrouter");
+  const stale = card;
+  send.text = "Translate a different sentence";
   expect((await request(token,route,send)).status).toBe(409);
-  card=await currentCard();
+  const replacement = await currentMessage();
+  card = replacement.card;
+  expect(stale.options).toHaveLength(2);
+  for (const message of stale.options) {
+    expect((await request(token,respond,{requestId:stale.requestId,behavior:"answer",message})).status).toBe(409);
+    expect((await currentCard()).requestId).toBe(card.requestId);
+  }
+  const page = "/api/threads/"+thread+"/messages?around=";
+  expect((await request(token,page+original.id)).status).toBe(404);
+  const freshPage = await (await request(token,page+replacement.id)).json();
+  expect(freshPage.activeLeafId).toBe(replacement.id);
+  expect(freshPage.messages.at(-1).card.requestId).toBe(card.requestId);
+  expect((await request(token,respond,{...choice(card.options[0]),requestId:send.sendId})).status).toBe(409);
+  expect(card.requestId).not.toBe(stale.requestId);
+  expect(replacement.id).not.toBe(original.id);
+  expect(card.requestId).toMatch(/^offer-[a-f0-9]{64}$/);
+  expect((await currentCard()).requestId).toBe(card.requestId);
+  expect(fixture.generations).toHaveLength(1);
+  expect(fixture.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+  fixture.config.managedLimits.enabled = false;
+  fixture.save();
+  expect((await request(token,respond,choice(card.options[0]))).status).toBe(503);
+  expect((await currentCard()).requestId).toBe(card.requestId);
+  expect((await (await fixture.call("/threads",web)).json()).threads[0].provider).toBe("openrouter");
+  fixture.config.managedLimits.enabled = true;
+  fixture.save();
   expect((await request(token,respond,choice(card.options[0]))).status).toBe(200);
   expect((await request(token,route,send)).status).toBe(200);
   expect((await (await fixture.call("/threads",web)).json()).threads[0].provider).toBe("managed");
@@ -318,14 +354,16 @@ it("keeps a stopped native turn interrupted if a supplier finishes and charges i
     .get("alice",body.sendId).state).toBe("settled");
 });
 
-it("releases a managed attempt even if historical personal usage reused its id", async () => {
+it("releases a proven-unsent managed attempt even if a legacy personal row appears after reservation", async () => {
   const token = await signIn("alice");
   fixture.grant("alice");
   const {bots:[bot]} = await (await request(token,"/api/bots")).json();
   const sendId = randomUUID();
-  fixture.ledger.db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES (?,?,?,?,?,?)")
-    .run("alice",sendId,Date.now(),"fixture","old-key",1);
-  fixture.behavior.beforeKey = async () => { throw Error("fixture key failure"); };
+  fixture.behavior.beforeKey = async () => {
+    fixture.ledger.db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES (?,?,?,?,?,?)")
+      .run("alice",sendId,Date.now(),"fixture","old-key",1);
+    throw Error("fixture key failure");
+  };
   const response = await request(token,"/api/bots/" + bot.id + "/messages",{threadId:bot.threadId,sendId,text:"Try"});
   expect(response.status).toBe(503);
   expect(fixture.ledger.db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND id=?").get("alice",sendId)).toBeUndefined();
@@ -607,4 +645,988 @@ it("exports a whole private mobile conversation in the formats the original shar
   expect(await markdown.text()).toContain("**StartupBot:**\n\nTrả lời 53");
   expect((await request(alice,route+"?format=zip")).status).toBe(400);
   expect((await request(await signIn("bob"),route)).status).toBe(404);
+});
+
+it("fences late web and native writes across two gateway connections", async () => {
+  fixture.settings.mobileDesktopHandoff = true;
+  const token = await signIn("alice","allow"), cookie = await fixture.login("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const input = {threadId:bot.threadId,sendId:randomUUID(),text:"Mở MISA trên máy tính"};
+  const peer = new Ledger(fixture.file), server = pilotServer(peer,fixture.settings,fixture.http);
+  let releaseDraft, releaseWeb;
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    const erase = () => fetch("http://127.0.0.1:"+server.address().port+"/mobile/history/erase",{
+      method:"POST",headers:{cookie,origin:fixture.settings.mobileOrigin,"content-type":"application/json"},
+      body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"}),
+    });
+    const draftGate = new Promise(resolve => { releaseDraft = resolve; });
+    const draftEntered = new Promise(resolve => {
+      fixture.behavior.desktopDraft = async () => {
+        resolve();
+        await draftGate;
+        return {state:"choose",devices:[{id:randomUUID(),name:"Fixture",code:"fixture"}]};
+      };
+    });
+    const native = request(token,"/api/bots/"+bot.id+"/messages",input);
+    await draftEntered;
+    expect((await erase()).status).toBe(409);
+    const authGate = new Promise(resolve => { releaseWeb = resolve; });
+    const webEntered = new Promise(resolve => {
+      fixture.behavior.beforeMe = async () => {
+        delete fixture.behavior.beforeMe;
+        resolve();
+        await authGate;
+      };
+    });
+    const web = fixture.call("/send",cookie,{account:"alice",thread:bot.threadId,id:randomUUID(),save:true,prompt:"old"});
+    await webEntered;
+    peer.db.prepare("UPDATE mobile_history_writers SET expires=0 WHERE owner='alice'").run();
+    expect((await erase()).status).toBe(200);
+    releaseWeb();
+    releaseDraft();
+    expect((await web).status).toBe(409);
+    expect((await native).status).toBe(409);
+    expect(peer.db.prepare("SELECT * FROM mobile_native_choices").all()).toEqual([]);
+    expect(peer.db.prepare("SELECT * FROM mobile_threads").all()).toEqual([]);
+  } finally {
+    releaseWeb?.();
+    releaseDraft?.();
+    await new Promise(resolve => server.close(resolve));
+    peer.db.close();
+  }
+});
+
+it("keeps a retired worker's buffered and late supplier text out of fresh native feeds and web streams", async () => {
+  const token = await signIn("alice"), cookie = await fixture.login("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const peer = new Ledger(fixture.file), server = pilotServer(peer,fixture.settings,fixture.http);
+  const streams = [];
+  let feed;
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    fixture.behavior.delay = 15000;
+    fixture.behavior.onProviderStream = stream => streams.push(stream);
+    const native = request(token,"/api/bots/"+bot.id+"/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"native"});
+    await expect.poll(() => streams.length).toBe(1);
+    streams[0].delta("retired prefix");
+    const web = await fixture.call("/send",cookie,{account:"alice",thread:randomUUID(),id:randomUUID(),save:true,prompt:"web"});
+    expect(web.status).toBe(200);
+    peer.db.exec("UPDATE mobile_history_writers SET expires=0; UPDATE mobile_turns SET created=0");
+    const erased = await fetch("http://127.0.0.1:"+server.address().port+"/mobile/history/erase",{
+      method:"POST",headers:{cookie,origin:fixture.settings.mobileOrigin,"content-type":"application/json"},
+      body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"}),
+    });
+    expect(erased.status).toBe(200);
+    feed = await previewFeed(token);
+    expect((await feed.next()).kind).toBe("hello");
+    streams[0].delta("late native");
+    streams[1].delta("late web");
+    const next = feed.next();
+    expect(await Promise.race([next,new Promise(resolve => setTimeout(()=>resolve("silent"),1100))])).toBe("silent");
+    streams.forEach(stream => stream.finish());
+    expect((await native).status).toBe(409);
+    expect(await web.text()).not.toContain("late web");
+    expect(peer.db.prepare("SELECT state,cost FROM requests WHERE owner='alice'").all()).toEqual([{state:"settled",cost:100},{state:"settled",cost:100}]);
+    expect((await next)?.kind).not.toBe("runtime");
+  } finally {
+    await feed?.close();
+    await new Promise(resolve => server.close(resolve));
+    peer.db.close();
+  }
+});
+
+it("binds companion history confirmation to its signed-in account and original generation", async () => {
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  const scope = await (await request(alice,"/api/mobile-history")).json();
+  expect(scope).toEqual({account:"alice",historyGeneration:0});
+  const {bots:[original]} = await (await request(alice,"/api/bots")).json();
+  const erase = (token, changes = {}) => request(token,"/api/mobile-history/erase",{
+    ...scope,confirm:"erase-standalone-history",...changes,
+  });
+  expect((await erase(bob)).status).toBe(409);
+  expect((await erase(alice,{confirm:""})).status).toBe(400);
+  expect((await erase(alice)).status).toBe(200);
+  expect((await request(alice,"/api/threads/"+original.threadId+"/messages")).status).toBe(404);
+  const {bots:[fresh]} = await (await request(alice,"/api/bots")).json();
+  expect(fresh.threadId).not.toBe(original.threadId);
+  expect((await erase(alice)).status).toBe(200);
+  expect((await request(alice,"/api/threads/"+fresh.threadId+"/messages")).status).toBe(200);
+});
+
+it("returns the active-turn erasure instruction in the mobile client's requested language", async () => {
+  const token = await signIn("alice");
+  fixture.ledger.db.prepare("INSERT INTO mobile_history_writers VALUES (?,?,?)").run(randomUUID(),"alice",Date.now()+60000);
+  for (const [language,notice] of [["vi","Hãy chờ lượt chat hiện tại hoàn tất rồi thử lại."],["en","Wait for the current chat request to finish, then try again."]]) {
+    const response = await fetch(fixture.url+"/api/mobile-history/erase",{method:"POST",
+      headers:{authorization:"Bearer "+token,"content-type":"application/json","accept-language":language},
+      body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"})});
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({error:notice});
+  }
+});
+
+it.each(["cancel","replace","expire","repin","provider"])("preserves the personal payer when another connection changes a native wallet choice (%s)", async change => {
+  fixture.settings.openRouterOAuth = true;
+  const account = "alice", web = await fixture.login(account), thread = randomUUID();
+  const post = (path,body) => fixture.call(path,web,{account,...body});
+  const {url} = await (await post("/provider/start",{})).json();
+  expect((await post("/provider/complete",{state:new URL(url).searchParams.get("state"),code:"fixture-code"})).status).toBe(200);
+  expect(await (await post("/send",{thread,id:randomUUID(),prompt:"Hello",provider:"openrouter",save:true})).text()).toContain("complete");
+  fixture.grant(account);
+  const token = await signIn(account);
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const sendId = randomUUID();
+  const offer = () => request(token,"/api/bots/"+bot.id+"/messages",{threadId:thread,sendId,text:"More"});
+  expect((await offer()).status).toBe(409);
+  const earlier = fixture.ledger.db.prepare("SELECT prompt FROM mobile_native_choices").get();
+  const firstPage = await (await request(token,"/api/threads/"+thread+"/messages")).json();
+  expect((await offer()).status).toBe(409);
+  const {messages} = await (await request(token,"/api/threads/"+thread+"/messages")).json();
+  const card = messages.at(-1).card;
+  expect(card.requestId).not.toBe(firstPage.messages.at(-1).card.requestId);
+  const other = new Ledger(fixture.file);
+  const tx = fixture.ledger.tx.bind(fixture.ledger);
+  let changed = false;
+  fixture.ledger.tx = work => {
+    const result = tx(work);
+    if (!changed && result?.id === sendId && result.provider === "managed") {
+      const sql = {
+        cancel:"DELETE FROM mobile_native_choices WHERE owner=? AND thread=?",
+        replace:"UPDATE mobile_native_choices SET prompt=? WHERE owner=? AND thread=?",
+        expire:"UPDATE mobile_native_choices SET expires=0 WHERE owner=? AND thread=?",
+        provider:"UPDATE mobile_byok_threads SET provider='future' WHERE owner=? AND thread=?",
+        repin:"UPDATE mobile_byok_threads SET keyHash='replacement' WHERE owner=? AND thread=?",
+      }[change];
+      const args = change === "replace" ? [earlier.prompt,account,thread] : [account,thread];
+      changed = other.db.prepare(sql).run(...args).changes === 1;
+    }
+    return result;
+  };
+  try {
+    const response = await request(token,"/api/threads/"+thread+"/respond",{requestId:card.requestId,behavior:"answer",message:card.options[0]});
+    expect(changed).toBe(true);
+    expect(response.status).toBe(409);
+    expect(other.db.prepare("SELECT count(*) n FROM mobile_native_choices").get().n).toBe(Number(change !== "cancel"));
+    expect(other.db.prepare("SELECT count(*) n FROM mobile_byok_threads").get().n).toBe(1);
+    expect(other.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+    expect(fixture.generations).toHaveLength(1);
+  } finally {
+    other.db.close();
+  }
+});
+
+it("pins and prices each task model and replays its receipt independently of current settings", async () => {
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  fixture.grant("alice");
+  const initial = fixture.config.model;
+  const alternative = {model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternative];
+  fixture.save();
+  const list = await (await request(alice,"/api/instances")).json();
+  const [instance] = list.instances;
+  expect(instance.models.options.map(m => m.id)).toEqual([initial,alternative.model]);
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const path = "/api/bots/" + bot.id;
+  const patch = (token,suffix,body) => fetch(fixture.url + path + suffix,{method:"PATCH",
+    headers:{authorization:"Bearer " + token,"content-type":"application/json"},body:JSON.stringify(body)});
+  const selection = {instanceId:instance.instanceId,model:alternative.model};
+  const taskPatch = {modelSelection:selection,requireAvailableModel:true};
+  expect((await patch(bob,"/tasks/" + bot.threadId,taskPatch)).status).toBe(404);
+  expect((await patch(alice,"/model",{...selection,instanceId:"openrouter"})).status).toBe(400);
+  const updatedDefault = await (await patch(alice,"/model",selection)).json();
+  expect(updatedDefault.bot.modelSelection).toEqual(selection);
+  expect(updatedDefault.bot.tasks.find(t => t.threadId === bot.threadId).modelSelection.model).toBe(initial);
+  expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(200);
+  const {bot:withTask} = await (await request(alice,path + "/tasks",{title:"Other"})).json();
+  expect(withTask.tasks.find(t => t.threadId === withTask.threadId).modelSelection).toEqual(selection);
+  expect((await patch(alice,"/tasks/" + withTask.threadId,{...taskPatch,modelSelection:{...selection,model:initial}})).status).toBe(200);
+  const gate = Promise.withResolvers();
+  fixture.behavior.chatGate = gate.promise;
+  const send = {threadId:bot.threadId,sendId:randomUUID(),text:"Hello"};
+  const sending = request(alice,path + "/messages",send);
+  try {
+    await expect.poll(() => fixture.generations.length).toBe(1);
+    expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(409);
+  } finally {
+    gate.resolve();
+  }
+  expect((await sending).status).toBe(200);
+  expect(fixture.generations[0]).toMatchObject({model:alternative.model,max_tokens:37,provider:{max_price:{prompt:0.5,completion:2}}});
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
+  expect((await request(alice,path + "/messages",{...send,model:initial})).status).toBe(409);
+  const changedTask = {...taskPatch,modelSelection:{...selection,model:initial}};
+  const secondDevice = await signIn("alice");
+  expect((await patch(secondDevice,"/tasks/" + bot.threadId,changedTask)).status).toBe(200);
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
+  expect((await request(alice,path + "/messages",{...send,model:initial})).status).toBe(409);
+  expect((await patch(alice,"/tasks/" + bot.threadId,taskPatch)).status).toBe(200);
+  fixture.config.mobileModels[0].maxOutput = 38;
+  fixture.save();
+  expect((await request(alice,path + "/messages",send)).status).toBe(200);
+  fixture.config.mobileModels = [];
+  fixture.save();
+  for (const retry of [send,{...send,model:alternative.model}]) {
+    const receipt = await request(alice,path + "/messages",retry);
+    expect(receipt.status).toBe(200);
+    expect(await receipt.json()).toEqual({ok:true,threadId:bot.threadId});
+  }
+  expect((await request(alice,path + "/messages",{...send,text:"Different"})).status).toBe(409);
+  expect((await request(alice,path + "/messages",{...send,threadId:withTask.threadId})).status).toBe(409);
+  expect(fixture.ledger.db.prepare("SELECT count(*) n,sum(cost) cost FROM requests WHERE owner='alice'").get())
+    .toEqual({n:1,cost:100});
+  const next = {...send,sendId:randomUUID()};
+  expect((await request(alice,path + "/messages",next)).status).toBe(409);
+  expect(fixture.ledger.db.prepare("SELECT id FROM requests WHERE id=?").get(next.sendId)).toBeUndefined();
+  expect(fixture.generations).toHaveLength(1);
+});
+
+it("serializes a model change on a second gateway against the sending gateway's running turn", async () => {
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const alternative = {model:"fixture/other",maxOutput:10,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternative];
+  fixture.save();
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const base = "/api/bots/" + bot.id;
+  const other = new Ledger(fixture.file);
+  const service = pilotServer(other,fixture.settings,fixture.http);
+  service.listen(0,"127.0.0.1");
+  await once(service,"listening");
+  const started = Promise.withResolvers(), resume = Promise.withResolvers();
+  fixture.behavior.beforeKey = async () => { started.resolve(); await resume.promise; };
+  const patch = () => fetch("http://127.0.0.1:" + service.address().port + base + "/tasks/" + bot.threadId,{
+    method:"PATCH",headers:{authorization:"Bearer " + alice,"content-type":"application/json"},
+    body:JSON.stringify({requireAvailableModel:true,modelSelection:{instanceId:bot.modelSelection.instanceId,model:alternative.model}}),
+  });
+  const sending = request(alice,base + "/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"first"});
+  try {
+    await started.promise;
+    expect((await patch()).status).toBe(409);
+    resume.resolve();
+    expect((await sending).status).toBe(200);
+    expect((await patch()).status).toBe(200);
+    expect((await request(alice,base + "/messages",{threadId:bot.threadId,sendId:randomUUID(),text:"second"})).status).toBe(200);
+    expect(fixture.generations.map(g => g.model)).toEqual([fixture.config.model,alternative.model]);
+  } finally {
+    resume.resolve();
+    await sending;
+    await new Promise(resolve => service.close(resolve));
+    other.db.close();
+  }
+});
+
+it("replays an explicit model on a computer-needed receipt without charging for inference", async () => {
+  fixture.settings.mobileAccountChat = true;
+  const alice = await signIn("alice");
+  const { bots: [bot] } = await (await request(alice, "/api/bots")).json();
+  const path = "/api/bots/" + bot.id + "/messages";
+  const body = {threadId:bot.threadId, sendId:randomUUID(), text:"Mở Excel", model:fixture.config.model};
+  expect((await request(alice,path,body)).status).toBe(200);
+  expect((await request(alice,path,body)).status).toBe(200);
+  expect((await request(alice,path,{...body,model:"another/model"})).status).toBe(409);
+  expect(fixture.generations).toEqual([]);
+});
+
+it("binds a wallet confirmation across gateways to its offer, payer and model terms", async () => {
+  fixture.settings.openRouterOAuth = true;
+  const account = "alice", web = await fixture.login(account), thread = randomUUID();
+  const alternate = {model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternate];
+  fixture.save();
+  const post = (path,body) => fixture.call(path,web,{account,...body});
+  const {url} = await (await post("/provider/start",{})).json();
+  await post("/provider/complete",{state:new URL(url).searchParams.get("state"),code:"fixture-code"});
+  expect(await (await post("/send",{thread,id:randomUUID(),prompt:"Hello",provider:"openrouter",save:true})).text()).toContain("complete");
+  fixture.grant(account);
+  const token = await signIn(account);
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const send = {threadId:thread,sendId:randomUUID(),text:"Continue",model:alternate.model};
+  const offer = () => request(token,"/api/bots/"+bot.id+"/messages",send);
+  const page = "/api/threads/"+thread;
+  const card = async () => (await (await request(token,page+"/messages")).json()).messages.at(-1).card;
+  expect((await offer()).status).toBe(409);
+  const stale = await card();
+  const other = new Ledger(fixture.file);
+  const server = pilotServer(other,fixture.settings,fixture.http);
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    const answer = (choice,index=0) => fetch("http://127.0.0.1:"+server.address().port+page+"/respond",{
+      method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},
+      body:JSON.stringify({requestId:choice.requestId,behavior:"answer",message:choice.options[index]})});
+    expect((await offer()).status).toBe(409);
+    const fresh = await card();
+    for (const index of [0,1]) expect((await answer(stale,index)).status).toBe(409);
+    for (const models of [[],[{...alternate,maxOutput:38}],[{...alternate,maxOutputUsdPerMillion:3}]]) {
+      fixture.config.mobileModels = models;
+      fixture.save();
+      expect((await answer(fresh)).status).toBe(409);
+      expect(await card()).toEqual(fresh);
+    }
+    fixture.config.mobileModels = [alternate];
+    fixture.save();
+    const db = other.db;
+    const pin = db.prepare("SELECT keyHash FROM mobile_byok_threads WHERE thread=?").get(thread);
+    const repin = db.prepare("UPDATE mobile_byok_threads SET keyHash=? WHERE thread=?");
+    repin.run("replacement",thread);
+    expect((await answer(fresh)).status).toBe(409);
+    repin.run(pin.keyHash,thread);
+    const changeProvider = db.prepare("UPDATE mobile_byok_threads SET provider=? WHERE thread=?");
+    changeProvider.run("future",thread);
+    expect((await answer(fresh)).status).toBe(409);
+    expect(db.prepare("SELECT provider FROM mobile_byok_threads WHERE thread=?").get(thread).provider).toBe("future");
+    changeProvider.run("openrouter",thread);
+    db.prepare("UPDATE mobile_thread_models SET model=? WHERE thread=?").run(alternate.model,thread);
+    expect((await answer(fresh)).status).toBe(409);
+    const devices = JSON.parse(db.prepare("SELECT devices FROM mobile_native_choices").get().devices);
+    db.prepare("UPDATE mobile_native_choices SET devices=?").run(JSON.stringify(devices.map(({id,label})=>({id,label}))));
+    const legacy = await card();
+    expect((await answer(legacy)).status).toBe(409);
+    expect((await answer(legacy,1)).status).toBe(200);
+    expect(db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+    expect(fixture.generations).toHaveLength(1);
+    db.prepare("UPDATE mobile_thread_models SET model=? WHERE thread=?").run(fixture.config.model,thread);
+    expect((await offer()).status).toBe(409);
+    expect((await answer(await card())).status).toBe(200);
+    expect(fixture.generations[1]).toMatchObject({model:alternate.model,max_tokens:37,provider:{max_price:{prompt:0.5,completion:2}}});
+    expect((await request(token,"/api/bots/"+bot.id+"/messages",send)).status).toBe(200);
+    expect(fixture.generations).toHaveLength(2);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    other.db.close();
+  }
+});
+
+it.each(["interrupted","stopped"])("does not infer a legacy preference from a new %s override", async state => {
+  const account = "alice", web = await fixture.login(account), thread = randomUUID();
+  fixture.grant(account);
+  const alternate = {model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2};
+  fixture.config.mobileModels = [alternate];
+  fixture.save();
+  const send = (fields) => fixture.call("/send",web,{account,thread,id:randomUUID(),prompt:"Hello",save:true,...fields});
+  const id = randomUUID();
+  if (state === "interrupted") {
+    fixture.behavior.disconnect = true;
+    expect(await (await send({id,model:alternate.model})).text()).toContain("interrupted");
+    fixture.behavior.disconnect = false;
+  } else {
+    fixture.settings.mobileAccountChat = true;
+    expect((await send({prompt:"Mở Excel"})).status).toBe(200);
+    const token = await signIn(account);
+    const {bots} = await (await request(token,"/api/bots")).json();
+    const base = "/api/bots/" + bots.find(bot => bot.threadId === thread).id;
+    const gate = Promise.withResolvers();
+    fixture.behavior.chatGate = gate.promise;
+    fixture.behavior.ignoreProviderAbort = true;
+    const sending = request(token,base+"/messages",{threadId:thread,sendId:id,text:"Hello",model:alternate.model});
+    try {
+      await expect.poll(() => fixture.generations.length).toBe(1);
+      expect((await request(token,base+"/interrupt",{threadId:thread,turnId:id})).status).toBe(200);
+    } finally {
+      gate.resolve();
+    }
+    expect((await sending).status).toBe(200);
+  }
+  const db = fixture.ledger.db;
+  expect(db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?").get(account,id).state).toBe(state);
+  expect(db.prepare("SELECT model FROM mobile_turn_models WHERE owner=? AND id=?").get(account,id).model).toBe(alternate.model);
+  expect(db.prepare("SELECT model FROM mobile_thread_models WHERE owner=? AND thread=?").get(account,thread)).toBeUndefined();
+  expect(await (await send({})).text()).toContain("complete");
+  expect(fixture.generations.map(g => g.model)).toEqual([alternate.model,fixture.config.model]);
+});
+
+it("proves busy and full scoped sends were not admitted without certifying a lost acknowledgement", async () => {
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const threadId = bot.threadId, path = "/api/bots/"+bot.id+"/scoped-messages";
+  const page = await (await request(alice,"/api/threads/"+threadId+"/messages?limit=1")).json();
+  const scope = {account:page.account,historyGeneration:page.historyGeneration,threadInstance:page.threadInstance};
+  const body = {...scope,threadId,sendId:randomUUID(),text:"Fixture draft"};
+  const seed = fixture.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,state,created) VALUES (?,?,?,?,?,?)");
+  const clear = fixture.ledger.db.prepare("DELETE FROM mobile_turns WHERE owner=? AND thread=?");
+  const turn = fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?");
+  for (const [state,count] of [["running",1],["complete",80]]) {
+    for (let i=0;i<count;i++) seed.run("alice",threadId,randomUUID(),"Fixture",state,Date.now());
+    const response = await request(alice,path,body);
+    expect(response.status).toBe(409);
+    expect((await response.json()).unadmitted).toEqual({sendId:body.sendId,threadId,scope});
+    expect(turn.get("alice",body.sendId)).toBeUndefined();
+    expect(fixture.generations).toHaveLength(0);
+    clear.run("alice",threadId);
+  }
+  const controller = new AbortController();
+  fixture.behavior.onProviderStream = () => controller.abort();
+  await expect(fetch(fixture.url+path,{method:"POST",headers:{authorization:"Bearer "+alice,"content-type":"application/json"},
+    body:JSON.stringify(body),signal:controller.signal})).rejects.toMatchObject({name:"AbortError"});
+  await vi.waitFor(() => expect(turn.get("alice",body.sendId)?.state).toBe("complete"));
+  const conflict = await request(alice,path,{...body,text:"Different fixture"});
+  expect(conflict.status).toBe(409);
+  expect(await conflict.json()).not.toHaveProperty("unadmitted");
+  const replay = await request(alice,path,body);
+  expect(await replay.json()).toEqual({ok:true,threadId});
+  expect(fixture.generations).toHaveLength(1);
+});
+
+it("binds a scoped draft to the thread lifetime even when the public ID is reused", async () => {
+  const alice = await signIn("alice");
+  const cookie = await fixture.login("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const threadId = bot.threadId, base = "/api/bots/"+bot.id;
+  const page = "/api/threads/"+threadId+"/messages?limit=1";
+  const read = async () => (await request(alice,page)).json();
+  const {account,historyGeneration,threadInstance,messages} = await read();
+  expect({account,historyGeneration,messages}).toEqual({account:"alice",historyGeneration:0,messages:[]});
+  expect(threadInstance).toMatch(/^[0-9a-f-]{36}$/);
+  expect((await read()).threadInstance).toBe(threadInstance);
+  const send = {account,historyGeneration,threadInstance,threadId,sendId:randomUUID(),text:"private draft"};
+  const post = body => request(alice,base+"/scoped-messages",body);
+  for (const field of ["account","historyGeneration","threadInstance"])
+    expect((await post({...send,[field]:undefined})).status).toBe(400);
+  expect((await post({...send,historyGeneration:1})).status).toBe(409);
+  expect((await post({...send,account:"bob"})).status).toBe(409);
+  const sibling = (await (await request(alice,base+"/tasks",{title:"Other"})).json()).bot.threadId;
+  expect(sibling).not.toBe(threadId);
+  expect((await request(alice,"/api/threads/"+sibling+"/messages")).status).toBe(200);
+  expect((await post({...send,threadId:sibling})).status).toBe(409);
+  fixture.ledger.db.prepare("UPDATE mobile_native_task_groups SET bot=thread WHERE owner=? AND thread=?").run(account,sibling);
+  try {
+    expect((await request(alice,"/api/bots/"+sibling+"/scoped-messages",send)).status).toBe(409);
+  } finally {
+    fixture.ledger.db.prepare("UPDATE mobile_native_task_groups SET bot=? WHERE owner=? AND thread=?").run(bot.id,account,sibling);
+  }
+  expect(fixture.ledger.db.prepare("SELECT count(*) n FROM mobile_turns").get().n).toBe(0);
+  expect(fixture.ledger.db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
+  const removed = await fetch(fixture.url+base+"/tasks/"+threadId,{
+    method:"DELETE",headers:{authorization:"Bearer "+alice},
+  });
+  expect(removed.status).toBe(200);
+  expect((await post(send)).status).toBe(409);
+  expect(fixture.generations).toHaveLength(0);
+  const recreated = await fixture.call("/send",cookie,{account,thread:threadId,id:randomUUID(),prompt:"replacement",save:true});
+  expect(await recreated.text()).toContain("complete");
+  const fresh = await read();
+  expect(fresh.historyGeneration).toBe(historyGeneration);
+  expect(fresh.threadInstance).not.toBe(threadInstance);
+  expect((await post(send)).status).toBe(409);
+  expect(fixture.generations).toHaveLength(1);
+  const current = {...send,threadInstance:fresh.threadInstance};
+  expect((await post(current)).status).toBe(200);
+  expect((await post(current)).status).toBe(200);
+  expect(fixture.generations).toHaveLength(2);
+  expect((await request(alice,"/api/mobile-history/erase",{account,historyGeneration,confirm:"erase-standalone-history"})).status).toBe(200);
+  expect((await post(current)).status).toBe(409);
+});
+
+it("rechecks a draft in the admission transaction after a second gateway replaces the thread", async () => {
+  const alice = await signIn("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const threadId = bot.threadId;
+  const {account,historyGeneration,threadInstance} = await (await request(alice,"/api/threads/"+threadId+"/messages")).json();
+  const other = new Ledger(fixture.file);
+  const checkPayer = fixture.ledger.assertRequestPayer.bind(fixture.ledger);
+  const hook = vi.spyOn(fixture.ledger,"assertRequestPayer").mockImplementationOnce((...args) => {
+    const result = checkPayer(...args);
+    other.tx(() => {
+      other.db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(account,threadId);
+      other.db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(account,threadId,"Replacement",Date.now());
+    });
+    return result;
+  });
+  try {
+    const response = await request(alice,"/api/bots/"+bot.id+"/scoped-messages",
+      {account,historyGeneration,threadInstance,threadId,sendId:randomUUID(),text:"private draft"});
+    expect(hook).toHaveBeenCalledOnce();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({error:"thread_changed"});
+    expect(fixture.generations).toHaveLength(0);
+    for (const table of ["mobile_turns","requests","mobile_history_writers"])
+      expect(other.db.prepare("SELECT count(*) n FROM "+table).get().n).toBe(0);
+  } finally {
+    hook.mockRestore();
+    other.db.close();
+  }
+});
+
+it("shares the authenticated draft scope across gateway connections without exporting it to another account", async () => {
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const page = "/api/threads/"+bot.threadId+"/messages?limit=1";
+  const original = await (await request(alice,page)).json();
+  expect((await request(bob,page)).status).toBe(404);
+  const peer = new Ledger(fixture.file);
+  const server = pilotServer(peer,fixture.settings,fixture.http);
+  try {
+    server.listen(0,"127.0.0.1");
+    await once(server,"listening");
+    const response = await fetch("http://127.0.0.1:"+server.address().port+page,{
+      headers:{authorization:"Bearer "+alice},
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({account:"alice",historyGeneration:0,threadInstance:original.threadInstance});
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+    peer.db.close();
+  }
+});
+
+it("rejects a deleted draft scope on both the replacement and a sibling under its new bot without changing chat or billing", async () => {
+  const alice = await signIn("alice"), cookie = await fixture.login("alice");
+  fixture.grant("alice");
+  const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
+  const base = "/api/bots/"+bot.id, original = bot.threadId;
+  const read = async thread => (await request(alice,"/api/threads/"+thread+"/messages?limit=1")).json();
+  const {account,historyGeneration,threadInstance} = await read(original);
+  const sibling = (await (await request(alice,base+"/tasks",{title:"Sibling"})).json()).bot.threadId;
+  const removed = await fetch(fixture.url+base+"/tasks/"+original,{
+    method:"DELETE",headers:{authorization:"Bearer "+alice},
+  });
+  expect(removed.status).toBe(200);
+  const {db} = fixture.ledger;
+  db.prepare("UPDATE mobile_native_task_groups SET bot=thread WHERE owner=? AND thread=?").run(account,sibling);
+  const replacement = await fixture.call("/send",cookie,{account,thread:original,id:randomUUID(),prompt:"replacement",save:true});
+  expect(await replacement.text()).toContain("complete");
+  const current = await read(original), other = await read(sibling);
+  expect(current.historyGeneration).toBe(historyGeneration);
+  expect(current.threadInstance).not.toBe(threadInstance);
+  expect(other.threadInstance).not.toBe(threadInstance);
+  const {bots} = await (await request(alice,"/api/bots")).json();
+  expect(bots.find(b=>b.id===sibling).tasks.map(t=>t.threadId)).toEqual(expect.arrayContaining([original,sibling]));
+  const snapshot = () => ["mobile_threads","mobile_turns","mobile_history_writers","mobile_native_choices",
+    "mobile_native_receipts","requests","grants","mobile_byok_usage"].map(table=>db.prepare("SELECT * FROM "+table+" ORDER BY rowid").all());
+  const before = snapshot();
+  for (const threadId of [original,sibling]) {
+    const response = await request(alice,"/api/bots/"+sibling+"/scoped-messages",
+      {account,historyGeneration,threadInstance,threadId,sendId:randomUUID(),text:"private draft"});
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({error:"thread_changed"});
+    expect(snapshot()).toEqual(before);
+    expect(fixture.generations).toHaveLength(1);
+  }
+});
+
+async function personalFixture() {
+  const token=await signIn("alice");
+  const {bots:[bot]}=await (await request(token,"/api/bots")).json();
+  const threadId=bot.threadId;
+  const {account,historyGeneration,threadInstance}=await (await request(token,"/api/threads/"+threadId+"/messages")).json();
+  const input={account,historyGeneration,threadInstance,threadId,id:"a1234567-abcd-4123-8123-123456789abc",provider:"openai-direct",payer:"personal",
+    model:"fixture",key:"synthetic-test-only",prompt:"test message"};
+  const post=(action,fields)=>request(token,"/api/bots/"+bot.id+"/personal-"+action,fields);
+  expect((await post("quote",input)).status).toBe(404);
+  fixture.settings.openAITextPolicy={owner:account,keyHash:digest(input.key),project:"proj_fixture",contextTokens:100000,policy:{enabled:true,revision:"one",provider:input.provider,model:input.model,tier:"default",currency:"USD",
+    maxInput:"100000",maxOutput:"32",usdPerMillion:{input:"1",cached:"0.5",output:"2"}}};
+  expect((await post("quote",input)).status).toBe(400);
+  const quote=await (await post("quote",{...input,key:undefined})).json();
+  expect(quote).toMatchObject({reservedMicros:100064,context:"current-prompt-only",
+    tariff:{id:"fixture-standard",validFrom:0,expiresAt:4102444800000}});
+  expect(JSON.stringify(quote)).not.toContain(input.key);
+  const send={...input,confirmation:quote.confirmation};
+  return {post,send,input,token,bot};
+}
+
+it("quotes and dispatches personal OpenAI once without a wallet, key persistence or provider fallback",async()=>{
+  const {post,send,input,token,bot}=await personalFixture();
+  const {threadId}=input;
+  const chunk=fields=>"data: "+JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"fixture-id",...fields})+"\n\n";
+  fixture.behavior.openAI=vi.fn(async init=>{
+    expect(init.headers.authorization).toBe("Bearer "+input.key);
+    expect(init.headers["OpenAI-Project"]).toBe("proj_fixture");
+    expect(JSON.parse(init.body)).toMatchObject({store:false,service_tier:"default",messages:[{role:"user",content:input.prompt}]});
+    return new Response(chunk({choices:[{index:0,delta:{content:"answer"},finish_reason:"stop"}]})+
+      chunk({choices:[],usage:{prompt_tokens:2,completion_tokens:3,total_tokens:5}})+"data: [DONE]\n\n",
+      {headers:{"content-type":"text/event-stream"}});
+  });
+  for(const change of [{prompt:"changed"},{threadInstance:randomUUID()},{key:"other"}])
+    expect((await post("messages",{...send,...change})).status).toBe(409);
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  expect(await (await post("messages",send)).json()).toMatchObject({ok:true,billing:"unverified",threadId});
+  expect((await post("messages",send)).status).toBe(409);
+  expect((await request(token,"/api/bots/"+bot.id+"/messages",{threadId,sendId:input.id,text:input.prompt})).status).toBe(409);
+  fixture.grant("alice");
+  const base="/api/bots/"+bot.id;
+  const sibling=(await (await request(token,base+"/tasks",{title:"Other"})).json()).bot.threadId;
+  expect((await request(token,base+"/messages",{threadId:sibling,sendId:input.id.toUpperCase(),text:input.prompt})).status).toBe(409);
+  const roster=await (await request(token,"/api/bots")).json();
+  const task=roster.bots[0].tasks.find(t=>t.threadId===threadId);
+  expect(task).toMatchObject({provider:input.provider,payer:"personal",modelReadOnly:true,
+    modelSelection:{instanceId:"openai-direct",model:input.model}});
+  const page=await (await request(token,"/api/threads/"+threadId+"/messages")).json();
+  expect(page.messages).toHaveLength(2);
+  for (const message of page.messages)
+    expect(message).toMatchObject({provider:input.provider,payer:"personal",model:input.model});
+  const today=await (await request(token,"/api/today?since=0")).json();
+  expect(today.lines.map(({id,threadId,botId})=>({id,threadId,botId}))).toEqual([{id:input.id,threadId,botId:bot.id}]);
+  const patch=await fetch(fixture.url+"/api/bots/"+bot.id+"/tasks/"+threadId,{method:"PATCH",
+    headers:{authorization:"Bearer "+token,"content-type":"application/json"},
+    body:JSON.stringify({modelSelection:bot.modelSelection,requireAvailableModel:true})});
+  expect(patch.status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+  const db=fixture.ledger.db;
+  expect(db.prepare("SELECT state,answer FROM mobile_turns").all()).toEqual([{state:"complete",answer:"answer"}]);
+  expect(db.prepare("SELECT * FROM requests").all()).toEqual([]);
+  expect(db.prepare("SELECT * FROM mobile_provider_keys").all()).toEqual([]);
+  expect(db.prepare("SELECT cost,reserved FROM mobile_byok_usage").all()).toEqual([{cost:null,reserved:100064}]);
+  expect(fixture.generations).toEqual([]);
+});
+
+it.each(["stop","logout"])("retains personal exposure but discards late OpenAI output after %s",async action=>{
+  const {post,send,input,token,bot}=await personalFixture();
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();
+  fixture.behavior.openAI=async()=>{
+    entered.resolve();
+    await release.promise;
+    const event=JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"late",
+      choices:[{index:0,delta:{content:"late answer"},finish_reason:"stop"}]});
+    const usage=JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"late",choices:[],
+      usage:{prompt_tokens:2,completion_tokens:3,total_tokens:5}});
+    return new Response("data: "+event+"\n\ndata: "+usage+"\n\ndata: [DONE]\n\n",{headers:{"content-type":"text/event-stream"}});
+  };
+  const running=post("messages",send);
+  try {
+    await entered.promise;
+    const response=action==="stop"
+      ? await request(token,"/api/bots/"+bot.id+"/interrupt",{threadId:input.threadId,turnId:input.id})
+      : await request(token,"/api/auth/logout",{});
+    expect(response.status).toBe(200);
+  } finally {
+    release.resolve();
+  }
+  expect((await running).ok).toBe(false);
+  const db=fixture.ledger.db;
+  expect(db.prepare("SELECT state,answer FROM mobile_turns").get()).toEqual({state:action==="stop"?"stopped":"interrupted",answer:""});
+  expect(db.prepare("SELECT id FROM mobile_chat_completions").all()).toEqual([]);
+  expect(db.prepare("SELECT reserved,cost FROM mobile_byok_usage").get()).toEqual({reserved:100064,cost:null});
+});
+
+it("binds personal consent to the approved project and keeps ambiguous exposure across reopen",async()=>{
+  const {post,send}=await personalFixture();
+  const profile=fixture.settings.openAITextPolicy;
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  for (const changed of [{owner:"bob"},{project:"proj_other"},{contextTokens:100001}]) {
+    fixture.settings.openAITextPolicy={...profile,...changed};
+    expect((await post("messages",send)).status).toBe(409);
+  }
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  fixture.settings.openAITextPolicy=profile;
+  expect((await post("messages",send)).status).toBe(503);
+  await fixture.reopen();
+  expect((await post("messages",send)).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+  const row=fixture.ledger.db.prepare("SELECT cost,reserved,streamEvidence FROM mobile_byok_usage").get();
+  expect(row).toMatchObject({cost:null,reserved:100064});
+  expect(JSON.parse(row.streamEvidence)).toMatchObject({project:profile.project,usage:null});
+});
+
+it.each(["over","eof","contradiction","duplicate"])("persists OpenAI usage before DONE and fences suspect exposure after reopen (%s)",async kind=>{
+  const {post,send,input}=await personalFixture();
+  const next={...input,id:randomUUID()};
+  const quote=await (await post("quote",{...next,key:undefined})).json();
+  expect(quote.confirmation).toBeTruthy();
+  const frame=fields=>"data: "+JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"observed",...fields})+"\n\n";
+  const usage=(n,total=n+1)=>frame({choices:[],usage:{prompt_tokens:n,completion_tokens:1,total_tokens:total}});
+  const first=kind==="over" ? 200000 : 2;
+  fixture.behavior.openAI=vi.fn(async()=>new Response(
+    frame({choices:[{index:0,delta:{content:"answer"},finish_reason:"stop"}]})+
+    usage(first,kind==="contradiction" ? 99 : first+1)+(kind==="duplicate" ? usage(200000) : "")+
+    (kind==="eof" ? "" : "data: [DONE]\n\n"),{headers:{"content-type":"text/event-stream"}}));
+  expect((await post("messages",send)).status).toBe(503);
+  await fixture.reopen();
+  const db=fixture.ledger.db;
+  const row=db.prepare("SELECT * FROM mobile_byok_usage").get();
+  expect(row).toMatchObject({cost:null,reserved:100064,generation:"observed"});
+  const evidence=JSON.parse(row.streamEvidence);
+  expect(evidence.observations[0].input).toBe(first);
+  if(kind==="duplicate") expect(evidence.observations[1]).toMatchObject({invalid:true,input:200000});
+  if(kind!=="contradiction") expect(evidence.usage.input).toBe(first);
+  if(kind==="eof") {
+    expect(evidence.blocked).toBeFalsy();
+    return;
+  }
+  expect(evidence.blocked).toBe(true);
+  db.prepare("UPDATE mobile_byok_usage SET created=0").run();
+  expect((await post("quote",{...next,key:undefined})).status).toBe(409);
+  expect((await post("messages",{...next,confirmation:quote.confirmation})).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+  expect(db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(1);
+});
+
+it.each(["model","tier","generation"])("blocks after contradictory %s on an OpenAI delta without usage",async kind=>{
+  const {post,send,input}=await personalFixture();
+  const next={...input,id:randomUUID()};
+  const quote=await (await post("quote",{...next,key:undefined})).json();
+  expect(quote.confirmation).toBeTruthy();
+  const frame=fields=>"data: "+JSON.stringify({object:"chat.completion.chunk",model:input.model,id:"first",usage:null,
+    choices:[{index:0,delta:{content:"private reply"},finish_reason:null}],...fields})+"\n\n";
+  const mismatch={model:{model:"unexpected"},tier:{service_tier:"priority"},generation:{id:"second"}}[kind];
+  fixture.behavior.openAI=vi.fn(async()=>new Response((kind==="generation" ? frame({}) : "")+frame(mismatch),
+    {headers:{"content-type":"text/event-stream"}}));
+  expect((await post("messages",send)).status).toBe(503);
+  await fixture.reopen();
+  const db=fixture.ledger.db;
+  const row=db.prepare("SELECT * FROM mobile_byok_usage").get();
+  expect(row).toMatchObject({generation:"first",reserved:100064,cost:null});
+  expect(row.streamEvidence).not.toContain("private reply");
+  expect(JSON.parse(row.streamEvidence)).toMatchObject({blocked:true,usage:null,observations:[{
+    invalid:true,generation:mismatch.id ?? "first",model:mismatch.model ?? input.model,tier:mismatch.service_tier ?? null
+  }]});
+  expect(db.prepare("SELECT answer,state FROM mobile_turns").get()).toEqual({answer:"",state:"interrupted"});
+  expect((await post("quote",{...next,key:undefined})).status).toBe(409);
+  expect((await post("messages",{...next,confirmation:quote.confirmation})).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+});
+
+it("rejects a self-declared tiny context or reduced prices before quoting or dispatching",async()=>{
+  const {post,input,send}=await personalFixture();
+  const profile=fixture.settings.openAITextPolicy;
+  const policy=profile.policy;
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  for(const changed of [
+    {contextTokens:64,policy:{...policy,maxInput:"64"}},
+    {contextTokens:64},
+    {policy:{...policy,usdPerMillion:{...policy.usdPerMillion,input:"0.5"}}},
+    {policy:{...policy,usdPerMillion:{...policy.usdPerMillion,output:"1"}}},
+    {policy:{...policy,maxOutput:"33"}},
+  ]) {
+    fixture.settings.openAITextPolicy={...profile,...changed};
+    expect((await post("quote",{...input,key:undefined,prompt:"x".repeat(8192)})).status).toBe(409);
+    expect((await post("messages",send)).status).toBe(409);
+  }
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  expect(fixture.ledger.db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(0);
+});
+
+it("reserves the full reviewed window before concurrent dispatch and carries it across restart",async()=>{
+  const {post,input,token,bot}=await personalFixture();
+  const base="/api/bots/"+bot.id;
+  const make=async()=>{
+    const threadId=(await (await request(token,base+"/tasks",{title:"Other"})).json()).bot.threadId;
+    const {threadInstance}=await (await request(token,"/api/threads/"+threadId+"/messages")).json();
+    const next={...input,id:randomUUID(),threadId,threadInstance,prompt:"x".repeat(8192)};
+    const quote=await (await post("quote",{...next,key:undefined})).json();
+    expect(quote.reservedMicros).toBe(100064);
+    return {...next,confirmation:quote.confirmation};
+  };
+  const sends=[];
+  for(let i=0;i<13;i++) sends.push(await make());
+  const release=Promise.withResolvers();
+  fixture.behavior.openAI=vi.fn(async()=>{
+    await release.promise;
+    return new Response("",{status:429});
+  });
+  const statuses=[];
+  const pending=sends.slice(0,12).map(async body=>statuses.push((await post("messages",body)).status));
+  try {
+    await vi.waitFor(()=>expect(statuses).toHaveLength(10),{timeout:3000});
+    expect(statuses.every(status=>status===429)).toBe(true);
+    expect(fixture.behavior.openAI).toHaveBeenCalledTimes(2);
+    expect(fixture.ledger.db.prepare("SELECT sum(reserved) n FROM mobile_byok_usage WHERE cost IS NULL").get().n).toBe(200128);
+  } finally {
+    release.resolve();
+    await Promise.all(pending);
+  }
+  expect(statuses.filter(status=>status===503)).toHaveLength(2);
+  fixture.ledger.db.prepare("UPDATE mobile_byok_usage SET created=0").run();
+  await fixture.reopen();
+  expect((await post("quote",{...sends[12],key:undefined,confirmation:undefined})).status).toBe(429);
+  expect((await post("messages",sends[12])).status).toBe(429);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(2);
+});
+
+it("expires the reviewed project after COMMIT, never invokes HTTP and preserves the non-dispatch receipt across reopen",async()=>{
+  const {post,send}=await personalFixture();
+  const {ledger}=fixture;
+  const tx=ledger.tx.bind(ledger);
+  const spy=vi.spyOn(ledger,"tx").mockImplementation(work=>{
+    const result=tx(work);
+    if(ledger.db.prepare("SELECT 1 FROM mobile_byok_usage WHERE id=?").get(send.id)) specOverride.expiresAt=1;
+    return result;
+  });
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  try {
+    const result=await post("messages",send);
+    expect(result.status).toBe(409);
+    expect(await result.json()).toEqual({error:"openai_not_dispatched"});
+  } finally {
+    spy.mockRestore();
+    delete specOverride.expiresAt;
+  }
+  await fixture.reopen();
+  const db=fixture.ledger.db;
+  expect(db.prepare("SELECT state,answer FROM mobile_turns").get()).toEqual({state:"interrupted",answer:""});
+  expect(db.prepare("SELECT count(*) n FROM mobile_native_turn_instances").get().n).toBe(0);
+  expect(db.prepare("SELECT cost,evidenceSource FROM mobile_byok_usage").get()).toEqual({cost:0,evidenceSource:"local-not-dispatched"});
+  expect((await post("messages",send)).status).toBe(409);
+  expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+});
+
+it("invalidates confirmation on tariff change and refuses a new quote over legacy exposure",async()=>{
+  const {post,input,send}=await personalFixture();
+  fixture.behavior.openAI=vi.fn(async()=>new Response("",{status:429}));
+  try {
+    specOverride.tariff="new-project-rate";
+    const quote=await (await post("quote",{...input,key:undefined})).json();
+    expect(quote.tariff.id).toBe("new-project-rate");
+    expect(quote.confirmation).not.toBe(send.confirmation);
+    expect((await post("messages",send)).status).toBe(409);
+    expect(fixture.behavior.openAI).not.toHaveBeenCalled();
+  } finally {
+    delete specOverride.tariff;
+  }
+  expect((await post("messages",send)).status).toBe(503);
+  fixture.ledger.db.prepare("UPDATE mobile_byok_usage SET streamEvidence=?,created=0").run(JSON.stringify({schema:"openai-unverified-v2"}));
+  expect((await post("quote",{...input,key:undefined,id:randomUUID()})).status).toBe(409);
+  expect(fixture.behavior.openAI).toHaveBeenCalledTimes(1);
+});
+
+it("withholds a quote that expires while checking exposure",async()=>{
+  const {personalText}=await import("../../apps/ai-pilot/mobile-personal-text.mjs");
+  const {input}=await personalFixture();
+  const {key,...body}=input;
+  expect(key).toBeTruthy();
+  const clock=vi.spyOn(Date,"now").mockReturnValue(4102444799999);
+  let checked=false;
+  try {
+    await expect(personalText({
+      ledger:fixture.ledger,profile:fixture.settings.openAITextPolicy,session:{owner:input.account,hash:"fixture"},
+      scope:{threadId:input.threadId},body,send:false,
+      check(){
+        checked=fixture.ledger.db.isTransaction;
+        clock.mockReturnValue(4102444800000);
+      },
+    })).rejects.toThrow("openai_snapshot_unverified");
+    expect(checked).toBe(true);
+    expect(fixture.ledger.db.prepare("SELECT count(*) n FROM mobile_byok_usage").get().n).toBe(0);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("reads only the bearer owner's account usage without issuing credit or recovering a hold", async ({onTestFinished}) => {
+  const f = fixture, {db} = f.ledger;
+  f.grant("alice");
+  const alice = await signIn("alice"), bob = await signIn("bob");
+  const cookie = await f.login("alice");
+  f.config.mobileTrial = {creditMicros:30000,days:2,maxAccounts:3};
+  f.save();
+  const path = "/api/account-usage";
+  expect((await fetch(f.url + path,{headers:{cookie}})).status).toBe(401);
+  expect((await request(alice,path,{})).status).toBe(404);
+  const empty = await request(bob,path + "?account=alice");
+  expect(empty.status).toBe(200);
+  expect(empty.headers.get("cache-control")).toBe("no-store");
+  expect(await empty.json()).toEqual({account:"bob",unit:"microUSD",available:0,expires:null,byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:0});
+  expect(db.prepare("SELECT id FROM grants WHERE owner='bob'").all()).toEqual([]);
+
+  const id = randomUUID(), now = Date.now(), day = Math.floor(now / 86400000) * 86400000;
+  const clock = vi.spyOn(Date,"now").mockReturnValue(now);
+  onTestFinished(() => clock.mockRestore());
+  db.prepare("UPDATE grants SET credits=1234567 WHERE owner='alice'").run();
+  f.ledger.reserve("alice",id,"fixture",7654,null,null,{token:randomUUID(),mobileThread:null});
+  db.prepare("UPDATE inference_attempts SET expires=0 WHERE id=?").run(id);
+  const usage = db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,cost) VALUES (?,?,?,'fixture','fixture',?,?)");
+  usage.run("alice",randomUUID(),day-1,501,400);
+  usage.run("alice",randomUUID(),day-1,502,null);
+  usage.run("alice",randomUUID(),day,503,207);
+  usage.run("alice",randomUUID(),now,507,0);
+  usage.run("alice",randomUUID(),now,509,null);
+  usage.run("bob",randomUUID(),now,601,307);
+  const direct = db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,provider) VALUES ('alice',?,?,'fixture','fixture',750,'openai-direct')");
+  direct.run(randomUUID(),day-1);
+  direct.run(randomUUID(),day);
+  const snapshot = {unit:"microUSD",available:1234567-7654,expires:null,byokTodayUTC:{settled:207,pending:509},byokPendingBeforeTodayUTC:502};
+  const balances = f.ledger.balances.bind(f.ledger);
+  f.ledger.balances = (...args) => {
+    expect(db.isTransaction).toBe(true);
+    return balances(...args);
+  };
+  expect(await (await request(alice,path)).json()).toEqual({account:"alice",...snapshot});
+  expect(await (await request(bob,path)).json()).toEqual({
+    account:"bob",unit:"microUSD",available:0,expires:null,byokTodayUTC:{settled:307,pending:0},byokPendingBeforeTodayUTC:0,
+  });
+  expect(db.prepare("SELECT state FROM requests WHERE id=?").get(id).state).toBe("held");
+  expect(f.generations).toHaveLength(0);
+  expect(f.behavior.keyCalls).toBe(0);
+  db.prepare("UPDATE inference_attempts SET expires=? WHERE id=?").run(now+60000,id);
+  expect(await (await f.call("/account-usage",cookie,{account:"alice"})).json()).toEqual({...snapshot,byokReview:[]});
+});
+
+it("applies expiry, disabled extra spending, negative balances and paused trials to native usage", async () => {
+  const f = fixture, {db} = f.ledger;
+  const token = await signIn("alice");
+  const read = async () => (await request(token,"/api/account-usage")).json();
+  f.grant("alice");
+  db.prepare("UPDATE grants SET credits=400 WHERE owner='alice'").run();
+  db.prepare("UPDATE users SET spendExtras=0 WHERE id='alice'").run();
+  expect((await read()).available).toBe(0);
+  db.prepare("UPDATE grants SET spent=403 WHERE owner='alice'").run();
+  expect((await read()).available).toBe(-3);
+  const expires = Date.now()+86400000;
+  db.prepare("UPDATE grants SET spent=0,end=? WHERE owner='alice'").run(expires);
+  expect(await read()).toMatchObject({available:400,expires});
+  db.prepare("UPDATE orders SET sku='mobile_trial' WHERE owner='alice'").run();
+  f.config.managedLimits.trialPaused = true;
+  f.save();
+  expect(await read()).toMatchObject({available:0,expires:null});
+  f.config.managedLimits.trialPaused = false;
+  f.save();
+  db.prepare("UPDATE grants SET start=0,end=1 WHERE owner='alice'").run();
+  expect(await read()).toMatchObject({available:0,expires:null});
+});
+
+it("rejects a native usage read when another gateway revokes the session before its transaction", async () => {
+  const token = await signIn("alice"), peer = new Ledger(fixture.file);
+  const original = fixture.ledger.tx;
+  fixture.ledger.tx = function(work) {
+    this.tx = original;
+    expect(peer.db.prepare("DELETE FROM mobile_sessions WHERE owner='alice'").run().changes).toBe(1);
+    return original.call(this,work);
+  };
+  try {
+    expect((await request(token,"/api/account-usage")).status).toBe(401);
+    expect(fixture.ledger.tx).toBe(original);
+  } finally {
+    fixture.ledger.tx = original;
+    peer.db.close();
+  }
+});
+
+it("reports the earliest expiry with spendable credit and advances it when that bucket is held", async () => {
+  const f = fixture, token = await signIn("alice");
+  const read = async () => (await request(token,"/api/account-usage")).json();
+  f.grant("alice");
+  const now = Date.now(), first = now+86400000, last = first+86400000;
+  const credits = f.config.offers.topup.creditMicros;
+  for (const end of [last,first]) {
+    const order = f.ledger.order("alice","topup",f.config,randomUUID());
+    f.ledger.grant(order,{id:randomUUID(),payment:randomUUID(),start:now-1,end});
+  }
+  expect(await read()).toMatchObject({available:3*credits,expires:first});
+  f.ledger.reserve("alice",randomUUID(),"first",credits);
+  expect(await read()).toMatchObject({available:2*credits,expires:last});
+  f.ledger.reserve("alice",randomUUID(),"last",credits);
+  expect(await read()).toMatchObject({available:credits,expires:null});
+});
+
+it("moves only outstanding personal OpenRouter holds across UTC midnight", async ({onTestFinished}) => {
+  const midnight = Math.ceil(Date.now()/86400000)*86400000;
+  const clock = vi.spyOn(Date,"now").mockReturnValue(midnight-1);
+  onTestFinished(() => clock.mockRestore());
+  const token = await signIn("alice");
+  const db = fixture.ledger.db;
+  const id = randomUUID();
+  db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved) VALUES ('alice',?,?,'fixture','fixture',250000)")
+    .run(id,midnight-1);
+  const read = async () => (await request(token,"/api/account-usage")).json();
+  expect(await read()).toMatchObject({byokTodayUTC:{settled:0,pending:250000},byokPendingBeforeTodayUTC:0});
+  clock.mockReturnValue(midnight);
+  expect(await read()).toMatchObject({byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:250000});
+  db.prepare("UPDATE mobile_byok_usage SET cost=100 WHERE owner='alice' AND id=?").run(id);
+  expect(await read()).toMatchObject({byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:0});
 });

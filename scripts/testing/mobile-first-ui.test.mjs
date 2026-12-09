@@ -9,11 +9,15 @@ const saved = "970f6a6d-8f24-4331-8400-7d673278185a";
 const el = id => document.getElementById(id);
 const idle = () => vi.waitFor(() => expect(el("send").disabled).toBe(false));
 
+function mountPage(language) {
+  const catalog = mobileCatalog(language);
+  document.documentElement.lang = catalog.locale;
+  document.body.innerHTML = renderMobilePage(html, catalog).split("<body>")[1].split('<script type="module"')[0];
+}
+
 beforeEach(() => {
   vi.resetModules();
-  document.documentElement.lang = "en";
-  const body = renderMobilePage(html, mobileCatalog("en")).split("<body>")[1].split('<script type="module"')[0];
-  document.body.innerHTML = body;
+  mountPage("en");
   vi.stubGlobal("BroadcastChannel", undefined);
   // happy-dom lacks the browser's Option(text, value) constructor.
   vi.stubGlobal("Option", function Option(text, value) {
@@ -140,4 +144,366 @@ it("shows the receiving machine and retains both the phone draft and its receipt
   submit();await idle();
   expect(new Set(sends.map(one=>one.id)).size).toBe(1);
   expect(threadReads).toBe(1);
+});
+
+it("explains how to retry erasure when a chat request is running", async () => {
+  const messages = mobileCatalog("en").messages;
+  vi.stubGlobal("confirm", vi.fn(() => true));
+  vi.stubGlobal("fetch", vi.fn(async path => {
+    if (path === "/mobile/threads") return Response.json({account:"alice",threads:[],historyGeneration:0});
+    if (path === "/mobile/history/erase") return Response.json({error:{code:"turn_in_progress"}},{status:409});
+    return Response.json({turns:[],next:null});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await idle();
+  el("eraseHistory").click();
+  await vi.waitFor(()=>expect(el("status").textContent).toBe(messages.turn_in_progress));
+  expect(window.confirm).toHaveBeenCalledWith(messages.eraseHistoryConfirm);
+});
+
+it("allows undo and requires a new removal after a conflicting revision", async () => {
+  const removeRevisions = [];
+  let revision = 1;
+
+  vi.stubGlobal("fetch", vi.fn(async (path,init) => {
+    if (path.endsWith("/threads")) return Response.json({account:"alice",threads:[]});
+    if (path.endsWith("/reminders/remove")) {
+      removeRevisions.push(JSON.parse(init.body).revision);
+      if (removeRevisions.length === 1) { revision++; return Response.json({error:{code:"reminders_changed"}},{status:409}); }
+      revision++; return Response.json({});
+    }
+    if (path.endsWith("/reminders")) return Response.json({revision,reminders:revision === 3 ? [] : [{id:saved,title:"My reminder",time:"08:00",timeZone:"UTC"}]});
+    return Response.json({reminders:[],lines:[]});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js"); await idle();
+  el("tools").open = el("reminderPanel").open = true;
+  el("reminderPanel").dispatchEvent(new Event("toggle"));
+  await vi.waitFor(()=>expect(el("reminderList").textContent).toContain("My reminder"));
+  vi.useFakeTimers();
+  try {
+    const remove = () => el("reminderList").querySelector("button").click();
+    remove();
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(removeRevisions).toEqual([]);
+    expect(el("reminderList").textContent).toContain("Undo");
+    remove();
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(removeRevisions).toEqual([]);
+    remove();
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(removeRevisions).toEqual([1]);
+    expect(el("status").textContent).toBe(mobileCatalog("en").messages.reminders_changed);
+    remove();
+    window.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(removeRevisions).toEqual([1]);
+    remove();
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(removeRevisions).toEqual([1,2]);
+  } finally { vi.useRealTimers(); }
+  expect(el("reminderList").children.length).toBe(0);
+  el("tools").open=false;
+  el("tools").dispatchEvent(new Event("toggle"));
+});
+
+it("refreshes due receipts only while the reminder panel is visible and preserves its form and focus", async () => {
+  const {installReminders} = await import("../../apps/ai-pilot/mobile-reminder-ui.js");
+  vi.useFakeTimers();
+  try {
+    const t = key => mobileCatalog("en").messages[key];
+    let due=false, reads=0;
+    const api=async path => {
+      if (path==="reminders") return Response.json({revision:1,reminders:[{id:saved,title:"Daily",time:"08:00",timeZone:"UTC"}]});
+      reads++;
+      return Response.json({reminders:due?[{title:"Daily",scheduledFor:1,recordedAt:2}]:[],lines:[]});
+    };
+    const clear=installReminders({el,t,api,action:fn=>fn(),owner:()=>"alice",locale:"en",status:()=>{}});
+    el("tools").open=el("reminderPanel").open=true;
+    el("reminderPanel").dispatchEvent(new Event("toggle"));
+    await vi.advanceTimersByTimeAsync(1);
+    const button=el("reminderList").querySelector("button");
+    button.focus();
+    el("reminderTitle").value="unsaved draft";
+    due=true;
+    await vi.advanceTimersByTimeAsync(15001);
+    expect(el("todayList").textContent).toContain("Daily");
+    expect(el("reminderTitle").value).toBe("unsaved draft");
+    expect(document.activeElement).toBe(button);
+    el("tools").open=false;
+    el("tools").dispatchEvent(new Event("toggle"));
+    const previous=reads;
+    await vi.advanceTimersByTimeAsync(30001);
+    expect(reads).toBe(previous);
+    clear();
+  } finally { vi.useRealTimers(); }
+});
+
+it("cancels delayed reminder removal when ownership, revision or panel visibility changes", async () => {
+  const {installReminders} = await import("../../apps/ai-pilot/mobile-reminder-ui.js");
+  vi.useFakeTimers();
+  let account="alice", revision=1;
+  const removed=[];
+  const api=async (path,body) => {
+    if (path==="reminders/remove") removed.push(body);
+    if (path==="reminders") return Response.json({revision,reminders:[{id:saved,title:"Daily",time:"08:00",timeZone:"UTC"}]});
+    return Response.json({reminders:[],lines:[]});
+  };
+  const clear=installReminders({el,t:key=>mobileCatalog("en").messages[key],api,action:fn=>fn(),owner:()=>account,locale:"en",status:()=>{}});
+  const panel=el("reminderPanel");
+  const refresh=async () => {
+    panel.dispatchEvent(new Event("toggle"));
+    await vi.advanceTimersByTimeAsync(1);
+  };
+  const remove=()=>el("reminderList").querySelector("button").click();
+  try {
+    el("tools").open=panel.open=true;
+    await refresh();
+    remove();
+    account="bob";
+    await vi.advanceTimersByTimeAsync(10001);
+    account="alice";
+    remove();
+    revision++;
+    await refresh();
+    await vi.advanceTimersByTimeAsync(10001);
+    remove();
+    panel.open=false;
+    await refresh();
+    panel.open=true;
+    await refresh();
+    await vi.advanceTimersByTimeAsync(10001);
+    remove();
+    clear();
+    await vi.advanceTimersByTimeAsync(10001);
+    expect(removed).toEqual([]);
+  } finally { clear(); vi.useRealTimers(); }
+});
+
+it.each(["title","time","unchanged"])("only resets the submitted reminder draft after a delayed save (%s)", async change => {
+  const {installReminders}=await import("../../apps/ai-pilot/mobile-reminder-ui.js");
+  const reply=Promise.withResolvers();
+  let save;
+  const api=async path=>path==="reminders/create" ? reply.promise :
+    Response.json({revision:0,reminders:[],lines:[]});
+  const clear=installReminders({el,t:key=>key,api,action:fn=>{save=fn();},owner:()=>"alice",locale:"en",status:()=>{}});
+  try {
+    el("tools").open=el("reminderPanel").open=true;
+    await el("reminderPanel").ontoggle();
+    await vi.waitFor(()=>expect(el("todayList").children.length).toBe(1));
+    const title=el("reminderTitle"), time=el("reminderTime");
+    title.value="First";
+    time.value="09:00";
+    el("reminderForm").dispatchEvent(new Event("submit",{cancelable:true}));
+    if (change==="title") title.value="Second";
+    if (change==="time") time.value="11:00";
+    reply.resolve(Response.json({}));
+    await save;
+    expect(title.value).toBe(change==="unchanged" ? "" : change==="title" ? "Second" : "First");
+    if (change!=="unchanged") expect(time.value).toBe(change==="time" ? "11:00" : "09:00");
+  } finally { clear(); }
+});
+
+it("offers a desktop draft from a synced notice only after its receiver is chosen", async () => {
+  const choices=[];
+  let received=false;
+  vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+    if(path.endsWith("/threads")) return Response.json({account:"alice",transferFromHistory:true,threads:[{id:saved,title:"Saved",provider:"managed"}]});
+    if(path.endsWith("/desktop-draft")) {
+      const body=JSON.parse(init.body);
+      expect(body.thread).toBe(saved);
+      expect(body.source).toBe("turn-id");
+      choices.push(body.selection);
+      if(!body.selection) return Response.json({desktop:{state:"choose",devices:[{label:"Desk · abc123",selection:"fixture-proof"}]}});
+      received=true;
+      return Response.json({desktop:{state:"received"}});
+    }
+    return Response.json({turns:[{id:"turn-id",prompt:"Open Excel",answer:received?"Draft opened":"Needs a computer",state:"computer_needed",draftReceived:received}],next:null});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(()=>expect(document.querySelector("[data-transfer] button")?.textContent).toBe("Transfer draft to a computer"));
+  await idle();
+  const click=async text=>{
+    const button=[...document.querySelectorAll("[data-transfer] button")].find(b=>b.textContent===text);
+    expect(button).toBeTruthy();
+    button.click();await idle();
+  };
+  expect(choices).toEqual([]);
+  await click("Transfer draft to a computer");
+  await click("Cancel");
+  expect(choices).toEqual([undefined]);
+  await click("Transfer draft to a computer");
+  await click("Desk · abc123");
+  expect(choices).toEqual([undefined,undefined,"fixture-proof"]);
+  expect(el("transcript").textContent).toContain("Draft opened");
+  expect(document.querySelector("[data-transfer]")).toBeNull();
+});
+it("shows the managed schedule quote before sending consent, and allows cancellation",async()=>{
+  vi.stubGlobal("crypto",(await import("node:crypto")).webcrypto);
+  const store=new Map();
+  vi.stubGlobal("localStorage",{getItem:key=>store.get(key)??null,setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)});
+  const enabled=[];
+  vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+    if(path==="/mobile/threads") return Response.json({account:"alice",threads:[]});
+    if(path.endsWith("/ai-routines/list")) return Response.json({schedules:[],runs:[]});
+    if(path.endsWith("/ai-routines/receipt")) {
+      expect(JSON.parse(init.body).id).toBe(enabled[0].id);
+      return Response.json({schedule:{id:enabled[0].id,model:"fixture-model",cap:30000}});
+    }
+    if(path.endsWith("/ai-routines/quote")) return Response.json({model:"fixture-model",totalMicros:enabled.length?30000:90000,perRunMicros:enabled.length?10000:30000});
+    if(path.endsWith("/ai-routines/enable")) {enabled.push(JSON.parse(init.body));if(enabled.length===1) throw TypeError("lost response");return Response.json({});}
+    return Response.json({});
+  }));
+  const confirm=vi.fn().mockReturnValue(false);
+  vi.stubGlobal("confirm",confirm);
+  try {
+    await import("../../apps/ai-pilot/mobile-ui.js");await idle();
+    el("tools").open=true;el("aiRoutinePanel").open=true;
+    await new Promise(resolve=>setTimeout(resolve,25));
+    el("aiPrompt").value="fixture prompt";el("aiTime").value="09:00";el("aiRuns").value="3";
+    const submit=()=>el("aiRoutineForm").dispatchEvent(new Event("submit",{cancelable:true}));
+    submit();await vi.waitFor(()=>expect(confirm).toHaveBeenCalled());await idle();
+    expect(confirm.mock.calls[0][0]).toContain("fixture-model");
+    expect(confirm.mock.calls[0][0]).toContain("$0.09");expect(enabled).toEqual([]);
+    confirm.mockReturnValue(true);submit();await vi.waitFor(()=>expect(enabled).toHaveLength(1));
+    await idle();expect(store.size).toBe(1);
+    window.dispatchEvent(new Event("pagehide"));
+    el("aiRoutinePanel").open=true;
+    await new Promise(resolve=>setTimeout(resolve,25));
+    el("aiPrompt").value="fixture prompt";el("aiTime").value="09:00";el("aiRuns").value="3";
+    submit();await vi.waitFor(()=>expect(store.size).toBe(0));
+    expect(enabled).toHaveLength(1);expect(confirm).toHaveBeenCalledTimes(2);
+    expect(enabled[0]).toMatchObject({account:"alice",consent:"schedule-managed-ai",prompt:"fixture prompt",runs:3,totalMicros:90000});
+  } finally {vi.unstubAllGlobals();}
+});
+
+it("shows exhausted runs and uncertain receipts without offering another stop",async()=>{
+  const id=crypto.randomUUID();
+  vi.stubGlobal("fetch",vi.fn(async path=>{
+    if(path==="/mobile/threads") return Response.json({account:"alice",threads:[]});
+    if(path.endsWith("/ai-routines/list")) return Response.json({schedules:[{id,prompt:"fixture",time:"09:00",timeZone:"UTC",model:"fixture",remaining:0,active:1,expires:Date.now()+86400000}],
+      runs:[{routine:id,due:Date.now(),status:"unconfirmed",output:null}]});
+    return Response.json({});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");await idle();
+  el("tools").open=el("aiRoutinePanel").open=true;
+  await el("aiRoutinePanel").ontoggle();
+  await vi.waitFor(()=>expect(el("aiRoutineList").textContent).toContain("Outcome unconfirmed"));
+  expect(el("aiRoutineList").textContent).toContain("Runs remaining 0");
+  expect(el("aiRoutineList").querySelector("button")).toBeNull();
+});
+
+it("keeps cancellation local and recovers a lost deletion response by private receipt",async()=>{
+ const receipt="x".repeat(43), calls=[];
+ vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+   if(path.endsWith("/threads")) return Response.json({account:"alice",threads:[],accountDeletionReview:true});
+   if(path.includes("account-deletion")) {
+     calls.push(path);
+     if(path.endsWith("/start")) return Response.json({receipt});
+     if(path.endsWith("/confirm")) throw TypeError("lost response");
+     expect(JSON.parse(init.body).receipt).toBe(receipt);
+     return Response.json({state:"external_review_required",id:"private-reference"});
+   }
+   return Response.json({});
+ }));
+ await import("../../apps/ai-pilot/mobile-ui.js");
+ await vi.waitFor(()=>expect(el("deletionPanel").hidden).toBe(false));
+ const start=async()=>{
+   el("deletionPanel").open=true;
+   el("deletionStart").click();
+   await vi.waitFor(()=>expect(el("deletionToken").value).toBe(receipt));
+ };
+ await start();
+ el("deletionCancel").click();
+ expect(el("deletionToken").value).toBe("");
+ expect(calls).toHaveLength(1);
+ await start();
+ el("deletionOtp").value="12345678";
+ el("receiptSave").click();
+ expect(el("deletionToken").value).toBe("");
+ el("receiptRepeat").value="y".repeat(43);
+ el("deletionForm").requestSubmit();
+ expect(calls).toHaveLength(2);
+ el("receiptRepeat").value=receipt;
+ el("deletionForm").requestSubmit();
+ await vi.waitFor(()=>expect(el("receiptResult").textContent).toContain("private-reference"));
+ el("deletionPanel").dispatchEvent(new Event("toggle"));
+ expect(el("receiptResult").textContent).toContain("private-reference");
+ expect(el("chat").hidden).toBe(true);
+ expect(calls.filter(x=>x.endsWith("/confirm"))).toHaveLength(1);
+});
+
+it("checks a saved receipt on a fresh signed-out page without putting the key in the URL",async()=>{
+ const receipt="r".repeat(43);
+ el("receiptPanel").hidden=false;
+ vi.stubGlobal("fetch",vi.fn(async(path,init)=>{
+   expect(path).not.toContain(receipt);
+   if(path.endsWith("/receipt")){
+     expect(JSON.parse(init.body).receipt).toBe(receipt);
+     return Response.json({state:"external_review_required",id:"persisted-reference"});
+   }
+   return Response.json({error:{code:"signed_out"}},{status:401});
+ }));
+ await import("../../apps/ai-pilot/mobile-ui.js");
+ await vi.waitFor(()=>expect(el("login").hidden).toBe(false));
+ el("receiptLookup").value=receipt;
+ el("receiptCheck").click();
+ await vi.waitFor(()=>expect(el("receiptResult").textContent).toContain("persisted-reference"));
+ expect(el("receiptLookup").value).toBe("");
+});
+
+it("explains a pending personal charge without retrying closure or displaying private details",async()=>{
+ const receipt="r".repeat(43), calls=[];
+ vi.stubGlobal("fetch",vi.fn(async path=>{
+   if(path.endsWith("/threads")) return Response.json({account:"alice",threads:[],accountDeletionReview:true});
+   if(path.includes("account-deletion")) {
+     calls.push(path);
+     if(path.endsWith("/start")) return Response.json({receipt});
+     return Response.json({error:{code:"deletion_usage_pending",message:"private billing details"}},{status:409});
+   }
+   return Response.json({});
+ }));
+ await import("../../apps/ai-pilot/mobile-ui.js");
+ await vi.waitFor(()=>expect(el("deletionPanel").hidden).toBe(false));
+ el("deletionPanel").open=true;
+ el("deletionStart").click();
+ await vi.waitFor(()=>expect(el("deletionToken").value).toBe(receipt));
+ el("receiptSave").click();
+ el("receiptRepeat").value=receipt;
+ el("deletionOtp").value="12345678";
+ el("deletionForm").requestSubmit();
+ await vi.waitFor(()=>expect(el("announcement").textContent).toBe(mobileCatalog("en").messages.deletion_usage_pending));
+ expect(el("announcement").textContent).not.toContain("private billing details");
+ expect(el("deletionForm").hidden).toBe(true);
+ expect(el("deletionOtp").value).toBe("");
+ expect(el("receiptRepeat").value).toBe("");
+ expect(el("chat").hidden).toBe(false);
+ expect(calls).toHaveLength(2);
+});
+
+it.each([
+  ["en","may continue and incur charges","cannot recall drafts or other copies"],
+  ["vi","có thể tiếp tục và phát sinh phí","không thể thu hồi bản nháp hoặc bản sao"],
+  ["pt-BR","podem continuar e gerar cobranças","não pode recuperar nem apagar rascunhos"],
+])("warns about ongoing work, charges and transferred copies before confirmation in %s",async(language,work,copies)=>{
+  mountPage(language);
+  const requests=[];
+  vi.stubGlobal("fetch",vi.fn(async path=>{
+    if(path.endsWith("/threads")) return Response.json({account:"alice",threads:[],accountDeletionReview:true});
+    if(path.includes("account-deletion")) requests.push(path);
+    return Response.json({receipt:"x".repeat(43)});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(()=>expect(el("deletionPanel").hidden).toBe(false));
+  el("deletionPanel").open=true;
+  el("deletionStart").click();
+  await vi.waitFor(()=>expect(el("deletionToken").value).toHaveLength(43));
+  el("receiptSave").click();
+  const confirm=el("deletionForm").querySelector('[data-t="deletionConfirm"]');
+  const warning=el(confirm.getAttribute("aria-describedby"));
+  expect(el("deletionOtp").getAttribute("aria-describedby")?.split(/\s+/)).toContain(warning.id);
+  expect(warning.textContent).toContain(work);
+  expect(warning.textContent).toContain(copies);
+  expect(warning.closest("[hidden]")).toBeNull();
+  expect(warning.nextElementSibling).toBe(confirm);
+  expect(requests).toEqual(["/mobile/account-deletion/start"]);
 });

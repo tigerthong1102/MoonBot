@@ -18,6 +18,8 @@
     <string name="mobile_logout_local_failed">Could not confirm removal from this phone. Please try again.</string>
     <string name="mobile_logout_previous_unconfirmed">The server did not confirm that the previous session ended. This connection remains on the phone.</string>
     <string name="mobile_logout_replacement_retained">This connection remains on the phone. Check it before trying to remove it again.</string>
+    <string name="mobile_erase_history">Erase standalone chat history</string>
+    <string name="mobile_erase_history_confirm">Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.</string>
     <string name="mobile_wait_for_turn">Wait for this turn to finish</string>
     <string name="mobile_auth_rate_limited">Too many sign-in attempts. Wait before trying again.</string>
     <string name="mobile_auth_unavailable">The sign-in service is unavailable. Try again later.</string>

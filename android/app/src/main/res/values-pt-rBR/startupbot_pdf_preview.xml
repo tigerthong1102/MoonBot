@@ -1,0 +1,18 @@
+<resources>
+    <string name="pdf_preview">Visualizar PDF</string>
+    <string name="pdf_description">Compare uma página com o texto incorporado antes de adicioná-lo ao rascunho.</string>
+    <string name="pdf_failed">Não foi possível visualizar o PDF. Escolha um arquivo desbloqueado de até 4 MiB e 64 páginas.</string>
+    <string name="pdf_page">Página %1$d de %2$d</string>
+    <string name="pdf_image">Página selecionada do PDF</string>
+    <string name="pdf_previous">Anterior</string>
+    <string name="pdf_next">Próxima</string>
+    <string name="pdf_no_text">Não há texto incorporado nesta página.</string>
+    <string name="pdf_clipped">Apenas o início do texto da página é exibido.</string>
+    <string name="pdf_add">Adicionar texto exibido ao rascunho</string>
+    <string name="pdf_zoom">Ampliação %1$d×</string>
+    <string name="pdf_tile">Região %1$d/%2$d</string>
+    <string name="pdf_previous_region">Região anterior</string>
+    <string name="pdf_next_region">Próxima região</string>
+    <string name="pdf_text_scope">Somente o texto incorporado exibido abaixo será adicionado ao rascunho. Texto digitalizado, imagens e layout de tabelas podem estar ausentes.</string>
+    <string name="pdf_bad_text">A página contém caracteres de texto não suportados. Use a imagem para conferir.</string>
+</resources>

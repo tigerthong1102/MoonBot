@@ -4,7 +4,11 @@ import CompanionCore
 import UIKit
 
 struct SettingsView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
+    @State private var eraseHistory: (() async -> Void)?
+    @State private var showingEraseConfirmation = false
+    @State private var erasing = false
     @State private var enablingNotifications = false
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.oncePerBot.rawValue
@@ -24,6 +28,21 @@ struct SettingsView: View {
                     Label("Messages", systemImage: "bubble.left.and.bubble.right")
                 }
             }
+            if session.isMobileAccount, let connection = session.connection {
+                Section {
+                    NavigationLink { ConnectionSecurityView() } label: {
+                        ComputerSettingsRow(name: Text(verbatim: connection.name), status: statusText,
+                                            connected: session.status == .live, symbol: "iphone")
+                    }
+                } header: {
+                    Text("Standalone account", tableName: "StartupBotMobile")
+                }
+                Section {
+                    NavigationLink { ConnectedComputersView() } label: {
+                        Label("Computers", systemImage: "laptopcomputer")
+                    }
+                }
+            } else {
             Section("Computer") {
                 if let connection = session.connection {
                     NavigationLink {
@@ -48,8 +67,45 @@ struct SettingsView: View {
                     .disabled(onConnect == nil)
                 }
             }
+            }
 
-            MobileChatButton()
+            MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Chat without a computer")
+            if session.isMobileAccount, let id = session.connection?.id {
+                if let drafts = session.localDrafts { LocalDraftPreference(store: drafts, revision: session.clientRevision).id(session.clientRevision) }
+                Section {
+                    NavigationLink { AccountUsageView(connectionID: id) } label: {
+                        Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
+                    }
+                    NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
+                        Label("Scheduled AI",systemImage:"clock")
+                    }
+                    NavigationLink { NativeTodayView(connectionID: id) } label: {
+                        Label("Today and reminders", systemImage: "calendar")
+                    }
+                    Button(role: .destructive) {
+                        erasing = true
+                        Task {
+                            eraseHistory = await session.prepareMobileHistoryErasure(language: locale.identifier.replacingOccurrences(of: "_", with: "-"))
+                            showingEraseConfirmation = eraseHistory != nil
+                            erasing = false
+                        }
+                    } label: {
+                        Text("Erase standalone chat history", tableName: "StartupBotMobile")
+                    }
+                    .disabled(erasing)
+                    .alert(Text("Erase standalone chat history", tableName: "StartupBotMobile"), isPresented: $showingEraseConfirmation) {
+                        Button("Cancel", role: .cancel) { eraseHistory = nil }
+                        Button(role: .destructive) {
+                            let confirmed = eraseHistory
+                            eraseHistory = nil
+                            erasing = true
+                            Task { await confirmed?(); erasing = false }
+                        } label: { Text("Erase standalone chat history", tableName: "StartupBotMobile") }
+                    } message: {
+                        Text("Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.", tableName: "StartupBotMobile")
+                    }
+                }
+            }
             Section {
                 if notificationsAreEnabled {
                     notificationRow
@@ -68,7 +124,11 @@ struct SettingsView: View {
                     .accessibilityHint(notificationAccessibilityHint)
                 }
             } footer: {
-                Text("Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.")
+                if session.isMobileAccount {
+                    Text("View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.", tableName: "StartupBotMobile")
+                } else {
+                    Text("Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.")
+                }
             }
 
             Section {
@@ -212,6 +272,7 @@ private struct ComputerSettingsRow: View {
     let name: Text
     let status: Text
     let connected: Bool
+    var symbol = "laptopcomputer"
 
     var body: some View {
         HStack(spacing: 12) {
@@ -219,7 +280,7 @@ private struct ComputerSettingsRow: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(MausPalette.color("blue").opacity(0.14))
                     .frame(width: 38, height: 38)
-                Image(systemName: "laptopcomputer")
+                Image(systemName: symbol)
                     .foregroundStyle(MausPalette.color("blue"))
             }
             .accessibilityHidden(true)
@@ -268,12 +329,16 @@ struct ConnectedComputersView: View {
     }
 
     private var otherComputers: [Connection] {
-        session.connections.filter { $0.id != session.connection?.id }
+        session.connections.filter { $0.id != session.connection?.id && $0.serverEnvironmentId?.hasPrefix("startupbot-mobile:") != true }
+    }
+
+    private var otherAccounts: [Connection] {
+        session.connections.filter { $0.id != session.connection?.id && $0.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true }
     }
 
     var body: some View {
         List {
-            if let active = session.connection {
+            if !session.isMobileAccount, let active = session.connection {
                 Section("Current computer") {
                     NavigationLink {
                         ConnectionSecurityView()
@@ -319,6 +384,22 @@ struct ConnectedComputersView: View {
                         }
                         .accessibilityHint("Switches StartupBot to this computer")
                     }
+                }
+            }
+
+            if !otherAccounts.isEmpty {
+                Section {
+                    ForEach(otherAccounts) { account in
+                        Button { session.switchComputer(to: account.id) } label: {
+                            ComputerSettingsRow(name: Text(verbatim: account.name), status: Text("Tap to switch"),
+                                                connected: false, symbol: "iphone")
+                        }
+                        .swipeActions {
+                            Button("Remove", role: .destructive) { pendingRemoval = account }
+                        }
+                    }
+                } header: {
+                    Text("Other accounts", tableName: "StartupBotMobile")
                 }
             }
 
@@ -421,14 +502,16 @@ struct ConnectionSecurityView: View {
                         .padding(.top, 10)
                     }
 
-                    Button("Edit address") {
-                        addressText = connection.displayAddress
-                        editingAddress = true
+                    if !session.isMobileAccount {
+                        Button("Edit address") {
+                            addressText = connection.displayAddress
+                            editingAddress = true
+                        }
                     }
                 }
 
                 Section("Troubleshooting") {
-                    troubleshootingText
+                    (session.isMobileAccount ? session.status.settingsText : troubleshootingText)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
 
@@ -485,7 +568,11 @@ struct ConnectionSecurityView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes the connection from this device only. It does not revoke this device on your Mac. To remove Mac-side access, open StartupBot → Settings → Phone and remove it there.")
+            if session.isMobileAccount {
+                Text("This removes the account from this device. It does not erase account history or revoke other sessions.", tableName: "StartupBotMobile")
+            } else {
+                Text("This removes the connection from this device only. It does not revoke this device on your Mac. To remove Mac-side access, open StartupBot → Settings → Phone and remove it there.")
+            }
         }
     }
 
@@ -519,6 +606,54 @@ private extension Session.Status {
         case .unpaired: return Text("Not paired")
         case .unauthorized: return Text("Needs pairing")
         case .offline: return Text("Offline")
+        }
+    }
+}
+
+private struct LocalDraftPreference: View {
+    @EnvironmentObject private var session: Session
+    let store: LocalChatDrafts
+    let revision: UUID
+    @State private var pendingChange: Bool?
+    @State private var confirming = false
+
+    private func apply(_ value: Bool) {
+        guard session.clientRevision == revision, session.localDrafts == store, store.enabled != value else { return }
+        do { try store.setEnabled(value); failed = false }
+        catch { failed = true }
+        enabled = store.enabled
+        session.objectWillChange.send()
+    }
+
+    @State private var enabled = false
+    @State private var failed = false
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { enabled }, set: { value in
+                if session.needsDraftModeConfirmation {
+                    pendingChange = value
+                    confirming = true
+                } else {
+                    apply(value)
+                }
+            })) { Text("Keep unsent text on this device", tableName: "StartupBotMobile") }
+            if failed { Text("Could not update local drafts.", tableName: "StartupBotMobile") }
+        } footer: {
+            VStack(alignment: .leading) {
+                Text("Check history before resending after a restart or settings change. A new send may cost extra.", tableName: "StartupBotMobile")
+                Text("Includes imported and dictated text, up to 32 KiB per chat. Reconnect to restore within 24 hours of editing. The app cleans up expired copies when opened or resumed. Attachments are excluded. Sending clears the saved copy before delivery. Turning this off removes local drafts.", tableName: "StartupBotMobile")
+            }
+        }
+        .onAppear { enabled = store.enabled }
+        .alert(Text("Change draft saving with unconfirmed messages?", tableName: "StartupBotMobile"), isPresented: $confirming) {
+            Button(role: .cancel) { pendingChange = nil } label: { Text("Cancel") }
+            Button(role: .destructive) {
+                if let pendingChange { apply(pendingChange) }
+                pendingChange = nil
+            } label: { Text("Change anyway", tableName: "StartupBotMobile") }
+        } message: {
+            Text("Messages may already have been processed. Changing this setting or restarting can give a retry a new ID and charge you twice. Check history before resending. Turning saving off also removes local drafts.", tableName: "StartupBotMobile")
         }
     }
 }

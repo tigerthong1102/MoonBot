@@ -427,10 +427,20 @@ async function readVerifiedArchive({
   timeout.unref?.();
   let bytes;
   try {
-    const response = await fetchImpl(LINUX_CUA_RELEASE.url, {
-      headers: { "user-agent": "OpenMausBot-packager" },
-      signal: controller.signal,
-    });
+    let response;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        response = await fetchImpl(LINUX_CUA_RELEASE.url, {
+          headers: { "user-agent": "OpenMausBot-packager" },
+          signal: controller.signal,
+        });
+        break;
+      } catch (error) {
+        // GitHub release downloads can reset a TLS connection before headers.
+        // Keep the original total deadline and retry only that transport error.
+        if (controller.signal.aborted || error?.cause?.code !== "ECONNRESET" || attempt === 2) throw error;
+      }
+    }
     if (!response?.ok) {
       throw new Error(`CUA Driver download failed: HTTP ${response?.status ?? "unknown"}`);
     }

@@ -16,6 +16,7 @@
     "dist-native/**",
     "dist-server/**",
     "electron/vendor/**",
+    "ios/Sources/CompanionCore/PdfSandbox/pdfium.js",
     "startupbot-site/web/hash-4.12.0/sha256.js",
     "startupbot-site/web/runtime-2.3.7/wllama.js",
     "release/**",

@@ -41,6 +41,7 @@ internal class WiringScene(
     fleet: Fleet = Fleet(emptyList(), emptyList()),
     voiceNotes: VoiceNotePlayer? = null,
     additionalConnections: Map<Connection, String> = emptyMap(),
+    beforeConnectionSave: suspend () -> Unit = {},
     private val events: (Int) -> Flow<StreamFrame> = { flow { awaitCancellation() } },
 ) {
     private val context: Context = RuntimeEnvironment.getApplication() as Application
@@ -58,7 +59,7 @@ internal class WiringScene(
 
     val session = Session(
         scope = scope,
-        connectionStore = FakeConnectionStore(connection, additionalConnections.keys),
+        connectionStore = FakeConnectionStore(connection, additionalConnections.keys, beforeConnectionSave),
         tokenStore = FakeTokenStore(connection?.id, token, additionalConnections.mapKeys { it.key.id }),
         onboardingStore = onboarding,
         deviceNameProvider = { "Pixel" },
@@ -106,15 +107,17 @@ internal class WiringScene(
         override fun discover(): Flow<DiscoveryState> = emptyFlow()
     }
 
-    private class FakeConnectionStore(private var saved: Connection?, others: Set<Connection>) : ConnectionStore {
+    private class FakeConnectionStore(private var saved: Connection?, others: Set<Connection>, private val beforeSave: suspend () -> Unit) : ConnectionStore {
         private var registry = ConnectionRegistry(listOfNotNull(saved) + others, saved?.id)
         override suspend fun loadRegistry() = ConnectionRegistryRestore(registry, false)
         override suspend fun saveRegistry(registry: ConnectionRegistry) {
+            beforeSave()
             this.registry = registry
             saved = registry.activeConnection
         }
         override suspend fun load(): Connection? = saved
         override suspend fun save(connection: Connection) {
+            beforeSave()
             saved = connection
         }
         override suspend fun clear() {

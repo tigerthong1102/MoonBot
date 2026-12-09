@@ -2,16 +2,14 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { SessionRegistry } from "./sessions.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
-import { workerPort } from "./testing/worker-port.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
-const PORT = workerPort(28800, 10_000);
-const BASE = `http://127.0.0.1:${PORT}`;
 const posixOnly = describe.skipIf(process.platform === "win32");
 const BOSS = "boss@example.test";
 const ADA = "ada@example.test";
@@ -19,6 +17,7 @@ const SECRET = "sk-ant-api03-activity-fixture-secret-0123456789abcdef";
 const MCP_SECRET = "mcp-activity-fixture-secret-value";
 const ARG_SECRET = "acme_live_9f8e7d6c5b4a3f2e1d0c";
 
+let base: string;
 let child: ChildProcess;
 let home: string;
 let data: string;
@@ -27,7 +26,7 @@ const tokens: Record<string, string> = {};
 let oldPhone = "";
 
 const api = async (method: string, path: string, body?: unknown, as?: string, extra: Record<string, string> = {}): Promise<{ status: number; body: any; text: string; headers: Headers }> => {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(`${base}${path}`, {
     method,
     headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), ...(as ? { authorization: `Bearer ${tokens[as]}` } : {}), ...extra },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -47,17 +46,27 @@ async function start() {
     env: {
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-      HOME: home, USERPROFILE: home, OMB_PORT: String(PORT), OMB_WEBHOOK_PORT: String(PORT + 1),
+      HOME: home, USERPROFILE: home, OMB_PORT: "0", OMB_WEBHOOK_PORT: "0",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  child.stdout!.on("data", (c) => (log += c));
+  let apiPort = 0, webhookPort = 0;
+  createInterface({ input: child.stdout! }).on("line", (line) => {
+    log += line + "\n";
+    const bound = /^openmausbot (server|webhook receiver) on http:\/\/127\.0\.0\.1:([1-9]\d{0,4})$/.exec(line);
+    if (!bound || Number(bound[2]) > 65535) return;
+    if (bound[1] === "server") apiPort ||= Number(bound[2]);
+    else webhookPort ||= Number(bound[2]);
+  });
   child.stderr!.on("data", (c) => (log += c));
   const deadline = Date.now() + 20_000;
   for (;;) {
-    try {
-      if ((await fetch(`${BASE}/api/health`)).ok) return;
-    } catch {
+    if (child.exitCode !== null || child.signalCode !== null) throw new Error(`server exited before readiness:\n${log}`);
+    if (apiPort && webhookPort && apiPort !== webhookPort) {
+      base = `http://127.0.0.1:${apiPort}`;
+      const health = await fetch(`${base}/api/health`, { redirect: "error", signal: AbortSignal.timeout(1000) }).catch(() => null);
+      const body = health?.ok ? await health.json() : null;
+      if (body && typeof body === "object" && "app" in body && body.app === "openmausbot") return;
     }
     if (Date.now() > deadline) throw new Error(`server never came up:\n${log}`);
     await new Promise((r) => setTimeout(r, 150));
@@ -78,7 +87,7 @@ function slowRequest(method: string, path: string, body: unknown, as?: string) {
       controller.close();
     },
   });
-  const response = fetch(`${BASE}${path}`, {
+  const response = fetch(`${base}${path}`, {
     method,
     headers: { "content-type": "application/json", ...(as ? { authorization: `Bearer ${tokens[as]}` } : {}) },
     body: stream,

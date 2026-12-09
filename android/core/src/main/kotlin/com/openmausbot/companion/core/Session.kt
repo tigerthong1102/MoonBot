@@ -111,7 +111,15 @@ class Session(
     val pairingRequested: StateFlow<Boolean> = _pairingRequested.asStateFlow()
 
     private var registry = ConnectionRegistry()
+    private val _clientEpoch = MutableStateFlow(0L)
+    val clientEpoch = _clientEpoch.asStateFlow()
     private var client: CompanionClient? = null
+        set(value) {
+            if (field !== value) {
+                field = value
+                _clientEpoch.value++
+            }
+        }
     private var token: String? = null
     private var rotation = CandidateRotation(emptyList())
     private var streamJob: Job? = null
@@ -735,6 +743,52 @@ class Session(
         _connections.value = registry.connections
         _connection.value = updated
         connectionStore.saveRegistry(registry)
+    }
+
+    class TodaySnapshot internal constructor(
+        val report: CompanionClient.TodayActivity,
+        val list: CompanionClient.ReminderList,
+        val remove: suspend (String) -> Boolean,
+    )
+
+    suspend fun <T> mobileAccountRequest(connectionId: String, operation: suspend (CompanionClient) -> T): T? {
+        val origin = mobileClient(connectionId) ?: return null
+        return requestCurrent(origin, quietly = true, request = operation)
+    }
+
+    suspend fun mobileToday(connectionId: String, since: Long): TodaySnapshot? {
+        val origin = mobileClient(connectionId) ?: return null
+        return requestCurrent(origin, quietly = true) { client ->
+            val report = client.mobileToday(since)
+            val list = client.mobileReminders()
+            TodaySnapshot(report, list) { id ->
+                requestCurrent(origin, quietly = true) { it.editMobileReminder(list, id, null, "", "") } != null
+            }
+        }
+    }
+
+    fun mobileDraftGuard(connectionId: String): (() -> Boolean)? {
+        val origin = mobileClient(connectionId) ?: return null
+        return { _connection.value?.id == connectionId && origin === mobileClient(connectionId) }
+    }
+
+    private fun mobileClient(connectionId: String): CompanionClient? = client?.takeIf {
+        it.connection.id == connectionId && it.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
+    }
+
+    suspend fun editMobileReminder(connectionId: String, scope: CompanionClient.ReminderList, id: String,
+                                  title: String?, time: String, timeZone: String, updating: Boolean = false): CompanionClient.ReminderList? {
+        val origin = mobileClient(connectionId) ?: return null
+        return requestCurrent(origin, quietly = true) { it.editMobileReminder(scope, id, title, time, timeZone, updating) }
+    }
+
+    suspend fun prepareMobileHistoryErasure(language: String): (suspend () -> Unit)? {
+        if (_connection.value?.serverEnvironmentId?.startsWith("startupbot-mobile:") != true) return null
+        val origin = client ?: return null
+        val snapshot = requestCurrent(origin) { it.mobileHistoryScope() } ?: return null
+        return {
+            requestCurrent(origin) { it.eraseMobileHistory(snapshot, language) }?.let { refresh(origin) }
+        }
     }
 
     suspend fun refresh() = refresh(null)

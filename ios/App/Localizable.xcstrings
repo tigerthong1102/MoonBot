@@ -1,6 +1,96 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Choose text file or PDF" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn tệp văn bản hoặc PDF"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolher arquivo de texto ou PDF"}}}},
+    "Add text from page %lld to draft" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm chữ từ trang %lld vào bản nháp"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicionar texto da página %lld ao rascunho"}}}},
+    "PDF page" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Trang PDF"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Página do PDF"}}}},
+    "Original page" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Trang gốc"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Página original"}}}},
+    "Enlarge original page" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Phóng to trang gốc"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Ampliar página original"}}}},
+    "The text may omit information or change column order. Check it against the original page before adding it." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Văn bản có thể thiếu nội dung hoặc sai thứ tự cột. Hãy đối chiếu với trang gốc trước khi thêm."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O texto pode omitir informações ou alterar a ordem das colunas. Confira com a página original antes de adicionar."}}}},
+    "Choose a readable, unencrypted PDF that allows copying." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn PDF đọc được, không mã hóa và cho phép sao chép."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolha um PDF legível, sem criptografia, que permita cópia."}}}},
+    "PDF limit exceeded. Choose a smaller document or page." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "PDF vượt giới hạn. Hãy chọn tài liệu hoặc trang nhỏ hơn."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O PDF excede o limite. Escolha um documento ou página menor."}}}},
+    "This page could not be imported as text. Choose another page." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không thể nhập trang này dưới dạng văn bản. Hãy chọn trang khác."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível importar esta página como texto. Escolha outra página."}}}},
+    "Preview a text file or a PDF page" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xem trước tệp văn bản hoặc một trang PDF"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Visualizar arquivo de texto ou uma página de PDF"}}}},
+
+    "Scheduled AI" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "AI theo lịch"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "IA agendada"}}}},
+    "Could not confirm this action. Review the current schedule before retrying." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được thao tác. Hãy xem lại lịch trước khi thử lại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível confirmar. Revise a agenda antes de tentar novamente."}}}},
+    "Runs remaining" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Số lượt còn lại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Execuções restantes"}}}},
+    "Authorization expires" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Quyền chi hết hạn"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A autorização expira em"}}}},
+    "First scheduled run" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lượt chạy đầu tiên"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Primeira execução"}}}},
+    "Stop future runs" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Dừng các lượt sau"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Interromper próximas execuções"}}}},
+    "Instruction for the AI" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Yêu cầu dành cho AI"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Instrução para a IA"}}}},
+    "Maximum runs (1–30)" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Số lượt tối đa (1–30)"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Máximo de execuções (1–30)"}}}},
+    "An earlier request already saved the schedule. Review the list." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Yêu cầu trước đã lưu lịch. Hãy xem lại danh sách."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Uma solicitação anterior já salvou a agenda. Revise a lista."}}}},
+    "Review schedule and cost" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xem lại lịch và chi phí"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Revisar agenda e custo"}}}},
+    "Allow StartupBot to send this instruction to the external AI provider and charge your wallet on schedule, even while your phone is offline? You can stop future runs here. Signing out or revoking a session stops your active schedules." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cho phép StartupBot gửi yêu cầu này tới nhà cung cấp AI bên ngoài và trừ tiền trong ví theo lịch, kể cả khi điện thoại ngoại tuyến? Bạn có thể dừng các lượt sau tại đây. Đăng xuất hoặc thu hồi phiên sẽ dừng các lịch đang hoạt động."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Permitir que o StartupBot envie esta instrução ao provedor externo de IA e cobre sua carteira conforme a agenda, mesmo com o telefone offline? Você pode interromper as próximas execuções aqui. Sair da conta ou revogar uma sessão interrompe as agendas ativas."}}}},
+    "Maximum runs" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Số lượt tối đa"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Máximo de execuções"}}}},
+    "Maximum per run" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tối đa mỗi lượt"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Máximo por execução"}}}},
+    "Maximum total" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tổng tối đa"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Máximo total"}}}},
+    "Authorize schedule" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cho phép chạy theo lịch"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Autorizar agenda"}}}},
+    "Scheduled" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã lên lịch"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Agendada"}}}},
+    "Funds reserved" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã giữ tiền"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Créditos reservados"}}}},
+    "Sent to provider" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã gửi nhà cung cấp"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Enviada ao provedor"}}}},
+    "Awaiting settlement" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đang đối soát"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Aguardando conciliação"}}}},
+    "Skipped" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã bỏ qua"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Ignorada"}}}},
+    "Incomplete" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa hoàn thành"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Incompleta"}}}},
+    "Outcome unconfirmed" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận kết quả"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Resultado não confirmado"}}}},
+    "Could not confirm this action. Refresh and check the source before trying again." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được thao tác. Hãy tải lại và kiểm tra nguồn trước khi thử lại."}}}},
+    "Select up to 2,000 UTF-16 units of source text to save." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn đoạn nguồn cần lưu, tối đa 2.000 đơn vị UTF-16."}}}},
+    "Live view of what %@ is doing" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xem trực tiếp hoạt động của %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Veja ao vivo o que %@ está fazendo"}}}},
+    "This thread as Markdown" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cuộc trò chuyện này dưới dạng Markdown"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Esta conversa em Markdown"}}}},
+    "Start a fresh thread with %@" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bắt đầu cuộc trò chuyện mới với %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Iniciar nova conversa com %@"}}}},
+    "%@’s threads" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Luồng của %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conversas de %@"}}}},
+    "Search threads and folders" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tìm luồng và thư mục"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Buscar conversas e pastas"}}}},
+    "Yesterday %@" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm qua %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Ontem %@"}}}},
+    "Today %@" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm nay %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Hoje %@"}}}},
+    "Ask %@" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hỏi %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Pergunte a %@"}}}},
+    "Listening…" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đang nghe…"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Ouvindo…"}}}},
+    "Sends into this turn" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Gửi vào lượt hiện tại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Envia nesta interação"}}}},
+    "Sends after this turn" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Gửi sau lượt hiện tại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Envia após esta interação"}}}},
+    "1 more update" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm 1 cập nhật"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Mais 1 atualização"}}}},
+    "%lld more updates" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm %lld cập nhật"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Mais %lld atualizações"}}}},
+    "Add to draft" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm vào bản nháp"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicionar ao rascunho"}}}},
+    "Choose a nonempty UTF-8 .txt, .md or .csv file." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn tệp .txt, .md hoặc .csv dùng UTF-8 và có nội dung."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolha um arquivo .txt, .md ou .csv em UTF-8 com conteúdo."}}}},
+    "Choose text file" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chọn tệp văn bản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolher arquivo de texto"}}}},
+    "Import text" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Nhập văn bản"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Importar texto"}}}},
+    "Preview a .txt, .md or .csv file" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xem trước tệp .txt, .md hoặc .csv"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Pré-visualizar um arquivo .txt, .md ou .csv"}}}},
+    "The file and draft together must fit within 8 KiB." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tổng dung lượng tệp và bản nháp phải từ 8 KiB trở xuống."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O arquivo e o rascunho juntos devem ter até 8 KiB."}}}},
+    "Worked for %@" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đã xử lý trong %@"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Trabalhou por %@"}}}},
+    "Tool calls: %lld" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lượt gọi công cụ: %lld"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Chamadas de ferramenta: %lld"}}}},
+    "Turn activity" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hoạt động của lượt chat"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Atividade da interação"}}}},
+    "Choose a model for this thread" : {
+      "localizations" : {
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Chọn mô hình cho cuộc trò chuyện này" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Escolha um modelo para esta conversa" } }
+      }
+    },
+    "Undo removal within 10 seconds" : { "localizations" : { "vi" : { "stringUnit" : { "state" : "translated", "value" : "Hoàn tác xóa trong 10 giây" } }, "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Desfazer a remoção em até 10 segundos" } } } },
+    "Removing this daily reminder also deletes its recorded occurrences from your account." : {
+      "localizations" : {
+        "vi" : { "stringUnit" : { "state" : "translated", "value" : "Xóa lời nhắc hằng ngày này cũng sẽ xóa các lần đã ghi nhận của lời nhắc khỏi tài khoản của bạn." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Remover este lembrete diário também apaga da sua conta as ocorrências registradas dele." } }
+      }
+    },
+    "Next occurrence" : { "localizations" : { "vi" : { "stringUnit" : { "state" : "translated", "value" : "Lần tới" } }, "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Próxima ocorrência" } } } },
+    "Today and reminders" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm nay và lời nhắc"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Hoje e lembretes"}}}},
+    "Completed replies today" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Phản hồi đã hoàn tất hôm nay"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Respostas concluídas hoje"}}}},
+    "No completed replies today." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm nay chưa có phản hồi hoàn tất."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhuma resposta concluída hoje."}}}},
+    "Recorded reminders today" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lời nhắc đã ghi nhận hôm nay"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Lembretes registrados hoje"}}}},
+    "No reminders recorded today." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hôm nay chưa ghi nhận lời nhắc nào."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhum lembrete registrado hoje."}}}},
+    "Daily reminders" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lời nhắc hằng ngày"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Lembretes diários"}}}},
+    "No daily reminders." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa có lời nhắc hằng ngày."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhum lembrete diário."}}}},
+    "Additional replies: %lld" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Số phản hồi khác: %lld"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Respostas adicionais: %lld"}}}},
+    "Could not load today’s activity." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa tải được hoạt động hôm nay."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível carregar a atividade de hoje."}}}},
+    "Edit daily reminder" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Sửa lời nhắc hằng ngày"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Editar lembrete diário"}}}},
+    "Save changes" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lưu thay đổi"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Salvar alterações"}}}},
+    "Current reminder" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Lời nhắc hiện tại"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Lembrete atual"}}}},
+    "Time zone (e.g. Asia/Tokyo)" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Múi giờ (ví dụ Asia/Ho_Chi_Minh)"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Fuso horário (ex.: America/Sao_Paulo)"}}}},
+    "Open Edit to review your draft." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Mở mục Sửa để xem lại bản nháp."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Abra Editar para revisar seu rascunho."}}}},
+    "Add daily reminder" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thêm lời nhắc hằng ngày"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicionar lembrete diário"}}}},
+    "Reminder title" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tên lời nhắc"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Título do lembrete"}}}},
+    "Daily time (HH:mm)" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Giờ hằng ngày (HH:mm)"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Horário diário (HH:mm)"}}}},
+    "Remove daily reminder" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Xóa lời nhắc hằng ngày"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Remover lembrete diário"}}}},
+    "Could not confirm the change. Review the current list before trying again." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được thay đổi. Hãy kiểm tra danh sách hiện tại trước khi thử lại."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível confirmar a alteração. Confira a lista antes de tentar novamente."}}}},
     "AI Twin is paused." : {
       "localizations" : {
         "vi" : { "stringUnit" : { "state" : "translated", "value" : "AI Twin đang tạm dừng." } }
@@ -464,7 +554,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Không có thông báo mới"
+            "value": "Không có tin mới"
           }
         }
       }
@@ -1288,7 +1378,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Máy tínhName"
+            "value": "Máy tính"
           }
         }
       }
@@ -1544,7 +1634,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "& Bảo mật kết nối"
+            "value": "Kết nối và bảo mật"
           }
         }
       }

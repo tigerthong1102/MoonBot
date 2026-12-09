@@ -7,6 +7,7 @@ export function invite(ledger, owner, address) {
   const email = normalizeAccountEmail(address);
   if (!email || !/^[a-zA-Z0-9_-]{1,128}$/.test(owner)) throw new Fault(400, "invalid_account");
   ledger.tx(() => {
+    ledger.requireOpen(owner);
     if (!ledger.db.prepare("SELECT 1 FROM users WHERE id=?").get(owner)) ledger.issue(owner);
     ledger.db
       .prepare(
@@ -83,9 +84,10 @@ export async function validateWalletIssuer(ledger, origin, http, token, owner) {
   ledger.authenticate(token);
 }
 
-export function revokeWalletSessions(ledger, owner, issuerSession) {
+export function revokeWalletSessions(ledger, owner, issuerSession, authorize) {
   const db = ledger.db;
   ledger.tx(() => {
+    authorize?.();
     db.prepare(`INSERT INTO wallet_session_generations(owner,generation) SELECT id,1 FROM users WHERE id=?
       ON CONFLICT(owner) DO UPDATE SET generation=generation+1`).run(owner);
     // Unmapped wallet sessions cannot be attributed to one issuer session and must be revoked for this owner.

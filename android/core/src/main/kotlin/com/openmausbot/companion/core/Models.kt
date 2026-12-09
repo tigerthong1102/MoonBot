@@ -99,6 +99,8 @@ data class OptionCard(
      * question card would read "answer" instead of the reply.
      */
     val answeredText: String? = null,
+    val transferSource: String? = null,
+    val sourceMessageId: String? = null,
 ) {
     val isPending: Boolean get() = requestId != null && answered == null && dismissed != true
     val isPermission: Boolean get() = questionRequest == null && requestType != "question" &&

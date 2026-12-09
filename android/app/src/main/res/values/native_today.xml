@@ -1,0 +1,26 @@
+<resources>
+    <string name="today_title">Today and reminders</string>
+    <string name="today_replies">Completed replies today</string>
+    <string name="today_no_replies">No completed replies today.</string>
+    <string name="today_receipts">Recorded reminders today</string>
+    <string name="today_no_receipts">No reminders recorded today.</string>
+    <string name="today_schedules">Daily reminders</string>
+    <string name="today_no_schedules">No daily reminders.</string>
+    <string name="today_additional">Additional replies: %1$d</string>
+    <string name="today_failed">Could not load today’s activity.</string>
+    <string name="today_add">Add daily reminder</string>
+    <string name="today_name">Reminder title</string>
+    <string name="today_clock">Daily time (HH:mm)</string>
+    <string name="today_remove">Remove daily reminder</string>
+    <string name="today_review">Could not confirm the change. Review the current list before trying again.</string>
+    <string name="today_open_receipts">Open Today and reminders to see reminders recorded for your account.</string>
+    <string name="today_next">Next occurrence: %1$s</string>
+    <string name="today_remove_scope">Removing this daily reminder also deletes its recorded occurrences from your account.</string>
+    <string name="today_undo">Undo removal within 10 seconds</string>
+    <string name="today_edit">Edit %1$s</string>
+    <string name="today_edit_heading">Edit daily reminder</string>
+    <string name="today_save">Save changes</string>
+    <string name="today_current">Current reminder</string>
+    <string name="today_zone">Time zone (e.g. Asia/Tokyo)</string>
+    <string name="today_draft">Open Edit to review your draft.</string>
+</resources>

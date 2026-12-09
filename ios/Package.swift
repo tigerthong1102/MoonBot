@@ -12,7 +12,7 @@ let package = Package(
         .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
     ],
     targets: [
-        .target(name: "CompanionCore", dependencies: ["ZIPFoundation"]),
+        .target(name: "CompanionCore", dependencies: ["ZIPFoundation"], resources: [.copy("PdfSandbox")]),
         .testTarget(
             name: "CompanionCoreTests",
             dependencies: ["CompanionCore", "ZIPFoundation"],

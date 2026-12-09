@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -67,9 +69,63 @@ import com.openmausbot.companion.core.Routine
 import com.openmausbot.companion.core.RoutineRun
 import kotlinx.coroutines.launch
 
+@Composable
+private fun RoutinesHeader(onBack: () -> Unit, onNewRoutine: (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HeaderBackButton(onBack)
+        Text(
+            text = stringResource(R.string.ui_threads_routines),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+        if (onNewRoutine != null) {
+            ChromeButton(
+                icon = Icons.Filled.Add,
+                contentDescription = stringResource(R.string.ui_new_routine),
+                onClick = onNewRoutine,
+                size = 36.dp,
+                glyph = 18.dp,
+            )
+        }
+    }
+    HorizontalDivider()
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TasksRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
+    val session = LocalCompanion.current.session
+    val connection by session.connection.collectAsState()
+    val selected = connection
+    if (selected == null) {
+        RoutinesHeader(onBack)
+        return
+    }
+    if (selected.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            RoutinesHeader(onBack)
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ManagedAiScheduleButton(session,selected.id)
+                Text(stringResource(R.string.mobile_routines_unavailable), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.mobile_routines_connect_host), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        return
+    }
+    key(selected.id) { HostRoutinesScreen(onBack, onOpenChat) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
     val session = LocalCompanion.current.session
     val state by session.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -97,29 +153,7 @@ internal fun TasksRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit)
     val receipts = remember(runs) { RoutineRules.receipts(runs) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            HeaderBackButton(onBack)
-            Text(
-                text = stringResource(R.string.ui_threads_routines),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            ChromeButton(
-                icon = Icons.Filled.Add,
-                contentDescription = stringResource(R.string.ui_new_routine),
-                onClick = { editor = RoutineEditorTarget.new() },
-                size = 36.dp,
-                glyph = 18.dp,
-            )
-        }
-        HorizontalDivider()
+        RoutinesHeader(onBack) { editor = RoutineEditorTarget.new() }
 
         PullToRefreshBox(
             isRefreshing = refreshing,

@@ -7,6 +7,43 @@ import { createZaloInbox } from "./zalo-inbox.ts";
 import type { ZaloOaDesktopCredentials } from "./zalo-oa-desktop-credentials.ts";
 import { createZaloOaRuntime } from "./zalo-oa-runtime.ts";
 
+it("invalidates in-flight reply guards after credential refresh or receiver replacement", async () => {
+  const db = new DatabaseSync(":memory:"); let expiresAt = Date.now() + 60000;
+  const credentials = { request: async (action: string) => action === "get" ? { credential: { value: {
+    accessToken: "token", webhookSecret: "secret", expiresAt } } } : {} } as unknown as ZaloOaDesktopCredentials;
+  const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true,
+    request: async () => Response.json({ error: 0, data: { oaid: "2", name: "fixture" } }) });
+  const signal = new AbortController().signal;
+  try {
+    expect(await runtime.activate("1", "2", signal)).toBeDefined();
+    const beforeRefresh = runtime.receiverGuard("1", "2"); expect(beforeRefresh()).toBe(true);
+    expiresAt += 60000; await runtime.refreshActive("1", "2", signal, expiresAt);
+    expect(beforeRefresh()).toBe(false);
+    const beforeReplacement = runtime.receiverGuard("1", "2"); expect(beforeReplacement()).toBe(true);
+    runtime.stopAccount("1", "2"); expect(await runtime.activate("1", "2", signal)).toBeDefined();
+    expect(beforeReplacement()).toBe(false);
+  } finally { runtime.shutdown(); db.close(); }
+});
+
+it("keeps an expired receiver eligible for reconciliation when a webhook arrives", async () => {
+  const db = new DatabaseSync(":memory:"); let time = Date.now(), expiresAt = time + 60000;
+  const credentials = { request: async (action: string) => action === "get" ? { credential: { value: {
+    accessToken: "token", webhookSecret: "secret", expiresAt } } } : {} } as unknown as ZaloOaDesktopCredentials;
+  const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true, now: () => time,
+    request: async () => Response.json({ error: 0, data: { oaid: "2", name: "fixture" } }) });
+  const signal = new AbortController().signal;
+  const active = await runtime.activate("1", "2", signal); expect(active).toBeDefined();
+  const server = createServer((req, res) => { void runtime.door(req, res, new URL(req.url!, "http://localhost")); });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    time += 61000;
+    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${active!.path}`, { method: "POST", headers: { "content-type": "application/json", "x-zevent-signature": `mac=${"0".repeat(64)}` }, body: "{}" });
+    expect(response.status).toBe(404);
+    expiresAt = time + 60000; await runtime.refreshActive("1", "2", signal, expiresAt);
+    expect(runtime.status("1", "2")).toBeDefined();
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); runtime.shutdown(); db.close(); }
+});
+
 it("admits OA messages only after a verified sender is explicitly approved", async () => {
   const db = new DatabaseSync(":memory:"); let time = Date.now();
   const credentials = { request: async () => ({ credential: { appId: "1", accountId: "2", revision: "revision",
@@ -86,5 +123,62 @@ it("applies an atomic OA message quota while still accepting duplicates", () => 
     expect(inbox.accept({ ...event, messageId: "4" }, grant, undefined, undefined, false, { perGrant: 2, total: 2, bytes: 20, grantBytes: 9 })).toBe("quota");
     expect(inbox.accept(second, other, undefined, undefined, false, { perGrant: 2, total: 2, bytes: 20, grantBytes: 9 })).toBe("persisted");
     expect(inbox.read(other)).toHaveLength(1);
+  } finally { db.close(); }
+});
+
+it("updates an active receiver after token rotation without starting a paused one", async () => {
+  const db = new DatabaseSync(":memory:"); let time = 1800000000000, expiresAt = time + 1000;
+  const credentials = { request: async (action: string) => action === "get" ? { credential: { value: {
+    accessToken: "token", webhookSecret: "secret", expiresAt } } } : {} } as unknown as ZaloOaDesktopCredentials;
+  const request: typeof fetch = async () => Response.json({ error: 0, data: { oaid: "2", name: "fixture" } });
+  const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true, now: () => time, request });
+  try {
+    expect(await runtime.activate("1", "2", new AbortController().signal)).toBeDefined();
+    expiresAt = time + 60000;
+    await runtime.refreshActive("1", "2", new AbortController().signal);
+    time += 2000; expect(runtime.status("1", "2")).toBeDefined();
+    runtime.stop("1");
+    await runtime.refreshActive("1", "2", new AbortController().signal);
+    expect(runtime.status("1", "2")).toBeUndefined();
+  } finally { db.close(); }
+});
+
+it("does not revive a receiver stopped during credential refresh", async () => {
+  const db = new DatabaseSync(":memory:"); let block = false, release!: (value: unknown) => void, began!: () => void;
+  const started = new Promise<void>(resolve => { began = resolve; });
+  const credentials = { request: async (action: string) => {
+    if (action !== "get") return {};
+    if (block) return await new Promise(resolve => { release = resolve; began(); });
+    return { credential: { value: { accessToken: "token", webhookSecret: "secret", expiresAt: Date.now() + 60000 } } };
+  } } as unknown as ZaloOaDesktopCredentials;
+  const request: typeof fetch = async () => Response.json({ error: 0, data: { oaid: "2", name: "fixture" } });
+  const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true, request });
+  try {
+    expect(await runtime.activate("1", "2", new AbortController().signal)).toBeDefined();
+    block = true; const pending = runtime.refreshActive("1", "2", new AbortController().signal); await started;
+    runtime.stop("1"); release({ credential: { value: { accessToken: "token", webhookSecret: "secret", expiresAt: Date.now() + 60000 } } });
+    await pending; expect(runtime.status("1", "2")).toBeUndefined();
+  } finally { db.close(); }
+});
+
+it("reconciles a rotation that finishes while receiver activation is pending", async () => {
+  const db = new DatabaseSync(":memory:"); let now = 1800000000000;
+  let expiresAt = now + 1000, release!: (value: unknown) => void, began!: () => void, first = true;
+  const started = new Promise<void>(resolve => { began = resolve; });
+  const credentials = { request: async (action: string) => {
+    if (action !== "get") return {};
+    const value = { credential: { value: { accessToken: "token", webhookSecret: "secret", expiresAt } } };
+    if (first) { first = false; return await new Promise(resolve => { release = resolve; began(); }); }
+    return value;
+  } } as unknown as ZaloOaDesktopCredentials;
+  const request: typeof fetch = async () => Response.json({ error: 0, data: { oaid: "2", name: "fixture" } });
+  const runtime = createZaloOaRuntime({ db, credentials, enabled: () => true, now: () => now, request });
+  try {
+    const starting = runtime.activate("1", "2", new AbortController().signal); await started;
+    expiresAt = now + 60000;
+    const refreshing = runtime.refreshActive("1", "2", new AbortController().signal);
+    release({ credential: { value: { accessToken: "old", webhookSecret: "secret", expiresAt: now + 1000 } } });
+    expect(await starting).toBeDefined(); await refreshing;
+    now += 2000; expect(runtime.status("1", "2")).toBeDefined();
   } finally { db.close(); }
 });

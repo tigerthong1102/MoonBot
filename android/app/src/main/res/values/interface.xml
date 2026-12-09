@@ -23,6 +23,10 @@
     <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">Allow camera access to scan the pairing QR code shown by StartupBot.</string>
     <string name="ui_an_alias_makes_the_account_explicit_when_an_agent_uses_more_than">An alias makes the account explicit when an agent uses more than one %1$s account.</string>
     <string name="ui_answered">Answered</string>
+    <string name="chat_models_loading">Loading models</string>
+    <string name="chat_models_unavailable">No models are available</string>
+    <string name="chat_models_busy">Stop this turn before changing its model.</string>
+    <string name="chat_choose_thread_model">Choose a model for this thread</string>
     <string name="ui_apply_model">Apply model</string>
     <string name="ui_archived">Archived</string>
     <string name="ui_art_direction">Art direction</string>

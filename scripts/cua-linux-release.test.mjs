@@ -243,6 +243,15 @@ describe("Linux CUA release staging", () => {
     ).rejects.toThrow("download timed out");
   });
 
+  it("retries connection resets without accepting an unverified archive", async () => {
+    const root = temporaryProject();
+    const reset = new TypeError("fetch failed", { cause: Object.assign(new Error("reset"), { code: "ECONNRESET" }) });
+    const fetchImpl = vi.fn().mockRejectedValueOnce(reset).mockResolvedValueOnce(new Response("invalid archive"));
+    await expect(stageLinuxCua({ rootDirectory: root, platform: "linux", arch: "x64", fetchImpl }))
+      .rejects.toThrow("size does not match");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it.skipIf(process.platform === "win32")(
     "accepts only the exact staged tree and safe directory modes",
     async () => {

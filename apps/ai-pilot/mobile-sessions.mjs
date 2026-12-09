@@ -21,7 +21,8 @@ export function open(secret, scope, sealed) {
 export function mobileSessions(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS mobile_sessions(handle TEXT PRIMARY KEY,owner TEXT NOT NULL,sealed BLOB NOT NULL,expires INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS mobile_session_expiry ON mobile_sessions(expires);
-    CREATE TABLE IF NOT EXISTS mobile_native_draft_grants(session TEXT PRIMARY KEY REFERENCES mobile_sessions(handle) ON DELETE CASCADE)`);
+    CREATE TABLE IF NOT EXISTS mobile_native_draft_grants(session TEXT PRIMARY KEY REFERENCES mobile_sessions(handle) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS mobile_pending_logout(session TEXT PRIMARY KEY REFERENCES mobile_sessions(handle) ON DELETE CASCADE)`);
   function issue(res, owner, bearer, native = false, allowDrafts = false) {
     const secret = randomBytes(32), handle = secret.toString("base64url");
     // A database backup cannot decrypt an issuer token without the browser's random session secret.
@@ -33,12 +34,14 @@ export function mobileSessions(db) {
     if (native) return "sb_mobile_" + handle;
     res.setHeader("Set-Cookie", name + "=" + handle + flags + "; Max-Age=" + lifetime);
   }
-  function read(req, native = false) {
+  function read(req, native = false, allowPendingLogout = false) {
     const handle = native ? /^Bearer sb_mobile_([\w-]{43})$/.exec(req.headers.authorization)?.[1] : req.headers.cookie?.split(/;\s*/).find(value => value.startsWith(name + "="))?.slice(name.length + 1);
     if (!handle || !/^[\w-]{43}$/.test(handle)) throw new Fault(401, "signed_out");
     const hash = digest(native ? "native:" + handle : handle);
     const row = db.prepare("SELECT owner,sealed FROM mobile_sessions WHERE handle=? AND expires>?").get(hash, Date.now());
     if (!row) throw new Fault(401, "signed_out");
+    if (!allowPendingLogout && db.prepare("SELECT 1 FROM mobile_pending_logout WHERE session=?").get(hash))
+      throw new Fault(401, "signed_out");
     const secret = Buffer.from(handle, "base64url"), owner = row.owner;
     return {
       hash, owner, token: open(secret, owner, row.sealed),
@@ -51,5 +54,8 @@ export function mobileSessions(db) {
     db.prepare("DELETE FROM mobile_sessions WHERE handle=?").run(hash);
     res.setHeader("Set-Cookie", name + "=" + flags + "; Max-Age=0");
   }
-  return { issue, read, revoke };
+  function beginLogout(hash) {
+    return db.prepare("INSERT OR IGNORE INTO mobile_pending_logout(session) VALUES (?)").run(hash).changes;
+  }
+  return { issue, read, revoke, beginLogout };
 }

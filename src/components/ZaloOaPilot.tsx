@@ -10,42 +10,51 @@ const localRequest = { mode: "same-origin", redirect: "error", cache: "no-store"
 const cancelRemote = (startId: string) => fetch(path, { ...localRequest, method: "POST", keepalive: true,
   headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "cancel", startId }) }).catch(() => {});
 type Review = { id: string; identity: { accountId: string; name: string } };
-type Connection = { appId: string; accountId: string };
+type Connection = { appId: string; accountId: string; reauthorizeRequired?: boolean };
 
-/** A local owner-only experiment; it never enables message sending. */
 export function ZaloOaPilot() {
   const appId = useRef<HTMLInputElement>(null), appSecret = useRef<HTMLInputElement>(null);
   const webhookSecret = useRef<HTMLInputElement>(null), redirectUri = useRef<HTMLInputElement>(null), callback = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null), started = useRef(false), expectedRedirect = useRef(""), selectedApp = useRef("");
+  const mutationVersion = useRef(0);
   const mounted = useRef(true), generation = useRef(0), starting = useRef(false), activeStartId = useRef("");
   const [available, setAvailable] = useState(false), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   const [link, setLink] = useState(""), [review, setReview] = useState<Review>(), [confirmed, setConfirmed] = useState(false);
   const [saved, setSaved] = useState<Connection>(), [connections, setConnections] = useState<Connection[]>([]), [removeConfirmed, setRemoveConfirmed] = useState(false);
   const [refreshed, setRefreshed] = useState(false), [removed, setRemoved] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [reauthorizing, setReauthorizing] = useState<Connection>();
   useEffect(() => {
     if (!["127.0.0.1", "localhost", "[::1]"].includes(window.location.hostname)) return;
-    mounted.current = true; generation.current++; const controller = new AbortController();
+    mounted.current = true; generation.current++; const controller = new AbortController(); let requestNumber = 0, initial = true;
     // A disabled pilot returns 403; use fetch here so that does not invalidate the owner's session.
-    void fetch(path, { ...localRequest, signal: controller.signal }).then(async res => {
+    const load = () => { const request = ++requestNumber, version = mutationVersion.current; void fetch(path, { ...localRequest, signal: controller.signal }).then(async res => {
       if (!res.ok) return;
       const data: unknown = await res.json();
       if (!data || typeof data !== "object" || !("connections" in data) || !Array.isArray(data.connections) || data.connections.length > 32 ||
         data.connections.some((row: Connection) => !row || typeof row.appId !== "string" || typeof row.accountId !== "string" ||
-          !/^[0-9]{1,32}$/.test(row.appId) || !/^[0-9]{1,32}$/.test(row.accountId))) return;
-      const list = data.connections.map((row: Connection) => ({ appId: row.appId, accountId: row.accountId }));
-      if (!controller.signal.aborted) { setConnections(list); setSaved(list[0]); setAvailable(true); }
-    }).catch(() => {});
+          !/^[0-9]{1,32}$/.test(row.appId) || !/^[0-9]{1,32}$/.test(row.accountId) ||
+          (row.reauthorizeRequired !== undefined && typeof row.reauthorizeRequired !== "boolean"))) return;
+      const list = data.connections.map((row: Connection) => ({ appId: row.appId, accountId: row.accountId, reauthorizeRequired: row.reauthorizeRequired === true }));
+      if (!controller.signal.aborted && request === requestNumber && version === mutationVersion.current) {
+        setConnections(list);
+        if (initial) { initial = false; setSaved(list[0]); }
+        else setSaved(current => current && (list.find(row => row.appId === current.appId && row.accountId === current.accountId) ?? list[0]));
+        setAvailable(true);
+      }
+    }).catch(() => {}); };
+    load(); const timer = setInterval(load, 60_000);
     return () => {
-      mounted.current = false; generation.current++; controller.abort(); if (!starting.current) pending.current?.abort();
+      clearInterval(timer); mounted.current = false; generation.current++; controller.abort(); if (!starting.current) pending.current?.abort();
       if (started.current && activeStartId.current) void cancelRemote(activeStartId.current);
     };
   }, []);
   async function send<T>(body: object): Promise<T> {
     if (pending.current) throw Error("busy");
+    mutationVersion.current++;
     const controller = new AbortController(), requestGeneration = generation.current; pending.current = controller; setBusy(true); setFailed(false);
     try { return await api<T>(path, { ...localRequest, method: "POST", body: JSON.stringify(body), signal: controller.signal, timeoutMs: 30_000 }); }
-    finally { if (pending.current === controller) pending.current = null; if (!controller.signal.aborted && mounted.current && generation.current === requestGeneration) setBusy(false); }
+    finally { mutationVersion.current++; if (pending.current === controller) pending.current = null; if (!controller.signal.aborted && mounted.current && generation.current === requestGeneration) setBusy(false); }
   }
   async function start(event: FormEvent) {
     event.preventDefault();
@@ -54,7 +63,7 @@ export function ZaloOaPilot() {
     const current = () => mounted.current && generation.current === requestGeneration;
     activeStartId.current = startId; started.current = true; starting.current = true; setConfirmed(false);
     const body = { action: "start", startId, appId: appId.current.value.trim(), appSecret: appSecret.current.value,
-      webhookSecret: webhookSecret.current.value, redirectUri: redirectUri.current.value.trim() };
+      webhookSecret: webhookSecret.current.value, redirectUri: redirectUri.current.value.trim(), ...(reauthorizing ? { expectedAccountId: reauthorizing.accountId } : {}) };
     appSecret.current.value = ""; webhookSecret.current.value = "";
     try {
       const result = await send<{ authorizationUrl: string }>(body), url = new URL(result.authorizationUrl);
@@ -79,7 +88,7 @@ export function ZaloOaPilot() {
       const result = await send<Review>({ action: "prepare", callback: url.search });
       if (!result.id || !result.identity?.accountId || !result.identity.name) throw Error("invalid-account");
       setLink(""); setReview(result);
-    } catch { setFailed(true); }
+    } catch { void cancelRemote(activeStartId.current); started.current = false; setLink(""); setFailed(true); }
   }
   async function approve() {
     if (!review || !confirmed) return;
@@ -87,18 +96,19 @@ export function ZaloOaPilot() {
       const result = await send<{ accountId: string }>({ action: "approve", id: review.id, accountId: review.identity.accountId });
       if (result.accountId !== review.identity.accountId) throw Error("invalid-account");
       const connection = { appId: selectedApp.current, accountId: result.accountId };
-      started.current = false; setConnections(current => [...current, connection]); setSaved(connection); setReview(undefined); setConfirmed(false);
-      setRemoveConfirmed(false); setRefreshed(false); setAdding(false);
+      started.current = false; setConnections(current => [...current.filter(row => row.appId !== connection.appId || row.accountId !== connection.accountId), connection]); setSaved(connection); setReview(undefined); setConfirmed(false);
+      setRemoveConfirmed(false); setRefreshed(false); setAdding(false); setReauthorizing(undefined);
     } catch { setFailed(true); }
   }
   async function cancel() {
     try { await send({ action: "cancel", startId: activeStartId.current }); } catch { setFailed(true); return; }
-    started.current = false; setLink(""); setReview(undefined); setConfirmed(false); setAdding(false);
+    started.current = false; setLink(""); setReview(undefined); setConfirmed(false); setAdding(false); setReauthorizing(undefined);
   }
   async function refresh() {
     if (!saved) return;
     try {
-      const result = await send<{ state: string }>({ action: "refresh", ...saved });
+      const result = await send<{ state: string }>({ action: "refresh", appId: saved.appId, accountId: saved.accountId });
+      if (result.state === "outcome-unknown" || result.state === "blocked") setSaved({ ...saved, reauthorizeRequired: true });
       if (result.state !== "rotated") throw Error("refresh-unavailable");
       setRefreshed(true);
     } catch { setFailed(true); }
@@ -106,7 +116,7 @@ export function ZaloOaPilot() {
   async function remove() {
     if (!saved || !removeConfirmed) return;
     try {
-      const result = await send<{ state: string }>({ action: "disconnect", ...saved, confirmed: true });
+      const result = await send<{ state: string }>({ action: "disconnect", appId: saved.appId, accountId: saved.accountId, confirmed: true });
       if (result.state !== "removed") throw Error("remove-unavailable");
       const remaining = connections.filter(row => row.appId !== saved.appId || row.accountId !== saved.accountId);
       setConnections(remaining); setSaved(remaining[0]); setRemoveConfirmed(false); setRefreshed(false); setRemoved(true);
@@ -118,12 +128,14 @@ export function ZaloOaPilot() {
     <h3 className="text-sm font-medium text-ink">{t("zaloOaPilot.title")}</h3>
     <p className="text-xs text-ink-secondary">{t("zaloOaPilot.intro")}</p>
     {!link && !review && (!saved || adding) && <form onSubmit={start} autoComplete="off" className="grid gap-2">
-      <label>{t("zaloOaPilot.appId")}<input ref={appId} required className={field} /></label>
+      <label>{t("zaloOaPilot.appId")}<input ref={appId} required className={field} defaultValue={reauthorizing?.appId} readOnly={!!reauthorizing} /></label>
       <label>{t("zaloOaPilot.appSecret")}<input ref={appSecret} type="password" autoComplete="off" required className={field} /></label>
       <label>{t("zaloOaPilot.webhookSecret")}<input ref={webhookSecret} type="password" autoComplete="off" required className={field} /></label>
       <label>{t("zaloOaPilot.redirect")}<input ref={redirectUri} type="url" required className={field} /></label>
       <button className="ui-button" disabled={busy}>{t("zaloOaPilot.start")}</button>
     </form>}
+    {!link && !review && !saved && connections.length > 0 && <button type="button" className="ui-button" disabled={busy}
+      onClick={() => setSaved(connections[0])}>{t("zaloOaPilot.existing")}</button>}
     {link && <form onSubmit={check} autoComplete="off" className="grid gap-2">
       <a className="ui-button" href={link} target="_blank" rel="noopener noreferrer">{t("zaloOaPilot.open")}</a>
       <label>{t("zaloOaPilot.callback")}<input ref={callback} type="url" autoComplete="off" required className={field} /></label>
@@ -134,7 +146,9 @@ export function ZaloOaPilot() {
       <button type="button" className="ui-button" disabled={busy || !confirmed} onClick={() => void approve()}>{t("zaloOaPilot.save")}</button>
     </div>}
     {saved && !adding && !link && !review && <div className="grid gap-2"><p role="status">{t("zaloOaPilot.saved")}</p>
-      <button type="button" className="ui-button" disabled={busy} onClick={() => setAdding(true)}>{t("zaloOaPilot.addAccount")}</button>
+      <button type="button" className="ui-button" disabled={busy} onClick={() => { setReauthorizing(undefined); setAdding(true); }}>{t("zaloOaPilot.addAccount")}</button>
+      {saved.reauthorizeRequired && <><p role="alert">{t("zaloOaPilot.reauthorizeNeeded")}</p>
+        <button type="button" className="ui-button" disabled={busy} onClick={() => { setReauthorizing(saved); setAdding(true); setRefreshed(false); }}>{t("zaloOaPilot.reauthorize")}</button></>}
       <label>{t("zaloOaPilot.account")}<Select className="w-full min-w-0" value={JSON.stringify([saved.appId, saved.accountId])} onChange={event => {
         const selection = connections.find(row => JSON.stringify([row.appId, row.accountId]) === event.target.value);
         setSaved(selection); setRemoveConfirmed(false); setRefreshed(false);
@@ -148,7 +162,7 @@ export function ZaloOaPilot() {
     </div>}
     {removed && <p role="status">{t("zaloOaPilot.removed")}</p>}
     {failed && <p role="alert">{t("zaloOaPilot.failed")}</p>}
-    {adding && !link && !review && <button type="button" className="ui-button" disabled={busy} onClick={() => setAdding(false)}>{t("zaloOaPilot.cancel")}</button>}
+    {adding && !link && !review && <button type="button" className="ui-button" disabled={busy} onClick={() => { setAdding(false); setReauthorizing(undefined); }}>{t("zaloOaPilot.cancel")}</button>}
     {(link || review) && <button type="button" className="ui-button" disabled={busy} onClick={() => void cancel()}>{t("zaloOaPilot.cancel")}</button>}
   </section>;
 }

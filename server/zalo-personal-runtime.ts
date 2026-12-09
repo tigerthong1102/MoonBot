@@ -1,6 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { createZaloInbox } from "./zalo-inbox.ts";
 import { zaloWrite } from "./zalo-write.ts";
+import { createZaloPersonalAuto } from "./zalo-personal-auto.ts";
+import { createZaloOwnerDraft } from "./zalo-owner-local-text.ts";
 import type { ZaloPersonalDesktopCredentials } from "./zalo-personal-desktop-credentials.ts";
 
 interface Listener {
@@ -13,13 +15,15 @@ interface PersonalApi { getOwnId(): string; listener: Listener; sendMessage?: (t
 type Client = { login(credentials: unknown): Promise<PersonalApi> };
 type State = "starting" | "connecting" | "listening" | "coverage-unknown" | "stopped";
 type Active = { accountId: string; grantId: string; state: State; controller: AbortController; db: DatabaseSync; release: () => void; listener?: Listener; api?: PersonalApi;
-  sending?: boolean; pendingStop?: State; handlers: Map<string, (...args: never[]) => void> };
+  auto?: ReturnType<typeof createZaloPersonalAuto>; sending?: boolean; sendingDone?: Promise<void>; pendingStop?: State; handlers: Map<string, (...args: never[]) => void> };
 const id = /^[1-9][0-9]{0,31}$/;
 const ignoreError = () => {};
 
 export function createZaloPersonalRuntime(options: { enabled: () => boolean; credentials: ZaloPersonalDesktopCredentials;
-  openDatabase: () => DatabaseSync; acquireLease: (accountId: string) => () => void; client?: () => Client; now?: () => number; sendTimeoutMs?: number }) {
+  openDatabase: () => DatabaseSync; acquireLease: (accountId: string) => () => void; client?: () => Client; now?: () => number; sendTimeoutMs?: number;
+  autoConfig?: () => string | undefined; createDraft?: typeof createZaloOwnerDraft }) {
   let active: Active | undefined, last: { accountId: string; state: State } | undefined;
+  let draftCleanup: Promise<void> = Promise.resolve();
   const blocked = new Set<string>();
   const now = options.now ?? Date.now;
   function stop(accountId?: string, result: State = "stopped", force = false): boolean {
@@ -27,6 +31,7 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     if (!session || (accountId && session.accountId !== accountId)) return true;
     if (session.sending && !force) { session.pendingStop = result; return false; }
     active = undefined; last = { accountId: session.accountId, state: result };
+    session.auto?.stop();
     session.controller.abort();
     if (session.listener) {
       for (const [event, handler] of session.handlers) session.listener.off(event, handler);
@@ -36,8 +41,10 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     try { session.db.close(); } finally { session.release(); }
     return true;
   }
-  async function start(accountId: string, grantId: string, signal?: AbortSignal) {
+  async function start(accountId: string, grantId: string, automatic = false, signal?: AbortSignal) {
     if (!options.enabled() || active || blocked.has(accountId) || !id.test(accountId)) throw Error("unavailable");
+    const model = automatic ? options.autoConfig?.() : undefined;
+    if (automatic && !model) throw Error("unavailable");
     const release = options.acquireLease(accountId);
     let db: DatabaseSync;
     try { db = options.openDatabase(); } catch { release(); throw Error("unavailable"); }
@@ -46,11 +53,32 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     try {
       const inbox = createZaloInbox(db, now), grant = inbox.grant(grantId);
       if (!grant || grant.adapter !== "personal" || grant.accountId !== accountId) throw Error("unavailable");
+      if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get())
+        db.exec("CREATE INDEX IF NOT EXISTS zalo_personal_unknown_receipts ON zalo_personal_send_receipts(accountId) WHERE state='unknown'");
       session = { accountId, grantId, state: "starting", controller: new AbortController(), db, release, handlers: new Map() }; active = session; last = { accountId, state: "starting" };
       signal?.addEventListener("abort", cancel, { once: true });
       if (signal?.aborted) cancel();
       const current = () => active === session && options.enabled() && !blocked.has(accountId) && !session?.pendingStop;
       if (!current()) throw Error("unavailable");
+      const draft = model && (options.createDraft ?? createZaloOwnerDraft)(model);
+      if (draft) session.auto = createZaloPersonalAuto({ db, accountId, grantId, now,
+        allowed: () => {
+          if (!current() || session?.state !== "listening" || options.autoConfig?.() !== model) return false;
+          const scope = inbox.grant(grantId);
+          return !!scope && scope.adapter === "personal" && scope.accountId === accountId && scope.senderId === grant.senderId &&
+            scope.conversationId === grant.conversationId && scope.conversationType === grant.conversationType;
+        },
+        draft: async (text, draftSignal, beforePrompt) => {
+          const previous = draftCleanup;
+          let releaseDraft!: () => void;
+          draftCleanup = new Promise<void>(resolve => { releaseDraft = resolve; });
+          try {
+            await previous;
+            if (draftSignal.aborted || !beforePrompt()) return undefined;
+            return await draft(text, draftSignal, beforePrompt);
+          } finally { releaseDraft(); }
+        }, pendingSend: () => session?.sendingDone,
+        send: (sourceId, text) => send(accountId, grantId, sourceId, text) });
       const saved = await options.credentials.request("get", accountId);
       if (!current() || !saved.credential) throw Error("unavailable");
       const credentials: unknown = JSON.parse(saved.credential);
@@ -62,7 +90,7 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       if (!current() || api.getOwnId() !== accountId) throw Error("unavailable");
       const listener = api.listener; session.listener = listener; session.api = api;
       const on = (event: string, handler: (...args: never[]) => void) => { session!.handlers.set(event, handler); listener.on(event, handler); };
-      on("connected", () => { if (current()) { session!.state = "listening"; last = { accountId, state: "listening" }; } });
+      on("connected", () => { if (current()) { session!.state = "listening"; last = { accountId, state: "listening" }; session!.auto?.kick(); } });
       on("closed", () => { if (current()) stop(accountId, "coverage-unknown"); });
       on("error", () => { if (current()) stop(accountId, "coverage-unknown"); });
       on("message", ((message: unknown) => {
@@ -86,11 +114,13 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
               .get() as { count: number; bytes: number };
             const bytes = Buffer.byteLength(data.content as string, "utf8");
             if (total.count >= 2000 || total.bytes + bytes > 10_000_000 || global.count >= 10000 || global.bytes + bytes > 50_000_000) return false;
-            inbox.accept({ adapter: "personal", accountId, conversationId: grant.conversationId, conversationType: grant.conversationType,
+            const receipt = inbox.accept({ adapter: "personal", accountId, conversationId: grant.conversationId, conversationType: grant.conversationType,
               senderId: grant.senderId, messageId: data.msgId as string, timestamp: Number(data.ts), text: data.content as string, direction: "incoming" }, grantId);
+            if (receipt === "persisted" && session?.auto && !session.auto.enqueue(data.msgId as string)) throw Error("queue-unavailable");
             return true;
           });
           if (!accepted) stop(accountId, "coverage-unknown");
+          else session?.auto?.kick();
         }
         catch { stop(accountId, "coverage-unknown"); }
       }) as (...args: never[]) => void);
@@ -122,6 +152,7 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       accountId TEXT NOT NULL, grantId TEXT NOT NULL REFERENCES zalo_grants ON DELETE CASCADE,
       sourceId TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL,
       PRIMARY KEY(accountId,grantId,sourceId));
+      CREATE INDEX IF NOT EXISTS zalo_personal_unknown_receipts ON zalo_personal_send_receipts(accountId) WHERE state='unknown';
       CREATE TABLE IF NOT EXISTS zalo_personal_account_holds(accountId TEXT PRIMARY KEY)`);
     const claimed = zaloWrite(db, () => {
       const source = db.prepare("SELECT 1 FROM zalo_events WHERE grantId=? AND messageId=? AND direction='incoming' AND expires>?").get(grantId, sourceId, now());
@@ -135,6 +166,8 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     });
     if (claimed !== "dispatch") return claimed;
     session.sending = true;
+    let completeSend!: () => void;
+    session.sendingDone = new Promise<void>(resolve => { completeSend = resolve; });
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error("timeout")), options.sendTimeoutMs ?? 30000); timer.unref(); });
@@ -150,10 +183,40 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
     finally {
       if (timer) clearTimeout(timer);
       session.sending = false;
+      session.sendingDone = undefined; completeSend();
       if (session.pendingStop && active === session) stop(accountId, session.pendingStop);
     }
   }
   function shutdown() { stop(undefined, "stopped", true); }
+  function autoStatus(accountId: string) { return active?.accountId === accountId ? active.auto?.status() : undefined; }
+  function oversizedCount(accountId: string) {
+    const session = active;
+    if (!session || session.accountId !== accountId || !session.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_oversized'").get()) return 0;
+    return (session.db.prepare(`SELECT count(*) AS count FROM zalo_personal_oversized o JOIN zalo_events e ON e.grantId=o.grantId AND e.messageId=o.sourceId
+      WHERE o.grantId=? AND e.expires>? AND NOT EXISTS
+      (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)`).get(session.grantId, now(), accountId) as { count: number }).count;
+  }
+  function manualCount(accountId: string) {
+    const session = active;
+    if (!session || session.accountId !== accountId || !session.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_overflow'").get()) return oversizedCount(accountId);
+    return (session.db.prepare(`SELECT count(*) AS count FROM (SELECT grantId,sourceId FROM zalo_personal_oversized UNION SELECT grantId,sourceId FROM zalo_personal_overflow) o
+      JOIN zalo_events e ON e.grantId=o.grantId AND e.messageId=o.sourceId WHERE o.grantId=? AND e.expires>? AND NOT EXISTS
+      (SELECT 1 FROM zalo_personal_send_receipts r WHERE r.accountId=? AND r.grantId=o.grantId AND r.sourceId=o.sourceId)`).get(session.grantId, now(), accountId) as { count: number }).count;
+  }
+  function activeScope(accountId: string) { return active?.accountId === accountId ? { grantId: active.grantId, automatic: !!active.auto } : undefined; }
+  function sendHeld(accountId: string) {
+    const session = active;
+    if (session?.accountId === accountId && session.sending) return false;
+    const db = session?.accountId === accountId ? session.db : options.openDatabase();
+    try {
+      const holds = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_account_holds'").get();
+      return (!!holds && !!db.prepare("SELECT 1 FROM zalo_personal_account_holds WHERE accountId=?").get(accountId)) ||
+        (!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zalo_personal_send_receipts'").get() &&
+        !!db.prepare("SELECT 1 FROM zalo_personal_send_receipts WHERE accountId=? AND state='unknown' LIMIT 1").get(accountId));
+    }
+    finally { if (db !== session?.db) db.close(); }
+  }
+  function autoAvailable() { return options.enabled() && !!options.autoConfig?.(); }
   function activeGrantId(accountId: string) { return active?.accountId === accountId ? active.grantId : undefined; }
-  return { start, stop, status, blockAccount, send, shutdown, activeGrantId };
+  return { start, stop, status, blockAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, manualCount, sendHeld, activeGrantId };
 }

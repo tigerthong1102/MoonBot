@@ -54,11 +54,43 @@ it("does not stop a replacement receiver when an earlier request disconnects", a
   const runtime = createZaloPersonalRuntime({ enabled: () => true, credentials, openDatabase: () => new DatabaseSync(file), acquireLease: () => () => {},
     client: (() => ({ login: async () => ({ getOwnId: () => "123", listener }) })) as unknown as Parameters<typeof createZaloPersonalRuntime>[0]["client"] });
   try {
-    const controller = new AbortController(), old = runtime.start("123", grant, controller.signal);
+    const controller = new AbortController(), old = runtime.start("123", grant, false, controller.signal);
     runtime.stop("123"); await runtime.start("123", grant);
     controller.abort(); complete({ credential: "{}" });
     await expect(old).rejects.toThrow();
     expect(runtime.status("123")).toBe("listening");
     expect(listener.stop).not.toHaveBeenCalled();
   } finally { runtime.stop(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("waits for the stopped automatic draft to finish cleanup before restarting", async () => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "zalo-draft-restart-")), file = join(dir, "db.sqlite");
+  const now = 1800000000000, setup = new DatabaseSync(file), inbox = createZaloInbox(setup, () => now);
+  const grant = inbox.enroll({ adapter: "personal", accountId: "123", conversationId: "321", conversationType: "direct", senderId: "321", retentionDays: 1 });
+  setup.close();
+  const listener = Object.assign(new EventEmitter(), { start: () => listener.emit("connected"), stop() {} });
+  let finishFirst!: () => void;
+  const firstCleanup = new Promise<void>(resolve => { finishFirst = resolve; });
+  const draft = vi.fn().mockImplementationOnce(async () => { await firstCleanup; return "old"; }).mockResolvedValue("new");
+  const sendMessage = vi.fn().mockResolvedValue({ msgId: "99" });
+  const credentials = { request: async () => ({ credential: "{}" }) } as unknown as ZaloPersonalDesktopCredentials;
+  const runtime = createZaloPersonalRuntime({ enabled: () => true, credentials, openDatabase: () => new DatabaseSync(file), acquireLease: () => () => {},
+    client: (() => ({ login: async () => ({ getOwnId: () => "123", listener, sendMessage }) })) as unknown as Parameters<typeof createZaloPersonalRuntime>[0]["client"],
+    autoConfig: () => "model", createDraft: () => draft, now: () => now });
+  try {
+    await runtime.start("123", grant, true);
+    listener.emit("message", { type: 0, threadId: "321", isSelf: false, data: { uidFrom: "321", idTo: "123", msgType: "webchat", msgId: "42", ts: String(now), content: "fixture" } });
+    await vi.waitFor(() => expect(draft).toHaveBeenCalledTimes(1));
+    runtime.stop("123");
+    await runtime.start("123", grant, true);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(draft).toHaveBeenCalledTimes(1);
+    finishFirst();
+    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledWith("new", "321", 0));
+    expect(draft).toHaveBeenCalledTimes(2);
+    expect(runtime.autoStatus("123")).not.toBe("paused");
+  } finally { finishFirst(); runtime.stop(); rmSync(dir, { recursive: true, force: true }); }
 });

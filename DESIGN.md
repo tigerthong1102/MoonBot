@@ -129,6 +129,9 @@ where they belong instead of adding new places.
   To pair a private Zalo conversation, the desktop owner verifies the sender,
   conversation and retention period before StartupBot keeps messages. A pairing
   code identifies a candidate. The owner grants access to that chat in Settings.
+  For a manual reply through a personal Zalo account, the owner confirms the
+  selected conversation and message before sending. This confirmation covers
+  only that reply; cancellation keeps the draft available.
   When revoking the endpoint or erasing its retained messages, show the scope,
   offer Cancel and confirm once. Undo would require keeping the erased data.
   The main helper may offer a dedicated bot for work the person has just

@@ -25,6 +25,8 @@ it("restores the active scope when settings reopen", async () => {
 
 it("requires owner consent before enabling an explicit direct scope", async () => {
   setLocale("vi"); const calls: string[] = [], requests: Record<string, string>[] = [], grantId = "71ab96cd-b118-4055-9f3f-d8d1b66ee900";
+  let finishSend!: (response: Response) => void;
+  const sendResult = new Promise<Response>(resolve => { finishSend = resolve; });
   vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body)); calls.push(body.action); requests.push(body);
     if (body.action === "status") return Response.json({ state: "stopped" });
@@ -32,6 +34,7 @@ it("requires owner consent before enabling an explicit direct scope", async () =
     if (body.action === "enroll") return Response.json({ grantId });
     if (body.action === "start") return Response.json({ state: "listening" });
     if (body.action === "read") return Response.json({ events: [{ messageId: "42", timestamp: 1800000000000, text: "fixture" }] });
+    if (body.action === "send") return sendResult;
     return Response.json({ state: "stopped" });
   });
   const host = document.createElement("div"), root = createRoot(host);
@@ -50,5 +53,18 @@ it("requires owner consent before enabling an explicit direct scope", async () =
     expect(host.textContent).toContain("Đang nhận tin");
     const read = Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Xem tin đã nhận"))!;
     await act(async () => { read.click(); }); expect(host.textContent).toContain("fixture");
+    const reply = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Trả lời")!;
+    await act(async () => { reply.click(); });
+    const text = host.querySelector<HTMLTextAreaElement>("textarea")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(text, "Phản hồi"); text.dispatchEvent(new Event("input", { bubbles: true })); });
+    const confirm = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')).at(-1)!;
+    await act(async () => { confirm.click(); });
+    const send = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Gửi một lần")!;
+    await act(async () => { send.click(); });
+    expect(requests.find(row => row.action === "send")).toMatchObject({ accountId: "123", grantId, sourceId: "42", text: "Phản hồi", confirmed: true });
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(text, "Bản nháp mới"); text.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => { finishSend(Response.json({ state: "sent" })); });
+    expect(text.value).toBe("Bản nháp mới");
+    expect(host.textContent).toContain("Zalo đã xác nhận yêu cầu gửi");
   } finally { flushSync(() => root.unmount()); }
 });

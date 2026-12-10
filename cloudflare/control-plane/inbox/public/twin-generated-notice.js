@@ -1,3 +1,5 @@
+import { groupMissionLabels } from "./group-mission.js";
+
 export function prepareInboxPost(previous, { room, kind, body, generatedNotice }) {
   if (!body) return null;
   if (previous?.room === room && previous.kind === kind && previous.body === body) {
@@ -67,17 +69,22 @@ export function generatedComposerNotice({ api, me, room, el, t }) {
     roomId = nextRoom; owner = nextOwner;
     const live = () => version === seq && room() === nextRoom && me()?.id === nextOwner;
     try {
-      const result = await api("twin-generated?notice=" + encodeURIComponent(nextRoom) + (consent ? "&personalized=1" : "") + (askButton ? "&delegatedGroup=1" : ""));
+      const result = await api("twin-generated?notice=" + encodeURIComponent(nextRoom) + (consent ? "&personalized=1" : "") + (askButton ? "&delegatedGroup=1&mandate=1" : ""));
       if (!live()) return;
       const next = result.notice;
       if (!next?.id || !next.provider?.name || !next.provider.model || !next.provider.destination) { hide(); return; }
+      const labels = groupMissionLabels(next.mandate, t);
+      if (next.mandate && (!labels || !next.delegatedGroup)) { hide(); return; }
       if (draft.value && next.id !== notice?.id) writing = null;
       if (consent && notice?.id !== next.id) consent.checked = false;
       if (label) label.hidden = !next.personalized;
       if (ask) ask.hidden = next.delegatedGroup !== true;
       notice = next;
       const disclosure = t(next.delegatedGroup ? "personalInbox.groupTwinProviderNotice" : next.personalized ? "personalInbox.personalizedNotice" : "personalInbox.reviewedNotice", next.provider);
-      if (box.textContent !== disclosure) box.textContent = disclosure;
+      const text = labels
+        ? [disclosure, t("personalInbox.groupMissionNotice", { mission: next.mandate.name }), ...labels].join(" · ")
+        : disclosure;
+      if (box.textContent !== text) box.textContent = text;
       box.hidden = false;
     } catch { if (live()) hide(); }
   }

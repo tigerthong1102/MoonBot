@@ -11785,6 +11785,8 @@
   "personalInbox.groupTwinRemoved": "AI Twin removed from this group.",
   "personalInbox.groupTwinAskNamed": "Ask @Twin.{handle}",
   "personalInbox.groupTwinHandle": "Your Twin handle",
+  "personalInbox.twinUsernameChoose": "Choose your Twin handle",
+  "personalInbox.twinUsernameSave": "Save handle",
   "personalInbox.groupTwinHandleTerms": "Use 3–30 English letters, digits, underscores or hyphens, starting with a letter. Capitalization does not matter. This name is permanent and appears in groups you invite your Twin to.",
   "personalInbox.groupTwinHandleUnavailable": "That handle is unavailable. Choose another name.",
   "personalInbox.groupTwinChooseTarget": "Choose a Twin by typing @ and selecting its handle. The Twin must be available before you can send a request.",

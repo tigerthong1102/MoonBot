@@ -152,3 +152,18 @@ Then submit a bare `@Twin` question and check the composer asks for a handle.
 Remove one Twin and verify its old handle produces no notice while the other
 Twin can still answer. Use unrelated provider labels in the fixtures so a
 mismatched disclosure is visible.
+
+### Default Twin usernames
+
+On an isolated Inbox, verify a new invited test address on a phone-sized
+screen. The account's Inbox list shows `@Twin.<username>` immediately. A
+different test address must get a different username. Signing out and in again
+keeps the same value. A new account has no Twin invitation or reply permission.
+
+From the list, open **Choose your Twin handle** and save a synthetic handle.
+Read it back on a second authenticated session. An uppercase spelling of the
+same handle cannot be claimed by a different account. An eligible owner or
+admin can use **Invite my AI Twin** immediately with the assigned default or
+chosen handle. After a named invitation, removing that invitation still keeps
+the account handle. Separate desktop and Inbox approvals are required for
+generated replies.

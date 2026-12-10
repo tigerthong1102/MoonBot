@@ -1,5 +1,6 @@
+import { twinHandleInput } from "./inbox-twin-username";
 import { groupMandate, historySnapshot, safeHistory, type GroupMandate } from "./inbox-group-mandate";
-import { delegated, invitedRef, seatHandle, twinAddress, twinHandleInput, twinMention } from "./inbox-group-twin";
+import { delegated, invitedRef, seatHandle, twinAddress, twinMention } from "./inbox-group-twin";
 import {
   dbNow as now,
   pairing,

@@ -11583,6 +11583,8 @@
   "personalInbox.groupTwinRemoved": "O Gêmeo de IA foi removido deste grupo.",
   "personalInbox.groupTwinAskNamed": "Perguntar a @Twin.{handle}",
   "personalInbox.groupTwinHandle": "Seu identificador Twin",
+  "personalInbox.twinUsernameChoose": "Escolha seu identificador Twin",
+  "personalInbox.twinUsernameSave": "Salvar identificador",
   "personalInbox.groupTwinHandleTerms": "Use de 3 a 30 letras, números, sublinhados ou hífens, começando por uma letra. Maiúsculas e minúsculas são equivalentes. O nome é permanente e aparece nos grupos para os quais você convidar o Twin.",
   "personalInbox.groupTwinHandleUnavailable": "Esse identificador não está disponível. Escolha outro nome.",
   "personalInbox.groupTwinChooseTarget": "Digite @ e selecione o identificador do Twin. Ele precisa estar disponível para receber uma solicitação.",

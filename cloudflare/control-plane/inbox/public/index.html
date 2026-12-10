@@ -70,6 +70,19 @@
           <label class="search"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-search"></use></svg><input dir="auto" type="search" id="filter" placeholder="Search conversations" data-i18n-placeholder="personalInbox.search" aria-label="Search conversations" data-i18n-aria-label="personalInbox.search" /></label>
           <nav id="rooms" aria-label="Conversations" data-i18n-aria-label="personalInbox.conversations"></nav>
           <button class="ui-button" id="open-saved" data-i18n="personalInbox.saved">Your skills and tasks</button>
+          <div id="twin-username" hidden>
+            <span data-i18n="personalInbox.groupTwinHandle">Your Twin handle</span>
+            <code id="twin-username-value" dir="ltr"></code>
+            <details id="twin-username-customize" hidden>
+              <summary data-i18n="personalInbox.twinUsernameChoose">Choose your Twin handle</summary>
+              <form id="twin-username-form">
+                <label><span data-i18n="personalInbox.groupTwinHandle">Your Twin handle</span><input name="username" dir="ltr" required
+                  pattern="[A-Za-z][A-Za-z0-9_\-]{2,29}" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+                <p data-i18n="personalInbox.groupTwinHandleTerms"></p>
+                <button class="ui-button" type="submit" data-i18n="personalInbox.twinUsernameSave">Save handle</button>
+              </form>
+            </details>
+          </div>
           <details id="twin-pairing">
             <summary data-i18n="personalInbox.pairTitle">Pair a desktop Twin</summary>
             <p data-i18n="personalInbox.pairPurpose"></p>

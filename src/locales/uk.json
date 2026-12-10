@@ -4200,6 +4200,8 @@
   "personalInbox.groupTwinRemoved": "ШІ-двійника видалено з групи.",
   "personalInbox.groupTwinAskNamed": "Запитати @Twin.{handle}",
   "personalInbox.groupTwinHandle": "Ваш псевдонім Twin",
+  "personalInbox.twinUsernameChoose": "Вибрати псевдонім Twin",
+  "personalInbox.twinUsernameSave": "Зберегти псевдонім",
   "personalInbox.groupTwinHandleTerms": "Використайте від 3 до 30 латинських літер, цифр, підкреслень або дефісів. Почніть з літери. Регістр не має значення. Ім’я постійне й відображається в групах, до яких ви запросите Twin.",
   "personalInbox.groupTwinHandleUnavailable": "Цей псевдонім недоступний. Виберіть інше ім’я.",
   "personalInbox.groupTwinChooseTarget": "Введіть @ і виберіть псевдонім Twin. Ви зможете надіслати запит, коли Twin буде доступний.",

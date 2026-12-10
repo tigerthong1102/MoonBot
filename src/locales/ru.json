@@ -7440,6 +7440,8 @@
   "personalInbox.groupTwinRemoved": "ИИ-двойник удалён из группы.",
   "personalInbox.groupTwinAskNamed": "Спросить @Twin.{handle}",
   "personalInbox.groupTwinHandle": "Ваш псевдоним Twin",
+  "personalInbox.twinUsernameChoose": "Выберите псевдоним Twin",
+  "personalInbox.twinUsernameSave": "Сохранить псевдоним",
   "personalInbox.groupTwinHandleTerms": "Используйте от 3 до 30 латинских букв, цифр, подчёркиваний или дефисов. Начните с буквы. Регистр не важен. Имя остаётся постоянным и отображается в группах, куда вы пригласили Twin.",
   "personalInbox.groupTwinHandleUnavailable": "Этот псевдоним недоступен. Выберите другое имя.",
   "personalInbox.groupTwinChooseTarget": "Введите @ и выберите псевдоним Twin. Отправить запрос можно, когда Twin доступен.",

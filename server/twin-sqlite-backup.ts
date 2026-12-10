@@ -3,6 +3,7 @@ import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, mkdi
 import { isAbsolute, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
+import { loadEnvironmentId } from "./environment.ts";
 import { acquireDataDirLease } from "./data-dir-lease.ts";
 import { readOwnedTwinFile } from "./ai-twin.ts";
 import { openTwinProfileGuard } from "./ai-twin-profile-guard-file.ts";
@@ -125,6 +126,8 @@ export function recoverTwinWorkspace(data: string, snapshot: string, authority: 
       syncDirectory(folder);
       syncDirectory(root);
       syncDirectory(stage);
+      if (loadEnvironmentId(data, receipt.workspace) !== receipt.workspace) throw new Error("Different workspace identity");
+      syncDirectory(data);
       renameWithRetry(stage, target);
       syncDirectory(data);
       return target;

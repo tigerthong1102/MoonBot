@@ -229,6 +229,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
         syncDirectory(directory);
       }
       writeFileAtomic(file, JSON.stringify({ schemaVersion: 4, workspace, memoryId }), { mode: 0o600 });
+      syncDirectory(directory);
       rmSync(aliasesFile, { force: true });
       rmSync(scopeFile, { force: true });
       syncDirectory(directory);

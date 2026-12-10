@@ -45,7 +45,8 @@ function readEnvironmentId(file: string): string | undefined {
 }
 
 /** Read or create the id. Written once, never rotated by the server itself. */
-export function loadEnvironmentId(dataDir: string): string {
+export function loadEnvironmentId(dataDir: string, recoveryId?: string): string {
+  if (recoveryId !== undefined && !UUID_PATTERN.test(recoveryId)) throw new Error("Invalid recovery environment identity");
   const file = join(dataDir, "environment-id");
   const existing = readEnvironmentId(file);
   if (existing) return existing;
@@ -53,7 +54,7 @@ export function loadEnvironmentId(dataDir: string): string {
   const directory = dirname(file);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
 
-  const id = randomUUID();
+  const id = recoveryId ?? randomUUID();
   const temporaryFile = join(directory, `.environment-id.${process.pid}.${randomUUID()}.tmp`);
   let descriptor: number | undefined;
 

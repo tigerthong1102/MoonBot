@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { AI_TWIN_PRIVATE_DIR, createAiTwinStore } from "./ai-twin.ts";
+import { loadEnvironmentId } from "./environment.ts";
 import { exportTwinRollback } from "./twin-rollback.ts";
 
 const failure = vi.hoisted(() => ({ active: false }));
@@ -54,7 +55,8 @@ it("restores a current SQLite backup and rejects stale backups after withdrawal"
   const { twinSqliteBackup, recoverTwinWorkspace } = await import("./twin-sqlite-backup.ts");
   const data = mkdtempSync(join(tmpdir(), "twin-backup-data-")), output = mkdtempSync(join(tmpdir(), "twin-backup-out-"));
   onTestFinished(() => { rmSync(data, { recursive: true, force: true }); rmSync(output, { recursive: true, force: true }); });
-  const store = createAiTwinStore(data, "test-owner");
+  const workspace = loadEnvironmentId(data);
+  const store = createAiTwinStore(data, workspace);
   let { view } = store.create({ creationId: randomUUID(), creationEpoch: "initial", name: "Workshop", createConsent: true });
   for (let i = 0; i <= 80; i++) {
     view = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "When is workshop " + i + " open?", answer: "On Tuesday.", saveAsLesson: true });
@@ -65,7 +67,7 @@ it("restores a current SQLite backup and rejects stale backups after withdrawal"
   onTestFinished(() => rmSync(recovery, { recursive: true, force: true }));
   const authority = join(data, "ai-twin", "sqlite-v4", "authority");
   recoverTwinWorkspace(recovery, snapshot, authority);
-  expect(createAiTwinStore(recovery, "test-owner").get().lessons).toHaveLength(81);
+  expect(createAiTwinStore(recovery, loadEnvironmentId(recovery)).get().lessons).toHaveLength(81);
   rmSync(file);
   expect(twinSqliteBackup("restore", data, snapshot)).toBe(file);
   expect(store.get().lessons).toHaveLength(81);
@@ -75,6 +77,6 @@ it("restores a current SQLite backup and rejects stale backups after withdrawal"
   rmSync(join(recovery, "ai-twin"), { recursive: true });
   expect(() => recoverTwinWorkspace(recovery, snapshot, authority)).toThrow();
   const previous = exportTwinRollback(data, output);
-  expect(createAiTwinStore(previous.root, "test-owner").get().lessons).toHaveLength(80);
+  expect(createAiTwinStore(previous.root, workspace).get().lessons).toHaveLength(80);
   expect(store.get().lessons).toHaveLength(80);
 });

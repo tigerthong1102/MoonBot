@@ -27,6 +27,14 @@ Bản nền tích hợp là `0279842e80cef44f15de114e6d0fe111e4832354`. Bản s�
 
 `main` nhận thêm #358 về xác nhận người nhận. Bản ký macOS arm64 dựng từ cây tích hợp cục bộ `2045a6a0e83aa981bf7f4551cb1dd1825bc0eeb0` khớp mã ứng dụng của commit merge #356 `0b5a075d5c8959424986af80bdc083fd4c38372e`. Cả sáu endpoint Zalo đạt khi tắt và bật pilot. Smoke riêng Zalo đã thoát và mở lại cùng hồ sơ và cùng cổng, đọc lại dấu kiểm tra ở renderer và xác minh lại sáu endpoint sau restart. Hồ sơ này không chứa khóa Zalo thật. Smoke toàn ứng dụng đi tới bước thoát nhưng hết hạn chờ trên máy thử. Log ghi nhận chờ kho khóa hệ điều hành. Chưa xác nhận restart toàn ứng dụng trên cây tích hợp này. Hai lần restart đạt nêu trên thuộc bản trước #358.
 
+### Kiểm chứng Keychain và iPhone thật trên bản đóng gói mới
+
+StartupBot 1.0.0 macOS arm64, ký Apple Development, được dựng từ `6b64192d6af9841a6aeaf0aa57025a42d78c7d37`. SHA-256 của `app.asar` là `663ff9d8c2ab8547dd80ad12912510d80fd21b7f3883c2cf78eff42c422b95f0`. Đây là gói nội bộ. [PR #360](https://github.com/tigerthong1102/MoonBot/pull/360)
+
+- **Đạt với thiết bị thật.** Sau khi chủ máy cho phép truy cập Keychain, iPhone 13 Pro Max ghép với bản Mac qua mạng nội bộ. StartupBot thoát với mã 0 trong khi dịch vụ ghép vẫn chạy. Khi mở lại, ứng dụng khôi phục cùng khóa công khai và cùng thiết bị. Sau thu hồi, iPhone biến mất khỏi danh sách. Lượt smoke cũng xác nhận khôi phục hội thoại, tệp, giao diện và workspace, rồi thoát lần hai.
+- **Đạt với API và dữ liệu thử.** Sáu API desktop Zalo trả đúng kết quả ở cả cấu hình mặc định và pilot. 495 bài Zalo đạt, hai bài dành cho nền tảng khác được bỏ qua. Bộ Electron đạt 2.253 bài, bỏ qua 13. Lab Personal đạt 15 bài unit và hai bài tích hợp. Sau hai lần khởi động lại, lab lưu đủ 120 sự kiện duy nhất và nhận diện 120 sự kiện trùng.
+- **Phạm vi.** Khóa đã khôi phục thuộc kết nối điện thoại của StartupBot. Lượt thử này chưa xác nhận lưu phiên Zalo Personal, giao tin qua nhà cung cấp hoặc Local AI trả lời tài khoản Zalo thật. Quyết định thương mại và điều kiện riêng của bốn kênh ở đầu tài liệu vẫn áp dụng.
+
 ### Bàn giao, phát hành và quay lui
 
 1. Khi có OA và app được cấp quyền, dùng tài khoản thử riêng, xác minh webhook và quyền nhận/gửi, thử refresh sau khi mở lại, so sánh Inbox và tin đã giao ở máy người nhận, đối chiếu quota và phí. Với Bot, cần bot chuyên dụng, người nhận đã đồng ý và kết quả webhook xác định. Với ClawBot cần xác nhận phạm vi được phép và phiên ghép còn hạn.

@@ -1,4 +1,6 @@
 import { chmod, lstat, readFile, readdir } from "node:fs/promises";
+import { extractFile } from "@electron/asar";
+import { packageInboxOrigin } from "./package-inbox-origin.mjs";
 import path from "node:path";
 import { LICENSE_FILES } from "./cua-linux-release.mjs";
 import {
@@ -117,6 +119,10 @@ export default async function afterPack(context) {
       ? path.join(context.appOutDir, "StartupBot.app", "Contents", "Resources")
       : path.join(context.appOutDir, "resources")
   );
+  if (context.packager) {
+    const metadata = JSON.parse(extractFile(path.join(resources, "app.asar"), "package.json"));
+    if ((metadata.startupbotInboxOrigin ?? "") !== packageInboxOrigin()) throw new Error("Packaged Inbox origin differs from configuration");
+  }
   await validateCloudflared(resources, context.electronPlatformName, Boolean(context.packager));
   const browserRoot = path.join(resources, "browser-engine");
   const hasBrowser = await lstat(browserRoot).then(() => true, (error) => {

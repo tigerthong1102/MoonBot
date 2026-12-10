@@ -1,0 +1,26 @@
+{
+  "name": "startupbot-accounts",
+  "main": "index.ts",
+  "account_id": "0389044e86de56d5adf23f3361265216",
+  "compatibility_date": "2026-08-25",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "startupbot-accounts",
+      "database_id": "19a2f59d-17db-4a92-9c8f-d163f0fe3509"
+    }
+  ],
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ],
+  "vars": {
+    "BETTER_AUTH_URL": "https://startupbot-accounts.startupbot-pilot-038904.workers.dev",
+    "EMAIL_FROM": "no-reply@startupbot-mail.coinphoton.com"
+  }
+}

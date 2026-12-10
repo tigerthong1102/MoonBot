@@ -1,4 +1,5 @@
-import { app, autoUpdater as nativeAutoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
+import { createMacKeychainQuit, installQuitSignals } from "./mac-keychain-quit.mjs";
+import { app, autoUpdater as nativeAutoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage as nativeSafeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
 import { createRequire } from "node:module";
 import { randomBytes, randomUUID } from "node:crypto";
 import { showInboxReview } from "./twin-inbox-review-window.mjs";
@@ -199,7 +200,8 @@ if (!app.requestSingleInstanceLock()) {
 
 // Only an update-driven quit emits before-quit-for-update (the vendored electron-updater re-emits it
 // before app.quit()). The new build can start before before-quit cleanup ends, so release the lock here.
-nativeAutoUpdater.on("before-quit-for-update", () => releaseSingleInstanceLock(app));
+let updateQuitCommitted = false;
+nativeAutoUpdater.on("before-quit-for-update", () => { updateQuitCommitted = true; releaseSingleInstanceLock(app); });
 
 /** To this computer's page, or to My Cloud's once it is home; another server's page is first left for that page. */
 function sendToPage(win, channel, value) {
@@ -370,6 +372,11 @@ let desktopCompanionRelay = null;
 const CREDENTIALS_FILE = path.join(app.getPath("userData"), "credentials.bin");
 
 const nativeText = createDesktopText(app), nativeT = nativeText.t; const createCloudAccountClient = options => cloudAccountClient({ ...options, t: nativeT });
+let cleanupStarted = false;
+const keychainQuit = createMacKeychainQuit({ isClosing: () => cleanupStarted, platform: process.platform, storage: nativeSafeStorage, quit: () => app.quit(),
+  windowForDialog: () => BrowserWindow.getFocusedWindow() ?? mainWindow, dialog, t: nativeT });
+const safeStorage = keychainQuit.storage;
+app.on("browser-window-focus", keychainQuit.showIfWaiting);
 /** True when the store could not be read, which is not the same as nothing saved. */
 let credentialStoreUnavailable = false;
 
@@ -645,6 +652,7 @@ async function startManagedCompanionConnection({ waitForVerification = true } = 
 }
 
 async function startDesktopCompanion({ waitForHosted = true, remember = true, routes = ["wifi", "relay"] } = {}) {
+  if (desktopShutdownStarted) return desktopCompanionState();
   const refusal = managedRemoteAccessRefusal();
   if (refusal) throw new Error(refusal);
   if (!companionDesiredThisLaunch) companionLaunchGeneration += 1;
@@ -1478,7 +1486,7 @@ function activeOrigin() {
   return activeEnvironment(environmentsState)?.origin ?? rendererOrigin();
 }
 
-const inbox = createPersonalInbox({
+const inbox = createPersonalInbox({ safeStorage,
   window: () => mainWindow && !mainWindow.isDestroyed() ? mainWindow : createWindow(), locale: nativeText.intlTag, languageKey: nativeText.language,
   isLocal: win => senderIsLocal({ sender: win.webContents }), showLocal: () => switchEnvironment(LOCAL_ID), inboxProof: (path, body) => inboxProof(serverProc, path, body), localRequest: (...args) => localServerRequest(...args),
   localRuntime: () => serverReady ? serverProc : null, translate: (key, params) => nativeT(key, params),
@@ -3025,7 +3033,6 @@ app.whenReady().then(async () => {
   }
   void cloudAccountStarted.then(() => { cloudSignInRestored = true; void oneHome.kick(); void homeWindow.refresh(); }); void ownHome?.kick();
   if (companionStartsAtLaunch({ remoteClient: Boolean(desktopRemoteAccess), serverReady })) {
-    // Retries stop once the person turns the phone off, starts it by hand or quits.
     const wanted = () => !desktopShutdownStarted && companionEnabledAtRest() && !companionRunning();
     void autoStartCompanion({ restored: managedDesktop?.whenRestored(), start: () => startDesktopCompanion({ waitForHosted: false, remember: false }), wanted, log: slog });
   }
@@ -3090,19 +3097,12 @@ const allWindowsClosedQuit = createAllWindowsClosedQuit({
 // The embedded CUA daemon's async cleanup cannot run after the host exits, so the first quit waits for it (capped).
 const CUA_STOP_TIMEOUT_MS = 2500;
 let cuaCleanedUp = false;
-let signalQuitRequested = false;
-
-// Linux package managers and watchdogs stop apps with SIGTERM/SIGINT: the first becomes a normal quit,
-// a second keeps Node's default force-quit (`once` listeners).
-const requestSignalQuit = () => {
-  if (signalQuitRequested) return;
-  signalQuitRequested = true;
-  app.quit();
-};
-process.once("SIGINT", requestSignalQuit);
-process.once("SIGTERM", requestSignalQuit);
+installQuitSignals(process, process.platform, () => app.quit());
 
 app.on("before-quit", (e) => {
+  if (!cleanupStarted && keychainQuit.deferQuit(e, updateQuitCommitted || desktopShutdownStarted)) return;
+  if (cleanupStarted) { if (!cuaCleanedUp) e.preventDefault(); return; }
+  cleanupStarted = true;
   talk.close();
   desktopShutdownStarted = true;
   startupScreen?.dispose();
@@ -3114,7 +3114,6 @@ app.on("before-quit", (e) => {
   computerSharing?.close();
   cloudSync.close();
   lendingTray?.destroy();
-  if (cuaCleanedUp) return;
   e.preventDefault();
   // Cancel a scheduled recovery before yielding.
   const stoppingServer = serverSupervisor.shutdown();

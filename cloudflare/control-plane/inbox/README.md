@@ -44,6 +44,10 @@ For a live environment, apply inbox/migrations to the dedicated remote D1 databa
 
 The iOS and Android Settings screens link to the Inbox when their build supplies `STARTUPBOT_INBOX_ORIGIN`. Set the Xcode build setting of that name for iOS. For Android, supply the environment variable or the Gradle property `startupbotInboxOrigin`. Mobile keeps the Inbox email session in the app's web view and relays interim text from the same native dictation used by its regular composer.
 
+For internal packages, set the GitHub Actions repository variable `STARTUPBOT_INBOX_ORIGIN` to the canonical HTTPS origin (no path, credentials, query or fragment), then dispatch Internal package verification for the intended platforms. Leave it unset to omit the packaged service. The build checks the value in each Electron app.asar, the staged Android APK and AAB resource tables, and the zipped iOS simulator apps and device archive. This setting is independent of the mobile sign-in origin and Inbox Worker flags.
+
+Verify the downloaded build with a fresh profile and no launch overrides. Open the Inbox from the desktop menu or native Settings, sign in with a consenting test account, then confirm the expected account and enabled reply modes in the authenticated Inbox. An unsigned iOS device archive still needs signing and installation for that check.
+
 The inbox uses its own OTP identities. It does not contact any upstream account or relay service. Operators must manage database access, backups and their retention separately.
 
 ### Internal desktop organization example

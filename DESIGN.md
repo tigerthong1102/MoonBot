@@ -79,6 +79,11 @@ where they belong instead of adding new places.
   Senders see the provider notice before composing. The provider receives the current text only,
   and the shared reply identifies itself as AI-generated. The owner reviews the incoming question and its
   provider destination before dispatch, then the proposed reply and room before publication.
+  A group manager can invite their own Twin. The Twin owner can approve automatic
+  replies to explicit @Twin questions in that one group on a paired desktop and
+  in Inbox. Members see the provider before invoking the Twin. The provider
+  receives the current message, and the posted reply identifies the delegating
+  owner. Removing the Twin or stopping its permission ends this access.
   In desktop Twin preview, the owner can ask a private question using individually approved Second brain pages.
   Each lookup checks up to twelve pages and offers the next group when more remain. Each grant binds
   one page revision to one Twin. A unique keyword match in that group shows the approved

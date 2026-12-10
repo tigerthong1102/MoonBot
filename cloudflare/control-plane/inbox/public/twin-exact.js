@@ -40,6 +40,7 @@ export function installExactReview({ api, me, t, el, generated = false }) {
         status.textContent = t(generated ? "personalInbox.generatedOff" : "personalInbox.exactOff");
         return;
       }
+      const delegated = generated && g.provider?.delegatedGroup === true;
       const ongoing = generated && g.dailyLimit !== undefined;
       if (ongoing && (!Number.isInteger(g.dailyLimit) || g.dailyLimit < 1 || g.dailyLimit > 720)) throw Error("limit");
       const lapsed = g.expires <= result.now;
@@ -70,7 +71,7 @@ export function installExactReview({ api, me, t, el, generated = false }) {
       if (!live() || scope.owner !== owner) return;
       const all = !generated && g.rooms.length === 1 && g.rooms[0] === "*";
       const future = generated && g.rooms.length > 0 && g.rooms.every(ref => ref === "all-direct" || ref === "all-managed-groups");
-      const selected = all || future ? [] : g.rooms.map((id) => scope.rooms.find((r) => r.ref === id && r.title));
+      const selected = all || future ? [] : g.rooms.map((id) => scope.rooms.find((r) => (delegated ? r.kind === "group" && r.delegatedRef === id : r.ref === id) && r.title));
       const names = future ? g.rooms.map(ref => t(ref === "all-direct" ? "personalInbox.generatedAllDirect" : "personalInbox.generatedAllGroups")).join("\n") : all
         ? t("personalInbox.exactAll")
         : selected
@@ -89,6 +90,7 @@ export function installExactReview({ api, me, t, el, generated = false }) {
         location.origin,
         me().email,
         ...(generated ? [g.provider.name, g.provider.model, g.provider.destination] : g.reviewer ? [g.question, g.answer] : []),
+        ...(delegated ? [t("personalInbox.groupTwinApprovalNotice")] : []),
         ...(g.provider?.release ? [t("personalInbox.personalizedScope"), t("personalInbox.temporaryLesson"), ...(g.reviewer && g.provider.lesson ? [visibleReviewText(g.provider.lesson.question), visibleReviewText(g.provider.lesson.answer), t("personalInbox.format" + g.provider.lesson.format)] : [])] : []),
         names,
         ongoing ? t("personalInbox.generatedLeaseAt", {time:new Date(g.expires).toLocaleString()}) : new Date(g.expires).toLocaleString(),
@@ -110,8 +112,9 @@ export function installExactReview({ api, me, t, el, generated = false }) {
       if ((generated && (result.manageOnly || me().generatedManageOnly)) || g.enabled || !g.reviewer || selected.some((r) => !r) || (g.provider?.release && !g.provider.lesson)) return;
       const inspected = await post("inspect");
       if (!live() || inspected.id !== g.id) return;
-      button(generated ? "personalInbox.generatedAllow" : "personalInbox.exactAllow", () =>
-        post("approve", { review: inspected.review, purpose: g.provider?.release ? "generated-approved-lesson-v5" : ongoing ? "generated-while-online-v3" : future ? "generated-current-and-future-inbox-v2" : generated ? "generated-inbox-answer-v1" : "one-exact-owner-lesson-v1" }),
+      if (delegated && (ongoing || future || selected.length !== 1)) return;
+      button(delegated ? "personalInbox.groupTwinApprove" : generated ? "personalInbox.generatedAllow" : "personalInbox.exactAllow", () =>
+        post("approve", { review: inspected.review, purpose: delegated ? "generated-delegated-group-v6" : g.provider?.release ? "generated-approved-lesson-v5" : ongoing ? "generated-while-online-v3" : future ? "generated-current-and-future-inbox-v2" : generated ? "generated-inbox-answer-v1" : "one-exact-owner-lesson-v1" }),
       );
     } catch {
       if (live()) status.textContent = t("personalInbox.exactUnavailable");

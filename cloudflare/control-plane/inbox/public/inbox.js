@@ -3,6 +3,7 @@ import { installExactReview } from "./twin-exact.js";
 import { installTwinPairing } from "./twin-pairing.js";
 import { language, languageNames, setLanguage, t } from "./inbox-i18n.js";
 import { groupBots } from "./group-bots.js";
+import { groupTwin, groupTwinInviteSuggestion } from "./group-twin.js";
 import { groupControls } from "./group-controls.js";
 import { copyText } from "./inbox-copy-text.js";
 import { installInboxSelects } from "./inbox-select.js";
@@ -58,6 +59,15 @@ let posts = [],
 let botChoices = [], botInviteLoad = 0;
 
 const generatedNotice = generatedComposerNotice({ api, me: () => me, room: () => current, el, t });
+const twinInvite = groupTwinInviteSuggestion({
+  draft: el("draft"), control: el("mention-invite-group-twin"), api, refresh, status, fail, t,
+  group: () => {
+    const r = rooms.find(room => room.id === current);
+    if (viewingSaved || !me?.generatedAnswer || r?.state !== "active" || r.kind !== "group" ||
+      r.muted || !(r.isOwner || r.admin)) return undefined;
+    return { id: r.id, account: me.id };
+  },
+});
 const resetGenerated = installExactReview({api,me:()=>me,t,el,generated:true});
 const resetExact = installExactReview({api,me:()=>me,t,el});
 const resetTwinPairing = installTwinPairing({ api, me: () => me, t, el });
@@ -141,6 +151,7 @@ let lastActivity = 0;
 let refreshes = 0;
 function clearRoom() {
   generatedNotice.reset();
+  twinInvite.reset();
   el("close-conversation").close("cancel");
   lastDetailAt = 0;
   revision++;
@@ -457,6 +468,7 @@ async function refreshRoom(poll) {
   if (!poll || panel.dataset.room !== r.id || panel.dataset.revision !== String(r.revision)) {
     panel.dataset.room=r.id; panel.dataset.revision=String(r.revision);
     const botPanelOpen = panel.dataset.botRoom === r.id && el("manage").querySelector("[data-bots]")?.open;
+    const twinPanelOpen = panel.dataset.botRoom === r.id && el("manage").querySelector("[data-group-twin]")?.open;
     panel.dataset.botRoom = r.id;
     el("manage").replaceChildren();
     if (group) {
@@ -464,6 +476,13 @@ async function refreshRoom(poll) {
       el("members").replaceChildren(ui.list); el("manage").append(ui.controls);
       const bots = groupBots({room:r,me,node,button,api,refresh,status,manager,writable:!limited});
       bots.dataset.bots = ""; el("manage").append(bots); bots.open = !!botPanelOpen;
+      if (me.generatedAnswer) {
+        const account = me.id;
+        const twin = groupTwin({ room: r, node, button, api, refresh, status, t,
+          active: () => current === r.id && me?.id === account });
+        el("manage").append(twin);
+        twin.open = !!twinPanelOpen;
+      }
     } else el("members").replaceChildren(...detail.members.map(m => node("li", m.email)));
     if (r.isOwner && r.kind === "direct" && detail.members.length === 2)
     el("manage").append(act(t("personalInbox.blockPerson"), "block", t("personalInbox.blocked")));
@@ -717,6 +736,11 @@ function composeLabels() {
 }
 el("compose").elements.kind.onchange = composeLabels;
 el("draft").onkeydown = (event) => {
+  if (event.key === "ArrowDown" && twinInvite.available()) {
+    event.preventDefault();
+    el("mention-invite-group-twin").focus();
+    return;
+  }
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing && el("compose").elements.kind.value === "text") {
     event.preventDefault();
     el("compose").requestSubmit();
@@ -744,6 +768,7 @@ async function sendDraft() {
     pendingPost = null;
     el("compose").reset();
     generatedNotice.emptyDraft();
+    twinInvite.reset();
     composeLabels();
     readingOlder = false;
     await refresh();
@@ -759,8 +784,14 @@ el("compose").onsubmit = run(async () => {
     kind = form.elements.kind.value,
     body = form.elements.body.value.trim();
   if (activeBatch || voice.active || (!body && !attachments.length)) return;
-  pendingPost = prepareInboxPost(pendingPost, { room: current, kind, body,
-    generatedNotice: kind === "text" && !attachments.length ? generatedNotice.forDraft() : undefined });
+  const eligible = kind === "text" && !attachments.length;
+  const notice = eligible ? generatedNotice.forDraft() : undefined;
+  if (eligible && generatedNotice.needsConfirmation(body) && !notice) {
+    status(t("personalInbox.groupTwinConfirmMention"), true);
+    el("ask-group-twin").focus();
+    return;
+  }
+  pendingPost = prepareInboxPost(pendingPost, { room: current, kind, body, generatedNotice: notice });
   await sendDraft();
 });
 const isMarkdown = (name) => /\.(?:md|markdown)$/i.test(name);
@@ -881,11 +912,11 @@ function renderPosts() {
     }
     const li = node("li", "");
     li.dataset.seq = String(p.seq);
-    li.className = p.author === me.email ? "message mine" : "message";
+    li.className = p.author === me.email && !(p.generatedReply && p.botName === "AI Twin") ? "message mine" : "message";
     const bubble = node("div", "");
     bubble.className = "bubble";
     const type = {skill:t("personalInbox.skillSuffix"),task:t("personalInbox.taskSuffix")}[p.kind] || "";
-    const meta = node("small", (p.generatedReply ? t("personalInbox.generatedAttribution",{owner:p.author}) : p.exactReply ? t("personalInbox.exactAttribution",{ owner:p.author }) : p.botName ? t("personalInbox.botOwner",{bot:p.botName,owner:p.author}) : p.author === me.email ? t("personalInbox.you") : p.author.split("@")[0]) + type + " · " +
+    const meta = node("small", (p.generatedReply ? t(p.botName === "AI Twin" ? "personalInbox.groupTwinAttribution" : "personalInbox.generatedAttribution",{owner:p.author}) : p.exactReply ? t("personalInbox.exactAttribution",{ owner:p.author }) : p.botName ? t("personalInbox.botOwner",{bot:p.botName,owner:p.author}) : p.author === me.email ? t("personalInbox.you") : p.author.split("@")[0]) + type + " · " +
       date.toLocaleTimeString(language, {hour:"2-digit",minute:"2-digit"}));
     meta.title = p.author + " · " + date.toLocaleString(language);
     if (p.kind === "file") {
@@ -944,6 +975,9 @@ function updateComposer() {
   for (const action of el("attachments").querySelectorAll(".share-markdown")) action.disabled = busy || voice.active;
   el("submit-post").disabled = busy || voice.active || (!el("draft").value.trim() && !attachments.length);
   el("compose").setAttribute("aria-busy", String(busy));
+  const disableTwinControls = busy || voice.active || attachments.length > 0 || el("compose").elements.kind.value !== "text";
+  el("ask-group-twin").disabled = disableTwinControls;
+  el("mention-invite-group-twin").disabled = disableTwinControls;
   voice.update();
 }
 function removeAttachment(item) {

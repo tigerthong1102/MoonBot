@@ -95,6 +95,8 @@ it("runs the assigned owner's job via the routine engine and stops it when the T
       approvalMode: "full",
       applyToAllThreads: true,
     });
+    const large = await json<TwinRoutineChoices>(TWIN_ROUTINES_PATH, "PATCH", { ...link, assignment: { job: "旅".repeat(3000), mode: "each-step" } });
+    link.updatedAt = large.routines.find((r) => r.id === routine.id)!.updatedAt;
     const assigned = await json<TwinRoutineChoices>(
       TWIN_ROUTINES_PATH,
       "PATCH",
@@ -184,6 +186,8 @@ it("runs the assigned owner's job via the routine engine and stops it when the T
     expect(JSON.parse(readFileSync(dump, "utf8")).argv).toContain(
       "bypassPermissions",
     );
+    await json("/api/routines/" + routine.id, "PATCH", { name: "Edited assignment" });
+    await expect.poll(async () => (await run())?.status, { timeout: 15000 }).toBe("cancelled");
     const removed = (await list()).routines.find((r) => r.id === routine.id)!;
     await json(TWIN_ROUTINES_PATH, "PATCH", {
       ...next,

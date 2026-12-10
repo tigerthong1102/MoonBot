@@ -240,6 +240,7 @@ export interface RoutineManagerOptions {
   handedOffWorkLive?: (threadId: string) => boolean;
   launchId?: string;
   /** A Cloud home woken from a sleep it was stopped for (server/cloud-power.ts): not a startup, so no "run on startup". */
+  twinDefinitionChanged?: (routine: Routine) => boolean;
   preflight?: (run: Readonly<RoutineRun>) => { reason: RoutineBlock; text: string } | null;
   skipStartupRuns?: boolean; /** What a run needs before it starts (its cloud computer awake and answering): null when nothing, else resolves null when ready or with why the run cannot start. `preparing` is the run's line meanwhile. Only a run nobody started by hand is held; the signal aborts once the run no longer waits to start. */ prepareRun?: RunPreparation<RoutineRun>; preparing?: string;
   checks?: RoutineChecks;
@@ -600,7 +601,10 @@ export class RoutineManager {
       if (Object.hasOwn(patch, "timeoutMinutes") && patch.timeoutMinutes == null) {
         delete routine.timeoutMinutes;
       }
-      if (patch.enabled === false) stopped = cancelUnfinishedRuns(this.runs, routine.id, this.now(), "paused");
+      if (routine.twinAssignment && this.options.twinDefinitionChanged?.(routine)) {
+        routine.twinAssignment = { ...routine.twinAssignment, proof: "" };
+        stopped = cancelUnfinishedRuns(this.runs, routine.id, now, "changed");
+      } else if (patch.enabled === false) stopped = cancelUnfinishedRuns(this.runs, routine.id, this.now(), "paused");
       if (request) this.rememberRoutineRequest(request, routine.id, now);
     }, discardResults);
     for (const run of stopped?.cancelled ?? []) this.emitRun(run);

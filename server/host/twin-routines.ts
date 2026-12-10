@@ -178,6 +178,7 @@ export function createTwinRoutines(
             }) ?? [],
       };
     },
+    definitionChanged: (r: Routine) => Boolean(r.twinAssignment && r.twinAssignment.definition !== definition(r, executor(r)?.model)),
     inspect,
     set(input: z.infer<typeof twinRoutineInput>, reviewed: string) {
       const m = manager(),

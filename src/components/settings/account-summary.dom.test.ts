@@ -8,9 +8,9 @@ it("clears the Twin address on account change and ignores earlier profile reads"
   const previous = Object.getOwnPropertyDescriptor(window, "ogb");
   const host = document.createElement("div");
   const root = createRoot(host);
-  const oldRead = Promise.withResolvers<{ email: string; twinHandle: string }>();
-  const newRead = Promise.withResolvers<{ email: string; twinHandle: string }>();
-  const profile = vi.fn().mockResolvedValueOnce({ email: "a@example.test", twinHandle: "first" })
+  const oldRead = Promise.withResolvers<{ email: string; username: string }>();
+  const newRead = Promise.withResolvers<{ email: string; username: string }>();
+  const profile = vi.fn().mockResolvedValueOnce({ email: "a@example.test", username: "first" })
     .mockReturnValueOnce(oldRead.promise).mockReturnValueOnce(newRead.promise);
   let change = () => {};
   Object.defineProperty(window, "ogb", { configurable: true, value: { personalAccount: {
@@ -18,7 +18,7 @@ it("clears the Twin address on account change and ignores earlier profile reads"
   } } });
   function Probe() {
     const summary = useAccountSummary();
-    return createElement("span", null, summary.twinHandle);
+    return createElement("span", null, summary.username);
   }
   try {
     await act(async () => root.render(createElement(Probe)));
@@ -26,8 +26,8 @@ it("clears the Twin address on account change and ignores earlier profile reads"
     act(() => { window.dispatchEvent(new Event("focus")); });
     act(change);
     expect(host.textContent).toBe("");
-    await act(async () => newRead.resolve({ email: "b@example.test", twinHandle: "second" }));
-    await act(async () => oldRead.resolve({ email: "a@example.test", twinHandle: "first" }));
+    await act(async () => newRead.resolve({ email: "b@example.test", username: "second" }));
+    await act(async () => oldRead.resolve({ email: "a@example.test", username: "first" }));
     expect(host.textContent).toBe("second");
   } finally {
     act(() => root.unmount());

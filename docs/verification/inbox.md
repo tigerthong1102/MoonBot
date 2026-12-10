@@ -140,8 +140,8 @@ Invite the Twin to a group, assign a mission, then approve the displayed terms. 
 Use three distinct fixture accounts. The group owner opens a test group from
 Inbox. The second Twin owner joins, then the group owner gives them admin access
 under the group member controls. Both owners can type `@` in the group composer
-and choose **Invite my AI Twin**. On first use, enter a synthetic handle and
-submit it. Pick distinct case-insensitive handles for the two owners. If
+and choose **Invite my AI Twin**. Use each account’s assigned username or
+choose synthetic usernames before inviting. Pick distinct case-insensitive handles for the two owners. If
 upgrading an earlier unnamed invitation, set up a fresh grant on its new seat.
 Approve generated replies separately from each paired desktop and Inbox session.
 
@@ -152,3 +152,24 @@ Then submit a bare `@Twin` question and check the composer asks for a handle.
 Remove one Twin and verify its old handle produces no notice while the other
 Twin can still answer. Use unrelated provider labels in the fixtures so a
 mismatched disclosure is visible.
+
+### Default Twin usernames
+
+On an isolated Inbox, verify a new invited test address on a phone-sized
+screen. The account's Inbox list shows its bare username and its separate
+`@Twin.<username>` address immediately. A
+different test address must get a different username. Signing out and in again
+keeps the same value. A new account has no Twin invitation or reply permission.
+
+From the list, open **Choose your username** and save a synthetic username.
+Read it back on a second authenticated session. An uppercase spelling of the
+same handle cannot be claimed by a different account. An eligible owner or
+admin can use **Invite my AI Twin** immediately with the assigned default or
+chosen handle. After a named invitation, removing that invitation still keeps
+the account handle. Separate desktop and Inbox approvals are required for
+generated replies.
+In a group, a message sent by the person shows the bare username, while a
+signed named Twin reply shows the full address and an AI Twin label. Reopen the
+thread after the Twin is removed and verify the published attribution is
+identical. Earlier posts without a recorded username retain their prior source
+information.

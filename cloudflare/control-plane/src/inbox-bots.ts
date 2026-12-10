@@ -1,3 +1,4 @@
+import { groupAuthorUsername } from "./inbox-twin-username";
 import { z } from "zod";
 import { verifyBotClaim } from "../../../shared/bot-proof";
 import { redactSecretsInText } from "../../../shared/redact";
@@ -213,7 +214,7 @@ export async function roomBots(
         ),
       db
         .prepare(
-          `INSERT INTO inbox_posts(room,author,nonce,kind,body,created) SELECT ?1,?2,?3,'text',?4,?5 WHERE changes()=1`,
+          `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,author_username) SELECT ?1,?2,?3,'text',?4,?5,${groupAuthorUsername('?1','?2')} WHERE changes()=1`,
         )
         .bind(room, user, a.round, a.topic, now),
     ]);

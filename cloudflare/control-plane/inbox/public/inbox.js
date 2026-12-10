@@ -1,3 +1,4 @@
+import { inboxAuthorLabel } from "./inbox-identities.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
 import { installExactReview } from "./twin-exact.js";
 import { installTwinPairing } from "./twin-pairing.js";
@@ -61,7 +62,7 @@ let botChoices = [], botInviteLoad = 0;
 
 const generatedNotice = generatedComposerNotice({ api, me: () => me, room: () => current, el, t });
 const twinInvite = groupTwinInviteSuggestion({
-  draft: el("draft"), control: el("mention-invite-group-twin"), choices: el("group-twin-choices"), api, refresh, status, fail, t,
+  draft: el("draft"), control: el("mention-invite-group-twin"), choices: el("group-twin-choices"), api, refresh: refreshGroupTwinAccount, status, fail, t,
   openInvite: () => {
     el("room-options").open = true;
     el("manage").querySelector("[data-group-twin]")?.focusInvite();
@@ -205,6 +206,7 @@ function signedOut() {
   pendingCreate = null;
   viewingSaved = false;
   clearRoom();
+  renderTwinUsername();
   for (const id of ["rooms", "saved-list", "blocked-list", "account"]) el(id).replaceChildren();
   for (const id of ["inbox", "logout", "saved"]) el(id).hidden = true;
   el("blocked").open = false;
@@ -261,6 +263,44 @@ el("logout").onclick = run(async () => {
   signedOut();
   status(t("personalInbox.signedOut"));
 });
+function renderTwinUsername() {
+  const username = me?.username ?? me?.twinHandle;
+  const customize = el("twin-username-customize"), form = el("twin-username-form");
+  el("twin-username").hidden = !username;
+  el("twin-username-value").textContent = username ?? "";
+  el("twin-address-value").textContent = username ? "@Twin." + username : "";
+  customize.hidden = me?.canCustomizeTwinUsername !== true;
+  if (customize.hidden) {
+    customize.open = false;
+    form.reset();
+  }
+}
+
+async function refreshGroupTwinAccount() {
+  const owner = me?.id;
+  if (!owner) return;
+  const fresh = await api("me");
+  if (me?.id !== owner || fresh.id !== owner) return;
+  Object.assign(me, fresh);
+  renderTwinUsername();
+  await refresh();
+}
+
+el("twin-username-form").onsubmit = run(async () => {
+  const owner = me?.id, form = el("twin-username-form");
+  const submit = form.querySelector('button[type="submit"]');
+  if (!owner || me.canCustomizeTwinUsername !== true || submit.disabled) return;
+  submit.disabled = true;
+  try {
+    const chosen = await api("account/twin-username", { actor: owner, username: form.elements.username.value });
+    if (me?.id !== owner) return;
+    Object.assign(me, chosen);
+    renderTwinUsername();
+    twinInvite.reset();
+    await refresh();
+  } finally { submit.disabled = false; }
+});
+
 async function start() {
   me = await api("me");
   el("twin-exact").hidden=me.exactAnswer!==true;
@@ -270,6 +310,7 @@ async function start() {
   } else chooseLanguage(me.locale);
   pickedLanguage = false;
   el("account").textContent = me.email;
+  renderTwinUsername();
   el("attach").title = t("personalInbox.attachLimit", { size: fileSize(me.maxFileBytes) });
   el("signin").hidden = true;
   if (accountOnly) {
@@ -485,7 +526,7 @@ async function refreshRoom(poll) {
       bots.dataset.bots = ""; el("manage").append(bots); bots.open = !!botPanelOpen;
       if (me.generatedAnswer) {
         const account = me.id;
-        const twin = groupTwin({ room: r, actor: account, node, button, api, refresh, status, fail, t,
+        const twin = groupTwin({ room: r, actor: account, node, button, api, refresh: refreshGroupTwinAccount, status, fail, t,
           active: () => current === r.id && me?.id === account });
         el("manage").append(twin);
         twin.open = !!twinPanelOpen;
@@ -924,10 +965,12 @@ function renderPosts() {
   list.lang = language;
   const items = [];
   let lastDay, previous;
+  const room = rooms.find(r => r.id === current);
   for (const p of posts) {
     const date = new Date(p.created);
     const day = date.toLocaleDateString(language);
-    const grouped = day === lastDay && previous?.author === p.author && previous?.botName === p.botName && previous?.generatedReply === p.generatedReply && previous?.exactReply === p.exactReply && p.created - previous.created < 120000;
+    const grouped = day === lastDay && previous?.author === p.author && previous?.botName === p.botName && previous?.generatedReply === p.generatedReply && previous?.exactReply === p.exactReply &&
+      previous?.authorUsername === p.authorUsername && previous?.twinHandle === p.twinHandle && p.created - previous.created < 120000;
     if (day !== lastDay) {
       const divider = node("li", date.toLocaleDateString(language, {day:"numeric",month:"long",year:"numeric"}));
       divider.className = "day";
@@ -936,12 +979,17 @@ function renderPosts() {
     }
     const li = node("li", "");
     li.dataset.seq = String(p.seq);
-    li.className = p.author === me.email ? "message mine" : "message";
+    li.className = p.author === me.email && !(p.generatedReply && p.twinHandle) ? "message mine" : "message";
     const bubble = node("div", "");
     bubble.className = "bubble";
     const type = {skill:t("personalInbox.skillSuffix"),task:t("personalInbox.taskSuffix")}[p.kind] || "";
-    const meta = node("small", (p.generatedReply ? t("personalInbox.generatedAttribution",{owner:p.author}) : p.exactReply ? t("personalInbox.exactAttribution",{ owner:p.author }) : p.botName ? t("personalInbox.botOwner",{bot:p.botName,owner:p.author}) : p.author === me.email ? t("personalInbox.you") : p.author.split("@")[0]) + type + " · " +
-      date.toLocaleTimeString(language, {hour:"2-digit",minute:"2-digit"}));
+    const meta = node("small", inboxAuthorLabel(p, me.email, room?.kind === "group", t));
+    if (p.generatedReply && p.twinHandle) {
+      const badge = node("span", t("personalInbox.groupTwinTitle"));
+      badge.className = "named-twin-author";
+      meta.append(" ", badge);
+    }
+    meta.append(type + " · " + date.toLocaleTimeString(language, {hour:"2-digit",minute:"2-digit"}));
     meta.title = p.author + " · " + date.toLocaleString(language);
     if (p.kind === "file") {
       bubble.append(isVoiceMessage(p.body) && p.fileSize <= me.voiceFileBytes ? voiceMessage(p) : attachmentCard(p));
@@ -978,7 +1026,6 @@ function renderPosts() {
       li.classList.add("continued");
       meta.className = "sr";
     }
-    const room = rooms.find(r => r.id === current);
     if (room?.kind === "group" && (p.author === me.email || room.isOwner || (room.admin && !moderators.has(p.author)))) {
       const options=node("details","");
       options.className="message-options";

@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { groupMandateViews, setHistoryConsent } from "./inbox-group-mandate";
+import { availableCustomUsername, twinHandleInput } from "./inbox-twin-username";
 import { HTTPError, json, readBoundedJSON } from "./http";
 
 const groupSeat = `FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id
   WHERE r.id=?1 AND r.kind='group' AND m.person=?2 AND m.state='active'`;
 const manager = "m.muted=0 AND (r.owner=m.person OR m.admin=1)";
-export const twinHandleInput = z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/i).transform(value => value.toLowerCase());
 
 const command = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("history"), grant: z.uuid(), actor: z.uuid(), enabled: z.boolean() }),
@@ -56,8 +56,9 @@ export async function roomTwin(req: Request, db: D1Database, room: string, user:
   }
   const handle = "(SELECT handle FROM inbox_twin_handles WHERE owner=?2)";
   const [, result] = await db.batch([
-    db.prepare(`INSERT OR IGNORE INTO inbox_twin_handles(owner,handle) SELECT ?2,?3 WHERE ?3 IS NOT NULL AND ${allowed}`)
-      .bind(room,user,action.handle ?? null),
+    db.prepare(`UPDATE OR IGNORE inbox_twin_handles SET handle=?3,automatic=0 WHERE owner=?2 AND automatic=1
+       AND ?3 IS NOT NULL AND ${allowed}`)
+      .bind(room,user,action.handle && availableCustomUsername(action.handle) ? action.handle : null),
     db.prepare(`INSERT INTO inbox_group_twins(room,owner,stamp,named) SELECT ?1,?2,lower(hex(randomblob(16))),${handle} IS NOT NULL WHERE ${allowed}
       AND CASE WHEN ?3 IS NOT NULL THEN ${handle}=?3 WHEN ${handle} IS NOT NULL THEN 1
         ELSE NOT EXISTS(SELECT 1 FROM inbox_group_twins WHERE room=?1 AND owner!=?2) END

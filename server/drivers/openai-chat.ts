@@ -1,3 +1,4 @@
+import { outputTokenBudget } from "./openai-chat-protocol.ts";
 import { completionUsage, reportedCount, usageFrom, type CompletionJson, type Usage } from "./openai-chat-usage.ts";
 import { prepareVerifiedOpenAITransport } from "./verified-openai-transport.ts";
 import { RuntimeNoticeError, runtimeErrorText } from "./runtime-notice-error.ts";
@@ -268,10 +269,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           ...(route === "chat-reasoning-off" ? (options.reasoningOffBody?.(served) ?? { reasoning_effort: "none" }) : {}),
           ...(tools.length ? { tools } : {}),
         };
-      const limit = request.outputTokenLimit;
-      if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) throw new Error("Invalid text output token limit");
-      const limitKey = route === "responses" ? "max_output_tokens" : endpoint?.hostname === "api.openai.com" ? "max_completion_tokens" : "max_tokens";
-      const payload = JSON.stringify(limit === undefined ? basePayload : { ...basePayload, [limitKey]:limit });
+      const payload = JSON.stringify({ ...basePayload, ...outputTokenBudget(request.outputTokenLimit, route, endpoint?.hostname) });
       const hasImages = messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type === "image_url"));
       const send = options.timeoutMs > FETCH_LIMIT_MS ? fetchPastLimit : fetch;
       request.beforeRequest?.();

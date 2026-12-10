@@ -153,3 +153,11 @@ export class ChatToolCalls {
     return calls;
   }
 }
+
+export function outputTokenBudget(limit: number | undefined, route: string, hostname?: string) {
+  if (limit === undefined) return {};
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("Invalid text output token limit");
+  if (route === "responses") return { max_output_tokens: limit };
+  if (hostname === "api.openai.com") return { max_completion_tokens: limit };
+  return { max_tokens: limit };
+}

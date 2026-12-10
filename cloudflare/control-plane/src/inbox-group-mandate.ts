@@ -5,6 +5,7 @@ import { dbNow, live, pairing } from "./inbox-generated-authority";
 
 const safeText = (max: number) => z.string().trim().min(1).max(max)
   .refine(value => !holdsCredential(value) && redactSecretsInText(value) === value &&
+    // oxlint-disable-next-line no-control-regex -- reject non-printable characters in the signed mission
     !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value));
 export const groupMandate = z.strictObject({
   name: safeText(80).refine(value => !/[\r\n\t]/u.test(value)),

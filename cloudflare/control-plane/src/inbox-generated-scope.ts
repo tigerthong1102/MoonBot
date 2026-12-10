@@ -1,3 +1,4 @@
+import { delegated, invitedRef, twinMention } from "./inbox-group-twin";
 import { pairing, live, visibleAuthority, budget } from "./inbox-generated-authority";
 export const session = `g.owner=?1 AND g.id=?2 AND k.origin=?3 AND k.desktop_session=?4 AND ${live}`;
 export const manages = `((r.kind='group' AND (r.owner=m.person OR m.admin=1)) OR
@@ -6,7 +7,7 @@ export const scope = `FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id AND
  JOIN inbox_exact_seats seat ON seat.room=r.id AND seat.person=m.person`;
 export const wildcardRoom = `EXISTS(SELECT 1 FROM json_each(g.rooms) pick
   WHERE pick.value=CASE r.kind WHEN 'direct' THEN 'all-direct' WHEN 'group' THEN 'all-managed-groups' END)`;
-export const matchesRoom = `(EXISTS(SELECT 1 FROM json_each(g.rooms) pick WHERE pick.value=r.id||'.'||seat.stamp) OR ${wildcardRoom})`;
+export const matchesRoom = `(CASE WHEN ${delegated} THEN r.kind='group' AND json_extract(g.rooms,'$[0]')=${invitedRef("r.id","m.person")} ELSE EXISTS(SELECT 1 FROM json_each(g.rooms) pick WHERE pick.value=r.id||'.'||seat.stamp) OR ${wildcardRoom} END)`;
 export function noticeScope(room: string, viewer: string, origin: string) {
   return `FROM inbox_generated_grants g ${pairing}
     JOIN inbox_generated_rooms chosen ON chosen.grant_id=g.id JOIN inbox_rooms r ON r.id=chosen.room
@@ -18,8 +19,10 @@ export function noticeScope(room: string, viewer: string, origin: string) {
     AND (json_extract(g.provider,'$.release') IS NULL OR (r.kind='direct' AND viewer.person=json_extract(g.provider,'$.recipient')))
     AND g.after_seq IS NOT NULL AND (${budget}) AND ${matchesRoom}`;
 }
+const needsDisclosure = `(a.id IS NOT NULL OR json_extract(g.provider,'$.release') IS NOT NULL OR ${wildcardRoom} OR ${delegated})`;
 export const grantedNoticeAtPost = `(SELECT g.id ${noticeScope("?1", "?2", "?8")} AND ?4='text' AND length(?5) BETWEEN 1 AND 1000 AND
-  CASE WHEN a.id IS NOT NULL OR json_extract(g.provider,'$.release') IS NOT NULL OR ${wildcardRoom} THEN EXISTS(SELECT 1 FROM inbox_generated_disclosures d
+  (NOT (${delegated}) OR ${twinMention('?5')}) AND
+  CASE WHEN ${needsDisclosure} THEN EXISTS(SELECT 1 FROM inbox_generated_disclosures d
     WHERE d.grant_id=g.id AND d.token=?7 AND d.room=r.id AND d.viewer=viewer.person) ELSE g.id=?7 END)`;
 
 export async function noticeForViewer(db: D1Database, room: string, viewer: string, origin: string) {
@@ -32,7 +35,7 @@ export async function noticeForViewer(db: D1Database, room: string, viewer: stri
     AND v.person!=g.owner AND NOT EXISTS(SELECT 1 FROM inbox_blocks b WHERE (b.person=v.person AND b.sender=g.owner) OR (b.person=g.owner AND b.sender=v.person)))`;
   const bound = noticeScope("?1", "?2", "?3");
   const args = [room, viewer, origin];
-  const existing = `SELECT CASE WHEN a.id IS NOT NULL OR json_extract(g.provider,'$.release') IS NOT NULL OR ${wildcardRoom} THEN (
+  const existing = `SELECT CASE WHEN ${needsDisclosure} THEN (
     SELECT d.token FROM inbox_generated_disclosures d WHERE d.grant_id=g.id AND d.room=r.id AND d.viewer=viewer.person
     ) ELSE g.id END AS id,g.provider ${bound}`;
   const candidate = `SELECT g.id FROM candidates c JOIN inbox_generated_grants g ON g.id=c.id
@@ -63,7 +66,7 @@ export async function noticeForViewer(db: D1Database, room: string, viewer: stri
     db
       .prepare(
         `INSERT OR IGNORE INTO inbox_generated_disclosures(token,grant_id,room,viewer)
-      SELECT ?4,g.id,r.id,viewer.person ${bound} AND (a.id IS NOT NULL OR json_extract(g.provider,'$.release') IS NOT NULL OR ${wildcardRoom})`,
+      SELECT ?4,g.id,r.id,viewer.person ${bound} AND ${needsDisclosure}`,
       )
       .bind(...args, crypto.randomUUID()),
     db.prepare(existing).bind(...args),

@@ -1441,7 +1441,7 @@ it.each(["selected", "all", "membership-race", "revoke-race", "expired-lease"] a
   15000,
 );
 
-async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number, personalized = false) {
+async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number, personalized = false, delegatedGroup = false) {
   const { generatedGrantMessage, generatedPostMessage } = await import("../../../electron/twin-generated-message.mjs");
   const enabled = { INBOX_GENERATED_ANSWER: "1" };
   const db = env.INBOX_DB,
@@ -1491,11 +1491,15 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
     .run();
   const api = (cookie: string, data?: object, query = "") =>
     call("twin-generated" + query, cookie, data && { owner, id, ...data }, enabled);
+  const seat = (cookie: string, action?: "invite" | "remove") => call(
+    "rooms/" + room + "/twin", cookie, action && {action}, enabled);
+  if (delegatedGroup) expect((await seat(desktop.cookie, "invite")).status).toBe(200);
   const choices = await (
     await api(desktop.cookie, undefined, "?rooms=1")
-  ).json<{ rooms: { ref: string; id: string }[] }>();
-  const roomRef = choices.rooms.find((r) => r.id === room)!.ref;
-  const provider = { key: uuid(), name: "Fixture", model: "fixture-model", destination: "https://model.example.test", ...(personalized && { release: "a".repeat(64), recipient: peer.id, lesson: { question: "Where?", answer: "At the office", format: "plain" as const } }) };
+  ).json<{ rooms: { ref: string; id: string; delegatedRef?: string }[] }>();
+  const selectedRoom = choices.rooms.find((r) => r.id === room)!;
+  const roomRef = delegatedGroup ? selectedRoom.delegatedRef! : selectedRoom.ref;
+  const provider = { ...(delegatedGroup && { delegatedGroup: true as const }), key: uuid(), name: "Fixture", model: "fixture-model", destination: "https://model.example.test", ...(personalized && { release: "a".repeat(64), recipient: peer.id, lesson: { question: "Where?", answer: "At the office", format: "plain" as const } }) };
   const expires = Date.now() + 540000,
     fields = { origin, owner, id, twin, revision: 1, pairing, provider, expires, rooms: broad ?? [roomRef],dailyLimit };
   const grant = await api(desktop.cookie, {
@@ -1552,7 +1556,7 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
     claim,
     dispatch,
     finish,
-    enabled,sign,fields,
+    enabled,sign,fields,seat,
   };
 }
 
@@ -2176,3 +2180,55 @@ it("requires a named direct recipient and separate approval to post a personaliz
   expect((await f.api(f.desktop.cookie, unreviewed)).status).toBe(409);
   expect((await f.api(f.desktop.cookie, signed)).ok).toBe(true);
 });
+
+it("routes a noticed @Twin mention to its invited group and cancels outstanding work when the seat is removed", async () => {
+  const f = await generatedFixture(true, false, undefined, undefined, false, true);
+  const notice = async (query: string) => (await f.api(f.peer.cookie, undefined, "?notice=" + f.room + query))
+    .json<{notice: {id: string; delegatedGroup?:true} | null}>();
+  const membership = await (await f.seat(f.peer.cookie)).json();
+  expect(membership).toMatchObject({ twin: { owner: f.desktop.id, email: f.desktop.email, name: "AI Twin" }, canRemove:false });
+  expect((await f.seat(f.peer.cookie, "remove")).status).toBe(409);
+  expect((await f.seat(f.peer.cookie, "invite")).status).toBe(409);
+  expect((await f.approve()).status).toBe(409);
+  expect((await f.approve("generated-delegated-group-v6")).status).toBe(200);
+  expect((await notice("")).notice).toBeNull();
+  const consent = (await notice("&delegatedGroup=1")).notice!;
+  expect(consent).toMatchObject({ delegatedGroup:true });
+  expect(consent.id).not.toBe(f.id);
+  for (const [text,token] of [
+    ["Regular conversation", consent.id], ["Does @Twin know?", consent.id],
+    ["@Twins plural", consent.id], ["@Twin", consent.id], ["@Twin Missing peer notice",f.id],
+  ]) expect((await f.post(text,token)).status).toBe(200);
+  expect(await f.claim()).toBeNull();
+  const question = "@tWin What does an RSVP mean?";
+  await f.post(question, consent.id);
+  const job = (await f.claim())!;
+  expect(job).toMatchObject({room:f.room});
+  const input = await (await f.dispatch(job)).json<{inputHash:string;question:string}>();
+  expect(input.question).toBe(question);
+  const { generatedPostMessage } = await import("../../../electron/twin-generated-message.mjs");
+  const answer = "It asks guests to respond to the invitation.";
+  const fields = {...f.fields,...job,kind:"group",inputHash:input.inputHash,answer};
+  const finish = {action:"finish", source:job.source, nonce:job.nonce, answer};
+  // Signing a legacy (or reviewed) post cannot spend a delegated grant.
+  for (const reviewed of [undefined,true]) {
+    const signature = await f.sign(generatedPostMessage({...fields,reviewed}));
+    expect((await f.api(f.desktop.cookie,{...finish,reviewed,signature})).status).toBe(409);
+  }
+  const signature = await f.sign(generatedPostMessage({...fields,delegatedGroup:true}));
+  for (let retry=0; retry<2; retry++) expect((await f.api(f.desktop.cookie,{...finish,signature})).status).toBe(200);
+  const detail = await (await call("rooms/" + f.room, f.peer.cookie)).json<{posts: {generatedReply?:number}[]}>();
+  expect(detail.posts.filter(p => p.generatedReply)).toEqual([expect.objectContaining({author:f.desktop.email,botName:"AI Twin",body:answer})]);
+  await f.post("@AI Twin Can you explain another term?", consent.id);
+  const pending = (await f.claim())!;
+  expect((await f.dispatch(pending)).status).toBe(200);
+  expect((await f.seat(f.desktop.cookie,"remove")).status).toBe(200);
+  expect((await f.dispatch(pending,"check")).status).toBe(409);
+  expect((await notice("&delegatedGroup=1")).notice).toBeNull();
+  expect((await f.seat(f.desktop.cookie,"invite")).status).toBe(200);
+  const choices = await (await f.api(f.desktop.cookie,undefined,"?rooms=1")).json<{rooms: {delegatedRef:string}[]}>();
+  expect(choices.rooms[0].delegatedRef).not.toBe(f.roomRef);
+  const {generatedGrantMessage} = await import("../../../electron/twin-generated-message.mjs");
+  const stale = {...f.fields,id:uuid()};
+  expect((await f.api(f.desktop.cookie,{id:stale.id,action:"offer",provider:stale.provider,pairing:stale.pairing,expires:stale.expires,rooms:stale.rooms,signature:await f.sign(generatedGrantMessage(stale))})).status).toBe(409);
+}, 30000);

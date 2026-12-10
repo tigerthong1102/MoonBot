@@ -1,4 +1,5 @@
 import { cleanupGrants, retainOnlinePairings, hasOnlineSchema, canManageOnline } from "./inbox-generated-authority";
+import { roomTwin } from "./inbox-group-twin";
 import { inboxGeneratedAnswer } from "./inbox-generated-answer";
 import { inboxExactAnswer } from "./inbox-exact-answer";
 import { inboxTwinPairing } from "./inbox-twin-pairing";
@@ -12,7 +13,7 @@ import { z } from "zod";
 import { createAuth, deleteExpiredVerifications } from "./auth";
 import { errorResponse, HTTPError, json, withBoundedRequestBody } from "./http";
 import { limitedOTPResponse } from "./otp-rate-limit";
-import { inboxRetention, inboxRoutes, maxPostBytes } from "./personal-inbox";
+import { inboxRetention, inboxRoutes, limitInboxAction, maxPostBytes } from "./personal-inbox";
 
 export type InboxEnv = Pick<Env, "DB" | "EMAIL" | "BETTER_AUTH_SECRET"> & {
   INBOX_EXACT_ANSWER?: string;
@@ -169,11 +170,17 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     return json({ id: session.user.id, email: session.user.email, ...(env.INBOX_EXACT_ANSWER==="1" && {exactAnswer:true}),
       ...(generated && {generatedAnswer:true}), ...(manageOnly && {generatedManageOnly:true}), locale, maxFileBytes, signals: Boolean(env.SIGNALS), fileGzip: true, fileBrotli: true, filePartBytes: partBytes, fileBatchParts: maxBatchParts, fileRawBatchParts: maxRawBatchParts, voiceFileBytes });
   }
-  const result = await inboxRoutes(req, env, session.user.id, ctx);
+  const twinRoom = /^\/api\/rooms\/([0-9a-f-]{36})\/twin$/.exec(url.pathname);
+  if (twinRoom && env.INBOX_GENERATED_ANSWER !== "1") return errorResponse(404, "not_found");
+  if (twinRoom && req.method === "POST") {
+    await limitInboxAction(env.DB, session.user.id, "inbox_group_twin", 30, 60_000);
+  }
+  const result = twinRoom ? await roomTwin(req, env.DB, twinRoom[1], session.user.id) :
+    await inboxRoutes(req, env, session.user.id, ctx);
   const silent = result.headers.get("x-inbox-internal-silent") === "1";
   result.headers.delete("x-inbox-internal-silent");
   if (!silent && env.SIGNALS && result.ok && req.method === "POST") {
-    const match = /^\/api\/rooms\/([a-f0-9-]{36})\/(posts|moderate|accept|remove|leave|invite|bots)$/.exec(url.pathname);
+    const match = /^\/api\/rooms\/([a-f0-9-]{36})\/(posts|moderate|accept|remove|leave|invite|bots|twin)$/.exec(url.pathname);
     const creates = url.pathname === "/api/rooms" || url.pathname === "/api/join";
     const room = match?.[1] ?? (creates ? (await result.clone().json<{id:string}>()).id : null);
     if (room) ctx.waitUntil(notifyRoom(env, room, creates || match?.[2] === "invite")

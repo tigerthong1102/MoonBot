@@ -1759,8 +1759,8 @@ it("leaves edits and lessons unchanged and skips the provider when native review
   expect(f.disk.get().lessons).toEqual([]);
   expect(f.writer).not.toHaveBeenCalled();
 });
-it("checks every owner receipt when an eligible conversation exceeds 128 owner messages", async () => {
-  const f = await fixture(false, undefined, true);
+it("rechecks an edited source answer after more than 128 owner messages", async () => {
+  const f = await fixture(false, undefined, true, { closeConnections: true });
   await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
   const bot = f.store.createBot({ name: "Long owner conversation" });

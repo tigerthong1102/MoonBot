@@ -3101,7 +3101,8 @@ installQuitSignals(process, process.platform, () => app.quit());
 
 app.on("before-quit", (e) => {
   if (!cleanupStarted && keychainQuit.deferQuit(e, updateQuitCommitted || desktopShutdownStarted)) return;
-  if (cleanupStarted && !cuaCleanedUp) { e.preventDefault(); return; }
+  if (cleanupStarted) { if (!cuaCleanedUp) e.preventDefault(); return; }
+  cleanupStarted = true;
   talk.close();
   desktopShutdownStarted = true;
   startupScreen?.dispose();
@@ -3113,8 +3114,6 @@ app.on("before-quit", (e) => {
   computerSharing?.close();
   cloudSync.close();
   lendingTray?.destroy();
-  if (cuaCleanedUp) return;
-  cleanupStarted = true;
   e.preventDefault();
   // Cancel a scheduled recovery before yielding.
   const stoppingServer = serverSupervisor.shutdown();

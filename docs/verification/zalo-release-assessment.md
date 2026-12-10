@@ -23,6 +23,10 @@ Bản nền tích hợp là `0279842e80cef44f15de114e6d0fe111e4832354`. Bản s�
 - Audit dependency production toàn workspace có 10 cảnh báo trung bình, 1 thấp, 0 cao và 0 nghiêm trọng tại thời điểm kiểm. Các đường dependency được báo gồm KaTeX, công cụ thử nghiệm ở control plane và dự án docs. Chưa có phát hiện dẫn qua zca-js trong báo cáo này.
 - Phạm vi kiểm chứng hiện tại là desktop macOS arm64 đang chạy. Personal tự động dùng model cục bộ trên macOS. Windows chưa nghiệm thu kho khóa thật, listener Personal hiện bị chặn. Linux, iPhone và Android chưa được nghiệm thu vận hành độc lập. Các bài simulator trước đây chỉ là bằng chứng kiểm thử ứng dụng. Chưa có người nhận bên ngoài được cấp phép riêng cho gửi thử.
 
+### Kiểm tra sau khi tích hợp thay đổi đồng thời
+
+`main` nhận thêm #358 về xác nhận người nhận. Bản ký macOS arm64 dựng từ cây tích hợp cục bộ `2045a6a0e83aa981bf7f4551cb1dd1825bc0eeb0` khớp mã ứng dụng của commit merge #356 `0b5a075d5c8959424986af80bdc083fd4c38372e`. Cả sáu endpoint Zalo đạt khi tắt và bật pilot. Smoke toàn ứng dụng đi tới bước thoát nhưng hết hạn chờ trên máy thử. Log ghi nhận chờ kho khóa hệ điều hành. Chưa xác nhận restart toàn ứng dụng trên cây tích hợp này. Hai lần restart đạt nêu trên thuộc bản trước #358.
+
 ### Bàn giao, phát hành và quay lui
 
 1. Khi có OA và app được cấp quyền, dùng tài khoản thử riêng, xác minh webhook và quyền nhận/gửi, thử refresh sau khi mở lại, so sánh Inbox và tin đã giao ở máy người nhận, đối chiếu quota và phí. Với Bot, cần bot chuyên dụng, người nhận đã đồng ý và kết quả webhook xác định. Với ClawBot cần xác nhận phạm vi được phép và phiên ghép còn hạn.

@@ -103,7 +103,11 @@ function changed(result: D1Result) {
 
 async function roomDetail(db: D1Database, user: string, room: string, before: number, now: number, exact: boolean) {
   const [access, members, posts, requests, bans] = await db.batch<Row>([
-    db.prepare(`SELECT r.owner,r.approval,r.announcements,CASE WHEN r.invite_until>?3 THEN r.invite_key END AS link
+    db.prepare(`SELECT r.owner,r.approval,r.announcements,
+      (SELECT json_group_array(q.id) FROM inbox_routine_questions q JOIN inbox_group_twins seat
+        ON seat.room=q.room AND seat.owner=q.owner AND seat.stamp=q.stamp
+        WHERE q.room=r.id AND q.peer=m.person AND q.post>m.after_seq AND q.picked IS NULL AND q.expires>?3
+        AND r.announcements=0 AND m.muted=0) AS liveRoutineQuestions,CASE WHEN r.invite_until>?3 THEN r.invite_key END AS link
       FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id WHERE r.id=?1 AND m.person=?2 AND m.state='active'`).bind(room,user,now),
     db
       .prepare(
@@ -126,8 +130,10 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
       WHERE b.room=?1 AND EXISTS(${groupManager}) ORDER BY u.email`).bind(room,user),
   ]);
   if (!access.results.length) return null;
+  const {liveRoutineQuestions,...group}=access.results[0];
   return {
-    group: access.results[0], requests: requests.results, bans: bans.results,
+    liveRoutineQuestions:JSON.parse(String(liveRoutineQuestions)),
+    group, requests: requests.results, bans: bans.results,
     members: members.results,
     posts: posts.results.slice(0, pageSize).reverse().map(p => ({
       seq: p.seq, kind: p.shownKind, fileSize: p.fileSize, body: p.body, created: p.created,

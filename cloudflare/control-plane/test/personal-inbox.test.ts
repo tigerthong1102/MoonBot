@@ -2359,6 +2359,15 @@ it("resumes a structured routine question only from the designated account and o
   expect((await detail(peer.cookie)).posts.find(p=>p.seq===settled.reply)).toMatchObject({replyTo:receipt.post});
   expect((await request(peer.cookie,{...answer,picked:0})).status).toBe(409);
   expect((await request(other.cookie,read)).status).toBe(403);
+  const cancelGrant={...grant,id:uuid()};
+  expect((await request(owner.cookie,cancelGrant)).ok).toBe(true);
+  const beforeCancel=await (await call("rooms?open="+room,peer.cookie)).json<{rooms:{id:string;lastSeq:number;revision:number}[];detail:{liveRoutineQuestions:string[]}}>();
+  const cached=beforeCancel.rooms.find(r=>r.id===room)!;
+  expect(beforeCancel.detail.liveRoutineQuestions).toContain(cancelGrant.id);
+  expect((await request(owner.cookie,{action:"cancel",owner:owner.id,id:cancelGrant.id})).ok).toBe(true);
+  const afterCancel=await (await call("rooms?open="+room+"&latest="+cached.lastSeq+"&revision="+cached.revision,peer.cookie)).json<{detail:{liveRoutineQuestions:string[];posts:{routineQuestion?:{id:string}}[]}}>();
+  expect(afterCancel.detail.liveRoutineQuestions).not.toContain(cancelGrant.id);
+  expect(afterCancel.detail.posts.some(p=>p.routineQuestion?.id===cancelGrant.id)).toBe(false);
   const second = {...grant,id:uuid()};
   expect((await request(owner.cookie,second)).ok).toBe(true);
   await env.INBOX_DB.prepare("UPDATE inbox_routine_questions SET expires=? WHERE id=?").bind(Date.now()-1,second.id).run();

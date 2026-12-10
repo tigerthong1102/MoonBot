@@ -1442,7 +1442,7 @@ it.each(["selected", "all", "membership-race", "revoke-race", "expired-lease"] a
   15000,
 );
 
-async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number, personalized = false, delegatedGroup = false, mandate?: GroupMandate) {
+async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number, personalized = false, delegatedGroup = false, mandate?: GroupMandate, handle?: string) {
   const { generatedGrantMessage, generatedPostMessage } = await import("../../../electron/twin-generated-message.mjs");
   const enabled = { INBOX_GENERATED_ANSWER: "1" };
   const db = env.INBOX_DB,
@@ -1493,7 +1493,7 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
   const api = (cookie: string, data?: object, query = "") =>
     call("twin-generated" + query, cookie, data && { owner, id, ...data }, enabled);
   const seat = (cookie: string, action?: "invite" | "remove", stamp?: string) => call(
-    "rooms/" + room + "/twin", cookie, action && {action,stamp,actor:cookie === peer.cookie ? peer.id : owner}, enabled);
+    "rooms/" + room + "/twin", cookie, action && {action,stamp,...(action === "invite" && {handle}),actor:cookie === peer.cookie ? peer.id : owner}, enabled);
   if (mandate) {
     for (const [cookie, text] of [[peer.cookie,"We meet on Mondays."],[desktop.cookie,"Never opted in owner note."]]) {
       expect((await call("rooms/" + room + "/posts", cookie, {kind:"text",nonce:uuid(),body:text}, enabled)).status).toBe(200);
@@ -2322,4 +2322,86 @@ it("respects the newest member's visibility boundary and the twelve-message hist
   expect(next.context.map(entry=>entry.text)).toEqual(Array.from({length:12},(_,i)=>"Discussion item "+(i+1)));
   await f.db.prepare("DELETE FROM inbox_posts WHERE seq=?").bind(next.context[0].seq).run();
   expect((await f.dispatch(next.job,"check")).status).toBe(409);
+},30000);
+
+it("routes each qualified mention to its own signed Twin and rejects cross-Twin consent", async () => {
+  const f = await generatedFixture(true, false, undefined, undefined, false, true, undefined, "TigerThong");
+  const endpoint = "rooms/" + f.room, a = f.desktop, b = f.peer;
+  expect((await f.approve("generated-delegated-group-v6")).status).toBe(200);
+  const firstNotice = await (await f.api(b.cookie,undefined,"?notice="+f.room+"&delegatedGroup=1")).json<{notice:{id:string}}>();
+  await f.post("@Twin Queued before the second invitation",firstNotice.notice.id);
+  const invite = (handle: string) => call(endpoint + "/twin", b.cookie, { action: "invite", actor: b.id, handle }, f.enabled);
+  expect((await invite("second")).status).toBe(409);
+  expect((await call(endpoint + "/moderate", a.cookie, { action: "promote", person: b.id })).status).toBe(200);
+  expect((await invite("TIGERTHONG")).status).toBe(409);
+  expect((await invite("Second")).status).toBe(200);
+  expect(await f.db.prepare("SELECT generated_notice FROM inbox_posts WHERE room=? AND body=?").bind(f.room,"@Twin Queued before the second invitation").first("generated_notice")).toBeNull();
+  expect(await f.claim()).toBeNull();
+  const sender = await login("third@example.test");
+  expect((await call(endpoint + "/invite", a.cookie, { email: sender.email })).ok).toBe(true);
+  expect((await call(endpoint + "/accept", sender.cookie, {})).ok).toBe(true);
+
+  const desktopId = (await f.db.prepare("SELECT id FROM session WHERE userId=?").bind(b.id).first<{id:string}>())!.id;
+  const reviewer = await login(b.email);
+  const reviewId = (await f.db.prepare("SELECT id FROM session WHERE userId=? AND id!=?").bind(b.id,desktopId).first<{id:string}>())!.id;
+  const key = (await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"])) as CryptoKeyPair;
+  const hex = (data: ArrayBuffer) => [...new Uint8Array(data)].map(byte => byte.toString(16).padStart(2,"0")).join("");
+  const sign = async (message: string) => hex(await crypto.subtle.sign("Ed25519", key.privateKey, new TextEncoder().encode(message)));
+  const { generatedGrantMessage, generatedPostMessage } = await import("../../../electron/twin-generated-message.mjs");
+  const { rooms } = await (await f.api(b.cookie,undefined,"?rooms=1")).json<{rooms:{id:string;handle:string;delegatedRef:string}[]}>();
+  const entry = rooms.find(room => room.id === f.room)!;
+  expect(entry.handle).toBe("second");
+  const expires = Date.now()+540000;
+  const pairing = uuid(), twin = uuid(), id = uuid();
+  const provider = { ...f.provider, key: uuid(), name:"Second provider" };
+  await f.db.prepare("INSERT INTO inbox_twin_pairings(id,origin,owner,desktop_session,review_session,inbox_session,public_key,fingerprint,twin,revision,expires,signed) VALUES(?,?,?,?,?,?,?,?,?,?,?,1)")
+    .bind(pairing,origin,b.id,desktopId,reviewId,reviewId,hex(await crypto.subtle.exportKey("raw",key.publicKey)),"second-fingerprint",twin,1,expires+2000).run();
+  const fields = { id, pairing, twin, provider, expires, revision:1, origin, owner:b.id, rooms:[entry.delegatedRef] };
+  const apiB = (cookie: string, data: object) => call("twin-generated",cookie,{ id,owner:b.id,...data },f.enabled);
+  expect((await apiB(b.cookie,{action:"offer",provider,pairing,expires,rooms:fields.rooms,signature:await sign(generatedGrantMessage(fields))})).status).toBe(201);
+  const { review } = await (await apiB(reviewer.cookie,{action:"inspect"})).json<{review:string}>();
+  expect((await apiB(reviewer.cookie,{action:"approve",review,purpose:"generated-delegated-group-v6"})).status).toBe(200);
+
+  const roster = await (await call(endpoint + "/twin", sender.cookie, undefined, f.enabled)).json<{twins:{handle:string;stamp:string;owner:string}[]}>();
+  expect(roster.twins.map(row => row.handle)).toEqual(["second","tigerthong"]);
+  const notice = async (handle?: string) => (await (await f.api(sender.cookie,undefined,"?notice="+f.room+"&delegatedGroup=1"+(handle ? "&handle="+handle : "")))
+    .json<{notice:{id:string;handle:string;provider:{name:string}}|null}>()).notice;
+  expect(await notice()).toBeNull();
+  expect(await notice("unknown")).toBeNull();
+  const tokenA = (await notice("TIGERTHONG"))!, tokenB = (await notice("second"))!;
+  expect(tokenA).toMatchObject({handle:"tigerthong",provider:{name:"Fixture"}});
+  expect(tokenB).toMatchObject({handle:"second",provider:{name:"Second provider"}});
+  expect(tokenA.id).not.toBe(tokenB.id);
+
+  const post = (body: string, generatedNotice: string) => call(endpoint + "/posts",sender.cookie,{body,kind:"text",nonce:uuid(),generatedNotice},f.enabled);
+  const claimB = () => apiB(b.cookie,{action:"claim"}).then(result => result.json<{challenge:{source:number;room:string;nonce:string;expires:number}|null}>()).then(result => result.challenge);
+  await post("@Twin Ambiguous",tokenA.id);
+  await post("@Twin.second Wrong disclosure",tokenA.id);
+  await post("@Twin.tigerthong Wrong disclosure",tokenB.id);
+  expect(await f.claim()).toBeNull();
+  expect(await claimB()).toBeNull();
+  await post("@Twin.TIGERTHONG Question A",tokenA.id);
+  await post("@Twin.second Question B",tokenB.id);
+  const jobA = (await f.claim())!, jobB = (await claimB())!;
+  expect(jobA.source).not.toBe(jobB.source);
+  const inputA = await (await f.dispatch(jobA)).json<{question:string;inputHash:string}>();
+  const inputB = await (await apiB(b.cookie,{action:"dispatch",source:jobB.source,nonce:jobB.nonce})).json<typeof inputA>();
+  expect(inputA.question).toBe("@Twin.TIGERTHONG Question A");
+  expect(inputB.question).toBe("@Twin.second Question B");
+  for (const [job, input, grant, signer, run, label] of [
+    [jobA, inputA, f.fields, f.sign, (data:object) => f.api(a.cookie,data), "Answer A"],
+    [jobB, inputB, fields, sign, (data:object) => apiB(b.cookie,data), "Answer B"],
+  ] as const) {
+    const signature = await signer(generatedPostMessage({...grant,...job,delegatedGroup:true,inputHash:input.inputHash,answer:label}));
+    expect((await run({action:"finish",source:job.source,nonce:job.nonce,answer:label,signature})).status).toBe(200);
+  }
+  const { posts } = await (await call(endpoint,sender.cookie)).json<{posts:{author:string;body:string;generatedReply?:number}[]}>();
+  expect(posts.filter(post => post.generatedReply)).toEqual([
+    expect.objectContaining({author:a.email,body:"Answer A"}),
+    expect.objectContaining({author:b.email,body:"Answer B"}),
+  ]);
+  const stampA = roster.twins.find(row => row.owner === a.id)!.stamp;
+  expect((await f.seat(a.cookie,"remove",stampA)).status).toBe(200);
+  expect(await notice("tigerthong")).toBeNull();
+  expect(await notice()).toMatchObject({handle:"second"});
 },30000);

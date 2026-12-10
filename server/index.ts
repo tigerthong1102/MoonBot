@@ -6,6 +6,7 @@ import { assertWorkBotStopAllowed as assertWorkBotStop, cancelWorkBotRoutes, cle
 import { createWorkBotTypedStop } from "./host/work-bot-typed-stop.ts";
 import { assertWorkBotRoutineSafe, shouldHoldWorkBotHandoff } from "./host/work-bot-routine-guard.ts";
 import { createTeamSetupResponder } from "./host/team-setup-responder.ts";
+import { createTwinRoutines } from "./host/twin-routines.ts";
 import { createRoutineResponder } from "./host/routine-responder.ts";
 import { createProfileModelResponder } from "./host/profile-model-responder.ts";
 import { desktopTwinProvenance, learnedSkillUsage, workBotDataJournal, pendingWorkBotRoutes, verifiedWorkBotFollowup, workBotLinkBetween, workBotLinksForThread, recoverLegacyWorkBotLinks } from "./message-db.ts";
@@ -3045,12 +3046,10 @@ async function botOverview(bot: BotRecord, shown: { routine(routine: Routine): b
 /** Defense in depth against hand-edited records. Delegation uses the receiving bot's grant, never the sender's, except a Chief's (delegatedLevel). */
 const approvalModeForTurn = (bot: BotRecord, peerInitiated = false, threadId = bot.threadId): ApprovalMode => {
   // Judged by the conversation the turn runs in, never whichever of the bot's conversations is active.
+  if (store.taskByThread(bot.id,threadId)?.routineRunId && routines?.runForThread(threadId)?.twinAssignment?.mode === "each-step") return "ask";
   if (cloudGuestDriven(threadId) || botApiThread(threadId) || proactive.fence.confines(threadId)) return "ask";
   const mode = approvalModeForOrigin(approvalModeFor(bot), { peerInitiated });
-  if (!supportsApprovalMode(bot.modelSelection, mode)) {
-    return "ask";
-  }
-  return mode;
+  return supportsApprovalMode(bot.modelSelection, mode) ? mode : "ask";
 };
 
 function sourceApprovalMode(botId: string, threadId: string): ApprovalMode {
@@ -8470,6 +8469,8 @@ async function beginTurn(
       if (!directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId)) {
         throw new DirectTurnSetupCancelled("turn stopped before dispatch");
       }
+      const twinRun = store.taskByThread(bot.id,threadId)?.routineRunId && routines?.runForThread(threadId);
+      if (twinRun && twinRun.twinAssignment) { const refusal=twinRoutines.refusal(twinRun); if (refusal || twinRun.status!=="running") throw new DirectTurnSetupCancelled(refusal??"AI Twin automation cancelled"); }
       runningTurnEngines.set(threadId, instance);
       // Re-decide from the soul actually sent, except on an unattended continuation wake, so a session started under an old soul never survives a soul change by laundering its record.
       const dispatchedConfig = sessionConfig(liveBot?.soul ?? bot.soul);
@@ -8843,18 +8844,15 @@ const limitFailovers = new LimitFailovers({ file: join(DATA_DIR, "limit-failover
 const automationDestinations = createAutomationDestinations({ store, mainThread: botMainThread, runs: () => routines?.listRuns() ?? [],
   cloud: CLOUD_HOME ? { owner: CLOUD_OWNER_KEY!, opener: (id, routine) => (routine && teamRoutines.opener(routine)) || routineOpener(id), reportFromOthers: cloudReportFromOthers, opened: (threadId, person) => threadStarters.set(threadId, person), outside: (threadId) => outsideLineage.mark(threadId) } : null });
 const routineModelChecks: RoutineModelChecks = { check: (raw) => checkedModelSelection(raw), bot: (botId) => store.bot(botId), engineSwitchNeedsAsk };
+const twinRoutines = createTwinRoutines(() => routines, (): {id:string;revision:number;paused:boolean}|null => aiTwin.routineIdentity(),
+  r => { const bot=store.bot(r.botId); return bot && !bot.hidden ? {name:bot.name,model:r.modelSelection??bot.modelSelection,full:approvalModeFor(bot)==="full" && supportsApprovalMode(r.modelSelection??bot.modelSelection,"full")} : null; }, DATA_DIR);
 routines = new RoutineManager({
   beforeHandoffRoutineCommit: (request, existing, runs) => assertWorkBotRoutineSafe(store, threadLanguage, request, existing, runs, workBotLinksForThread),
   localReportSchedule: zaloPeriodService(DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE), emit: broadcast, limitResetAt: (engine) => limitClock.resetAt(engine), checks: proactive.checks,
   limitBackup: (botId, scope) => { const bot = store.bot(botId); return quotaSwitchEnabled() ? Boolean(bot && limitTakeover.backups(botId, bot.modelSelection, scope, approvalModeFor(bot)).length) : Boolean(bot && startupBackups(bot, cfg.automaticRecovery).length); },
   launchId: DESKTOP_MANAGED && /^[\w-]{1,100}$/.test(process.env.OMB_DESKTOP_LAUNCH_ID ?? "")
     ? process.env.OMB_DESKTOP_LAUNCH_ID : undefined,
-  preflight: (run) => {
-    if (run.target !== "bot") return null;
-    const bot = run.threadId ? store.projectBotForTask(run.botId, run.threadId) : store.bot(run.botId);
-    if (bot?.approvalGrant) return { reason: "approval", text: serverLine(threadLanguage(bot.threadId), "server.routines.approvalPending") };
-    return null;
-  },
+  preflight: run => twinRoutines.preflight(run, store, thread => serverLine(threadLanguage(thread), "server.routines.approvalPending")),
   skipStartupRuns: (startedFromSleep = Boolean(CLOUD_HOME) && wokeFromSleep(DATA_DIR)), prepareRun: (run, signal) => runComputers.prepare(run, signal), preparing: RUN_COMPUTER_LINES.waking, // a Cloud home waking from a sleep it was stopped for
   incompleteDelivery: automationReports.incompleteDelivery, hasPendingDelegations: runtimeWorkPending, refusedHandoff: refusedHandoffs.take, handedOffWorkLive: (threadId) => coordinator.outstandingFor(threadId).length > 0,
   routineTurn: (threadId) => directRequestOwners.get(threadId)?.automation !== undefined, personTurn: (threadId) => directRequestOwners.get(threadId)?.origin?.kind === "user", home: { machine: CLOUD_HOME?.machineId, cloud: CLOUD_HOME !== null }, turnLive: (run) => runTurnLive(run, (threadId) => ({ busy: threadBusy(run.botId, threadId), settling: settlingTurns.has(threadId), queued: queuedThreadPosition(run.botId, threadId) !== null, pending: runtimeWorkPending(threadId), parked: store.taskByThread(run.botId, threadId)?.activity === "parked.computer" })),
@@ -12058,7 +12056,7 @@ store.onChange(change => {
 });
 ROUTES.push(instructionStudio.routes);
 const aiTwin = createAiTwinWithPhoneGrants({
-  desktopProof: { ...desktopTwinProvenance, personal: () => !sharedSignIn(signInAllowList()) },
+  routineAssignments:twinRoutines, desktopProof: { ...desktopTwinProvenance, personal: () => !sharedSignIn(signInAllowList()) },
   enabled: AI_TWIN_ENABLED, desktop: DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, dataDir: DATA_DIR, workspace: ENVIRONMENT_ID, store,
   zaloRecipe: id => bundledSkills.find(skill => skill.manifest.id === id)?.instructions,
   preview: { selection: () => bootSelection, jobs: sideJobs }, assertUnattended: id => { assertWithinBudget(cfg, DATA_DIR); usageCapGate.assertTurn(id, false); }, blocked: () => workspaceMaintenance.active || moveFreeze.frozen(),

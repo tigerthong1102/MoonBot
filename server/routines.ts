@@ -61,6 +61,7 @@ export type RoutineGoalStatus = Exclude<GroupGoalRunStatus, "working">;
 
 export interface Routine extends RoutineTroubleCode {
   id: string;
+  twinAssignment?: import("../shared/twin-routine.ts").TwinRoutineAssignment;
   name: string;
   prompt: string;
   target: RoutineTarget;
@@ -107,6 +108,7 @@ export interface RoutinePackageStamp {
 }
 
 export interface RoutineRun extends RoutineLineCodes, RoutineOwnerMark {
+  twinAssignment?: import("../shared/twin-routine.ts").TwinRoutineAssignment;
   id: string;
   routineId: string;
   routineName: string;

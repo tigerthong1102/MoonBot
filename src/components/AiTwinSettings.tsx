@@ -1,3 +1,4 @@
+import { AiTwinRoutineAssignments } from "./AiTwinRoutineAssignments";
 import { AiTwinPairing, updateTwinPairingPanel, type TwinPairingPanelState } from "./AiTwinPairing";
 import { AiTwinZaloOwnerStyle } from "./AiTwinZaloOwnerStyle";
 import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
@@ -307,6 +308,7 @@ export function AiTwinSettings() {
             refreshLearning={() => { if (!current()) return; if (reviewSerial.current === reviewGeneration) { reviewSerial.current++; setExample(null); } setLearningRefresh(value => value + 1); }} example={reviewableExample} />
           {view && <AiTwinControls key={"controls:" + twin.id + ":" + visibleLessons} view={view} reviewDisabled={lessonPending} changed={next => { if (current()) { setSourceUnavailable(null); accept(next); } }}
             refresh={() => void reload()} learningRefresh={learningRefresh} reviewExample={(entry) => { setSourceUnavailable(null); reviewSerial.current++; setExample({ ...entry }); }} />}
+          {view?.canEnablePhone && <AiTwinRoutineAssignments key={"routines:"+twin.id+":"+twin.revision} twin={twin} />}
           {view?.canReviewOwnerStyle && <AiTwinZaloOwnerStyle twin={twin} refresh={() => void reload()} />}
           {!twin.paused && <AiTwinPreview key={"preview:" + twin.id + ":" + twin.revision + ":" + (view?.preview?.key ?? "") + ":" + visibleLessons}
             twin={twin} localReferences={view?.desktopForwardOnly && view.canReviewOwnerStyle} provider={view?.preview} allowSemantic={view?.lessons?.some((lesson) => lesson.allowProvider) === true} refresh={() => void reload()} />}

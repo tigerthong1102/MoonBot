@@ -23,10 +23,11 @@ export function resolveRoutineResultsThread(
 }
 
 export function routineRunDefinition(routine: Routine): Pick<RoutineRun,
-  "routineName" | "prompt" | "durationMinutes" | "timeoutMinutes" | "attachments" | "target" | "groupId" | "botId" | "runOn" | "deliverables" | "access" | "deliver" | "sameConversation"> {
+  "twinAssignment" | "routineName" | "prompt" | "durationMinutes" | "timeoutMinutes" | "attachments" | "target" | "groupId" | "botId" | "runOn" | "deliverables" | "access" | "deliver" | "sameConversation"> {
   return {
     routineName: routine.name,
-    prompt: routine.prompt,
+    ...(routine.twinAssignment && {twinAssignment:{...routine.twinAssignment}}),
+    prompt: routine.twinAssignment ? "AI Twin — " + routine.twinAssignment.job : routine.prompt,
     durationMinutes: routine.durationMinutes,
     ...(routine.timeoutMinutes === undefined ? {} : { timeoutMinutes: routine.timeoutMinutes }),
     attachments: cloneAttachments(routine.attachments),

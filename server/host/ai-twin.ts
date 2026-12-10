@@ -54,6 +54,7 @@ const containsProtected = (text: string) => [text, text.normalize("NFC").replace
 export function createAiTwinHost(deps: {
   enabled: boolean;
   review?: TwinRoutes["review"];
+  routineAssignments?: TwinRoutes["routineAssignments"];
   desktop: boolean;
   dataDir: string;
   workspace: string;
@@ -93,6 +94,7 @@ export function createAiTwinHost(deps: {
     discovery.reset();
     checkpoints.clear();
     const consent = privateStore.reviewContext();
+    deps.routineAssignments?.changed(consent.twin);
     if (desktop && consent.twin && !consent.twin.paused && mayLearn() && deps.desktopProof?.fileCurrent?.() === true) {
       for (const thread of consent.sourceIds) deps.desktopProof.sourceCurrent?.(thread);
     }
@@ -780,6 +782,7 @@ export function createAiTwinHost(deps: {
 
   return {
     reply,
+    routineIdentity: () => deps.enabled && desktop && !deps.blocked() ? privateStore.reviewContext().twin : null,
     drain(group: GroupRecord, threadId: string, item: ChannelQueueItem) {
       const pending = item.twinReply;
       if (!pending) return "cancelled" as const;
@@ -801,7 +804,7 @@ export function createAiTwinHost(deps: {
     clearPersonalEvidence() { checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); savedProofs.clear(); conflictFacts.clear(); },
     revokeDevice(device: string) { revokedDevices.add(device); checkpoints.clear(); longHistory.clear(); desktopHistory.clear(); savedProofs.clear(); conflictFacts.clear(); },
     routes: createAiTwinRoutes({
-      review: deps.review, store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
+      routineAssignments:deps.routineAssignments, review: deps.review, store: privateStore, storeFor, assertUnattended: deps.assertUnattended,
       desktopForwardOnly: Boolean(desktop && deps.desktopProof),
       verifiedAutomaticLearning,
       source: (auth, thread, message): TwinExampleSource | undefined => sourceIndex(auth, [thread], true)(thread, message),

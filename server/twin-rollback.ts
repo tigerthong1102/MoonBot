@@ -2,6 +2,7 @@ import { closeSync, constants, fsyncSync, lstatSync, mkdirSync, mkdtempSync, ope
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { AI_TWIN_PRIVATE_DIR, TWIN_MAX_FILE_BYTES, aliasFingerprint, readOwnedTwinFile, twinDiskState } from "./ai-twin.ts";
+import { sensitiveTwinLesson } from "../shared/ai-twin-sensitive.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { openTwinProfileGuard } from "./ai-twin-profile-guard-file.ts";
 import { openTwinSqliteMemoryFile } from "./ai-twin-sqlite-file.ts";
@@ -27,6 +28,7 @@ function readProfile(dataDirectory: string) {
         if (saved?.memoryId !== record.memoryId) throw new Error("Different Twin memory");
         const { allPersonal: _permission, scopeEpoch: _epoch, ...state } = connection.memory.hostState(record.workspace);
         if ((state.twin?.lessons?.length ?? 0) > MAX_TWIN_LESSONS) throw new Error("Earlier releases support only 80 lessons. Keep the SQLite snapshot and use a SQLite-compatible release.");
+        if (state.twin?.lessons?.some(sensitiveTwinLesson)) throw new Error("Remove sensitive lessons before exporting");
         return twinDiskState.parse(state);
       } finally { connection.close(); }
     } finally { ledger.close(); }

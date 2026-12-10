@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { AI_TWIN_PRIVATE_DIR, createAiTwinStore } from "./ai-twin.ts";
+import { addHeldSecretScrubber } from "../shared/redact.ts";
 import { loadEnvironmentId } from "./environment.ts";
 import { exportTwinRollback } from "./twin-rollback.ts";
 
@@ -61,13 +62,30 @@ it("restores a current SQLite backup and rejects stale backups after withdrawal"
   for (let i = 0; i <= 80; i++) {
     view = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "When is workshop " + i + " open?", answer: "On Tuesday.", saveAsLesson: true });
   }
+  const removeScrubber = addHeldSecretScrubber(text => text.replaceAll("On Tuesday.", "[held]"));
+  try {
+    expect(store.get().lessons).toEqual([]);
+    expect(store.get().unavailableLessonIds).toHaveLength(81);
+    expect(store.lookupLesson({ id: view.twin!.id, revision: view.twin!.revision, question: view.lessons![0]!.question })).toBeNull();
+    const paused = store.pause({ id: view.twin!.id, revision: view.twin!.revision });
+    expect(paused.twin?.paused).toBe(true);
+    view = await store.update({ id: paused.twin!.id, revision: paused.twin!.revision, name: "Workshop", style: "", paused: false }, async () => true);
+  } finally { removeScrubber(); }
+  view = store.get();
   const snapshot = twinSqliteBackup("backup", data, output);
   const file = join(data, "ai-twin", "sqlite-v4", "memory.sqlite");
   const recovery = mkdtempSync(join(tmpdir(), "twin-cold-recovery-"));
   onTestFinished(() => rmSync(recovery, { recursive: true, force: true }));
   const authority = join(data, "ai-twin", "sqlite-v4", "authority");
   recoverTwinWorkspace(recovery, snapshot, authority);
-  expect(createAiTwinStore(recovery, loadEnvironmentId(recovery)).get().lessons).toHaveLength(81);
+  const restored = createAiTwinStore(recovery, loadEnvironmentId(recovery));
+  expect(restored.get().lessons).toHaveLength(81);
+  const releaseScrubber = addHeldSecretScrubber(text => text.replaceAll("On Tuesday.", "[held]"));
+  try {
+    const removed = restored.forgetLesson({ id: view.twin!.id, revision: view.twin!.revision, lessonId: view.lessons![0]!.id });
+    expect(removed.unavailableLessonIds).toHaveLength(80);
+    expect(restored.delete({ id: removed.twin!.id, revision: removed.twin!.revision }).twin).toBeNull();
+  } finally { releaseScrubber(); }
   rmSync(file);
   expect(twinSqliteBackup("restore", data, snapshot)).toBe(file);
   expect(store.get().lessons).toHaveLength(81);

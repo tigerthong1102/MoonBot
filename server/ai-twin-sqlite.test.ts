@@ -529,10 +529,10 @@ it("does not purge an active Twin lesson using another Twin's tombstone", () => 
   db.close();
 });
 
-it("paginates and retrieves indexed lessons after a database restart", () => {
+it.each([1_000, 5_000, 10_000])("paginates and retrieves %i indexed lessons after a database restart", count => {
   const { db, path } = open();
   const memory = createTwinSqliteMemory(db, fixtureGuard());
-  const rows = Array.from({ length: 1_000 }, (_, n) => ({ ...lesson(`What is reference ${n}?`), updatedAt: n }));
+  const rows = Array.from({ length: count }, (_, n) => ({ ...lesson(n % 2 ? `When is inspection for workshop order ${n}?` : `Đơn hàng ${n} được kiểm tra ngày nào?`), answer: n % 2 ? `Inspect order ${n} on June ${1 + n % 28} before dispatch.` : `Kiểm tra đơn ${n} ngày ${1 + n % 28} tháng 6 trước khi giao.`, updatedAt: n }));
   memory.initialize("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1, { name: "Twin" }), rows);
   db.close();
   const reopened = new DatabaseSync(path);
@@ -543,8 +543,11 @@ it("paginates and retrieves indexed lessons after a database restart", () => {
   expect(first).toHaveLength(100);
   expect(second).toHaveLength(100);
   expect(new Set([...first, ...second].map(row => row.id)).size).toBe(200);
-  expect(restored.exact("workspace", "00000000-0000-4000-8000-000000000002", "What is reference 543?")?.id).toBe(rows[543]!.id);
-  restored.save("workspace", "00000000-0000-4000-8000-000000000002", 1, lesson("New policy?"));
+  expect(restored.exact("workspace", "00000000-0000-4000-8000-000000000002", rows[543]!.question)?.id).toBe(rows[543]!.id);
+  if (count === 10_000) {
+    expect(() => restored.save("workspace", "00000000-0000-4000-8000-000000000002", 1, lesson("New policy?"))).toThrow("Twin memory full");
+    restored.forget("workspace", "00000000-0000-4000-8000-000000000002", 1, rows.at(-1)!.id);
+  } else restored.save("workspace", "00000000-0000-4000-8000-000000000002", 1, lesson("New policy?"));
   expect(() => restored.page("workspace", "00000000-0000-4000-8000-000000000002", 100, () => true, firstPage.next)).toThrow("Twin changed during pagination");
   reopened.close();
 });

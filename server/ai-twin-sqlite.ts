@@ -341,6 +341,65 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
   }
 
   return {
+    // Raw owner storage for the host. Route-level source and audience checks run before disclosure.
+    hostState(workspace: string, includeLessons = true) {
+      return readSnapshot(workspace, () => {
+        const row = db.prepare("SELECT profile FROM twin_memory_profile WHERE workspace=?").get(workspace);
+        if (typeof row?.profile !== "string") throw new TwinMemoryRevisionConflict("Twin changed");
+        const state = profileSchema.parse(JSON.parse(row.profile));
+        const twin = state.twin;
+        if (!twin) return { ...state, twin: null, allPersonal: false, scopeEpoch: undefined };
+        assertOwner(workspace, twin.id);
+        const scope = sourceContext(workspace, twin.id, "");
+        const enabled = db.prepare("SELECT all_personal FROM twin_memory_scope WHERE singleton=1").get()?.all_personal === 1;
+        const lessons = includeLessons ? db.prepare("SELECT id, source_thread, updated_at, payload FROM twin_memory_lessons ORDER BY rowid").all().map(decodeLessonRow) : undefined;
+        return { ...state, twin: { ...twin, lessons }, allPersonal: enabled, scopeEpoch: scope.automaticEpoch };
+      });
+    },
+    hostSources(workspace: string) {
+      return readSnapshot(workspace, () => db.prepare("SELECT id,source_thread,updated_at,payload FROM twin_memory_lessons WHERE source_thread IS NOT NULL AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=twin_memory_lessons.id)").all().flatMap(row => {
+        const lesson = decodeLessonRow(row);
+        return typeof lesson.origin === "object" ? [lesson.origin] : [];
+      }));
+    },
+    hostMatches(workspace: string, twinId: string, expected: number, question: string) {
+      const key = twinLessonKey(question);
+      return readSnapshot(workspace, () => {
+        assertOwner(workspace, twinId);
+        const ctx = sourceContext(workspace, twinId, "");
+        if (ctx.paused || ctx.revision !== expected) throw new TwinMemoryRevisionConflict("Twin changed");
+        const rows = db.prepare("SELECT l.id,l.source_thread,l.updated_at,l.payload FROM twin_memory_keys k JOIN twin_memory_lessons l ON l.id=k.lesson_id WHERE k.key=? AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id)").all(key);
+        return rows.map(decodeLessonRow).filter(lesson => twinLessonKeys(lesson).includes(key) && lessonAllowed(twinId, lesson));
+      });
+    },
+    commitHostEdit(workspace: string, expected: number, profile: unknown, lessons: readonly SqliteTwinLesson[], scope: { enabled: boolean; epoch?: string }) {
+      const state = profileSchema.parse(profile);
+      const twin = state.twin;
+      if (!twin || twin.revision !== expected + 1 || lessons.length > SQLITE_TWIN_LESSON_CAPACITY ||
+          new Set(lessons.map(lesson => lesson.id)).size !== lessons.length || (scope.epoch && (!scope.enabled || !z.uuid().safeParse(scope.epoch).success))) throw new TwinMemoryRevisionConflict("Twin changed");
+      transaction(() => {
+        assertOwner(workspace, twin.id);
+        assertRevision(workspace, twin.id, expected);
+        const prior = db.prepare("SELECT profile FROM twin_memory_profile WHERE singleton=1").get();
+        const current = decodeProfile(JSON.parse(String(prior?.profile)), workspace, twin.id, expected + 1);
+        if (current.creationEpoch !== state.creationEpoch || current.twin.creationId !== twin.creationId || current.twin.createdAt !== twin.createdAt) throw new TwinMemoryRevisionConflict("Twin changed");
+        const previous = new Map(db.prepare("SELECT id,payload FROM twin_memory_lessons").all().map(row => [String(row.id), String(row.payload)]));
+        for (const lesson of lessons) {
+          const old = previous.get(lesson.id);
+          previous.delete(lesson.id);
+          if (old === JSON.stringify(lesson)) continue;
+          if (!lessonAllowed(twin.id, lesson)) throw new TwinMemoryRevoked("Lesson withdrawn");
+          insertLesson(lesson);
+        }
+        if (previous.size) {
+          withdraw(twin.id, [...previous.keys()]);
+          const forget = db.prepare("DELETE FROM twin_memory_lessons WHERE id=?");
+          for (const id of previous.keys()) forget.run(id);
+        }
+        db.prepare("UPDATE twin_memory_profile SET profile=? WHERE singleton=1").run(encodeProfile(state, workspace, twin.id, twin.revision));
+        db.prepare("UPDATE twin_memory_scope SET all_personal=?, epoch=? WHERE singleton=1").run(Number(scope.enabled), scope.epoch ?? null);
+      });
+    },
     recover(workspace: string, authorize: (intent: Readonly<Intent>) => boolean) {
       assertSchema();
       guard.assertWorkspace(workspace);

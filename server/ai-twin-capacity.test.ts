@@ -96,7 +96,7 @@ it("retains exact history and verifies semantic recall past the original 40-less
     }
     const { id, revision } = view.twin!;
     expect(store.lookupLesson({ id, revision, question: "how long are receipts kept" })).toMatchObject({ answer: "Two years." });
-    expect(() => store.saveLesson({ id, revision, saveAsLesson: true, question: "Extra fixture", answer: "No" })).toThrow("twin_lessons_full");
+    expect(store.saveLesson({ id, revision, saveAsLesson: true, question: "When is dispatch?", answer: "Friday" }).lessons).toHaveLength(81);
     const instance = {
       driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] },
       adapter: { capabilities: { agentsMcp: false } },
@@ -113,7 +113,7 @@ it("retains exact history and verifies semantic recall past the original 40-less
     expect(lesson?.answer).toBe("Two years.");
     expect(prompts).toHaveLength(2);
     expect(prompts.every((prompt) => !prompt.includes("Two years."))).toBe(true);
-    expect(createAiTwinStore(directory, "test-workspace").get().lessons).toHaveLength(80);
+    expect(createAiTwinStore(directory, "test-workspace").get().lessons).toHaveLength(81);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

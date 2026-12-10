@@ -492,6 +492,10 @@ public struct CompanionClient: Sendable {
         request.httpMethod = method
         let chatSend = method == "POST" && (path.hasSuffix("/messages") || path.hasSuffix("/scoped-messages"))
         request.timeoutInterval = token?.hasPrefix("sb_mobile_") == true && chatSend ? 120 : requestTimeout
+        if chatSend, token?.hasPrefix("sb_mobile_") == true {
+            request.setValue(String(Int64(Date().timeIntervalSince1970)), forHTTPHeaderField: "X-StartupBot-Phone-Time")
+            request.setValue(TimeZone.autoupdatingCurrent.identifier, forHTTPHeaderField: "X-StartupBot-Time-Zone")
+        }
         if let token {
             if token.hasPrefix("sb_mobile_"),
                connection.serverEnvironmentId != "startupbot-mobile:" + base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) {

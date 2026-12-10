@@ -1,3 +1,4 @@
+import { phoneClock } from "./mobile-clock.mjs";
 import { boundedRequest } from "./router.mjs";
 import { accountDeletion, deletionPreflight } from "./account-deletion.mjs";
 import { mobileModels } from "./mobile-models.mjs";
@@ -801,6 +802,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     try {
       const stream = {
         mobileThread:thread, signal:controller.signal, requireCurrentSession,
+        phoneClock: companion ? phoneClock(req.headers) : null,
         onPreparingReleased() { preparingReleased = true; },
         delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }),
       };

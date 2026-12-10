@@ -1,7 +1,7 @@
 import type { GroupMandate, GroupContextEntry } from "./twin-generated-message.mjs";
 type PairingTicket = { id: string; fingerprint: string; origin: string; expires: number; exactAvailable: boolean; generatedAvailable?: boolean };
 type Ref = { owner: string; id: string; origin: string };
-type Room = { ref: string; id: string; kind: string; title: string; recipient?: string; delegatedGroup?: boolean; delegatedRef?: string };
+type Room = { ref: string; id: string; kind: string; title: string; recipient?: string; delegatedGroup?: boolean; delegatedRef?: string; handle?: string };
 type Grant = Ref & {
   pairing: string;
   lesson: string;

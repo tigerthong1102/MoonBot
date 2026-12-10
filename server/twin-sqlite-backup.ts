@@ -7,7 +7,7 @@ import { acquireDataDirLease } from "./data-dir-lease.ts";
 import { readOwnedTwinFile } from "./ai-twin.ts";
 import { openTwinProfileGuard } from "./ai-twin-profile-guard-file.ts";
 import { openTwinSqliteMemoryFile } from "./ai-twin-sqlite-file.ts";
-import { renameWithRetry, writeFileAtomic } from "./atomic.ts";
+import { renameWithRetry, syncDirectory, writeFileAtomic } from "./atomic.ts";
 
 const markerShape = z.strictObject({ schemaVersion: z.literal(4), workspace: z.string().min(1), memoryId: z.uuid() });
 const receiptShape = markerShape.extend({ signature: z.string().regex(/^[a-f0-9]{64}$/) });
@@ -77,10 +77,13 @@ export function twinSqliteBackup(mode: "backup" | "restore", data: string, backu
         verify(staged);
         if (mode === "restore") {
           renameWithRetry(staged, file);
+          syncDirectory(root);
           verify(file);
           return file;
         }
         writeFileAtomic(join(staging, "receipt.json"), JSON.stringify({ ...marker, signature }), { mode: 0o600 });
+        syncDirectory(staging);
+        syncDirectory(backup);
         keep = true;
         return staging;
       } finally { if (!keep) rmSync(staging, { recursive: true, force: true }); }

@@ -311,8 +311,12 @@ export function createAiTwinRoutes(deps: {
         try {
           const exactMatch = useMemory ? store.lookupLesson({ id, revision, question }) : null;
           const unique = uniqueLessons(current.lessons ?? []);
-          const lessons = useMemory && !exactMatch ? store.providerShortlist(question, unique, twin, authorized) : [];
+          let lessons = useMemory && !exactMatch ? store.providerShortlist(question, unique, twin, authorized) : [];
           const ambiguous = unique.length !== (current.lessons ?? []).length;
+          if (useMemory && !exactMatch && !ambiguous && !lessons.length && unique.some(entry => entry.allowProvider)) {
+            const translated = await drafts.translateLookup(twin, question, key, disconnected.signal, assertCurrent);
+            if (translated) lessons = store.providerShortlist(translated, unique, twin, authorized);
+          }
           if (useMemory) {
             if (exactMatch) observedExact = exactMatch.id;
             else observed = lessons.map(entry => entry.id);

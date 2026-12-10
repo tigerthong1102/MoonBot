@@ -1,13 +1,13 @@
 import type { CheckTwinSources, TwinExampleSource } from "./ai-twin-lesson-sources.ts";
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, unlinkSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import type { AiTwinControls, AiTwinLesson, AiTwinProfile, AiTwinView } from "../shared/ai-twin.ts";
 import { containsTwinCredential, sensitiveTwinLesson } from "../shared/ai-twin-sensitive.ts";
 import type { ApprovedOwnerStyle } from "../shared/zalo-owner-style.ts";
-import { renameWithRetry, writeFileAtomic } from "./atomic.ts";
+import { renameWithRetry, syncDirectory, writeFileAtomic } from "./atomic.ts";
 import { MAX_TWIN_LESSONS, storedTwinLesson, twinLessonKey, twinLessonKeys } from "./ai-twin-lessons.ts";
 import { twinQuestionsCompatible } from "./ai-twin-recall-guards.ts";
 import { aliasFingerprint } from "./ai-twin-alias-fingerprint.ts";
@@ -147,6 +147,8 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
   }
 
   const databaseDir = join(directory, "sqlite-v4");
+  const migrationStage = join(directory, "sqlite-migration.pending");
+  if (directoryExists() && existsSync(migrationStage)) rmSync(migrationStage, { recursive: true, force: true });
   type Memory = ReturnType<typeof openTwinSqliteMemoryFile>["memory"];
   const marker = z.strictObject({ schemaVersion: z.literal(4), workspace: z.string(), memoryId: z.uuid() });
 
@@ -208,7 +210,8 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     const aliases = readOwnedTwinFile(aliasesFile);
     if (aliases !== undefined && (record.schemaVersion !== 3 || createHash("sha256").update(aliases).digest("hex") !== record.migratedAliasDigest)) throw new TwinAliasMigrationRequired();
     if ([twin.name, twin.style].some(containsTwinCredential) || lessons.some(sensitiveTwinLesson)) throw new TwinLessonConflict("twin_lesson_sensitive");
-    const stagedRoot = existsSync(databaseDir) ? undefined : mkdtempSync(join(directory, "sqlite-stage-"));
+    const stagedRoot = existsSync(databaseDir) ? undefined : migrationStage;
+    if (stagedRoot) mkdirSync(stagedRoot, { mode: 0o700 });
     try {
       const memoryId = openDatabase(stagedRoot ?? databaseDir, memory => {
         if (stagedRoot) return memory.initialize(workspace, twin.id, twin.revision, profile, lessons,
@@ -216,14 +219,19 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
         const prior = memory.profile(workspace);
         const saved = memory.hostState(workspace);
         if (!prior || !saved.twin || prior.twinId !== twin.id || prior.revision !== twin.revision ||
-            JSON.stringify(saved.twin.lessons ?? []) !== JSON.stringify(lessons) ||
+            !isDeepStrictEqual(saved.twin.lessons ?? [], lessons) ||
             !isDeepStrictEqual(prior.profile, profile) || Boolean(saved.allPersonal) !== Boolean(allPersonal) || saved.scopeEpoch !== scopeEpoch) throw new TwinConflict("Twin migration changed");
         return prior.memoryId as string;
       }, Boolean(stagedRoot));
-      if (stagedRoot) renameWithRetry(stagedRoot, databaseDir);
+      if (stagedRoot) {
+        syncDirectory(stagedRoot);
+        renameWithRetry(stagedRoot, databaseDir);
+        syncDirectory(directory);
+      }
       writeFileAtomic(file, JSON.stringify({ schemaVersion: 4, workspace, memoryId }), { mode: 0o600 });
       rmSync(aliasesFile, { force: true });
       rmSync(scopeFile, { force: true });
+      syncDirectory(directory);
     } finally { if (stagedRoot) rmSync(stagedRoot, { recursive: true, force: true }); }
   }
 

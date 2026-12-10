@@ -72,6 +72,15 @@ export function createAiTwinPreview(deps: {
     cancel() {
       active?.abort();
     },
+    async translateLookup(twin: AiTwinProfile, question: string, key: string, disconnected: AbortSignal, beforeRequest: () => void) {
+      if (containsTwinCredential(question)) return null;
+      const text = await run(twin, key, disconnected, [
+        "Translate the quoted FAQ query from Vietnamese to English or from English to Vietnamese.",
+        "Preserve names, numbers, dates, negation and intent. Return only the translated question.",
+        JSON.stringify({ question }),
+      ].join("\n"), beforeRequest);
+      return text.length <= 400 && text !== question ? text : null;
+    },
     async recall(twin: AiTwinProfile, question: string, lessons: readonly AiTwinLesson[], key: string, disconnected: AbortSignal, beforeVerify?: () => void) {
       const keys = lessons.flatMap(twinLessonKeys);
       if (new Set(keys).size !== keys.length) return null;

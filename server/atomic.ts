@@ -50,6 +50,12 @@ export function renameWithRetry(
   }
 }
 
+export function syncDirectory(path: string) {
+  if (process.platform === "win32") return;
+  const fd = openSync(path, constants.O_RDONLY | constants.O_DIRECTORY);
+  try { fsyncSync(fd); } finally { closeSync(fd); }
+}
+
 export function writeFileAtomic(path: string, data: string | Uint8Array, options: AtomicWriteOptions = {}): void {
   timeBlocking("saves", () => writeWhole(path, data, options));
 }

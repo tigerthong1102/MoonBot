@@ -51,7 +51,8 @@ export function AccountPage() {
     )}
     {aiTwinAvailable(state.config, session) && <SettingsGroup block="ai-twin"><AiTwinSettings /></SettingsGroup>}
     {personal && <SettingsGroup label={t("settings.account.mausbot", { app: productName() })} block="mausbot-account">
-      <SettingsRows><SettingRow title={summary.email ?? t("cloudBuy.signIn.email")} leading={<YouAvatar size={32} />}>
+      <SettingsRows><SettingRow title={summary.email ?? t("cloudBuy.signIn.email")}
+        subtitle={summary.twinHandle && <span className="select-all" dir="ltr">@Twin.{summary.twinHandle}</span>} leading={<YouAvatar size={32} />}>
         {summary.email
           ? <button className="settings-quiet" onClick={() => setSigningOut(true)}>{t("settings.account.signOutShort")}</button>
           : <button className="ui-button ui-button-primary" data-personal-account-login="" onClick={() => {

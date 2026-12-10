@@ -141,6 +141,7 @@ const __APP_VERSION__: string;
         onPrompt(callback: (inbox: boolean) => void): () => void;
         open(): Promise<void>;
         state(): Promise<string | null>;
+        profile?(): Promise<{ email: string; twinHandle: string | null } | null>;
         signOut(): Promise<void>;
         onChange(callback: () => void): () => void;
       };

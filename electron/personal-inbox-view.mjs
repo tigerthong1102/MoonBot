@@ -41,7 +41,7 @@ async function waitForWorkspace(win) {
   });
 }
 
-export async function personalAccountEmail(origin) {
+async function personalAccountProfile(origin) {
   if (!origin) throw new Error("StartupBot account service is unavailable");
   const account = session.fromPartition(partition);
   if (!(await account.cookies.get({ url: origin })).length) return null;
@@ -50,9 +50,13 @@ export async function personalAccountEmail(origin) {
   });
   if (response.status === 401) return null;
   if (!response.ok) throw new Error("StartupBot account service is unavailable");
-  const { email } = await response.json();
+  const { email, twinHandle } = await response.json();
   if (typeof email !== "string" || !email) throw new Error("Invalid StartupBot account");
-  return email;
+  return { email, twinHandle: typeof twinHandle === "string" && /^[a-z][a-z0-9_-]{2,29}$/.test(twinHandle) ? twinHandle : null };
+}
+
+export async function personalAccountEmail(origin) {
+  return (await personalAccountProfile(origin))?.email ?? null;
 }
 
 export async function signOutPersonalAccount(origin) {
@@ -532,6 +536,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
     });
     handle("personal-account:open", () => open(true));
     handle("personal-account:state", () => personalAccountEmail(origin()));
+    handle("personal-account:profile", () => personalAccountProfile(origin()));
     async function auth(email, otp) {
       const address = cleanEmail(email);
       if (!address || (otp !== undefined && (typeof otp !== "string" || !/^\d{8}$/.test(otp)))) return "invalid";

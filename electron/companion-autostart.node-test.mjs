@@ -92,6 +92,22 @@ test("the launch start waits for the organisation policy before the first start"
   assert.deepEqual(order, ["restored", "start"]);
 });
 
+test("quitting while policy restoration is pending never starts phone credential provisioning", async () => {
+  let restore;
+  const restored = new Promise(resolve => { restore = resolve; });
+  let quitting = false;
+  let starts = 0;
+  const launch = autoStartCompanion({
+    restored,
+    wanted: () => !quitting,
+    start: async () => { starts++; return up; },
+  });
+  quitting = true;
+  restore();
+  assert.equal(await launch, null);
+  assert.equal(starts, 0);
+});
+
 test("the launch start retries a failed start, as startCompanionWithRetries does", async () => {
   const states = [timedOut, up];
   const lines = [];

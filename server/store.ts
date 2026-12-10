@@ -1041,6 +1041,7 @@ export class Store {
 
   messagesTail(threadId: string, limit: number) { return this.threadReads.messagesTail(threadId, limit); }
   readonly twinOwnerHistoryPage = this.threadReads.twinOwnerHistoryPage;
+  readonly desktopLinearEvidence = mdb.readDesktopLinearEvidence;
   readonly twinLinearEvidence = this.threadReads.linearEvidence;
   readonly boundedRecentTwinPath = this.threadReads.boundedRecentTwinPath;
 
@@ -1071,7 +1072,29 @@ export class Store {
   }
   readonly savedSourcePath = mdb.readSavedSourcePath;
 
-  boundedActivePath(threadId: string, limit: number, maxRowBytes: number, requireComplete = false, onHistory?: (history: Message[]) => void, omitBotText = false): Message[] | null { const state = this.threads.get(threadId) ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes); if (onHistory) { const complete = requireComplete ? boundedCompleteEvidence(state, limit, maxRowBytes) : null; if (complete) onHistory(complete.history); return complete?.path ?? null; } return boundedActivePath(state, limit, maxRowBytes, requireComplete, omitBotText) ?? (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes, omitBotText) : null); }
+  boundedActivePath(threadId: string, limit: number, maxRowBytes: number, requireComplete = false, onHistory?: (history: Message[]) => void, omitBotText = false, budget?: { rows: number; bytes: number }): Message[] | null {
+    if (budget && (budget.rows <= 0 || budget.bytes <= 0)) return null;
+    const cached = this.threads.get(threadId);
+    const state = cached ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes, budget);
+    if (budget && cached) {
+      const tail = cached.messages.slice(-limit);
+      if (tail.length > budget.rows) { budget.rows = 0; return null; }
+      budget.rows -= tail.length;
+      for (const message of tail) {
+        const bytes = Buffer.byteLength(JSON.stringify(message));
+        if (bytes > budget.bytes) { budget.bytes = 0; return null; }
+        budget.bytes -= bytes;
+      }
+    }
+    if (budget && !cached && !state.activeLeafId && "hasMore" in state && state.hasMore) return null;
+    if (onHistory) {
+      const complete = requireComplete ? boundedCompleteEvidence(state, limit, maxRowBytes) : null;
+      if (complete) onHistory(complete.history);
+      return complete?.path ?? null;
+    }
+    return boundedActivePath(state, limit, maxRowBytes, requireComplete, omitBotText) ??
+      (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes, omitBotText, undefined, undefined, budget) : null);
+  }
 
   markTerminalAssistantMessage(threadId: string, turnId: string): Message | null {
     const path = this.activePath(threadId);

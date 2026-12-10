@@ -12,7 +12,7 @@ data class AiTwinProfile(val id: String, val name: String, val revision: Long, v
 data class AiTwinProvider(val key: String, val name: String, val model: String)
 
 @Serializable
-data class AiTwinAnswer(val lesson: Lesson? = null, val draft: String? = null, val match: String? = null) {
+data class AiTwinAnswer(val lesson: Lesson? = null, val draft: String? = null, val match: String? = null, val verification: String? = null) {
     @Serializable
     data class Lesson(val question: String, val answer: String)
 }

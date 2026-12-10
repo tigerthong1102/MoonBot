@@ -230,9 +230,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       return { twin: { id, revision, paused, createdAt, updatedAt, name: "AI Twin", style: "" }, creationEpoch, statusOnly: true };
     }
     const saved = twin.lessons ?? [];
-    const sources = saved.filter(safeLesson).flatMap(({ origin, question, aliases }) => typeof origin === "object" ? [{ ...origin, questions: [question, ...(aliases ?? [])] }] : []);
+    const safe = saved.filter(safeLesson);
+    const sources = safe.flatMap(({ id, origin, question, aliases }) => typeof origin === "object" ? [{ ...origin, lessonId: id, questions: [question, ...(aliases ?? [])] }] : []);
     const live = sources.length ? checkSources?.(sources) : undefined;
-    const lessons = saved.filter(safeLesson).flatMap<AiTwinLesson>(({ origin, ...lesson }) => {
+    const lessons = safe.flatMap<AiTwinLesson>(({ origin, ...lesson }) => {
       if (origin === "manual") return [{ ...lesson, origin: "manual" }];
       if (origin && live?.has(origin.digest)) return [{ ...lesson, origin: "conversation" }];
       return [];
@@ -420,7 +421,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       const twin = matching(state, input);
       return save({ ...state, twin: { ...twin, paused: true, revision: twin.revision + 1, updatedAt: Date.now() } });
     },
-    update(input: z.infer<typeof updateTwinInput>): AiTwinView {
+    async update(proposal: z.infer<typeof updateTwinInput>, approve?: (input: Readonly<typeof proposal>) => Promise<boolean>): Promise<AiTwinView> {
+      const input = Object.freeze({ ...proposal });
+      matching(read(), input);
+      if (!approve || !await approve(input)) throw new TwinConflict("Twin changed");
       const state = read();
       const twin = matching(state, input);
       const visible = publicProfile(twin);
@@ -514,7 +518,9 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       if (twin.paused) throw new TwinConflict("Twin paused");
       const key = twinLessonKey(input.question);
       if (!key) return null;
-      const matches = view(state).lessons?.filter(entry => twinLessonKeys(entry).includes(key));
+      const candidates = twin.lessons?.filter(entry => twinLessonKeys(entry).includes(key));
+      if (!candidates?.length) return null;
+      const matches = view({ ...state, twin: { ...twin, lessons: candidates } }).lessons;
       return matches?.length === 1 ? matches[0]! : null;
     },
     delete(input: z.infer<typeof twinVersionInput>): AiTwinView {

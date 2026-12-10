@@ -609,7 +609,7 @@ import { createNoAiNotice } from "./host/no-ai-notice.ts"; import { PASS, ROUTES
 import { inboxBotTextRoutes } from "./routes/inbox-bot-text.ts"; import { createInboxBotIdentityHost } from "./host/inbox-bot-identity-host.ts";
 import { applyDesktopMutationTokenMessage } from "./host/desktop-owner.ts";
 import { createInstructionStudio } from "./routes/instruction-studio.ts";
-import { createAiTwinHost } from "./host/ai-twin.ts";
+import { createAiTwinWithPhoneGrants } from "./host/ai-twin-phone-grants.ts";
 import { slackReportLookup } from "./slack-report-reply.ts";
 import { createHostedSlackRoutes } from "./routes/hosted-slack.ts";
 import { createBotPresetRoutes } from "./routes/bot-presets.ts"; import { createWorkspaceBannerRoutes, workspaceBannerStore, workspaceBannerSummary } from "./routes/workspace-banner.ts";
@@ -12057,7 +12057,7 @@ store.onChange(change => {
   }
 });
 ROUTES.push(instructionStudio.routes);
-const aiTwin = createAiTwinHost({
+const aiTwin = createAiTwinWithPhoneGrants({
   desktopProof: { ...desktopTwinProvenance, personal: () => !sharedSignIn(signInAllowList()) },
   enabled: AI_TWIN_ENABLED, desktop: DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE, dataDir: DATA_DIR, workspace: ENVIRONMENT_ID, store,
   zaloRecipe: id => bundledSkills.find(skill => skill.manifest.id === id)?.instructions,

@@ -3,6 +3,7 @@ export const AI_TWIN_PREVIEW_PATH = AI_TWIN_PATH + "/preview";
 export const AI_TWIN_LESSONS_PATH = AI_TWIN_PATH + "/lessons";
 export const AI_TWIN_LESSON_PAGE_PATH = AI_TWIN_LESSONS_PATH + "/page";
 export const AI_TWIN_FORGET_MANY_PATH = AI_TWIN_PATH + "/lessons/forget-many";
+export type TwinLookupVerification = "scanning" | "workspace_changed" | "incomplete";
 export const AI_TWIN_LOOKUP_PATH = AI_TWIN_PATH + "/lookup";
 export const AI_TWIN_LEARNING_PATH = AI_TWIN_PATH + "/learning";
 export const AI_TWIN_ALL_PERSONAL_PATH = AI_TWIN_PATH + "/learning/all-personal";
@@ -50,6 +51,7 @@ export interface AiTwinView {
   preview?: AiTwinPreviewProvider;
   lessons?: AiTwinLesson[];
   unavailableLessonIds?: string[];
+  savedVerification?: TwinLookupVerification;
   controls?: AiTwinControls;
   canEnablePhone?: boolean;
   canReviewOwnerStyle?: true;
@@ -90,7 +92,7 @@ export interface AiTwinLearningView {
   examples: AiTwinLearningExample[];
   conflictingQuestions?: string[];
   incompleteSources?: string[];
-  personalDiscovery?: "scanning" | "too_large" | "source_changed";
+  personalDiscovery?: "scanning" | "too_large" | "workspace_changed" | "source_changed";
 }
 
 export interface AiTwinLearnedStyle {

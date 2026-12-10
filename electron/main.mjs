@@ -1,4 +1,7 @@
 import { app, autoUpdater as nativeAutoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
+import { inboxProof, startInboxAuthority } from "./twin-inbox-authority.mjs";
+import { showInboxReview } from "./twin-inbox-review-window.mjs";
+import { receiveTwinReview } from "./twin-owner-review.mjs";
 import { createRequire } from "node:module";
 import { randomBytes, randomUUID } from "node:crypto";
 import { showInboxReview } from "./twin-inbox-review-window.mjs";
@@ -1046,6 +1049,7 @@ async function runCompanyBackup(kind, input, scheduled = null) {
 
 function syncDesktopMutationToken(proc) {
   try {
+    startInboxAuthority(proc);
     proc.postMessage({
       type: "openmausbot:desktop-mutation-token",
       token: desktopMutationToken,

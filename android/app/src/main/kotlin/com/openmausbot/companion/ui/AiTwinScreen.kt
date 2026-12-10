@@ -111,6 +111,12 @@ internal fun AiTwinScreen(onBack: () -> Unit) {
                     Text(stringResource(if (result.match == "semantic") R.string.ai_twin_match else R.string.ai_twin_approved))
                     Text(lesson.question, style = MaterialTheme.typography.titleSmall)
                     SelectionContainer { Text(lesson.answer) }
+                } else if (result.verification != null) {
+                    Text(stringResource(when (result.verification) {
+                        "scanning" -> R.string.ai_twin_scanning
+                        "workspace_changed" -> R.string.ai_twin_workspace_changed
+                        else -> R.string.ai_twin_incomplete
+                    }))
                 } else if (result.draft == null) {
                     Text(stringResource(R.string.ai_twin_missing))
                 }

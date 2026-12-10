@@ -2329,7 +2329,7 @@
   "settings.aiTwin.sourceChanged": "Verification paused because saved conversations or device permissions changed. Check the source. After restoring an older backup, use a new conversation to teach Twin.",
   "settings.aiTwin.personalTooLarge": "Automatic learning is paused because the conversation history exceeds the current verification limit. You can turn off automatic learning and select individual conversations.",
   "settings.aiTwin.enableDesktopAutomatic": "Allow learning from new desktop conversations",
-  "settings.aiTwin.desktopAutomaticDisclosure": "After you turn this on, use New conversation in the desktop app. Twin can suggest lessons from messages you type there. Earlier, imported, phone and queued messages are excluded. Twin checks up to 32 conversations, each with up to 2,000 messages; a combined history over 4,000 messages can pause suggestions. Conversations with unverified messages are excluded. You review each suggestion before saving.",
+  "settings.aiTwin.desktopAutomaticDisclosure": "After you turn this on, start a new conversation on this computer or your own paired phone. In Phone settings, enable AI Twin for each phone whose new messages you want to use. Earlier, imported and queued messages are excluded. Twin checks up to 32 conversations in batches and verifies who sent each eligible message. A long conversation with no branches can qualify when your messages and the messages they reference fit within 2,000 rows and the memory limit. Each pass checks up to 4,000 messages. You can continue a paused scan. Review each suggestion before saving.",
   "settings.aiTwin.allPersonalDisclosure": "Allow learning from all eligible personal conversations now and in the future. Messages from other people and ineligible conversations remain excluded. Suggestions still require your review; this does not grant sharing or provider access.",
   "settings.aiTwin.enableAllPersonal": "Allow all personal conversations",
   "settings.aiTwin.allPersonalUnavailable": "Automatic learning from all personal conversations is currently unavailable. You can select individual conversations.",
@@ -12538,5 +12538,14 @@
   "zaloOaReply.another": "Compose another reply",
   "zaloOaPilot.existing": "Back to saved accounts",
   "zaloOaPilot.reauthorizeNeeded": "Authorization needs to be renewed. Receiving may pause until you authorize this OA again.",
-  "zaloOaPilot.reauthorize": "Authorize this OA again"
+  "zaloOaPilot.reauthorize": "Authorize this OA again",
+  "settings.aiTwin.scanPaused": "Verification paused. Continue when you are ready.",
+  "settings.aiTwin.scanChanged": "Verification paused because saved data kept changing. Continue when activity settles.",
+  "settings.aiTwin.lookupVerification": "Checking the saved lesson’s source before showing an answer.",
+  "settings.aiTwin.retryLookup": "Continue checking the lesson",
+  "settings.aiTwin.limitedLessonView": "Some saved lessons still need verification. Use Try a reply to check a particular question.",
+  "remote.devices.twinOwner": "Use my messages for AI Twin",
+  "remote.devices.twinOwnerDetail": "Only enable this on your own phone. New messages you type in eligible personal chats can become lesson suggestions. Turning this off withdraws evidence from this phone.",
+  "remote.devices.twinOwnerAria": "Use messages from {name} for AI Twin",
+  "remote.devices.twinRetry": "Retry AI Twin permission"
 }

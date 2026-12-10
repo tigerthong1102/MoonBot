@@ -99,7 +99,7 @@ it("invalidates declined, replaced, expired and stale-revision proposals and del
   const c = await proposal(f.call(f.propose)); f.expire();
   expect((await action(c.proposalId)).status).toBe(409);
   const d = await proposal(f.call(f.propose));
-  f.store.update({ ...f.twin, paused: false, name: "Changed", style: "" });
+  await f.store.update({ ...f.twin, paused: false, name: "Changed", style: "" }, async () => true);
   expect((await action(d.proposalId)).status).toBe(409);
   const e = await proposal(f.call(f.propose));
   expect((await action(e.proposalId)).status).toBe(200);

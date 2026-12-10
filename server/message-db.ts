@@ -153,7 +153,7 @@ const messageRow = (threadId: string, message: Message) =>
   [threadId, message.id, message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message), cjkSearchText(message.text)] as const;
 
 export const desktopTwinProvenance = {
-  ...createDesktopTwinProvenance(db, thread => transcriptFile.current() === true && sourceGenerations.current(db(), thread)),
+  ...createDesktopTwinProvenance(db, thread => transcriptFile.current() === true && sourceGenerations.current(db(), thread), undefined, sourceGenerations.phoneAuthority),
   sourceCurrent(thread: string) { return sourceGenerations.current(db(), thread); },
   fileCurrent: transcriptFile.current,
   enrollExistingSources: (selected: readonly string[], epoch?: string) => sourceGenerations.enrollExisting(db(), selected, epoch),
@@ -362,7 +362,7 @@ export interface ThreadTailRows extends ThreadRows {
   hasMore?: boolean;
 }
 
-export const { readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath } = createBoundedMessageReads(prepared);
+export const { readDesktopLinearEvidence, readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath } = createBoundedMessageReads(prepared);
 
 export function readThreadTail(threadId: string, legacyFile: string, limit: number): ThreadTailRows {
   const rows = prepared("SELECT json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?").all(threadId, limit + 1) as Array<{ json: string }>;

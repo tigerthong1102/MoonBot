@@ -1,7 +1,7 @@
 import type { BotRecord } from "../store.ts";
 
 const DISCOVERY_BATCH = 64;
-const MAX_PERSONAL_SOURCES = 32;
+export const MAX_PERSONAL_SOURCES = 32;
 
 export function createTwinPersonalSourceDiscovery() {
   const entries: { botId: string; threadId: string }[] = [];

@@ -1,5 +1,35 @@
 # Nghiệm thu tích hợp Zalo trong StartupBot
 
+## Quyết định phát hành ngày 10/12/2026
+
+**Cả bốn kênh đều NO-GO cho phát hành thương mại.** Các mục lịch sử bên dưới ghi nhận kết quả ở thời điểm tương ứng. Quyết định này áp dụng độc lập cho từng kênh.
+
+Bản nền tích hợp là `0279842e80cef44f15de114e6d0fe111e4832354`. Bản sửa đã đóng gói và thử là `2d86930cc2c2f448d7e88f9c5529c497759f5b24` của [PR #356](https://github.com/tigerthong1102/MoonBot/pull/356), StartupBot 1.0.0 macOS arm64, gói nội bộ. Tên sản phẩm là StartupBot. My ClawBot là tài khoản thử.
+
+| Kênh | Bằng chứng đạt | Điều kiện còn thiếu |
+|---|---|---|
+| Zalo Bot Platform | Xác minh callback HTTPS thật trong đợt trước. Màn hình đóng gói gọi được API kiểm tra Bot bằng quyền chủ máy. | Tin thật từ một người nhận đã đồng ý qua webhook vào Inbox, duyệt phản hồi, đối chiếu giao thực tế và phí trên tài khoản. |
+| OA OpenAPI | Đã ghép #338, #340, #341, #342. Runtime và danh sách thông tin xác thực trả lời từ app đóng gói khi bật pilot. Có test xoay khóa, thu hồi và duyệt gửi. | Chưa có OA xác thực và ứng dụng Developers có quyền. Chưa thử refresh, callback, gửi và đối chiếu chi phí bằng thông tin xác thực thật. |
+| ClawBot | QR thật xác minh được bot thử. Một lượt thử trước đã nhận tin riêng. Lần đọc được cho phép gần nhất chưa nhận tin khớp, số phản hồi gửi ở lượt này bằng 0. | Chưa xác nhận trọn vòng trong gói khách hàng, phục hồi sau khi mở lại và quyền thương mại của sản phẩm dùng giao thức ClawBot. |
+| Personal | #343–#348 đã ghép. Trên commit cũ `09c4aced9`, bản thử trả lời phép cộng thật trong mục tự nhắn qua model cục bộ. Bản đóng gói mới tạo được QR, chủ tài khoản báo đã quét. | Phiên thử mới dừng trước bước lưu. Chưa nghiệm thu lưu và phục hồi khóa thật, lệnh tự nhắn, phản hồi, reconnect hay thu hồi trên bản cuối. SDK không chính thức. Cần Zalo chấp thuận StartupBot trước khi tiếp tục. Giữ tắt cho khách hàng. |
+
+Điều 4.7 trong điều khoản Zalo đề cập việc đăng nhập bằng hệ thống bên thứ ba chưa được chấp thuận. Điều khoản Bot cho phép mục đích kinh doanh hợp pháp và có các gói dịch vụ khác nhau. Quyền này cần được đối chiếu đúng sản phẩm và tài khoản. Gói OA Tăng trưởng niêm yết 2.500.000 đồng/năm với tích hợp API. Chi phí từng tin phụ thuộc loại tin, thời điểm, hạn mức và gói. Chưa đo phí thực tế trên tài khoản thương mại. [Điều khoản Zalo](https://zalo.me/dieukhoan/) · [Điều khoản Bot](https://bot.zapps.me/docs/terms/) · [Bảng giá OA](https://zalo.solutions/oa/pricing)
+
+### Kiểm thử và bảo mật
+
+- Trên cùng cây mã với bản nền, `vitest run zalo` đạt 495 bài trong 85 suite. Hai bài dành cho nền tảng khác được bỏ qua trên macOS. Lab đạt 15 unit và 2 integration. SQLite giữ đủ 120 sự kiện duy nhất, nhận diện 120 sự kiện trùng, hai lần khởi động lại, không thiếu sự kiện.
+- Hai lần chạy bản nền tái hiện HTTP 401 khi chính cửa sổ desktop gọi API Zalo. #356 chuyển thời điểm truyền quyền owner sang khi server con đã sẵn sàng. Bản sửa đạt 134 bài Electron được chọn. Smoke từ cửa sổ bản đóng gói dùng hồ sơ sạch kiểm tra sáu endpoint ở hai chế độ. Mặc định các pilot từ chối truy cập. Khi bật, danh sách tài khoản Personal và OA trống, cả hai runtime trả trạng thái, Bot discovery từ chối đầu vào sai. Smoke server lấy từ bundle cũng đạt. Lượt smoke desktop toàn ứng dụng ban đầu hết thời gian chờ thoát ứng dụng.
+- Bộ regression kiểm phạm vi tài khoản, grant và người gửi, quyền workspace, giữ/xóa dữ liệu, biến động quyền khi đang xử lý, trùng sự kiện, vòng lặp tự nhắn và tình trạng gửi chưa rõ kết quả. Trạng thái giao chưa rõ cần người vận hành đối chiếu trước khi thử lại. Chưa nghiệm thu tấn công prompt injection bằng tài khoản thật, hay khả năng chống truy cập trái phép xuyên mọi đường AI Twin trên tất cả hệ điều hành.
+- Audit dependency production toàn workspace có 10 cảnh báo trung bình, 1 thấp, 0 cao và 0 nghiêm trọng tại thời điểm kiểm. Các đường dependency được báo gồm KaTeX, công cụ thử nghiệm ở control plane và dự án docs. Chưa có phát hiện dẫn qua zca-js trong báo cáo này.
+- Phạm vi kiểm chứng hiện tại là desktop macOS arm64 đang chạy. Personal tự động dùng model cục bộ trên macOS. Windows chưa nghiệm thu kho khóa thật, listener Personal hiện bị chặn. Linux, iPhone và Android chưa được nghiệm thu vận hành độc lập. Các bài simulator trước đây chỉ là bằng chứng kiểm thử ứng dụng. Chưa có người nhận bên ngoài được cấp phép riêng cho gửi thử.
+
+### Bàn giao, phát hành và quay lui
+
+1. Khi có OA và app được cấp quyền, dùng tài khoản thử riêng, xác minh webhook và quyền nhận/gửi, thử refresh sau khi mở lại, so sánh Inbox và tin đã giao ở máy người nhận, đối chiếu quota và phí. Với Bot, cần bot chuyên dụng, người nhận đã đồng ý và kết quả webhook xác định. Với ClawBot cần xác nhận phạm vi được phép và phiên ghép còn hạn.
+2. Chỉ bật kênh đã qua nghiệm thu riêng. Ghi SHA, gói đã ký, nền tảng, bằng chứng giao và trạng thái thu hồi. Tắt các cờ pilot của kênh chưa đạt. Phiên bản này chưa được phê duyệt để phân phối thương mại.
+3. Khi cần dừng, tắt tự động hóa và listener, thu hồi grant và ngắt kết nối. Kiểm tra lại kho khóa và Inbox, rồi thu hồi quyền ở nhà cung cấp nếu cần. Đối chiếu các lượt gửi chưa rõ trạng thái. Khi quay lui, dùng gói đã xác minh tương thích dữ liệu trên bản sao, hoặc revert PR có lỗi theo thứ tự phụ thuộc và chạy lại smoke trên gói. Bản trước #356 có lỗi owner 401 đã tái hiện.
+
+
 Kết quả kiểm thử nội bộ ngày 28–29/11/2026. [Quyết định kiến trúc và bộ dữ liệu tiếng Việt ban đầu](zalo-intelligence.md).
 
 ## Phân biệt sản phẩm Zalo — 03/12/2026

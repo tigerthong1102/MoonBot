@@ -59,6 +59,9 @@ export function AccountPage() {
               void personal.open().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
             }}>{t("settings.account.emailAccess")}</button>}
       </SettingRow>
+        {summary.usernameRequired && <SettingsLinkRow title={t("personalInbox.twinUsernameChoose")} onClick={() => {
+          void window.ogb?.openPersonalInbox?.().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
+        }} />}
         {summary.username && <SettingRow title={t("settings.aiTwin.title")}>
           <span className="select-all" dir="ltr">@Twin.{summary.username}</span>
         </SettingRow>}</SettingsRows>

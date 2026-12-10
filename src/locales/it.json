@@ -7263,7 +7263,7 @@
   "personalInbox.twinAddress": "Indirizzo del Gemello IA",
   "personalInbox.twinUsernameChoose": "Scegli il tuo nome utente",
   "personalInbox.twinUsernameSave": "Salva nome utente",
-  "personalInbox.groupTwinHandleTerms": "Usa da 3 a 30 lettere, cifre, trattini bassi o trattini, iniziando con una lettera. Le maiuscole sono equivalenti alle minuscole. Il nome è permanente e appare nei gruppi in cui inviti il tuo Twin.",
+  "personalInbox.groupTwinHandleTerms": "Usa da 3 a 30 lettere inglesi, cifre, trattini bassi o trattini, iniziando con una lettera. Le maiuscole sono equivalenti alle minuscole. Le persone nei tuoi gruppi Inbox possono vedere questo nome utente permanente.",
   "personalInbox.groupTwinHandleUnavailable": "Identificativo non disponibile. Scegli un altro nome.",
   "personalInbox.groupTwinChooseTarget": "Digita @ e seleziona l’identificativo del Twin. Il Twin deve essere disponibile per ricevere una richiesta.",
   "personalInbox.groupTwinAsk": "Chiedi a @Twin",

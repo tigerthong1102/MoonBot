@@ -38,6 +38,16 @@
           ><button class="ui-button" data-i18n="personalInbox.signIn">Sign in</button>
         </form>
       </section>
+      <section id="twin-username-setup" hidden>
+        <h2 data-i18n="personalInbox.twinUsernameChoose">Choose your username</h2>
+        <form id="twin-username-form">
+          <label><span data-i18n="personalInbox.humanUsername">Username</span><input name="username" dir="ltr" required
+            pattern="[A-Za-z][A-Za-z0-9_\-]{2,29}" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+          <p data-i18n="personalInbox.groupTwinHandleTerms"></p>
+          <p id="twin-username-error" role="status" hidden></p>
+          <button class="ui-button" type="submit" data-i18n="personalInbox.twinUsernameSave">Save username</button>
+        </form>
+      </section>
       <div id="join-prompt" hidden><strong dir="auto" id="join-title"></strong> <button class="ui-button" id="join-button" data-i18n="personalInbox.joinByLink">Join group via link</button></div>
       <div id="inbox" hidden>
         <aside>
@@ -75,15 +85,6 @@
             <code id="twin-username-value" dir="ltr"></code>
             <span data-i18n="personalInbox.twinAddress">AI Twin address</span>
             <code id="twin-address-value" dir="ltr"></code>
-            <details id="twin-username-customize" hidden>
-              <summary data-i18n="personalInbox.twinUsernameChoose">Choose your username</summary>
-              <form id="twin-username-form">
-                <label><span data-i18n="personalInbox.humanUsername">Username</span><input name="username" dir="ltr" required
-                  pattern="[A-Za-z][A-Za-z0-9_\-]{2,29}" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-                <p data-i18n="personalInbox.groupTwinHandleTerms"></p>
-                <button class="ui-button" type="submit" data-i18n="personalInbox.twinUsernameSave">Save username</button>
-              </form>
-            </details>
           </div>
           <details id="twin-pairing">
             <summary data-i18n="personalInbox.pairTitle">Pair a desktop Twin</summary>

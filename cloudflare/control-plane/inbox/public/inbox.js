@@ -62,11 +62,7 @@ let botChoices = [], botInviteLoad = 0;
 
 const generatedNotice = generatedComposerNotice({ api, me: () => me, room: () => current, el, t });
 const twinInvite = groupTwinInviteSuggestion({
-  draft: el("draft"), control: el("mention-invite-group-twin"), choices: el("group-twin-choices"), api, refresh: refreshGroupTwinAccount, status, fail, t,
-  openInvite: () => {
-    el("room-options").open = true;
-    el("manage").querySelector("[data-group-twin]")?.focusInvite();
-  },
+  draft: el("draft"), control: el("mention-invite-group-twin"), choices: el("group-twin-choices"), api, refresh, status, fail, t,
   group: () => {
     const r = rooms.find(room => room.id === current);
     if (viewingSaved || !me?.generatedAnswer || r?.state !== "active" || r.kind !== "group" ||
@@ -207,6 +203,9 @@ function signedOut() {
   viewingSaved = false;
   clearRoom();
   renderTwinUsername();
+  el("twin-username-setup").hidden = true;
+  el("twin-username-form").reset();
+  el("twin-username-error").hidden = true;
   for (const id of ["rooms", "saved-list", "blocked-list", "account"]) el(id).replaceChildren();
   for (const id of ["inbox", "logout", "saved"]) el(id).hidden = true;
   el("blocked").open = false;
@@ -265,44 +264,43 @@ el("logout").onclick = run(async () => {
 });
 function renderTwinUsername() {
   const username = me?.username ?? me?.twinHandle;
-  const customize = el("twin-username-customize"), form = el("twin-username-form");
   el("twin-username").hidden = !username;
   el("twin-username-value").textContent = username ?? "";
   el("twin-address-value").textContent = username ? "@Twin." + username : "";
-  customize.hidden = me?.canCustomizeTwinUsername !== true;
-  if (customize.hidden) {
-    customize.open = false;
-    form.reset();
-  }
-}
-
-async function refreshGroupTwinAccount() {
-  const owner = me?.id;
-  if (!owner) return;
-  const fresh = await api("me");
-  if (me?.id !== owner || fresh.id !== owner) return;
-  Object.assign(me, fresh);
-  renderTwinUsername();
-  await refresh();
 }
 
 el("twin-username-form").onsubmit = run(async () => {
   const owner = me?.id, form = el("twin-username-form");
   const submit = form.querySelector('button[type="submit"]');
-  if (!owner || me.canCustomizeTwinUsername !== true || submit.disabled) return;
+  if (!owner || me.usernameRequired !== true || submit.disabled) return;
+  const error = el("twin-username-error");
+  error.hidden = true;
   submit.disabled = true;
   try {
-    const chosen = await api("account/twin-username", { actor: owner, username: form.elements.username.value });
+    await api("account/twin-username", { actor: owner, username: form.elements.username.value });
+    if (me?.id === owner) await start();
+  } catch (cause) {
     if (me?.id !== owner) return;
-    Object.assign(me, chosen);
-    renderTwinUsername();
-    twinInvite.reset();
-    await refresh();
+    if (cause.message !== "twin_handle_unavailable") throw cause;
+    error.textContent = t("personalInbox.groupTwinHandleUnavailable");
+    error.hidden = false;
+    form.elements.username.focus();
   } finally { submit.disabled = false; }
 });
 
 async function start() {
   me = await api("me");
+  el("account").textContent = me.email;
+  el("signin").hidden = true;
+  el("logout").hidden = false;
+  el("twin-username-setup").hidden = me.usernameRequired !== true;
+  if (me.usernameRequired) {
+    el("inbox").hidden = true;
+    el("join-prompt").hidden = true;
+    status("");
+    el("twin-username-form").elements.username.focus();
+    return;
+  }
   el("twin-exact").hidden=me.exactAnswer!==true;
   el("twin-generated").hidden=me.generatedAnswer!==true && me.generatedManageOnly!==true;
   if (pickedLanguage || !el("desktop-back").hidden || !me.locale) {
@@ -334,7 +332,7 @@ async function showGroupInvitation() {
     if (joinToken !== token) return;
     el("join-title").textContent = t("personalInbox.joinTitle", { group: info.title });
     el("join-button").textContent = info.approval ? t("personalInbox.requestJoin") : t("personalInbox.joinGroup");
-    el("join-button").hidden = !me;
+    el("join-button").hidden = !me || me.usernameRequired === true;
     el("join-prompt").hidden = false;
   } catch {
     if (joinToken !== token) return;
@@ -526,7 +524,7 @@ async function refreshRoom(poll) {
       bots.dataset.bots = ""; el("manage").append(bots); bots.open = !!botPanelOpen;
       if (me.generatedAnswer) {
         const account = me.id;
-        const twin = groupTwin({ room: r, actor: account, node, button, api, refresh: refreshGroupTwinAccount, status, fail, t,
+        const twin = groupTwin({ room: r, actor: account, node, button, api, refresh, status, fail, t,
           active: () => current === r.id && me?.id === account });
         el("manage").append(twin);
         twin.open = !!twinPanelOpen;
@@ -1450,7 +1448,7 @@ function changeInboxLanguage(tag) {
   history.replaceState(null, "", url);
   renderAttachments();
   if (joinToken) void showGroupInvitation().catch(fail);
-  if (!me) return;
+  if (!me || me.usernameRequired) return;
   const account = me.id;
   savingLanguage = savingLanguage.then(async () => {
     if (me?.id !== account) return;

@@ -73,6 +73,9 @@ it("keeps existing generated usage and outstanding work when upgrading an active
     )
     .bind(now + 45000)
     .run();
+  const usernames = all.findIndex(m => m.name.startsWith("0025_"));
+  await applyD1Migrations(db, all.slice(0,usernames));
+  await db.prepare("INSERT INTO inbox_twin_handles(owner,handle) VALUES('owner','established-owner')").run();
   await applyD1Migrations(db, all);
   expect(
     (await db.prepare("SELECT nonce,occupied_until FROM inbox_generated_attempts ORDER BY nonce").all()).results,

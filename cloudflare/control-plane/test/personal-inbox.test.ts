@@ -71,7 +71,7 @@ async function call(
   return res;
 }
 
-async function login(email: string, invite?: string) {
+async function login(email: string, invite?: string, chosen?: string | false) {
   let otp = "";
   const emailBinding = {
     send: async (msg: { text: string }) => {
@@ -101,7 +101,13 @@ async function login(email: string, invite?: string) {
     .join("; ");
   const me = await call("me", cookie);
   expect(me.status).toBe(200);
-  return { cookie, ...(await me.json<{ id: string; email: string; username: string; twinHandle: string; canCustomizeTwinUsername: boolean }>()) };
+  const account = await me.json<{ id: string; email: string; username: string | null; twinHandle: string | null; usernameRequired?: true }>();
+  if (account.usernameRequired && chosen !== false) {
+    const username = chosen ?? ("fixture-" + account.id.replaceAll("-","").slice(0,12));
+    expect((await call("account/twin-username",cookie,{actor:account.id,username})).status).toBe(200);
+    return { cookie, ...(await (await call("me",cookie)).json<typeof account>()) };
+  }
+  return { cookie, ...account };
 }
 
 it("opens one direct conversation from New Group across both accounts", async () => {
@@ -726,17 +732,18 @@ it("lets a new address verify through a group link without granting membership u
   await call("rooms", owner.cookie, { id, kind: "group", title: "Guest group" });
   const link = await call(room + "/moderate", owner.cookie, { action: "ensureLink" });
   const { token } = await link.json<{ token: string }>();
-  const guest = await login("link-guest@example.test", token);
-  expect(guest.twinHandle).toMatch(/^u-[a-f0-9]{16,28}$/);
-  expect(guest.twinHandle).not.toBe(owner.twinHandle);
-  expect(guest.canCustomizeTwinUsername).toBe(true);
+  const guest = await login("link-guest@example.test", token, false);
+  expect(guest).toMatchObject({username:null,twinHandle:null,usernameRequired:true});
+  expect((await call(room,guest.cookie)).status).toBe(409);
+  expect((await call("join",guest.cookie,{token})).status).toBe(409);
+  expect((await call("account/twin-username",guest.cookie,{actor:guest.id,username:"group-guest"})).status).toBe(200);
 
   expect((await call(room, guest.cookie)).status).toBe(404);
   expect(await (await call("join", guest.cookie, { token })).json()).toEqual({ id, state: "requested" });
   expect((await call(room, guest.cookie)).status).toBe(404);
   expect((await call(room + "/moderate", owner.cookie, { action: "approve", person: guest.id })).status).toBe(200);
   expect((await call(room, guest.cookie)).status).toBe(200);
-  expect((await login(guest.email, token)).twinHandle).toBe(guest.twinHandle);
+  expect((await login(guest.email, token)).username).toBe("group-guest");
 });
 
 it("lets members invite only their bots and only managers remove them, even during a discussion", async () => {
@@ -1446,15 +1453,15 @@ it.each(["selected", "all", "membership-race", "revoke-race", "expired-lease"] a
   15000,
 );
 
-async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number, personalized = false, delegatedGroup = false, mandate?: GroupMandate, handle?: string) {
+async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number, personalized = false, delegatedGroup = false, mandate?: GroupMandate, handle?: string, peerHandle?:string) {
   const { generatedGrantMessage, generatedPostMessage } = await import("../../../electron/twin-generated-message.mjs");
   const enabled = { INBOX_GENERATED_ANSWER: "1" };
   const db = env.INBOX_DB,
-    desktop = await login("owner@example.test"),
+    desktop = await login("owner@example.test",undefined,handle),
     owner = desktop.id;
   const desktopId = (await db.prepare("SELECT id FROM session WHERE userId=?").bind(owner).first<{ id: string }>())!.id;
   const reviewer = await login(desktop.email),
-    peer = await login("peer@example.test");
+    peer = await login("peer@example.test",undefined,peerHandle);
   const reviewId = (await db
     .prepare("SELECT id FROM session WHERE userId=? AND id!=?")
     .bind(owner, desktopId)
@@ -2396,7 +2403,7 @@ it("resumes a structured routine question only from the designated account and o
 });
 
 it("routes each qualified mention to its own signed Twin and rejects cross-Twin consent", async () => {
-  const f = await generatedFixture(true, false, undefined, undefined, false, true, undefined, "TigerThong");
+  const f = await generatedFixture(true, false, undefined, undefined, false, true, undefined, "TigerThong","Second");
   const endpoint = "rooms/" + f.room, a = f.desktop, b = f.peer;
   expect((await f.approve("generated-delegated-group-v6")).status).toBe(200);
   const firstNotice = await (await f.api(b.cookie,undefined,"?notice="+f.room+"&delegatedGroup=1")).json<{notice:{id:string}}>();
@@ -2492,39 +2499,45 @@ it("routes each qualified mention to its own signed Twin and rejects cross-Twin 
   expect(after.posts.filter(post => post.generatedReply)).toEqual(replies);
 },30000);
 
-it("assigns opaque Twin usernames at verified signup and allows a one-time authenticated choice before first use", async () => {
-  const a = await login("a@example.test"), b = await login("b@example.test");
+it("requires a chosen username before Inbox and accepts exactly one concurrent case-insensitive claim", async () => {
+  const a = await login("a@example.test",undefined,false), b = await login("b@example.test",undefined,false);
   for (const account of [a,b]) {
-    expect(account.username).toMatch(/^u-[a-f0-9]{16,28}$/);
-    expect(account.twinHandle).toBe(account.username);
-    expect(account.canCustomizeTwinUsername).toBe(true);
+    expect(account).toMatchObject({username:null,twinHandle:null,usernameRequired:true});
+    const enabled = {INBOX_GENERATED_ANSWER:"1",INBOX_EXACT_ANSWER:"1"};
+    for (const route of ["rooms","twin-generated?rooms=1","twin-exact","twin-pairing","events","saved","rooms/"+uuid()+"/twin"]) {
+      const denied = await call(route,account.cookie,undefined,enabled);
+      expect(denied.status).toBe(409);
+      expect(await denied.json()).toEqual({error:"username_required"});
+    }
+    expect((await call("rooms",account.cookie,{id:uuid(),kind:"group",title:"Blocked room"})).status).toBe(409);
   }
-  expect(a.twinHandle).not.toBe(b.twinHandle);
-  expect((await login(a.email)).twinHandle).toBe(a.twinHandle);
-  expect((await env.INBOX_DB.prepare("SELECT owner FROM inbox_group_twins").all()).results).toEqual([]);
-  expect((await env.INBOX_DB.prepare("SELECT owner FROM inbox_generated_grants").all()).results).toEqual([]);
-
+  expect((await call("auth/sign-out",b.cookie,{})).status).toBe(200);
+  const bAgain = await login(b.email,undefined,false);
+  expect(bAgain).toMatchObject({username:null,usernameRequired:true});
   const route = "account/twin-username";
-  expect((await call(route, "", { actor: a.id, username:"tigerthong" })).status).toBe(401);
-  expect((await call(route, a.cookie, { actor: b.id, username:"tigerthong" })).status).toBe(409);
+  expect((await call(route,"",{actor:a.id,username:"tigerthong"})).status).toBe(401);
+  expect((await call(route,a.cookie,{actor:b.id,username:"tigerthong"})).status).toBe(409);
   const claim = (who: typeof a, username: string) => call(route,who.cookie,{ actor:who.id,username });
-  const options = await Promise.all([claim(a,"TigerThong"),claim(b,"TIGERTHONG")]);
+  const options = await Promise.all([claim(a,"TigerThong"),claim(bAgain,"TIGERTHONG")]);
   expect(options.map(response => response.status).sort()).toEqual([200,409]);
-  const chosen = options[0].ok ? a : b, namedByDefault = options[0].ok ? b : a;
-  expect(await (await call("me",chosen.cookie)).json()).toMatchObject({username:"tigerthong",twinHandle:"tigerthong",canCustomizeTwinUsername:false});
+  const chosen = options[0].ok ? a : bAgain, stillPending = options[0].ok ? bAgain : a;
+  expect(await options.find(response => !response.ok)!.json()).toEqual({error:"twin_handle_unavailable"});
+  const profile = await (await call("me",chosen.cookie)).json();
+  expect(profile).toMatchObject({username:"tigerthong",twinHandle:"tigerthong"});
+  expect(profile).not.toHaveProperty("usernameRequired");
   expect((await claim(chosen,"other-name")).status).toBe(409);
-  expect((await claim(namedByDefault,"u-0123456789abcdef")).status).toBe(409);
   expect((await claim(chosen,"tigerthong")).status).toBe(200);
+  expect((await login(chosen.email)).username).toBe("tigerthong");
+  expect((await claim(stillPending,"second-user")).status).toBe(200);
 
   const room = uuid(), endpoint = "rooms/" + room + "/twin";
-  expect((await call("rooms",namedByDefault.cookie,{id:room,kind:"group",title:"Named seat fixture"})).status).toBe(200);
+  expect((await call("rooms",stillPending.cookie,{id:room,kind:"group",title:"Named seat fixture"})).status).toBe(200);
   const enabled = { INBOX_GENERATED_ANSWER: "1" };
-  expect((await call(endpoint,namedByDefault.cookie,{action:"invite",actor:namedByDefault.id},enabled)).status).toBe(200);
-  const { twin } = await (await call(endpoint,namedByDefault.cookie,undefined,enabled)).json<{twin:{handle:string;stamp:string}}>();
-  expect(twin.handle).toBe(namedByDefault.twinHandle);
-  expect(await (await call("me",namedByDefault.cookie)).json()).toMatchObject({twinHandle:namedByDefault.twinHandle,canCustomizeTwinUsername:false});
-  expect((await call(endpoint,namedByDefault.cookie,{action:"remove",actor:namedByDefault.id,stamp:twin.stamp},enabled)).status).toBe(200);
-  expect((await claim(namedByDefault,"after-removal")).status).toBe(409);
+  expect((await call(endpoint,stillPending.cookie,{action:"invite",actor:stillPending.id},enabled)).status).toBe(200);
+  const { twin } = await (await call(endpoint,stillPending.cookie,undefined,enabled)).json<{twin:{handle:string;stamp:string}}>();
+  expect(twin.handle).toBe("second-user");
+  expect((await call(endpoint,stillPending.cookie,{action:"remove",actor:stillPending.id,stamp:twin.stamp},enabled)).status).toBe(200);
+  expect((await claim(stillPending,"after-removal")).status).toBe(409);
   expect((await env.INBOX_DB.prepare("SELECT owner FROM inbox_generated_grants").all()).results).toEqual([]);
 },30000);
 
@@ -2543,7 +2556,8 @@ it("keeps human authorship separate from automation and preserves earlier userna
   const beforeText = "AI Twin · @Twin.old";
   expect((await post(beforeText)).ok).toBe(true);
   expect((await read()).posts).toMatchObject([{body:beforeText,authorUsername:owner.username}]);
-  expect((await call("account/twin-username",owner.cookie,{actor:owner.id,username:"tigerthong"})).ok).toBe(true);
+  // Simulate a changed live record so the test detects any read-time attribution lookup.
+  await env.INBOX_DB.prepare("UPDATE inbox_twin_handles SET handle='tigerthong' WHERE owner=?").bind(owner.id).run();
   expect((await post("New human label")).ok).toBe(true);
   await env.INBOX_DB.prepare("INSERT INTO inbox_posts(room,author,nonce,kind,body,created,bot_name) VALUES(?,?,?,'text',?,?,'Notes bot')")
     .bind(id,owner.id,uuid(),"Generic bot output",Date.now()).run();

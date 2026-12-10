@@ -52,7 +52,7 @@ class MobilePackageOrigin(unittest.TestCase):
         folder.mkdir(exist_ok=True)
         prefix = "StartupBot.xcarchive/Products/Applications/" if name == "ios-device" else ""
         with ZipFile(folder / "build.zip", "w") as archive:
-            archive.writestr(prefix + "StartupBot.app/Info.plist", plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+            archive.writestr(prefix + "StartupBot.app/Info.plist", plistlib.dumps({"StartupBotInboxOrigin": "", **info}, fmt=plistlib.FMT_BINARY))
 
     def test_both_simulators_and_device(self):
         self.ios("ios-arm64", {"StartupBotMobileOrigin": ORIGIN})
@@ -76,11 +76,13 @@ class MobilePackageOrigin(unittest.TestCase):
         with self.assertRaises(ValueError):
             qualify("ios-device", self.root, "standalone", ORIGIN, None)
 
-    def android(self, origin, override=False, backup=False):
+    def android(self, origin, override=False, backup=False, inbox=""):
         res = self.root / "res"
         for locale, value in [("values", origin)] + ([("values-vi", ORIGIN)] if override else []):
             (res / locale).mkdir(parents=True, exist_ok=True)
             entries = "" if value is None else f'<string name="startupbot_mobile_origin">{value}</string>'
+            if locale == "values":
+                entries += f'<string name="startupbot_inbox_origin">{inbox}</string>'
             if backup:
                 entries += f'<string name="startupbot_mobile_origin_backup">{ORIGIN}</string>'
             (res / locale / "strings.xml").write_text(f"<resources>{entries}</resources>")
@@ -100,6 +102,16 @@ class MobilePackageOrigin(unittest.TestCase):
             bundle.writestr("base/resources.pb", proto.read("resources.pb"))
             bundle.writestr("base/manifest/AndroidManifest.xml", proto.read("AndroidManifest.xml"))
         return root
+
+    def test_inbox_origin_independent_of_mobile_mode(self):
+        self.ios("ios-device", {"StartupBotMobileOrigin": "", "StartupBotInboxOrigin": ORIGIN})
+        qualify("ios-device", self.root, "pairing-only", "", None, ORIGIN)
+        with self.assertRaises(ValueError):
+            qualify("ios-device", self.root, "pairing-only", "", None)
+        self.android("", inbox=ORIGIN)
+        qualify("android", self.root, "pairing-only", "", AAPT2, ORIGIN)
+        with self.assertRaises(ValueError):
+            qualify("android", self.root, "pairing-only", "", AAPT2)
 
     def test_real_compiled_tables_and_unavailable_tool(self):
         root = self.android(ORIGIN)

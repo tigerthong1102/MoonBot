@@ -58,6 +58,9 @@ on:
         required: false
         type: string
 
+env:
+  STARTUPBOT_INBOX_ORIGIN: ${{ vars.STARTUPBOT_INBOX_ORIGIN }}
+
 permissions:
   contents: read
 
@@ -372,6 +375,8 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
+      - name: Validate optional Inbox origin
+        run: node --input-type=module -e "import { packageInboxOrigin } from './scripts/package-inbox-origin.mjs'; packageInboxOrigin()"
       - name: Require the selected mobile configuration
         run: python3 scripts/mobile_package_origin.py config
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -481,6 +486,8 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
+      - name: Validate optional Inbox origin
+        run: node --input-type=module -e "import { packageInboxOrigin } from './scripts/package-inbox-origin.mjs'; packageInboxOrigin()"
       - name: Require the selected mobile configuration
         run: python3 scripts/mobile_package_origin.py config
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -552,6 +559,8 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
+      - name: Validate optional Inbox origin
+        run: node --input-type=module -e "import { packageInboxOrigin } from './scripts/package-inbox-origin.mjs'; packageInboxOrigin()"
       - name: Require the selected mobile configuration
         run: python3 scripts/mobile_package_origin.py config
       - name: Generate StartupBot Xcode project

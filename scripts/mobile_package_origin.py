@@ -32,7 +32,7 @@ def unique_entry(archive, name):
     return archive.read(name)
 
 
-def android_origin(path, aapt2):
+def android_origin(path, aapt2, resource):
     with tempfile.TemporaryDirectory() as directory:
         apk = path
         if path.suffix == ".aab":
@@ -48,7 +48,7 @@ def android_origin(path, aapt2):
                 unique_entry(archive, "resources.arsc")
         dump = subprocess.run([aapt2, "dump", "resources", apk], check=True,
                               capture_output=True, text=True, timeout=60).stdout
-    blocks = re.findall(r"^    resource \S+ string/startupbot_mobile_origin(?:[ \t][^\n]*)?\n((?:      [^\n]*\n)+)", dump, re.M)
+    blocks = re.findall(rf"^    resource \S+ string/{resource}(?:[ \t][^\n]*)?\n((?:      [^\n]*\n)+)", dump, re.M)
     if len(blocks) != 1:
         raise ValueError()
     value = re.fullmatch(r'      \(\) "([^"\n]*)"(?: src=[^\n]*)?\n', blocks[0])
@@ -57,7 +57,7 @@ def android_origin(path, aapt2):
     return value[1]
 
 
-def verify(directory, suffix, expected, aapt2):
+def verify(directory, suffix, expected, aapt2, inbox=""):
     files = [p for p in directory.iterdir() if p.suffix in {".apk", ".aab", ".zip"}]
     if len(files) != 1 or files[0].suffix != suffix:
         raise ValueError()
@@ -77,16 +77,20 @@ def verify(directory, suffix, expected, aapt2):
                     converted = subprocess.run(["plutil", "-convert", "xml1", "-o", "-", "--", "-"],
                                                input=data, capture_output=True, check=True, timeout=10)
                     localized = plistlib.loads(converted.stdout)
-                if "StartupBotMobileOrigin" in localized:
+                if "StartupBotMobileOrigin" in localized or "StartupBotInboxOrigin" in localized:
                     raise ValueError()
+        if info["StartupBotInboxOrigin"] != inbox:
+            raise ValueError()
         actual = info["StartupBotMobileOrigin"]
     else:
-        actual = android_origin(path, aapt2)
+        if android_origin(path, aapt2, "startupbot_inbox_origin") != inbox:
+            raise ValueError()
+        actual = android_origin(path, aapt2, "startupbot_mobile_origin")
     if actual != expected:
         raise ValueError()
 
 
-def qualify(target, root, mode, origin, aapt2):
+def qualify(target, root, mode, origin, aapt2, inbox=""):
     if target == "config":
         expected_origin(mode, origin)
         return
@@ -101,7 +105,7 @@ def qualify(target, root, mode, origin, aapt2):
         (directory / "mobile-mode.json").unlink(missing_ok=True)
     expected = expected_origin(mode, origin)
     for directory, suffix in packages:
-        verify(directory, suffix, expected, aapt2)
+        verify(directory, suffix, expected, aapt2, inbox)
     for directory, _ in packages:
         (directory / "mobile-mode.json").write_text(json.dumps({"mode": mode, "embeddedOriginMatches": True}) + "\n")
 
@@ -110,6 +114,7 @@ if __name__ == "__main__":
     try:
         _, target = sys.argv
         qualify(target, Path("mobile-artifacts"), os.environ["MOBILE_MODE"],
-                os.environ["STARTUPBOT_MOBILE_ORIGIN"], os.environ.get("AAPT2", "aapt2"))
+                os.environ["STARTUPBOT_MOBILE_ORIGIN"], os.environ.get("AAPT2", "aapt2"),
+                os.environ.get("STARTUPBOT_INBOX_ORIGIN", ""))
     except Exception:
         sys.exit("Mobile mode or embedded origin could not be verified. Check configuration, artifacts and SDK tools.")

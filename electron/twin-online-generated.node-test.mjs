@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { createHash, generateKeyPairSync, randomUUID, verify } from "node:crypto";
 import { createOnlineGenerated, generatedStatus } from "./twin-online-generated.mjs";
-import { generatedGrantMessage, generatedPostMessage, generatedRenewalMessage } from "./twin-generated-message.mjs";
+import { generatedMandateInput, generatedGrantMessage, generatedPostMessage, generatedRenewalMessage } from "./twin-generated-message.mjs";
 import { generatedComposerNotice, prepareInboxPost } from "../cloudflare/control-plane/inbox/public/twin-generated-notice.js";
 
 function fixture(t, overrides = {}) {
@@ -13,7 +13,8 @@ function fixture(t, overrides = {}) {
   const room = { id: randomUUID(), ref: randomUUID(), title:"Fixture", kind:overrides.personalized ? "direct" : "group", ...(overrides.personalized && {recipient:randomUUID()}) };
   if (overrides.invited) Object.assign(room, { delegatedGroup: true, delegatedRef: room.id + "." + "b".repeat(32) });
   const job = { source:4, room:room.id, nonce:randomUUID(), expires:now + 45000 };
-  const question = "Is the fixture open?", inputHash = createHash("sha256").update(overrides.message ?? question).digest("hex");
+  const question = "Is the fixture open?", message = overrides.message ?? question;
+  const inputHash = createHash("sha256").update(overrides.mandate ? generatedMandateInput(message, overrides.context) : message).digest("hex");
   let grant, generations = 0, elapsed = 0, central = true, proposal;
   const authorizedUntil = now + 7 * 86400000;
   const records = new Map(), calls = [];
@@ -41,11 +42,11 @@ function fixture(t, overrides = {}) {
         if (grant.dailyLimit === undefined) return {now,challenge:job};
         Object.assign(job,{ nonce:randomUUID(), kind:room.kind, expires:now+elapsed+45000 });
         return {now:now+elapsed,challenge:central ? job : null,enabled:central,revoked:!central};
-      case "dispatch": return {question:overrides.message ?? question,inputHash,...overrides.dispatch};
+      case "dispatch": return {question:message,inputHash,...(overrides.mandate && {context:overrides.context}),...overrides.dispatch};
       case "check": return {active:central};
       case "finish":
-        assert.equal(data.reviewed, grant.provider.release ? true : undefined);
-        assert(verify(null, Buffer.from(generatedPostMessage({...grant,...job,delegatedGroup:grant.provider.delegatedGroup,reviewed:data.reviewed,release:grant.provider.release,recipient:grant.provider.recipient,inputHash,answer:data.answer})),
+        assert.equal(data.reviewed, grant.provider.release || grant.provider.mandate?.approval === "each-step" ? true : undefined);
+        assert(verify(null, Buffer.from(generatedPostMessage({...grant,...job,delegatedGroup:grant.provider.delegatedGroup,mandate:grant.provider.mandate,reviewed:data.reviewed,release:grant.provider.release,recipient:grant.provider.recipient,inputHash,answer:data.answer})),
           pair.publicKey, Buffer.from(data.signature,"hex")));
         return {published:true,source:job.source};
       case "revoke": return {id:data.id,revoked:true};
@@ -53,11 +54,11 @@ function fixture(t, overrides = {}) {
     }
   };
   const service = createOnlineGenerated({state:()=>key,check:async()=>{ if(elapsed>=key.deadline) throw Error("expired original pairing"); },checkOnline:async()=>{},profile:async()=>({twin:{id:key.twin,revision:key.revision,paused:false},provider,choices:overrides.choices?.()}),
-    generate:async (data, signal) => { generations++; assert.deepEqual(data,{id:key.twin,revision:key.revision,key:provider.key,question,job:job.nonce,useProvider:true,...(overrides.personalized && {release:"a".repeat(64)})});
+    generate:async (data, signal) => { generations++; assert.deepEqual(data,{id:key.twin,revision:key.revision,key:provider.key,question,job:job.nonce,useProvider:true,...(overrides.mandate && {mandate:overrides.mandate,context:overrides.expectedContext ?? overrides.context}),...(overrides.personalized && {release:"a".repeat(64)})});
       return overrides.generate ? overrides.generate(signal) : {answer:"Fixture open."}; }, inbox, origin, confirmGeneration: overrides.confirmGeneration ?? (async () => true), reviewReply: overrides.reviewReply ?? (async () => true), approve:overrides.approve ?? (async()=>true),
     journal:{add:r=>records.set(r.id,r),remove:r=>records.delete(r.id),list:()=>[...records.values()]},monotonic:()=>elapsed});
   t.after(()=>service.reset());
-  return {service,provider,room,job,calls,records,generations:()=>generations,elapsed:n=>{elapsed=n;},revoke:()=>{central=false;}, offer:(limit)=>service.offer({...provider},[room.ref],limit)};
+  return {service,provider,room,job,calls,records,generations:()=>generations,elapsed:n=>{elapsed=n;},revoke:()=>{central=false;}, offer:(limit)=>service.offer({...provider},[room.ref],limit,overrides.mandate)};
 }
 
 test("signs an explicitly authorized short-lived generated reply and never generates twice for its source", async t => {
@@ -393,4 +394,28 @@ test("revoking a delegated group while the provider is running discards its answ
   await pending;
   assert.equal(f.generations(), 1);
   assert.equal(f.calls.some(call => call.action === "finish"), false);
+});
+
+for (const approval of ["automatic", "each-step"]) {
+  test("executes the signed task with authorized group context in " + approval + " mode", async t => {
+    const mandate = {name:"Report",instructions:"Identify the next action.",context:"summary",approval};
+    const context = [{seq:1,text:"A draft is due Friday. The remaining detail is out of scope."}];
+    const reviews = [];
+    const f = fixture(t, { invited:true, mandate, context, expectedContext:[{seq:1,text:"A draft is due Friday."}],
+      message:"@Twin Is the fixture open?", approve:async () => ({delegatedGroup:true}),
+      confirmGeneration:async ({context}) => { reviews.push(context[0].text); return true; },
+      reviewReply:async () => { reviews.push("publish"); return true; } });
+    await f.offer(); await f.service.tick();
+    assert.equal(f.calls.filter(call => call.action === "finish").length, 1);
+    assert.deepEqual(reviews, approval === "automatic" ? [] : ["A draft is due Friday.", "publish"]);
+  });
+}
+
+test("a changed transcript cannot spend a mission job issued for another context", async t => {
+  const f = fixture(t, {invited:true, message:"@Twin Is the fixture open?", context:[],
+    mandate:{name:"Status", instructions:"List agreed deadlines.",context:"recent",approval:"automatic"},
+    dispatch:{context:[{seq:1,text:"Changed"}]},approve:async () => ({delegatedGroup:true})});
+  await f.offer(); await f.service.tick();
+  assert.equal(f.generations(),0);
+  assert.equal(f.calls.some(call=>call.action==="finish"),false);
 });

@@ -1,6 +1,6 @@
 import { closeSync, constants, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, realpathSync, rmSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { isAbsolute, join, relative } from "node:path";
+import { isTwinCliEntry } from "./twin-cli-entry.ts";
 import { AI_TWIN_PRIVATE_DIR, TWIN_MAX_FILE_BYTES, aliasFingerprint, readOwnedTwinFile, twinDiskState } from "./ai-twin.ts";
 import { sensitiveTwinLesson } from "../shared/ai-twin-sensitive.ts";
 import { writeFileAtomic } from "./atomic.ts";
@@ -103,7 +103,7 @@ export function exportTwinRollback(dataDirectory: string, parent: string, archiv
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (isTwinCliEntry(import.meta.url)) {
   const [mode, source, parent, archive, ...extra] = process.argv.slice(2);
   if (!source || !parent || extra.length || (mode === "downgrade" ? !!archive : mode !== "upgrade" || !archive)) {
     throw new Error("Usage: twin-rollback.ts downgrade DATA_DIR OUTPUT_PARENT | upgrade OLD_DATA_DIR OUTPUT_PARENT ORIGINAL_DATA_DIR");

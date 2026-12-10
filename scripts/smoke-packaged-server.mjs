@@ -3,7 +3,7 @@
 // walking up to ./node_modules.
 import { execFile, spawn } from "node:child_process";
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
@@ -59,6 +59,15 @@ try {
   writeFileSync(join(staging, "package.json"), '{"type":"commonjs"}\n');
   cpSync(process.env.OMB_SMOKE_DIST ?? join(root, "dist-server"), join(staging, "server"), { recursive: true });
   if (browserBundle) cpSync(resolve(browserBundle), join(staging, "browser-engine"), { recursive: true });
+  const linkedServer = join(staging, "linked-server");
+  symlinkSync(join(staging, "server"), linkedServer, process.platform === "win32" ? "junction" : "dir");
+  for (const command of ["twin-rollback", "twin-sqlite-backup"]) {
+    await assert.rejects(
+      promisify(execFile)(process.execPath, [join(linkedServer, command + ".js")], { cwd: staging, env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, timeout: 20_000 }),
+      (error) => error.code === 1 && error.stderr.includes("Usage: " + command),
+      command + " must execute through a linked installation directory",
+    );
+  }
 } catch (error) {
   for (const directory of [staging, home]) rmSync(directory, { recursive: true, force: true });
   throw error;

@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readSync, realpathSync, rmSync, writeSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
-import { pathToFileURL } from "node:url";
+import { isTwinCliEntry } from "./twin-cli-entry.ts";
 import { z } from "zod";
 import { loadEnvironmentId } from "./environment.ts";
 import { acquireDataDirLease } from "./data-dir-lease.ts";
@@ -135,7 +135,7 @@ export function recoverTwinWorkspace(data: string, snapshot: string, authority: 
   } finally { lease.release(); }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isTwinCliEntry(import.meta.url)) {
   const [mode, data, snapshot, ...extra] = process.argv.slice(2);
   if (mode === "recover" && data && snapshot && extra.length === 1) {
     console.log(recoverTwinWorkspace(data, snapshot, extra[0]!));

@@ -59,6 +59,15 @@ try {
   writeFileSync(join(staging, "package.json"), '{"type":"commonjs"}\n');
   cpSync(process.env.OMB_SMOKE_DIST ?? join(root, "dist-server"), join(staging, "server"), { recursive: true });
   if (browserBundle) cpSync(resolve(browserBundle), join(staging, "browser-engine"), { recursive: true });
+  const linkedServer = join(staging, "linked-server");
+  symlinkSync(join(staging, "server"), linkedServer, process.platform === "win32" ? "junction" : "dir");
+  for (const command of ["twin-rollback", "twin-sqlite-backup"]) {
+    await assert.rejects(
+      promisify(execFile)(process.execPath, [join(linkedServer, command + ".js")], { cwd: staging, env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot }, timeout: 20_000 }),
+      (error) => error.code === 1 && error.stderr.includes("Usage: " + command),
+      command + " must execute through a linked installation directory",
+    );
+  }
 } catch (error) {
   for (const directory of [staging, home]) rmSync(directory, { recursive: true, force: true });
   throw error;
@@ -240,16 +249,6 @@ if (listening) {
 // (which reads the job capability) and bots, against the packaged server.
 let headlessReport = null;
 if (listening) {
-  const linkedServer = join(staging, "linked-server");
-  symlinkSync(join(staging, "server"), linkedServer, process.platform === "win32" ? "junction" : "dir");
-  for (const command of ["twin-rollback", "twin-sqlite-backup"]) {
-    await assert.rejects(
-      promisify(execFile)(process.execPath, [join(linkedServer, command + ".js")], { cwd: staging, env: fixtureEnv }),
-      (error) => error.code === 1 && error.stderr.includes("Usage: " + command),
-      command + " must execute through a linked installation directory",
-    );
-  }
-
   const runCli = (args) => new Promise((resolve) => {
     const cli = spawn(process.execPath, [join(staging, "server", "openmausbot.js"), ...args], {
       cwd: staging, env: { ...fixtureEnv, OPENMAUSBOT_URL: `http://127.0.0.1:${port}` }, stdio: ["ignore", "pipe", "pipe"],

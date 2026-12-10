@@ -1,3 +1,4 @@
+import { groupMandate, historySnapshot, safeHistory, type GroupMandate } from "./inbox-group-mandate";
 import { delegated, invitedRef, twinMention } from "./inbox-group-twin";
 import {
   dbNow as now,
@@ -14,6 +15,7 @@ import { session, manages, scope, matchesRoom, noticeForViewer } from "./inbox-g
 import { z } from "zod";
 import {
   generatedGrantMessage,
+  generatedMandateInput,
   generatedPostMessage,
   generatedRoomLimit,
   generatedReviewWindowMs,
@@ -33,6 +35,7 @@ const label = z.string().trim().min(1).max(128).refine(safe);
 const providerShape = z.strictObject({
   key: uuid,
   delegatedGroup: z.literal(true).optional(),
+  mandate: groupMandate.optional(),
   release: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   recipient: uuid.optional(),
   lesson: z.strictObject({ question: z.string().min(1).max(1000), answer: z.string().min(1).max(650), format: z.enum(["plain", "short", "list"]) }).optional(),
@@ -87,6 +90,7 @@ const body = z.discriminatedUnion("action", [
       "generated-current-and-future-inbox-v2",
       "generated-while-online-v3",
       "generated-delegated-group-v6",
+      "generated-group-mandate-v7",
     ]),
   }),
   ref.extend({ action: z.literal("revoke") }),
@@ -182,10 +186,11 @@ export async function inboxGeneratedAnswer(
     if (!uuid.safeParse(room).success || !room) return json({ notice: null });
     const row = await noticeForViewer(db, room, owner, origin);
     if (!row?.id) return json({ notice: null });
-    const { name, model, destination, release, delegatedGroup } = providerShape.parse(JSON.parse(row.provider));
+    const { name, model, destination, release, delegatedGroup, mandate } = providerShape.parse(JSON.parse(row.provider));
+    if (mandate && url.searchParams.get("mandate") !== "1") return json({ notice:null });
     if (delegatedGroup && url.searchParams.get("delegatedGroup") !== "1") return json({ notice: null });
     if (release && url.searchParams.get("personalized") !== "1") return json({ notice: null });
-    return json({ notice: { id: row.id, ...(delegatedGroup && {delegatedGroup}), ...(release && { personalized: true }), provider: { name, model, destination } } });
+    return json({ notice: { id: row.id, ...(mandate && {mandate}), ...(delegatedGroup && {delegatedGroup}), ...(release && { personalized: true }), provider: { name, model, destination } } });
   }
   if (req.method === "GET") {
     const row = await db
@@ -243,6 +248,7 @@ export async function inboxGeneratedAnswer(
     return json({ id: a.id, revoked: true });
   }
   if (a.action === "offer") {
+    if (a.provider.mandate && !a.provider.delegatedGroup) throw unavailable();
     if (a.provider.delegatedGroup && (a.rooms.length !== 1 || generatedRoomKinds(a.rooms).length ||
         a.dailyLimit !== undefined || a.provider.release || a.provider.recipient || a.provider.lesson)) throw unavailable();
     if (Boolean(a.provider.release) !== Boolean(a.provider.lesson)) throw unavailable();
@@ -308,10 +314,10 @@ export async function inboxGeneratedAnswer(
         .bind(...args, a.review),
       db
         .prepare(
-          `UPDATE inbox_generated_grants SET provider=json_remove(provider,'$.lesson'),review=NULL,after_seq=(SELECT COALESCE(max(seq),0) FROM inbox_posts),
+          `UPDATE inbox_generated_grants SET provider=json_remove(provider,'$.lesson'),mandate_approved=(?6='generated-group-mandate-v7'),review=NULL,after_seq=(SELECT COALESCE(max(seq),0) FROM inbox_posts),
          expires=CASE WHEN daily_limit IS NOT NULL THEN 0 ELSE expires END,
          authority_until=CASE WHEN daily_limit IS NOT NULL THEN MIN(authority_until,?7) END
-        WHERE ${reviewable} AND review=?5 AND ?6=CASE WHEN json_extract(provider,'$.delegatedGroup')=1 THEN 'generated-delegated-group-v6' WHEN json_extract(provider,'$.release') IS NOT NULL THEN 'generated-approved-lesson-v5' WHEN daily_limit IS NOT NULL THEN 'generated-while-online-v3' WHEN EXISTS(SELECT 1 FROM json_each(rooms) WHERE value IN ('all-direct','all-managed-groups'))
+        WHERE ${reviewable} AND review=?5 AND ?6=CASE WHEN json_type(provider,'$.mandate')='object' THEN 'generated-group-mandate-v7' WHEN json_extract(provider,'$.delegatedGroup')=1 THEN 'generated-delegated-group-v6' WHEN json_extract(provider,'$.release') IS NOT NULL THEN 'generated-approved-lesson-v5' WHEN daily_limit IS NOT NULL THEN 'generated-while-online-v3' WHEN EXISTS(SELECT 1 FROM json_each(rooms) WHERE value IN ('all-direct','all-managed-groups'))
           THEN 'generated-current-and-future-inbox-v2' ELSE 'generated-inbox-answer-v1' END AND CASE WHEN json_extract(provider,'$.delegatedGroup')=1 THEN ${invitedGroup("inbox_generated_grants.rooms","?1")}
          ELSE NOT ${missingRoom("rooms", "?1")} END
         AND NOT EXISTS(SELECT 1 FROM inbox_generated_rooms old JOIN json_each(inbox_generated_grants.rooms) pick ON old.room=substr(pick.value,1,36))`,
@@ -396,22 +402,29 @@ export async function inboxGeneratedAnswer(
     }>();
   if (!row || row.body.length > 1000 || holdsCredential(row.body) || redactSecretsInText(row.body) !== row.body)
     throw unavailable();
-  const inputHash = await digest(row.body);
+  const provider = JSON.parse(row.provider);
+  const mandate: GroupMandate | undefined = provider.mandate;
+  const useHistory = Boolean(mandate && mandate.context !== "none");
+  const rawContext = useHistory ? await db.prepare(`SELECT (${historySnapshot}) AS history`).bind(...jobArgs.slice(0,5)).first<string>("history") : undefined;
+  if (useHistory && typeof rawContext !== "string") throw unavailable();
+  const context = rawContext ? safeHistory(rawContext) : [];
+  const inputHash = await digest(mandate ? generatedMandateInput(row.body,context) : row.body);
   if (a.action === "dispatch") {
     const ok = await db
       .prepare(
         `WITH current_source AS MATERIALIZED (SELECT p.seq,p.body ${eligible}${activeJob})
       UPDATE inbox_generated_jobs SET input_hash=?7 WHERE owner=?1 AND source=?5 AND nonce=?6 AND input_hash IS NULL
-      AND expires>${now}+20000 AND EXISTS(SELECT 1 FROM current_source WHERE seq=?5 AND body=?8)`,
+      AND expires>${now}+20000 AND EXISTS(SELECT 1 FROM current_source WHERE seq=?5 AND body=?8)
+      ${useHistory ? `AND (${historySnapshot})=?9` : ""}`,
       )
-      .bind(...jobArgs, inputHash, row.body)
+      .bind(...jobArgs, inputHash, row.body,...(useHistory ? [rawContext] : []))
       .run();
     if (!ok.meta.changes) throw unavailable();
-    return json({ question: row.body, inputHash });
+    return json({ question: row.body, inputHash, ...(mandate && {context}) });
   }
   if (row.input_hash !== inputHash) throw unavailable();
-  const provider = JSON.parse(row.provider);
-  if (a.action === "finish" && ((provider.release && !a.reviewed) || (provider.delegatedGroup && a.reviewed))) throw unavailable();
+  if (a.action === "finish" && (mandate ? (mandate.approval === "each-step") !== Boolean(a.reviewed)
+    : (provider.release && !a.reviewed) || (provider.delegatedGroup && a.reviewed))) throw unavailable();
   if (a.action === "check") return json({ active: true });
   if (
     !(await verified(
@@ -420,6 +433,7 @@ export async function inboxGeneratedAnswer(
         ...a,
         ...row,
         delegatedGroup: provider.delegatedGroup,
+        mandate,
         release: provider.release,
         recipient: provider.recipient,
         rooms: JSON.parse(row.rooms),
@@ -435,12 +449,13 @@ export async function inboxGeneratedAnswer(
   await limitInboxAction(db, owner, "inbox_post", 60, 60000);
   const inserted = await db
     .prepare(
-      `INSERT INTO inbox_generated_receipts(owner,source,grant_id,nonce,answer,signature,output_hash)
-    SELECT g.owner,p.seq,g.id,?6,?7,?8,?10 ${eligible}${activeJob} AND p.body=?9
+      `INSERT INTO inbox_generated_receipts(owner,source,grant_id,nonce,answer,signature,output_hash,mandate_approved)
+    SELECT g.owner,p.seq,g.id,?6,?7,?8,?10,?11 ${eligible}${activeJob} AND p.body=?9
+    ${useHistory ? `AND (${historySnapshot})=?12` : ""}
     AND NOT EXISTS(SELECT 1 FROM inbox_posts used WHERE used.room=p.room AND used.author=g.owner AND used.nonce=?6)
     ON CONFLICT DO NOTHING`,
     )
-    .bind(...jobArgs, a.answer, a.signature, row.body, outputHash)
+    .bind(...jobArgs, a.answer, a.signature, row.body, outputHash,Number(Boolean(mandate)),...(useHistory ? [rawContext] : []))
     .run();
   if (!inserted.meta.changes) {
     const duplicate = await db

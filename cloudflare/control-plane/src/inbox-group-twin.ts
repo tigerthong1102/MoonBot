@@ -1,3 +1,4 @@
+import { groupMandateView, setHistoryConsent } from "./inbox-group-mandate";
 import { z } from "zod";
 import { HTTPError, json, readBoundedJSON } from "./http";
 
@@ -14,6 +15,7 @@ interface SeatView {
 }
 
 const command = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("history"), grant: z.uuid(), actor: z.uuid(), enabled: z.boolean() }),
   z.strictObject({ action: z.literal("invite"), actor: z.uuid() }),
   z.strictObject({ action: z.literal("remove"), actor: z.uuid(), stamp: z.string().regex(/^[a-f0-9]{32}$/) }),
 ]);
@@ -29,6 +31,7 @@ export async function roomTwin(req: Request, db: D1Database, room: string, user:
     const manages = !row.muted && (row.roomOwner === user || Boolean(row.admin));
     return json({
       twin: row.twinOwner ? { owner: row.twinOwner, email: row.email, stamp: row.stamp, name: "AI Twin" } : null,
+      mandate: await groupMandateView(db, room, user),
       canInvite: manages && !row.twinOwner,
       canRemove: Boolean(row.twinOwner) && manages,
     });
@@ -37,6 +40,7 @@ export async function roomTwin(req: Request, db: D1Database, room: string, user:
   const parsed = command.safeParse(await readBoundedJSON(req));
   if (!parsed.success) throw new HTTPError(400, "invalid_request");
   if (parsed.data.actor !== user) throw new HTTPError(409, "account_changed");
+  if (parsed.data.action === "history") return setHistoryConsent(db, room, user, parsed.data);
   const allowed = `EXISTS(SELECT 1 ${groupSeat} AND ${manager})`;
   const sql = parsed.data.action === "invite"
     ? `INSERT INTO inbox_group_twins(room,owner,stamp) SELECT ?1,?2,lower(hex(randomblob(16))) WHERE ${allowed}

@@ -8,6 +8,7 @@ import {
   waitOnExecutionContext,
 } from "cloudflare:test";
 import { beforeAll, afterEach, expect, it } from "vitest";
+import type { GroupMandate } from "../src/inbox-group-mandate";
 import worker, { type InboxEnv } from "../src/personal-inbox-worker";
 import { botClaimBytes, proofUsername } from "../../../shared/bot-proof";
 import { createPersonalInboxClaims } from "../../../electron/personal-inbox-claims.mjs";
@@ -1441,7 +1442,7 @@ it.each(["selected", "all", "membership-race", "revoke-race", "expired-lease"] a
   15000,
 );
 
-async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number, personalized = false, delegatedGroup = false) {
+async function generatedFixture(group = false, admin = false, broad?: string[], dailyLimit?:number, personalized = false, delegatedGroup = false, mandate?: GroupMandate) {
   const { generatedGrantMessage, generatedPostMessage } = await import("../../../electron/twin-generated-message.mjs");
   const enabled = { INBOX_GENERATED_ANSWER: "1" };
   const db = env.INBOX_DB,
@@ -1493,13 +1494,18 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
     call("twin-generated" + query, cookie, data && { owner, id, ...data }, enabled);
   const seat = (cookie: string, action?: "invite" | "remove", stamp?: string) => call(
     "rooms/" + room + "/twin", cookie, action && {action,stamp,actor:cookie === peer.cookie ? peer.id : owner}, enabled);
+  if (mandate) {
+    for (const [cookie, text] of [[peer.cookie,"We meet on Mondays."],[desktop.cookie,"Never opted in owner note."]]) {
+      expect((await call("rooms/" + room + "/posts", cookie, {kind:"text",nonce:uuid(),body:text}, enabled)).status).toBe(200);
+    }
+  }
   if (delegatedGroup) expect((await seat(desktop.cookie, "invite")).status).toBe(200);
   const choices = await (
     await api(desktop.cookie, undefined, "?rooms=1")
   ).json<{ rooms: { ref: string; id: string; delegatedRef?: string }[] }>();
   const selectedRoom = choices.rooms.find((r) => r.id === room)!;
   const roomRef = delegatedGroup ? selectedRoom.delegatedRef! : selectedRoom.ref;
-  const provider = { ...(delegatedGroup && { delegatedGroup: true as const }), key: uuid(), name: "Fixture", model: "fixture-model", destination: "https://model.example.test", ...(personalized && { release: "a".repeat(64), recipient: peer.id, lesson: { question: "Where?", answer: "At the office", format: "plain" as const } }) };
+  const provider = { ...(mandate && {mandate}), ...(delegatedGroup && { delegatedGroup: true as const }), key: uuid(), name: "Fixture", model: "fixture-model", destination: "https://model.example.test", ...(personalized && { release: "a".repeat(64), recipient: peer.id, lesson: { question: "Where?", answer: "At the office", format: "plain" as const } }) };
   const expires = Date.now() + 540000,
     fields = { origin, owner, id, twin, revision: 1, pairing, provider, expires, rooms: broad ?? [roomRef],dailyLimit };
   const grant = await api(desktop.cookie, {
@@ -2235,3 +2241,85 @@ it("routes a noticed @Twin mention to its invited group and cancels outstanding 
   const stale = {...f.fields,id:uuid()};
   expect((await f.api(f.desktop.cookie,{id:stale.id,action:"offer",provider:stale.provider,pairing:stale.pairing,expires:stale.expires,rooms:stale.rooms,signature:await f.sign(generatedGrantMessage(stale))})).status).toBe(409);
 }, 30000);
+
+it.each([["recent","automatic"],["summary","each-step"],["none","automatic"]] as const)(
+  "binds a signed %s group mandate to %s review and only consented group history", async (contextMode,approval) => {
+    const mandate = {name:"Meeting helper",instructions:"Answer meeting logistics questions.",context:contextMode,approval};
+    const f = await generatedFixture(true,false,undefined,undefined,false,true,mandate);
+    const history = (enabled:boolean, actor:string=f.peer.id) => call("rooms/" + f.room + "/twin", f.peer.cookie,
+      {action:"history",actor,grant:f.id,enabled},f.enabled);
+    expect((await f.approve("generated-delegated-group-v6")).status).toBe(409);
+    expect((await f.approve("generated-group-mandate-v7")).status).toBe(200);
+    expect((await (await f.seat(f.peer.cookie)).json())).toMatchObject({
+      mandate:{...mandate,id:f.id,historyAllowed:false,provider:{destination:f.provider.destination}},
+    });
+    expect((await history(true,f.desktop.id)).status).toBe(409);
+    const useHistory = contextMode !== "none";
+    expect((await history(true)).status).toBe(useHistory ? 200 : 409);
+    expect((await (await f.seat(f.peer.cookie)).json())).toMatchObject({mandate:{historyAllowed:useHistory}});
+    const notice = (opts:string) => f.api(f.peer.cookie,undefined,"?notice=" + f.room + "&delegatedGroup=1" + opts);
+    expect(await (await notice("")).json()).toEqual({notice:null});
+    const {notice:descriptor} = await (await notice("&mandate=1")).json<{notice:{id:string;mandate:GroupMandate}}>();
+    expect(descriptor.mandate).toEqual(mandate);
+    const ask = "@Twin Which day is our meeting?";
+    await f.post(ask, descriptor.id);
+    const job = (await f.claim())!;
+    const response = await f.dispatch(job);
+    expect(response.status).toBe(200);
+    const input = await response.json<{question:string;inputHash:string;context:{seq:number;text:string}[]}>();
+    expect(input.question).toBe(ask);
+    expect(input.context.map(entry=>entry.text)).toEqual(useHistory ? ["We meet on Mondays."] : []);
+    const {generatedPostMessage,generatedMandateInput} = await import("../../../electron/twin-generated-message.mjs");
+    const expected = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(generatedMandateInput(ask,input.context)));
+    expect(input.inputHash).toBe([...new Uint8Array(expected)].map(n=>n.toString(16).padStart(2,"0")).join(""));
+    const answer = "Monday.", fields = {...f.fields,...job,kind:"group",delegatedGroup:true as const,mandate,inputHash:input.inputHash,answer};
+    const finish = async (reviewed?:true, v7=true) => f.api(f.desktop.cookie,{action:"finish",source:job.source,nonce:job.nonce,answer,reviewed,
+      signature:await f.sign(generatedPostMessage({...fields,mandate:v7 ? mandate : undefined,reviewed}))});
+    const reviewed = approval === "each-step" ? true : undefined;
+    expect((await finish(reviewed,false)).status).toBe(409);
+    expect((await finish(reviewed ? undefined : true)).status).toBe(409);
+    if (contextMode === "recent") {
+      expect((await history(false)).status).toBe(200);
+      expect((await f.dispatch(job,"check")).status).toBe(409);
+      expect((await finish(reviewed)).status).toBe(409);
+    } else {
+      expect((await f.dispatch(job,"check")).status).toBe(200);
+      expect((await finish(reviewed)).status).toBe(200);
+    }
+  },30000,
+);
+
+it("respects the newest member's visibility boundary and the twelve-message history limit", async () => {
+  const mandate: GroupMandate = {name:"Coordinator", instructions:"Summarize discussion.", context:"recent", approval:"automatic"};
+  const f = await generatedFixture(true,false,undefined,undefined,false,true,mandate);
+  expect((await f.approve("generated-group-mandate-v7")).status).toBe(200);
+  const grantHistory = (person: typeof f.peer) => call("rooms/"+f.room+"/twin",person.cookie,
+    {action:"history",actor:person.id,grant:f.id,enabled:true},f.enabled);
+  expect((await grantHistory(f.peer)).status).toBe(200);
+  const third = await login("third@example.test");
+  expect((await grantHistory(third)).status).toBe(409);
+  await call("rooms/"+f.room+"/invite",f.desktop.cookie,{email:third.email});
+  expect((await call("rooms/"+f.room+"/accept",third.cookie,{})).status).toBe(200);
+  const notice = await (await f.api(f.peer.cookie,undefined,"?notice="+f.room+"&delegatedGroup=1&mandate=1"))
+    .json<{notice:{id:string}}>();
+  const ask = async () => {
+    await f.post("@Twin What has the group discussed?",notice.notice.id);
+    const job = (await f.claim())!;
+    const response = await f.dispatch(job);
+    expect(response.status).toBe(200);
+    return {job,...await response.json<{inputHash:string; context:{seq:number;text:string}[]}>()};
+  };
+  const first = await ask();
+  expect(first.context).toEqual([]);
+  const answer = "There are no shared messages yet.";
+  const {generatedPostMessage} = await import("../../../electron/twin-generated-message.mjs");
+  const signature = await f.sign(generatedPostMessage({...f.fields,...first.job,kind:"group",mandate,
+    delegatedGroup:true,answer,inputHash:first.inputHash}));
+  expect((await f.api(f.desktop.cookie,{action:"finish",source:first.job.source,nonce:first.job.nonce,answer,signature})).status).toBe(200);
+  for (let i=0;i<13;i++) await f.post("Discussion item "+i);
+  await call("rooms/"+f.room+"/posts",third.cookie,{kind:"text",nonce:uuid(),body:"Unshared participant text"},f.enabled);
+  const next = await ask();
+  expect(next.context.map(entry=>entry.text)).toEqual(Array.from({length:12},(_,i)=>"Discussion item "+(i+1)));
+  await f.db.prepare("DELETE FROM inbox_posts WHERE seq=?").bind(next.context[0].seq).run();
+  expect((await f.dispatch(next.job,"check")).status).toBe(409);
+},30000);

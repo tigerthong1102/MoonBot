@@ -2,7 +2,7 @@ import { desktopInboxAuthority } from "../ai-twin-inbox-authority.ts";
 import { twinLessonKey } from "../ai-twin-lessons.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { holdsCredential, redactSecretsInText } from "../../shared/redact.ts";
+import { containsTwinCredential } from "../../shared/ai-twin-sensitive.ts";
 import type { AiTwinProfile } from "../../shared/ai-twin.ts";
 import { generatedOwnerReview } from "../ai-twin-generated-review.ts";
 import type { SideJobs } from "../side-jobs.ts";
@@ -19,7 +19,7 @@ const input = z.strictObject({
   useProvider: z.literal(true),
   question: z.string().trim().min(1).max(1000),
 });
-const safe = (text: string) => !holdsCredential(text) && redactSecretsInText(text) === text;
+const safe = (text: string) => !containsTwinCredential(text);
 type Profile = Pick<AiTwinProfile, "id" | "revision" | "paused">;
 
 export function generatedTwinRoute(deps: {

@@ -28,7 +28,7 @@ export function AiTwinSettings() {
   const [pairing, setPairing] = useState<{ version: string; panel: TwinPairingPanelState }>();
   const [deleteVersion, setDeleteVersion] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"load" | "save" | "conflict" | "migration" | "review" | null>(null);
+  const [error, setError] = useState<"load" | "save" | "conflict" | "migration" | "sensitive" | "review" | null>(null);
   const requestKey = useRef<string | null>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -174,6 +174,8 @@ export function AiTwinSettings() {
         setError("review");
       } else if (reason instanceof ApiError && reason.body?.error === "twin_alias_migration_required") {
         setError("migration");
+      } else if (reason instanceof ApiError && reason.body?.error === "twin_lesson_sensitive") {
+        setError("sensitive");
       } else {
         setError("save");
       }
@@ -195,7 +197,7 @@ export function AiTwinSettings() {
   }
 
   if (!view && error !== "load") return null;
-  const writeError = error === "review" ? t("settings.aiTwin.reviewDeclined") : error === "conflict" ? t("settings.aiTwin.conflict") :
+  const writeError = error === "review" ? t("settings.aiTwin.reviewDeclined") : error === "sensitive" ? t("settings.aiTwin.lessonSensitive") : error === "conflict" ? t("settings.aiTwin.conflict") :
     error === "save" ? t("settings.aiTwin.saveError") : error === "migration" ? t("settings.aiTwin.migrationRequired") : null;
   return (
     <Card title={t("settings.aiTwin.title")} subtitle={t("settings.aiTwin.subtitle")}>

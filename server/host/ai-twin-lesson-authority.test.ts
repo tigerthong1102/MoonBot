@@ -10,7 +10,7 @@ import { startFresh } from "../fresh-start.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { twinSourceIndex } from "../ai-twin-lesson-sources.ts";
 import { json, readBody } from "../harness/http.ts";
-import { desktopTwinProvenance } from "../message-db.ts";
+import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
 
@@ -289,7 +289,7 @@ it("keeps cached style evidence after another source exceeds the snapshot budget
   } finally { scan.mockRestore(); }
 });
 
-it("validates saved lesson origins independently of the review snapshot budget", async () => {
+it("withholds saved lessons when their combined evidence exceeds the review snapshot budget", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", f.approved)).status).toBe(200);
   const other = f.store.createBot({ name: "Other" }).threadId;
@@ -300,8 +300,9 @@ it("validates saved lesson origins independently of the review snapshot budget",
   expect((await f.call("/lessons", { ...f.version(), saveAsLesson: true, question: "When is delivery expected?", answer: "Every Wednesday afternoon.", example: { thread: other, message: answer.id, digest: candidate.digest } })).status).toBe(200);
   const filler = Array.from({ length: 1_000 }, (_, index) => ({ id: `padding-${index}`, at: index, role: "bot", kind: "text", text: "x".repeat(9_000), parentId: null } as const));
   const scan = vi.spyOn(f.store, "boundedActivePath").mockImplementation(thread => [...filler, ...(thread === other ? [question, answer] : [f.q, f.a])]);
-  try { expect((await f.call()).data.lessons).toHaveLength(2); }
+  try { expect((await f.call()).data.lessons).toEqual([]); }
   finally { scan.mockRestore(); }
+  expect((await f.call()).data.lessons).toHaveLength(2);
 });
 
 it("does not let an acknowledgment to a bot pause unrelated lessons", async () => {
@@ -466,12 +467,13 @@ it("requests a profile refresh if any selected source is incomplete", async () =
   } finally { bounded.mockRestore(); }
 });
 
-it("retains a saved lesson when unrelated FAQ expansion exceeds the learning budget", async () => {
+it("keeps a saved lesson private when FAQ expansion exceeds the evidence budget", async () => {
   const f = await fixture();
   expect((await f.call("/lessons", f.approved)).status).toBe(200);
   const faq = Array.from({ length: 120 }, (_, i) => `Q: ${i}?\nA: Yes.`).join("\n");
   for (let i = 0; i < 35; i++) f.store.appendMessage(f.thread, { role: "user", kind: "text", text: faq });
-  expect((await f.call()).data.lessons).toHaveLength(1);
+  expect((await f.call()).data.lessons).toEqual([]);
+  expect(f.disk.conversationSources()).toHaveLength(1);
   expect(((await f.call("/learning")).data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
 });
 
@@ -552,6 +554,30 @@ it("withholds credential fragments and identifies their source until learning is
   expect(JSON.stringify(learning)).not.toContain("synthetic-private-fragment");
   expect((await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH")).status).toBe(200);
   expect((await f.call("/learning")).data.examples).toEqual([]);
+});
+
+it("withholds recognizable PINs from conversation learning examples", async () => {
+  const f = await fixture();
+  const question = f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "What is the code for the fixture?" });
+  f.store.appendMessage(f.thread, { role: "user", kind: "text", text: "My PIN is 1234", replyToId: question.id });
+  const result = await f.call("/learning");
+  expect(result.status).toBe(200);
+  expect(JSON.stringify(result.data)).not.toContain("1234");
+  expect((result.data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
+});
+
+it("does not expose a legacy credential through inbox, room or paired-phone recall", async () => {
+  const f = await fixture(), file = join(f.dir, "ai-twin", "profile.json"), raw = JSON.parse(readFileSync(file, "utf8"));
+  const id = randomUUID(), question = "When does it open?";
+  raw.twin.lessons = [{ id, question, answer: "My PIN is 1234", source: "owner", origin: "manual", updatedAt: 1 }];
+  raw.twin.controls.delegations = [{ room: "shared", lesson: id }];
+  raw.twin.controls.phone = true;
+  writeFileSync(file, JSON.stringify(raw), { mode: 0o600 });
+  expect((await f.call("/inbox-exact-lessons")).data.lessons).toEqual([]);
+  expect(f.disk.roomReply("shared", question)).toBeUndefined();
+  expect((await f.call()).data.unavailableLessonIds).toContain(id);
+  f.policy.phone = true;
+  expect((await f.call("/lookup", { ...f.version(), question })).data.lesson).toBeNull();
 });
 
 it("binds both reviewed messages independently of edited lesson text and later acquisition choices", async () => {
@@ -919,6 +945,40 @@ it("learns future desktop sends only while their local owner proof is valid", as
   expect((await f.call()).data.lessons).toEqual([]);
 });
 
+it("checks every owner receipt when an eligible conversation exceeds 128 owner messages", async () => {
+  const f = await fixture(false, undefined, true);
+  await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
+  expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
+  const bot = f.store.createBot({ name: "Long owner conversation" });
+  const thread = bot.threadId;
+  const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
+  const write = async (text: string, replyToId?: string) => {
+    const sendId = randomUUID();
+    const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+      ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", sendId, text, replyToId }),
+    }));
+    if (!("message" in result)) throw new Error("Missing desktop row");
+    return result.message;
+  };
+  for (let n = 0; n < 130; n++) await write(`Owner note ${n}.`);
+  const question = await write("When are deliveries dispatched?");
+  const answer = await write("Every Friday at noon.", question.id);
+  const learning = async () => (await f.call("/learning")).data;
+  const offered = (await learning()).examples.find(row => row.message === answer.id);
+  expect(offered?.digest).toBeTruthy();
+  const approval = { ...f.version(), question: "When are deliveries dispatched?", answer: "Every Friday at noon.", saveAsLesson: true,
+    example: { thread, message: answer.id, digest: offered!.digest } };
+  expect((await f.call("/lessons", approval)).status).toBe(200);
+  const fallback = vi.spyOn(f.store, "savedSourcePath");
+  prepared("DELETE FROM desktop_twin_sends WHERE thread=? AND message=?").run(thread, answer.id);
+  expect((await f.call()).data.lessons).toEqual([]);
+  expect(fallback).not.toHaveBeenCalled();
+  f.store.patchMessage(thread, answer.id, { text: "Every Monday." });
+  expect((await learning()).examples.some(row => row.thread === thread)).toBe(false);
+  expect((await f.call()).data.lessons).toEqual([]);
+  expect(fallback).not.toHaveBeenCalled();
+}, 30_000);
 it("requires individual confirmation for older desktop answers and withdraws them when the source becomes external", async () => {
   const f = await fixture(false, undefined, true);
   f.store.appendMessage(f.thread, { role: "user", kind: "text", queueId: randomUUID(), relayed: true, text: "Queued delivery from elsewhere." });
@@ -1165,3 +1225,27 @@ it("checks every owner receipt when an eligible conversation exceeds 128 owner m
   expect((await learning()).examples.some(row => row.thread === thread)).toBe(false);
   expect((await f.call()).data.lessons).toEqual([]);
 }, 30_000);
+
+it.each([
+  [true, "When are units inspected\nA: Monday.", false],
+  [true, "Correction: units are now inspected Monday.", false],
+  [true, "When are units inspected\nA: Monday.\n" + "x".repeat(2_001), false],
+  [true, "Đính chính: chuyển sang thứ Hai.\n" + "x".repeat(2_001), false],
+  [false, "Correction: units are now inspected Monday.", false],
+  [false, "Sửa lại: thứ Hai.", true],
+] as const)("withholds a saved lesson after an unbound correction (proof=%s, case %#)", async (proof, text, other) => {
+  const f = await fixture(false, undefined, proof);
+  const approved = { ...f.approved, example: { ...f.approved.example, ...(proof ? { confirmMyAnswer: true } : {}) } };
+  const saved = await f.call("/lessons", approved);
+  expect(saved.status).toBe(200);
+  const thread = other ? f.store.createBot({ name: "Other authorized source" }).threadId : f.thread;
+  if (other) f.disk.setLearning({ ...f.version(), thread, enabled: true });
+  const lookup = () => f.call("/lookup", { ...f.version(), question: approved.question });
+  expect((await lookup()).data.lesson?.answer).toBe(approved.answer);
+  f.store.appendMessage(thread, { role: "user", kind: "text", text });
+  expect((await lookup()).data.lesson).toBeNull();
+  expect((await lookup()).data.lesson).toBeNull();
+  await f.call("/preview", { ...f.version(), question: approved.question, key: saved.data.preview!.key, useProvider: true, useMemory: true });
+  expect(f.writer.mock.calls.flat().join(" ")).not.toContain(approved.answer);
+  expect(((await f.call("/learning")).data as unknown as AiTwinLearningView).incompleteSources).toContain(thread);
+});

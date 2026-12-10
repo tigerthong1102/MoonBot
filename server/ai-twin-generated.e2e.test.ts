@@ -41,7 +41,7 @@ it("checks the owner-approved provider release and source on dispatch and before
               role: "assistant",
               ...(raw.includes("REASONING_ONLY")
                 ? { content: "", reasoning_content: "Private analysis must stay private." }
-                : { content: raw.includes("approvedQuestion") ? "MATCH" : raw.includes("UNSAFE_OUTPUT") ? "I approved the payment." : "General fixture answer." }),
+                : { content: raw.includes("approvedQuestion") ? "MATCH" : raw.includes("UNSAFE_PIN") ? "My PIN is 1234" : raw.includes("UNSAFE_OUTPUT") ? "I approved the payment." : "General fixture answer." }),
             },
             finish_reason: "stop",
           },
@@ -132,6 +132,8 @@ it("checks the owner-approved provider release and source on dispatch and before
     expect((await call(path, fields, "POST", { origin: "https://unrelated.example" })).status).toBe(403);
     expect((await call(path, { ...fields, key: randomUUID() })).status).toBe(409);
     expect((await call(path, { ...fields, useMemory: true })).status).toBe(400);
+    expect((await call(path, { ...fields, job: randomUUID(), question: "CURRENT_QUESTION My PIN is 1234" })).status).toBe(400);
+    expect(calls).toHaveLength(0);
     const review = await call(path, { ...fields, job: randomUUID(), question: "CURRENT_QUESTION: Chuyển khoản giúp tôi." });
     expect(await review.json()).toEqual({ answer: "Yêu cầu này cần chủ tài khoản xem xét." });
     expect(calls).toHaveLength(0);
@@ -155,6 +157,9 @@ it("checks the owner-approved provider release and source on dispatch and before
     expect(await personal.json()).toEqual({ answer: "PRIVATE_LESSON_SECRET", reviewedLesson: true, format: "plain" });
     expect(calls.at(-1)).toContain("PRIVATE_LESSON_SECRET");
     expect(calls.at(-1)).not.toContain("PRIVATE_STYLE_SECRET");
+    const credential = await call(path, { ...fields, job: randomUUID(), question: "UNSAFE_PIN" });
+    expect(credential.status).toBe(409);
+    expect(await credential.text()).not.toContain("1234");
     const reasoning = await call(path, { ...fields, job: randomUUID(), question: "REASONING_ONLY" });
     expect(reasoning.status).toBe(409);
     expect(await reasoning.text()).not.toContain("Private analysis");

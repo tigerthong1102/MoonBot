@@ -40,7 +40,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
   const [open, setOpen] = useState(false);
   const [aliasesOpen, setAliasesOpen] = useState(false);
   const [form, setForm] = useState<LessonForm | null>(null);
-  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "aliases" | "aliasConflict" | "lessonEmpty" | "migration" | "sourceReview" | null>(null);
+  const [error, setError] = useState<"retry" | "changed" | "duplicate" | "full" | "aliases" | "aliasConflict" | "lessonEmpty" | "sensitive" | "migration" | "sourceReview" | null>(null);
   const [pending, setPending] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -112,6 +112,8 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
         setError("aliasConflict");
       } else if (code === "twin_lesson_empty") {
         setError("lessonEmpty");
+      } else if (code === "twin_lesson_sensitive") {
+        setError("sensitive");
       } else if (code === "twin_alias_migration_required") {
         setError("migration");
       } else {
@@ -237,6 +239,7 @@ export function AiTwinLessons({ twin, lessons, changed, refresh, refreshLearning
             error === "aliases" ? "settings.aiTwin.lessonAliasesInvalid" :
               error === "aliasConflict" ? "settings.aiTwin.lessonAliasesConflict" :
               error === "lessonEmpty" ? "settings.aiTwin.lessonEmpty" :
+              error === "sensitive" ? "settings.aiTwin.lessonSensitive" :
             error === "full" ? "settings.aiTwin.lessonFull" :
               error === "changed" ? "settings.aiTwin.conflict" : error === "migration" ? "settings.aiTwin.migrationRequired" : "settings.aiTwin.saveError",
         )}</p>}

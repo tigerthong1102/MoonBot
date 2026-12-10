@@ -9,6 +9,12 @@ on:
         type: choice
         options: [macos-26, macos-26-intel, macos-15]
         default: macos-26
+      mobile_mode:
+        description: "Internal mobile configuration (standalone requires the approved public pilot origin)"
+        required: true
+        type: choice
+        options: [standalone, pairing-only]
+        default: standalone
       mobile_os:
         description: "Internal native mobile platform to build"
         required: false
@@ -357,11 +363,17 @@ jobs:
     name: StartupBot Android internal APK and AAB
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      MOBILE_MODE: ${{ inputs.mobile_mode }}
+      STARTUPBOT_MOBILE_ORIGIN: ${{ inputs.mobile_mode == 'standalone' && vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: mobile_checkout
         with:
           ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
+      - name: Require the selected mobile configuration
+        run: python3 scripts/mobile_package_origin.py config
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
@@ -377,7 +389,7 @@ jobs:
           python3 scripts/verify-android-apk-payload-test.py
       - name: Build and test native Android code
         working-directory: android
-        run: ./gradlew --no-daemon --max-workers=2 :core:test :app:testDebugUnitTest :app:assembleDebug :app:bundleRelease
+        run: ./gradlew "-PstartupbotMobileOrigin=$STARTUPBOT_MOBILE_ORIGIN" --no-daemon --max-workers=2 :core:test :app:testDebugUnitTest :app:assembleDebug :app:bundleRelease
       - name: Test APK on a clean emulator
         run: |
           sudo chmod a+rw /dev/kvm
@@ -392,44 +404,50 @@ jobs:
           for apk in android/app/build/outputs/apk/debug/*.apk; do "$signer" verify --verbose --print-certs "$apk" > "mobile-artifacts/android/$(basename "$apk").signature.txt"; done
       - name: Prepare separate verified internal downloads
         run: python3 scripts/stage-android-internal.py
+      - name: Verify the origin embedded in every staged package
+        run: |
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -n 1)
+          export AAPT2="$aapt2"
+          python3 scripts/test-mobile-package-origin.py
+          python3 scripts/mobile_package_origin.py android
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-Android-arm64-v8a-INTERNAL-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-Android-arm64-v8a-INTERNAL-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
           path: mobile-artifacts/downloads/android/arm64-v8a/
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-Android-armeabi-v7a-INTERNAL-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-Android-armeabi-v7a-INTERNAL-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
           path: mobile-artifacts/downloads/android/armeabi-v7a/
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-Android-x86_64-INTERNAL-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-Android-x86_64-INTERNAL-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
           path: mobile-artifacts/downloads/android/x86_64/
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-Android-x86-INTERNAL-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-Android-x86-INTERNAL-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
           path: mobile-artifacts/downloads/android/x86/
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-Android-universal-INTERNAL-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-Android-universal-INTERNAL-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
           path: mobile-artifacts/downloads/android/universal/
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-Android-bundle-INTERNAL-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-Android-bundle-INTERNAL-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
           path: mobile-artifacts/downloads/android/bundle/
           compression-level: 0
           if-no-files-found: error
@@ -449,6 +467,9 @@ jobs:
     name: StartupBot iOS internal simulator
     runs-on: ${{ inputs.ios_runner || 'macos-26' }}
     timeout-minutes: 90
+    env:
+      MOBILE_MODE: ${{ inputs.mobile_mode }}
+      STARTUPBOT_MOBILE_ORIGIN: ${{ inputs.mobile_mode == 'standalone' && vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || '' }}
     steps:
       - name: Select Xcode 26.2 on macOS 15
         if: inputs.ios_runner == 'macos-15'
@@ -456,9 +477,12 @@ jobs:
           test -d /Applications/Xcode_26.2.app/Contents/Developer
           echo 'DEVELOPER_DIR=/Applications/Xcode_26.2.app/Contents/Developer' >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: mobile_checkout
         with:
           ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
+      - name: Require the selected mobile configuration
+        run: python3 scripts/mobile_package_origin.py config
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
@@ -486,16 +510,18 @@ jobs:
         run: bash scripts/smoke-ios-internal.sh
       - name: Prepare and verify separate simulator downloads
         run: bash scripts/stage-ios-simulators.sh
+      - name: Verify the origin embedded in every staged package
+        run: python3 scripts/mobile_package_origin.py ios
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-iOS-arm64-SIMULATOR-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-iOS-arm64-SIMULATOR-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
           path: mobile-artifacts/ios-arm64/
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-iOS-x86_64-SIMULATOR-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-iOS-x86_64-SIMULATOR-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
           path: mobile-artifacts/ios-x86_64/
           compression-level: 0
           if-no-files-found: error
@@ -512,6 +538,9 @@ jobs:
     name: StartupBot iOS unsigned device Release archive
     runs-on: ${{ inputs.ios_runner || 'macos-26' }}
     timeout-minutes: 45
+    env:
+      MOBILE_MODE: ${{ inputs.mobile_mode }}
+      STARTUPBOT_MOBILE_ORIGIN: ${{ inputs.mobile_mode == 'standalone' && vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || '' }}
     steps:
       - name: Select Xcode 26.2 on macOS 15
         if: inputs.ios_runner == 'macos-15'
@@ -519,9 +548,12 @@ jobs:
           test -d /Applications/Xcode_26.2.app/Contents/Developer
           echo 'DEVELOPER_DIR=/Applications/Xcode_26.2.app/Contents/Developer' >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: mobile_checkout
         with:
           ref: ${{ inputs.ref || github.ref }}
           persist-credentials: false
+      - name: Require the selected mobile configuration
+        run: python3 scripts/mobile_package_origin.py config
       - name: Generate StartupBot Xcode project
         run: |
           command -v xcodegen || brew install xcodegen
@@ -529,9 +561,11 @@ jobs:
           xcodegen generate
       - name: Compile device SDK and archive without signing or uploading
         run: bash scripts/archive-ios-device.sh
+      - name: Verify the origin embedded in every staged package
+        run: python3 scripts/mobile_package_origin.py ios-device
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-iOS-DEVICE-UNSIGNED-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-iOS-DEVICE-UNSIGNED-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
           path: mobile-artifacts/ios-device/
           compression-level: 0
           if-no-files-found: error

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { copyFileSync, mkdtempSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { copyFileSync, linkSync, mkdtempSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -15,15 +15,29 @@ it("opens a private memory across restarts and refuses a replaced database", () 
     opened.memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, []);
     opened.close();
     const reopened = openTwinSqliteMemoryFile(path, ledger.guard);
-    expect(reopened.memory.profile("fixture")?.twinId).toBe(twinId);
-    copyFileSync(path, path + ".copy");
-    renameSync(path, path + ".old");
-    renameSync(path + ".copy", path);
-    expect(() => reopened.memory.profile("fixture")).toThrow("Twin memory file unavailable");
-    const reflected = Object.getOwnPropertyDescriptor(reopened.memory, "profile")?.value as typeof reopened.memory.profile;
-    expect(() => reflected("fixture")).toThrow("Twin memory file unavailable");
-    reopened.close();
+    try {
+      expect(reopened.memory.profile("fixture")?.twinId).toBe(twinId);
+      copyFileSync(path, path + ".copy");
+      let replaced = false;
+      try {
+        renameSync(path, path + ".old");
+        replaced = true;
+      } catch (error) {
+        // Windows SQLite may block the rename while the database handle is open.
+        if (process.platform !== "win32" || !["EBUSY", "EPERM", "EACCES"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      }
+      if (replaced) {
+        renameSync(path + ".copy", path);
+        expect(() => reopened.memory.profile("fixture")).toThrow("Twin memory file unavailable");
+        const reflected = Object.getOwnPropertyDescriptor(reopened.memory, "profile")?.value as typeof reopened.memory.profile;
+        expect(() => reflected("fixture")).toThrow("Twin memory file unavailable");
+      } else {
+        expect(reopened.memory.profile("fixture")?.twinId).toBe(twinId);
+      }
+    } finally { reopened.close(); }
     expect(() => reopened.close()).not.toThrow();
+    linkSync(path, path + ".link");
+    expect(() => openTwinSqliteMemoryFile(path, ledger.guard)).toThrow("Twin memory file unavailable");
   } finally { ledger.close(); rmSync(dir, { recursive: true, force: true }); }
 });
 

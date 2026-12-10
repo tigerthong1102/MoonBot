@@ -113,6 +113,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
   child = spawn(process.execPath, ["--import", offlinePrelude, join(SERVER_DIR, "index.ts")], {
     cwd: join(SERVER_DIR, ".."),
     env: {
+      ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
       PATH: process.env.PATH,
       ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
@@ -171,6 +172,7 @@ describe("Claude account HTTP API", () => {
     const instance = result.body.instances.find((row: any) => row.instanceId === result.body.instanceId);
     expect(instance.models.options.length).toBeGreaterThan(1);
     expect(instance.models.options.every((option: any) => option.custom)).toBe(true);
+    if (engine === "codex") expect(instance.models.options.map((option: any) => option.id)).toEqual(expect.arrayContaining(["gpt-6.2-astra", "gpt-6.2-sol"]));
     expect(saved().instances[result.body.instanceId].environment).not.toHaveProperty("ANTHROPIC_MODEL");
   });
 

@@ -9,6 +9,8 @@ import { openRuntimeStore } from "./runtime/store.ts";
 import type { Assignment } from "./runtime/types.ts";
 import { createWorkspaceBackupSnapshot, stagedWorkspaceData, stageWorkspaceBackup } from "./workspace-backup.ts";
 import { ensureMemoryIndex } from "./message-db-memory-index.ts";
+import { readRegistryFolder } from "./registry-folder.ts";
+import { ensureThreadPurges } from "./thread-purges.ts";
 import { omittedAsTeamPrivate, routinesWithoutTeamPrivate, stripTeamPrivate, TEAM_PRIVATE_NOTE, teamPrivateAttachments, teamPrivateThreads, withoutTeamPrivate } from "./workspace-backup-team-private.ts";
 
 const BOB = "p_bobbobbobbobbobbobbob1";
@@ -46,10 +48,13 @@ function teamData(root: string): void {
   file(join(root, "task-workspaces", "bot", "main", "plan.md"), "shared plan");
   file(join(root, "task-workspaces", "bot", "bob-chat", "draft.md"), "Bob's draft");
   file(join(root, "people", BOB, "about.json"), "{\"aboutMe\":\"interviewing elsewhere\"}");
+  file(join(root, "bots", "bot", "data.duckdb"), "team tables");
+  file(join(root, "bots", "bobs-own", "data.duckdb"), "Bob's own tables");
   const db = new DatabaseSync(join(root, "messages.db"));
   db.exec("CREATE TABLE messages(thread_id TEXT, id TEXT, at INTEGER, role TEXT, kind TEXT, text TEXT, json TEXT, PRIMARY KEY(thread_id,id)); CREATE TABLE thread_state(thread_id TEXT PRIMARY KEY, active_leaf_id TEXT);"
     + " CREATE TABLE chat_followups(id TEXT PRIMARY KEY, kind TEXT, owner_id TEXT, thread_id TEXT, send_id TEXT, status TEXT, payload TEXT);"
     + " CREATE TABLE notification_log(id TEXT PRIMARY KEY, at INTEGER, kind TEXT, bot_id TEXT, bot_name TEXT, thread_id TEXT, group_id TEXT, title TEXT, body TEXT, avatar_url TEXT, for_person TEXT, read INTEGER);");
+  ensureThreadPurges(db);
   ensureMemoryIndex(db);
   db.exec("CREATE TABLE command_receipts(kind TEXT, key TEXT, at INTEGER, result TEXT, PRIMARY KEY (kind, key))");
   db.prepare("INSERT INTO command_receipts VALUES ('memory', 'k', 1, ?)").run("Bob's receipted secret");
@@ -62,6 +67,7 @@ function teamData(root: string): void {
     db.prepare("INSERT INTO thread_state VALUES (?, ?)").run(thread, `${thread}-m1`);
     db.prepare("INSERT INTO chat_followups VALUES (?, 'bot', 'bot', ?, 's', 'pending', ?)").run(`${thread}-f`, thread, JSON.stringify({ text }));
     db.prepare("INSERT INTO notification_log VALUES (?, 1, 'mention', 'bot', 'Scout', ?, NULL, ?, ?, NULL, ?, 0)").run(`${thread}-n`, thread, text, text, BOB);
+    db.prepare("INSERT INTO thread_purges(thread_id, requested_at) VALUES (?, 1)").run(thread);
   }
   db.close();
   const runtime = openRuntimeStore(join(root, "runtime.db"));
@@ -85,7 +91,7 @@ describe("what a Team Cloud's export leaves out (the private sentence: not the O
   it("knows the private conversations from who opened them: a member's own chats, never the team's, a room's or an outside marker's", () => {
     const root = directory();
     teamData(root);
-    const files = { starters: join(root, "thread-starters.json"), groups: join(root, "groups.json"), bots: join(root, "bots.json") };
+    const files = { starters: join(root, "thread-starters.json"), registry: readRegistryFolder(root) };
     expect(teamPrivateThreads(files, { OMB_CLOUD_ROLE: "home" })).toBeNull();
     const privacy = teamPrivateThreads(files, { OMB_CLOUD_ROLE: "team" })!;
     expect([...privacy.threads].sort()).toEqual(["bob-chat", "bobs-inbox", "bobs-own-main"]);
@@ -96,12 +102,17 @@ describe("what a Team Cloud's export leaves out (the private sentence: not the O
     expect([...attachments].sort()).toEqual(["bobs.png", "unsent.png"]);
     expect(omittedAsTeamPrivate("attachments/bobs.png", { ...privacy, attachments })).toBe(true);
     expect(omittedAsTeamPrivate("attachments/both.png", { ...privacy, attachments })).toBe(false);
+    expect(omittedAsTeamPrivate("attachment-originals/bobs.png", { ...privacy, attachments })).toBe(true);
+    expect(omittedAsTeamPrivate("attachment-originals/both.png", { ...privacy, attachments })).toBe(false);
     expect(omittedAsTeamPrivate(`workspaces/bot--member-${BOB}/MEMORY.md`, privacy)).toBe(true);
     expect(omittedAsTeamPrivate("workspaces/bot--room-room/MEMORY.md", privacy)).toBe(false);
     expect(omittedAsTeamPrivate("workspaces/bot/MEMORY.md", privacy)).toBe(false);
     expect(omittedAsTeamPrivate("task-workspaces/bot/bob-chat/draft.md", privacy)).toBe(true);
     expect(omittedAsTeamPrivate("task-workspaces/bot/main/plan.md", privacy)).toBe(false);
     expect(omittedAsTeamPrivate(`people/${BOB}/about.json`, privacy)).toBe(true);
+    // Every bot's Data tables: a team bot's hold tables members loaded in their private chats, unmarked.
+    for (const path of ["bots/bobs-own/data.duckdb", "bots/bot/data.duckdb", "bots/bot/data.duckdb.wal"]) expect(omittedAsTeamPrivate(path, privacy), path).toBe(true);
+    expect(omittedAsTeamPrivate("bots/bot/SOUL.md", privacy)).toBe(false);
     expect(omittedAsTeamPrivate("peoplesoft/x", privacy)).toBe(false);
     for (const kept of ["events/bob-chat.ndjson", "native/bob-chat.ndjson", `memory-journal/bot--member-${BOB}.ndjson`]) expect(omittedAsTeamPrivate(kept, privacy), kept).toBe(true);
     for (const shared of ["events/main.ndjson", "native/main.ndjson", "memory-journal/bot.ndjson", "memory-journal/bot--room-room.ndjson"]) expect(omittedAsTeamPrivate(shared, privacy), shared).toBe(false);
@@ -129,7 +140,7 @@ describe("what a Team Cloud's export leaves out (the private sentence: not the O
     teamData(root);
     const messages = join(root, "messages.db"), runtime = join(root, "runtime.db");
     stripTeamPrivate({ messages, runtime }, { threads: new Set(["bob-chat", "bobs-inbox"]), bots: new Set(["bobs-own"]), attachments: new Set() });
-    for (const sql of ["SELECT thread_id AS id FROM messages", "SELECT thread_id AS id FROM thread_state", "SELECT thread_id AS id FROM chat_followups", "SELECT thread_id AS id FROM notification_log"]) {
+    for (const sql of ["SELECT thread_id AS id FROM messages", "SELECT thread_id AS id FROM thread_state", "SELECT thread_id AS id FROM chat_followups", "SELECT thread_id AS id FROM notification_log", "SELECT thread_id AS id FROM thread_purges"]) {
       expect(table(messages, sql).map((row) => row.id).sort()).toEqual(["main", "outside-thread", "room-thread"]);
     }
     expect(table(runtime, "SELECT id FROM assignments").map((row) => row.id)).toEqual(["as-team"]);
@@ -160,6 +171,11 @@ describe("what a Team Cloud's export leaves out (the private sentence: not the O
     expect(existsSync(join(team.data, "attachments", "both.png"))).toBe(true);
     expect(existsSync(join(team.data, "attachments", "avatar.png"))).toBe(true);
     expect(existsSync(join(team.data, "workspaces", "bobs-own"))).toBe(false);
+    // No bot's Data tables leave a Team Cloud, the team's bots' included; its notes still do.
+    expect(existsSync(join(team.data, "bots", "bot", "data.duckdb"))).toBe(false);
+    expect(team.warnings).toContain(TEAM_PRIVATE_NOTE);
+    expect(TEAM_PRIVATE_NOTE).toContain("the bots' Data tables");
+    expect(existsSync(join(team.data, "bots", "bobs-own"))).toBe(false);
     expect(table(join(team.data, "messages.db"), "SELECT thread_id AS id FROM messages").map((row) => row.id).sort()).toEqual(["main", "outside-thread", "room-thread"]);
     expect(table(join(team.data, "runtime.db"), "SELECT id FROM assignments").map((row) => row.id)).toEqual(["as-team"]);
     expect(textOf(join(team.data, "messages.db")).toLowerCase()).not.toContain("secret");
@@ -170,6 +186,9 @@ describe("what a Team Cloud's export leaves out (the private sentence: not the O
     const home = await exported(own);
     expect(home.warnings).not.toContain(TEAM_PRIVATE_NOTE);
     expect(existsSync(join(home.data, "workspaces", `bot--member-${BOB}`, "MEMORY.md"))).toBe(true);
+    // A personal export carries every bot's Data tables.
+    expect(textOf(join(home.data, "bots", "bot", "data.duckdb"))).toBe("team tables");
+    expect(textOf(join(home.data, "bots", "bobs-own", "data.duckdb"))).toBe("Bob's own tables");
     expect(table(join(home.data, "messages.db"), "SELECT thread_id AS id FROM messages").map((row) => row.id).sort()).toEqual(["bob-chat", "bobs-inbox", "main", "outside-thread", "room-thread"]);
   }, 60_000);
 });

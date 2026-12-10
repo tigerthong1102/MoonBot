@@ -62,12 +62,12 @@ test("a frozen copy left on this computer's own page goes back to the server it 
   assert.equal(parked.url, `${garage}/`, "the window is on the server");
   assert.deepEqual(parked.local, [], "this computer's frozen page is never shown");
   assert.deepEqual(parked.calls, ["ensure"], "a window is there to open it in");
-  assert.deepEqual(parked.home.view(), { screen: "opening" }, "no screen of its own while the server opens");
+  assert.deepEqual(parked.home.view(), { screen: "opening", name: "Garage server" }, "while the server opens, the screen names it, never My Cloud");
   // A server forgotten here, or one that doesn't answer: the screen says where the bots are, and looks again by itself.
   const forgotten = world({ journal: null, marker, state: { status: "signed-out" }, url: `${LOCAL}${HOME_SCREEN_PATH}` });
   forgotten.reopenAnswer = false;
   await forgotten.home.show();
-  assert.deepEqual(forgotten.home.view(), { screen: "offline", reason: "Your bots are on Garage server." });
+  assert.deepEqual(forgotten.home.view(), { screen: "offline", name: "Garage server", reason: "Your bots are on Garage server." });
   assert.equal(forgotten.timers.length, 1, "it looks again by itself");
   // The second try lands on the server, and the next show() leaves the window there, never back on the frozen page.
   forgotten.reopenAnswer = true;
@@ -95,18 +95,24 @@ test("a frozen copy left on this computer's own page goes back to the server it 
   const loading = world({ journal: null, marker, state: { status: "signed-out" }, url: `${LOCAL}${HOME_SCREEN_PATH}` });
   await loading.home.show();
   assert.equal(loading.home.failed(`${garage}/chats`, -105), true, "the way back's load failure is answered here");
-  assert.deepEqual(loading.home.view(), { screen: "offline", reason: "Your bots are on Garage server." });
+  assert.deepEqual(loading.home.view(), { screen: "offline", name: "Garage server", reason: "Your bots are on Garage server." });
+  // A team asked for meanwhile (signed out, so it never opened) doesn't lend its name to the server's offline screen.
+  const asked = world({ journal: null, marker, state: { status: "signed-out" }, url: `${LOCAL}${HOME_SCREEN_PATH}` });
+  await asked.home.show({ place: { team: "t-1", name: "Studio", origin: "https://studio.example.test" } });
+  assert.equal(asked.home.failed(`${garage}/chats`, -105), true);
+  assert.deepEqual(asked.home.view(), { screen: "offline", name: "Garage server", reason: "Your bots are on Garage server." });
   // A recovery whose page never commits is bounded: the screen says where the bots are, with a retry, within OPEN_MS.
   const stuck = world({ journal: null, marker, state: { status: "signed-out" }, url: `${LOCAL}${HOME_SCREEN_PATH}` });
   stuck.reopenGate = new Promise(() => {});
   let back = false;
   const waiting = stuck.home.show().then(() => { back = true; });
   for (let i = 0; i < 200 && stuck.timers.length === 0; i++) await tick();
+  assert.deepEqual(stuck.published.at(-1), { screen: "opening", name: "Garage server" }, "the screen is told the server's name while it waits");
   await stuck.later(OPEN_MS);
   await tick();
   assert.equal(back, true, "the deadline hands show() back");
   await waiting;
-  assert.deepEqual(stuck.home.view(), { screen: "offline", reason: "Your bots are on Garage server." }, "the screen says where they are");
+  assert.deepEqual(stuck.home.view(), { screen: "offline", name: "Garage server", reason: "Your bots are on Garage server." }, "the screen says where they are");
   assert.equal(stuck.timers.length, 1, "and looks again by itself");
   // A move still under way is that screen's to say, not this one's.
   const moving = world({ journal: null, marker, state: { status: "signed-out" }, ownMove: { phase: "final", name: "Garage server" }, url: `${LOCAL}${HOME_SCREEN_PATH}` });
@@ -424,6 +430,13 @@ test("the window's IPC: the screen reads and retries, My Cloud's page renews its
   await handlers.get("home:repair")(page);
   w.url = `${LOCAL}${HOME_SCREEN_PATH}`;
   assert.deepEqual(handlers.get("home:state")(page), { screen: "opening" });
+  // Only Try again's press, as the preload says it, is a press: never any other value a page sends.
+  const asked = [], retry = w.home.retry;
+  w.home.retry = (input) => { asked.push(input?.pressed ?? false); return retry(input); };
+  for (const pressed of [true, "true", 1, undefined]) { w.url = `${LOCAL}${HOME_SCREEN_PATH}`; await handlers.get("home:retry")(page, pressed); }
+  assert.deepEqual(asked, [true, false, false, false]);
+  assert.equal(w.freshens, 1, "only a press reads the sign-in again first (when its last read began a minute ago)");
+  w.home.retry = retry; w.url = `${LOCAL}${HOME_SCREEN_PATH}`;
   assert.throws(() => handlers.get("home:repair")(page), /only available/);
   w.state = { status: "signed-out" };
   await handlers.get("home:sign-in")(page);
@@ -483,6 +496,9 @@ test("My Cloud's own page, once it is home, gets this app's chat links, diagnost
   assert.equal(local.bridge.home.updating, false);
   await local.bridge.home.retry(); await local.bridge.home.state(); await local.bridge.home.signIn();
   assert.deepEqual(local.invoked.map(([channel]) => channel), ["home:retry", "home:state", "home:sign-in"]);
+  // Try again's press is said as such; the screen's own looks never are.
+  await local.bridge.home.retry(true); await local.bridge.home.retry("true");
+  assert.deepEqual(local.invoked.filter(([channel]) => channel === "home:retry").map(([, pressed]) => pressed), [false, true, false]);
 });
 
 test("only the verified Cloud, open as this window's active server, counts as the Cloud page", () => {
@@ -521,9 +537,10 @@ function pageIpc(overrides = {}) {
       upgrade: async (...args) => { calls.push(["upgrade", ...args]); return { outcome: "failed" }; },
       cancelPlan: async (...args) => { calls.push(["cancel", ...args]); return { outcome: "failed" }; },
       keepPlan: async (...args) => { calls.push(["keep", ...args]); return { outcome: "failed" }; },
+      offer: async () => { calls.push(["offer"]); return overrides.offer ?? null; },
       roomNotNow: async (...args) => { calls.push(["room-not-now", ...args]); return true; },
       restartNow: async (...args) => { calls.push(["restart-now", ...args]); return "restarting"; } }),
-    homeWindow: { homePage: () => false },
+    homeWindow: { homePage: () => false }, ensureManagedDesktop: () => ({ whenRestored: async () => { calls.push(["restored"]); }, state: async () => overrides.organization ?? { status: "signed-out" } }),
     ...overrides,
   });
   vm.runInContext(PAGE_IPC, context);
@@ -541,14 +558,14 @@ test("no page gets a control over lending this computer: not My Cloud's, another
 
 test("Settings on the person's own Cloud shows the plan read only, says when it is home, and can open the Plan page or sign in again; never switch away", async () => {
   const page = preload(CLOUD);
-  assert.deepEqual(Object.keys(page.bridge.cloudPlan), ["state", "manage", "signIn", "noticeSeen", "upgradePreview", "upgrade", "cancel", "keep", "roomNotNow", "restartNow"]);
+  assert.deepEqual(Object.keys(page.bridge.cloudPlan), ["state", "manage", "signIn", "noticeSeen", "plans", "upgradePreview", "upgrade", "cancel", "keep", "roomNotNow", "restartNow"]);
   assert.equal(page.bridge.cloudAccount, undefined, "no account, credential or address reaches the Cloud's page");
   await page.bridge.cloudPlan.state({ origin: "https://evil.example.test" });
   await assert.rejects(page.bridge.cloudPlan.manage(), /Choose Manage/);
   const ipc = pageIpc();
   const event = { sender: ipc.cloudContents, senderFrame: ipc.cloudFrame };
   assert.deepEqual(Object.keys(Object.fromEntries(ipc.handlers)), ["cloud-plan:state", "cloud-plan:notice-seen", "cloud-plan:manage",
-    "cloud-plan:upgrade-preview", "cloud-plan:upgrade", "cloud-plan:cancel", "cloud-plan:keep", "cloud-plan:room-not-now", "cloud-plan:restart-now"]);
+    "cloud-plan:upgrade-preview", "cloud-plan:upgrade", "cloud-plan:plans", "cloud-plan:cancel", "cloud-plan:keep", "cloud-plan:room-not-now", "cloud-plan:restart-now"]);
   assert.deepEqual(plain(await ipc.handlers.get("cloud-plan:state")(event, { tier: "personal" })), { status: "paid", tier: "max" });
   ipc.context.homeWindow = { homePage: (asked) => asked === event };
   assert.deepEqual(plain(await ipc.handlers.get("cloud-plan:state")(event)), { status: "paid", tier: "max", home: true });
@@ -859,6 +876,21 @@ test("Cancel and Keep my plan on the Cloud's own page: only from the person's cl
     for (const channel of ["cloud-plan:cancel", "cloud-plan:keep"]) assert.throws(() => ipc.handlers.get(channel)(sender, { answer: "price" }), /only available/);
   }
   assert.equal(ipc.calls.length, 2);
+});
+
+test("the plans on sale, for a prompt to upgrade: the public catalog's sizes and prices only, for this app's own pages", async () => {
+  const sizes = { cpus: 2, memoryMb: 4096, diskGb: 10, maxDiskGb: 100, computers: 2, computerHours: 50, voiceCharacters: 1 };
+  const page = preload(CLOUD); await page.bridge.cloudPlan.plans({ cloudId: "someone-elses" }); assert.deepEqual(page.invoked, [["cloud-plan:plans"]]);
+  const ipc = pageIpc({ offer: { plans: [{ tier: "starter", label: "Starter", amount: 1500, trialDays: 7 }, { tier: "pro", amount: 4900, allowances: sizes }], recommended: "pro", refundDays: 14, checkout: { plan: "pro", openUntil: 9 } } });
+  const event = { sender: ipc.cloudContents, senderFrame: ipc.cloudFrame };
+  assert.deepEqual(plain(await ipc.handlers.get("cloud-plan:plans")(event, "https://evil.example.test")), [{ tier: "starter", amount: 1500 }, { tier: "pro", amount: 4900, allowances: sizes }]);
+  assert.deepEqual(ipc.calls, [["restored"], ["offer"]], "the organization's saved connection is restored before it is read");
+  const managed = pageIpc({ offer: { plans: [{ tier: "pro", amount: 4900 }], recommended: "pro" }, organization: { status: "connected", organization: { name: "Acme" } } });
+  assert.equal(await managed.handlers.get("cloud-plan:plans")({ sender: managed.cloudContents, senderFrame: managed.cloudFrame }), null, "a desktop an organization runs gets no catalog, so no prompt to upgrade");
+  for (const status of ["unavailable", "reauth-required"]) { const unsure = pageIpc({ organization: { status } }); assert.equal(await unsure.handlers.get("cloud-plan:plans")({ sender: unsure.cloudContents, senderFrame: unsure.cloudFrame }), null, status); }
+  const unread = pageIpc();
+  assert.deepEqual(plain(await unread.handlers.get("cloud-plan:plans")({ sender: unread.cloudContents, senderFrame: unread.cloudFrame })), [], "a catalog that can't be read is none");
+  for (const sender of [{ sender: ipc.cloudContents, senderFrame: { url: "https://other.example.test/" } }, { sender: {}, senderFrame: ipc.cloudFrame }]) assert.throws(() => ipc.handlers.get("cloud-plan:plans")(sender), /only available/);
 });
 
 test("the room card on the person's own Cloud: the offer read only, Not now and Restart now only from their click there, for the session's own Cloud", async () => {

@@ -52,7 +52,7 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     finally { db.close(); }
   };
   const restart = async () => {
-    const env: NodeJS.ProcessEnv = {};
+    const env: NodeJS.ProcessEnv = process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {};
     for (const [key, value] of Object.entries(process.env)) {
       if (["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"].includes(key.toUpperCase()) && value) env[key.toUpperCase()] = value;
     }
@@ -120,6 +120,9 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     writeFileSync(join(dataDir, `${bot.threadId}.gate`), "finish the first task");
     expect(await runControlOmb(["wait", "--bot", bot.id, "--task", bot.threadId, "--url", url])).toMatchObject({ status: "settled" });
     const holder = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Hold the slot" }, 201)).task;
+    // The bot's main thread is never at capacity, and it stays on the first conversation: make the holder main so the
+    // first one waits for the slot.
+    await api("PATCH", `/api/bots/${bot.id}`, { mainThreadChoice: holder.threadId });
     await api("POST", `/api/bots/${bot.id}/messages`, { text: "Hold the slot", threadId: holder.threadId }, 202);
     await expect.poll(() => prompts(holder.threadId).length, { timeout: 15_000 }).toBe(1);
     const attachments = join(dataDir, "attachments");

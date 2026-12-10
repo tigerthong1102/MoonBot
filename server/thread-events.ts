@@ -8,7 +8,7 @@ export type { InspectorEntry, InspectorPage, NativeRecord } from "../shared/insp
 const DEFAULT_LIMIT = 300;
 const MAX_LIMIT = 2000;
 const READ_CHUNK = 64 * 1024;
-const MAX_TAIL_BYTES = 8 * 1024 * 1024;
+export const MAX_TAIL_BYTES = 8 * 1024 * 1024;
 
 interface LineCount {
   dev: number;
@@ -122,6 +122,12 @@ const stringOrMissing = (value: unknown) => value === undefined || typeof value 
 const stringOrNullOrMissing = (value: unknown) => value === undefined || value === null || typeof value === "string";
 const numberOrNullOrMissing = (value: unknown) => value === undefined || value === null || typeof value === "number";
 const stringsOrMissing = (value: unknown) => value === undefined || (Array.isArray(value) && value.every((item) => typeof item === "string"));
+const subagentEntriesOrMissing = (value: unknown) => value === undefined || (Array.isArray(value) && value.every((entry) =>
+  isRecord(entry) && (entry.kind === "text"
+    ? typeof entry.text === "string"
+    : entry.kind === "tool" && typeof entry.itemId === "string" && stringOrMissing(entry.name) && stringOrMissing(entry.input) && stringOrMissing(entry.output) && (entry.ok === undefined || typeof entry.ok === "boolean"))));
+const subagentUsageOrMissing = (value: unknown) => value === undefined || (isRecord(value) &&
+  typeof value.input === "number" && typeof value.output === "number" && (value.cachedInput === undefined || typeof value.cachedInput === "number"));
 const computerHolderOrMissing = (value: unknown) =>
   value === undefined ||
   (isRecord(value) && typeof value.name === "string" && stringOrMissing(value.task));
@@ -197,6 +203,13 @@ export function isRuntimeEvent(value: unknown): value is RuntimeEvent {
       return value.itemType === "assistant_text" ? typeof value.text === "string" : value.itemType === "tool" && typeof value.ok === "boolean";
     case "content.delta":
       return (value.streamKind === "assistant_text" || value.streamKind === "reasoning_text") && typeof value.delta === "string";
+    case "subagent.started":
+      return typeof value.agentId === "string" && typeof value.parentItemId === "string" && typeof value.description === "string" && stringOrMissing(value.subagentType) && stringOrMissing(value.model) && stringOrMissing(value.prompt);
+    case "subagent.updated":
+      return typeof value.agentId === "string" && stringOrMissing(value.model) && stringOrMissing(value.liveText) &&
+        subagentEntriesOrMissing(value.entries) && subagentUsageOrMissing(value.usage);
+    case "subagent.completed":
+      return typeof value.agentId === "string" && (value.status === "done" || value.status === "failed") && stringOrMissing(value.output);
     case "request.opened":
       return (
         (value.requestType === "permission" || value.requestType === "question") &&
@@ -222,6 +235,8 @@ export function isRuntimeEvent(value: unknown): value is RuntimeEvent {
       return typeof value.message === "string";
     case "context.compacted":
       return true;
+    case "context.summarizing":
+      return typeof value.active === "boolean";
     case "runtime.error":
       return typeof value.message === "string" &&
         (value.setup === undefined || typeof value.setup === "boolean") &&

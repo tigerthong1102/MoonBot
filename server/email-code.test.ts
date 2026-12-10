@@ -28,6 +28,12 @@ describe("extractCode", () => {
     ["Code", "Enter this code: 123-456", "123456"],
     ["Verify", "Your security code: A1B2C3", "A1B2C3"],
     ["Código", "Seu código de verificação é 553211", "553211"],
+    ["登录验证码", "您的验证码为：483920，5 分钟内有效。", "483920"],
+    ["登入驗證碼", "您的驗證碼是 483920，有效時間為 5 分鐘。", "483920"],
+    ["登录通知", "您的验证码是483920，请勿分享。", "483920"],
+    ["登入通知", "您的驗證碼為A1B2C3，請勿分享。", "A1B2C3"],
+    ["", "<p>您的验证码是 <b>483920</b>，5 分钟内有效</p>", "483920"],
+    ["483920是您的验证码", "", "483920"],
     ["Code", "Your code is 900100. Again: 900100.", "900100"],
   ])("takes the one code named as one in %s", (subject, body, code) => {
     expect(extractCode(subject, body)).toEqual({ kind: "code", code });
@@ -39,17 +45,53 @@ describe("extractCode", () => {
     ["a zip code", "Hello", "Delivered to zip code 94103."],
     ["a code inside a link", "Welcome", "Your code: https://acme.test/v?c=482913 was generated."],
     ["a year in the footer", "Your code", "Use the app. © 2026 Acme. Your code is below."],
+    ["a Chinese postal address", "送货通知", "邮政编码为 100000。"],
+    ["a Chinese label beside a link", "验证码", "请访问 https://acme.test/v?c=483920 获取验证码。"],
+    ["a number inside a longer Latin identifier", "验证码", "abc483920 和 483920abc 都不是验证码。"],
   ])("finds none in %s", (_name, subject, body) => {
     expect(extractCode(subject, body).kind).toBe("none");
   });
 
   it("calls two different codes ambiguous rather than guessing", () => {
     expect(extractCode("Code", "Your code is 111222 or use code 333444")).toEqual({ kind: "ambiguous" });
+    expect(extractCode("验证码", "验证码为111222，或使用验证码333444。")).toEqual({ kind: "ambiguous" });
   });
 
   it("keeps only codes that fit the boxes on the page", () => {
     expect(extractCode("Code", "Your code is 483920 (reference 1234567)", 6)).toEqual({ kind: "code", code: "483920" });
     expect(extractCode("Code", "Your code is 483920", 4)).toEqual({ kind: "none" });
+  });
+
+  it("keeps a year-shaped sign-in code when the code word names it", () => {
+    expect(extractCode("Sign-in", "Your verification code is 2026.")).toEqual({ kind: "code", code: "2026" });
+    expect(extractCode("PIN", "Your one-time PIN is 1999.")).toEqual({ kind: "code", code: "1999" });
+    expect(extractCode("Sign-in", "Your verification code is 2026.", 4)).toEqual({ kind: "code", code: "2026" });
+    expect(extractCode("登录通知", "您的验证码为：2026。")).toEqual({ kind: "code", code: "2026" });
+    expect(extractCode("Código", "Seu código de verificação é 2026")).toEqual({ kind: "code", code: "2026" });
+  });
+
+  it("does not treat a sentence-ending period after a code word as a year label", () => {
+    expect(extractCode("Sign-in", "Enter the code. 2026 is our anniversary year. Your code is 483920.")).toEqual({
+      kind: "code",
+      code: "483920",
+    });
+  });
+
+  it("still ignores a year that only has a code word after it", () => {
+    expect(extractCode("Welcome", "Welcome to 2026. Your code is below.").kind).toBe("none");
+  });
+
+  it("does not let a subject code word label a year in the body ahead of the real code", () => {
+    expect(extractCode("Your sign-in code", "Welcome to 2026. Your code is 483920.")).toEqual({ kind: "code", code: "483920" });
+  });
+
+  it("does not let a year elsewhere on the same line as a real code make the mail ambiguous", () => {
+    expect(extractCode("Sign-in", "Your code is 483920. It expires at the end of 2026.")).toEqual({ kind: "code", code: "483920" });
+    expect(extractCode("Sign-in", "Your code is 483920 and the offer ends in 2026.")).toEqual({ kind: "code", code: "483920" });
+    expect(extractCode("Sign-in", "Enter this code to sign in. Thanks for being with us since 2019. 483920")).toEqual({
+      kind: "code",
+      code: "483920",
+    });
   });
 });
 
@@ -91,6 +133,12 @@ describe("waitForEmailCode", () => {
 
   it("reports the wrong sender and types nothing from it", async () => {
     expect(await waitForEmailCode([mailbox([mail({ from: "no-reply@evil.test" })])], options(clocked()))).toEqual({ kind: "miss", why: "wrong-sender" });
+  });
+
+  it("does not read a Chinese verification email from another site", async () => {
+    const box = mailbox([mail({ from: "no-reply@evil.test", subject: "登录验证码", text: "您的验证码为：483920。" })]);
+    expect(await waitForEmailCode([box], options(clocked()))).toEqual({ kind: "miss", why: "wrong-sender" });
+    expect(box.read).toEqual([]);
   });
 
   it("ignores a message from before the code was asked for, past the clock skew", async () => {

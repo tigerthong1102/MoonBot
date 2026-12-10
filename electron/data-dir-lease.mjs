@@ -2,12 +2,15 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir, hostname, uptime } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 
 const LEASE_NAME = "openmausbot-server.lease";
 const DELEGATED_CHILD_DIR = ".openmausbot-server-child";
 // Internal parent-to-child capability, obtained only from utilityServerLeaseEnvironment(); never public configuration.
 const CHILD_LEASE_ENV = "OPENMAUSBOT_INTERNAL_DATA_DIR_LEASE";
+// Beside it, the parent's boot session and hashed machine id: its child runs on the same machine in the same boot, so it
+// does not start `sysctl` and `ioreg` (macOS) or `reg.exe` (Windows) again before it can listen.
+const CHILD_HOST_ENV = "OPENMAUSBOT_INTERNAL_DATA_DIR_HOST";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const MAX_PID = 0x7fffffff;
 const MAX_BOOT_ID = 128;
@@ -54,6 +57,11 @@ function normalizeBootId(value) {
 function bootSession() {
   if (cachedBootSession === undefined) cachedBootSession = readBootSession();
   return cachedBootSession;
+}
+
+/** This boot's id (Linux boot_id, macOS kern.bootsessionuuid), read once per process; null where there is none. */
+export function hostBootSession() {
+  return bootSession();
 }
 
 function uptimeMs() {
@@ -129,9 +137,20 @@ function ownerPredatesThisBoot(owner) {
   return false;
 }
 
-/** The only liveness question this module should ever ask about a record. */
-function ownerIsAlive(owner) {
-  return !ownerPredatesThisBoot(owner) && processIsAlive(owner.pid) && ownerIdentityMatches(owner);
+/** The only liveness question this module should ever ask about a record. `parentPid`: the pid of the process that started
+ * this one, when the record is that parent's own (a delegated child checking the lease it was handed). */
+function ownerIsAlive(owner, parentPid = null) {
+  return !ownerPredatesThisBoot(owner) && processIsAlive(owner.pid) && ownerIdentityMatches(owner, parentPid);
+}
+
+/**
+ * Whether a live pid must still be matched to the record by its creation time (Windows reuses pids). Not for the process
+ * that started this one and handed it the record's own token: it is alive (it answered) and it is this process' parent,
+ * and Chromium ends a utility process with its browser process. That query is `wmic`, or on Windows 11, where wmic is
+ * gone, a PowerShell start that takes a second or more, run twice before the desktop's server could listen.
+ */
+export function creationTimeNeeded(platform, ownerPid, parentPid) {
+  return platform === "win32" && !(isPid(parentPid) && ownerPid === parentPid);
 }
 
 /**
@@ -211,11 +230,12 @@ export function macMountIsLocal(dfOutput, mountTable) {
 
 const MAC_SYNCED_FOLDERS = [["Library", "Mobile Documents"], ["Library", "CloudStorage"]];
 
-/** iCloud Drive and File Provider sync folders (Dropbox, OneDrive, Google Drive) are local disks other Macs write to. */
+/** iCloud Drive and File Provider sync folders (Dropbox, OneDrive, Google Drive) are local disks other Macs write to. Mac
+ * paths, so joined with "/" on any host. */
 export function inMacSyncedFolder(path, home) {
   const lower = path.toLowerCase();
   return MAC_SYNCED_FOLDERS.some((parts) => {
-    const root = join(home, ...parts).toLowerCase();
+    const root = posix.join(home, ...parts).toLowerCase();
     return lower === root || lower.startsWith(`${root}/`);
   });
 }
@@ -414,11 +434,20 @@ function windowsProcessListed(pid) {
   return tasklistHasPid(pid) ?? cimHasPid(pid);
 }
 
+/**
+ * `tasklist /FI "PID eq <pid>" /FO CSV /NH`: a quoted CSV row when the pid runs, an INFO line (in the system's language)
+ * when it does not; null for no output at all, which proves nothing, so the next probe answers.
+ */
+export function tasklistListsPid(output) {
+  const lines = String(output).replace(/^﻿/, "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines.length === 0) return null;
+  return lines.some((line) => line.startsWith('"'));
+}
+
 /** tasklist ships with every Windows and lists every running process, whatever account or session owns it. */
 function tasklistHasPid(pid) {
   try {
-    const output = windowsOutput("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], 5_000);
-    return output.split(/\r?\n/).some((line) => line.startsWith('"'));
+    return tasklistListsPid(commandOutput("tasklist", ["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"], 5_000));
   } catch {
     return null;
   }
@@ -427,7 +456,7 @@ function tasklistHasPid(pid) {
 function cimHasPid(pid) {
   const powershell = join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   try {
-    const output = windowsOutput(powershell, [
+    const output = commandOutput(powershell, [
       "-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
       `if (Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}' -ErrorAction Stop) { '1' }`,
     ], 15_000);
@@ -438,16 +467,29 @@ function cimHasPid(pid) {
 }
 
 /** Pids are reused within a boot: a process that started at another moment, or after the lease, is not its owner. */
-function ownerIdentityMatches(owner) {
+function ownerIdentityMatches(owner, parentPid = null) {
   if (process.platform === "linux") {
     if (!Number.isSafeInteger(owner.start) || typeof owner.ns !== "string" || owner.ns !== pidNamespace()) return true;
     const started = processStartTicks(owner.pid);
     return started === null || started === owner.start;
   }
-  if (process.platform !== "win32") return true;
-  const created = processCreationTimeMs(owner.pid);
-  if (created === null) return true;
-  return created < owner.createdAt;
+  if (process.platform !== "win32" || !creationTimeNeeded(process.platform, owner.pid, parentPid)) return true;
+  return windowsCreationFitsLease(processCreationTimeMs(owner.pid), owner.createdAt);
+}
+
+/**
+ * How far a process' creation time, as Windows reports it, may run past the createdAt its own Date.now() wrote. The two
+ * clocks are read differently (the kernel's stamp at creation, JavaScript's clock in the process), so they disagree by
+ * up to a timer tick or more, and NTP may step the wall clock between the two readings. Without slack a live owner that
+ * wrote its lease moments after starting reads as a reused pid and its lease is taken over: two servers on one folder.
+ * Erring this way only keeps a lease whose pid was reused within these seconds blocked while that process lives.
+ */
+const WINDOWS_CREATION_SLACK_MS = 5_000;
+
+/** Windows: whether the process now holding the pid can be the lease's owner; unknown (null) creation time counts as yes. */
+export function windowsCreationFitsLease(createdMs, leaseCreatedAt) {
+  if (createdMs === null) return true;
+  return createdMs < leaseCreatedAt + WINDOWS_CREATION_SLACK_MS;
 }
 
 function unlinkExact(path, message) {
@@ -612,7 +654,7 @@ function validateChildDelegation(dataDir, encoded) {
     && owner.pid === capability.pid
     && owner.token === capability.token
     && sameMachine(owner, dataDir)
-    && ownerIsAlive(owner));
+    && ownerIsAlive(owner, process.ppid));
   if (!matchesLiveParent(readOwner(parentLeasePath))) {
     throw invalid();
   }
@@ -709,7 +751,7 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
     },
     utilityServerLeaseEnvironment() {
       if (released) throw leaseError("OpenMausBot cannot delegate a released data-directory lease.");
-      return Object.freeze({ [CHILD_LEASE_ENV]: capabilityFor(owner) });
+      return Object.freeze({ [CHILD_LEASE_ENV]: capabilityFor(owner), [CHILD_HOST_ENV]: hostIdentityFor(owner) });
     },
   });
 }
@@ -744,7 +786,30 @@ export function clearRecordsFromEarlierRunOfThisContainer(dataDir) {
   return clearRecords(dataDir, (record) => record.host === hostname() && record.boot === boot && typeof record.ns === "string" && record.ns !== ns);
 }
 
-function clearRecords(dataDir, stale) {
+/**
+ * For a folder the app makes for this computer alone and never carries anywhere (own-folder-lease.mjs): a record another
+ * machine wrote there came with the folder (a home folder copied from another Mac, or restored from its backup), so no
+ * process behind it can still be running on it, as long as nothing else can reach the folder. Removes such records, the
+ * delegated child's included, and returns their holders, only on proof of both: the record names a machine id, this
+ * machine has one, and they differ; and the folder is on a volume only this Mac mounts that no sync service mirrors.
+ * A record with no machine id stays, whatever its host name: it may be this machine's own live server, written when the
+ * id could not be read. This machine's records stay: acquireDataDirLease() refuses a live one and recovers a dead one.
+ * Nothing is removed on Windows or Linux, where nothing here can tell that the folder is this computer's alone.
+ * `removed(holder)`: told of each record as it is removed, so one removed before a later record stops this (it throws on
+ * a record that can't be read) is still known. `local`, `machine`: for tests.
+ */
+export function clearRecordsAnotherMachineLeftInOwnFolder(dataDir, { removed, local = (dir) => process.platform === "darwin" && onLocalUnsyncedMacVolume(dir), machine = machineId } = {}) {
+  let alone;
+  const stale = (record) => {
+    const mine = machine();
+    if (typeof mine !== "string" || typeof record.machine !== "string" || record.machine === mine) return false;
+    // Asked once, and only when there is such a record: it starts `df` and `mount`.
+    return (alone ??= local(dataDir) === true);
+  };
+  return [...clearRecords(dataDir, stale, removed), ...clearRecords(join(dataDir, DELEGATED_CHILD_DIR), stale, removed)];
+}
+
+function clearRecords(dataDir, stale, removed = () => {}) {
   validateDataDir(dataDir);
   let entries;
   try {
@@ -764,12 +829,59 @@ function clearRecords(dataDir, stale) {
     if (!record || !stale(record)) continue;
     unlinkExact(path, "OpenMausBot could not remove the data-directory record another machine left.");
     cleared.push({ path, host: record.host, pid: record.pid });
+    removed(cleared.at(-1));
   }
   return cleared;
 }
 
+/**
+ * Who holds the data directory's lease, read only (`openmausbot doctor`): "none"; "alive", a running process on this
+ * machine; "dead", a process of this machine that is gone, which the next acquireDataDirLease() retires; "other-machine";
+ * or "invalid", a record that cannot be read, which acquireDataDirLease() refuses. Never changes a file.
+ */
+export function describeDataDirLease(dataDir) {
+  const path = join(validateDataDir(dataDir), LEASE_NAME);
+  let owner;
+  try {
+    owner = readOwner(path);
+  } catch {
+    return { state: "invalid", path };
+  }
+  if (!owner) return { state: "none", path };
+  const holder = { path, pid: owner.pid, host: owner.host, createdAt: owner.createdAt };
+  if (!sameMachine(owner, dataDir)) return { state: "other-machine", ...holder };
+  try {
+    return { state: ownerIsAlive(owner) ? "alive" : "dead", ...holder };
+  } catch {
+    // Liveness that cannot be told is taken as alive, as acquiring would refuse it.
+    return { state: "alive", ...holder };
+  }
+}
+
+function hostIdentityFor(owner) {
+  return `${owner.boot ?? "-"} ${owner.machine ?? "-"}`;
+}
+
+/** The parent's boot session and machine id, each kept only when well formed; read once and removed, like the capability. */
+export function consumeHostIdentity(environment) {
+  const value = environment[CHILD_HOST_ENV];
+  if (value === undefined) return null;
+  try { delete environment[CHILD_HOST_ENV]; } catch {}
+  const [boot, machine, extra] = String(value).split(" ");
+  if (extra !== undefined) return null;
+  return {
+    boot: boot === "-" ? null : normalizeBootId(boot) === boot ? boot : undefined,
+    machine: machine === "-" ? null : MACHINE_ID.test(machine ?? "") ? machine : undefined,
+  };
+}
+
 export function acquireDataDirLeaseForProcess(dataDir, environment = process.env) {
+  const host = consumeHostIdentity(environment);
   const encoded = consumeChildCapability(environment);
+  if (encoded !== null && host) {
+    if (cachedBootSession === undefined && host.boot !== undefined) cachedBootSession = host.boot;
+    if (cachedMachineId === undefined && host.machine !== undefined) cachedMachineId = host.machine;
+  }
   return encoded === null
     ? acquireDataDirLease(dataDir)
     : validateChildDelegation(dataDir, encoded);

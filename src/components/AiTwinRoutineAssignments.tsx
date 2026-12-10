@@ -6,6 +6,7 @@ import {
 } from "../../shared/twin-routine";
 import type { AiTwinProfile } from "../../shared/ai-twin";
 import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
+import { Select } from "./Select";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
 
@@ -81,7 +82,7 @@ export function AiTwinRoutineAssignments({ twin }: { twin: AiTwinProfile }) {
       {open && (
         <div className="mt-3 space-y-3 text-sm">
           <p>{t("settings.aiTwin.routineHelp")}</p>
-          <select
+          <Select
             aria-label={t("settings.aiTwin.routines")}
             value={selected}
             onChange={(e) => choose(e.target.value)}
@@ -93,7 +94,7 @@ export function AiTwinRoutineAssignments({ twin }: { twin: AiTwinProfile }) {
                 {r.name} · {r.executor}
               </option>
             ))}
-          </select>
+          </Select>
           {routine && (
             <>
               <label className="block">
@@ -107,7 +108,7 @@ export function AiTwinRoutineAssignments({ twin }: { twin: AiTwinProfile }) {
                   onChange={(e) => setJob(e.target.value)}
                 />
               </label>
-              <select
+              <Select
                 aria-label={t("settings.aiTwin.routineMode")}
                 value={mode}
                 disabled={pending}
@@ -121,7 +122,7 @@ export function AiTwinRoutineAssignments({ twin }: { twin: AiTwinProfile }) {
                 <option value="automatic" disabled={!routine.automatic}>
                   {t("settings.aiTwin.routineAuto")}
                 </option>
-              </select>
+              </Select>
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"

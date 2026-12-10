@@ -45,8 +45,40 @@ module.exports = async function verifyGenerated({ d, b, mobile, cfg, until, dela
       await js(peer, '(()=>{const f=document.querySelector("#draft");f.value='+JSON.stringify(cfg.question)+';f.dispatchEvent(new Event("input",{bubbles:true}));document.querySelector("#compose").requestSubmit();})()');
       await until(peer,'document.querySelector("#draft").value===""');
     }
+    async function approvePages(headingKey, fields) {
+      const { app } = require("electron");
+      const translate = require(require("node:path").join(cfg.root, "electron/native-text.cjs")).createNativeText({saved:"en",system:()=> "en"}).t;
+      const heading = translate(headingKey);
+      const details = [];
+      for (let page = 1; page <= 16; page++) {
+        let win;
+        for (let attempt = 0; attempt < 200; attempt++) {
+          win = d.getChildWindows().find(child => child.isModal() && child.getTitle().startsWith(heading + " (" + page + "/"));
+          if (win) break;
+          await delay(100);
+        }
+        assert.ok(win, "Expected the native owner review for " + heading);
+        app.focus({steal:true});
+        win.focus();
+        win.webContents.focus();
+        await until(win, 'document.hasFocus() && document.querySelector("pre")?.textContent && document.querySelectorAll("button")[1]?.disabled === false');
+        const review = await js(win, '(()=>{const b=document.querySelectorAll("button")[1].getBoundingClientRect();return {title:document.querySelector("h1").textContent,detail:document.querySelector("pre").textContent,x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)}})()');
+        details.push(review.detail);
+        const last = review.title.endsWith("(" + page + "/" + page + ")");
+        if (last) for (const field of fields) assert.ok(details.join("").replaceAll("\n","").includes(field), "Missing synthetic review field");
+        for (const type of ["mouseDown","mouseUp"]) win.webContents.sendInputEvent({type,x:review.x,y:review.y,button:"left",clickCount:1});
+        if (last) return;
+      }
+      throw Error("Unexpected number of native review pages");
+    }
+    async function reviewReply() {
+      await approvePages("personalInbox.confirmGeneration", [cfg.endpoint,"fixture-model",cfg.room,cfg.question]);
+      await approvePages("personalInbox.reviewGenerated", [cfg.room,cfg.question,cfg.answer]);
+    }
     const read = '(async()=>(await(await fetch("/api/rooms/'+cfg.room+'")).json()).posts.filter(p=>p.generatedReply).map(p=>p.body))()';
+    d.show();
     await send();
+    await reviewReply();
     await until(peer, '('+read+').then(rows=>rows.length===1)');
     assert.deepEqual(await js(peer,read),[cfg.answer]);
     await js(peer, 'document.querySelector('+selector+').click()');
@@ -64,6 +96,7 @@ module.exports = async function verifyGenerated({ d, b, mobile, cfg, until, dela
       assert.equal(renewed.id,first.id);
       assert(renewed.expires>first.expires && renewed.expires>Date.now());
       await send();
+      await reviewReply();
       expected.push(cfg.answer);
       await until(peer, '('+read+').then(rows=>rows.length===2)');
       assert.deepEqual(await js(peer,read),expected);

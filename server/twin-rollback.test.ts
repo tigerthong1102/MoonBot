@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { AI_TWIN_PRIVATE_DIR, createAiTwinStore } from "./ai-twin.ts";
+import { addHeldSecretScrubber } from "../shared/redact.ts";
+import { loadEnvironmentId } from "./environment.ts";
 import { exportTwinRollback } from "./twin-rollback.ts";
 
 const failure = vi.hoisted(() => ({ active: false }));
@@ -48,4 +50,51 @@ it("exports previous-version data and reattaches aliases only to unchanged lesso
   expect(result.lessons).toEqual([expect.objectContaining({ id: price!.id, aliases: ["What about Price?"] }), expect.objectContaining({ id: delivery!.id, answer: "Updated" })]);
   expect(result.lessons![1]?.aliases).toBeUndefined();
   expect(readFileSync(join(source, profile), "utf8")).toBe(original);
+});
+
+it("restores a current SQLite backup and rejects stale backups after withdrawal", async () => {
+  const { twinSqliteBackup, recoverTwinWorkspace } = await import("./twin-sqlite-backup.ts");
+  const data = mkdtempSync(join(tmpdir(), "twin-backup-data-")), output = mkdtempSync(join(tmpdir(), "twin-backup-out-"));
+  onTestFinished(() => { rmSync(data, { recursive: true, force: true }); rmSync(output, { recursive: true, force: true }); });
+  const workspace = loadEnvironmentId(data);
+  const store = createAiTwinStore(data, workspace);
+  let { view } = store.create({ creationId: randomUUID(), creationEpoch: "initial", name: "Workshop", createConsent: true });
+  for (let i = 0; i <= 80; i++) {
+    view = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "When is workshop " + i + " open?", answer: "On Tuesday.", saveAsLesson: true });
+  }
+  const removeScrubber = addHeldSecretScrubber(text => text.replaceAll("Workshop", "[held]").replaceAll("On Tuesday.", "[held]"));
+  try {
+    expect(store.get().lessons).toEqual([]);
+    expect(store.get().unavailableLessonIds).toHaveLength(81);
+    expect(store.lookupLesson({ id: view.twin!.id, revision: view.twin!.revision, question: view.lessons![0]!.question })).toBeNull();
+    const paused = store.pause({ id: view.twin!.id, revision: view.twin!.revision });
+    expect(paused.twin?.paused).toBe(true);
+    view = await store.update({ id: paused.twin!.id, revision: paused.twin!.revision, name: "Operations", style: "", paused: false }, async () => true);
+  } finally { removeScrubber(); }
+  view = store.get();
+  const snapshot = twinSqliteBackup("backup", data, output);
+  const file = join(data, "ai-twin", "sqlite-v4", "memory.sqlite");
+  const recovery = mkdtempSync(join(tmpdir(), "twin-cold-recovery-"));
+  onTestFinished(() => rmSync(recovery, { recursive: true, force: true }));
+  const authority = join(data, "ai-twin", "sqlite-v4", "authority");
+  recoverTwinWorkspace(recovery, snapshot, authority);
+  const restored = createAiTwinStore(recovery, loadEnvironmentId(recovery));
+  expect(restored.get().lessons).toHaveLength(81);
+  const releaseScrubber = addHeldSecretScrubber(text => text.replaceAll("Workshop", "[held]").replaceAll("On Tuesday.", "[held]"));
+  try {
+    const removed = restored.forgetLesson({ id: view.twin!.id, revision: view.twin!.revision, lessonId: view.lessons![0]!.id });
+    expect(removed.unavailableLessonIds).toHaveLength(80);
+    expect(restored.delete({ id: removed.twin!.id, revision: removed.twin!.revision }).twin).toBeNull();
+  } finally { releaseScrubber(); }
+  rmSync(file);
+  expect(twinSqliteBackup("restore", data, snapshot)).toBe(file);
+  expect(store.get().lessons).toHaveLength(81);
+  expect(() => exportTwinRollback(data, output)).toThrow("80 lessons");
+  view = store.forgetLesson({ id: view.twin!.id, revision: view.twin!.revision, lessonId: view.lessons![80]!.id });
+  expect(() => twinSqliteBackup("restore", data, snapshot)).toThrow();
+  rmSync(join(recovery, "ai-twin"), { recursive: true });
+  expect(() => recoverTwinWorkspace(recovery, snapshot, authority)).toThrow();
+  const previous = exportTwinRollback(data, output);
+  expect(createAiTwinStore(previous.root, workspace).get().lessons).toHaveLength(80);
+  expect(store.get().lessons).toHaveLength(80);
 });

@@ -288,7 +288,11 @@ class CompanionClient(
             AiTwinAction.Exact -> 130L
             AiTwinAction.Semantic, AiTwinAction.Draft -> 200L
         }
-        return client.send(client.makeRequest("POST", "/api/ai-twin/$path", body = body), client.twinRequestClient(timeout))
+        return client.send(client.makeRequest("POST", "/api/ai-twin/$path", body = body), client.twinRequestClient(timeout)) { error ->
+            if (error.error == "twin_source_verifying" && error.verification in setOf("scanning", "workspace_changed", "incomplete")) {
+                AiTwinAnswer(verification = error.verification)
+            } else null
+        }
     }
 
     suspend fun config(): ConfigStatus = send(makeRequest("GET", "/api/config"))
@@ -949,9 +953,16 @@ class CompanionClient(
         request: Request,
         requestClient: OkHttpClient = actionClient,
         mobileAuth: MobileAuthStep? = null,
+        noinline recoverConflict: ((APIErrorBody) -> T?)? = null,
     ): T {
         val raw = perform(request, requestClient)
         if (mobileAuth != null && raw.code !in 200..299) throw mobileAuth.error(raw.code)
+        if (raw.code == 409 && recoverConflict != null) {
+            val body = try {
+                CompanionJson.decodeFromString<APIErrorBody>(raw.data.toString(Charsets.UTF_8))
+            } catch (_: SerializationException) { null }
+            if (body != null) recoverConflict(body)?.let { return it }
+        }
         check(raw)
         return try {
             CompanionJson.decodeFromString(raw.data.toString(Charsets.UTF_8))

@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import * as atomic from "./atomic.ts";
 import { aliasFingerprint, createAiTwinStore } from "./ai-twin.ts";
 
-it("requires explicit consent, preserves it across current writes and fails closed after old-version edits", () => {
+it("requires explicit consent, preserves it across current writes and fails closed after old-version edits", async () => {
   const directory = mkdtempSync(join(tmpdir(), "twin-personal-scope-"));
   try {
     const store = createAiTwinStore(directory, "fixture");
@@ -15,7 +15,7 @@ it("requires explicit consent, preserves it across current writes and fails clos
     view = store.setAllPersonal({ id: view.twin!.id, revision: view.twin!.revision, enabled: true });
     expect(view.controls?.allPersonal).toBe(true);
     expect(() => store.setLearning({ id: view.twin!.id, revision: view.twin!.revision, thread: "source", enabled: false })).toThrow();
-    view = store.update({ ...view.twin!, name: "Twin", style: "", paused: false });
+    view = await store.update({ ...view.twin!, name: "Twin", style: "", paused: false }, async () => true);
     expect(createAiTwinStore(directory, "fixture").get().controls?.allPersonal).toBe(true);
     const path = join(directory, "ai-twin", "profile.json");
     const profile = JSON.parse(readFileSync(path, "utf8"));
@@ -107,7 +107,7 @@ it.skipIf(process.platform === "win32")("refuses a symlinked permission file", (
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-it("does not write the scope file for unrelated edits without an active grant", () => {
+it("does not write the scope file for unrelated edits without an active grant", async () => {
   const directory = mkdtempSync(join(tmpdir(), "twin-personal-unrelated-"));
   try {
     const store = createAiTwinStore(directory, "fixture");
@@ -118,7 +118,7 @@ it("does not write the scope file for unrelated edits without an active grant", 
       return write(path, ...args);
     });
     try {
-      const updated = store.update({ ...view.twin!, name: "Renamed", style: "", paused: false });
+      const updated = await store.update({ ...view.twin!, name: "Renamed", style: "", paused: false }, async () => true);
       expect(updated.twin?.name).toBe("Renamed");
       store.delete({ id: updated.twin!.id, revision: updated.twin!.revision });
       expect(store.get().twin).toBeNull();

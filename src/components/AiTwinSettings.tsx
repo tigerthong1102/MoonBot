@@ -1,6 +1,6 @@
 import { AiTwinPairing, updateTwinPairingPanel, type TwinPairingPanelState } from "./AiTwinPairing";
 import { AiTwinZaloOwnerStyle } from "./AiTwinZaloOwnerStyle";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
 import { AI_TWIN_NAME_MAX, AI_TWIN_PATH, AI_TWIN_STYLE_MAX, type AiTwinLearningExample, type AiTwinView } from "../../shared/ai-twin";
 import { t } from "@/lib/i18n";
 import { randomUuid } from "@/lib/random-uuid";
@@ -12,12 +12,26 @@ import { AiTwinPreview } from "./AiTwinPreview";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Card, SETTINGS_INPUT, SettingsField } from "./SettingsPrimitives";
 
+type ProfileState = { view: AiTwinView | null; lessonKey: string };
+type ProfileRead = { view: AiTwinView | null; expected?: AiTwinView };
+function applyProfile(previous: ProfileState, read: ProfileRead): ProfileState {
+  if (read.expected && previous.view !== read.expected) return previous;
+  const ids = new Set(read.view?.lessons?.map(lesson => lesson.id));
+  const onlyAdded = read.expected && read.expected.twin?.id === read.view?.twin?.id &&
+    (read.expected.lessons ?? []).every(lesson => ids.has(lesson.id));
+  return { view: read.view, lessonKey: onlyAdded ? previous.lessonKey : [...ids].join(",") };
+}
+
 export function AiTwinSettings() {
-  const [view, setView] = useState<AiTwinView | null>(null);
+  const [{ view, lessonKey: visibleLessons }, dispatchView] = useReducer(applyProfile, { view: null, lessonKey: "" });
+  const setView = (next: AiTwinView | null) => dispatchView({ view: next });
   const lastView = useRef(view);
   lastView.current = view;
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [learningRefresh, setLearningRefresh] = useState(0);
+  const [profileRetry, setProfileRetry] = useState(0);
+  const [profileScanPaused, setProfileScanPaused] = useState(false);
+  const savedChecks = useRef({ attempts: 0, retry: 0, twin: "" });
   const [example, setExample] = useState<AiTwinLearningExample | null>(null);
   const [sourceUnavailable, setSourceUnavailable] = useState<string | null>(null);
   const [lessonPending, setLessonPending] = useState(false);
@@ -28,7 +42,7 @@ export function AiTwinSettings() {
   const [pairing, setPairing] = useState<{ version: string; panel: TwinPairingPanelState }>();
   const [deleteVersion, setDeleteVersion] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<"load" | "save" | "conflict" | "migration" | "review" | null>(null);
+  const [error, setError] = useState<"load" | "save" | "conflict" | "migration" | "sensitive" | "review" | null>(null);
   const requestKey = useRef<string | null>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -46,7 +60,6 @@ export function AiTwinSettings() {
       setLoadAttempt(attempt => attempt + 1);
     } else setView(next);
   };
-  const visibleLessons = (view?.lessons ?? []).map(lesson => lesson.id).join(",");
   const twin = view?.twin;
   const version = view && (twin ? `profile:${twin.id}:${twin.revision}` : `creation:${view.creationEpoch}`);
   const pairingVersion = twin && !twin.paused ? version : null;
@@ -126,6 +139,35 @@ export function AiTwinSettings() {
   const editing = activeDraft !== null;
   useEffect(() => { if (editing) nameInput.current?.focus(); }, [editing]);
 
+  useEffect(() => {
+    const checks = savedChecks.current;
+    if (!view?.savedVerification || checks.twin !== twin?.id) {
+      checks.attempts = 0;
+      checks.twin = twin?.id ?? "";
+      setProfileScanPaused(false);
+    }
+    if (!view?.savedVerification || pending || lessonPending || editing || confirming || document.visibilityState === "hidden") return;
+    const manual = checks.retry !== profileRetry;
+    if (!manual && (view.savedVerification !== "scanning" || profileScanPaused)) return;
+    if (!manual && checks.attempts >= 8) { setProfileScanPaused(true); return; }
+    const abort = new AbortController();
+    const timer = window.setTimeout(async () => {
+      if (manual) { checks.retry = profileRetry; checks.attempts = 0; }
+      checks.attempts++;
+      try {
+        const next = await api<AiTwinView>(AI_TWIN_PATH, { signal: abort.signal, timeoutMs: TWIN_REVIEW_TIMEOUT_MS, background: true });
+        if (!abort.signal.aborted) dispatchView({ view: next, expected: view });
+      } catch (reason) {
+        if (abort.signal.aborted) return;
+        if (reason instanceof ApiError && [401, 403, 404].includes(reason.status)) {
+          dispatchView({ view: null, expected: view });
+          setError(reason.status === 404 ? null : "load");
+        } else setProfileScanPaused(true);
+      }
+    }, manual ? 0 : 500);
+    return () => { window.clearTimeout(timer); abort.abort(); };
+  }, [view, twin?.id, pending, lessonPending, editing, confirming, profileRetry, profileScanPaused]);
+
   async function reload() {
     try {
       const result = await api<AiTwinView>(AI_TWIN_PATH, { timeoutMs: TWIN_REVIEW_TIMEOUT_MS });
@@ -174,6 +216,8 @@ export function AiTwinSettings() {
         setError("review");
       } else if (reason instanceof ApiError && reason.body?.error === "twin_alias_migration_required") {
         setError("migration");
+      } else if (reason instanceof ApiError && reason.body?.error === "twin_lesson_sensitive") {
+        setError("sensitive");
       } else {
         setError("save");
       }
@@ -195,7 +239,7 @@ export function AiTwinSettings() {
   }
 
   if (!view && error !== "load") return null;
-  const writeError = error === "review" ? t("settings.aiTwin.reviewDeclined") : error === "conflict" ? t("settings.aiTwin.conflict") :
+  const writeError = error === "review" ? t("settings.aiTwin.reviewDeclined") : error === "sensitive" ? t("settings.aiTwin.lessonSensitive") : error === "conflict" ? t("settings.aiTwin.conflict") :
     error === "save" ? t("settings.aiTwin.saveError") : error === "migration" ? t("settings.aiTwin.migrationRequired") : null;
   return (
     <Card title={t("settings.aiTwin.title")} subtitle={t("settings.aiTwin.subtitle")}>
@@ -251,6 +295,13 @@ export function AiTwinSettings() {
             }}
           />}
           {sourceUnavailable === twin.id && <p ref={sourceNotice} role="alert" tabIndex={-1} className="text-[12px] text-danger">{t("settings.aiTwin.sourceReviewNeeded")}</p>}
+          {view?.savedVerification && <div>
+            <p role="status" className="text-[13px] text-ink-secondary">{t(profileScanPaused ? "settings.aiTwin.scanPaused" :
+              view.savedVerification === "workspace_changed" ? "settings.aiTwin.scanChanged" : "settings.aiTwin.limitedLessonView")}</p>
+            {(profileScanPaused || view.savedVerification !== "scanning") && <button type="button" className="ui-button"
+              disabled={pending || lessonPending || editing || confirming}
+              onClick={() => { setProfileScanPaused(false); setProfileRetry(value => value + 1); }}>{t("settings.aiTwin.continueScanning")}</button>}
+          </div>}
           <AiTwinLessons key={"lessons:" + twin.id + ":" + visibleLessons} twin={twin} lessons={view?.lessons ?? []} unavailable={view?.unavailableLessonIds} allowedSources={automaticLearning ? undefined : view?.controls?.sourceIds} onSourceUnavailable={() => { if (current() && reviewSerial.current === reviewGeneration) setSourceUnavailable(twin.id); }} onPendingChange={value => { if (current()) setLessonPending(value); }}
             changed={accept} refresh={() => { if (!current()) return; if (reviewSerial.current === reviewGeneration) { reviewSerial.current++; setExample(null); } setLearningRefresh(value => value + 1); void reload(); }}
             refreshLearning={() => { if (!current()) return; if (reviewSerial.current === reviewGeneration) { reviewSerial.current++; setExample(null); } setLearningRefresh(value => value + 1); }} example={reviewableExample} />

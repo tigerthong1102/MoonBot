@@ -2,6 +2,7 @@ const { app, BrowserWindow, session, ipcMain, dialog } = require("electron");
 const { readFileSync } = require("node:fs"),
   path = require("node:path"),
   assert = require("node:assert/strict");
+const { pathToFileURL } = require("node:url");
 const cfg = JSON.parse(readFileSync(process.argv.at(-1), "utf8"));
 assert.equal(new URL(cfg.origin).hostname, "127.0.0.1");
 assert.equal(new URL(cfg.local).hostname, "127.0.0.1");
@@ -25,7 +26,7 @@ async function until(win, js) {
 app
   .whenReady()
   .then(async () => {
-    const { createPersonalInbox } = await import(path.join(cfg.root, "electron/personal-inbox-view.mjs"));
+    const { createPersonalInbox } = await import(pathToFileURL(path.join(cfg.root, "electron/personal-inbox-view.mjs")));
     const local = require(path.join(cfg.root, "electron/local-origin.cjs"));
     local.setLocalOrigin(cfg.desktopOrigin);
     const d = new BrowserWindow({
@@ -81,7 +82,9 @@ app
       ipcMain.on(name, (e) => {
         e.returnValue = null;
       });
+    const { fixtureProof } = await import(pathToFileURL(path.join(cfg.root, "server/testing/twin-inbox-proof.ts")));
     createPersonalInbox({
+      inboxProof: (route, body) => ({ "x-twin-inbox-proof": fixtureProof(cfg.inboxKey, body ? "POST" : "GET", route, body ?? null) }),
       window: () => d,
       locale: () => "en",
       languageKey: () => "en",

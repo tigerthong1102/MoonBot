@@ -1,5 +1,5 @@
 import { createStoreThreadReads } from "./store-thread-reads.ts";
-import { existsSync, readFileSync, mkdirSync, rmSync } from "node:fs"; import { createHash } from "node:crypto"; import { boundedActivePath, boundedCompleteEvidence } from "./bounded-active-path.ts";
+import { existsSync, readFileSync, mkdirSync, rmSync } from "node:fs"; import { createHash } from "node:crypto"; import { activeMessagePath, boundedActivePath, boundedCompleteEvidence, chargeCachedTwinHistory } from "./bounded-active-path.ts";
 import { persistedPin, tightenRegistryFile } from "./store-persistence-helpers.ts";
 import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
 import { OwnedFile, writeFileAtomic } from "./atomic.ts"; import { saveLater, saveSoon, supersedeLaterSave } from "./save-batch.ts"; import { discardTranscriptFiles, messagesFile, resetTranscriptState } from "./transcript-cleanup.ts";
@@ -1041,6 +1041,7 @@ export class Store {
 
   messagesTail(threadId: string, limit: number) { return this.threadReads.messagesTail(threadId, limit); }
   readonly twinOwnerHistoryPage = this.threadReads.twinOwnerHistoryPage;
+  readonly desktopLinearEvidence = mdb.readDesktopLinearEvidence;
   readonly twinLinearEvidence = this.threadReads.linearEvidence;
   readonly boundedRecentTwinPath = this.threadReads.boundedRecentTwinPath;
 
@@ -1059,19 +1060,24 @@ export class Store {
   }
 
   activePath(threadId: string): Message[] {
-    const t = this.thread(threadId);
-    const byId = new Map(t.messages.map((m) => [m.id, m]));
-    const path: Message[] = [];
-    let cur = t.activeLeafId ? byId.get(t.activeLeafId) : undefined;
-    while (cur) {
-      path.push(cur);
-      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
-    }
-    return path.reverse();
+    return activeMessagePath(this.thread(threadId));
   }
   readonly savedSourcePath = mdb.readSavedSourcePath;
 
-  boundedActivePath(threadId: string, limit: number, maxRowBytes: number, requireComplete = false, onHistory?: (history: Message[]) => void, omitBotText = false): Message[] | null { const state = this.threads.get(threadId) ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes); if (onHistory) { const complete = requireComplete ? boundedCompleteEvidence(state, limit, maxRowBytes) : null; if (complete) onHistory(complete.history); return complete?.path ?? null; } return boundedActivePath(state, limit, maxRowBytes, requireComplete, omitBotText) ?? (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes, omitBotText) : null); }
+  boundedActivePath(threadId: string, limit: number, maxRowBytes: number, requireComplete = false, onHistory?: (history: Message[]) => void, omitBotText = false, budget?: { rows: number; bytes: number }): Message[] | null {
+    if (budget && (budget.rows <= 0 || budget.bytes <= 0)) return null;
+    const cached = this.threads.get(threadId);
+    const state = cached ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes, budget);
+    if (budget && cached && !chargeCachedTwinHistory(cached.messages, limit, budget)) return null;
+    if (budget && !cached && !state.activeLeafId && "hasMore" in state && state.hasMore) return null;
+    if (onHistory) {
+      const complete = requireComplete ? boundedCompleteEvidence(state, limit, maxRowBytes) : null;
+      if (complete) onHistory(complete.history);
+      return complete?.path ?? null;
+    }
+    return boundedActivePath(state, limit, maxRowBytes, requireComplete, omitBotText) ??
+      (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes, omitBotText, undefined, undefined, budget) : null);
+  }
 
   markTerminalAssistantMessage(threadId: string, turnId: string): Message | null {
     const path = this.activePath(threadId);

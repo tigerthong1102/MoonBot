@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
@@ -283,12 +283,14 @@ describe("Auto rooms ask the decision model who answers", { timeout: 90_000 }, (
     expect(JSON.parse(dump).env).not.toHaveProperty("OMB_JEV_API_KEY");
     expect(dump).not.toContain(KEY);
     const dir = join(data, "decider-log");
-    const log = readdirSync(dir).map((name) => readFileSync(join(dir, name), "utf8")).join("");
-    const rows = log.trim().split("\n").map((line) => JSON.parse(line));
-    expect(rows.some((row) => row.seam === "roomRouting" && row.ok && row.choice === bots.Theo!.id)).toBe(true);
-    expect(rows.some((row) => row.seam === "roomRouting" && !row.ok && row.reason === "overloaded")).toBe(true);
-    expect(log).not.toContain(KEY);
-    expect(log).not.toContain("Safari");
+    await vi.waitFor(() => {
+      const log = readdirSync(dir).map((name) => readFileSync(join(dir, name), "utf8")).join("");
+      const rows = log.trim().split("\n").map((line) => JSON.parse(line));
+      expect(rows.some((row) => row.seam === "roomRouting" && row.ok && row.choice === bots.Theo!.id)).toBe(true);
+      expect(rows.some((row) => row.seam === "roomRouting" && !row.ok && row.reason === "overloaded")).toBe(true);
+      expect(log).not.toContain(KEY);
+      expect(log).not.toContain("Safari");
+    }, { timeout: 5_000 });
     expect(output).not.toContain(KEY);
   });
 
@@ -405,11 +407,13 @@ describe("Auto rooms ask the decision model who answers", { timeout: 90_000 }, (
       expect(jevRequests.every((jevRequest) => jevRequest.auth !== `Bearer ${OR_KEY}`)).toBe(true);
 
       const dir = join(data, "decider-log");
-      const log = readdirSync(dir).map((name) => readFileSync(join(dir, name), "utf8")).join("");
-      const rows = log.trim().split("\n").map((line) => JSON.parse(line));
-      expect(rows.some((row) => row.provider === "openrouter" && row.model === MODEL && row.seam === "roomRouting" && row.ok && row.choice === bots.Theo!.id)).toBe(true);
-      expect(log).not.toContain(OR_KEY);
-      expect(log).not.toContain("pricing page");
+      await vi.waitFor(() => {
+        const log = readdirSync(dir).map((name) => readFileSync(join(dir, name), "utf8")).join("");
+        const rows = log.trim().split("\n").map((line) => JSON.parse(line));
+        expect(rows.some((row) => row.provider === "openrouter" && row.model === MODEL && row.seam === "roomRouting" && row.ok && row.choice === bots.Theo!.id)).toBe(true);
+        expect(log).not.toContain(OR_KEY);
+        expect(log).not.toContain("pricing page");
+      }, { timeout: 5_000 });
       expect(output).not.toContain(OR_KEY);
     });
 
@@ -419,8 +423,10 @@ describe("Auto rooms ask the decision model who answers", { timeout: 90_000 }, (
       expect(replies.map((reply) => reply.from!.name)).toEqual(["Ravi"]);
       expect(replies[0]!.routedBy).toBeUndefined();
       const dir = join(data, "decider-log");
-      const rows = readdirSync(dir).map((name) => readFileSync(join(dir, name), "utf8")).join("").trim().split("\n").map((line) => JSON.parse(line));
-      expect(rows.some((row) => row.provider === "openrouter" && !row.ok && row.reason === "http_error" && row.status === 402)).toBe(true);
+      await vi.waitFor(() => {
+        const rows = readdirSync(dir).map((name) => readFileSync(join(dir, name), "utf8")).join("").trim().split("\n").map((line) => JSON.parse(line));
+        expect(rows.some((row) => row.provider === "openrouter" && !row.ok && row.reason === "http_error" && row.status === 402)).toBe(true);
+      }, { timeout: 5_000 });
     });
 
     it("a decisions model is tested through the Decisions API, and saved with its API", async () => {

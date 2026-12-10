@@ -1,9 +1,21 @@
 import { expect, it } from "vitest";
-import { hasAmbiguousTwinAnswerQuestion, hasInlineTwinAnswer, recentTwinStyle, twinEvidenceHash, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
+import { hasAmbiguousTwinAnswerQuestion, hasInlineTwinAnswer, recentTwinStyle, twinEvidenceHash, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "./ai-twin-learning.ts";
 import { addHeldSecretScrubber } from "../shared/redact.ts";
 import { twinSourceIndex } from "./ai-twin-lesson-sources.ts";
 
 const sample = (message: string, text: string, ts: number, thread = "private"): TwinLearningRow => ({ thread, message, text, ts });
+
+it("does not suggest a credential answer from inline or parent questions", () => {
+  for (const rows of [
+    [sample("pair", "Q: What is my password?\nA: swordfish", 1)],
+    [sample("question", "Mật khẩu của tôi là gì?", 1), { ...sample("reply", "swordfish", 2), replyToId: "question" }],
+  ]) expect(twinLearningView([], [], rows).examples).toEqual([]);
+});
+
+it("excludes recognizable PIN and Basic credentials from learning samples", () => {
+  for (const text of ["My PIN is 1234", '{"pin":"1234"}', "Basic dXNlcjpwYXNz"]) expect(twinLearningSample(text, true)).toBeUndefined();
+  expect(twinLearningSample("Pin this document for later.", true)).toBe("Pin this document for later.");
+});
 
 it("checks long whitespace-heavy questions without matching an answer", () => {
   expect(hasInlineTwinAnswer(`Q: ${" ".repeat(100_000)}unfinished`)).toBe(false);
@@ -456,7 +468,8 @@ it("does not follow an acknowledgment as an answer ancestor", () => {
   const followup = { ...sample("followup", "Actually, I meant thanks to the other team.", 4), replyToId: "thanks" };
   const result = twinLearningView([], [], [question, answer, thanks, followup]);
   expect(result.conflictingQuestions).toBeUndefined();
-  expect(result.examples.some(entry => entry.message === "answer")).toBe(true);
+  expect(result.incompleteSources).toContain("private");
+  expect(result.examples).toEqual([]);
 });
 
 it("recognizes a correction to a multiline answer without pausing unrelated sources", () => {

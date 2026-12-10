@@ -1,3 +1,4 @@
+import { MAX_TWIN_HISTORY_MESSAGES } from "./twin-evidence-limits.ts";
 import { existsSync } from "node:fs";
 import type { StatementSync } from "node:sqlite";
 import type { Message } from "./store.ts";
@@ -22,9 +23,19 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     return { message, screenBytes: screen || botText ? row.actual_size : 0 };
   }
 
-  function readBoundedThreadTail(threadId: string, legacyFile: string, limit: number, maxRowBytes: number): Tail {
+  function readBoundedThreadTail(threadId: string, legacyFile: string, limit: number, maxRowBytes: number, budget?: { rows: number; bytes: number }): Tail {
     const rows = prepared("SELECT id, kind, role, octet_length(json) AS size, CASE WHEN octet_length(json) <= ? THEN json ELSE NULL END AS small_json FROM messages WHERE thread_id = ? ORDER BY rowid DESC LIMIT ?")
-      .all(maxRowBytes, threadId, limit + 1) as Meta[];
+      .all(budget ? 0 : maxRowBytes, threadId, Math.min(limit + 1, budget?.rows ?? Infinity)) as Meta[];
+    if (budget) {
+      const capped = budget.rows <= limit && rows.length === budget.rows;
+      budget.rows -= rows.length;
+      const bytes = rows.reduce((sum, row) => sum + row.size, 0);
+      if (bytes > budget.bytes || capped) {
+        budget.bytes = Math.max(0, budget.bytes - bytes);
+        return { messages: [], activeLeafId: null, hasMore: true };
+      }
+      budget.bytes -= bytes;
+    }
     if (!rows.length) return { messages: [], activeLeafId: null, hasMore: !prepared("SELECT 1 FROM cleared_transcripts WHERE thread_id = ?").get(threadId) && existsSync(legacyFile) };
     const hasMore = rows.length > limit;
     if (hasMore) rows.length = limit;
@@ -44,7 +55,7 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     return { messages, activeLeafId, hasMore };
   }
 
-  function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number, omitBotText = false, targets?: readonly string[], unresolved?: (line: Message, referenced: ReadonlySet<string>) => boolean): Message[] | null {
+  function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number, omitBotText = false, targets?: readonly string[], unresolved?: (line: Message, referenced: ReadonlySet<string>) => boolean, budget?: { rows: number; bytes: number }): Message[] | null {
     const path: Message[] = [], seen = new Set<string>();
     let screenBytes = 0;
     const wanted = targets && new Map(targets.map(target => [target, 2]));
@@ -54,7 +65,13 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     while (id) {
       if (seen.has(id) || seen.size >= limit) return null;
       seen.add(id);
-      const row = prepared("SELECT kind, role, octet_length(json) AS size, CASE WHEN octet_length(json) <= ? THEN json ELSE NULL END AS small_json FROM messages WHERE thread_id = ? AND id = ?").get(maxRowBytes, threadId, id) as Omit<Meta, "id"> | undefined;
+      if (budget && (budget.rows <= 0 || budget.bytes <= 0)) return null;
+      if (budget) budget.rows--;
+      const row = prepared("SELECT kind, role, octet_length(json) AS size, CASE WHEN octet_length(json) <= ? THEN json ELSE NULL END AS small_json FROM messages WHERE thread_id = ? AND id = ?").get(Math.min(maxRowBytes, budget?.bytes ?? maxRowBytes), threadId, id) as Omit<Meta, "id"> | undefined;
+      if (row && budget) {
+        if (row.size > budget.bytes) { budget.bytes = 0; return null; }
+        budget.bytes -= row.size;
+      }
       if (!row || (row.size > maxRowBytes && row.role === "bot" && (row.kind === "screen" || (omitBotText && row.kind === "text")) && screenBytes + row.size > MAX_BOUNDED_SCREEN_TOTAL_BYTES)) return null;
       if (wanted) {
         scannedBytes += row.size;
@@ -84,9 +101,9 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     return path.reverse();
   }
 
-  function readSavedSourcePath(threadId: string, targets: readonly string[], unresolved?: (line: Message, referenced: ReadonlySet<string>) => boolean): Message[] | null {
+  function readSavedSourcePath(threadId: string, targets: readonly string[], unresolved?: (line: Message, referenced: ReadonlySet<string>) => boolean, budget?: { rows: number; bytes: number }): Message[] | null {
     const state = prepared("SELECT active_leaf_id FROM thread_state WHERE thread_id = ?").get(threadId) as { active_leaf_id: string | null } | undefined;
-    return state?.active_leaf_id ? readBoundedActivePath(threadId, state.active_leaf_id, 32_768, 16_384, true, targets, unresolved) : null;
+    return state?.active_leaf_id ? readBoundedActivePath(threadId, state.active_leaf_id, 32_768, 16_384, true, targets, unresolved, budget) : null;
   }
 
   function readTwinLinearEvidence(threadId: string, last: string | null, users: ReadonlySet<string>): Message[] | null {
@@ -105,5 +122,30 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     return messages;
   }
 
-  return { readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath };
+  function readDesktopLinearEvidence(thread: string, last: string, ids: ReadonlySet<string>, fresh?: string, maxBytes = 16 * 1024 * 1024): Message[] | null | "budget" {
+    if (ids.size > MAX_TWIN_HISTORY_MESSAGES || prepared("SELECT active_leaf_id FROM thread_state WHERE thread_id=?").get(thread)?.active_leaf_id !== last) return null;
+    const after = fresh ? prepared("SELECT rowid AS pos FROM messages WHERE thread_id=? AND id=?").get(thread, fresh)?.pos : 0;
+    if (typeof after !== "number") return null;
+    const selected = JSON.stringify([...ids]);
+    if (maxBytes < 16 * 1024 * 1024) {
+      const size = prepared("SELECT coalesce(sum(octet_length(json)),0) AS bytes FROM messages WHERE thread_id=? AND rowid>? AND id IN (SELECT value FROM json_each(?))")
+        .get(thread, after, selected)?.bytes;
+      if (typeof size !== "number") return null;
+      if (size > maxBytes) return "budget";
+    }
+    const rows = prepared("SELECT id,kind,role,CASE WHEN octet_length(json)<=16384 THEN json END AS json FROM messages WHERE thread_id=? AND rowid>? AND id IN (SELECT value FROM json_each(?)) ORDER BY rowid")
+      .iterate(thread, after, selected);
+    const path: Message[] = [], seen = new Set<string>();
+    let bytes = 0;
+    for (const row of rows) {
+      if (typeof row.json !== "string" || (bytes += Buffer.byteLength(row.json)) > 16 * 1024 * 1024) return null;
+      const line = parse(row.json);
+      if (line.id !== row.id || line.role !== row.role || line.kind !== row.kind ||
+          (line.role === "user" && line.replyToId && !seen.has(line.replyToId))) return null;
+      path.push(line);
+      seen.add(line.id);
+    }
+    return path.length === ids.size ? path : null;
+  }
+  return { readDesktopLinearEvidence, readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath };
 }

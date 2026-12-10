@@ -2115,7 +2115,7 @@
   "settings.aiTwin.sourceChanged": "A verificação foi pausada porque as conversas salvas ou as permissões do dispositivo mudaram. Confira a fonte. Depois de restaurar um backup antigo, use uma nova conversa para ensinar o Twin.",
   "settings.aiTwin.personalTooLarge": "O aprendizado automático está pausado porque este espaço excede o limite atual de verificação. Você pode desativá-lo e selecionar conversas individuais.",
   "settings.aiTwin.enableDesktopAutomatic": "Permitir aprendizado em novas conversas no computador",
-  "settings.aiTwin.desktopAutomaticDisclosure": "Depois de ativar, crie uma nova conversa no aplicativo para computador. O Twin pode sugerir lições das mensagens que você digitar ali. Mensagens anteriores, importadas, do telefone e da fila ficam de fora. O Twin verifica até 32 conversas, cada uma com até 2.000 mensagens; um histórico total acima de 4.000 mensagens pode pausar as sugestões. Conversas com mensagens não verificadas ficam de fora. Você revisa cada sugestão antes de salvar.",
+  "settings.aiTwin.desktopAutomaticDisclosure": "Depois de ativar, comece uma nova conversa neste computador ou no seu próprio telefone pareado. Nos ajustes de Telefone, ative o AI Twin para cada telefone cujas novas mensagens deseja usar. Mensagens anteriores, importadas ou enfileiradas ficam de fora. O Twin verifica até 32 conversas em lotes e confirma a autoria de cada mensagem elegível. Uma conversa longa sem ramificações pode ser usada se suas mensagens e aquelas a que elas respondem couberem no limite de 2.000 mensagens e de memória. Cada lote verifica até 4.000 mensagens. Você pode continuar uma verificação pausada. Revise cada sugestão antes de salvar.",
   "settings.aiTwin.allPersonalDisclosure": "Permitir aprendizado com todas as conversas pessoais elegíveis, atuais e futuras. Mensagens de outras pessoas e conversas inelegíveis continuam excluídas. As sugestões ainda exigem sua revisão; isso não permite compartilhar nem enviar a provedores.",
   "settings.aiTwin.enableAllPersonal": "Permitir todas as conversas pessoais",
   "settings.aiTwin.allPersonalUnavailable": "O aprendizado automático com todas as conversas pessoais está indisponível no momento. Você pode selecionar conversas individuais.",
@@ -2132,6 +2132,7 @@
   "settings.aiTwin.lessonAliasesInvalid": "Use até 8 perguntas, cada uma com no máximo 250 caracteres.",
   "settings.aiTwin.lessonAliasesConflict": "As perguntas alternativas devem preservar os números, a negação e se pedem um motivo.",
   "settings.aiTwin.lessonEmpty": "Cada pergunta precisa ter pelo menos uma letra ou um número.",
+  "settings.aiTwin.lessonSensitive": "Remova senhas, chaves, dados de cartão e códigos de uso único antes de salvar.",
   "settings.aiTwin.addLesson": "Ensinar uma lição",
   "settings.aiTwin.editLesson": "Editar lição",
   "settings.aiTwin.forgetLesson": "Esquecer lição",
@@ -12537,5 +12538,14 @@
   "zaloOaReply.another": "Escrever outra resposta",
   "zaloOaPilot.existing": "Voltar às contas salvas",
   "zaloOaPilot.reauthorizeNeeded": "A autorização precisa ser renovada. O recebimento pode ser pausado até você autorizar esta OA novamente.",
-  "zaloOaPilot.reauthorize": "Autorizar esta OA novamente"
+  "zaloOaPilot.reauthorize": "Autorizar esta OA novamente",
+  "settings.aiTwin.scanPaused": "A verificação foi pausada. Continue quando quiser.",
+  "settings.aiTwin.scanChanged": "A verificação foi pausada porque os dados salvos continuaram mudando. Continue quando a atividade diminuir.",
+  "settings.aiTwin.lookupVerification": "Verificando a origem da lição salva antes de mostrar a resposta.",
+  "settings.aiTwin.retryLookup": "Continuar verificando a lição",
+  "settings.aiTwin.limitedLessonView": "Algumas lições salvas ainda precisam de verificação. Use a prévia de resposta para conferir uma pergunta específica.",
+  "remote.devices.twinOwner": "Usar minhas mensagens no AI Twin",
+  "remote.devices.twinOwnerDetail": "Ative somente no seu próprio aparelho. Novas mensagens que você digitar em conversas pessoais elegíveis podem gerar sugestões de lições. Desative para retirar as evidências deste aparelho.",
+  "remote.devices.twinOwnerAria": "Usar mensagens de {name} no AI Twin",
+  "remote.devices.twinRetry": "Tentar novamente a permissão do AI Twin"
 }

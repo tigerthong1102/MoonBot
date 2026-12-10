@@ -15,7 +15,9 @@ const root = dirname(dirname(fileURLToPath(import.meta.url))),
 const { Miniflare, convertV4MiniflareOptions } = createRequire(cf.resolve("wrangler/package.json"))("miniflare");
 const { build } = require("esbuild"),
   { unstable_splitSqlQuery } = cf("wrangler");
-const { launchVerificationServer } = await import(join(root, "scripts/control-omb.ts"));
+const { launchVerificationServer } = await import("./control-omb.ts");
+const { fixtureProof } = await import("../server/testing/twin-inbox-proof.ts");
+const inboxKey = randomBytes(32).toString("base64url");
 const scratch = mkdtempSync(join(tmpdir(), "sb-pair-ux-")),
   ownerToken = randomBytes(32).toString("base64url");
 const dropSignResponse = process.argv.includes("--drop-sign-response");
@@ -32,6 +34,7 @@ assert.ok(existsSync(executable), "Install Electron or set PAIR_FIXTURE_ELECTRON
 let fixture, mf, server, desktopServer, electron, providerServer;
 let signRequests = 0, droppedSignResponse = false;
 try {
+  await import("../cloudflare/control-plane/inbox/prepare-assets.mjs");
   const keyPath = join(scratch, "key.pem"),
     certPath = join(scratch, "cert.pem");
   execFileSync(
@@ -238,13 +241,16 @@ try {
     endpoint = "http://127.0.0.1:" + providerServer.address().port;
   }
   fixture = await launchVerificationServer({
+    OMB_TEST_TWIN_REVIEW: "approve",
+    OMB_TEST_INBOX_KEY: inboxKey,
     OMB_TEST_DESKTOP_OWNER_TOKEN: ownerToken,
     OMB_DEV_TRUST_LOCAL_BROWSER: "0",
   }, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, endpoint);
   async function twin(method = "GET", body, suffix = "") {
     return fetch(fixture.info.url + "/api/ai-twin" + suffix, {
       method,
-      headers: { "x-openmausbot-desktop-owner": ownerToken, "content-type": "application/json" },
+      headers: { "x-openmausbot-desktop-owner": ownerToken, "content-type": "application/json",
+        ...(suffix === "/inbox-exact-lessons" && { "x-twin-inbox-proof": fixtureProof(inboxKey, method, "/api/ai-twin" + suffix, body ?? null) }) },
       ...(body && { body: JSON.stringify(body) }),
     });
   }
@@ -280,7 +286,8 @@ try {
       },
       "/lessons",
     );
-    assert.equal(privateLesson.status, 200);
+    assert.equal(privateLesson.status, 409);
+    assert.equal((await privateLesson.json()).error, "twin_lesson_sensitive");
     const filtered = await (await twin("GET", undefined, "/inbox-exact-lessons")).json();
     assert.deepEqual(
       filtered.lessons.map((l) => l.question),
@@ -300,6 +307,7 @@ try {
       origin,
       cookies,
       ownerToken,
+      inboxKey,
       dropSignResponse,
       exact,
       generated, future, ongoing, rollback, renewalCycle, endpoint,

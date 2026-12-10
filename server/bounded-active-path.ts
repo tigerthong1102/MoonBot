@@ -75,3 +75,27 @@ export function boundedCompleteEvidence(state: { messages: Message[]; activeLeaf
   });
   return { path, history };
 }
+
+export function chargeCachedTwinHistory(messages: readonly Message[], limit: number, budget: { rows: number; bytes: number }): boolean {
+  const start = Math.max(0, messages.length - limit);
+  const count = messages.length - start;
+  if (count > budget.rows) { budget.rows = 0; return false; }
+  budget.rows -= count;
+  for (let index = start; index < messages.length; index++) {
+    const bytes = Buffer.byteLength(JSON.stringify(messages[index]));
+    if (bytes > budget.bytes) { budget.bytes = 0; return false; }
+    budget.bytes -= bytes;
+  }
+  return true;
+}
+
+export function activeMessagePath(t: { messages: Message[]; activeLeafId: string | null }): Message[] {
+  const byId = new Map(t.messages.map((m) => [m.id, m]));
+  const path: Message[] = [];
+  let cur = t.activeLeafId ? byId.get(t.activeLeafId) : undefined;
+  while (cur) {
+    path.push(cur);
+    cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+  }
+  return path.reverse();
+}

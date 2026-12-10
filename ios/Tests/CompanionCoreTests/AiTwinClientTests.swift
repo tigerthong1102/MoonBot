@@ -3,6 +3,7 @@ import XCTest
 @testable import CompanionCore
 
 private final class AiTwinRequestStub: URLProtocol {
+    static var lookupError = "twin_source_verifying"
     static var requests: [URLRequest] = []
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -10,12 +11,13 @@ private final class AiTwinRequestStub: URLProtocol {
 
     override func startLoading() {
         Self.requests.append(request)
+        let lookup = request.url?.path.hasSuffix("/lookup") == true
         let response = HTTPURLResponse(
-            url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"]
+            url: request.url!, statusCode: lookup ? 409 : 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"]
         )!
         let body = request.httpMethod == "GET"
             ? #"{"twin":{"id":"twin","name":"Owner","revision":2,"paused":false},"preview":{"key":"provider","name":"Fixture","model":"test"}}"#
-            : #"{"draft":"A private response"}"#
+            : lookup ? #"{"error":"\#(Self.lookupError)","verification":"scanning"}"# : #"{"draft":"A private response"}"#
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -39,13 +41,23 @@ final class AiTwinClientTests: XCTestCase {
         let status = try await client.aiTwin()
         let profile = try XCTUnwrap(status.twin)
         let provider = try XCTUnwrap(status.preview)
-        _ = try await client.askAiTwin(profile, question: "Private", action: .semantic, provider: provider)
+        let lookup = try await client.askAiTwin(profile, question: "Private", action: .semantic, provider: provider)
         let draft = try await client.askAiTwin(profile, question: "Private", action: .draft, provider: provider)
 
+        XCTAssertEqual(lookup.verification, "scanning")
         XCTAssertEqual(draft.draft, "A private response")
         XCTAssertEqual(AiTwinRequestStub.requests.map { $0.url?.host }, Array(repeating: "paired.example", count: 3))
         XCTAssertEqual(AiTwinRequestStub.requests.map { $0.value(forHTTPHeaderField: "Authorization") }, Array(repeating: "Bearer paired-token", count: 3))
         XCTAssertEqual(AiTwinRequestStub.requests.map { $0.url?.path }, ["/api/ai-twin", "/api/ai-twin/lookup", "/api/ai-twin/preview"])
         XCTAssertEqual(AiTwinRequestStub.requests.map(\.timeoutInterval), [130, 200, 200])
+        AiTwinRequestStub.lookupError = "twin_revision_changed"
+        defer { AiTwinRequestStub.lookupError = "twin_source_verifying" }
+        do {
+            _ = try await client.askAiTwin(profile, question: "Private", action: .semantic, provider: provider)
+            XCTFail("Unrelated conflicts must still fail")
+        } catch let APIError.status(code, message) {
+            XCTAssertEqual(code, 409)
+            XCTAssertEqual(message, "twin_revision_changed")
+        }
     }
 }

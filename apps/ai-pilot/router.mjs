@@ -1,3 +1,4 @@
+import { withPhoneClock } from "./mobile-clock.mjs";
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
 import { consumeMobileStream } from "./mobile-stream.mjs";
 import { digest, Fault } from "./ledger.mjs";
@@ -118,12 +119,13 @@ export function router(ledger, settings, http = fetch) {
     return json.key;
   }
   async function run(owner, id, body, config, stream, routine) {
-    const request = boundedRequest(body, config, owner);
+    const original = boundedRequest(body, config, owner);
+    const request = withPhoneClock(original, stream?.phoneClock);
     const reserve = maximumCost(request, config);
     if (settings.mobileOrigin && !config.managedLimits) throw new Fault(503, "managed_ai_paused");
     ledger.recoverPreparing();
     const token = randomUUID();
-    ledger.reserve(owner, id, digest(JSON.stringify(request)), reserve, request.model, config.managedLimits, { token, mobileThread:stream?.mobileThread ?? null, requireCurrentSession:stream?.requireCurrentSession, authorize:routine?.reserve });
+    ledger.reserve(owner, id, digest(JSON.stringify(original)), reserve, request.model, config.managedLimits, { token, mobileThread:stream?.mobileThread ?? null, requireCurrentSession:stream?.requireCurrentSession, authorize:routine?.reserve });
     try {
       return await dispatch(owner, id, request, config, stream, token, routine);
     } finally {

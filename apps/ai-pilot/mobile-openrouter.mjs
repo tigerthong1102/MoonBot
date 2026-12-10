@@ -1,3 +1,4 @@
+import { withPhoneClock } from "./mobile-clock.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import { migrateMobileProviders, personalUsage } from "./mobile-byok-ledger.mjs";
 import { parsePersonalJSON, personalCost } from "./mobile-byok-cost.mjs";
@@ -77,8 +78,9 @@ export function mobileOpenRouter(ledger, settings, http) {
     return info(session);
   }
   async function run(session, id, body, config, stream, expectedKeyHash) {
-    const request = boundedRequest(body, config, session.owner), reserve = maximumCost(request, config);
-    const fingerprint = digest(JSON.stringify(request));
+    const original = boundedRequest(body, config, session.owner);
+    const request = withPhoneClock(original, stream?.phoneClock), reserve = maximumCost(request, config);
+    const fingerprint = digest(JSON.stringify(original));
     stream.signal.throwIfAborted();
     const {bearer,now} = ledger.tx(() => {
       stream.requireCurrentSession();

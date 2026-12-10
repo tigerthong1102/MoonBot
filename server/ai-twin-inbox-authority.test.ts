@@ -10,6 +10,13 @@ it("accepts Electron main proofs only once, on the intended utility boot, method
   startInboxAuthority(proc);
   startInboxAuthority(next);
   const path = "/api/ai-twin/inbox-generated", body = { question: "fixture" };
+  const choices = path + "?release=choices";
+  const chooserProof = inboxProof(proc, choices)["x-twin-inbox-proof"];
+  expect(first.consume(chooserProof, "GET", path, null)).toBe(false);
+  expect(first.consume(chooserProof, "GET", choices, null)).toBe(true);
+  expect(first.consume(chooserProof, "GET", choices, null)).toBe(false);
+  expect(() => inboxProof(proc, choices, body)).toThrow();
+  expect(() => inboxProof(proc, choices + "&all=true")).toThrow();
   const proof = inboxProof(proc, path, body)["x-twin-inbox-proof"];
   expect(second.consume(proof, "POST", path, body)).toBe(false);
   expect(first.consume(proof, "GET", path, body)).toBe(false);

@@ -108,13 +108,13 @@ final class ThreadNavigationUITests: XCTestCase {
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         input.tap()
         input.typeText("/steer")
-        XCTAssertEqual(input.value as? String, "/steer")
+        waitForDraft("/steer", in: input)
         XCTAssertFalse(app.buttons["Close slash commands"].exists)
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
         input.tap()
         input.typeText("/thr")
-        XCTAssertEqual(input.value as? String, "/thr")
+        waitForDraft("/thr", in: input)
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
         app.buttons["Close slash commands"].tap()
         selectThread("preview-gmail", title: "Triage Gmail", in: app)
@@ -180,6 +180,12 @@ final class ThreadNavigationUITests: XCTestCase {
         recordScreenshot("Separate updates for sibling threads", in: app)
         iCloud.tap()
         assertThread("Triage iCloud", in: app)
+    }
+
+    @MainActor
+    private func waitForDraft(_ text: String, in input: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: input)
+        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 15), .completed, file: file, line: line)
     }
 
     @MainActor

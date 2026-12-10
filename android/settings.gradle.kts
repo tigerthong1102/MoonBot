@@ -1,6 +1,9 @@
 // Modified for StartupBot; original copyright and license retained.
 pluginManagement {
     repositories {
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+            content { includeGroupByRegex("org[.]jetbrains[.]kotlin([.].*)?") }
+        }
         google()
         mavenCentral()
         gradlePluginPortal()

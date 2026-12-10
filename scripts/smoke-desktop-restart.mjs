@@ -41,7 +41,7 @@ export async function waitPortClosed(port, label) {
   }), label, 15_000);
 }
 
-export async function smokeDesktopRestart({ executable, profile, fixture, env, helper, workBot, workMessage, workRequestId, replyText, followupText, followupReply, prompts, workspaceFile, fileContents = "synthetic report", botIds, evidence, lifecycle, routineId, legacyOffer, blockedWork, canceledHandoff, expectedSkin, expectedWorkspace, stablePort, usernameGroup }) {
+export async function smokeDesktopRestart({ executable, profile, fixture, env, helper, workBot, workMessage, workRequestId, replyText, followupText, followupReply, prompts, workspaceFile, fileContents = "synthetic report", botIds, evidence, lifecycle, routineId, legacyOffer, blockedWork, canceledHandoff, expectedSkin, expectedWorkspace, stablePort, usernameGroup, expectedPhoneKey }) {
   if (canceledHandoff && followupText) throw new Error("The handoff and upgrade follow-ups need separate fixtures");
   if (stablePort !== undefined && (!Number.isInteger(stablePort) || stablePort < 1024 || stablePort > 65535)) throw new Error("Invalid saved renderer port");
   if (expectedSkin && stablePort === undefined) throw new Error("Saved renderer port required for appearance verification");
@@ -97,6 +97,11 @@ export async function smokeDesktopRestart({ executable, profile, fixture, env, h
     await cdp("Runtime.enable");
     await cdp("Inspector.enable");
     await until(() => evaluate("Boolean(window.ogb?.getCapabilities && document.readyState === 'complete')"), "the restarted preload");
+    if (expectedPhoneKey) {
+      const state = await evaluate("window.ogb.companion.start([])");
+      assert.equal(state.secretPublicKey, expectedPhoneKey, "The restarted app must recover the same phone identity");
+      await evaluate("window.ogb.companion.stop()");
+    }
     if (expectedSkin) await until(() => evaluate(`localStorage.getItem('omb-skin') === ${JSON.stringify(expectedSkin)} && document.documentElement.dataset.skin === ${JSON.stringify(expectedSkin)}`), "the restored appearance choice");
     const request = route => evaluate(`(async()=>{const r=await fetch(${JSON.stringify(route)});return {status:r.status,body:await r.json()};})()`);
     const bots = await until(async () => { const response = await request("/api/bots?messages=0"); return response.status === 200 && response.body.bots; }, "the restored bots");
@@ -208,7 +213,7 @@ export async function smokeDesktopRestart({ executable, profile, fixture, env, h
     assert.equal(child.exitCode, 0, "The restarted application must exit cleanly"); assert.equal(child.signalCode, null);
     await waitPortClosed(port, "the restarted server to stop");
     assert.deepEqual(rendererErrors, [], "The restarted renderer reported an uncaught exception or crash");
-    return { status: "PASS", sameBotAndThread: true, workRequestId, noReplayObservedMs: 3000, fileRetained: true, fullAccessRetained: true, theme: expectedSkin ? "PASS" : "NOT RUN", workspace: expectedWorkspace ? "PASS" : "NOT RUN" };
+    return { status: "PASS", phoneKeyRecovery: expectedPhoneKey ? "PASS" : "NOT RUN", sameBotAndThread: true, workRequestId, noReplayObservedMs: 3000, fileRetained: true, fullAccessRetained: true, theme: expectedSkin ? "PASS" : "NOT RUN", workspace: expectedWorkspace ? "PASS" : "NOT RUN" };
   } finally {
     socket?.close();
     try {

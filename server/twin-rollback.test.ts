@@ -62,14 +62,14 @@ it("restores a current SQLite backup and rejects stale backups after withdrawal"
   for (let i = 0; i <= 80; i++) {
     view = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "When is workshop " + i + " open?", answer: "On Tuesday.", saveAsLesson: true });
   }
-  const removeScrubber = addHeldSecretScrubber(text => text.replaceAll("On Tuesday.", "[held]"));
+  const removeScrubber = addHeldSecretScrubber(text => text.replaceAll("Workshop", "[held]").replaceAll("On Tuesday.", "[held]"));
   try {
     expect(store.get().lessons).toEqual([]);
     expect(store.get().unavailableLessonIds).toHaveLength(81);
     expect(store.lookupLesson({ id: view.twin!.id, revision: view.twin!.revision, question: view.lessons![0]!.question })).toBeNull();
     const paused = store.pause({ id: view.twin!.id, revision: view.twin!.revision });
     expect(paused.twin?.paused).toBe(true);
-    view = await store.update({ id: paused.twin!.id, revision: paused.twin!.revision, name: "Workshop", style: "", paused: false }, async () => true);
+    view = await store.update({ id: paused.twin!.id, revision: paused.twin!.revision, name: "Operations", style: "", paused: false }, async () => true);
   } finally { removeScrubber(); }
   view = store.get();
   const snapshot = twinSqliteBackup("backup", data, output);
@@ -80,7 +80,7 @@ it("restores a current SQLite backup and rejects stale backups after withdrawal"
   recoverTwinWorkspace(recovery, snapshot, authority);
   const restored = createAiTwinStore(recovery, loadEnvironmentId(recovery));
   expect(restored.get().lessons).toHaveLength(81);
-  const releaseScrubber = addHeldSecretScrubber(text => text.replaceAll("On Tuesday.", "[held]"));
+  const releaseScrubber = addHeldSecretScrubber(text => text.replaceAll("Workshop", "[held]").replaceAll("On Tuesday.", "[held]"));
   try {
     const removed = restored.forgetLesson({ id: view.twin!.id, revision: view.twin!.revision, lessonId: view.lessons![0]!.id });
     expect(removed.unavailableLessonIds).toHaveLength(80);

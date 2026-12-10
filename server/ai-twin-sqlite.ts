@@ -299,7 +299,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     const current = decodeProfile(JSON.parse(row.profile), workspace, twinId, expected);
     const next = { ...current, twin: { ...current.twin, revision: expected + 1, updatedAt: Math.max(Date.now(), current.twin.updatedAt) } };
     const result = db.prepare("UPDATE twin_memory_profile SET revision=?,profile=? WHERE singleton=1 AND workspace=? AND twin_id=? AND revision=?")
-      .run(expected + 1, encodeProfile(next, workspace, twinId, expected + 1), workspace, twinId, expected);
+      .run(expected + 1, encodeProfile(next, workspace, twinId, expected + 1, current.twin), workspace, twinId, expected);
     if (result.changes !== 1) throw new TwinMemoryRevisionConflict("Twin changed");
   }
   function assertOwner(workspace: string, twinId: string) {
@@ -318,11 +318,12 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
     if (parsed.workspace !== workspace || !parsed.twin || parsed.twin.id !== twinId || parsed.twin.revision !== revision) throw new TwinMemoryRevisionConflict("Twin changed");
     return { ...parsed, twin: parsed.twin };
   }
-  function encodeProfile(profile: unknown, workspace: string, twinId: string, revision: number): string {
+  function encodeProfile(profile: unknown, workspace: string, twinId: string, revision: number, prior?: { name: string; style: string }): string {
     const parsed = decodeProfile(profile, workspace, twinId, revision);
     const content = JSON.stringify(profile);
     if (typeof content !== "string" || Buffer.byteLength(content) > 65_536) throw new Error("Invalid Twin profile");
-    if (parsed.twin && [parsed.twin.name, parsed.twin.style].some(containsTwinCredential)) throw new TwinMemorySensitiveContent("Remove sensitive content before saving");
+    if ((parsed.twin.name !== prior?.name && containsTwinCredential(parsed.twin.name)) ||
+        (parsed.twin.style !== prior?.style && containsTwinCredential(parsed.twin.style))) throw new TwinMemorySensitiveContent("Remove sensitive content before saving");
     return content;
   }
   function sourceContext(workspace: string, twinId: string, thread: string) {
@@ -348,6 +349,9 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
 
   return {
     // Raw owner storage for the host. Route-level source and audience checks run before disclosure.
+    memoryId(workspace: string) {
+      return readSnapshot(workspace, () => db.prepare("SELECT memory_id FROM twin_memory_profile WHERE workspace=?").get(workspace)?.memory_id);
+    },
     hostState(workspace: string, includeLessons = true) {
       return readSnapshot(workspace, () => {
         const row = db.prepare("SELECT profile FROM twin_memory_profile WHERE workspace=?").get(workspace);
@@ -371,7 +375,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         assertOwner(workspace, twinId);
         return db.prepare("SELECT id,source_thread,updated_at,payload FROM twin_memory_lessons WHERE source_thread IS NOT NULL AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=twin_memory_lessons.id)").all().flatMap(row => {
           const lesson = parseStoredRow(row);
-          return !sensitiveTwinLesson(lesson) && typeof lesson.origin === "object" && lessonAllowed(twinId, lesson) ? [lesson.origin] : [];
+          return typeof lesson.origin === "object" && lessonAllowed(twinId, lesson) ? [lesson.origin] : [];
         });
       });
     },
@@ -417,7 +421,7 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
             forget.run(id);
           }
         }
-        db.prepare("UPDATE twin_memory_profile SET profile=? WHERE singleton=1").run(encodeProfile(state, workspace, twin.id, twin.revision));
+        db.prepare("UPDATE twin_memory_profile SET profile=? WHERE singleton=1").run(encodeProfile(state, workspace, twin.id, twin.revision, current.twin));
         db.prepare("UPDATE twin_memory_scope SET all_personal=?, epoch=? WHERE singleton=1").run(Number(scope.enabled), scope.epoch ?? null);
       });
     },

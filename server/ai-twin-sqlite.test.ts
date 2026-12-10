@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it } from "vitest";
 import { createTwinSqliteMemory, TwinMemoryDuplicateQuestion, TwinMemoryRevisionConflict, TwinMemorySensitiveContent } from "./ai-twin-sqlite.ts";
+import { addHeldSecretScrubber } from "../shared/redact.ts";
 import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
 import type { SqliteTwinLesson, TwinMemoryCursor } from "./ai-twin-sqlite.ts";
 
@@ -266,6 +267,18 @@ it("refuses recognized credentials without committing the profile or partial mig
   expect(() => memory.updateProfile("workspace", "00000000-0000-4000-8000-000000000002", 1, profile("workspace", "00000000-0000-4000-8000-000000000002", 1, { style: "OTP: 123456" }))).toThrow(TwinMemorySensitiveContent);
   expect(memory.profile("workspace")?.revision).toBe(1);
   db.close();
+});
+
+it("retains source identifiers for cleanup when a stored answer becomes sensitive", () => {
+  const { db } = open(), memory = createTwinSqliteMemory(db, fixtureGuard()), id = randomUUID();
+  const origin = { thread: "source-a", message: "message-a", digest: "a".repeat(64) };
+  const sourced = { ...lesson("When is the inspection?", "Friday afternoon."), origin };
+  memory.initialize("workspace", id, 1, profile("workspace", id, 1), [sourced]);
+  const remove = addHeldSecretScrubber(text => text.replaceAll(sourced.answer, "[held]"));
+  try {
+    expect(memory.hostSources("workspace")).toEqual([origin]);
+    expect(memory.hostMatches("workspace", id, 1, sourced.question)).toEqual([]);
+  } finally { remove(); db.close(); }
 });
 
 it("refuses recognized secrets found in stored content on reads", () => {

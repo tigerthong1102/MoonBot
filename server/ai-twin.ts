@@ -160,7 +160,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       const connection = openTwinSqliteMemoryFile(databasePath, authority.guard, initialize && !existsSync(databasePath));
       try {
         connection.memory.recover(workspace, intent => intent.workspace === workspace && (!expectedId || intent.memoryId === expectedId));
-        if (expectedId && connection.memory.profile(workspace)?.memoryId !== expectedId) throw new TwinConflict("Twin memory changed");
+        if (expectedId && connection.memory.memoryId(workspace) !== expectedId) throw new TwinConflict("Twin memory changed");
         return fn(connection.memory);
       } catch (error) {
         if (error instanceof TwinMemoryRevisionConflict) throw new TwinConflict("Twin changed");
@@ -298,8 +298,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     if (sqliteMarker() || (state.twin?.lessons?.length ?? 0) > MAX_TWIN_LESSONS || Buffer.byteLength(content) > TWIN_MAX_FILE_BYTES) {
       if (!sqliteMarker()) activateDatabase();
       const result = withDatabase(memory => {
-        const prior = memory.profile(workspace);
-        if (!prior || prior.memoryId !== sqliteMarker()?.memoryId) throw new TwinConflict("Twin changed");
+        const prior = memory.hostState(workspace, false);
         const twin = state.twin;
         if (!twin) {
           if (!deleting) throw new TwinConflict("Twin changed");
@@ -308,7 +307,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
         } else {
           const { lessons = [], ...metadata } = twin;
           const next = { ...profile, twin: metadata };
-          if (!prior.profile.twin) {
+          if (!prior.twin) {
             while (memory.purgeWithdrawn(workspace)) {}
             memory.createTwin(workspace, state.creationEpoch, next);
           }

@@ -378,3 +378,19 @@ test("a delegated group grant cannot target an uninvited room, DM or renewable l
     assert.equal(f.calls.some(call => call.action === "offer"), false);
   }
 });
+
+test("revoking a delegated group while the provider is running discards its answer", async t => {
+  const started = Promise.withResolvers(), finish = Promise.withResolvers();
+  const f = fixture(t, {
+    invited: true, message: "@AI Twin Is the fixture open?", approve: async () => ({ delegatedGroup: true }),
+    generate: async () => { started.resolve(); await finish.promise; return { answer: "Fixture open." }; },
+  });
+  await f.offer();
+  const pending = f.service.tick();
+  await started.promise;
+  f.revoke();
+  finish.resolve();
+  await pending;
+  assert.equal(f.generations(), 1);
+  assert.equal(f.calls.some(call => call.action === "finish"), false);
+});

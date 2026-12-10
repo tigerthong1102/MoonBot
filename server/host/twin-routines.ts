@@ -1,3 +1,4 @@
+import { routineQuestion, type TwinRoutineAnswers } from "./twin-routine-questions.ts";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { rmSync } from "node:fs";
 import { writeFileAtomic } from "../atomic.ts";
@@ -85,6 +86,7 @@ export function createTwinRoutines(
     routine: Routine,
   ) => { name: string; full: boolean; model: unknown } | null,
   dataDir: string,
+  answers?: TwinRoutineAnswers,
 ) {
   const keyFile = (routineId: string) =>
     join(
@@ -178,6 +180,7 @@ export function createTwinRoutines(
             }) ?? [],
       };
     },
+    liveQuestion(input: unknown) { return routineQuestion(input,manager()?.listRuns() ?? [],run=>this.refusal(run),answers); },
     definitionChanged: (r: Routine) => Boolean(r.twinAssignment && r.twinAssignment.definition !== definition(r, executor(r)?.model)),
     inspect,
     set(input: z.infer<typeof twinRoutineInput>, reviewed: string) {

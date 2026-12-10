@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
@@ -12,7 +12,9 @@ import { AI_TWIN_PATH, type AiTwinView } from "../shared/ai-twin.ts";
 
 it("runs the assigned owner's job via the routine engine and stops it when the Twin is paused", async () => {
   const token = randomBytes(32).toString("base64url");
+  const inboxKey = randomBytes(32).toString("base64url");
   const fixture = await launchVerificationServer({
+    OMB_TEST_INBOX_KEY: inboxKey,
     OMB_TEST_TWIN_REVIEW: "approve",
     OMB_TEST_DESKTOP_OWNER_TOKEN: token,
     FAKE_CLAUDE_MODE: "hang",
@@ -95,7 +97,10 @@ it("runs the assigned owner's job via the routine engine and stops it when the T
       approvalMode: "full",
       applyToAllThreads: true,
     });
-    const large = await json<TwinRoutineChoices>(TWIN_ROUTINES_PATH, "PATCH", { ...link, assignment: { job: "旅".repeat(3000), mode: "each-step" } });
+    const large = await json<TwinRoutineChoices>(TWIN_ROUTINES_PATH, "PATCH", {
+      ...link,
+      assignment: { job: "旅".repeat(3000), mode: "each-step" },
+    });
     link.updatedAt = large.routines.find((r) => r.id === routine.id)!.updatedAt;
     const assigned = await json<TwinRoutineChoices>(
       TWIN_ROUTINES_PATH,
@@ -110,6 +115,7 @@ it("runs the assigned owner's job via the routine engine and stops it when the T
       (
         await json<{
           runs: {
+            id: string;
             routineId: string;
             status: string;
             prompt: string;
@@ -130,6 +136,71 @@ it("runs the assigned owner's job via the routine engine and stops it when the T
     await new Promise<void>((resolve, reject) =>
       broker!.once("connect", resolve).once("error", reject),
     );
+    const path = TWIN_ROUTINES_PATH + "/question";
+    async function question(body: Record<string, unknown>) {
+      const nonce = randomUUID(),
+        expires = Date.now() + 15000;
+      const mac = createHmac("sha256", inboxKey)
+        .update(
+          JSON.stringify(["inbox-v1", "POST", path, body, expires, nonce]),
+        )
+        .digest("hex");
+      return fetch(url + path, {
+        method: "POST",
+        headers: {
+          origin: url,
+          "content-type": "application/json",
+          "x-openmausbot-desktop-owner": token,
+          "x-twin-inbox-proof": [expires, nonce, mac].join("."),
+        },
+        body: JSON.stringify(body),
+      });
+    }
+    const original = await run();
+    const proofBody = { routine: routine.id };
+    expect((await req(path, "POST", proofBody)).status).toBe(404);
+    broker.write(
+      JSON.stringify({
+        t: "ask",
+        kind: "question",
+        id: randomUUID(),
+        tool: "AskUserQuestion",
+        input: {
+          questions: [
+            {
+              question: "Compare which synthetic offers?",
+              options: [{ label: "A and B" }, { label: "C and D" }],
+            },
+          ],
+        },
+      }) + "\n",
+    );
+    await expect
+      .poll(async () => (await question(proofBody)).status, { timeout: 15000 })
+      .toBe(200);
+    const q = (await (await question(proofBody)).json()) as {
+      id: string;
+      choices: string[];
+    };
+    expect(q.choices).toEqual(["A and B", "C and D"]);
+    expect(
+      (await question({ ...proofBody, id: randomUUID(), picked: 0 })).status,
+    ).toBe(409);
+    const answer = new Promise<string>((resolve) =>
+      broker!.once("data", (data) => resolve(data.toString())),
+    );
+    expect((await question({ ...proofBody, id: q.id, picked: 0 })).status).toBe(
+      200,
+    );
+    expect(await answer).toContain("A and B");
+    expect((await question({ ...proofBody, id: q.id, picked: 0 })).status).toBe(
+      409,
+    );
+    expect(await run()).toMatchObject({
+      id: original!.id,
+      threadId: original!.threadId,
+      status: "running",
+    });
     broker.write(
       JSON.stringify({
         t: "ask",
@@ -141,6 +212,7 @@ it("runs the assigned owner's job via the routine engine and stops it when the T
     await expect
       .poll(async () => (await run())?.status, { timeout: 15000 })
       .toBe("waiting");
+    expect((await question(proofBody)).status).toBe(409);
     const journal = join(fixture.info.dataDir, "routines.json");
     expect(existsSync(journal) && readFileSync(journal, "utf8")).toContain(
       assigned.routines.find((r) => r.id === routine.id)!.assignment!.id,
@@ -186,8 +258,12 @@ it("runs the assigned owner's job via the routine engine and stops it when the T
     expect(JSON.parse(readFileSync(dump, "utf8")).argv).toContain(
       "bypassPermissions",
     );
-    await json("/api/routines/" + routine.id, "PATCH", { name: "Edited assignment" });
-    await expect.poll(async () => (await run())?.status, { timeout: 15000 }).toBe("cancelled");
+    await json("/api/routines/" + routine.id, "PATCH", {
+      name: "Edited assignment",
+    });
+    await expect
+      .poll(async () => (await run())?.status, { timeout: 15000 })
+      .toBe("cancelled");
     const removed = (await list()).routines.find((r) => r.id === routine.id)!;
     await json(TWIN_ROUTINES_PATH, "PATCH", {
       ...next,

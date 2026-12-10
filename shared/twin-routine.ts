@@ -1,5 +1,7 @@
 export const TWIN_ROUTINES_PATH = "/api/ai-twin/routines";
 
+export const TWIN_ROUTINE_QUESTION = TWIN_ROUTINES_PATH + "/question";
+
 export interface TwinRoutineAssignment {
   id: string;
   twin: string;

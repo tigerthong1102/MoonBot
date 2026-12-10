@@ -3,6 +3,7 @@ import { confirmInboxPages } from "./twin-inbox-review.mjs";
 import { generatedStatus, recoverGenerated } from "./twin-online-generated.mjs";
 import { readExactStatus,recoverExact } from "./twin-online-exact.mjs";
 import { exactReplyJournal } from "./twin-exact-journal.mjs";
+import { createRoutineQuestionBridge } from "./twin-routine-question.mjs";
 import { createTwinInboxPairing } from "./twin-inbox-pairing.mjs";
 import { personalAccountUpdates } from "./personal-account-updates.mjs";
 import { watchInboxIdentities } from "./personal-inbox-identity-watch.mjs";
@@ -224,6 +225,29 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         return response.json();
       };
     }
+    const questions = createRoutineQuestionBridge({
+      context: async () => {
+        const win = window(), base = origin(), runtime = localRuntime();
+        if (!runtime || !base || new URL(base).protocol !== "https:" || !isLocal(win)) throw Error("routine_question_unavailable");
+        const current = () => !win.isDestroyed() && isLocal(win) && origin() === base && localRuntime() === runtime;
+        const inbox = accountRequest(base,current), me = await inbox("me");
+        const path = "/api/ai-twin/routines/question";
+        return { win,base,current,inbox,owner:me.id, local: async body => {
+          if (!current()) throw Error("routine_question_unavailable");
+          const response = await localRequest(path,{method:"POST",headers:{"content-type":"application/json",...inboxProof(path,body)},
+            body:JSON.stringify(body),signal:AbortSignal.timeout(10000),redirect:"error"});
+          if (!current() || !response.ok) throw Error("routine_question_unavailable");
+          return response.json();
+        }};
+      },
+      approve: async (ctx,q) => ctx.current() && ctx.win.isFocused() && (await dialog.showMessageBox(ctx.win, {
+        type:"question",message:translate("personalInbox.routineShare"),detail:[translate("personalInbox.routineTerms"),ctx.base,q.title,q.email,q.question,...q.choices,new Date(q.expires).toLocaleString()].join("\n\n"),
+        buttons:[translate("native.common.cancel"),translate("personalInbox.routineShare")],defaultId:0,cancelId:0,
+      })).response===1 && ctx.current(),
+    });
+    handle("personal-inbox:routine-question-choices",(_event,room)=>questions.choices(room));
+    handle("personal-inbox:routine-question-share",(_event,routine,owner,room,peer)=>questions.share(routine,owner,room,peer));
+    handle("personal-inbox:routine-question-stop",()=>questions.stop());
     function standalone(journal = exactJournal) {
       const win = window(),
         base = origin();

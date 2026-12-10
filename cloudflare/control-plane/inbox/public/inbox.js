@@ -9,6 +9,7 @@ import { copyText } from "./inbox-copy-text.js";
 import { installInboxSelects } from "./inbox-select.js";
 import { isVoiceMessage, voiceComposer } from "./inbox-voice.js";
 installInboxSelects();
+let questionTimer;
 const el = (id) => document.getElementById(id);
 el("desktop-back").hidden = new URLSearchParams(location.search).get("desktop") !== "1";
 function showRoomList() {
@@ -150,6 +151,7 @@ let lastDetailAt = 0;
 let lastActivity = 0;
 let refreshes = 0;
 function clearRoom() {
+  clearTimeout(questionTimer);
   generatedNotice.reset();
   twinInvite.reset();
   el("close-conversation").close("cancel");
@@ -520,11 +522,23 @@ async function refreshRoom(poll) {
       }),
     );
   }
+  const openQuestions = new Set(detail.liveRoutineQuestions ?? []);
+  // Old pages keep their posts while polling the latest room state. Strip a closed question even on those pages.
+  let questionClosed = false;
+  for (const post of posts) {
+    if (post.routineQuestion && !openQuestions.has(post.routineQuestion.id)) {
+      delete post.routineQuestion;
+      questionClosed = true;
+    }
+  }
+  for (const post of detail.posts) {
+    if (post.routineQuestion && !openQuestions.has(post.routineQuestion.id)) delete post.routineQuestion;
+  }
   if (!readingOlder) {
     const previous = posts.at(-1)?.seq;
     const history = el("history");
     const latestVisible = history.scrollHeight - history.scrollTop - history.clientHeight < 70;
-    const changed = oldRevision !== r.revision || !el("posts").childElementCount || previous !== detail.posts.at(-1)?.seq ||
+    const changed = questionClosed || oldRevision !== r.revision || !el("posts").childElementCount || previous !== detail.posts.at(-1)?.seq ||
       posts[0]?.seq !== detail.posts[0]?.seq || posts.length !== detail.posts.length;
     posts = detail.posts;
     el("older").hidden = !detail.more;
@@ -534,7 +548,7 @@ async function refreshRoom(poll) {
       history.scrollTop = history.scrollHeight;
     }
   }
-  if (readingOlder && el("posts").lang !== language) renderPosts();
+  if (readingOlder && (questionClosed || el("posts").lang !== language)) renderPosts();
   if (waiting) el("posts").replaceChildren(node("li", t("personalInbox.waitingDirect")));
 }
 async function select(id) {
@@ -890,6 +904,8 @@ function voiceMessage(post) {
 }
 
 function renderPosts() {
+  clearTimeout(questionTimer);
+  let nextExpiry = Infinity;
   const list = el("posts");
   const active = document.activeElement;
   const focused = list.contains(active) ? active.closest("[data-seq]") : null;
@@ -923,7 +939,23 @@ function renderPosts() {
       bubble.append(isVoiceMessage(p.body) && p.fileSize <= me.voiceFileBytes ? voiceMessage(p) : attachmentCard(p));
     }
     else {
+      if (p.replyTo) bubble.append(node("small",t("personalInbox.routineReplyTo",{post:p.replyTo})));
       bubble.append(node("pre", p.body));
+      const question=p.routineQuestion;
+      if (question && question.expires>Date.now()) {
+        nextExpiry = Math.min(nextExpiry,question.expires);
+        const roomId=current;
+        bubble.append(node("small",t("personalInbox.routineReplyTerms")));
+        question.choices.forEach((choice,picked)=>{
+          const action=button(choice,async()=>{
+            if (roomId!==current || Date.now()>=question.expires) { renderPosts(); return; }
+            await api("rooms/"+roomId+"/routine-questions",{action:"answer",id:question.id,owner:question.owner,post:p.seq,picked});
+            await refresh();
+          });
+          action.disabled=question.picked!==null;
+          bubble.append(action);
+        });
+      }
       const invitation = p.kind === "text" && URL.canParse(p.body) ? new URL(p.body) : null;
       const token = invitation?.origin === location.origin && new URLSearchParams(invitation.hash.slice(1)).get("join");
       if (token && /^[a-f0-9-]{36}$/.test(token)) bubble.append(button(t("personalInbox.openInvite"), () => {
@@ -963,6 +995,7 @@ function renderPosts() {
     const target = row?.querySelectorAll(controls)[focusIndex];
     if (target?.tagName === active.tagName && (relabeling || target.textContent === active.textContent)) target.focus({preventScroll:true});
   }
+  if (Number.isFinite(nextExpiry)) questionTimer = setTimeout(renderPosts, Math.max(0,nextExpiry-Date.now()));
   if (!items.length) el("posts").append(node("li", t("personalInbox.noMessages")));
 }
 function updateComposer() {

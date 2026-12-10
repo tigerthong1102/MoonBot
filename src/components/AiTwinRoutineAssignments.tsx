@@ -6,6 +6,7 @@ import {
 } from "../../shared/twin-routine";
 import type { AiTwinProfile } from "../../shared/ai-twin";
 import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
+import { AiTwinRoutineQuestion } from "./AiTwinRoutineQuestion";
 import { Select } from "./Select";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
@@ -97,6 +98,7 @@ export function AiTwinRoutineAssignments({ twin }: { twin: AiTwinProfile }) {
           </Select>
           {routine && (
             <>
+              {routine.assignment?.mode === "each-step" && !twin.paused && <AiTwinRoutineQuestion key={routine.id} routine={routine.id} />}
               <label className="block">
                 {t("settings.aiTwin.routineWork")}
                 <textarea

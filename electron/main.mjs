@@ -305,6 +305,7 @@ const serverSupervisor = createServerSupervisor({
   stop: stopUtilityServer,
   onReady(proc) {
     serverProc = proc;
+    syncDesktopMutationToken(proc); // The child has now registered its private IPC receiver.
     serverReady = true;
     serverStartConflictOnly = false;
     slog(`server ready pid=${proc.pid} port=${SERVER_PORT}`);
@@ -1056,7 +1057,6 @@ function syncDesktopMutationToken(proc) {
     slog(`desktop mutation capability sync failed: ${error?.message ?? error}`);
   }
 }
-
 const savePhoneSecretOnce = createPhoneSecretSaveCoordinator((target, value) =>
   saveWorkspaceCredential(target, value),
 );
@@ -1137,7 +1137,7 @@ async function startServerOn(port, dataDir = runningDataDir ?? startupEnvironmen
   proc.once("spawn", () => {
     slog(`spawned pid=${proc.pid}`);
     if (!serverSupervisor.isCurrent(proc)) return;
-    syncDesktopMutationToken(proc); void tailnetShare.attach(proc, port, companionSettings().routes.tailscale);
+    void tailnetShare.attach(proc, port, companionSettings().routes.tailscale);
     syncPhoneSecretKey(proc); grantLocalComputer(proc, (child) => serverSupervisor.isCurrent(child));
   });
   let exited = false;

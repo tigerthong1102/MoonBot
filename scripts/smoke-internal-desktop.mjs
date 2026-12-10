@@ -192,6 +192,9 @@ try {
   const request = (route, body, method = "POST") => evaluate(`(async()=>{const r=await fetch(${JSON.stringify(route)},${JSON.stringify(body === undefined ? {} : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) })});return {status:r.status,body:await r.json()};})()`);
   const health = await request("/api/health");
   assert.equal(health.status, 200);
+  const zaloProbe = await request("/api/zalo-official/probe");
+  assert.equal(zaloProbe.status, 200, "The packaged renderer must reach the desktop-owner Zalo setup route");
+  assert.equal(zaloProbe.body.enabled, false, "The clean profile must keep the Zalo Bot pilot disabled");
   const edition = await request("/api/edition");
   assert.equal(edition.status, 200); assert.equal(edition.body.edition, "oss");
   const title = await evaluate("document.title");

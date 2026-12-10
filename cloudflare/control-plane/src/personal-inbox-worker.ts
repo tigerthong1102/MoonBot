@@ -180,7 +180,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   const silent = result.headers.get("x-inbox-internal-silent") === "1";
   result.headers.delete("x-inbox-internal-silent");
   if (!silent && env.SIGNALS && result.ok && req.method === "POST") {
-    const match = /^\/api\/rooms\/([a-f0-9-]{36})\/(posts|moderate|accept|remove|leave|invite|bots|twin)$/.exec(url.pathname);
+    const match = /^\/api\/rooms\/([a-f0-9-]{36})\/(posts|moderate|accept|remove|leave|invite|bots|twin|routine-questions)$/.exec(url.pathname);
     const creates = url.pathname === "/api/rooms" || url.pathname === "/api/join";
     const room = match?.[1] ?? (creates ? (await result.clone().json<{id:string}>()).id : null);
     if (room) ctx.waitUntil(notifyRoom(env, room, creates || match?.[2] === "invite")

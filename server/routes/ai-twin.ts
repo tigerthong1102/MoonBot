@@ -1,4 +1,4 @@
-import { TWIN_ROUTINES_PATH } from "../../shared/twin-routine.ts";
+import { TWIN_ROUTINES_PATH, TWIN_ROUTINE_QUESTION } from "../../shared/twin-routine.ts";
 import { twinRoutineInput, type createTwinRoutines } from "../host/twin-routines.ts";
 import { desktopInboxAuthority } from "../ai-twin-inbox-authority.ts";
 import { inboxLessonChoices } from "../ai-twin-inbox-release.ts";
@@ -42,6 +42,7 @@ const semanticInput = lookupTwinLessonInput.extend({ ...providerFields, zaloEvid
 const exactLessonsPath = AI_TWIN_PATH + "/inbox-exact-lessons";
 const paths = new Map([
   [exactLessonsPath, ["GET"]],
+  [TWIN_ROUTINE_QUESTION, ["POST"]],
   [TWIN_ROUTINES_PATH, ["GET", "PATCH"]],
   [AI_TWIN_PATH, ["GET", "POST", "PATCH", "DELETE"]],
   [AI_TWIN_LOOKUP_PATH, ["POST"]],
@@ -206,6 +207,11 @@ export function createAiTwinRoutes(deps: {
       const body = await readBody(req, (path === AI_TWIN_LESSONS_PATH && method === "POST") || path === TWIN_ROUTINES_PATH ? 24_576 : 8_192);
       if (!authorized()) return json(res, 404, { error: "not_found" });
       if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
+      if (path === TWIN_ROUTINE_QUESTION) {
+        if (!owner || !deps.desktop || auth.kind !== "loopback" || auth.trust === "service" || auth.companionDevice || !deps.routineAssignments ||
+            !desktopInboxAuthority.consume(req.headers["x-twin-inbox-proof"],method,path,body)) return json(res,404,{error:"not_found"});
+        return json(res,200,await deps.routineAssignments.liveQuestion(body));
+      }
       if (path === TWIN_ROUTINES_PATH && deps.routineAssignments) {
         const parsed=twinRoutineInput.safeParse(body);
         if (!parsed.success) return json(res,400,{error:"invalid_twin_routine"});

@@ -8845,7 +8845,8 @@ const automationDestinations = createAutomationDestinations({ store, mainThread:
   cloud: CLOUD_HOME ? { owner: CLOUD_OWNER_KEY!, opener: (id, routine) => (routine && teamRoutines.opener(routine)) || routineOpener(id), reportFromOthers: cloudReportFromOthers, opened: (threadId, person) => threadStarters.set(threadId, person), outside: (threadId) => outsideLineage.mark(threadId) } : null });
 const routineModelChecks: RoutineModelChecks = { check: (raw) => checkedModelSelection(raw), bot: (botId) => store.bot(botId), engineSwitchNeedsAsk };
 const twinRoutines = createTwinRoutines(() => routines, (): {id:string;revision:number;paused:boolean}|null => aiTwin.routineIdentity(),
-  r => { const bot=store.bot(r.botId); return bot && !bot.hidden ? {name:bot.name,model:r.modelSelection??bot.modelSelection,full:approvalModeFor(bot)==="full" && supportsApprovalMode(r.modelSelection??bot.modelSelection,"full")} : null; }, DATA_DIR);
+  r => { const bot=store.bot(r.botId); return bot && !bot.hidden ? {name:bot.name,model:r.modelSelection??bot.modelSelection,full:approvalModeFor(bot)==="full" && supportsApprovalMode(r.modelSelection??bot.modelSelection,"full")} : null; }, DATA_DIR, { card: (thread,request) => store.messagesFor(thread).find(m=>m.id===askMessageByRequest.get(thread+":"+request))?.card,
+    answer: async (thread,request,choice) => await answerRequest(thread,"",request,"answer",choice)==="answered" });
 routines = new RoutineManager({
   beforeHandoffRoutineCommit: (request, existing, runs) => assertWorkBotRoutineSafe(store, threadLanguage, request, existing, runs, workBotLinksForThread),
   localReportSchedule: zaloPeriodService(DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE), emit: broadcast, limitResetAt: (engine) => limitClock.resetAt(engine), checks: proactive.checks,

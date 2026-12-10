@@ -1,6 +1,7 @@
 import { grantedNoticeAtPost } from "./inbox-generated-scope";
 import { pendingBotTurns, roomBots } from "./inbox-bots";
 import { botIdentities } from "./inbox-bot-identities";
+import { routineQuestion } from "./inbox-routine-question";
 import { canPost } from "./inbox-files";
 import { groupManager, joinGroup, moderate } from "./inbox-group";
 import { z } from "zod";
@@ -112,13 +113,13 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
       .bind(room, room, user),
     db
       .prepare(
-        `SELECT p.*,CASE WHEN f.post IS NULL AND upload.post IS NULL THEN p.kind ELSE 'file' END AS shownKind,coalesce(upload.size,length(f.bytes)) AS fileSize,u.email AS authorEmail FROM inbox_posts p LEFT JOIN inbox_files f ON f.post=p.seq
+        `SELECT p.*, (SELECT linked.post FROM inbox_routine_questions linked WHERE linked.reply=p.seq AND linked.post>m.after_seq) AS replyTo,q.id AS questionId,q.owner AS questionOwner,q.choices AS questionChoices,q.expires AS questionExpires,q.picked AS questionPicked,CASE WHEN f.post IS NULL AND upload.post IS NULL THEN p.kind ELSE 'file' END AS shownKind,coalesce(upload.size,length(f.bytes)) AS fileSize,u.email AS authorEmail FROM inbox_posts p LEFT JOIN inbox_routine_questions q ON q.post=p.seq AND q.peer=? AND q.expires>? AND EXISTS(SELECT 1 FROM inbox_group_twins seat WHERE seat.room=q.room AND seat.owner=q.owner AND seat.stamp=q.stamp) LEFT JOIN inbox_files f ON f.post=p.seq
       LEFT JOIN inbox_uploads upload ON upload.post=p.seq
       JOIN inbox_members m ON m.room=p.room AND m.person=? AND m.state='active'
       JOIN "user" u ON u.id=p.author WHERE p.room=? AND p.seq>m.after_seq AND p.seq<? AND p.created>=?
       ORDER BY p.seq DESC LIMIT ?`,
       )
-      .bind(user, room, before, now - inboxRetention, pageSize + 1),
+      .bind(user,now,user, room, before, now - inboxRetention, pageSize + 1),
     db.prepare(`SELECT u.id,u.email FROM inbox_group_requests q JOIN "user" u ON u.id=q.person
       JOIN inbox_rooms r ON r.id=q.room WHERE q.room=?1 AND r.invite_until>?3 AND EXISTS(${groupManager}) ORDER BY u.email`).bind(room,user,now),
     db.prepare(`SELECT u.id,u.email FROM inbox_group_bans b JOIN "user" u ON u.id=b.person
@@ -130,6 +131,8 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
     members: members.results,
     posts: posts.results.slice(0, pageSize).reverse().map(p => ({
       seq: p.seq, kind: p.shownKind, fileSize: p.fileSize, body: p.body, created: p.created,
+      ...(p.replyTo && {replyTo:p.replyTo}),
+      ...(p.questionId && {routineQuestion: {id:p.questionId,owner:p.questionOwner,choices:JSON.parse(String(p.questionChoices)),expires:p.questionExpires,picked:p.questionPicked}}),
       botName: p.bot_name, author: p.authorEmail,
       ...(exact && { exactReply: p.exact_reply }),
       ...(p.generated_reply && { generatedReply: p.generated_reply }),
@@ -157,6 +160,12 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
   if (url.pathname === "/api/bot-identities") {
     await limit(db, user, "inbox_bot_claim", 30, 60_000);
     return botIdentities(req, db, user);
+  }
+  const questionRoom = /^\/api\/rooms\/([a-f0-9-]{36})\/routine-questions$/.exec(url.pathname);
+  if (questionRoom) {
+    if (env.INBOX_GENERATED_ANSWER !== "1") throw new HTTPError(404,"unavailable");
+    await limit(db,user,"inbox_routine_question",120,60_000);
+    return routineQuestion(req,db,questionRoom[1],user);
   }
   const botRoom = /^\/api\/rooms\/([a-f0-9-]{36})\/bots$/.exec(url.pathname);
   if (botRoom) {
@@ -236,6 +245,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       const rooms = await db
         .prepare(
           `SELECT r.id,r.kind,r.title,m.state,m.after_seq AS afterSeq,CASE WHEN m.state='active' THEN r.revision ELSE 0 END AS revision,m.admin,m.muted,r.announcements,r.owner=? AS isOwner,
+        ${env.INBOX_GENERATED_ANSWER === "1" ? "(SELECT stamp FROM inbox_group_twins seat WHERE seat.room=r.id AND seat.owner=m.person AND m.state='active') AS routineSeat," : ""}
         last.seq AS lastSeq,substr(last.body,1,100) AS snippet,last.created AS lastAt,u.email AS inviter FROM inbox_members m JOIN inbox_rooms r ON r.id=m.room
         JOIN "user" u ON u.id=r.owner
         LEFT JOIN inbox_posts last ON last.seq=(SELECT p.seq FROM inbox_posts p

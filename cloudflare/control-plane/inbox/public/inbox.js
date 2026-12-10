@@ -923,7 +923,21 @@ function renderPosts() {
       bubble.append(isVoiceMessage(p.body) && p.fileSize <= me.voiceFileBytes ? voiceMessage(p) : attachmentCard(p));
     }
     else {
+      if (p.replyTo) bubble.append(node("small",t("personalInbox.routineReplyTo",{post:p.replyTo})));
       bubble.append(node("pre", p.body));
+      const question=p.routineQuestion;
+      if (question && question.expires>Date.now()) {
+        const roomId=current;
+        bubble.append(node("small",t("personalInbox.routineReplyTerms")));
+        question.choices.forEach((choice,picked)=>{
+          const action=button(choice,async()=>{
+            await api("rooms/"+roomId+"/routine-questions",{action:"answer",id:question.id,owner:question.owner,post:p.seq,picked});
+            await refresh();
+          });
+          action.disabled=question.picked!==null;
+          bubble.append(action);
+        });
+      }
       const invitation = p.kind === "text" && URL.canParse(p.body) ? new URL(p.body) : null;
       const token = invitation?.origin === location.origin && new URLSearchParams(invitation.hash.slice(1)).get("join");
       if (token && /^[a-f0-9-]{36}$/.test(token)) bubble.append(button(t("personalInbox.openInvite"), () => {

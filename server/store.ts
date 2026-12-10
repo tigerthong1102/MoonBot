@@ -1086,7 +1086,7 @@ export class Store {
         budget.bytes -= bytes;
       }
     }
-    if (budget && !cached && !state.activeLeafId && state.hasMore) return null;
+    if (budget && !cached && !state.activeLeafId && "hasMore" in state && state.hasMore) return null;
     if (onHistory) {
       const complete = requireComplete ? boundedCompleteEvidence(state, limit, maxRowBytes) : null;
       if (complete) onHistory(complete.history);

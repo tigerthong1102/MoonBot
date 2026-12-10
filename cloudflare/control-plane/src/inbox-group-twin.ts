@@ -10,20 +10,25 @@ interface SeatView {
   muted: number;
   twinOwner: string | null;
   email: string | null;
+  stamp: string | null;
 }
 
-const command = z.strictObject({ action: z.enum(["invite", "remove"]) });
+const command = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("invite") }),
+  z.strictObject({ action: z.literal("remove"), stamp: z.string().regex(/^[a-f0-9]{32}$/) }),
+]);
 
 export async function roomTwin(req: Request, db: D1Database, room: string, user: string) {
   if (req.method === "GET") {
     const row = await db.prepare(`SELECT r.owner AS roomOwner,m.admin,m.muted,
       (SELECT owner FROM inbox_group_twins WHERE room=r.id) AS twinOwner,
+      (SELECT stamp FROM inbox_group_twins WHERE room=r.id) AS stamp,
       (SELECT u.email FROM inbox_group_twins t JOIN "user" u ON u.id=t.owner WHERE t.room=r.id) AS email
       ${groupSeat}`).bind(room, user).first<SeatView>();
     if (!row) throw new HTTPError(404, "unavailable");
     const manages = !row.muted && (row.roomOwner === user || Boolean(row.admin));
     return json({
-      twin: row.twinOwner ? { owner: row.twinOwner, email: row.email, name: "AI Twin" } : null,
+      twin: row.twinOwner ? { owner: row.twinOwner, email: row.email, stamp: row.stamp, name: "AI Twin" } : null,
       canInvite: manages && !row.twinOwner,
       canRemove: Boolean(row.twinOwner) && manages,
     });
@@ -35,8 +40,9 @@ export async function roomTwin(req: Request, db: D1Database, room: string, user:
   const sql = parsed.data.action === "invite"
     ? `INSERT INTO inbox_group_twins(room,owner,stamp) SELECT ?1,?2,lower(hex(randomblob(16))) WHERE ${allowed}
        ON CONFLICT(room) DO UPDATE SET owner=excluded.owner WHERE owner=excluded.owner`
-    : `DELETE FROM inbox_group_twins WHERE room=?1 AND ${allowed}`;
-  const result = await db.prepare(sql).bind(room, user).run();
+    : `DELETE FROM inbox_group_twins WHERE room=?1 AND stamp=?3 AND ${allowed}`;
+  const params = parsed.data.action === "remove" ? [room, user, parsed.data.stamp] : [room, user];
+  const result = await db.prepare(sql).bind(...params).run();
   if (!result.meta.changes) throw new HTTPError(409, "twin_seat_unavailable");
   return json({ ok: true });
 }

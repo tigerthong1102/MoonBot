@@ -1,5 +1,6 @@
 import { createHash, randomUUID, sign } from "node:crypto";
-import { generatedGrantMessage, generatedPostMessage, generatedRenewalMessage, generatedRoomLimit, generatedRoomKinds, generatedReviewWindowMs } from "./twin-generated-message.mjs";
+import { groupContextForProvider, validGroupContext, validGroupMandate } from "./twin-group-mandate.mjs";
+import { generatedMandateInput, generatedGrantMessage, generatedPostMessage, generatedRenewalMessage, generatedRoomLimit, generatedRoomKinds, generatedReviewWindowMs } from "./twin-generated-message.mjs";
 
 const unavailable = () => Error("generated_reply_unavailable");
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -60,7 +61,8 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
     if (state() !== key || account.owner !== key.owner || !Array.isArray(account.rooms)) throw unavailable();
     return { provider: selected, rooms: account.rooms };
   }
-  async function offer(expected, refs, dailyLimit) {
+  async function offer(expected, refs, dailyLimit, mandate) {
+    if (mandate !== undefined && (!validGroupMandate(mandate) || dailyLimit !== undefined)) throw unavailable();
     if (dailyLimit !== undefined && (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 720 || !checkOnline)) throw unavailable();
     if (!approve || !journal || busy || active || !Array.isArray(refs) || !refs.length || refs.length > generatedRoomLimit ||
         new Set(refs).size !== refs.length || refs.includes("*")) throw unavailable();
@@ -76,8 +78,12 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (chosen.some(room => !room)) throw unavailable();
       const grant = { id: randomUUID(), owner: key.owner, pairing: key.id, origin, twin: key.twin, revision: key.revision,
         provider: { ...selected.provider }, rooms, expires: key.expires, ...(dailyLimit !== undefined && { dailyLimit }) };
+      if (mandate) {
+        if (chosen.length !== 1 || chosen[0].kind !== "group" || !chosen[0].delegatedGroup || !validDelegatedRoom(chosen[0])) throw unavailable();
+        grant.provider.mandate = { ...mandate };
+      }
       const approved = await approve({ grant, chosen, kinds });
-      if (!approved) return false;
+      if (!approved || (mandate && approved.delegatedGroup !== true)) return false;
       if (approved.delegatedGroup === true) {
         if (dailyLimit !== undefined || kinds.length || chosen.length !== 1 || chosen[0].kind !== "group" ||
             chosen[0].delegatedGroup !== true || !validDelegatedRoom(chosen[0])) throw unavailable();
@@ -177,8 +183,10 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       live(deadline);
       used.set(job.source, monotonic());
       const input = await post("dispatch", ref);
+      const mandate = grant.provider.mandate;
+      if (mandate && !validGroupContext(input.context, mandate.context, job.source)) throw unavailable();
       if (typeof input.question !== "string" || !input.question.trim() || input.question.length > 1000 ||
-          createHash("sha256").update(input.question).digest("hex") !== input.inputHash) throw unavailable();
+          createHash("sha256").update(mandate ? generatedMandateInput(input.question, input.context) : input.question).digest("hex") !== input.inputHash) throw unavailable();
       if (!sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
       const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(Math.max(1, Math.ceil(deadline - monotonic())))]);
@@ -198,7 +206,9 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
         live(deadline);
       }
       live(deadline);
-      const request = { ...destination, question: input.question, signal };
+      const context = mandate ? groupContextForProvider(input.context, mandate.context) : undefined;
+      const request = { ...destination, question: input.question, signal, ...(mandate && { mandate, context }) };
+      const stepReview = !grant.provider.delegatedGroup || mandate?.approval === "each-step";
       const delegatedGroup = grant.provider.delegatedGroup;
       let question = input.question;
       if (delegatedGroup) {
@@ -206,22 +216,23 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
         if (!mention) return;
         question = question.slice(mention[0].length).trim();
         if (!question) return;
-      } else if (!confirmGeneration || !await confirmGeneration({ ...request, provider: grant.provider })) return;
+      }
+      if (stepReview && (!confirmGeneration || !await confirmGeneration({ ...request, provider: grant.provider }))) return;
       await checkReviewedDestination();
       const { answer } = await generate({ id: grant.twin, revision: grant.revision, key: grant.provider.key,
-        question, job: job.nonce, useProvider: true, ...(grant.provider.release && { release: grant.provider.release }) }, signal);
+        question, job: job.nonce, useProvider: true, ...(mandate && { mandate, context }), ...(grant.provider.release && { release: grant.provider.release }) }, signal);
       if (typeof answer !== "string" || !answer.trim() || answer.length > 750 ||
           !sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
-      if (!delegatedGroup && (!reviewReply || !await reviewReply({ ...request, answer }))) return;
+      if (stepReview && (!reviewReply || !await reviewReply({ ...request, answer }))) return;
       await checkReviewedDestination();
       if (grant.provider.release) {
         const current = await profile(true);
         if (!current.choices?.some(choice => choice.digest === grant.provider.release) || !sameProvider(grant.provider, current.provider)) throw unavailable();
         live(deadline);
       }
-      const reviewed = grant.provider.release ? true : undefined;
-      const signature = sign(null, Buffer.from(generatedPostMessage({ ...grant, ...job, reviewed, delegatedGroup, release: grant.provider.release, recipient: grant.provider.recipient, inputHash: input.inputHash, answer })), key.key).toString("hex");
+      const reviewed = grant.provider.release || mandate?.approval === "each-step" ? true : undefined;
+      const signature = sign(null, Buffer.from(generatedPostMessage({ ...grant, ...job, reviewed, delegatedGroup, mandate, release: grant.provider.release, recipient: grant.provider.recipient, inputHash: input.inputHash, answer })), key.key).toString("hex");
       const receipt = await post("finish", { ...ref, answer, ...(reviewed && { reviewed }), signature });
       if (receipt.published !== true || receipt.source !== job.source) throw unavailable();
     } catch (error) {

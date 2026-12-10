@@ -256,8 +256,8 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       const instance = createTwinInboxPairing({
         exactJournal, generatedJournal,
         generatedProfile: choices => localView("/api/ai-twin/inbox-generated" + (choices ? "?release=choices" : "")),
-        confirmGeneration: ({ room, title, question, provider, signal }) => confirmInboxPages({
-          fields: [provider.name, provider.model, provider.destination, title, room, question],
+        confirmGeneration: ({ room, title, question, provider, signal, mandate, context }) => confirmInboxPages({
+          fields: [provider.name, provider.model, provider.destination, title, room, question, ...(mandate ? [mandate.name, mandate.instructions, ...context.map(entry => entry.text)] : [])],
           current, signal, translate, show: options => showInboxReview(win, options, skins.get(win)),
         }),
         generate: async (body, signal) => {
@@ -281,6 +281,16 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
           const p = grant.provider;
           const groupDelegation = grant.dailyLimit === undefined && !kinds.length && chosen.length === 1 &&
             chosen[0].kind === "group" && chosen[0].delegatedGroup === true;
+          if (p.mandate) {
+            if (!groupDelegation) return false;
+            const review = await confirmInboxPages({
+              fields: [grant.origin, grant.owner, chosen[0].title, chosen[0].id, p.name, p.model, p.destination,
+                p.mandate.name, p.mandate.instructions, translate("personalInbox.mandateContext." + p.mandate.context),
+                translate("personalInbox.mandateApproval." + p.mandate.approval), new Date(grant.expires).toLocaleString()],
+              current, translate, purpose: "mandate", show: options => showInboxReview(win, options, skins.get(win)),
+            });
+            return review ? { delegatedGroup: true } : false;
+          }
           const consent = await dialog.showMessageBox(win, {
             type: "question", message: translate("personalInbox.generatedTitle"),
             detail: [translate("personalInbox.reviewedTerms"), ...(groupDelegation ? [translate("native.twin.groupDelegationTerms")] : []), p.name, p.model, p.destination,
@@ -421,7 +431,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       catch (error) { if (generatedJournal.hasPending()) return { available: false, pendingRecovery: true }; throw error; }
     });
     handle("personal-inbox:twin-generated-choices", () => pairing?.generated.choices() ?? Promise.reject(Error("generated_reply_unavailable")));
-    handle("personal-inbox:twin-generated-offer", (_e, provider, rooms, dailyLimit) => pairing?.generated.offer(provider, rooms, dailyLimit) ?? false);
+    handle("personal-inbox:twin-generated-offer", (_e, provider, rooms, dailyLimit, mandate) => pairing?.generated.offer(provider, rooms, dailyLimit, mandate) ?? false);
     handle("personal-inbox:twin-generated-stop", async (_e, target) => {
       pairing?.generated.reset();
       let revoked = false;

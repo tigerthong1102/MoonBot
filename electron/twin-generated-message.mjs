@@ -1,7 +1,19 @@
 export const generatedReviewWindowMs = 5 * 60_000;
 export const generatedRoomLimit = 8;
 
+export function generatedMandateInput(question, context) {
+  return JSON.stringify([question, context.map(entry => [entry.seq, entry.text])]);
+}
+
+function mandateFields(mandate) {
+  return [mandate.name, mandate.instructions, mandate.context, mandate.approval];
+}
+
 export function generatedGrantMessage({ origin, owner, pairing, id, twin, revision, rooms, expires, provider, dailyLimit }) {
+  if (provider.mandate) return JSON.stringify([
+    "startupbot.inbox.generated-release", 7, origin, owner, pairing, id, twin, revision, rooms, expires,
+    provider.key, provider.name, provider.model, provider.destination, 5, "group-mandate", ...mandateFields(provider.mandate),
+  ]);
   if (provider.delegatedGroup === true) return JSON.stringify([
     "startupbot.inbox.generated-release", 6, origin, owner, pairing, id, twin, revision, rooms, expires,
     provider.key, provider.name, provider.model, provider.destination, 5, "delegated-group-mention",
@@ -18,7 +30,11 @@ export function generatedGrantMessage({ origin, owner, pairing, id, twin, revisi
   ]);
 }
 
-export function generatedPostMessage({ origin, owner, pairing, id, source, room, nonce, expires, inputHash, answer, rooms, kind, dailyLimit, release, recipient, reviewed, delegatedGroup }) {
+export function generatedPostMessage({ origin, owner, pairing, id, source, room, nonce, expires, inputHash, answer, rooms, kind, dailyLimit, release, recipient, reviewed, delegatedGroup, mandate }) {
+  if (mandate) return JSON.stringify([
+    "startupbot.inbox.generated-post", 7, origin, owner, pairing, id, source, room, nonce, expires, inputHash, answer,
+    ...mandateFields(mandate), reviewed === true,
+  ]);
   if (delegatedGroup === true) return JSON.stringify([
     "startupbot.inbox.generated-post", 6, origin, owner, pairing, id, source, room, nonce, expires, inputHash, answer,
   ]);

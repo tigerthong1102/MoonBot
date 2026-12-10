@@ -4250,7 +4250,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "es": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -10985,7 +10987,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "fr": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -15021,7 +15025,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "hi": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -18911,7 +18917,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "ja": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -27240,7 +27248,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "pt-br": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -38722,7 +38732,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "zh": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -49200,7 +49212,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "zh-tw": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -59785,7 +59799,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "uk": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -64096,7 +64112,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "vi": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -75557,7 +75575,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "tr": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -81792,7 +81812,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "pl": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -89292,7 +89314,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "ru": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -96845,7 +96869,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "it": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -104205,7 +104231,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     },
     "ko": {
       "workflow.controls": "e4b4db0dc48d292a99cdecbc1c1eb07bb631d4d8cd8fe67c73723e9a54591d15",
@@ -112224,7 +112252,9 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "native.twin.delegateGroupMentions": "5b507b315f3cd1d1a2f36340a51df1ddc31f9bb313ef6a87ad18520d4dc8ce36",
+      "native.twin.groupDelegationTerms": "d034ceff3f285167cf82bc0a45f77239529fea6c4c0afabd8d2baef5c46b6e48"
     }
   }
 }

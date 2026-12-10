@@ -123,7 +123,8 @@ export function stageTwinSqliteMigration(directory: string, input: {
     } finally { db.close(); }
     const current = lstatSync(path, { bigint: true });
     if (!current.isFile() || current.nlink !== 1n || identity(current) !== identity(initial)) throw new Error("Twin migration file changed");
-    const sync = openSync(path, constants.O_RDONLY | (process.platform === "win32" ? 0 : constants.O_NOFOLLOW));
+    // Windows requires a writable file handle for FlushFileBuffers.
+    const sync = openSync(path, process.platform === "win32" ? constants.O_RDWR : constants.O_RDONLY | constants.O_NOFOLLOW);
     try {
       const opened = fstatSync(sync, { bigint: true });
       if (!opened.isFile() || opened.nlink !== 1n || identity(opened) !== stagedIdentity) throw new Error("Twin migration file changed");

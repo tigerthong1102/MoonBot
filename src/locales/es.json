@@ -1,4 +1,6 @@
 {
+  "native.twin.delegateGroupMentions": "Delegar respuestas de @Twin",
+  "native.twin.groupDelegationTerms": "Los miembros que acepten el proveedor indicado podrán dirigirse a @Twin en este grupo. Tu Twin enviará su mensaje a ese proveedor y publicará la respuesta automáticamente en tu nombre, hasta cinco veces antes del vencimiento indicado.",
   "pilot.wallet": "Saldo de IA de prueba",
   "pilot.open": "Abrir saldo de prueba",
   "browser.evidence.pick": "Seleccionar un elemento de la página",

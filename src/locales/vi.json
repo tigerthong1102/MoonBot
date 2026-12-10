@@ -1,4 +1,6 @@
 {
+  "native.twin.delegateGroupMentions": "Ủy quyền trả lời @Twin",
+  "native.twin.groupDelegationTerms": "Khi được ủy quyền, Twin sẽ gửi tin nhắn gọi @Twin của thành viên đã đồng ý đến nhà cung cấp hiển thị và tự đăng câu trả lời thay bạn trong nhóm này. Tối đa năm lần trước thời điểm hết hạn bên dưới.",
   "zaloPersonalRuntime.selfConsent": "Tôi đồng ý dùng Cloud của tôi để nhận lệnh bắt đầu bằng /startupbot và gửi câu trả lời vào đó.",
   "zaloPersonalRuntime.selfEnroll": "Dùng Cloud của tôi",
   "zaloPersonalRuntime.selfLabel": "Cloud của tôi",

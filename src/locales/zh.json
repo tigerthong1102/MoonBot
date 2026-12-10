@@ -1,4 +1,6 @@
 {
+  "native.twin.delegateGroupMentions": "授权 @Twin 自动回复",
+  "native.twin.groupDelegationTerms": "此群中同意使用所示服务商的成员可以呼叫 @Twin。Twin 会将该消息发送给服务商，并自动代你发布回复。在下方显示的到期时间之前最多可尝试五次。",
   "pilot.wallet": "AI 测试钱包",
   "pilot.open": "打开测试钱包",
   "browser.evidence.pick": "选择网页元素",

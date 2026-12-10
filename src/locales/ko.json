@@ -1,4 +1,6 @@
 {
+  "native.twin.delegateGroupMentions": "@Twin 답변 위임",
+  "native.twin.groupDelegationTerms": "이 그룹에서 표시된 제공업체에 동의한 구성원이 @Twin을 호출하면 Twin이 해당 메시지를 제공업체에 보내고 회원님을 대신해 답변을 자동으로 게시합니다. 아래 만료 시각까지 최대 다섯 번입니다.",
   "pilot.wallet": "AI 테스트 지갑",
   "pilot.open": "테스트 지갑 열기",
   "browser.evidence.pick": "페이지 요소 선택",

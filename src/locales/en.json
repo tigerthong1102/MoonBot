@@ -1,4 +1,6 @@
 {
+  "native.twin.delegateGroupMentions": "Delegate @Twin replies",
+  "native.twin.groupDelegationTerms": "With delegation, members who consent to the displayed provider can address @Twin in this group. Your Twin sends their message to that provider and publishes its reply automatically on your behalf, up to five times before the expiry shown below.",
   "zaloPersonalRuntime.selfConsent": "I agree to use My Documents to receive commands starting with /startupbot and send replies there.",
   "zaloPersonalRuntime.selfEnroll": "Use My Documents",
   "zaloPersonalRuntime.selfLabel": "My Documents",

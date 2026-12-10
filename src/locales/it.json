@@ -1,4 +1,6 @@
 {
+  "native.twin.delegateGroupMentions": "Delega le risposte di @Twin",
+  "native.twin.groupDelegationTerms": "I membri che accettano il fornitore indicato potranno rivolgersi a @Twin in questo gruppo. Il tuo Twin invierà il messaggio al fornitore e pubblicherà automaticamente la risposta per tuo conto, fino a cinque volte prima della scadenza indicata.",
   "pilot.wallet": "Portafoglio IA di prova",
   "pilot.open": "Apri il portafoglio di prova",
   "browser.evidence.pick": "Seleziona un elemento della pagina",

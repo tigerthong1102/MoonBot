@@ -1,4 +1,6 @@
 {
+  "native.twin.delegateGroupMentions": "Delegar respostas do @Twin",
+  "native.twin.groupDelegationTerms": "Os membros que aceitarem o provedor indicado poderão chamar @Twin neste grupo. Seu Twin enviará a mensagem ao provedor e publicará a resposta automaticamente em seu nome, até cinco vezes antes do prazo indicado.",
   "zaloPersonalRuntime.selfConsent": "Concordo em usar Meus documentos para receber comandos iniciados por /startupbot e enviar respostas ali.",
   "zaloPersonalRuntime.selfEnroll": "Usar Meus documentos",
   "zaloPersonalRuntime.selfLabel": "Meus documentos",

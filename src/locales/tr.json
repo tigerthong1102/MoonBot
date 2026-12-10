@@ -1,4 +1,6 @@
 {
+  "native.twin.delegateGroupMentions": "@Twin yanıtlarını yetkilendir",
+  "native.twin.groupDelegationTerms": "Gösterilen sağlayıcıya onay veren üyeler bu grupta @Twin’e seslenebilir. Twin, mesajı sağlayıcıya gönderir ve yanıtı sizin adınıza otomatik yayımlar. Aşağıdaki süre dolana kadar en fazla beş deneme yapılır.",
   "pilot.wallet": "Yapay zekâ test cüzdanı",
   "pilot.open": "Test cüzdanını aç",
   "browser.evidence.pick": "Sayfada bir öğe seç",

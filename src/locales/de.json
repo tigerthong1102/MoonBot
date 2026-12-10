@@ -1,4 +1,6 @@
 {
+  "native.twin.delegateGroupMentions": "Antworten auf @Twin delegieren",
+  "native.twin.groupDelegationTerms": "Mit dieser Freigabe können Mitglieder, die dem angezeigten Anbieter zustimmen, @Twin in dieser Gruppe ansprechen. Ihr Twin sendet die Nachricht an diesen Anbieter und veröffentlicht die Antwort automatisch in Ihrem Namen. Bis zum unten angegebenen Ablauf sind höchstens fünf Versuche möglich.",
   "pilot.wallet": "KI-Testguthaben",
   "pilot.open": "Testkonto öffnen",
   "browser.evidence.pick": "Element auf der Seite auswählen",

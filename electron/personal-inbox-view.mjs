@@ -279,12 +279,25 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
         }),
         approveGenerated: async ({ grant, chosen, kinds }) => {
           const p = grant.provider;
+          const groupDelegation = grant.dailyLimit === undefined && !kinds.length && chosen.length === 1 &&
+            chosen[0].kind === "group" && chosen[0].delegatedGroup === true;
           const consent = await dialog.showMessageBox(win, {
             type: "question", message: translate("personalInbox.generatedTitle"),
-            detail: [translate("personalInbox.reviewedTerms"), p.name, p.model, p.destination,
+            detail: [translate("personalInbox.reviewedTerms"), ...(groupDelegation ? [translate("native.twin.groupDelegationTerms")] : []), p.name, p.model, p.destination,
               grant.origin, grant.owner, ...kinds.map(kind => translate(kind === "direct" ? "personalInbox.generatedAllDirect" : "personalInbox.generatedAllGroups")), ...chosen.map(r => r.title + " (" + r.id + ")"), ...(grant.dailyLimit !== undefined ? [translate("personalInbox.generatedOngoingTerms", {count: grant.dailyLimit})] : []), new Date(grant.expires).toLocaleString()].join("\n\n"),
-            buttons: [translate("native.common.cancel"), translate("personalInbox.generatedOffer")], defaultId: 0, cancelId: 0,
+            buttons: [translate("native.common.cancel"), translate("personalInbox.generatedOffer"), ...(groupDelegation ? [translate("native.twin.delegateGroupMentions")] : [])], defaultId: 0, cancelId: 0,
           });
+          if (groupDelegation && consent.response === 2) {
+            const room = chosen[0];
+            const delegation = await dialog.showMessageBox(win, {
+              type: "question", message: translate("native.twin.delegateGroupMentions"),
+              detail: [translate("native.twin.groupDelegationTerms"), translate("personalInbox.generatedTerms"),
+                grant.origin, grant.owner, room.title + " (" + room.id + ")", p.name, p.model, p.destination,
+                new Date(grant.expires).toLocaleString()].join("\n\n"),
+              buttons: [translate("native.common.cancel"), translate("personalInbox.generatedOffer")], defaultId: 0, cancelId: 0,
+            });
+            return delegation.response === 1 && current() ? { delegatedGroup: true } : false;
+          }
           if (consent.response !== 1) return false;
           if (grant.dailyLimit !== undefined || kinds.length || chosen.length !== 1 || chosen[0].kind !== "direct" || !chosen[0].recipient) return true;
           const view = await localView("/api/ai-twin/inbox-generated?release=choices");

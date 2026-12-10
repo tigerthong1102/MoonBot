@@ -1,4 +1,6 @@
 {
+  "native.twin.delegateGroupMentions": "@Twin への返信を委任",
+  "native.twin.groupDelegationTerms": "このグループで表示されたプロバイダーに同意したメンバーが @Twin を呼び出すと、Twin はそのメッセージをプロバイダーに送り、あなたに代わって返信を自動投稿します。下記の期限までに最大5回です。",
   "pilot.wallet": "試験用 AI ウォレット",
   "pilot.open": "試験用ウォレットを開く",
   "browser.evidence.pick": "ページの要素を選択",

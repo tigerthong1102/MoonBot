@@ -88,3 +88,14 @@ export function chargeCachedTwinHistory(messages: readonly Message[], limit: num
   }
   return true;
 }
+
+export function activeMessagePath(t: { messages: Message[]; activeLeafId: string | null }): Message[] {
+  const byId = new Map(t.messages.map((m) => [m.id, m]));
+    const path: Message[] = [];
+    let cur = t.activeLeafId ? byId.get(t.activeLeafId) : undefined;
+    while (cur) {
+      path.push(cur);
+      cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+    }
+    return path.reverse();
+}

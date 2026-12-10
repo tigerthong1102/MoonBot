@@ -94,14 +94,14 @@ export function createAiTwinRoutes(deps: {
     if (!owner && !phone) return json(res, 404, { error: "not_found" });
     let verification: TwinLookupVerification | undefined;
     let confirmedUnavailable = new Set<string>();
-    let allowDetails = false;
+    let allowDetails = owner && !deps.desktop;
     const store = deps.storeFor(auth, () => allowDetails, (status, unavailable) => { verification = status; confirmedUnavailable = new Set(unavailable); });
     const authorized = () => deps.owner(auth) || (phone && deps.phone(auth) && store.reviewContext().phoneEnabled);
     function assertLive() {
       if (res.destroyed || !authorized() || deps.blocked()) throw new TwinConflict();
     }
     async function review(input: object) {
-      if (!deps.desktop) throw new TwinConflict();
+      if (!deps.desktop) { assertLive(); return; }
       if ("revision" in input && "id" in input) {
         const current = store.reviewContext().twin;
         if (!current || current.id !== input.id || current.revision !== input.revision) throw new TwinConflict();
@@ -138,7 +138,7 @@ export function createAiTwinRoutes(deps: {
 
     try {
       if (!authorized()) return json(res, 404, { error: "not_found" });
-      if (method === "GET" && (path === AI_TWIN_PATH || path === exactLessonsPath)) {
+      if (deps.desktop && method === "GET" && (path === AI_TWIN_PATH || path === exactLessonsPath)) {
         if (deps.blocked()) return json(res, 409, { error: "twin_workspace_busy" });
         allowDetails = Boolean(deps.desktop && owner && desktopInboxAuthority.consume(
           req.headers["x-twin-inbox-proof"], method, ctx.url.pathname + ctx.url.search, null));

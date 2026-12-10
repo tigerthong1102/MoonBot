@@ -7,7 +7,7 @@ export function createAiTwinWithPhoneGrants(deps: Parameters<typeof createAiTwin
   const host = createAiTwinHost(deps);
   const grants = desktopTwinProvenance.phoneGrants;
   const phoneRoutes = createPhoneTwinGrantRoutes(grants,
-    () => deps.blocked() ? undefined : host.desktopProofEpoch(), host.clearPersonalEvidence);
+    () => deps.blocked() ? undefined : host.desktopProofEpoch(), host.clearPersonalEvidence, deps.review);
   return {
     ...host,
     async routes(ctx: RouteContext): ReturnType<RouteHandler> {

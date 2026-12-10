@@ -1,8 +1,9 @@
+import { reviewed, type desktopReview } from "../host/twin-owner-review.ts";
 import type { createPhoneTwinGrants } from "../phone-twin-grants.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export function createPhoneTwinGrantRoutes(
-  grants: ReturnType<typeof createPhoneTwinGrants>, scope: () => string | undefined, invalidate: () => void,
+  grants: ReturnType<typeof createPhoneTwinGrants>, scope: () => string | undefined, invalidate: () => void, review?: typeof desktopReview,
 ): RouteHandler {
   return async ({ path, method, auth, req, res, readBody, json }) => {
     const match = /^\/api\/ai-twin\/owner-phones\/([\w-]{1,128})$/.exec(path);
@@ -26,7 +27,16 @@ export function createPhoneTwinGrantRoutes(
           (body.version !== null && typeof body.version !== "string")) return json(res, 400, { error: "invalid_grant" });
       if (res.destroyed) return;
       if (body.scope !== epoch || scope() !== epoch) return json(res, 409, { error: "twin_changed" });
-      const next = grants.change(device, epoch, body.version, body.enabled);
+      let identity: string | undefined;
+      if (body.enabled) {
+        identity = grants.pairing(device);
+        if (!identity || grants.read(device, epoch)?.version !== body.version) return json(res, 409, { error: "twin_changed" });
+        if (!await reviewed(res, review, { operation: "allow-learning-from-paired-phone", device, scope: epoch, version: body.version })) {
+          return json(res, 409, { error: "twin_review_declined" });
+        }
+        if (res.destroyed || scope() !== epoch) return json(res, 409, { error: "twin_changed" });
+      }
+      const next = grants.change(device, epoch, body.version, body.enabled, identity);
       if (!next) return json(res, 409, { error: "twin_changed" });
       invalidate();
       return json(res, 200, next);

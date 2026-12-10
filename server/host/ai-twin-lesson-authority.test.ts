@@ -35,7 +35,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   const disk = createAiTwinStore(dir, "fixture");
   const twin = disk.create({ name: "Fixture", creationEpoch: "initial", creationId: randomUUID(), createConsent: true }).view.twin!;
   disk.setLearning({ id: twin.id, revision: twin.revision, thread, enabled: true });
-  const policy = { source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false, databaseCurrent: true, deviceGrant: "initial", deviceAllowed: true };
+  const policy = { sessionLive: hosted, source: true, visible: true, mayLearn: true, phone: false, verified, completeHistory: false, databaseCurrent: true, deviceGrant: "initial", deviceAllowed: true };
   const ownerThread = vi.fn(() => policy.source);
   const writer = vi.fn(async (_prompt: string) => "Synthetic preview.");
   const instance = { isolatedTextOrigin: undefined as string | undefined, driverKind: "claudeAgent", instanceId: "fixture", enabled: true, models: { default: "fixture", options: [] }, adapter: { capabilities: { agentsMcp: false } } };
@@ -44,7 +44,7 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
     review,
     enabled: true, desktop: !hosted, dataDir: dir, workspace: "fixture", store,
     preview: { selection: () => ({ instanceId: "fixture", model: "fixture" }), jobs: { twinPreview: () => ({ name: "Fixture", instance, generateText: writer }) } },
-    blocked: () => false, liveSession: () => hosted, sessionRecord: () => null,
+    blocked: () => false, liveSession: () => policy.sessionLive, sessionRecord: () => null,
     visible: () => ({ bot: id => policy.visible && (!visibleBots || visibleBots.has(id)), thread: () => policy.visible, group: () => true }),
     ownerThread, ownerLine: (person) => !verified || person === "fixture-owner", mayLearn: () => policy.mayLearn,
     ...(verified && { verifiedAutomaticLearning: () => policy.verified }),
@@ -1657,16 +1657,19 @@ it("does not expose held-secret membership through learned conversation suggesti
   } finally { remove(); }
 });
 
-it("rejects hosted profile edits without an independent owner review channel", async () => {
+it("allows the live Personal Cloud owner to edit and rejects a revoked session", async () => {
   const f = await fixture(false, undefined, false, { hosted: true });
-  const revision = f.version().revision;
+  const edit = (style: string) => f.call("", { ...f.version(), name: "Fixture", style, paused: false }, "PATCH");
   const remove = addHeldSecretScrubber(value => value.replaceAll("synthetic-fixture-word", "[held]"));
   try {
-    for (const style of ["synthetic-fixture-word", "unrelated-fixture-word"]) {
-      const result = await f.call("", { ...f.version(), name: "Fixture", style, paused: false }, "PATCH");
-      expect(result).toMatchObject({ status: 409, data: { error: "twin_changed" } });
-      expect(f.version().revision).toBe(revision);
+    expect(await edit("synthetic-fixture-word")).toMatchObject({ status: 409, data: { error: "twin_lesson_sensitive" } });
+    expect(await edit("Use short sentences.")).toMatchObject({ status: 200, data: { twin: { style: "Use short sentences." } } });
+    const revision = f.version().revision;
+    f.policy.sessionLive = false;
+    for (const style of ["synthetic-fixture-word", "ordinary text"]) {
+      expect(await edit(style)).toMatchObject({ status: 404, data: { error: "not_found" } });
     }
+    expect(f.version().revision).toBe(revision);
     expect(f.review).not.toHaveBeenCalled();
   } finally { remove(); }
 });

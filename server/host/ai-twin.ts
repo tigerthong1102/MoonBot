@@ -5,14 +5,14 @@ import { createDesktopLinearHistory } from "./ai-twin-linear-desktop.ts";
 import { isTwinTurnMetadata } from "../twin-turn-metadata.ts";
 import { collectTwinHistoryActors, createTwinOwnerHistoryCheckpoints } from "../ai-twin-owner-history.ts";
 import { createTwinEvidenceCheckpoints, twinEvidenceBatch, type TwinEvidenceBatch, type TwinEvidenceAuthority } from "./ai-twin-evidence-checkpoints.ts";
-import { createTwinPersonalSourceDiscovery, MAX_PERSONAL_SOURCES } from "./ai-twin-personal-sources.ts";
+import { createTwinPersonalSourceDiscovery } from "./ai-twin-personal-sources.ts";
 import { MAX_TWIN_HISTORY_MESSAGES } from "../twin-evidence-limits.ts";
 import { fingerprintDesktopTwinRows, type TwinReceiptFingerprint } from "../desktop-twin-provenance.ts";
 import { twinSourceIndex, type ReviewedTwinSource, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { indirectTwinMessage, unresolvedIndirectTwinEvidence, hasExplicitTwinCorrection, hasInlineTwinAnswer, hasMultipleTwinAnswers, hasTwinAnswerMarker, hasTwinQuestionAncestor, hasAmbiguousTwinAnswerQuestion, hasUnlabeledTwinPair, hasUnboundTwinAnswer, hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
-import { MAX_TWIN_LESSONS, twinLessonKey } from "../ai-twin-lessons.ts";
+import { twinLessonKey } from "../ai-twin-lessons.ts";
 import { sinceFreshStart } from "../fresh-start.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { heldSecretPolicyRevision, holdsCredential } from "../../shared/redact.ts";
@@ -26,9 +26,27 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
-type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; deniedReceipts?: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch & { unsupported: Set<string>; remainingAnchors: number; unretainedSummary?: boolean } };
+type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; deniedReceipts?: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch & { unsupported: Set<string>; remainingAnchors: number; remainingBytes: number; unretainedSummary?: boolean } };
 const MAX_TWIN_EVIDENCE_MESSAGES = MAX_TWIN_HISTORY_MESSAGES;
 const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
+const MAX_TWIN_REQUEST_BYTES = 4 * MAX_TWIN_SNAPSHOT_BYTES;
+const MAX_TWIN_REQUEST_ANCHORS = 1_024;
+
+function evidenceBytesAvailable(snapshot?: LearningSnapshot) {
+  return Math.min(MAX_TWIN_SNAPSHOT_BYTES - (snapshot?.bytes ?? 0), snapshot?.savedScan?.remainingBytes ?? Infinity);
+}
+
+function chargeEvidence(snapshot: LearningSnapshot, bytes: number) {
+  const fits = bytes <= evidenceBytesAvailable(snapshot);
+  if (snapshot.savedScan) snapshot.savedScan.remainingBytes = Math.max(0, snapshot.savedScan.remainingBytes - bytes);
+  if (fits) snapshot.bytes += bytes;
+  else {
+    snapshot.exhausted = true;
+    if (snapshot.savedScan) snapshot.savedScan.status ??= "scanning";
+  }
+  return fits;
+}
+
 const containsProtected = (text: string) => [text, text.normalize("NFC").replace(/\r\n?/gu, "\n")].some(value => containsTwinCredential(value) || holdsCredential(value) || redactSecretsInText(value) !== value);
 
 export function createAiTwinHost(deps: {
@@ -272,7 +290,7 @@ export function createAiTwinHost(deps: {
             if (scan && !desktopKnown) scan.remainingMessages = Math.max(0, scan.remainingMessages - messageLimit);
             const result = desktopHistory.check(thread, desktopEpoch, desktopWitness, redaction,
               (cursor, limit) => store.twinOwnerHistoryPage(thread, cursor, limit),
-              (last, ids, fresh) => store.desktopLinearEvidence(thread, last, ids, fresh, MAX_TWIN_SNAPSHOT_BYTES - (currentSnapshot?.bytes ?? 0)),
+              (last, ids, fresh) => store.desktopLinearEvidence(thread, last, ids, fresh, evidenceBytesAvailable(currentSnapshot)),
               rows => proof.provesFingerprints!(desktopEpoch, thread, rows),
               () => verifiedAutomaticLearning() && proof.personal() && deps.mayLearn() && privateStore.desktopProofEpoch() === desktopEpoch &&
                 transcriptCurrent() && evidenceWitness(desktopEpoch) === desktopWitness && heldSecretPolicyRevision() === redaction &&
@@ -325,9 +343,9 @@ export function createAiTwinHost(deps: {
           const json = JSON.stringify(message);
           bytes += Buffer.byteLength(json);
           if (hash) hash.update(deps.ownerLine(message.sender?.id) ? "1" : "0").update(json);
-          if (currentSnapshot.bytes + bytes > MAX_TWIN_SNAPSHOT_BYTES) { path = null; currentSnapshot.exhausted = true; break; }
+          if (bytes > evidenceBytesAvailable(currentSnapshot)) break;
         }
-        if (path && currentSnapshot) currentSnapshot.bytes += bytes;
+        if (path && currentSnapshot && !chargeEvidence(currentSnapshot, bytes)) path = null;
         let authority: TwinEvidenceAuthority | undefined;
         if (batch && path && deps.verifiedHistoryOwners) {
           const actors = archiveOwner ? longHistory.actors(thread) : new Set<string>();
@@ -466,7 +484,7 @@ export function createAiTwinHost(deps: {
     const approved = saved.filter(source => valid.has(source.digest));
     for (const thread of new Set(approved.map(source => source.thread).filter(thread => !selected.has(thread)))) {
       const path = store.savedSourcePath(thread, approved.filter(source => source.thread === thread).map(source => source.message), unresolvedIndirectTwinEvidence);
-      if (!path) return new Set<string>();
+      if (!path || !chargeEvidence(scope.snapshot, Buffer.byteLength(JSON.stringify(path)))) return new Set<string>();
       rows.push(...threadRows(thread, false, true, path));
     }
     if (scope.automatic) {
@@ -518,12 +536,11 @@ export function createAiTwinHost(deps: {
     // Rechecking one anchor per selected history and at most two per lesson
     // must leave room for a full-sized history, even after a cache hit.
     const savedScan = Object.assign(twinEvidenceBatch(), {
-      unsupported: new Set<string>(), remainingAnchors: 0, unretainedSummary: false,
+      unsupported: new Set<string>(), remainingAnchors: MAX_TWIN_REQUEST_ANCHORS, remainingBytes: MAX_TWIN_REQUEST_BYTES, unretainedSummary: false,
     });
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       // Each release check must consult live receipts again after asynchronous work.
-      // Only full history scans share the request-wide message allowance.
-      savedScan.remainingAnchors = MAX_PERSONAL_SOURCES + 2 * MAX_TWIN_LESSONS;
+      if (savedScan.remainingBytes <= 0 || savedScan.remainingAnchors <= 0) { verifying?.("scanning"); return new Set<string>(); }
       savedScan.unretainedSummary = false;
       const valid = new Set<string>();
       if (!transcriptCurrent()) { verifying?.("incomplete"); return valid; }
@@ -581,6 +598,7 @@ export function createAiTwinHost(deps: {
             const targets = recoverLimit ? [...approvedRows] : missing.map(source => source.message);
             recoveredPath = store.savedSourcePath(thread, targets, (line, referenced) =>
               unresolvedIndirectTwinEvidence(line, referenced) || Boolean((verifyOriginal || recoverLimit) && line.role === "user" && !approvedRows.has(line.id)));
+            if (recoveredPath && !chargeEvidence(snapshot, Buffer.byteLength(JSON.stringify(recoveredPath)))) { verifying?.("scanning"); return new Set<string>(); }
             if (recoveredPath) recovered = twinSourceIndex(twinSourceRows(threadRows(thread, false, false, recoveredPath, true)));
           }
         }
@@ -594,11 +612,8 @@ export function createAiTwinHost(deps: {
           }
         }
         if (recoverLimit && scope && recoveredPath) {
-          scope.snapshot.bytes += Buffer.byteLength(JSON.stringify(recoveredPath));
-          if (scope.snapshot.bytes <= MAX_TWIN_SNAPSHOT_BYTES) {
-            scope.rows = scope.rows.filter(row => row.thread !== thread);
-            scope.rows.push(...threadRows(thread, false, true, recoveredPath));
-          }
+          scope.rows = scope.rows.filter(row => row.thread !== thread);
+          scope.rows.push(...threadRows(thread, false, true, recoveredPath));
         }
         const evidence = path?.length ? path : recoveredPath;
         if (verifyOriginal && evidence) {

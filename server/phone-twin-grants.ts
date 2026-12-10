@@ -49,9 +49,10 @@ export function createPhoneTwinGrants(database: () => DatabaseSync, fleet: () =>
       const current = read(device, scope);
       return current && { scope, version: current.version, enabled: current.enabled };
     },
-    change(device: string, scope: string, version: string | null, enabled: boolean) {
+    pairing(device: string) { return fleet().get(device); },
+    change(device: string, scope: string, version: string | null, enabled: boolean, reviewedIdentity?: string) {
       const current = read(device, scope);
-      if (!current || current.version !== version) return;
+      if (!current || current.version !== version || (reviewedIdentity !== undefined && reviewedIdentity !== current.identity)) return;
       if (enabled && current.enabled) return { scope, version, enabled };
       const next = randomUUID();
       // Advance durable authority first. A failed transcript write then leaves the device disabled.

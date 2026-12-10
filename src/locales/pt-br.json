@@ -1,4 +1,10 @@
 {
+  "zaloPersonalRuntime.directoryNotice": "Carregue uma página de contatos do Zalo para escolher uma conversa direta. Nomes e IDs são exibidos localmente e não são armazenados.",
+  "zaloPersonalRuntime.directoryConsent": "Permito que este dispositivo carregue meus contatos do Zalo.",
+  "zaloPersonalRuntime.directoryLoad": "Carregar contatos",
+  "zaloPersonalRuntime.previous": "Anterior",
+  "zaloPersonalRuntime.next": "Próxima",
+  "zaloPersonalRuntime.page": "Página",
   "zaloPersonalRuntime.scopeUnavailable": "Destino indisponível. Reabra as configurações para tentar novamente.",
   "zaloPersonalRuntime.tooLarge": "Esta mensagem precisa de uma resposta manual.",
   "zaloPersonalRuntime.tooLargeNotice": "Algumas mensagens precisam de resposta manual. Abra as mensagens recebidas para responder.",

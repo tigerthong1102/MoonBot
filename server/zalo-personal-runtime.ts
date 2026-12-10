@@ -11,7 +11,8 @@ interface Listener {
   start(options: { retryOnClose: boolean }): void;
   stop(): void;
 }
-interface PersonalApi { getOwnId(): string; listener: Listener; sendMessage?: (text: string, threadId: string, type: number) => Promise<unknown> }
+interface PersonalApi { getOwnId(): string; listener: Listener; sendMessage?: (text: string, threadId: string, type: number) => Promise<unknown>;
+  getAllFriends?: (count: number, page: number) => Promise<unknown> }
 type Client = { login(credentials: unknown): Promise<PersonalApi> };
 type State = "starting" | "connecting" | "listening" | "coverage-unknown" | "stopped";
 type Active = { accountId: string; grantId: string; state: State; controller: AbortController; db: DatabaseSync; release: () => void; listener?: Listener; api?: PersonalApi;
@@ -25,6 +26,7 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
   let active: Active | undefined, last: { accountId: string; state: State } | undefined;
   let draftCleanup: Promise<void> = Promise.resolve();
   const blocked = new Set<string>();
+  const directories = new Set<AbortController>();
   const now = options.now ?? Date.now;
   function stop(accountId?: string, result: State = "stopped", force = false): boolean {
     const session = active;
@@ -187,7 +189,46 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
       if (session.pendingStop && active === session) stop(accountId, session.pendingStop);
     }
   }
-  function shutdown() { stop(undefined, "stopped", true); }
+  function shutdown() { for (const controller of directories) controller.abort(); stop(undefined, "stopped", true); }
+  async function directory(accountId: string, page: number, signal: AbortSignal) {
+    if (!options.enabled() || active || blocked.has(accountId) || !id.test(accountId) || !Number.isInteger(page) || page < 1 || page > 200 || signal.aborted) throw Error("unavailable");
+    blocked.add(accountId);
+    let release: (() => void) | undefined, timer: ReturnType<typeof setTimeout> | undefined;
+    const controller = new AbortController(), cancel = () => controller.abort();
+    directories.add(controller);
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      release = options.acquireLease(accountId);
+      timer = setTimeout(cancel, 30000); timer.unref();
+      const wait = new Promise<never>((_, reject) => controller.signal.addEventListener("abort", () => reject(Error("unavailable")), { once: true }));
+      const work = (async () => {
+        const saved = await options.credentials.request("get", accountId);
+        if (controller.signal.aborted || !options.enabled() || !saved.credential) throw Error("unavailable");
+        const client = options.client?.() ?? new (await import("zca-js")).Zalo({ logging: false, selfListen: false, checkUpdate: false,
+          polyfill: (input, init) => fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([controller.signal, init.signal]) : controller.signal }) }) as unknown as Client;
+        if (controller.signal.aborted || !options.enabled()) throw Error("unavailable");
+        const api = await client.login(JSON.parse(saved.credential) as unknown);
+        if (controller.signal.aborted || !options.enabled() || api.getOwnId() !== accountId || !api.getAllFriends) throw Error("unavailable");
+        const raw = await api.getAllFriends(100, page);
+        if (controller.signal.aborted || !options.enabled() || !Array.isArray(raw) || raw.length > 100) throw Error("unavailable");
+        const friends: { id: string; name: string }[] = [], seen = new Set<string>();
+        for (const value of raw) {
+          if (!value || typeof value !== "object") continue;
+          const row = value as Record<string, unknown>, friendId = row.userId;
+          if (typeof friendId !== "string" || !id.test(friendId) || friendId === accountId || seen.has(friendId)) continue;
+          const label = [row.displayName, row.zaloName, row.username].find(name => typeof name === "string" && !!name.trim());
+          const name = typeof label === "string" ? label.replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, "").trim().slice(0, 128) : friendId;
+          friends.push({ id: friendId, name: name || friendId }); seen.add(friendId);
+        }
+        return { friends, hasMore: raw.length === 100 };
+      })();
+      return await Promise.race([work, wait]);
+    } finally {
+      controller.abort(); if (timer) clearTimeout(timer); signal.removeEventListener("abort", cancel);
+      directories.delete(controller);
+      try { release?.(); } finally { blocked.delete(accountId); }
+    }
+  }
   function autoStatus(accountId: string) { return active?.accountId === accountId ? active.auto?.status() : undefined; }
   function oversizedCount(accountId: string) {
     const session = active;
@@ -218,5 +259,5 @@ export function createZaloPersonalRuntime(options: { enabled: () => boolean; cre
   }
   function autoAvailable() { return options.enabled() && !!options.autoConfig?.(); }
   function activeGrantId(accountId: string) { return active?.accountId === accountId ? active.grantId : undefined; }
-  return { start, stop, status, blockAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, manualCount, sendHeld, activeGrantId };
+  return { start, stop, status, blockAccount, send, shutdown, autoStatus, autoAvailable, activeScope, oversizedCount, manualCount, sendHeld, activeGrantId, directory };
 }

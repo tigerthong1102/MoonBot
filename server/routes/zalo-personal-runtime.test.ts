@@ -14,7 +14,8 @@ import { createZaloPersonalRuntimeRoutes } from "./zalo-personal-runtime.ts";
 it("requires an owner-authorized account and restricts each scope to its account", async () => {
   const home = mkdtempSync(join(tmpdir(), "zalo-personal-route-"));
   const login = { list: async () => ["123"] } as unknown as ReturnType<typeof createZaloPersonalLogin>;
-  const unblock = vi.fn(), start = vi.fn(async () => true), runtime = { stop: vi.fn(), status: () => "stopped", start, autoStatus: () => "idle", autoAvailable: () => true, sendHeld: () => false, blockAccount: () => unblock } as unknown as ReturnType<typeof createZaloPersonalRuntime>;
+  const unblock = vi.fn(), start = vi.fn(async () => true), directory = vi.fn(async () => ({ friends: [{ id: "321", name: "Fixture" }], hasMore: false }));
+  const runtime = { stop: vi.fn(), status: () => "stopped", start, directory, autoStatus: () => "idle", autoAvailable: () => true, sendHeld: () => false, blockAccount: () => unblock } as unknown as ReturnType<typeof createZaloPersonalRuntime>;
   let auth: RequestAuth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
   const open = () => new DatabaseSync(join(home, "inbox.sqlite"));
   const route = createZaloPersonalRuntimeRoutes(true, () => true, runtime, login, open, () => () => {});
@@ -28,6 +29,9 @@ it("requires an owner-authorized account and restricts each scope to its account
   try {
     auth = { ...auth, trust: "service" }; expect((await call({ action: "list", accountId: "123" })).status).toBe(403);
     auth = { kind: "loopback", scopes: ["admin"], desktopOwner: true };
+    expect((await call({ action: "directory", accountId: "123", page: 1 })).status).toBe(400);
+    expect(await (await call({ action: "directory", accountId: "123", page: 1, confirmed: true })).json()).toEqual({ friends: [{ id: "321", name: "Fixture" }], hasMore: false });
+    expect(directory).toHaveBeenCalledOnce();
     expect((await call({ action: "enroll", accountId: "123", conversationId: "321", senderId: "999", conversationType: "direct", confirmed: true })).status).toBe(400);
     const response = await call({ action: "enroll", accountId: "123", conversationId: "321", senderId: "321", conversationType: "direct", confirmed: true });
     expect(response.status).toBe(200); const { grantId } = await response.json() as { grantId: string };

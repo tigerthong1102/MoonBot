@@ -1,4 +1,10 @@
 {
+  "zaloPersonalRuntime.directoryNotice": "Tải từng trang danh bạ Zalo để chọn hội thoại riêng. Tên và ID chỉ hiển thị trên máy, không được lưu lại.",
+  "zaloPersonalRuntime.directoryConsent": "Tôi đồng ý cho thiết bị tải danh bạ Zalo của mình.",
+  "zaloPersonalRuntime.directoryLoad": "Tải danh bạ",
+  "zaloPersonalRuntime.previous": "Trang trước",
+  "zaloPersonalRuntime.next": "Trang sau",
+  "zaloPersonalRuntime.page": "Trang",
   "zaloPersonalRuntime.scopeUnavailable": "Không tải được hội thoại. Mở lại cài đặt để thử lại.",
   "zaloPersonalRuntime.tooLarge": "Tin này cần trả lời thủ công.",
   "zaloPersonalRuntime.tooLargeNotice": "Có tin cần trả lời thủ công. Mở tin đã nhận để trả lời.",

@@ -8,6 +8,27 @@ import { ZaloPersonalRuntime } from "./ZaloPersonalRuntime";
 
 afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 
+it("discards directory results that arrive after consent is withdrawn", async () => {
+  let finish!: (response: Response) => void;
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (body.action === "status") return Response.json({ state: "stopped" });
+    if (body.action === "list") return Response.json({ grants: [] });
+    return await new Promise<Response>(resolve => { finish = resolve; });
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    await act(async () => { root.render(createElement(ZaloPersonalRuntime, { accounts: ["123"] })); });
+    const consent = Array.from(host.querySelectorAll("label")).find(label => label.textContent?.includes("allow this device to load"))!.querySelector<HTMLInputElement>("input")!;
+    await act(async () => { consent.click(); });
+    const load = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Load contacts")!;
+    await act(async () => { load.click(); });
+    await act(async () => { consent.click(); });
+    await act(async () => { finish(Response.json({ friends: [{ id: "321", name: "Private fixture" }], hasMore: false })); });
+    expect(host.textContent).not.toContain("Private fixture");
+  } finally { flushSync(() => root.unmount()); }
+});
+
 it("requires new automatic consent after enrolling another conversation", async () => {
   const requests: Record<string, string>[] = [], first = "71ab96cd-b118-4055-9f3f-d8d1b66ee900", second = "71ab96cd-b118-4055-9f3f-d8d1b66ee901";
   vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
@@ -82,7 +103,8 @@ it("requires owner consent before enabling an explicit direct scope", async () =
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "321"); input.dispatchEvent(new Event("input", { bubbles: true })); });
     const submit = host.querySelector<HTMLButtonElement>('button[type="submit"]') ?? host.querySelector<HTMLButtonElement>("form button")!;
     expect(submit.disabled).toBe(true);
-    await act(async () => { host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
+    const permission = Array.from(host.querySelectorAll("label")).find(label => label.textContent?.includes("cho phép lưu tin"))!;
+    await act(async () => { permission.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
     await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
     expect(calls).toContain("enroll");
     expect(requests.find(row => row.action === "enroll")).toMatchObject({ accountId: "123", conversationId: "321", senderId: "321", conversationType: "direct", confirmed: true });
@@ -112,5 +134,28 @@ it("requires owner consent before enabling an explicit direct scope", async () =
     const revoke = Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Xóa quyền"))!;
     await act(async () => { revoke.click(); });
     expect(host.textContent).not.toContain("Hội thoại được chọn để tự trả lời:");
+  } finally { flushSync(() => root.unmount()); }
+});
+
+it("loads contacts only with consent and fills the chosen direct conversation", async () => {
+  setLocale("vi"); const calls: string[] = [];
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)); calls.push(body.action);
+    if (body.action === "status") return Response.json({ state: "stopped", autoAvailable: false });
+    if (body.action === "list") return Response.json({ grants: [] });
+    if (body.action === "directory") return Response.json({ friends: [{ id: "321", name: "Fixture" }], hasMore: false });
+    return Response.json({});
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    await act(async () => { root.render(createElement(ZaloPersonalRuntime, { accounts: ["123"] })); });
+    const load = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Tải danh bạ")!;
+    expect(load.disabled).toBe(true); expect(calls).not.toContain("directory");
+    const label = Array.from(host.querySelectorAll("label")).find(item => item.textContent?.includes("đồng ý cho thiết bị tải danh bạ"))!;
+    await act(async () => { label.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click(); });
+    await act(async () => { load.click(); });
+    const friend = Array.from(host.querySelectorAll("button")).find(button => button.textContent?.includes("Fixture"))!;
+    await act(async () => { friend.click(); });
+    expect(host.querySelector<HTMLInputElement>('input[pattern]')!.value).toBe("321");
   } finally { flushSync(() => root.unmount()); }
 });

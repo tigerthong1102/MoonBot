@@ -41,7 +41,7 @@ export function createRoutineQuestionBridge({
         await wait(3000);
         if (active !== state || !ctx.current() || now() >= receipt.expires)
           break;
-        await ctx.local({ routine, id: receipt.id });
+        await ctx.local({ routine, id: state.request });
         let row;
         try {
           row = await ctx.inbox(route, {
@@ -73,7 +73,7 @@ export function createRoutineQuestionBridge({
           row.reply <= row.post
         )
           break;
-        await ctx.local({ routine, id: receipt.id, picked: row.picked });
+        await ctx.local({ routine, id: state.request, picked: row.picked });
         delivered = true;
         return;
       }
@@ -144,19 +144,34 @@ export function createRoutineQuestionBridge({
         )
           throw unavailable();
         await ctx.local({ routine, id: q.id });
-        const receipt = await ctx.inbox(route, {
+        const shareId = crypto.randomUUID();
+        const offer = {
           action: "open",
           stamp: member.stamp,
-          id: q.id,
+          id: shareId,
           owner,
           peer,
           question: q.question,
           choices: q.choices,
           expires,
-        });
+        };
+        let receipt;
+        try {
+          receipt = await ctx.inbox(route, offer);
+        } catch (error) {
+          if (
+            error?.code !== "INBOX_NETWORK_UNAVAILABLE" ||
+            !ctx.current() ||
+            active !== state ||
+            now() >= expires
+          )
+            throw error;
+          await ctx.local({ routine, id: q.id });
+          receipt = await ctx.inbox(route, offer);
+        }
         if (
           !ctx.current() ||
-          receipt.id !== q.id ||
+          receipt.id !== shareId ||
           receipt.owner !== owner ||
           receipt.peer !== peer ||
           !Number.isSafeInteger(receipt.post) ||
@@ -171,6 +186,7 @@ export function createRoutineQuestionBridge({
         Object.assign(state, {
           ctx,
           routine,
+          request: q.id,
           receipt,
           route,
           choices: q.choices,

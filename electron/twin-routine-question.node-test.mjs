@@ -27,7 +27,13 @@ function scenario() {
         if (route === "rooms")
           return {
             rooms: [
-              { id: "room", routineSeat: "stamp", title: "Room", kind: "group", state: "active" },
+              {
+                id: "room",
+                routineSeat: "stamp",
+                title: "Room",
+                kind: "group",
+                state: "active",
+              },
             ],
           };
         if (route === "rooms/room")
@@ -61,6 +67,7 @@ function scenario() {
   });
   return {
     bridge,
+    shareId: () => row.id,
     actions,
     answers,
     answer: (fields) => Object.assign(row, fields),
@@ -105,3 +112,17 @@ for (const reason of ["pause", "expiry", "wrong-post", "wrong-peer", "stop"])
     assert.deepEqual(s.answers, []);
     assert.ok(s.actions.includes("cancel"));
   });
+
+test("a new share of the same live question uses a fresh Inbox receipt", async () => {
+  const s = scenario();
+  await s.bridge.share("routine", "owner", "room", "peer");
+  const old = s.shareId();
+  await s.bridge.stop();
+  await s.bridge.share("routine", "owner", "room", "peer");
+  assert.notEqual(s.shareId(), old);
+  s.answer({ reply: 35, picked: 1 });
+  await s.advance();
+  assert.deepEqual(s.answers, [
+    { routine: "routine", id: "receipt", picked: 1 },
+  ]);
+});

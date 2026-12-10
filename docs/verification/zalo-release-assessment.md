@@ -35,6 +35,14 @@ StartupBot 1.0.0 macOS arm64, ký Apple Development, được dựng từ `6b641
 - **Đạt với API và dữ liệu thử.** Sáu API desktop Zalo trả đúng kết quả ở cả cấu hình mặc định và pilot. 495 bài Zalo đạt, hai bài dành cho nền tảng khác được bỏ qua. Bộ Electron đạt 2.253 bài, bỏ qua 13. Lab Personal đạt 15 bài unit và hai bài tích hợp. Sau hai lần khởi động lại, lab lưu đủ 120 sự kiện duy nhất và nhận diện 120 sự kiện trùng.
 - **Phạm vi.** Khóa đã khôi phục thuộc kết nối điện thoại của StartupBot. Lượt thử này chưa xác nhận lưu phiên Zalo Personal, giao tin qua nhà cung cấp hoặc Local AI trả lời tài khoản Zalo thật. Quyết định thương mại và điều kiện riêng của bốn kênh ở đầu tài liệu vẫn áp dụng.
 
+### Ghép lại sau thu hồi trên iPhone thật
+
+Gói StartupBot 1.0.0 macOS arm64 ký Apple Development tại commit merge `49c214393a5c7de0fb8318eab1cb8952c1fd6b4c` có SHA-256 của `app.asar` là `c5e2813dedc80ef763ffbdf0ee75b183cb0b168643a306438d4d06c305d36587`. Smoke toàn app với iPhone 13 Pro Max đã ghép, thoát, mở lại, khôi phục cùng thiết bị và khóa rồi thu hồi thành công. Máy Mac đang dùng cổng Wi-Fi 18810.
+
+Trên iOS, trạng thái đã thu hồi có thể che lời mời ghép mới. [PR #367](https://github.com/tigerthong1102/MoonBot/pull/367) đưa lời mời mới đến màn hình xác nhận. Bản iOS QA có ghi dấu chẩn đoán đã nhận lời mời sau thu hồi khi ứng dụng vẫn mở. Sau khi chạm Kết nối, Mac ghi nhận đúng một thiết bị với ID mới. Thu hồi lần hai làm danh sách thiết bị trống. Khóa được khôi phục trong bài này thuộc kết nối iPhone với StartupBot.
+
+Chủ tài khoản cho phép dùng riêng **Bot thong ai** để thử webhook và gửi một phản hồi về chính mình. Đã tìm thấy tên bot trong danh bạ Zalo thật. Để ràng buộc token với đúng bot, đối chiếu ID hoặc tên kỹ thuật từ trang quản lý với kết quả API. Tên hiển thị trong danh bạ chưa xác minh quyền quản lý, hạn mức hoặc biên nhận. [Zalo getMe](https://bot.zapps.me/docs/apis/getMe/)
+
 ### Bàn giao, phát hành và quay lui
 
 1. Khi có OA và app được cấp quyền, dùng tài khoản thử riêng, xác minh webhook và quyền nhận/gửi, thử refresh sau khi mở lại, so sánh Inbox và tin đã giao ở máy người nhận, đối chiếu quota và phí. Với Bot, cần bot chuyên dụng, người nhận đã đồng ý và kết quả webhook xác định. Với ClawBot cần xác nhận phạm vi được phép và phiên ghép còn hạn.

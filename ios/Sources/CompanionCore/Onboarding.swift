@@ -124,7 +124,6 @@ public struct CompanionOnboardingContext: Equatable, Sendable {
 
 public enum CompanionOnboardingRouter {
     public static func route(for context: CompanionOnboardingContext) -> CompanionOnboardingRoute {
-        // The confirmation view consumes the invite before the user chooses Connect.
         if context.pairingRequested || context.hasPendingPairingInvite { return .pairing }
         switch context.pairingState {
         case .revoked:

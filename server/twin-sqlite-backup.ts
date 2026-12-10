@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdtempSync, openSync, readSync, realpathSync, rmSync, writeSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readSync, realpathSync, rmSync, writeSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
@@ -91,8 +91,53 @@ export function twinSqliteBackup(mode: "backup" | "restore", data: string, backu
   } finally { lease.release(); }
 }
 
+/** Rebuild a missing Twin from an offline snapshot and its independently retained current authority. */
+export function recoverTwinWorkspace(data: string, snapshot: string, authority: string) {
+  privateDirectory(data);
+  privateDirectory(authority);
+  privateDirectory(snapshot);
+  const lease = acquireDataDirLease(data);
+  try {
+    const target = join(data, "ai-twin");
+    if (existsSync(target)) throw new Error("Recovery requires a workspace without Twin data");
+    const receipt = receiptShape.parse(JSON.parse(readOwnedTwinFile(join(snapshot, "receipt.json")) ?? "null"));
+    const stage = join(data, ".twin-recovery.pending");
+    rmSync(stage, { recursive: true, force: true });
+    mkdirSync(stage, { mode: 0o700 });
+    try {
+      const root = join(stage, "sqlite-v4"), folder = join(root, "authority");
+      mkdirSync(folder, { recursive: true, mode: 0o700 });
+      if (existsSync(join(authority, "profile-revocations.sqlite-journal"))) throw new Error("Recovery requires a clean offline authority");
+      for (const name of ["profile-revocations.id", "profile-revocations.sqlite"]) copyAndHash(join(authority, name), join(folder, name));
+      const database = join(root, "memory.sqlite");
+      const digest = copyAndHash(join(snapshot, "memory.sqlite"), database);
+      const guard = openTwinProfileGuard(folder, receipt.workspace);
+      try {
+        if (!timingSafeEqual(Buffer.from(guard.signBackup(receipt.memoryId, digest), "hex"), Buffer.from(receipt.signature, "hex"))) throw new Error("Invalid Twin backup signature");
+        const connection = openTwinSqliteMemoryFile(database, guard.guard);
+        try {
+          if (connection.memory.profile(receipt.workspace)?.memoryId !== receipt.memoryId) throw new Error("Different Twin memory");
+        } finally { connection.close(); }
+      } finally { guard.close(); }
+      writeFileAtomic(join(stage, "profile.json"), JSON.stringify(markerShape.parse({
+        schemaVersion: receipt.schemaVersion, workspace: receipt.workspace, memoryId: receipt.memoryId,
+      })), { mode: 0o600 });
+      syncDirectory(folder);
+      syncDirectory(root);
+      syncDirectory(stage);
+      renameWithRetry(stage, target);
+      syncDirectory(data);
+      return target;
+    } finally { rmSync(stage, { recursive: true, force: true }); }
+  } finally { lease.release(); }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, data, snapshot, ...extra] = process.argv.slice(2);
-  if ((mode !== "backup" && mode !== "restore") || !data || !snapshot || extra.length) throw new Error("Usage: twin-sqlite-backup.ts backup|restore DATA_DIR BACKUP_DIRECTORY");
-  console.log(twinSqliteBackup(mode, data, snapshot));
+  if (mode === "recover" && data && snapshot && extra.length === 1) {
+    console.log(recoverTwinWorkspace(data, snapshot, extra[0]!));
+  } else {
+    if ((mode !== "backup" && mode !== "restore") || !data || !snapshot || extra.length) throw new Error("Usage: twin-sqlite-backup.ts backup|restore DATA_DIR BACKUP_DIRECTORY");
+    console.log(twinSqliteBackup(mode, data, snapshot));
+  }
 }

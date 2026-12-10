@@ -26,3 +26,11 @@ node server/twin-sqlite-backup.ts restore ORIGINAL_DATA_DIR PRINTED_SNAPSHOT_DIR
 ```
 
 Restore checks the signature, memory identity and current authority generation. A backup can replace a missing database in the same workspace while the authority is intact. A stale snapshot after a correction or withdrawal is rejected. Protect the authority directory independently. The older release supports at most 80 lessons and its existing file-size limit. Downgrade refuses an oversized profile before exporting it.
+
+For loss of the data volume, keep the live `ai-twin/sqlite-v4/authority` directory on independently protected storage (for example, a separately mounted volume). With the original server stopped, mount the latest authority read-only. Supply that directory and the snapshot to rebuild the Twin in a private replacement workspace that has no Twin. Use the same workspace identity at startup.
+
+```sh
+node server/twin-sqlite-backup.ts recover REPLACEMENT_DATA_DIR SNAPSHOT_DIRECTORY CURRENT_AUTHORITY_DIRECTORY
+```
+
+The snapshot deliberately excludes authority. Restoring an old copy of authority would also restore old permissions. Keep the live authority current through the last mutation, including deletion. If it is lost or newer than the snapshot, recovery fails closed.

@@ -267,6 +267,21 @@ it("withholds a long bot reply containing unlabeled conflicting evidence", async
   expect((await f.call("/lessons", f.approved)).status).toBe(409);
 });
 
+it("rechecks a large unchanged conversation alongside a second selected source", async () => {
+  const f = await fixture();
+  const other = f.store.createBot({ name: "Background history" }).threadId;
+  f.disk.setLearning({ ...f.version(), thread: other, enabled: true });
+  const at = Date.now();
+  f.store.appendLinkedMessages(other, Array.from({ length: 1500 }, (_, i) => ({
+    sourceId: String(i), message: { at: at + i, role: "bot", kind: "text", text: "x".repeat(9000) },
+  })));
+  const learning = (await f.call("/learning")).data as unknown as AiTwinLearningView;
+  expect(learning.incompleteSources).toBeUndefined();
+  expect(learning.examples.some(entry => entry.message === f.a.id)).toBe(true);
+  const saved = await f.call("/lessons", { ...f.approved, ...f.version() });
+  expect(saved.status).toBe(200);
+}, 60_000);
+
 it("bounds total retained history across selected sources", async () => {
   const f = await fixture();
   const other = f.store.createBot({ name: "Other" }).threadId;

@@ -7923,7 +7923,7 @@
   "personalInbox.groupMissionChooseApproval": "AI 트윈의 결정 방식 선택",
   "personalInbox.groupMissionAsk": "단계마다 나에게 묻기",
   "personalInbox.groupMissionAutomatic": "미션 범위 안에서 처리하기",
-  "personalInbox.groupMissionTerms": "AI 트윈은 한 그룹에서 명시적으로 @Twin을 호출한 요청을 처리합니다. 제공업체는 요청과 허용된 기록을 받을 수 있으며, 기록에는 작성자가 동의한 메시지만 포함됩니다. 페어링된 컴퓨터를 온라인 상태로 유지하세요. 10분 내 최대 5회의 시도에 요금이 부과될 수 있습니다.",
+  "personalInbox.groupMissionTerms": "그룹 구성원은 작업 이름과 지시 사항을 읽을 수 있습니다. AI 트윈은 한 그룹에서 명시적으로 @Twin을 호출한 요청을 처리합니다. 제공업체는 요청과 허용된 기록을 받을 수 있으며, 기록에는 작성자가 동의한 메시지만 포함됩니다. 페어링된 컴퓨터를 온라인 상태로 유지하세요. 10분 내 최대 5회의 시도에 요금이 부과될 수 있습니다.",
   "personalInbox.groupMissionApprove": "이 그룹 미션 승인",
   "personalInbox.groupMissionNotice": "미션: {mission}",
   "personalInbox.groupMissionHistoryPermission": "이 미션을 위해 이 그룹에서 내가 보낸 최근 텍스트 메시지만 {name}({model}, {destination})에 공유합니다. 언제든 공유를 중지할 수 있습니다.",

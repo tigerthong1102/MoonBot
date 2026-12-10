@@ -7403,7 +7403,7 @@
   "personalInbox.groupMissionChooseApproval": "Wybierz sposób działania Bliźniaka AI",
   "personalInbox.groupMissionAsk": "Pytaj mnie na każdym etapie",
   "personalInbox.groupMissionAutomatic": "Działaj w zakresie misji",
-  "personalInbox.groupMissionTerms": "Bliźniak AI obsługuje wyraźne prośby do @Twin w jednej grupie. Dostawca może otrzymać prośbę i dozwoloną historię obejmującą wiadomości autorów, którzy wyrazili zgodę. Sparowany komputer musi być online. Do pięciu prób w ciągu dziesięciu minut może wiązać się z opłatami.",
+  "personalInbox.groupMissionTerms": "Członkowie grupy mogą przeczytać nazwę i instrukcje zadania. Bliźniak AI obsługuje wyraźne prośby do @Twin w jednej grupie. Dostawca może otrzymać prośbę i dozwoloną historię obejmującą wiadomości autorów, którzy wyrazili zgodę. Sparowany komputer musi być online. Do pięciu prób w ciągu dziesięciu minut może wiązać się z opłatami.",
   "personalInbox.groupMissionApprove": "Zatwierdź tę misję grupową",
   "personalInbox.groupMissionNotice": "Misja: {mission}",
   "personalInbox.groupMissionHistoryPermission": "Udostępnij na potrzeby tej misji tylko własne ostatnie wiadomości tekstowe w tej grupie dostawcy {name} ({model}, {destination}). Udostępnianie możesz zakończyć w każdej chwili.",

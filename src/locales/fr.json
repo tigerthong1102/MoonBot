@@ -3942,7 +3942,7 @@
   "personalInbox.groupMissionChooseApproval": "Choisir comment le Jumeau IA décide",
   "personalInbox.groupMissionAsk": "Me demander à chaque étape",
   "personalInbox.groupMissionAutomatic": "Agir dans le cadre de la mission",
-  "personalInbox.groupMissionTerms": "Le Jumeau IA traite les demandes explicites à @Twin dans un groupe. Le fournisseur peut recevoir la demande et l’historique autorisé, limité aux messages dont les auteurs ont accepté le partage. Gardez l’ordinateur associé en ligne. Jusqu’à cinq tentatives en dix minutes peuvent être facturées.",
+  "personalInbox.groupMissionTerms": "Les membres du groupe peuvent lire le nom et les consignes de la mission. Le Jumeau IA traite les demandes explicites à @Twin dans un groupe. Le fournisseur peut recevoir la demande et l’historique autorisé, limité aux messages dont les auteurs ont accepté le partage. Gardez l’ordinateur associé en ligne. Jusqu’à cinq tentatives en dix minutes peuvent être facturées.",
   "personalInbox.groupMissionApprove": "Approuver cette mission de groupe",
   "personalInbox.groupMissionNotice": "Mission : {mission}",
   "personalInbox.groupMissionHistoryPermission": "Partagez uniquement vos propres messages texte récents dans ce groupe avec {name} ({model}, {destination}) pour cette mission. Vous pouvez arrêter le partage à tout moment.",

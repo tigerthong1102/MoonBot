@@ -11600,7 +11600,7 @@
   "personalInbox.groupMissionChooseApproval": "Escolha como o Gêmeo de IA decide",
   "personalInbox.groupMissionAsk": "Pergunte a cada etapa",
   "personalInbox.groupMissionAutomatic": "Atue dentro da missão",
-  "personalInbox.groupMissionTerms": "O Gêmeo de IA atende solicitações explícitas a @Twin em um grupo. O provedor pode receber a solicitação e o histórico permitido, limitado às mensagens de autores que deram consentimento. Mantenha o computador pareado on-line. Até cinco tentativas em dez minutos podem gerar cobranças.",
+  "personalInbox.groupMissionTerms": "Os membros do grupo podem ler o nome e as instruções da tarefa. O Gêmeo de IA atende solicitações explícitas a @Twin em um grupo. O provedor pode receber a solicitação e o histórico permitido, limitado às mensagens de autores que deram consentimento. Mantenha o computador pareado on-line. Até cinco tentativas em dez minutos podem gerar cobranças.",
   "personalInbox.groupMissionApprove": "Aprovar esta missão do grupo",
   "personalInbox.groupMissionNotice": "Missão: {mission}",
   "personalInbox.groupMissionHistoryPermission": "Compartilhe apenas suas próprias mensagens de texto recentes neste grupo com {name} ({model}, {destination}) para esta missão. Você pode parar a qualquer momento.",

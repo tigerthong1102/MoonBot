@@ -11802,7 +11802,7 @@
   "personalInbox.groupMissionChooseApproval": "Chọn cách AI Twin quyết định",
   "personalInbox.groupMissionAsk": "Hỏi tôi ở từng bước",
   "personalInbox.groupMissionAutomatic": "Tự xử lý trong phạm vi nhiệm vụ",
-  "personalInbox.groupMissionTerms": "AI Twin xử lý các yêu cầu bắt đầu bằng @Twin trong một nhóm. Nhà cung cấp có thể nhận yêu cầu và phần lịch sử bạn cho phép, chỉ gồm tin nhắn có tác giả đồng ý. Hãy giữ máy tính đã ghép nối trực tuyến. Tối đa năm lượt trong mười phút có thể phát sinh phí.",
+  "personalInbox.groupMissionTerms": "Thành viên nhóm có thể đọc tên và chỉ dẫn của nhiệm vụ. AI Twin xử lý các yêu cầu bắt đầu bằng @Twin trong một nhóm. Nhà cung cấp có thể nhận yêu cầu và phần lịch sử bạn cho phép, chỉ gồm tin nhắn có tác giả đồng ý. Hãy giữ máy tính đã ghép nối trực tuyến. Tối đa năm lượt trong mười phút có thể phát sinh phí.",
   "personalInbox.groupMissionApprove": "Duyệt nhiệm vụ này cho nhóm",
   "personalInbox.groupMissionNotice": "Nhiệm vụ: {mission}",
   "personalInbox.groupMissionHistoryPermission": "Chia sẻ các tin nhắn văn bản gần đây do chính bạn gửi trong nhóm này với {name} ({model}, {destination}) để thực hiện nhiệm vụ. Bạn có thể dừng chia sẻ bất cứ lúc nào.",

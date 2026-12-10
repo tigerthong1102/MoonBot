@@ -7266,7 +7266,7 @@
   "personalInbox.groupMissionChooseApproval": "Scegli come decide il Gemello IA",
   "personalInbox.groupMissionAsk": "Chiedimi a ogni passaggio",
   "personalInbox.groupMissionAutomatic": "Agisci nei limiti della missione",
-  "personalInbox.groupMissionTerms": "Il Gemello IA gestisce le richieste esplicite a @Twin in un gruppo. Il fornitore può ricevere la richiesta e la cronologia che autorizzi, limitata ai messaggi degli autori consenzienti. Tieni in linea il computer associato. Fino a cinque tentativi in dieci minuti possono comportare costi.",
+  "personalInbox.groupMissionTerms": "I membri del gruppo possono leggere il nome e le istruzioni del compito. Il Gemello IA gestisce le richieste esplicite a @Twin in un gruppo. Il fornitore può ricevere la richiesta e la cronologia che autorizzi, limitata ai messaggi degli autori consenzienti. Tieni in linea il computer associato. Fino a cinque tentativi in dieci minuti possono comportare costi.",
   "personalInbox.groupMissionApprove": "Approva questa missione di gruppo",
   "personalInbox.groupMissionNotice": "Missione: {mission}",
   "personalInbox.groupMissionHistoryPermission": "Per questa missione condividi con {name} ({model}, {destination}) solo i tuoi messaggi di testo recenti in questo gruppo. Puoi interrompere la condivisione in qualsiasi momento.",

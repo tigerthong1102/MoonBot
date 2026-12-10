@@ -10397,7 +10397,7 @@
   "personalInbox.groupMissionChooseApproval": "选择 AI 分身如何决策",
   "personalInbox.groupMissionAsk": "每一步都询问我",
   "personalInbox.groupMissionAutomatic": "在任务范围内自主行动",
-  "personalInbox.groupMissionTerms": "AI 分身在一个群组中处理明确以 @Twin 开头的请求。提供商可以收到请求和获准使用的历史，仅包含作者已同意分享的消息。请让已配对的电脑保持在线。十分钟内最多五次尝试可能产生费用。",
+  "personalInbox.groupMissionTerms": "群成员可以阅读任务名称和说明。 AI 分身在一个群组中处理明确以 @Twin 开头的请求。提供商可以收到请求和获准使用的历史，仅包含作者已同意分享的消息。请让已配对的电脑保持在线。十分钟内最多五次尝试可能产生费用。",
   "personalInbox.groupMissionApprove": "批准此群组任务",
   "personalInbox.groupMissionNotice": "任务：{mission}",
   "personalInbox.groupMissionHistoryPermission": "仅将你自己在该群组近期发送的文本消息分享给 {name}（{model}，{destination}）用于此任务。你可以随时停止分享。",

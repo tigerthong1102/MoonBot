@@ -11802,7 +11802,7 @@
   "personalInbox.groupMissionChooseApproval": "Choose how AI Twin decides",
   "personalInbox.groupMissionAsk": "Ask me at each step",
   "personalInbox.groupMissionAutomatic": "Act within the mission",
-  "personalInbox.groupMissionTerms": "AI Twin handles explicit @Twin requests in one group. The provider can receive the request and the history you allow, using only messages whose authors consent. Keep the paired desktop online. Up to five attempts in ten minutes may incur charges.",
+  "personalInbox.groupMissionTerms": "Group members can read the task name and instructions. AI Twin handles explicit @Twin requests in one group. The provider can receive the request and the history you allow, using only messages whose authors consent. Keep the paired desktop online. Up to five attempts in ten minutes may incur charges.",
   "personalInbox.groupMissionApprove": "Approve this group mission",
   "personalInbox.groupMissionNotice": "Mission: {mission}",
   "personalInbox.groupMissionHistoryPermission": "Share only your own recent text messages in this group with {name} ({model}, {destination}) for this mission. You can stop sharing at any time.",

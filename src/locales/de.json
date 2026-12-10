@@ -4174,7 +4174,7 @@
   "personalInbox.groupMissionChooseApproval": "Entscheidungsmodus auswählen",
   "personalInbox.groupMissionAsk": "Bei jedem Schritt nachfragen",
   "personalInbox.groupMissionAutomatic": "Im Rahmen des Auftrags handeln",
-  "personalInbox.groupMissionTerms": "Der KI-Twin bearbeitet ausdrückliche @Twin-Anfragen in einer Gruppe. Der Anbieter kann die Anfrage und den von dir erlaubten Verlauf erhalten, sofern die jeweiligen Verfasser zugestimmt haben. Lass den gekoppelten Computer online. Bis zu fünf Versuche in zehn Minuten können Kosten verursachen.",
+  "personalInbox.groupMissionTerms": "Gruppenmitglieder können den Aufgabennamen und die Anweisungen lesen. Der KI-Twin bearbeitet ausdrückliche @Twin-Anfragen in einer Gruppe. Der Anbieter kann die Anfrage und den von dir erlaubten Verlauf erhalten, sofern die jeweiligen Verfasser zugestimmt haben. Lass den gekoppelten Computer online. Bis zu fünf Versuche in zehn Minuten können Kosten verursachen.",
   "personalInbox.groupMissionApprove": "Diesen Gruppenauftrag freigeben",
   "personalInbox.groupMissionNotice": "Auftrag: {mission}",
   "personalInbox.groupMissionHistoryPermission": "Teile für diesen Auftrag nur deine eigenen letzten Textnachrichten aus dieser Gruppe mit {name} ({model}, {destination}). Du kannst die Freigabe jederzeit beenden.",

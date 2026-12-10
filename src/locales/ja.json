@@ -8233,7 +8233,7 @@
   "personalInbox.groupMissionChooseApproval": "AIツインの判断方法を選ぶ",
   "personalInbox.groupMissionAsk": "各ステップで確認する",
   "personalInbox.groupMissionAutomatic": "ミッションの範囲内で行動する",
-  "personalInbox.groupMissionTerms": "AIツインは一つのグループで明示的な @Twin リクエストに対応します。プロバイダーには、リクエストと送信者が共有に同意した履歴が送られる場合があります。ペアリングしたPCをオンラインにしてください。10分間で最大5回の試行に料金がかかることがあります。",
+  "personalInbox.groupMissionTerms": "グループのメンバーはタスク名と指示を読むことができます。 AIツインは一つのグループで明示的な @Twin リクエストに対応します。プロバイダーには、リクエストと送信者が共有に同意した履歴が送られる場合があります。ペアリングしたPCをオンラインにしてください。10分間で最大5回の試行に料金がかかることがあります。",
   "personalInbox.groupMissionApprove": "このグループのミッションを承認",
   "personalInbox.groupMissionNotice": "ミッション：{mission}",
   "personalInbox.groupMissionHistoryPermission": "このミッションのために、このグループであなた自身が送信した最近のテキストメッセージのみを {name}（{model}、{destination}）に共有します。共有はいつでも停止できます。",

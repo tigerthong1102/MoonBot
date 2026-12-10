@@ -10501,7 +10501,7 @@
   "personalInbox.groupMissionChooseApproval": "選擇 AI 分身如何決策",
   "personalInbox.groupMissionAsk": "每一步都詢問我",
   "personalInbox.groupMissionAutomatic": "在任務範圍內自主行動",
-  "personalInbox.groupMissionTerms": "AI 分身會在一個群組處理明確以 @Twin 開頭的要求。供應商可以收到要求和授權的歷史，但只包含作者同意分享的訊息。請讓已配對的電腦保持上線。十分鐘內最多五次嘗試可能產生費用。",
+  "personalInbox.groupMissionTerms": "群組成員可以閱讀任務名稱及指示。 AI 分身會在一個群組處理明確以 @Twin 開頭的要求。供應商可以收到要求和授權的歷史，但只包含作者同意分享的訊息。請讓已配對的電腦保持上線。十分鐘內最多五次嘗試可能產生費用。",
   "personalInbox.groupMissionApprove": "核准此群組任務",
   "personalInbox.groupMissionNotice": "任務：{mission}",
   "personalInbox.groupMissionHistoryPermission": "僅將你自己最近在此群組傳送的文字訊息分享給 {name}（{model}，{destination}）以執行此任務。你可以隨時停止分享。",

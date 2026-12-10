@@ -6140,7 +6140,7 @@
   "personalInbox.groupMissionChooseApproval": "İkizin nasıl karar vereceğini seç",
   "personalInbox.groupMissionAsk": "Her adımda bana sor",
   "personalInbox.groupMissionAutomatic": "Görev kapsamında hareket et",
-  "personalInbox.groupMissionTerms": "İkiz, bir grupta açıkça @Twin ile başlayan istekleri işler. Sağlayıcı isteği ve izin verilen geçmişi alabilir. Geçmişe yalnızca yazarının onayladığı mesajlar girer. Eşleştirilmiş bilgisayarı çevrimiçi tut. On dakikada en fazla beş deneme ücrete tabi olabilir.",
+  "personalInbox.groupMissionTerms": "Grup üyeleri görevin adını ve talimatları okuyabilir. İkiz, bir grupta açıkça @Twin ile başlayan istekleri işler. Sağlayıcı isteği ve izin verilen geçmişi alabilir. Geçmişe yalnızca yazarının onayladığı mesajlar girer. Eşleştirilmiş bilgisayarı çevrimiçi tut. On dakikada en fazla beş deneme ücrete tabi olabilir.",
   "personalInbox.groupMissionApprove": "Bu grup görevini onayla",
   "personalInbox.groupMissionNotice": "Görev: {mission}",
   "personalInbox.groupMissionHistoryPermission": "Bu görev için yalnızca gruptaki kendi son metin mesajlarını {name} ({model}, {destination}) ile paylaş. Paylaşmayı istediğin zaman durdurabilirsin.",

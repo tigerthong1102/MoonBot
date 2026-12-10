@@ -6639,7 +6639,7 @@
   "personalInbox.groupMissionChooseApproval": "Elige cómo decide el Gemelo IA",
   "personalInbox.groupMissionAsk": "Pregúntame en cada paso",
   "personalInbox.groupMissionAutomatic": "Actúa dentro de la misión",
-  "personalInbox.groupMissionTerms": "El Gemelo IA atiende solicitudes explícitas a @Twin en un grupo. El proveedor puede recibir la solicitud y el historial que permitas, limitado a mensajes de autores que hayan dado su consentimiento. Mantén conectado el ordenador vinculado. Hasta cinco intentos en diez minutos pueden generar cargos.",
+  "personalInbox.groupMissionTerms": "Los miembros del grupo pueden leer el nombre y las instrucciones de la tarea. El Gemelo IA atiende solicitudes explícitas a @Twin en un grupo. El proveedor puede recibir la solicitud y el historial que permitas, limitado a mensajes de autores que hayan dado su consentimiento. Mantén conectado el ordenador vinculado. Hasta cinco intentos en diez minutos pueden generar cargos.",
   "personalInbox.groupMissionApprove": "Aprobar esta misión de grupo",
   "personalInbox.groupMissionNotice": "Misión: {mission}",
   "personalInbox.groupMissionHistoryPermission": "Comparte solo tus mensajes de texto recientes de este grupo con {name} ({model}, {destination}) para esta misión. Puedes dejar de compartirlos cuando quieras.",

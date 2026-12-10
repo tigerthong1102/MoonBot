@@ -249,15 +249,27 @@ final class OnboardingTests: XCTestCase {
         XCTAssertNil(pending)
     }
 
-    func testRevokedPairingAlwaysShowsRecovery() {
+    func testRevokedPairingWithoutANewInviteShowsRecovery() {
         XCTAssertEqual(
             CompanionOnboardingRouter.route(for: .init(
                 pairingState: .revoked,
                 hasSeenWelcome: false,
                 pairingRequested: true,
-                hasPendingPairingInvite: true
+                hasPendingPairingInvite: false
             )),
             .revoked
+        )
+    }
+
+    func testFreshInviteOnRevokedConnectionOpensPairingForConfirmation() {
+        XCTAssertEqual(
+            CompanionOnboardingRouter.route(for: .init(
+                pairingState: .revoked,
+                hasSeenWelcome: true,
+                pairingRequested: false,
+                hasPendingPairingInvite: true
+            )),
+            .pairing
         )
     }
 }

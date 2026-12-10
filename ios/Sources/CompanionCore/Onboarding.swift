@@ -124,11 +124,12 @@ public struct CompanionOnboardingContext: Equatable, Sendable {
 
 public enum CompanionOnboardingRouter {
     public static func route(for context: CompanionOnboardingContext) -> CompanionOnboardingRoute {
+        if context.hasPendingPairingInvite { return .pairing }
         switch context.pairingState {
         case .revoked:
             return .revoked
         case .paired:
-            if context.pairingRequested || context.hasPendingPairingInvite {
+            if context.pairingRequested {
                 return .pairing
             }
             if context.notificationOnboardingPending,
@@ -138,7 +139,7 @@ public enum CompanionOnboardingRouter {
             }
             return .chats
         case .unpaired:
-            if context.pairingRequested || context.hasPendingPairingInvite {
+            if context.pairingRequested {
                 return .pairing
             }
             return context.hasSeenWelcome ? .unpairedHome : .welcome

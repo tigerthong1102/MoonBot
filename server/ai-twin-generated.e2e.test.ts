@@ -182,7 +182,7 @@ it("checks the owner-approved provider release and source on dispatch and before
     ).toBe(200);
     finish();
     expect((await inflight).status).toBe(409);
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
   } finally {
     finish();
     await fixture.close();

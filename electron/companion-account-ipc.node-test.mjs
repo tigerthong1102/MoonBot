@@ -149,6 +149,7 @@ test("starting the phone link checks a stored address first and waits on it only
     app: { isPackaged: true },
     serverProc: {},
     phoneSecretIdentity: { publicKey: "saved" },
+    desktopShutdownStarted: false,
     managedRemoteAccessRefusal: () => null,
     companionDesiredThisLaunch: false,
     companionLaunchGeneration: 0,
@@ -182,6 +183,11 @@ test("starting the phone link checks a stored address first and waits on it only
   assert.equal(typeof starts[0].check()?.then, "function");
   assert.equal(starts[0].start, context.startManagedCompanionConnection);
   assert.equal(starts[0].desired(), true);
+
+  context.desktopShutdownStarted = true;
+  context.phoneSecretIdentity = null;
+  await context.start();
+  assert.equal(starts.length, 4);
 });
 
 test("concurrent starts share the encrypted key write and a stop during that write keeps the companion off", async () => {

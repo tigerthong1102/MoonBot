@@ -1,6 +1,6 @@
 import { EventEmitter } from "node:events";
 
-export function watchInboxIdentities({ win, origin, isLocal, inboxSession, localRequest, locale, startBots }) {
+export function watchInboxIdentities({ win, origin, isLocal, inboxSession, localRequest, locale, safeStorage, startBots }) {
   const web = win.webContents;
   let page;
   const stop = () => { if (page) { page.dead = true; page.emit("destroyed"); page = undefined; } };
@@ -11,7 +11,7 @@ export function watchInboxIdentities({ win, origin, isLocal, inboxSession, local
     const observer = new EventEmitter();
     observer.dead = false; observer.isDestroyed = () => observer.dead;
     observer.session = inboxSession(); observer.executeJavaScript = async () => {};
-    if (startBots(win, observer, base, localRequest, locale(), { identityOnly: true })) page = observer;
+    if (startBots(win, observer, base, localRequest, locale(), { identityOnly: true, safeStorage })) page = observer;
   };
   const navigating = (_event, _url, inPlace, mainFrame) => { if (mainFrame && !inPlace) stop(); };
   const close = () => { stop(); web.off("did-finish-load", start); web.off("did-start-navigation", navigating); };

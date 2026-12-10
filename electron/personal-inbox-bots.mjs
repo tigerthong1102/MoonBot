@@ -1,6 +1,6 @@
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import { app, dialog, Menu, safeStorage } from "electron";
+import { app, dialog, Menu, safeStorage as nativeSafeStorage } from "electron";
 import { jsonFile } from "./desktop-prefs.mjs";
 import { startupBotDataDir } from "./startupbot-identity.mjs";
 import { inboxBotLabel } from "./inbox-bot-label.mjs";
@@ -11,7 +11,7 @@ import { createBotWorkspaceIdentities } from "./bot-workspace-identities.mjs";
 const uuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const preparations = new Map();
 
-export function personalInboxBots(window, page, origin, localRequest, language = "en", { identityOnly = false } = {}) {
+export function personalInboxBots(window, page, origin, localRequest, language = "en", { identityOnly = false, safeStorage = nativeSafeStorage } = {}) {
   const workspace = window.webContents;
   const localOrigin = new URL(workspace.getURL()).origin;
   if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(localOrigin)) return null;

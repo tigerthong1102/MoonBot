@@ -14,7 +14,7 @@ import { smokeGroupUsernames } from "./smoke-group-usernames.mjs";
 import { smokeWindowsQuit } from "./smoke-windows-quit.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { values } = parseArgs({ options: { app: { type: "string" }, output: { type: "string" }, "create-upgrade-fixture": { type: "string" } } });
+const { values } = parseArgs({ options: { app: { type: "string" }, output: { type: "string" }, "create-upgrade-fixture": { type: "string" }, "require-phone-key": { type: "boolean" } } });
 assert(values.app, "--app must name the packaged application");
 const app = path.resolve(values.app);
 const mac = process.platform === "darwin";
@@ -920,6 +920,11 @@ try {
   const remoteOnly = await evaluate("window.ogb.companion.start([])");
   assert.equal(remoteOnly.enabled, true, remoteOnly.error);
   assert.deepEqual(remoteOnly.directRoutes, { wifi: false, tailscale: false });
+  const expectedPhoneKey = values["require-phone-key"] ? remoteOnly.secretPublicKey : undefined;
+  if (values["require-phone-key"]) {
+    assert.match(expectedPhoneKey ?? "", /^[A-Za-z0-9_-]{87}$/, "Pairing must advertise its persisted phone identity");
+    assert(existsSync(path.join(profile, "credentials.bin")), "The phone identity must be saved before shutdown");
+  }
   await evaluate("window.ogb.companion.stop()");
   if (mac) {
     const id = execFileSync("/usr/bin/plutil", ["-extract", "CFBundleIdentifier", "raw", path.join(app, "Contents", "Info.plist")], { encoding: "utf8" }).trim();
@@ -937,7 +942,7 @@ try {
   assert.equal(child.exitCode, 0, "The first application must exit cleanly"); assert.equal(child.signalCode, null);
   await waitPortClosed(port, "the first server to stop");
   assert.deepEqual(rendererErrors, [], "The packaged renderer reported an uncaught exception or crash");
-  const restart = await smokeDesktopRestart({ executable, profile, fixture, env, helper, workBot, workMessage, workRequestId: workCompletion.requestId, blockedWork: { sourceId: blocked.sourceId, cardId: blocked.card.requestId, text: blockedWork }, canceledHandoff, prompts, workspaceFile, botIds, evidence, expectedSkin: "daylight", expectedWorkspace: home, stablePort: port, lifecycle: restartLifecycle, usernameGroup });
+  const restart = await smokeDesktopRestart({ executable, profile, fixture, env, helper, workBot, workMessage, workRequestId: workCompletion.requestId, blockedWork: { sourceId: blocked.sourceId, cardId: blocked.card.requestId, text: blockedWork }, canceledHandoff, prompts, workspaceFile, botIds, evidence, expectedSkin: "daylight", expectedWorkspace: home, stablePort: port, lifecycle: restartLifecycle, usernameGroup, expectedPhoneKey });
   assert.equal(heldPrompts().length, 0, "Restart must not replay held work");
   report = { ...report, status: "PASS", health: health.body, edition: edition.body, title, agentChat: "PASS (isolated fake engine, no paid model)",
     workBotOffer: { doubleEnter: true, doubleConsent: true, beforeConsent: 0, afterConsent: newBots.length, receiptVerified: true, taskNotCopiedIntoStandingInstructions: true, avatarDecoded: true, uploadedFileReadBack: true, nativeImageReceived: true, historicalImageReceived: true, sourceDataQuantity: 42, editedTargetQuantity: 84, workCompletion, transferredClarifications, declinedCompletion, compactedContext: "PASS (blocked transfer; one source run with summary)" },

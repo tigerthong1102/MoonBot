@@ -1,3 +1,4 @@
+import { inboxAuthorLabel } from "./inbox-identities.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
 import { installExactReview } from "./twin-exact.js";
 import { installTwinPairing } from "./twin-pairing.js";
@@ -261,10 +262,11 @@ el("logout").onclick = run(async () => {
   status(t("personalInbox.signedOut"));
 });
 function renderTwinUsername() {
-  const username = me?.twinHandle;
+  const username = me?.username ?? me?.twinHandle;
   const customize = el("twin-username-customize"), form = el("twin-username-form");
   el("twin-username").hidden = !username;
-  el("twin-username-value").textContent = username ? "@Twin." + username : "";
+  el("twin-username-value").textContent = username ?? "";
+  el("twin-address-value").textContent = username ? "@Twin." + username : "";
   customize.hidden = me?.canCustomizeTwinUsername !== true;
   if (customize.hidden) {
     customize.open = false;
@@ -947,10 +949,12 @@ function renderPosts() {
   list.lang = language;
   const items = [];
   let lastDay, previous;
+  const room = rooms.find(r => r.id === current);
   for (const p of posts) {
     const date = new Date(p.created);
     const day = date.toLocaleDateString(language);
-    const grouped = day === lastDay && previous?.author === p.author && previous?.botName === p.botName && previous?.generatedReply === p.generatedReply && previous?.exactReply === p.exactReply && p.created - previous.created < 120000;
+    const grouped = day === lastDay && previous?.author === p.author && previous?.botName === p.botName && previous?.generatedReply === p.generatedReply && previous?.exactReply === p.exactReply &&
+      previous?.authorUsername === p.authorUsername && previous?.twinHandle === p.twinHandle && p.created - previous.created < 120000;
     if (day !== lastDay) {
       const divider = node("li", date.toLocaleDateString(language, {day:"numeric",month:"long",year:"numeric"}));
       divider.className = "day";
@@ -959,12 +963,17 @@ function renderPosts() {
     }
     const li = node("li", "");
     li.dataset.seq = String(p.seq);
-    li.className = p.author === me.email ? "message mine" : "message";
+    li.className = p.author === me.email && !(p.generatedReply && p.twinHandle) ? "message mine" : "message";
     const bubble = node("div", "");
     bubble.className = "bubble";
     const type = {skill:t("personalInbox.skillSuffix"),task:t("personalInbox.taskSuffix")}[p.kind] || "";
-    const meta = node("small", (p.generatedReply ? t("personalInbox.generatedAttribution",{owner:p.author}) : p.exactReply ? t("personalInbox.exactAttribution",{ owner:p.author }) : p.botName ? t("personalInbox.botOwner",{bot:p.botName,owner:p.author}) : p.author === me.email ? t("personalInbox.you") : p.author.split("@")[0]) + type + " · " +
-      date.toLocaleTimeString(language, {hour:"2-digit",minute:"2-digit"}));
+    const meta = node("small", inboxAuthorLabel(p, me.email, room?.kind === "group", t));
+    if (p.generatedReply && p.twinHandle) {
+      const badge = node("span", t("personalInbox.groupTwinTitle"));
+      badge.className = "named-twin-author";
+      meta.append(" ", badge);
+    }
+    meta.append(type + " · " + date.toLocaleTimeString(language, {hour:"2-digit",minute:"2-digit"}));
     meta.title = p.author + " · " + date.toLocaleString(language);
     if (p.kind === "file") {
       bubble.append(isVoiceMessage(p.body) && p.fileSize <= me.voiceFileBytes ? voiceMessage(p) : attachmentCard(p));
@@ -985,7 +994,6 @@ function renderPosts() {
       li.classList.add("continued");
       meta.className = "sr";
     }
-    const room = rooms.find(r => r.id === current);
     if (room?.kind === "group" && (p.author === me.email || room.isOwner || (room.admin && !moderators.has(p.author)))) {
       const options=node("details","");
       options.className="message-options";

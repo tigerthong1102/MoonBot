@@ -13,7 +13,14 @@ it("backfills only missing usernames, preserves explicit claims, and creates fut
   await db.batch([user("legacy"),user("chosen")]);
   await db.prepare("INSERT INTO inbox_twin_handles(owner,handle) VALUES('chosen','tigerthong')").run();
 
+  const authorMigration = migrations.findIndex(migration => migration.name.startsWith("0026_"));
+  expect(authorMigration).toBeGreaterThan(handoff);
+  await applyD1Migrations(db,migrations.slice(0,authorMigration));
+  await db.prepare("INSERT INTO inbox_rooms(id,kind,title,owner,created) VALUES('legacy-room','group','Fixture','chosen',0)").run();
+  await db.prepare("INSERT INTO inbox_posts(room,author,nonce,kind,body,created) VALUES('legacy-room','chosen','old','text','Old message',0)").run();
   await applyD1Migrations(db,migrations);
+  expect(await db.prepare("SELECT author_username,twin_handle FROM inbox_posts WHERE nonce='old'").first())
+    .toEqual({author_username:null,twin_handle:null});
   const handles = () => db.prepare("SELECT owner,handle,automatic FROM inbox_twin_handles ORDER BY owner").all();
   const original = (await handles()).results;
   expect(original).toEqual([

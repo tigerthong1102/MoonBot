@@ -177,5 +177,7 @@ header strong { display: none; }
 #group-twin-choices { display:flex; flex-wrap:wrap; gap:4px; }
 [data-group-twin] { overflow-wrap:anywhere; }
 
-#twin-username-value { display:block; overflow-wrap:anywhere; }
+#twin-username-value, #twin-address-value { display:block; overflow-wrap:anywhere; }
 #twin-username-customize input { width:100%; }
+
+.named-twin-author { color: var(--color-ink); font-weight: 600; }

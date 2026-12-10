@@ -1,3 +1,4 @@
+import { groupAuthorUsername } from "./inbox-twin-username";
 import { grantedNoticeAtPost } from "./inbox-generated-scope";
 import { pendingBotTurns, roomBots } from "./inbox-bots";
 import { botIdentities } from "./inbox-bot-identities";
@@ -106,7 +107,13 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
       FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id WHERE r.id=?1 AND m.person=?2 AND m.state='active'`).bind(room,user,now),
     db
       .prepare(
-        `SELECT u.id,u.email,m.admin,m.muted FROM inbox_members m JOIN "user" u ON u.id=m.person
+        `SELECT u.id,u.email,m.admin,m.muted,
+        CASE WHEN r.kind='group' THEN h.handle END AS username,
+        CASE WHEN r.kind='group' AND seat.named=1 THEN h.handle END AS twinHandle,
+        CASE WHEN r.kind='group' AND seat.owner IS NOT NULL THEN 1 END AS twinInvited
+      FROM inbox_members m JOIN "user" u ON u.id=m.person JOIN inbox_rooms r ON r.id=m.room
+      LEFT JOIN inbox_twin_handles h ON h.owner=u.id
+      LEFT JOIN inbox_group_twins seat ON seat.room=m.room AND seat.owner=m.person
       WHERE m.room=? AND m.state='active' AND EXISTS (${memberAccess}) ORDER BY u.email`,
       )
       .bind(room, room, user),
@@ -127,10 +134,14 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
   if (!access.results.length) return null;
   return {
     group: access.results[0], requests: requests.results, bans: bans.results,
-    members: members.results,
+    members: members.results.map(({username,twinHandle,twinInvited,...member}) => ({
+      ...member, ...(username && {username}), ...(twinHandle && {twinHandle}), ...(twinInvited && {twinInvited}),
+    })),
     posts: posts.results.slice(0, pageSize).reverse().map(p => ({
       seq: p.seq, kind: p.shownKind, fileSize: p.fileSize, body: p.body, created: p.created,
       botName: p.bot_name, author: p.authorEmail,
+      ...(p.author_username && { authorUsername:p.author_username }),
+      ...(p.twin_handle && { twinHandle:p.twin_handle }),
       ...(exact && { exactReply: p.exact_reply }),
       ...(p.generated_reply && { generatedReply: p.generated_reply }),
     })),
@@ -401,8 +412,8 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     const generated = env.INBOX_GENERATED_ANSWER === "1";
     const result = await db
       .prepare(
-        `INSERT INTO inbox_posts(room,author,nonce,kind,body,created${generated?",generated_notice":""})
-      SELECT ?1,?2,?3,?4,?5,?6${generated ? ","+grantedNoticeAtPost : ""} WHERE EXISTS (${canPost})
+        `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,author_username${generated?",generated_notice":""})
+      SELECT ?1,?2,?3,?4,?5,?6,${groupAuthorUsername("?1","?2")}${generated ? ","+grantedNoticeAtPost : ""} WHERE EXISTS (${canPost})
       ON CONFLICT(room,author,nonce) DO UPDATE SET nonce=excluded.nonce
       WHERE kind=excluded.kind AND body=excluded.body`,
       )

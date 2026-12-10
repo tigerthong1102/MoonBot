@@ -6137,7 +6137,7 @@
   "personalInbox.twinAddress": "Yapay Zekâ İkizi adresi",
   "personalInbox.twinUsernameChoose": "Kullanıcı adını seç",
   "personalInbox.twinUsernameSave": "Kullanıcı adını kaydet",
-  "personalInbox.groupTwinHandleTerms": "Bir harfle başlayan 3–30 harf, rakam, alt çizgi veya kısa çizgi kullan. Büyük ve küçük harfler aynıdır. Bu ad kalıcıdır ve İkizini davet ettiğin gruplarda görünür.",
+  "personalInbox.groupTwinHandleTerms": "Bir harfle başlayan 3–30 İngilizce harf, rakam, alt çizgi veya kısa çizgi kullan. Büyük ve küçük harfler aynıdır. Inbox gruplarındaki kişiler bu kalıcı kullanıcı adını görebilir.",
   "personalInbox.groupTwinHandleUnavailable": "Bu kullanıcı adı kullanılamıyor. Başka bir ad seç.",
   "personalInbox.groupTwinChooseTarget": "@ yazıp İkizin kullanıcı adını seç. İstek göndermek için İkiz kullanılabilir olmalıdır.",
   "personalInbox.groupTwinAsk": "@Twin’e sor",

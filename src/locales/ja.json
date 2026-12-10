@@ -8230,7 +8230,7 @@
   "personalInbox.twinAddress": "AIツインのアドレス",
   "personalInbox.twinUsernameChoose": "ユーザー名を選ぶ",
   "personalInbox.twinUsernameSave": "ユーザー名を保存",
-  "personalInbox.groupTwinHandleTerms": "英字で始まる3〜30文字の英数字、アンダースコア、ハイフンを使用できます。大文字と小文字は区別されません。名前は変更できず、ツインを招待したグループに表示されます。",
+  "personalInbox.groupTwinHandleTerms": "英字で始まる3〜30文字の英数字、アンダースコア、ハイフンを使用できます。大文字と小文字は区別されません。ユーザー名は変更できず、Inboxのグループメンバーに表示されます。",
   "personalInbox.groupTwinHandleUnavailable": "このユーザー名は使用できません。別の名前を選んでください。",
   "personalInbox.groupTwinChooseTarget": "@ を入力してツインのユーザー名を選択してください。ツインが利用可能になるとリクエストを送信できます。",
   "personalInbox.groupTwinAsk": "@Twin に質問",

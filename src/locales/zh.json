@@ -10394,7 +10394,7 @@
   "personalInbox.twinAddress": "AI 分身地址",
   "personalInbox.twinUsernameChoose": "选择你的用户名",
   "personalInbox.twinUsernameSave": "保存用户名",
-  "personalInbox.groupTwinHandleTerms": "使用 3 至 30 个英文字母、数字、下划线或连字符，以字母开头。大小写不区分。名称永久有效，会显示在邀请分身加入的群组中。",
+  "personalInbox.groupTwinHandleTerms": "使用 3 至 30 个英文字母、数字、下划线或连字符，以字母开头，不区分大小写。你的 Inbox 群组成员可以看到这个永久用户名。",
   "personalInbox.groupTwinHandleUnavailable": "该用户名不可用。请选择其他名称。",
   "personalInbox.groupTwinChooseTarget": "输入 @ 并选择分身用户名。分身可用时才能发送请求。",
   "personalInbox.groupTwinAsk": "询问 @Twin",

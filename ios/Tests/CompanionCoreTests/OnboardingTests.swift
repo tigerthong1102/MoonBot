@@ -254,10 +254,22 @@ final class OnboardingTests: XCTestCase {
             CompanionOnboardingRouter.route(for: .init(
                 pairingState: .revoked,
                 hasSeenWelcome: false,
-                pairingRequested: true,
+                pairingRequested: false,
                 hasPendingPairingInvite: false
             )),
             .revoked
+        )
+    }
+
+    func testRevokedConnectionKeepsConfirmationAfterViewConsumesInvite() {
+        XCTAssertEqual(
+            CompanionOnboardingRouter.route(for: .init(
+                pairingState: .revoked,
+                hasSeenWelcome: true,
+                pairingRequested: true,
+                hasPendingPairingInvite: false
+            )),
+            .pairing
         )
     }
 

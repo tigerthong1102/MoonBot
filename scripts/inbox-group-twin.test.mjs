@@ -121,7 +121,7 @@ it("offers a separate invitation after typing @Twin and preserves the draft acro
   expect(api).toHaveBeenCalledTimes(3);
   control.click();
   await flush();
-  expect(api).toHaveBeenLastCalledWith("rooms/group/twin", { action: "invite" });
+  expect(api).toHaveBeenLastCalledWith("rooms/group/twin", { action: "invite", actor: "owner" });
   expect(draft.value).toBe("");
   expect(control.hidden).toBe(true);
 });
@@ -130,7 +130,7 @@ it("removes only the invited Twin seat rendered in group details", async () => {
   const api = vi.fn().mockResolvedValue({ twin: { email: "qa@example.test", stamp: "first-seat" }, canRemove: true });
   const node = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
   const panel = groupTwin({
-    room: { id: "group" }, node, api, refresh: vi.fn(), active: () => true, status: vi.fn(), t,
+    room: { id: "group" }, actor: "owner", node, api, refresh: vi.fn(), active: () => true, status: vi.fn(), t,
     button: (text, onclick) => Object.assign(node("button", text), { onclick }),
   });
   document.body.replaceChildren(panel);
@@ -139,5 +139,5 @@ it("removes only the invited Twin seat rendered in group details", async () => {
   await flush();
   panel.querySelector("button").click();
   await flush();
-  expect(api).toHaveBeenLastCalledWith("rooms/group/twin", { action: "remove", stamp: "first-seat" });
+  expect(api).toHaveBeenLastCalledWith("rooms/group/twin", { action: "remove", actor: "owner", stamp: "first-seat" });
 });

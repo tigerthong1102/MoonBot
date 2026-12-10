@@ -478,7 +478,7 @@ async function refreshRoom(poll) {
       bots.dataset.bots = ""; el("manage").append(bots); bots.open = !!botPanelOpen;
       if (me.generatedAnswer) {
         const account = me.id;
-        const twin = groupTwin({ room: r, node, button, api, refresh, status, t,
+        const twin = groupTwin({ room: r, actor: account, node, button, api, refresh, status, t,
           active: () => current === r.id && me?.id === account });
         el("manage").append(twin);
         twin.open = !!twinPanelOpen;

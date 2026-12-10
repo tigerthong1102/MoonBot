@@ -1,6 +1,6 @@
 import { isPartialGroupTwinMention } from "./twin-generated-notice.js";
 
-export function groupTwin({ room, node, button, api, refresh, active, status, t }) {
+export function groupTwin({ room, actor, node, button, api, refresh, active, status, t }) {
   const panel = node("details", "");
   const content = node("div", "");
   panel.dataset.groupTwin = "";
@@ -17,7 +17,7 @@ export function groupTwin({ room, node, button, api, refresh, active, status, t 
         return button(t(key), async () => {
           if (!active() || !panel.isConnected) return;
           ++request;
-          await api(endpoint, { action, ...(stamp !== undefined && { stamp }) });
+          await api(endpoint, { action, actor, ...(stamp !== undefined && { stamp }) });
           if (!active()) return;
           status(t(action === "remove" ? "personalInbox.groupTwinRemoved" : "personalInbox.groupTwinInvited"));
           await refresh();
@@ -80,7 +80,7 @@ export function groupTwinInviteSuggestion({ draft, control, group, api, refresh,
     const before = draft.value;
     reset();
     try {
-      await api("rooms/" + encodeURIComponent(target.id) + "/twin", { action: "invite" });
+      await api("rooms/" + encodeURIComponent(target.id) + "/twin", { action: "invite", actor: target.account });
       if (!current(target)) return;
       if (draft.value === before) {
         draft.value = "";

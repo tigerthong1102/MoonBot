@@ -311,19 +311,26 @@ export function createAiTwinRoutes(deps: {
         try {
           const exactMatch = useMemory ? store.lookupLesson({ id, revision, question }) : null;
           const unique = uniqueLessons(current.lessons ?? []);
-          let lessons = useMemory && !exactMatch ? store.providerShortlist(question, unique, twin, authorized) : [];
+          const lessons = useMemory && !exactMatch ? store.providerShortlist(question, unique, twin, authorized) : [];
           const ambiguous = unique.length !== (current.lessons ?? []).length;
-          if (useMemory && !exactMatch && !ambiguous && !lessons.length && unique.some(entry => entry.allowProvider)) {
-            const translated = await drafts.translateLookup(twin, question, key, disconnected.signal, assertCurrent);
-            if (translated) lessons = store.providerShortlist(translated, unique, twin, authorized);
-          }
           if (useMemory) {
             if (exactMatch) observedExact = exactMatch.id;
             else observed = lessons.map(entry => entry.id);
           }
           assertCurrent();
-          const lesson = exactMatch ? (isLookup || exactMatch.allowProvider ? exactMatch : null)
+          let lesson = exactMatch ? (isLookup || exactMatch.allowProvider ? exactMatch : null)
             : useMemory && !ambiguous ? await drafts.recall(twin, question, lessons, key, disconnected.signal, assertCurrent) : null;
+          if (!lesson && !exactMatch && useMemory && !ambiguous && lessons !== unique && unique.some(entry => entry.allowProvider)) {
+            const translated = await drafts.translateLookup(twin, question, key, disconnected.signal, assertCurrent);
+            if (translated) {
+              const additional = store.providerShortlist(translated, unique, twin, authorized).filter(entry => !observed.includes(entry.id));
+              if (additional.length && lessons.length + additional.length <= 8) {
+                const combined = [...lessons, ...additional];
+                observed = combined.map(entry => entry.id);
+                lesson = await drafts.recall(twin, question, combined, key, disconnected.signal, assertCurrent);
+              }
+            }
+          }
           assertCurrent();
           if (isLookup) return json(res, 200, { lesson: visibleLesson(lesson), ...(lesson && !exactMatch ? { match: "semantic" } : {}) });
 

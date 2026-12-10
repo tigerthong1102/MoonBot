@@ -1,3 +1,4 @@
+import { configureTwinBusyTimeout } from "./ai-twin-sqlite-timeout.ts";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
@@ -64,6 +65,7 @@ export function bindTwinProfileGuard(ledger: ReturnType<typeof createTwinProfile
 }
 
 export function createTwinProfileTombstones(db: DatabaseSync, options: { expectedStoreId: string; initialize?: boolean; current: () => boolean }) {
+  configureTwinBusyTimeout(db);
   let schemaVersion: unknown, tempSchemaVersion: unknown, journalMode: unknown;
   const assertCurrent = () => { if (!options.current() || (schemaVersion !== undefined && (db.prepare("PRAGMA main.schema_version").get()?.schema_version !== schemaVersion || db.prepare("PRAGMA temp.schema_version").get()?.schema_version !== tempSchemaVersion || db.prepare("PRAGMA journal_mode").get()?.journal_mode !== journalMode || db.prepare("PRAGMA synchronous").get()?.synchronous !== 2 || db.prepare("PRAGMA secure_delete").get()?.secure_delete !== 1 || db.prepare("PRAGMA trusted_schema").get()?.trusted_schema !== 0))) throw new Error("Twin deletion ledger unavailable"); };
   assertCurrent();

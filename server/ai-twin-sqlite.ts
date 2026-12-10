@@ -1,3 +1,4 @@
+import { configureTwinBusyTimeout } from "./ai-twin-sqlite-timeout.ts";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -37,6 +38,7 @@ export interface TwinMemoryGuard {
 }
 
 export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard) {
+  configureTwinBusyTimeout(db);
   const applicationId = 0x53544254;
   const identity = db.prepare("PRAGMA application_id").get()?.application_id;
   const version = db.prepare("PRAGMA user_version").get()?.user_version;

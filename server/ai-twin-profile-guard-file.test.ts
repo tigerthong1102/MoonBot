@@ -4,6 +4,7 @@ import { copyFileSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { Worker } from "node:worker_threads";
 import { expect, it } from "vitest";
 import { openTwinProfileGuard } from "./ai-twin-profile-guard-file.ts";
 import { createTwinSqliteMemory } from "./ai-twin-sqlite.ts";
@@ -175,6 +176,42 @@ it.skipIf(process.platform === "win32").each(["after-reserve", "before-ledger", 
     expect(restored.exact("fixture", twinId, lesson.question)?.answer).toBe("Monday.");
     nextDb.close(); reopened.close();
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it.each(["memory", "ledger"])("finishes a reserved write across a short %s reader lock", async target => {
+  const dir = mkdtempSync(join(tmpdir(), "twin-reader-"));
+  const path = join(dir, "memory.db"), folder = join(dir, "private"), twinId = randomUUID();
+  const opened = openTwinProfileGuard(folder, "fixture", true), db = new DatabaseSync(path);
+  const signal = new Int32Array(new SharedArrayBuffer(4));
+  let reader: Worker | undefined;
+  try {
+    const guard = { ...opened.guard, reserveGeneration(...args: Parameters<typeof opened.guard.reserveGeneration>) {
+      Atomics.store(signal, 0, 1);
+      Atomics.notify(signal, 0);
+      opened.guard.reserveGeneration(...args);
+    } };
+    const memory = createTwinSqliteMemory(db, guard);
+    const twin = { id: twinId, revision: 1, name: "Twin", style: "", paused: false, creationId: randomUUID(), createdAt: 1, updatedAt: 1 };
+    memory.initialize("fixture", twinId, 1, { schemaVersion: 3, owner: "desktop-owner", workspace: "fixture", creationEpoch: "initial", twin }, []);
+    Atomics.store(signal, 0, 0);
+    reader = new Worker(`
+      const { parentPort, workerData } = require('node:worker_threads');
+      const db = new (require('node:sqlite').DatabaseSync)(workerData.path);
+      db.exec('BEGIN; SELECT count(*) FROM sqlite_master');
+      parentPort.postMessage('locked');
+      Atomics.wait(workerData.signal, 0, 0, 5000);
+      Atomics.wait(workerData.signal, 0, 1, 100);
+      db.close();
+    `, { eval: true, workerData: { signal, path: target === "memory" ? path : join(folder, "profile-revocations.sqlite") } });
+    await new Promise((resolve, reject) => { reader!.once("message", resolve); reader!.once("error", reject); });
+    expect(memory.forgetSource("fixture", twinId, 1, "owned-source", () => true)).toEqual({ revision: 2, removed: 0 });
+    expect(memory.profile("fixture")?.revision).toBe(2);
+    expect(opened.guard.allowsSource(twinId, "owned-source")).toBe(false);
+  } finally {
+    if (reader) await reader.terminate();
+    db.close(); opened.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 it("serializes concurrent writers without losing either owner's lesson", async () => {

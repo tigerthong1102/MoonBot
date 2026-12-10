@@ -14,8 +14,8 @@ interface SeatView {
 }
 
 const command = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("invite") }),
-  z.strictObject({ action: z.literal("remove"), stamp: z.string().regex(/^[a-f0-9]{32}$/) }),
+  z.strictObject({ action: z.literal("invite"), actor: z.uuid() }),
+  z.strictObject({ action: z.literal("remove"), actor: z.uuid(), stamp: z.string().regex(/^[a-f0-9]{32}$/) }),
 ]);
 
 export async function roomTwin(req: Request, db: D1Database, room: string, user: string) {
@@ -36,6 +36,7 @@ export async function roomTwin(req: Request, db: D1Database, room: string, user:
   if (req.method !== "POST") throw new HTTPError(405, "method_not_allowed");
   const parsed = command.safeParse(await readBoundedJSON(req));
   if (!parsed.success) throw new HTTPError(400, "invalid_request");
+  if (parsed.data.actor !== user) throw new HTTPError(409, "account_changed");
   const allowed = `EXISTS(SELECT 1 ${groupSeat} AND ${manager})`;
   const sql = parsed.data.action === "invite"
     ? `INSERT INTO inbox_group_twins(room,owner,stamp) SELECT ?1,?2,lower(hex(randomblob(16))) WHERE ${allowed}

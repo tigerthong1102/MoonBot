@@ -1492,7 +1492,7 @@ async function generatedFixture(group = false, admin = false, broad?: string[], 
   const api = (cookie: string, data?: object, query = "") =>
     call("twin-generated" + query, cookie, data && { owner, id, ...data }, enabled);
   const seat = (cookie: string, action?: "invite" | "remove", stamp?: string) => call(
-    "rooms/" + room + "/twin", cookie, action && {action,stamp}, enabled);
+    "rooms/" + room + "/twin", cookie, action && {action,stamp,actor:cookie === peer.cookie ? peer.id : owner}, enabled);
   if (delegatedGroup) expect((await seat(desktop.cookie, "invite")).status).toBe(200);
   const choices = await (
     await api(desktop.cookie, undefined, "?rooms=1")
@@ -2189,6 +2189,7 @@ it("routes a noticed @Twin mention to its invited group and cancels outstanding 
   expect(membership).toMatchObject({ twin: { owner: f.desktop.id, email: f.desktop.email, name: "AI Twin" }, canRemove:false });
   expect((await f.seat(f.peer.cookie, "remove", membership.twin.stamp)).status).toBe(409);
   expect((await f.seat(f.peer.cookie, "invite")).status).toBe(409);
+  expect((await call("rooms/" + f.room + "/twin", f.desktop.cookie, {action:"remove",actor:f.peer.id,stamp:membership.twin.stamp}, {INBOX_GENERATED_ANSWER:"1"})).status).toBe(409);
   expect((await f.approve()).status).toBe(409);
   expect((await f.approve("generated-delegated-group-v6")).status).toBe(200);
   expect((await notice("")).notice).toBeNull();

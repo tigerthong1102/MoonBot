@@ -1,0 +1,143 @@
+// @vitest-environment happy-dom
+import { expect, it, vi } from "vitest";
+import { generatedComposerNotice } from "../cloudflare/control-plane/inbox/public/twin-generated-notice.js";
+import { groupTwin, groupTwinInviteSuggestion } from "../cloudflare/control-plane/inbox/public/group-twin.js";
+import { installExactReview } from "../cloudflare/control-plane/inbox/public/twin-exact.js";
+
+const el = (id) => document.getElementById(id);
+const t = (key) => key;
+const provider = { name: "Provider", model: "Model", destination: "https://example.test" };
+const flush = () => new Promise(setImmediate);
+
+function mountComposer(api) {
+  document.body.innerHTML = `
+    <p id="generated-notice" hidden></p>
+    <div id="group-twin-ask" hidden><button id="ask-group-twin"></button></div>
+    <textarea id="draft" maxlength="8000"></textarea>`;
+  const me = { id: "owner", generatedAnswer: true };
+  let room = "group-a";
+  const composer = generatedComposerNotice({ api, me: () => me, room: () => room, el, t });
+  const input = (text) => {
+    el("draft").value = text;
+    el("draft").dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  return { composer, input, changeRoom: (next) => { composer.reset(); room = next; } };
+}
+
+it("opts in to delegated notices and only sends consent for an explicit leading ASCII-space mention", async () => {
+  const api = vi.fn().mockResolvedValue({ notice: { id: "group-notice", provider, delegatedGroup: true } });
+  const { composer, input } = mountComposer(api);
+  await composer.refresh();
+  expect(api).toHaveBeenCalledWith("twin-generated?notice=group-a&delegatedGroup=1");
+  expect(el("generated-notice").textContent).toBe("personalInbox.groupTwinProviderNotice");
+
+  for (const text of ["Ordinary message", "Try @Twin now", "@Twins why?", "@Twin\twhy?", "@Twin "]) {
+    input(text);
+    expect(composer.forDraft()).toBeUndefined();
+  }
+  input("@aI tWiN Why?");
+  expect(composer.forDraft()).toBe("group-notice");
+});
+
+it("preserves the question and requires the sender to reselect @Twin after the notice changes", async () => {
+  const api = vi.fn()
+    .mockResolvedValueOnce({ notice: { id: "first", provider, delegatedGroup: true } })
+    .mockResolvedValueOnce({ notice: { id: "second", provider, delegatedGroup: true } })
+    .mockResolvedValueOnce({ notice: null });
+  const { composer, input, changeRoom } = mountComposer(api);
+  await composer.refresh();
+  input("Where is the synthetic manual?");
+  el("ask-group-twin").click();
+  expect(el("draft").value).toBe("@Twin Where is the synthetic manual?");
+  expect(composer.forDraft()).toBe("first");
+  await composer.refresh();
+  expect(composer.needsConfirmation(el("draft").value)).toBe(true);
+  expect(composer.forDraft()).toBeUndefined();
+  el("ask-group-twin").click();
+  expect(composer.forDraft()).toBe("second");
+
+  changeRoom("group-b");
+  expect(composer.forDraft()).toBeUndefined();
+  await composer.refresh();
+  expect(el("group-twin-ask").hidden).toBe(true);
+});
+
+it("binds the second approval to the stamped invited group and the delegated purpose", async () => {
+  document.body.innerHTML = `
+    <details id="twin-generated" open><summary>Generated</summary>
+      <button id="generated-check"></button><div id="generated-terms"></div><p id="generated-status"></p>
+    </details>`;
+  const me = { id: "owner", email: "owner@example.test" };
+  const grant = { id: "grant", provider: { ...provider, delegatedGroup: true }, rooms: ["group-a.seat"], expires: 60_000, count: 0, reviewer: true };
+  const api = vi.fn(async (path, body) => {
+    if (path.endsWith("?rooms=1")) return { owner: me.id, rooms: [{ kind: "group", id: "group-a", ref: "group-a", delegatedRef: "group-a.seat", title: "Synthetic group" }] };
+    if (body?.action === "inspect") return { id: grant.id, review: "review" };
+    if (body?.action === "approve") grant.enabled = true;
+    return { owner: me.id, grant, now: 0 };
+  });
+  const reset = installExactReview({ api, me: () => me, t, el, generated: true });
+  try {
+    el("generated-check").click();
+    await flush();
+    expect(el("generated-terms").textContent).toContain("personalInbox.groupTwinApprovalNotice");
+    expect(el("generated-terms").textContent).toContain("Synthetic group");
+    const approve = [...el("generated-terms").querySelectorAll("button")].find(button => button.textContent === "personalInbox.groupTwinApprove");
+    expect(approve).toBeDefined();
+    approve.click();
+    await flush();
+    expect(api).toHaveBeenCalledWith("twin-generated", { owner: me.id, id: grant.id, action: "approve", review: "review", purpose: "generated-delegated-group-v6" });
+  } finally {
+    el("twin-generated").remove();
+    reset();
+  }
+});
+
+it("offers a separate invitation after typing @Twin and preserves the draft across denied or stale room access", async () => {
+  document.body.innerHTML = `<textarea id="draft"></textarea><button id="invite" hidden>Invite</button>`;
+  const pending = Promise.withResolvers();
+  const api = vi.fn()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce({ canInvite: false, twin: null })
+    .mockResolvedValueOnce({ canInvite: true, twin: null })
+    .mockResolvedValueOnce({});
+  const draft = el("draft"), control = el("invite");
+  let target = { id: "old-group", account: "owner" };
+  const suggest = groupTwinInviteSuggestion({
+    draft, control, group: () => target, api, refresh: vi.fn(), status: vi.fn(), fail: vi.fn(), t,
+  });
+  const input = (text) => { draft.value = text; draft.dispatchEvent(new Event("input")); };
+  input("@");
+  target = { ...target, id: "group" };
+  pending.resolve({ canInvite: true, twin: null });
+  await flush();
+  expect(suggest.available()).toBe(false);
+
+  input("@t");
+  await flush();
+  expect(control.hidden).toBe(true);
+  input("@Twin");
+  await flush();
+  expect(suggest.available()).toBe(true);
+  expect(api).toHaveBeenCalledTimes(3);
+  control.click();
+  await flush();
+  expect(api).toHaveBeenLastCalledWith("rooms/group/twin", { action: "invite", actor: "owner" });
+  expect(draft.value).toBe("");
+  expect(control.hidden).toBe(true);
+});
+
+it("removes only the invited Twin seat rendered in group details", async () => {
+  const api = vi.fn().mockResolvedValue({ twin: { email: "qa@example.test", stamp: "first-seat" }, canRemove: true });
+  const node = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const panel = groupTwin({
+    room: { id: "group" }, actor: "owner", node, api, refresh: vi.fn(), active: () => true, status: vi.fn(), t,
+    button: (text, onclick) => Object.assign(node("button", text), { onclick }),
+  });
+  document.body.replaceChildren(panel);
+  panel.open = true;
+  panel.ontoggle();
+  await flush();
+  panel.querySelector("button").click();
+  await flush();
+  expect(api).toHaveBeenLastCalledWith("rooms/group/twin", { action: "remove", actor: "owner", stamp: "first-seat" });
+});

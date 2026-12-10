@@ -105,6 +105,16 @@ node --test electron/twin-online-generated.node-test.mjs
 
 The fixture uses separate local Inbox sessions, an isolated Worker and D1, a synthetic HTTP provider, and the production Electron bridge. It inspects native dialog arguments and scripts approval. The future-room run creates its DM after both approvals. Each run sends a new DM question, checks the generated label and reply, revokes the grant, and counts provider requests. Hosted D1, live provider billing, installed packages and additional operating systems require separate verification.
 
+### Delegating replies to group mentions
+
+Apply Inbox migration `0021_group_twin_membership.sql` before deploying the Worker. Enable generated answers and use a paired desktop with a configured text provider. A group owner or active administrator can invite their own AI Twin into the group. One Twin can occupy that seat at a time.
+
+1. In the group, type `@Twin` and choose the invitation action. In the paired desktop’s AI Twin settings, select this group alone and request Inbox approval. Choose the native option to delegate replies to mentions and confirm the displayed provider, room, expiry and attempt limit.
+2. In a second authenticated owner session, review and approve the group delegation. From a member account, read the provider disclosure and post `@Twin What is a good way to introduce a new teammate?` with consent. Check that an attributed reply arrives with the desktop online and without another owner approval. A plain message in the same group should receive no delegated reply.
+3. Revoke the grant or remove the Twin and post another mention. Verify membership and grant state and read the thread from the member account. Removing then reinviting the Twin requires a fresh grant.
+
+This grant covers the addressed message in one current group, for up to five attempts within ten minutes. Provider charges can apply. The model receives the question without the mention prefix. Private Twin memory, earlier messages and attachments are outside this grant. The existing generated-answer referral sends requests such as payment approval back to the owner for review.
+
 ### Automatically renewed generated replies
 
 The default permission expires in ten minutes. The desktop owner can separately choose to keep it active while the approving desktop stays open. The native and Inbox screens disclose automatic renewal, the selected provider and rooms, five attempts per rolling ten minutes, and an owner-selected limit of 1–720 attempts per rolling 24 hours. The suggested daily limit is five. Failed attempts count. The provider controls its prices.

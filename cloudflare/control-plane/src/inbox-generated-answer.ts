@@ -1,3 +1,4 @@
+import { delegated, invitedRef, twinMention } from "./inbox-group-twin";
 import {
   dbNow as now,
   pairing,
@@ -31,6 +32,7 @@ const safe = (value: string) =>
 const label = z.string().trim().min(1).max(128).refine(safe);
 const providerShape = z.strictObject({
   key: uuid,
+  delegatedGroup: z.literal(true).optional(),
   release: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   recipient: uuid.optional(),
   lesson: z.strictObject({ question: z.string().min(1).max(1000), answer: z.string().min(1).max(650), format: z.enum(["plain", "short", "list"]) }).optional(),
@@ -84,6 +86,7 @@ const body = z.discriminatedUnion("action", [
       "generated-approved-lesson-v5",
       "generated-current-and-future-inbox-v2",
       "generated-while-online-v3",
+      "generated-delegated-group-v6",
     ]),
   }),
   ref.extend({ action: z.literal("revoke") }),
@@ -100,6 +103,9 @@ const missingRoom = (
   owner: string,
 ) => `EXISTS(SELECT 1 FROM json_each(${selected}) pick WHERE pick.value NOT IN ('all-direct','all-managed-groups') AND NOT EXISTS(
  SELECT 1 ${scope} WHERE m.person=${owner} AND r.id||'.'||seat.stamp=pick.value AND ${manages}))`;
+const invitedGroup = (selection: string, owner: string) => `EXISTS(SELECT 1 ${scope}
+ WHERE r.id=substr(json_extract(${selection},'$[0]'),1,36) AND r.kind='group' AND m.person=${owner} AND ${manages}
+   AND json_extract(${selection},'$[0]')=${invitedRef("r.id","m.person")})`;
 const eligible = `FROM inbox_generated_grants g ${pairing}
  JOIN inbox_generated_rooms chosen ON chosen.grant_id=g.id
  JOIN inbox_posts p ON p.room=chosen.room AND p.generated_notice=g.id
@@ -107,13 +113,14 @@ const eligible = `FROM inbox_generated_grants g ${pairing}
  JOIN inbox_exact_seats seat ON seat.room=r.id AND seat.person=m.person
  JOIN inbox_members sender ON sender.room=r.id AND sender.person=p.author AND sender.state='active' AND sender.muted=0
  JOIN "user" author ON author.id=p.author AND author.emailVerified=1
- WHERE ${session} AND ${manages} AND p.author!=g.owner AND p.seq>g.after_seq AND p.seq>COALESCE(a.after_gap_seq,0) AND p.seq>m.after_seq AND p.seq>sender.after_seq
+ WHERE (${session} AND ${manages}) AND (p.author!=g.owner AND p.seq>g.after_seq AND p.seq>COALESCE(a.after_gap_seq,0) AND p.seq>m.after_seq AND p.seq>sender.after_seq)
  AND (json_extract(g.provider,'$.release') IS NULL OR (r.kind='direct' AND sender.person=json_extract(g.provider,'$.recipient')))
  AND NOT EXISTS(SELECT 1 FROM inbox_members audience WHERE audience.room=p.room AND audience.state='active' AND audience.after_seq>=p.seq)
- AND p.kind='text' AND p.bot_name IS NULL AND length(p.body) BETWEEN 1 AND 1000
- AND ${matchesRoom}
+ AND (p.kind='text' AND p.bot_name IS NULL AND length(p.body) BETWEEN 1 AND 1000)
+ AND ${matchesRoom} AND (NOT (${delegated}) OR (${twinMention("p.body")} AND
+   (r.announcements=0 OR sender.admin=1 OR sender.person=r.owner)))
  AND NOT EXISTS(SELECT 1 FROM inbox_blocks b WHERE (b.person=p.author AND b.sender=g.owner) OR (b.person=g.owner AND b.sender=p.author))
- AND NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq) AND NOT EXISTS(SELECT 1 FROM inbox_uploads u WHERE u.post=p.seq)
+ AND (NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq) AND NOT EXISTS(SELECT 1 FROM inbox_uploads u WHERE u.post=p.seq))
  AND NOT EXISTS(SELECT 1 FROM inbox_exact_receipts e WHERE e.owner=g.owner AND e.source=p.seq)
  AND NOT EXISTS(SELECT 1 FROM inbox_exact_grants e WHERE e.owner=g.owner AND e.after_seq<p.seq AND e.expires>${now} AND e.question=p.body AND e.signatures<20
    AND EXISTS(SELECT 1 FROM inbox_twin_pairings ek WHERE ek.id=e.pairing AND ek.inbox_session IS NOT NULL AND ek.expires>${now})
@@ -159,13 +166,15 @@ export async function inboxGeneratedAnswer(
     const visible = await db
       .prepare(
         `SELECT r.id,r.kind,CASE WHEN r.kind='direct' THEN (SELECT peer.person FROM inbox_members peer WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1) END AS recipient,r.id||'.'||seat.stamp AS ref,
+      ${invitedRef("r.id","m.person")} AS delegatedRef,
       CASE WHEN r.kind='direct' THEN (SELECT u.email FROM inbox_members peer JOIN "user" u ON u.id=peer.person
       WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1) ELSE r.title END AS title
       ${scope} WHERE m.person=? AND ${manages} ORDER BY r.created,r.id`,
       )
       .bind(owner)
-      .all<{ id: string; kind: string; ref: string; title: string | null }>();
-    return json({ owner, rooms: visible.results });
+      .all<{ id: string; kind: string; ref: string; title: string | null; delegatedRef: string | null }>();
+    return json({ owner, rooms: visible.results.map(({delegatedRef,...room}) =>
+      delegatedRef ? {...room,delegatedRef,delegatedGroup:true} : room) });
   }
   if (req.method === "GET" && url.searchParams.has("notice")) {
     if (manageOnly) throw new HTTPError(404, "not_found");
@@ -173,9 +182,10 @@ export async function inboxGeneratedAnswer(
     if (!uuid.safeParse(room).success || !room) return json({ notice: null });
     const row = await noticeForViewer(db, room, owner, origin);
     if (!row?.id) return json({ notice: null });
-    const { name, model, destination, release } = providerShape.parse(JSON.parse(row.provider));
+    const { name, model, destination, release, delegatedGroup } = providerShape.parse(JSON.parse(row.provider));
+    if (delegatedGroup && url.searchParams.get("delegatedGroup") !== "1") return json({ notice: null });
     if (release && url.searchParams.get("personalized") !== "1") return json({ notice: null });
-    return json({ notice: { id: row.id, ...(release && { personalized: true }), provider: { name, model, destination } } });
+    return json({ notice: { id: row.id, ...(delegatedGroup && {delegatedGroup}), ...(release && { personalized: true }), provider: { name, model, destination } } });
   }
   if (req.method === "GET") {
     const row = await db
@@ -233,6 +243,8 @@ export async function inboxGeneratedAnswer(
     return json({ id: a.id, revoked: true });
   }
   if (a.action === "offer") {
+    if (a.provider.delegatedGroup && (a.rooms.length !== 1 || generatedRoomKinds(a.rooms).length ||
+        a.dailyLimit !== undefined || a.provider.release || a.provider.recipient || a.provider.lesson)) throw unavailable();
     if (Boolean(a.provider.release) !== Boolean(a.provider.lesson)) throw unavailable();
     await limitInboxAction(db, owner, "generated_offer", 6, 600000);
     if (Boolean(a.provider.release) !== Boolean(a.provider.recipient) ||
@@ -257,7 +269,8 @@ export async function inboxGeneratedAnswer(
        AND (json_extract(?6,'$.release') IS NULL OR EXISTS(SELECT 1 ${scope}
          JOIN inbox_members target ON target.room=r.id AND target.state='active' AND target.person!=m.person
          WHERE m.person=?1 AND r.kind='direct' AND r.id||'.'||seat.stamp=json_extract(?7,'$[0]') AND target.person=json_extract(?6,'$.recipient') AND ${manages}))
-       AND NOT ${missingRoom("?7", "?1")} ON CONFLICT DO NOTHING`,
+       AND CASE WHEN json_extract(?6,'$.delegatedGroup')=1 THEN ${invitedGroup("?7","?1")}
+         ELSE NOT ${missingRoom("?7", "?1")} END ON CONFLICT DO NOTHING`,
         )
         .bind(
           ...args,
@@ -298,8 +311,9 @@ export async function inboxGeneratedAnswer(
           `UPDATE inbox_generated_grants SET provider=json_remove(provider,'$.lesson'),review=NULL,after_seq=(SELECT COALESCE(max(seq),0) FROM inbox_posts),
          expires=CASE WHEN daily_limit IS NOT NULL THEN 0 ELSE expires END,
          authority_until=CASE WHEN daily_limit IS NOT NULL THEN MIN(authority_until,?7) END
-        WHERE ${reviewable} AND review=?5 AND ?6=CASE WHEN json_extract(provider,'$.release') IS NOT NULL THEN 'generated-approved-lesson-v5' WHEN daily_limit IS NOT NULL THEN 'generated-while-online-v3' WHEN EXISTS(SELECT 1 FROM json_each(rooms) WHERE value IN ('all-direct','all-managed-groups'))
-          THEN 'generated-current-and-future-inbox-v2' ELSE 'generated-inbox-answer-v1' END AND NOT ${missingRoom("rooms", "?1")}
+        WHERE ${reviewable} AND review=?5 AND ?6=CASE WHEN json_extract(provider,'$.delegatedGroup')=1 THEN 'generated-delegated-group-v6' WHEN json_extract(provider,'$.release') IS NOT NULL THEN 'generated-approved-lesson-v5' WHEN daily_limit IS NOT NULL THEN 'generated-while-online-v3' WHEN EXISTS(SELECT 1 FROM json_each(rooms) WHERE value IN ('all-direct','all-managed-groups'))
+          THEN 'generated-current-and-future-inbox-v2' ELSE 'generated-inbox-answer-v1' END AND CASE WHEN json_extract(provider,'$.delegatedGroup')=1 THEN ${invitedGroup("inbox_generated_grants.rooms","?1")}
+         ELSE NOT ${missingRoom("rooms", "?1")} END
         AND NOT EXISTS(SELECT 1 FROM inbox_generated_rooms old JOIN json_each(inbox_generated_grants.rooms) pick ON old.room=substr(pick.value,1,36))`,
         )
         .bind(...args, a.review, a.purpose, actor.expires),
@@ -386,8 +400,9 @@ export async function inboxGeneratedAnswer(
   if (a.action === "dispatch") {
     const ok = await db
       .prepare(
-        `UPDATE inbox_generated_jobs SET input_hash=?7 WHERE owner=?1 AND source=?5 AND nonce=?6 AND input_hash IS NULL
-      AND expires>${now}+20000 AND EXISTS(SELECT 1 ${eligible}${activeJob} AND p.body=?8)`,
+        `WITH current_source AS MATERIALIZED (SELECT p.seq,p.body ${eligible}${activeJob})
+      UPDATE inbox_generated_jobs SET input_hash=?7 WHERE owner=?1 AND source=?5 AND nonce=?6 AND input_hash IS NULL
+      AND expires>${now}+20000 AND EXISTS(SELECT 1 FROM current_source WHERE seq=?5 AND body=?8)`,
       )
       .bind(...jobArgs, inputHash, row.body)
       .run();
@@ -395,7 +410,8 @@ export async function inboxGeneratedAnswer(
     return json({ question: row.body, inputHash });
   }
   if (row.input_hash !== inputHash) throw unavailable();
-  if (a.action === "finish" && JSON.parse(row.provider).release && !a.reviewed) throw unavailable();
+  const provider = JSON.parse(row.provider);
+  if (a.action === "finish" && ((provider.release && !a.reviewed) || (provider.delegatedGroup && a.reviewed))) throw unavailable();
   if (a.action === "check") return json({ active: true });
   if (
     !(await verified(
@@ -403,8 +419,9 @@ export async function inboxGeneratedAnswer(
       generatedPostMessage({
         ...a,
         ...row,
-        release: JSON.parse(row.provider).release,
-        recipient: JSON.parse(row.provider).recipient,
+        delegatedGroup: provider.delegatedGroup,
+        release: provider.release,
+        recipient: provider.recipient,
         rooms: JSON.parse(row.rooms),
         kind: row.room_kind,
         dailyLimit: row.daily_limit ?? undefined,

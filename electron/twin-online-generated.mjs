@@ -4,6 +4,11 @@ import { generatedGrantMessage, generatedPostMessage, generatedRenewalMessage, g
 const unavailable = () => Error("generated_reply_unavailable");
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
+function validDelegatedRoom(room) {
+  return uuid.test(room.id) && typeof room.delegatedRef === "string" &&
+    room.delegatedRef.startsWith(room.id + ".") && /^[a-f0-9]{32}$/.test(room.delegatedRef.slice(room.id.length + 1));
+}
+
 function sameProvider(a, b) {
   return a && b && ["key", "name", "model", "destination"].every(k => typeof a[k] === "string" && a[k] && a[k] === b[k]);
 }
@@ -73,7 +78,12 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
         provider: { ...selected.provider }, rooms, expires: key.expires, ...(dailyLimit !== undefined && { dailyLimit }) };
       const approved = await approve({ grant, chosen, kinds });
       if (!approved) return false;
-      if (approved !== true) {
+      if (approved.delegatedGroup === true) {
+        if (dailyLimit !== undefined || kinds.length || chosen.length !== 1 || chosen[0].kind !== "group" ||
+            chosen[0].delegatedGroup !== true || !validDelegatedRoom(chosen[0])) throw unavailable();
+        grant.rooms = [chosen[0].delegatedRef];
+        grant.provider.delegatedGroup = true;
+      } else if (approved !== true) {
         if (dailyLimit !== undefined || kinds.length || chosen.length !== 1 || chosen[0].kind !== "direct" ||
             !uuid.test(chosen[0].recipient) || !/^[0-9a-f]{64}$/.test(approved.release)) throw unavailable();
         const view = await profile(true);
@@ -91,7 +101,7 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       active = session;
       try {
         const result = await inbox("twin-generated", { action: "offer", id: grant.id, owner: grant.owner,
-          pairing: grant.pairing, provider: grant.provider, rooms, expires: grant.expires, ...(dailyLimit !== undefined && {dailyLimit}), signature });
+          pairing: grant.pairing, provider: grant.provider, rooms: grant.rooms, expires: grant.expires, ...(dailyLimit !== undefined && {dailyLimit}), signature });
         if (result.id !== grant.id || result.offered !== true || active !== session || state() !== key) throw unavailable();
       } catch (error) {
         reset();
@@ -176,6 +186,7 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
         const listing = await inbox("twin-generated?rooms=1");
         const room = listing.owner === key.owner && listing.rooms?.find(candidate => candidate.id === job.room);
         if (!room || !room.title || (job.kind && room.kind !== job.kind) ||
+            (grant.provider.delegatedGroup && (room.kind !== "group" || room.delegatedGroup !== true || room.delegatedRef !== grant.rooms[0])) ||
             (grant.provider.release && room.recipient !== grant.provider.recipient)) throw unavailable();
         return { room: job.room, title: room.title, kind: room.kind };
       }
@@ -188,14 +199,21 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       }
       live(deadline);
       const request = { ...destination, question: input.question, signal };
-      if (!confirmGeneration || !await confirmGeneration({ ...request, provider: grant.provider })) return;
+      const delegatedGroup = grant.provider.delegatedGroup;
+      let question = input.question;
+      if (delegatedGroup) {
+        const mention = /^@(?:AI +)?Twin\s+/i.exec(question);
+        if (!mention) return;
+        question = question.slice(mention[0].length).trim();
+        if (!question) return;
+      } else if (!confirmGeneration || !await confirmGeneration({ ...request, provider: grant.provider })) return;
       await checkReviewedDestination();
       const { answer } = await generate({ id: grant.twin, revision: grant.revision, key: grant.provider.key,
-        question: input.question, job: job.nonce, useProvider: true, ...(grant.provider.release && { release: grant.provider.release }) }, signal);
+        question, job: job.nonce, useProvider: true, ...(grant.provider.release && { release: grant.provider.release }) }, signal);
       if (typeof answer !== "string" || !answer.trim() || answer.length > 750 ||
           !sameProvider(grant.provider, await provider(key, renew)) || (await post("check", ref)).active !== true) throw unavailable();
       live(deadline);
-      if (!reviewReply || !await reviewReply({ ...request, answer })) return;
+      if (!delegatedGroup && (!reviewReply || !await reviewReply({ ...request, answer }))) return;
       await checkReviewedDestination();
       if (grant.provider.release) {
         const current = await profile(true);
@@ -203,7 +221,7 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
         live(deadline);
       }
       const reviewed = grant.provider.release ? true : undefined;
-      const signature = sign(null, Buffer.from(generatedPostMessage({ ...grant, ...job, reviewed, release: grant.provider.release, recipient: grant.provider.recipient, inputHash: input.inputHash, answer })), key.key).toString("hex");
+      const signature = sign(null, Buffer.from(generatedPostMessage({ ...grant, ...job, reviewed, delegatedGroup, release: grant.provider.release, recipient: grant.provider.recipient, inputHash: input.inputHash, answer })), key.key).toString("hex");
       const receipt = await post("finish", { ...ref, answer, ...(reviewed && { reviewed }), signature });
       if (receipt.published !== true || receipt.source !== job.source) throw unavailable();
     } catch (error) {

@@ -11,8 +11,9 @@ function fixture(t, overrides = {}) {
   const pair = generateKeyPairSync("ed25519");
   const key = { origin, key: pair.privateKey, id: randomUUID(), owner: randomUUID(), twin: randomUUID(), revision: 1, expires: now + 90000, deadline: 90000 };
   const room = { id: randomUUID(), ref: randomUUID(), title:"Fixture", kind:overrides.personalized ? "direct" : "group", ...(overrides.personalized && {recipient:randomUUID()}) };
+  if (overrides.invited) Object.assign(room, { delegatedGroup: true, delegatedRef: room.id + "." + "b".repeat(32) });
   const job = { source:4, room:room.id, nonce:randomUUID(), expires:now + 45000 };
-  const question = "Is the fixture open?", inputHash = createHash("sha256").update(question).digest("hex");
+  const question = "Is the fixture open?", inputHash = createHash("sha256").update(overrides.message ?? question).digest("hex");
   let grant, generations = 0, elapsed = 0, central = true, proposal;
   const authorizedUntil = now + 7 * 86400000;
   const records = new Map(), calls = [];
@@ -40,11 +41,11 @@ function fixture(t, overrides = {}) {
         if (grant.dailyLimit === undefined) return {now,challenge:job};
         Object.assign(job,{ nonce:randomUUID(), kind:room.kind, expires:now+elapsed+45000 });
         return {now:now+elapsed,challenge:central ? job : null,enabled:central,revoked:!central};
-      case "dispatch": return {question,inputHash,...overrides.dispatch};
+      case "dispatch": return {question:overrides.message ?? question,inputHash,...overrides.dispatch};
       case "check": return {active:central};
       case "finish":
         assert.equal(data.reviewed, grant.provider.release ? true : undefined);
-        assert(verify(null, Buffer.from(generatedPostMessage({...grant,...job,reviewed:data.reviewed,release:grant.provider.release,recipient:grant.provider.recipient,inputHash,answer:data.answer})),
+        assert(verify(null, Buffer.from(generatedPostMessage({...grant,...job,delegatedGroup:grant.provider.delegatedGroup,reviewed:data.reviewed,release:grant.provider.release,recipient:grant.provider.recipient,inputHash,answer:data.answer})),
           pair.publicKey, Buffer.from(data.signature,"hex")));
         return {published:true,source:job.source};
       case "revoke": return {id:data.id,revoked:true};
@@ -340,4 +341,56 @@ test("the grant signature covers the question, answer and format shown for revie
     const altered = { ...grant, provider: { ...grant.provider, lesson: { ...lesson, [field]: "changed" } } };
     assert.notEqual(generatedGrantMessage(altered), original);
   }
+});
+
+test("group delegation signs a distinct grant for the invited seat and publishes an addressed message", async t => {
+  const unexpectedReview = () => assert.fail("expected the explicitly delegated group path");
+  const f = fixture(t, {
+    invited: true, message: "@Twin Is the fixture open?",
+    approve: async () => ({ delegatedGroup: true }),
+    confirmGeneration: unexpectedReview, reviewReply: unexpectedReview,
+  });
+  await f.offer();
+  const offered = f.calls.find(call => call.action === "offer");
+  assert.deepEqual(offered.rooms, [f.room.delegatedRef]);
+  assert.equal(offered.provider.delegatedGroup, true);
+  await f.service.tick();
+  assert.equal(f.generations(), 1);
+  assert.equal(f.calls.filter(call => call.action === "finish").length, 1);
+});
+
+test("unaddressed posts and replacement group invitations cannot use a prior delegation", async t => {
+  for (const replaced of [false, true]) {
+    const f = fixture(t, { invited: true, message: replaced ? "@Twin Is the fixture open?" : "Is the fixture open?",
+      approve: async () => ({ delegatedGroup: true }) });
+    await f.offer();
+    if (replaced) f.room.delegatedRef = f.room.id + "." + "c".repeat(32);
+    await f.service.tick();
+    assert.equal(f.generations(), 0);
+    assert.equal(f.calls.some(call => call.action === "finish"), false);
+  }
+});
+
+test("a delegated group grant cannot target an uninvited room, DM or renewable lease", async t => {
+  for (const [invited, personalized, limit] of [[false,false,undefined], [true,true,undefined], [true,false,5]]) {
+    const f = fixture(t, { invited, personalized, approve: async () => ({ delegatedGroup: true }) });
+    await assert.rejects(f.offer(limit));
+    assert.equal(f.calls.some(call => call.action === "offer"), false);
+  }
+});
+
+test("revoking a delegated group while the provider is running discards its answer", async t => {
+  const started = Promise.withResolvers(), finish = Promise.withResolvers();
+  const f = fixture(t, {
+    invited: true, message: "@AI Twin Is the fixture open?", approve: async () => ({ delegatedGroup: true }),
+    generate: async () => { started.resolve(); await finish.promise; return { answer: "Fixture open." }; },
+  });
+  await f.offer();
+  const pending = f.service.tick();
+  await started.promise;
+  f.revoke();
+  finish.resolve();
+  await pending;
+  assert.equal(f.generations(), 1);
+  assert.equal(f.calls.some(call => call.action === "finish"), false);
 });

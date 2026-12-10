@@ -4160,7 +4160,6 @@
   "personalInbox.groupTwinProviderNotice": "Wenn du eine Frage mit @Twin beginnst, wird diese Nachricht mit {name} ({model}, {destination}) geteilt. Der KI-Twin kann in dieser Gruppe antworten.",
   "personalInbox.groupTwinApprovalNotice": "Erlaube dem KI-Twin, in dieser Gruppe auf Fragen zu antworten, die mit @Twin beginnen. Der Anbieter erhält die Nachricht. Die Gruppe sieht die Antwort, sobald sie veröffentlicht wird.",
   "personalInbox.groupTwinApprove": "@Twin-Antworten für diese Gruppe freigeben",
-  "personalInbox.groupTwinAttribution": "KI-Twin · beauftragt von {owner}",
   "personalInbox.generatedStop": "KI-generierte Antworten stoppen",
   "personalInbox.generatedPending": "Die Freigabe in einer anderen Posteingangssitzung steht aus.",
   "personalInbox.generatedEnabled": "KI-generierte Antworten sind aktiviert.",

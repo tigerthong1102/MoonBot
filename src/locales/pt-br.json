@@ -11586,7 +11586,6 @@
   "personalInbox.groupTwinProviderNotice": "Enviar uma pergunta que começa com @Twin compartilha essa mensagem com {name} ({model}, {destination}). O Gêmeo de IA pode responder neste grupo.",
   "personalInbox.groupTwinApprovalNotice": "Permita que o Gêmeo de IA responda neste grupo a perguntas que começam com @Twin. O provedor recebe a mensagem. O grupo vê a resposta assim que ela é publicada.",
   "personalInbox.groupTwinApprove": "Autorizar respostas a @Twin neste grupo",
-  "personalInbox.groupTwinAttribution": "Gêmeo de IA · autorizado por {owner}",
   "personalInbox.generatedStop": "Parar respostas de IA",
   "personalInbox.generatedPending": "Aguardando aprovação em outra sessão do Inbox.",
   "personalInbox.generatedEnabled": "As respostas de IA estão ativadas.",

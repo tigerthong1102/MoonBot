@@ -3782,7 +3782,6 @@
   "personalInbox.groupTwinProviderNotice": "@Twin से शुरू होने वाला सवाल भेजने पर वह संदेश {name} ({model}, {destination}) के साथ साझा होगा। एआई ट्विन इस समूह में जवाब दे सकता है।",
   "personalInbox.groupTwinApprovalNotice": "एआई ट्विन को इस समूह में @Twin से शुरू होने वाले सवालों का जवाब देने दें। सेवा को संदेश मिलेगा। पोस्ट होते ही समूह के सदस्य जवाब देख सकेंगे।",
   "personalInbox.groupTwinApprove": "इस समूह में @Twin के जवाब मंज़ूर करें",
-  "personalInbox.groupTwinAttribution": "एआई ट्विन · {owner} ने अनुमति दी",
   "personalInbox.generatedStop": "एआई से बनाए गए जवाब बंद करें",
   "personalInbox.generatedPending": "इनबॉक्स के दूसरे सत्र में मंज़ूरी का इंतज़ार है।",
   "personalInbox.generatedEnabled": "एआई से बनाए गए जवाब चालू हैं।",

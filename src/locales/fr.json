@@ -3928,7 +3928,6 @@
   "personalInbox.groupTwinProviderNotice": "En envoyant une question commençant par @Twin, vous partagez ce message avec {name} ({model}, {destination}). Le Jumeau IA peut répondre dans ce groupe.",
   "personalInbox.groupTwinApprovalNotice": "Autorisez le Jumeau IA à répondre dans ce groupe aux questions commençant par @Twin. Le fournisseur reçoit le message. Le groupe voit la réponse dès sa publication.",
   "personalInbox.groupTwinApprove": "Autoriser les réponses à @Twin dans ce groupe",
-  "personalInbox.groupTwinAttribution": "Jumeau IA · autorisé par {owner}",
   "personalInbox.generatedStop": "Arrêter les réponses générées par IA",
   "personalInbox.generatedPending": "En attente d’une autorisation dans une autre session de la boîte de réception.",
   "personalInbox.generatedEnabled": "Les réponses générées par IA sont activées.",

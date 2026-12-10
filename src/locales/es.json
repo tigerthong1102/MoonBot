@@ -6625,7 +6625,6 @@
   "personalInbox.groupTwinProviderNotice": "Si envías una pregunta que empieza por @Twin, compartirás ese mensaje con {name} ({model}, {destination}). El Gemelo IA puede responder en este grupo.",
   "personalInbox.groupTwinApprovalNotice": "Permite al Gemelo IA responder en este grupo a preguntas que empiecen por @Twin. El proveedor recibe el mensaje. El grupo verá la respuesta en cuanto se publique.",
   "personalInbox.groupTwinApprove": "Autorizar respuestas a @Twin en este grupo",
-  "personalInbox.groupTwinAttribution": "Gemelo IA · autorizado por {owner}",
   "personalInbox.generatedStop": "Detener las respuestas generadas por IA",
   "personalInbox.generatedPending": "Esperando la aprobación en otra sesión de la bandeja de entrada.",
   "personalInbox.generatedEnabled": "Las respuestas generadas por IA están activadas.",

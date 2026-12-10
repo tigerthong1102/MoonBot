@@ -7389,7 +7389,6 @@
   "personalInbox.groupTwinProviderNotice": "Wysłanie pytania zaczynającego się od @Twin udostępnia tę wiadomość dostawcy {name} ({model}, {destination}). Bliźniak AI może odpowiedzieć w tej grupie.",
   "personalInbox.groupTwinApprovalNotice": "Zezwól Bliźniakowi AI odpowiadać w tej grupie na pytania zaczynające się od @Twin. Dostawca otrzyma wiadomość. Grupa zobaczy odpowiedź po jej opublikowaniu.",
   "personalInbox.groupTwinApprove": "Zatwierdź odpowiedzi na @Twin w tej grupie",
-  "personalInbox.groupTwinAttribution": "Bliźniak AI · upoważniony przez {owner}",
   "personalInbox.generatedStop": "Zatrzymaj odpowiedzi generowane przez AI",
   "personalInbox.generatedPending": "Oczekiwanie na zatwierdzenie w innej sesji skrzynki odbiorczej.",
   "personalInbox.generatedEnabled": "Odpowiedzi generowane przez AI są włączone.",

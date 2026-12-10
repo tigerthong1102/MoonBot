@@ -11788,7 +11788,6 @@
   "personalInbox.groupTwinProviderNotice": "Sending a question starting with @Twin shares that message with {name} ({model}, {destination}). AI Twin can reply in this group.",
   "personalInbox.groupTwinApprovalNotice": "Allow AI Twin to reply in this group when a member sends a question starting with @Twin. The provider receives that message. Group members can see the reply as soon as it posts.",
   "personalInbox.groupTwinApprove": "Approve @Twin replies for this group",
-  "personalInbox.groupTwinAttribution": "AI Twin · delegated by {owner}",
   "personalInbox.generatedStop": "Stop AI-generated replies",
   "personalInbox.generatedPending": "Waiting for approval in another Inbox session.",
   "personalInbox.generatedEnabled": "AI-generated replies are enabled.",

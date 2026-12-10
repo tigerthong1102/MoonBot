@@ -11788,7 +11788,6 @@
   "personalInbox.groupTwinProviderNotice": "Khi bạn gửi câu hỏi bắt đầu bằng @Twin, tin nhắn đó sẽ được chia sẻ với {name} ({model}, {destination}). AI Twin có thể trả lời trong nhóm này.",
   "personalInbox.groupTwinApprovalNotice": "Cho phép AI Twin trả lời trong nhóm này khi thành viên gửi câu hỏi bắt đầu bằng @Twin. Nhà cung cấp sẽ nhận tin nhắn đó. Thành viên nhóm có thể thấy câu trả lời ngay khi được đăng.",
   "personalInbox.groupTwinApprove": "Duyệt quyền trả lời @Twin cho nhóm này",
-  "personalInbox.groupTwinAttribution": "AI Twin · được {owner} ủy quyền",
   "personalInbox.generatedStop": "Dừng trả lời bằng AI",
   "personalInbox.generatedPending": "Đang chờ xác nhận trong một phiên Inbox khác.",
   "personalInbox.generatedEnabled": "Đã bật trả lời bằng AI.",

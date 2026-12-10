@@ -6126,7 +6126,6 @@
   "personalInbox.groupTwinProviderNotice": "@Twin ile başlayan bir soru gönderdiğinde bu mesaj {name} ({model}, {destination}) ile paylaşılır. İkiz bu grupta yanıt verebilir.",
   "personalInbox.groupTwinApprovalNotice": "İkizin bu gruptaki @Twin ile başlayan sorulara yanıt vermesine izin ver. Sağlayıcı mesajı alır. Grup üyeleri yanıtı yayımlandığı anda görebilir.",
   "personalInbox.groupTwinApprove": "Bu grupta @Twin yanıtlarını onayla",
-  "personalInbox.groupTwinAttribution": "Yapay Zekâ İkizi · {owner} yetkilendirdi",
   "personalInbox.generatedStop": "Yapay zekâ yanıtlarını durdur",
   "personalInbox.generatedPending": "Başka bir gelen kutusu oturumundan onay bekleniyor.",
   "personalInbox.generatedEnabled": "Yapay zekâ yanıtları etkin.",

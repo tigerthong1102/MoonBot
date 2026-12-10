@@ -7443,7 +7443,6 @@
   "personalInbox.groupTwinProviderNotice": "При отправке вопроса, который начинается с @Twin, это сообщение передаётся {name} ({model}, {destination}). ИИ-двойник может ответить в этой группе.",
   "personalInbox.groupTwinApprovalNotice": "Разрешите ИИ-двойнику отвечать в этой группе на вопросы, которые начинаются с @Twin. Сообщение получит поставщик. Группа увидит ответ сразу после публикации.",
   "personalInbox.groupTwinApprove": "Разрешить ответы на @Twin в этой группе",
-  "personalInbox.groupTwinAttribution": "ИИ-двойник · уполномочен пользователем {owner}",
   "personalInbox.generatedStop": "Остановить ответы ИИ",
   "personalInbox.generatedPending": "Ожидание подтверждения в другом сеансе входящих.",
   "personalInbox.generatedEnabled": "Ответы ИИ включены.",

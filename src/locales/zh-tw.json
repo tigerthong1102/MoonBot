@@ -10487,7 +10487,6 @@
   "personalInbox.groupTwinProviderNotice": "傳送以 @Twin 開頭的問題，就會將該訊息分享給 {name}（{model}，{destination}）。AI 分身可在此群組回答。",
   "personalInbox.groupTwinApprovalNotice": "允許 AI 分身在此群組回答以 @Twin 開頭的問題。供應商將收到該訊息。回覆發佈後，群組成員即可看到。",
   "personalInbox.groupTwinApprove": "核准此群組的 @Twin 回覆",
-  "personalInbox.groupTwinAttribution": "AI 分身 · 由 {owner} 授權",
   "personalInbox.generatedStop": "停止 AI 自動回覆",
   "personalInbox.generatedPending": "正在等候另一個收件匣工作階段核准。",
   "personalInbox.generatedEnabled": "已啟用 AI 自動回覆。",

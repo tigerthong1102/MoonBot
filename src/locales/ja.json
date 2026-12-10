@@ -8219,7 +8219,6 @@
   "personalInbox.groupTwinProviderNotice": "@Twin で始まる質問を送信すると、メッセージが {name}（{model}、{destination}）に共有されます。AIツインはこのグループで回答できます。",
   "personalInbox.groupTwinApprovalNotice": "このグループで @Twin から始まる質問にAIツインが返信することを許可します。プロバイダーにメッセージが送られ、公開されるとメンバーに返信が表示されます。",
   "personalInbox.groupTwinApprove": "このグループの @Twin への返信を承認",
-  "personalInbox.groupTwinAttribution": "AIツイン · {owner} の委任",
   "personalInbox.generatedStop": "AI による自動返信を停止",
   "personalInbox.generatedPending": "受信トレイの別のセッションでの承認を待っています。",
   "personalInbox.generatedEnabled": "AI による自動返信は有効です。",

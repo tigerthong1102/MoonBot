@@ -10383,7 +10383,6 @@
   "personalInbox.groupTwinProviderNotice": "发送以 @Twin 开头的问题时，该消息会分享给 {name}（{model}，{destination}）。AI 分身可在此群组回答。",
   "personalInbox.groupTwinApprovalNotice": "允许 AI 分身在此群组回答以 @Twin 开头的问题。提供商会收到该消息。回复一经发布，群组成员即可看到。",
   "personalInbox.groupTwinApprove": "批准此群组的 @Twin 回复",
-  "personalInbox.groupTwinAttribution": "AI 分身 · 由 {owner} 授权",
   "personalInbox.generatedStop": "停止 AI 自动回复",
   "personalInbox.generatedPending": "正在等待另一个收件箱会话批准。",
   "personalInbox.generatedEnabled": "已启用 AI 自动回复。",

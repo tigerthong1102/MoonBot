@@ -4203,7 +4203,6 @@
   "personalInbox.groupTwinProviderNotice": "Якщо надіслати запитання, що починається з @Twin, це повідомлення отримає {name} ({model}, {destination}). ШІ-двійник може відповісти в цій групі.",
   "personalInbox.groupTwinApprovalNotice": "Дозвольте ШІ-двійнику відповідати в цій групі на запитання, що починаються з @Twin. Постачальник отримає повідомлення. Група побачить відповідь одразу після публікації.",
   "personalInbox.groupTwinApprove": "Дозволити відповіді на @Twin у цій групі",
-  "personalInbox.groupTwinAttribution": "ШІ-двійник · уповноважено користувачем {owner}",
   "personalInbox.generatedStop": "Зупинити відповіді ШІ",
   "personalInbox.generatedPending": "Очікуємо на схвалення в іншому сеансі вхідних.",
   "personalInbox.generatedEnabled": "Відповіді ШІ ввімкнено.",

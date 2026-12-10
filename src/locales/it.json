@@ -7252,7 +7252,6 @@
   "personalInbox.groupTwinProviderNotice": "Una domanda che inizia con @Twin condivide quel messaggio con {name} ({model}, {destination}). Il Gemello IA può rispondere nel gruppo.",
   "personalInbox.groupTwinApprovalNotice": "Consenti al Gemello IA di rispondere nel gruppo alle domande che iniziano con @Twin. Il fornitore riceve il messaggio. Il gruppo vede la risposta appena viene pubblicata.",
   "personalInbox.groupTwinApprove": "Autorizza le risposte a @Twin nel gruppo",
-  "personalInbox.groupTwinAttribution": "Gemello IA · autorizzato da {owner}",
   "personalInbox.generatedStop": "Interrompi le risposte generate dall’IA",
   "personalInbox.generatedPending": "In attesa di approvazione in un’altra sessione della posta in arrivo.",
   "personalInbox.generatedEnabled": "Le risposte generate dall’IA sono attive.",

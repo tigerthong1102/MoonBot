@@ -912,11 +912,11 @@ function renderPosts() {
     }
     const li = node("li", "");
     li.dataset.seq = String(p.seq);
-    li.className = p.author === me.email && !(p.generatedReply && p.botName === "AI Twin") ? "message mine" : "message";
+    li.className = p.author === me.email ? "message mine" : "message";
     const bubble = node("div", "");
     bubble.className = "bubble";
     const type = {skill:t("personalInbox.skillSuffix"),task:t("personalInbox.taskSuffix")}[p.kind] || "";
-    const meta = node("small", (p.generatedReply ? t(p.botName === "AI Twin" ? "personalInbox.groupTwinAttribution" : "personalInbox.generatedAttribution",{owner:p.author}) : p.exactReply ? t("personalInbox.exactAttribution",{ owner:p.author }) : p.botName ? t("personalInbox.botOwner",{bot:p.botName,owner:p.author}) : p.author === me.email ? t("personalInbox.you") : p.author.split("@")[0]) + type + " · " +
+    const meta = node("small", (p.generatedReply ? t("personalInbox.generatedAttribution",{owner:p.author}) : p.exactReply ? t("personalInbox.exactAttribution",{ owner:p.author }) : p.botName ? t("personalInbox.botOwner",{bot:p.botName,owner:p.author}) : p.author === me.email ? t("personalInbox.you") : p.author.split("@")[0]) + type + " · " +
       date.toLocaleTimeString(language, {hour:"2-digit",minute:"2-digit"}));
     meta.title = p.author + " · " + date.toLocaleString(language);
     if (p.kind === "file") {

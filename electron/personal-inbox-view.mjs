@@ -50,10 +50,10 @@ async function personalAccountProfile(origin) {
   });
   if (response.status === 401) return null;
   if (!response.ok) throw new Error("StartupBot account service is unavailable");
-  const { email, username, twinHandle } = await response.json();
+  const { email, username, twinHandle, usernameRequired } = await response.json();
   if (typeof email !== "string" || !email) throw new Error("Invalid StartupBot account");
-  const owner = username ?? twinHandle;
-  return { email, username: typeof owner === "string" && /^[a-z][a-z0-9_-]{2,29}$/.test(owner) ? owner : null };
+  const owner = usernameRequired === true ? null : username ?? twinHandle;
+  return { email, usernameRequired: usernameRequired === true, username: typeof owner === "string" && /^[a-z][a-z0-9_-]{2,29}$/.test(owner) ? owner : null };
 }
 
 export async function personalAccountEmail(origin) {

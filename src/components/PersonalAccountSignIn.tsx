@@ -31,6 +31,9 @@ export function PersonalAccountSignIn() {
   if (!account || inbox === null) return null;
   return <EmailForm account={account} close={() => setInbox(null)} complete={() => {
     setInbox(null);
-    if (inbox) void window.ogb?.openPersonalInbox?.().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
+    const resume = async () => {
+      if (inbox || (await account.profile?.())?.usernameRequired) await window.ogb?.openPersonalInbox?.();
+    };
+    void resume().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
   }} />;
 }

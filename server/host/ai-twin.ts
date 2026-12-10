@@ -29,7 +29,9 @@ type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
 type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; deniedReceipts?: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch & { unsupported: Set<string>; remainingAnchors: number; remainingBytes: number; raw: { rows: number; bytes: number }; unretainedSummary?: boolean } };
 const MAX_TWIN_EVIDENCE_MESSAGES = MAX_TWIN_HISTORY_MESSAGES;
 const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
-const MAX_TWIN_REQUEST_BYTES = 4 * MAX_TWIN_SNAPSHOT_BYTES;
+// A semantic preview may verify twice, draft once, and recheck source authority
+// before and after each dispatch. Bound all passes independently of lesson count.
+const MAX_TWIN_REQUEST_BYTES = 16 * MAX_TWIN_SNAPSHOT_BYTES;
 const MAX_TWIN_REQUEST_ANCHORS = 1_024;
 
 function evidenceBytesAvailable(snapshot?: LearningSnapshot) {

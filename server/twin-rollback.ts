@@ -3,7 +3,9 @@ import { isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { AI_TWIN_PRIVATE_DIR, TWIN_MAX_FILE_BYTES, aliasFingerprint, readOwnedTwinFile, twinDiskState } from "./ai-twin.ts";
 import { writeFileAtomic } from "./atomic.ts";
-import { twinLessonKey } from "./ai-twin-lessons.ts";
+import { openTwinProfileGuard } from "./ai-twin-profile-guard-file.ts";
+import { openTwinSqliteMemoryFile } from "./ai-twin-sqlite-file.ts";
+import { MAX_TWIN_LESSONS, twinLessonKey } from "./ai-twin-lessons.ts";
 
 function readProfile(dataDirectory: string) {
   const dir = join(dataDirectory, AI_TWIN_PRIVATE_DIR);
@@ -13,7 +15,23 @@ function readProfile(dataDirectory: string) {
   }
   const content = readOwnedTwinFile(join(dir, "profile.json"));
   if (content === undefined) throw new Error("Missing Twin profile");
-  return twinDiskState.parse(JSON.parse(content));
+  const record = JSON.parse(content);
+  if (record?.schemaVersion === 4) {
+    if (typeof record.workspace !== "string" || typeof record.memoryId !== "string") throw new Error("Invalid Twin database marker");
+    const root = join(dir, "sqlite-v4");
+    const ledger = openTwinProfileGuard(join(root, "authority"), record.workspace);
+    try {
+      const connection = openTwinSqliteMemoryFile(join(root, "memory.sqlite"), ledger.guard);
+      try {
+        const saved = connection.memory.profile(record.workspace);
+        if (saved?.memoryId !== record.memoryId) throw new Error("Different Twin memory");
+        const { allPersonal: _permission, scopeEpoch: _epoch, ...state } = connection.memory.hostState(record.workspace);
+        if ((state.twin?.lessons?.length ?? 0) > MAX_TWIN_LESSONS) throw new Error("Earlier releases support only 80 lessons. Keep the SQLite snapshot and use a SQLite-compatible release.");
+        return twinDiskState.parse(state);
+      } finally { connection.close(); }
+    } finally { ledger.close(); }
+  }
+  return twinDiskState.parse(record);
 }
 
 function syncDirectory(dir: string) {

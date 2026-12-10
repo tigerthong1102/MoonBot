@@ -31,6 +31,7 @@ export interface TwinMemoryGuard {
   sealCursor(cursor: TwinMemoryCursor): string;
   openCursor(token: string): TwinMemoryCursor;
   advanceGeneration(expected: string | undefined, next: string, withdrawals: readonly TwinMemoryWithdrawal[], memoryId: string, intentDigest: string): void;
+  visibleLessons?(twinId: string, lessons: SqliteTwinLesson[]): SqliteTwinLesson[];
   allows(twinId: string, lessonId?: string): boolean;
   allowsSource(twinId: string, source: string): boolean;
 }
@@ -352,15 +353,22 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         assertOwner(workspace, twin.id);
         const scope = sourceContext(workspace, twin.id, "");
         const enabled = db.prepare("SELECT all_personal FROM twin_memory_scope WHERE singleton=1").get()?.all_personal === 1;
-        const lessons = includeLessons ? db.prepare("SELECT id, source_thread, updated_at, payload FROM twin_memory_lessons ORDER BY rowid").all().map(decodeLessonRow) : undefined;
+        const stored = includeLessons ? db.prepare("SELECT id, source_thread, updated_at, payload FROM twin_memory_lessons l WHERE NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=l.id) ORDER BY rowid").all().map(decodeLessonRow) : undefined;
+        const lessons = stored && (guard.visibleLessons?.(twin.id, stored) ?? stored.filter(lesson => lessonAllowed(twin.id, lesson)));
         return { ...state, twin: { ...twin, lessons }, allPersonal: enabled, scopeEpoch: scope.automaticEpoch };
       });
     },
     hostSources(workspace: string) {
-      return readSnapshot(workspace, () => db.prepare("SELECT id,source_thread,updated_at,payload FROM twin_memory_lessons WHERE source_thread IS NOT NULL AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=twin_memory_lessons.id)").all().flatMap(row => {
-        const lesson = decodeLessonRow(row);
-        return typeof lesson.origin === "object" ? [lesson.origin] : [];
-      }));
+      return readSnapshot(workspace, () => {
+        const row = db.prepare("SELECT twin_id FROM twin_memory_profile WHERE workspace=?").get(workspace);
+        if (typeof row?.twin_id !== "string") return [];
+        const twinId = row.twin_id;
+        assertOwner(workspace, twinId);
+        return db.prepare("SELECT id,source_thread,updated_at,payload FROM twin_memory_lessons WHERE source_thread IS NOT NULL AND NOT EXISTS (SELECT 1 FROM twin_memory_pending_deletions p WHERE p.lesson_id=twin_memory_lessons.id)").all().flatMap(row => {
+          const lesson = decodeLessonRow(row);
+          return typeof lesson.origin === "object" && lessonAllowed(twinId, lesson) ? [lesson.origin] : [];
+        });
+      });
     },
     hostMatches(workspace: string, twinId: string, expected: number, question: string) {
       const key = twinLessonKey(question);
@@ -393,8 +401,16 @@ export function createTwinSqliteMemory(db: DatabaseSync, guard: TwinMemoryGuard)
         }
         if (previous.size) {
           withdraw(twin.id, [...previous.keys()]);
+          const keys = db.prepare("DELETE FROM twin_memory_keys WHERE lesson_id=?");
+          const tokens = db.prepare("DELETE FROM twin_memory_tokens WHERE lesson_id=?");
+          const signatures = db.prepare("DELETE FROM twin_memory_signatures WHERE lesson_id=?");
           const forget = db.prepare("DELETE FROM twin_memory_lessons WHERE id=?");
-          for (const id of previous.keys()) forget.run(id);
+          for (const id of previous.keys()) {
+            keys.run(id);
+            tokens.run(id);
+            signatures.run(id);
+            forget.run(id);
+          }
         }
         db.prepare("UPDATE twin_memory_profile SET profile=? WHERE singleton=1").run(encodeProfile(state, workspace, twin.id, twin.revision));
         db.prepare("UPDATE twin_memory_scope SET all_personal=?, epoch=? WHERE singleton=1").run(Number(scope.enabled), scope.epoch ?? null);

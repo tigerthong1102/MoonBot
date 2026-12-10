@@ -286,6 +286,7 @@ export function createAiTwinRoutes(deps: {
         const disconnected = new AbortController();
         const close = () => disconnected.abort();
         res.once("close", close);
+        const originals = new Map(current.lessons?.map(entry => [entry.id, entry]));
         let observed: string[] = [];
         let observedExact: string | undefined;
         function assertCurrent() {
@@ -299,17 +300,19 @@ export function createAiTwinRoutes(deps: {
           }
           const usable = new Set(uniqueLessons(latest.lessons ?? []).map(entry => entry.id));
           if (observed.some(lessonId => !usable.has(lessonId))) throw new TwinConflict();
+          const byId = new Map(latest.lessons?.map(entry => [entry.id, entry]));
           const relevant = observedExact ? [observedExact] : observed;
           for (const lessonId of relevant) {
-            const original = current.lessons?.find(entry => entry.id === lessonId);
-            const now = latest.lessons?.find(entry => entry.id === lessonId);
+            const original = originals.get(lessonId);
+            const now = byId.get(lessonId);
             if (!original || !now || JSON.stringify(original) !== JSON.stringify(now)) throw new TwinConflict();
           }
         }
         try {
           const exactMatch = useMemory ? store.lookupLesson({ id, revision, question }) : null;
-          const lessons = uniqueLessons(current.lessons ?? []);
-          const ambiguous = lessons.length !== (current.lessons ?? []).length;
+          const unique = uniqueLessons(current.lessons ?? []);
+          const lessons = useMemory && !exactMatch ? store.providerShortlist(question, unique, twin, authorized) : [];
+          const ambiguous = unique.length !== (current.lessons ?? []).length;
           if (useMemory) {
             if (exactMatch) observedExact = exactMatch.id;
             else observed = lessons.map(entry => entry.id);

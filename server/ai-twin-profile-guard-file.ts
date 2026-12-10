@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -60,6 +60,11 @@ export function openTwinProfileGuard(folder: string, workspace: string, initiali
   try {
     if (!current()) throw new Error("Twin profile ledger files unavailable");
     const ledger = createTwinProfileTombstones(db, { expectedStoreId: markerInfo.id, initialize: fresh, current });
-    return { guard: bindTwinProfileGuard(ledger, workspace), close: () => db.close() };
+    return {
+      guard: bindTwinProfileGuard(ledger, workspace),
+      signBackup: (memoryId: string, digest: string) => createHmac("sha256", ledger.cursorKey(workspace))
+        .update(JSON.stringify(["twin-backup-v1", workspace, memoryId, digest])).digest("hex"),
+      close: () => db.close(),
+    };
   } catch (error) { db.close(); throw error; }
 }

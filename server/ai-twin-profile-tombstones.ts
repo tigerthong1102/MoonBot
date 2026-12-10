@@ -52,6 +52,12 @@ export function bindTwinProfileGuard(ledger: ReturnType<typeof createTwinProfile
       return cursor;
     },
     advanceGeneration: (expected, next, withdrawals, memoryId, digest) => ledger.advanceVersion(workspace, expected, next, withdrawals, memoryId, digest),
+    visibleLessons: (twinId, lessons) => {
+      const blocked = ledger.blockedLessonKeys();
+      if (blocked.has(tombstoneKey("twin", workspace, twinId))) return [];
+      return lessons.filter(lesson => !blocked.has(tombstoneKey("lesson", workspace, twinId, lesson.id)) &&
+        (typeof lesson.origin !== "object" || !blocked.has(sourceKey(workspace, twinId, lesson.origin.thread))));
+    },
     allows: (twinId, lessonId) => !ledger.blocked(workspace, twinId, lessonId),
     allowsSource: (twinId, source) => !ledger.blockedSource(workspace, twinId, source),
   };
@@ -213,6 +219,12 @@ export function createTwinProfileTombstones(db: DatabaseSync, options: { expecte
         db.exec("COMMIT");
         assertCurrent();
       } catch (error) { try { db.exec("ROLLBACK"); } catch {} throw error; }
+    },
+    blockedLessonKeys() {
+      assertCurrent();
+      const keys = new Set(db.prepare("SELECT key FROM twin_deletion_entries").all().map(row => String(row.key)));
+      assertCurrent();
+      return keys;
     },
     blocked(workspace: string, twinId: string, lessonId?: string) {
       assertCurrent();

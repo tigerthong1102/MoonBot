@@ -15,3 +15,14 @@ On Windows set `$env:ELECTRON_RUN_AS_NODE = '1'` in PowerShell and call the inst
 5. Place this exported `ai-twin` directory into a fresh private copy of the latest workspace used by the older app. Open that copy with the current app and verify the lessons. Keep both source workspaces until you finish verification.
 
 Each command creates a private directory, verifies its written profile, and prints a result only after completing the export. After an interruption, run the command again and use the newly reported path.
+
+## SQLite backups
+
+Stop the desktop app and server. Keep the original workspace and its private authority directory. The following commands use the source checkout with its installed dependencies and a Node runtime with SQLite support.
+
+```sh
+node server/twin-sqlite-backup.ts backup ORIGINAL_DATA_DIR PRIVATE_OUTPUT_PARENT
+node server/twin-sqlite-backup.ts restore ORIGINAL_DATA_DIR PRINTED_SNAPSHOT_DIRECTORY
+```
+
+Restore checks the signature, memory identity and current authority generation. A backup can replace a missing database in the same workspace while the authority is intact. A stale snapshot after a correction or withdrawal is rejected. Protect the authority directory independently. The older release supports at most 80 lessons and its existing file-size limit. Downgrade refuses an oversized profile before exporting it.

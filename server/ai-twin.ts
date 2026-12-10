@@ -1,7 +1,8 @@
 import type { CheckTwinSources, TwinExampleSource } from "./ai-twin-lesson-sources.ts";
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync, unlinkSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import type { AiTwinControls, AiTwinLesson, AiTwinProfile, AiTwinView } from "../shared/ai-twin.ts";
 import { containsTwinCredential, sensitiveTwinLesson } from "../shared/ai-twin-sensitive.ts";
@@ -145,18 +146,19 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     return state;
   }
 
-  const databasePath = join(directory, "memory.sqlite");
-  const ledgerPath = join(directory, "authority");
+  const databaseDir = join(directory, "sqlite-v4");
   type Memory = ReturnType<typeof openTwinSqliteMemoryFile>["memory"];
   const marker = z.strictObject({ schemaVersion: z.literal(4), workspace: z.string(), memoryId: z.uuid() });
 
-  function withDatabase<T>(fn: (memory: Memory) => T, initialize = false) {
+  function openDatabase<T>(root: string, fn: (memory: Memory) => T, initialize: boolean, expectedId?: string) {
     if (!directoryExists()) throw new Error("Missing Twin directory");
-    const authority = openTwinProfileGuard(ledgerPath, workspace, initialize);
+    const databasePath = join(root, "memory.sqlite");
+    const authority = openTwinProfileGuard(join(root, "authority"), workspace, initialize);
     try {
       const connection = openTwinSqliteMemoryFile(databasePath, authority.guard, initialize && !existsSync(databasePath));
       try {
-        connection.memory.recover(workspace, intent => intent.workspace === workspace);
+        connection.memory.recover(workspace, intent => intent.workspace === workspace && (!expectedId || intent.memoryId === expectedId));
+        if (expectedId && connection.memory.profile(workspace)?.memoryId !== expectedId) throw new TwinConflict("Twin memory changed");
         return fn(connection.memory);
       } catch (error) {
         if (error instanceof TwinMemoryRevisionConflict) throw new TwinConflict("Twin changed");
@@ -171,7 +173,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     if (!directoryExists()) return;
     const content = readOwnedTwinFile(file);
     if (content === undefined) {
-      if (existsSync(databasePath) || existsSync(ledgerPath)) throw new Error("Missing Twin profile");
+      if (existsSync(databaseDir)) throw new Error("Missing Twin profile");
       return;
     }
     const record = JSON.parse(content);
@@ -181,16 +183,19 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     return parsed;
   }
 
+  function withDatabase<T>(fn: (memory: Memory) => T) {
+    const active = sqliteMarker();
+    if (!active) throw new TwinConflict("Missing Twin database marker");
+    return openDatabase(databaseDir, fn, false, active.memoryId);
+  }
+
   function read(rememberGrant?: (fingerprint: string, epoch?: string) => void, includeLessons = true): StoredState {
     const active = sqliteMarker();
     if (!active) {
-      if (existsSync(databasePath) || existsSync(ledgerPath)) activateDatabase();
+      if (existsSync(databaseDir)) activateDatabase();
       else return readLegacy(rememberGrant);
     }
-    return withDatabase(memory => {
-      if (memory.profile(workspace)?.memoryId !== (active ?? sqliteMarker())?.memoryId) throw new Error("Twin memory changed");
-      return memory.hostState(workspace, includeLessons);
-    });
+    return withDatabase(memory => memory.hostState(workspace, includeLessons));
   }
 
   function activateDatabase() {
@@ -202,20 +207,24 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     const profile = { ...record, twin: metadata };
     const aliases = readOwnedTwinFile(aliasesFile);
     if (aliases !== undefined && (record.schemaVersion !== 3 || createHash("sha256").update(aliases).digest("hex") !== record.migratedAliasDigest)) throw new TwinAliasMigrationRequired();
-    withDatabase(memory => {
-      const prior = memory.profile(workspace);
-      if (prior) {
+    if ([twin.name, twin.style].some(containsTwinCredential) || lessons.some(sensitiveTwinLesson)) throw new TwinLessonConflict("twin_lesson_sensitive");
+    const stagedRoot = existsSync(databaseDir) ? undefined : mkdtempSync(join(directory, "sqlite-stage-"));
+    try {
+      const memoryId = openDatabase(stagedRoot ?? databaseDir, memory => {
+        if (stagedRoot) return memory.initialize(workspace, twin.id, twin.revision, profile, lessons,
+          { enabled: Boolean(allPersonal), epoch: scopeEpoch, verify: () => { const current = readLegacy(); return current.scopeEpoch === scopeEpoch && current.allPersonal === true; } });
+        const prior = memory.profile(workspace);
         const saved = memory.hostState(workspace);
-        if (prior.twinId !== twin.id || prior.revision !== twin.revision ||
-            JSON.stringify(saved.twin?.lessons ?? []) !== JSON.stringify(lessons) ||
-            JSON.stringify(prior.profile) !== JSON.stringify(profile) || Boolean(saved.allPersonal) !== Boolean(allPersonal) || saved.scopeEpoch !== scopeEpoch) throw new TwinConflict("Twin migration changed");
-      }
-      const memoryId = prior?.memoryId ?? memory.initialize(workspace, twin.id, twin.revision, profile, lessons,
-        { enabled: Boolean(allPersonal), epoch: scopeEpoch, verify: () => readLegacy().scopeEpoch === scopeEpoch && readLegacy().allPersonal === true });
+        if (!prior || !saved.twin || prior.twinId !== twin.id || prior.revision !== twin.revision ||
+            JSON.stringify(saved.twin.lessons ?? []) !== JSON.stringify(lessons) ||
+            !isDeepStrictEqual(prior.profile, profile) || Boolean(saved.allPersonal) !== Boolean(allPersonal) || saved.scopeEpoch !== scopeEpoch) throw new TwinConflict("Twin migration changed");
+        return prior.memoryId as string;
+      }, Boolean(stagedRoot));
+      if (stagedRoot) renameWithRetry(stagedRoot, databaseDir);
       writeFileAtomic(file, JSON.stringify({ schemaVersion: 4, workspace, memoryId }), { mode: 0o600 });
       rmSync(aliasesFile, { force: true });
       rmSync(scopeFile, { force: true });
-    }, true);
+    } finally { if (stagedRoot) rmSync(stagedRoot, { recursive: true, force: true }); }
   }
 
   function safeLesson(lesson: z.infer<typeof storedTwinLesson>) {
@@ -233,6 +242,10 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
     const safe = saved.filter(safeLesson);
     const sources = safe.flatMap(({ id, origin, question, aliases }) => typeof origin === "object" ? [{ ...origin, lessonId: id, questions: [question, ...(aliases ?? [])] }] : []);
     const live = sources.length ? checkSources?.(sources) : undefined;
+    if (sources.length && sqliteMarker()) {
+      const current = read(undefined, false).twin;
+      if (!releaseDetails() || current?.id !== twin.id || current.revision !== twin.revision) throw new TwinConflict("Twin changed");
+    }
     const lessons = safe.flatMap<AiTwinLesson>(({ origin, ...lesson }) => {
       if (origin === "manual") return [{ ...lesson, origin: "manual" }];
       if (origin && live?.has(origin.digest)) return [{ ...lesson, origin: "conversation" }];
@@ -343,6 +356,20 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
   }
 
   return {
+    providerShortlist(question: string, candidates: AiTwinLesson[], expected: AiTwinProfile, authorized: () => boolean) {
+      if (!sqliteMarker()) return candidates;
+      const byId = new Map(candidates.map(lesson => [lesson.id, lesson]));
+      const byQuestion = new Map(candidates.map(lesson => [lesson.question, lesson]));
+      const binding = createHash("sha256").update(JSON.stringify([workspace, expected.id, expected.revision])).digest("hex");
+      const result = withDatabase(memory => memory.candidatesForProvider(workspace, expected.id, question, "owner", expected.id,
+        () => authorized() ? { binding } : undefined,
+        raw => { const lesson = byId.get(raw.id); return Boolean(lesson?.allowProvider && lesson.answer === raw.answer && lesson.question === raw.question); },
+        (origin, context) => byId.get(context.lessonId)?.origin === "conversation" ? { status: "verified", witness: origin.digest } : { status: "revoked" }));
+      return result.candidates.flatMap(candidate => {
+        const lesson = byQuestion.get(candidate.question);
+        return lesson && lesson.answer === candidate.answer ? [lesson] : [];
+      });
+    },
     conversationSources(): TwinExampleSource[] {
       if (sqliteMarker()) return withDatabase(memory => memory.hostSources(workspace));
       return read().twin?.lessons?.flatMap(lesson => typeof lesson.origin === "object" ? [lesson.origin] : []) ?? [];

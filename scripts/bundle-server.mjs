@@ -55,6 +55,7 @@ const ENTRY_POINTS = [
   "openmausbot.ts",
   "pair-cli.ts",
   "twin-rollback.ts",
+  "twin-sqlite-backup.ts",
   "workspace-backup.worker.ts",
   "reconciliation-document.worker.ts",
   "zalo-owner-ollama-supervisor.ts",

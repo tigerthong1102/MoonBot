@@ -32,6 +32,8 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
   const results = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  const [scanPaused, setScanPaused] = useState(false);
+  const scanDeadline = useRef(0);
   const [attempt, setAttempt] = useState(0);
   const [room, setRoom] = useState("");
   const [lesson, setLesson] = useState("");
@@ -129,6 +131,8 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
           {t(discoveryMessages[scopes.personalDiscovery])}
         </p>}
         {(scopes?.personalDiscovery === "scanning" || scopes?.personalDiscovery === "workspace_changed" || scopes?.personalDiscovery === "source_changed") && !loading && <button type="button" className="ui-button" onClick={() => {
+          scanDeadline.current = Date.now() + 45_000;
+          setScanPaused(false);
           setAttempt(value => value + 1);
         }}>{t("settings.aiTwin.continueScanning")}</button>}
         {!!scopes?.incompleteSources?.length && <div role="status" className="text-[13px]">

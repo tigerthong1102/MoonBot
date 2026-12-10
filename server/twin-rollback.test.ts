@@ -49,3 +49,25 @@ it("exports previous-version data and reattaches aliases only to unchanged lesso
   expect(result.lessons![1]?.aliases).toBeUndefined();
   expect(readFileSync(join(source, profile), "utf8")).toBe(original);
 });
+
+it("restores a current SQLite backup and rejects stale backups after withdrawal", async () => {
+  const { twinSqliteBackup } = await import("./twin-sqlite-backup.ts");
+  const data = mkdtempSync(join(tmpdir(), "twin-backup-data-")), output = mkdtempSync(join(tmpdir(), "twin-backup-out-"));
+  onTestFinished(() => { rmSync(data, { recursive: true, force: true }); rmSync(output, { recursive: true, force: true }); });
+  const store = createAiTwinStore(data, "test-owner");
+  let { view } = store.create({ creationId: randomUUID(), creationEpoch: "initial", name: "Workshop", createConsent: true });
+  for (let i = 0; i <= 80; i++) {
+    view = store.saveLesson({ id: view.twin!.id, revision: view.twin!.revision, question: "When is workshop " + i + " open?", answer: "On Tuesday.", saveAsLesson: true });
+  }
+  const snapshot = twinSqliteBackup("backup", data, output);
+  const file = join(data, "ai-twin", "sqlite-v4", "memory.sqlite");
+  rmSync(file);
+  expect(twinSqliteBackup("restore", data, snapshot)).toBe(file);
+  expect(store.get().lessons).toHaveLength(81);
+  expect(() => exportTwinRollback(data, output)).toThrow("80 lessons");
+  view = store.forgetLesson({ id: view.twin!.id, revision: view.twin!.revision, lessonId: view.lessons![80]!.id });
+  expect(() => twinSqliteBackup("restore", data, snapshot)).toThrow();
+  const previous = exportTwinRollback(data, output);
+  expect(createAiTwinStore(previous.root, "test-owner").get().lessons).toHaveLength(80);
+  expect(store.get().lessons).toHaveLength(80);
+});

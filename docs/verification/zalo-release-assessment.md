@@ -25,7 +25,7 @@ Bản nền tích hợp là `0279842e80cef44f15de114e6d0fe111e4832354`. Bản s�
 
 ### Kiểm tra sau khi tích hợp thay đổi đồng thời
 
-`main` nhận thêm #358 về xác nhận người nhận. Bản ký macOS arm64 dựng từ cây tích hợp cục bộ `2045a6a0e83aa981bf7f4551cb1dd1825bc0eeb0` khớp mã ứng dụng của commit merge #356 `0b5a075d5c8959424986af80bdc083fd4c38372e`. Cả sáu endpoint Zalo đạt khi tắt và bật pilot. Smoke toàn ứng dụng đi tới bước thoát nhưng hết hạn chờ trên máy thử. Log ghi nhận chờ kho khóa hệ điều hành. Chưa xác nhận restart toàn ứng dụng trên cây tích hợp này. Hai lần restart đạt nêu trên thuộc bản trước #358.
+`main` nhận thêm #358 về xác nhận người nhận. Bản ký macOS arm64 dựng từ cây tích hợp cục bộ `2045a6a0e83aa981bf7f4551cb1dd1825bc0eeb0` khớp mã ứng dụng của commit merge #356 `0b5a075d5c8959424986af80bdc083fd4c38372e`. Cả sáu endpoint Zalo đạt khi tắt và bật pilot. Smoke riêng Zalo đã thoát và mở lại cùng hồ sơ và cùng cổng, đọc lại dấu kiểm tra ở renderer và xác minh lại sáu endpoint sau restart. Hồ sơ này không chứa khóa Zalo thật. Smoke toàn ứng dụng đi tới bước thoát nhưng hết hạn chờ trên máy thử. Log ghi nhận chờ kho khóa hệ điều hành. Chưa xác nhận restart toàn ứng dụng trên cây tích hợp này. Hai lần restart đạt nêu trên thuộc bản trước #358.
 
 ### Bàn giao, phát hành và quay lui
 

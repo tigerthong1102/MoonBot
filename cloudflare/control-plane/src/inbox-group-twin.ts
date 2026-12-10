@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { groupMandateViews, setHistoryConsent } from "./inbox-group-mandate";
-import { availableCustomUsername, twinHandleInput } from "./inbox-twin-username";
+import { twinHandleInput } from "./inbox-twin-username";
 import { HTTPError, json, readBoundedJSON } from "./http";
 
 const groupSeat = `FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id
@@ -54,18 +54,13 @@ export async function roomTwin(req: Request, db: D1Database, room: string, user:
     if (!result.meta.changes) throw new HTTPError(409, "twin_seat_unavailable");
     return json({ ok:true });
   }
-  const handle = "(SELECT handle FROM inbox_twin_handles WHERE owner=?2)";
-  const [, result] = await db.batch([
-    db.prepare(`UPDATE OR IGNORE inbox_twin_handles SET handle=?3,automatic=0 WHERE owner=?2 AND automatic=1
-       AND ?3 IS NOT NULL AND ${allowed}`)
-      .bind(room,user,action.handle && availableCustomUsername(action.handle) ? action.handle : null),
-    db.prepare(`INSERT INTO inbox_group_twins(room,owner,stamp,named) SELECT ?1,?2,lower(hex(randomblob(16))),${handle} IS NOT NULL WHERE ${allowed}
-      AND CASE WHEN ?3 IS NOT NULL THEN ${handle}=?3 WHEN ${handle} IS NOT NULL THEN 1
-        ELSE NOT EXISTS(SELECT 1 FROM inbox_group_twins WHERE room=?1 AND owner!=?2) END
-      ON CONFLICT(room,owner) DO UPDATE SET named=excluded.named,
-        stamp=CASE WHEN inbox_group_twins.named=0 AND excluded.named=1 THEN excluded.stamp ELSE inbox_group_twins.stamp END`).bind(room,user,action.handle ?? null),
-  ]);
-  if (!result.meta.changes) throw new HTTPError(409, action.handle ? "twin_handle_unavailable" : "twin_seat_unavailable");
+  const result = await db.prepare(`INSERT INTO inbox_group_twins(room,owner,stamp,named)
+    SELECT ?1,?2,lower(hex(randomblob(16))),1 WHERE ${allowed}
+      AND EXISTS(SELECT 1 FROM inbox_twin_handles WHERE owner=?2 AND (?3 IS NULL OR handle=?3))
+    ON CONFLICT(room,owner) DO UPDATE SET named=1,
+      stamp=CASE WHEN inbox_group_twins.named=0 THEN excluded.stamp ELSE inbox_group_twins.stamp END`)
+    .bind(room,user,action.handle ?? null).run();
+  if (!result.meta.changes) throw new HTTPError(409, "twin_seat_unavailable");
   return json({ ok:true });
 }
 

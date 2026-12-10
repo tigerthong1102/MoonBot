@@ -10488,7 +10488,7 @@
   "personalInbox.twinAddress": "AI 分身地址",
   "personalInbox.twinUsernameChoose": "選擇你的使用者名稱",
   "personalInbox.twinUsernameSave": "儲存使用者名稱",
-  "personalInbox.groupTwinHandleTerms": "使用 3 至 30 個英文字母、數字、底線或連字號，開頭須為字母。不區分大小寫。名稱永久有效，並會顯示在邀請分身加入的群組中。",
+  "personalInbox.groupTwinHandleTerms": "使用 3 至 30 個英文字母、數字、底線或連字號，開頭須為字母，不區分大小寫。你的 Inbox 群組成員可以看到這個永久使用者名稱。",
   "personalInbox.groupTwinHandleUnavailable": "這個使用者名稱無法使用。請選擇其他名稱。",
   "personalInbox.groupTwinChooseTarget": "輸入 @ 並選取分身使用者名稱。分身可用時才能傳送要求。",
   "personalInbox.groupTwinAsk": "詢問 @Twin",

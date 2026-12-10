@@ -12,7 +12,7 @@ import { allowPilotLogin, claimGuestInvites, suppressGuestMail } from "./inbox-g
 import { z } from "zod";
 import { createAuth, deleteExpiredVerifications } from "./auth";
 import { errorResponse, HTTPError, json, withBoundedRequestBody } from "./http";
-import { customizeTwinUsername, twinUsername } from "./inbox-twin-username";
+import { selectTwinUsername, twinUsername } from "./inbox-twin-username";
 import { limitedOTPResponse } from "./otp-rate-limit";
 import { inboxRetention, inboxRoutes, limitInboxAction, maxPostBytes } from "./personal-inbox";
 
@@ -108,6 +108,12 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     headers: new Headers({ cookie: req.headers.get("cookie") ?? "" }),
   });
   if (!session?.user.emailVerified) return errorResponse(401, "unauthorized");
+  if (url.pathname === "/api/account/twin-username") {
+    if (req.method === "POST") await limitInboxAction(env.DB, session.user.id, "inbox_twin_username", 20, 60_000);
+    return selectTwinUsername(req, env.DB, session.user.id);
+  }
+  const username = await twinUsername(env.DB, session.user.id);
+  if (username.usernameRequired && url.pathname !== "/api/me") return errorResponse(409, "username_required");
   if (url.pathname === "/api/twin-generated") {
     const manageOnly = env.INBOX_GENERATED_ANSWER !== "1";
     if (manageOnly) {
@@ -125,10 +131,6 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     });
   }
   if (url.pathname === "/api/twin-pairing") return inboxTwinPairing(req, env.DB, { id: session.session.id, owner: session.user.id, expires: session.session.expiresAt.getTime() });
-  if (url.pathname === "/api/account/twin-username") {
-    if (req.method === "POST") await limitInboxAction(env.DB, session.user.id, "inbox_twin_username", 20, 60_000);
-    return customizeTwinUsername(req, env.DB, session.user.id);
-  }
   if (url.pathname === "/api/account/updates") {
     if (req.method === "POST") {
       const choice = z.object({ enabled: z.boolean(), initial: z.boolean().optional(), email: z.email() }).safeParse(
@@ -168,11 +170,8 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     return result;
   }
   if (req.method === "GET" && url.pathname === "/api/me") {
-    await claimGuestInvites(env.DB, session.user.id, session.user.email.toLowerCase());
-    const [locale, username] = await Promise.all([
-      env.DB.prepare("SELECT locale FROM inbox_languages WHERE person=?").bind(session.user.id).first<string>("locale"),
-      twinUsername(env.DB, session.user.id),
-    ]);
+    if (!username.usernameRequired) await claimGuestInvites(env.DB, session.user.id, session.user.email.toLowerCase());
+    const locale = await env.DB.prepare("SELECT locale FROM inbox_languages WHERE person=?").bind(session.user.id).first<string>("locale");
     const generated = env.INBOX_GENERATED_ANSWER === "1";
     const manageOnly = !generated && await canManageOnline(env.DB, session.user.id);
     return json({ id: session.user.id, email: session.user.email, ...username, ...(env.INBOX_EXACT_ANSWER==="1" && {exactAnswer:true}),

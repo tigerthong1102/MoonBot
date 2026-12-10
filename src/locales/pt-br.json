@@ -11587,7 +11587,7 @@
   "personalInbox.twinAddress": "Endereço do Gêmeo de IA",
   "personalInbox.twinUsernameChoose": "Escolha seu nome de usuário",
   "personalInbox.twinUsernameSave": "Salvar nome de usuário",
-  "personalInbox.groupTwinHandleTerms": "Use de 3 a 30 letras, números, sublinhados ou hífens, começando por uma letra. Maiúsculas e minúsculas são equivalentes. O nome é permanente e aparece nos grupos para os quais você convidar o Twin.",
+  "personalInbox.groupTwinHandleTerms": "Use de 3 a 30 letras do alfabeto inglês, números, sublinhados ou hífens, começando por uma letra. Maiúsculas e minúsculas são equivalentes. Pessoas nos seus grupos do Inbox podem ver este nome de usuário permanente.",
   "personalInbox.groupTwinHandleUnavailable": "Esse identificador não está disponível. Escolha outro nome.",
   "personalInbox.groupTwinChooseTarget": "Digite @ e selecione o identificador do Twin. Ele precisa estar disponível para receber uma solicitação.",
   "personalInbox.groupTwinAsk": "Perguntar a @Twin",

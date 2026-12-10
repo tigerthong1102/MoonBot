@@ -11789,7 +11789,7 @@
   "personalInbox.twinAddress": "Địa chỉ AI Twin",
   "personalInbox.twinUsernameChoose": "Chọn tên người dùng",
   "personalInbox.twinUsernameSave": "Lưu tên người dùng",
-  "personalInbox.groupTwinHandleTerms": "Dùng 3–30 chữ cái tiếng Anh, chữ số, dấu gạch dưới hoặc gạch ngang, bắt đầu bằng một chữ cái. Chữ hoa và chữ thường được tính như nhau. Tên gọi cố định và sẽ hiển thị trong các nhóm bạn mời Twin vào.",
+  "personalInbox.groupTwinHandleTerms": "Dùng 3–30 ký tự gồm chữ cái tiếng Anh, chữ số, dấu gạch dưới hoặc gạch ngang, bắt đầu bằng chữ cái. Tên không phân biệt hoa thường. Thành viên các nhóm Inbox của bạn có thể thấy tên cố định này.",
   "personalInbox.groupTwinHandleUnavailable": "Tên gọi này không khả dụng. Hãy chọn tên khác.",
   "personalInbox.groupTwinChooseTarget": "Nhập @ rồi chọn tên Twin bạn muốn gọi. Bạn có thể gửi yêu cầu khi Twin sẵn sàng.",
   "personalInbox.groupTwinAsk": "Hỏi @Twin",

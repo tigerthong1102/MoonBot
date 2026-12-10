@@ -1,5 +1,5 @@
 import { createStoreThreadReads } from "./store-thread-reads.ts";
-import { existsSync, readFileSync, mkdirSync, rmSync } from "node:fs"; import { createHash } from "node:crypto"; import { boundedActivePath, boundedCompleteEvidence } from "./bounded-active-path.ts";
+import { existsSync, readFileSync, mkdirSync, rmSync } from "node:fs"; import { createHash } from "node:crypto"; import { boundedActivePath, boundedCompleteEvidence, chargeCachedTwinHistory } from "./bounded-active-path.ts";
 import { persistedPin, tightenRegistryFile } from "./store-persistence-helpers.ts";
 import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
 import { OwnedFile, writeFileAtomic } from "./atomic.ts"; import { saveLater, saveSoon, supersedeLaterSave } from "./save-batch.ts"; import { discardTranscriptFiles, messagesFile, resetTranscriptState } from "./transcript-cleanup.ts";
@@ -1076,16 +1076,7 @@ export class Store {
     if (budget && (budget.rows <= 0 || budget.bytes <= 0)) return null;
     const cached = this.threads.get(threadId);
     const state = cached ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes, budget);
-    if (budget && cached) {
-      const tail = cached.messages.slice(-limit);
-      if (tail.length > budget.rows) { budget.rows = 0; return null; }
-      budget.rows -= tail.length;
-      for (const message of tail) {
-        const bytes = Buffer.byteLength(JSON.stringify(message));
-        if (bytes > budget.bytes) { budget.bytes = 0; return null; }
-        budget.bytes -= bytes;
-      }
-    }
+    if (budget && cached && !chargeCachedTwinHistory(cached.messages, limit, budget)) return null;
     if (budget && !cached && !state.activeLeafId && "hasMore" in state && state.hasMore) return null;
     if (onHistory) {
       const complete = requireComplete ? boundedCompleteEvidence(state, limit, maxRowBytes) : null;

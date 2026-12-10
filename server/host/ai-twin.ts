@@ -26,7 +26,7 @@ import type { BotRecord, GroupRecord, Message, Store, TaskRecord } from "../stor
 
 type Visibility = { bot(id: string): boolean; thread(id: string): boolean; group(id: string): boolean };
 type TwinRoutes = Parameters<typeof createAiTwinRoutes>[0];
-type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; deniedReceipts?: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch & { unsupported: Set<string>; remainingAnchors: number; remainingBytes: number; unretainedSummary?: boolean } };
+type LearningSnapshot = { sources: Map<string, { path: Message[] | null; owner: boolean; deniedReceipts?: boolean; digest?: string; authority?: TwinEvidenceAuthority }>; bytes: number; exhausted?: boolean; changedTranscript?: boolean; personal?: TwinEvidenceBatch; savedScan?: TwinEvidenceBatch & { unsupported: Set<string>; remainingAnchors: number; remainingBytes: number; raw: { rows: number; bytes: number }; unretainedSummary?: boolean } };
 const MAX_TWIN_EVIDENCE_MESSAGES = MAX_TWIN_HISTORY_MESSAGES;
 const MAX_TWIN_SNAPSHOT_BYTES = 16 * 1024 * 1024;
 const MAX_TWIN_REQUEST_BYTES = 4 * MAX_TWIN_SNAPSHOT_BYTES;
@@ -259,8 +259,13 @@ export function createAiTwinHost(deps: {
         const longOwner = !desktopEpoch && requireComplete && !task.botApi && !task.outside && verifiedAutomaticLearning()
           && (batch || (longHistory.complete(thread) && privateStore.reviewContext().allPersonal)) ? deps.verifiedHistoryOwners : undefined;
         let path = desktopKnown || (longOwner && longHistory.known(thread)) ? null : omitBotText && !requireComplete
-          ? store.boundedActivePath(thread, messageLimit, 16_384, false, undefined, true)
-          : store.boundedActivePath(thread, messageLimit, 16_384, requireComplete, requireComplete ? rows => { history = rows; } : undefined);
+          ? store.boundedActivePath(thread, messageLimit, 16_384, false, undefined, true, currentSnapshot?.savedScan?.raw)
+          : store.boundedActivePath(thread, messageLimit, 16_384, requireComplete, requireComplete ? rows => { history = rows; } : undefined, false, currentSnapshot?.savedScan?.raw);
+        const raw = currentSnapshot?.savedScan?.raw;
+        if (!path && raw && (!raw.rows || !raw.bytes)) {
+          currentSnapshot!.savedScan!.status = "too_large";
+          return unavailable();
+        }
         let archiveOwner = false;
         if (requireComplete && !history) {
           path = null;
@@ -483,7 +488,7 @@ export function createAiTwinHost(deps: {
     const { selected, rows } = scope;
     const approved = saved.filter(source => valid.has(source.digest));
     for (const thread of new Set(approved.map(source => source.thread).filter(thread => !selected.has(thread)))) {
-      const path = store.savedSourcePath(thread, approved.filter(source => source.thread === thread).map(source => source.message), unresolvedIndirectTwinEvidence);
+      const path = store.savedSourcePath(thread, approved.filter(source => source.thread === thread).map(source => source.message), unresolvedIndirectTwinEvidence, scope.snapshot.savedScan?.raw);
       if (!path || !chargeEvidence(scope.snapshot, Buffer.byteLength(JSON.stringify(path)))) return new Set<string>();
       rows.push(...threadRows(thread, false, true, path));
     }
@@ -536,7 +541,7 @@ export function createAiTwinHost(deps: {
     // Rechecking one anchor per selected history and at most two per lesson
     // must leave room for a full-sized history, even after a cache hit.
     const savedScan = Object.assign(twinEvidenceBatch(), {
-      unsupported: new Set<string>(), remainingAnchors: MAX_TWIN_REQUEST_ANCHORS, remainingBytes: MAX_TWIN_REQUEST_BYTES, unretainedSummary: false,
+      unsupported: new Set<string>(), remainingAnchors: MAX_TWIN_REQUEST_ANCHORS, remainingBytes: MAX_TWIN_REQUEST_BYTES, raw: { rows: 32_768, bytes: MAX_TWIN_REQUEST_BYTES }, unretainedSummary: false,
     });
     return createAiTwinStore(deps.dataDir, deps.workspace, (sources) => {
       // Each release check must consult live receipts again after asynchronous work.
@@ -597,7 +602,7 @@ export function createAiTwinHost(deps: {
             const approvedRows = new Set(origins.flatMap(source => source.parent ? [source.message, source.parent] : [source.message]));
             const targets = recoverLimit ? [...approvedRows] : missing.map(source => source.message);
             recoveredPath = store.savedSourcePath(thread, targets, (line, referenced) =>
-              unresolvedIndirectTwinEvidence(line, referenced) || Boolean((verifyOriginal || recoverLimit) && line.role === "user" && !approvedRows.has(line.id)));
+              unresolvedIndirectTwinEvidence(line, referenced) || Boolean((verifyOriginal || recoverLimit) && line.role === "user" && !approvedRows.has(line.id)), savedScan.raw);
             if (recoveredPath && !chargeEvidence(snapshot, Buffer.byteLength(JSON.stringify(recoveredPath)))) { verifying?.("scanning"); return new Set<string>(); }
             if (recoveredPath) recovered = twinSourceIndex(twinSourceRows(threadRows(thread, false, false, recoveredPath, true)));
           }

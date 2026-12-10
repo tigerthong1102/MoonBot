@@ -81,6 +81,15 @@ async function fixture(verified = false, visibleBots?: Set<string>, desktopProof
   return { instance, review, store, disk, dir, writer, policy, call, version, approved, thread, q, a, bot, host, ownerThread };
 }
 
+it("charges the full scanned path even when none of the requested lessons exist", async () => {
+  const f = await fixture();
+  const budget = { rows: 1, bytes: 16_384 };
+  expect(f.store.savedSourcePath(f.thread, ["missing"], undefined, budget)).toBeNull();
+  expect(budget.rows).toBe(0);
+  expect(budget.bytes).toBeLessThan(16_384);
+  expect(f.store.savedSourcePath(f.thread, [f.a.id], undefined, budget)).toBeNull();
+});
+
 it("checks source ownership once before reading a broad learning source", async () => {
   const f = await fixture(true);
   f.disk.setAllPersonal({ ...f.version(), enabled: true });
@@ -364,7 +373,7 @@ it("does not run a full ownership scan when complete history exceeds the budget"
     const result = (await f.call("/learning")).data as unknown as AiTwinLearningView;
     expect(result.incompleteSources).toEqual([f.thread]);
     expect(f.ownerThread).not.toHaveBeenCalled();
-    expect(spy).toHaveBeenCalledWith(f.thread, 2_000, 16_384, true, expect.any(Function));
+    expect(spy).toHaveBeenCalledWith(f.thread, 2_000, 16_384, true, expect.any(Function), false, undefined);
   } finally { spy.mockRestore(); }
 });
 

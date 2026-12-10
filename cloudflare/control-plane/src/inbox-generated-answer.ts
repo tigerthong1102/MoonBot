@@ -1,5 +1,5 @@
 import { groupMandate, historySnapshot, safeHistory, type GroupMandate } from "./inbox-group-mandate";
-import { delegated, invitedRef, twinMention } from "./inbox-group-twin";
+import { delegated, invitedRef, seatHandle, twinAddress, twinHandleInput, twinMention } from "./inbox-group-twin";
 import {
   dbNow as now,
   pairing,
@@ -121,8 +121,9 @@ const eligible = `FROM inbox_generated_grants g ${pairing}
  AND (json_extract(g.provider,'$.release') IS NULL OR (r.kind='direct' AND sender.person=json_extract(g.provider,'$.recipient')))
  AND NOT EXISTS(SELECT 1 FROM inbox_members audience WHERE audience.room=p.room AND audience.state='active' AND audience.after_seq>=p.seq)
  AND (p.kind='text' AND p.bot_name IS NULL AND length(p.body) BETWEEN 1 AND 1000)
- AND ${matchesRoom} AND (NOT (${delegated}) OR (${twinMention("p.body")} AND
-   (r.announcements=0 OR sender.admin=1 OR sender.person=r.owner)))
+ AND ${matchesRoom} AND (CASE WHEN ${delegated} THEN ${twinMention("p.body", "r.id", "g.owner")}
+    AND (r.announcements=0 OR sender.admin=1 OR sender.person=r.owner)
+    ELSE r.kind!='group' OR NOT ${twinAddress("p.body")} END)
  AND NOT EXISTS(SELECT 1 FROM inbox_blocks b WHERE (b.person=p.author AND b.sender=g.owner) OR (b.person=g.owner AND b.sender=p.author))
  AND (NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq) AND NOT EXISTS(SELECT 1 FROM inbox_uploads u WHERE u.post=p.seq))
  AND NOT EXISTS(SELECT 1 FROM inbox_exact_receipts e WHERE e.owner=g.owner AND e.source=p.seq)
@@ -170,27 +171,29 @@ export async function inboxGeneratedAnswer(
     const visible = await db
       .prepare(
         `SELECT r.id,r.kind,CASE WHEN r.kind='direct' THEN (SELECT peer.person FROM inbox_members peer WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1) END AS recipient,r.id||'.'||seat.stamp AS ref,
-      ${invitedRef("r.id","m.person")} AS delegatedRef,
+      ${invitedRef("r.id","m.person")} AS delegatedRef, ${seatHandle("r.id", "m.person")} AS handle,
       CASE WHEN r.kind='direct' THEN (SELECT u.email FROM inbox_members peer JOIN "user" u ON u.id=peer.person
       WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1) ELSE r.title END AS title
       ${scope} WHERE m.person=? AND ${manages} ORDER BY r.created,r.id`,
       )
       .bind(owner)
-      .all<{ id: string; kind: string; ref: string; title: string | null; delegatedRef: string | null }>();
-    return json({ owner, rooms: visible.results.map(({delegatedRef,...room}) =>
-      delegatedRef ? {...room,delegatedRef,delegatedGroup:true} : room) });
+      .all<{ id: string; kind: string; ref: string; title: string | null; delegatedRef: string | null; handle: string | null }>();
+    return json({ owner, rooms: visible.results.map(({delegatedRef,handle,...room}) =>
+      delegatedRef ? {...room,delegatedRef,delegatedGroup:true,...(handle && {handle})} : room) });
   }
   if (req.method === "GET" && url.searchParams.has("notice")) {
     if (manageOnly) throw new HTTPError(404, "not_found");
     const room = url.searchParams.get("notice");
     if (!uuid.safeParse(room).success || !room) return json({ notice: null });
-    const row = await noticeForViewer(db, room, owner, origin);
+    const handle = url.searchParams.get("handle"), addressed = twinHandleInput.safeParse(handle);
+    if (handle !== null && !addressed.success) return json({ notice: null });
+    const row = await noticeForViewer(db, room, owner, origin, addressed.success ? addressed.data : null);
     if (!row?.id) return json({ notice: null });
     const { name, model, destination, release, delegatedGroup, mandate } = providerShape.parse(JSON.parse(row.provider));
     if (mandate && url.searchParams.get("mandate") !== "1") return json({ notice:null });
     if (delegatedGroup && url.searchParams.get("delegatedGroup") !== "1") return json({ notice: null });
     if (release && url.searchParams.get("personalized") !== "1") return json({ notice: null });
-    return json({ notice: { id: row.id, ...(mandate && {mandate}), ...(delegatedGroup && {delegatedGroup}), ...(release && { personalized: true }), provider: { name, model, destination } } });
+    return json({ notice: { id: row.id, ...(mandate && {mandate}), ...(delegatedGroup && {delegatedGroup, ...(row.handle && {handle:row.handle})}), ...(release && { personalized: true }), provider: { name, model, destination } } });
   }
   if (req.method === "GET") {
     const row = await db
@@ -320,7 +323,11 @@ export async function inboxGeneratedAnswer(
         WHERE ${reviewable} AND review=?5 AND ?6=CASE WHEN json_type(provider,'$.mandate')='object' THEN 'generated-group-mandate-v7' WHEN json_extract(provider,'$.delegatedGroup')=1 THEN 'generated-delegated-group-v6' WHEN json_extract(provider,'$.release') IS NOT NULL THEN 'generated-approved-lesson-v5' WHEN daily_limit IS NOT NULL THEN 'generated-while-online-v3' WHEN EXISTS(SELECT 1 FROM json_each(rooms) WHERE value IN ('all-direct','all-managed-groups'))
           THEN 'generated-current-and-future-inbox-v2' ELSE 'generated-inbox-answer-v1' END AND CASE WHEN json_extract(provider,'$.delegatedGroup')=1 THEN ${invitedGroup("inbox_generated_grants.rooms","?1")}
          ELSE NOT ${missingRoom("rooms", "?1")} END
-        AND NOT EXISTS(SELECT 1 FROM inbox_generated_rooms old JOIN json_each(inbox_generated_grants.rooms) pick ON old.room=substr(pick.value,1,36))`,
+        AND NOT EXISTS(SELECT 1 FROM inbox_generated_rooms old
+          JOIN inbox_generated_grants bound ON bound.id=old.grant_id
+          JOIN json_each(inbox_generated_grants.rooms) pick ON old.room=substr(pick.value,1,36)
+          WHERE COALESCE(json_extract(bound.provider,'$.delegatedGroup'),0)!=1
+             OR COALESCE(json_extract(inbox_generated_grants.provider,'$.delegatedGroup'),0)!=1)`,
         )
         .bind(...args, a.review, a.purpose, actor.expires),
     ]);

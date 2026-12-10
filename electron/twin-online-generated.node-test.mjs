@@ -419,3 +419,15 @@ test("a changed transcript cannot spend a mission job issued for another context
   assert.equal(f.generations(),0);
   assert.equal(f.calls.some(call=>call.action==="finish"),false);
 });
+
+test("qualified group mentions use the appointed owner's immutable handle", async t => {
+  for (const [address, count] of [["@Twin.TigerThong", 1], ["@Twin.other", 0], ["@Twin.tigerthong-extra", 0]]) {
+    const f = fixture(t, { invited: true, message: address + " Is the fixture open?",
+      approve: async () => ({ delegatedGroup: true }) });
+    f.room.handle = "tigerthong";
+    await f.offer();
+    await f.service.tick();
+    assert.equal(f.generations(), count);
+    assert.equal(f.calls.filter(call => call.action === "finish").length, count);
+  }
+});

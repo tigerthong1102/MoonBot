@@ -172,3 +172,7 @@ header strong { display: none; }
 #generated-terms p, #generated-notice { overflow-wrap: anywhere; }
 #generated-terms p { white-space: pre-wrap; }
 #mention-invite-group-twin { justify-self: start; }
+
+#group-twin-choices:empty { display:none; }
+#group-twin-choices { display:flex; flex-wrap:wrap; gap:4px; }
+[data-group-twin] { overflow-wrap:anywhere; }

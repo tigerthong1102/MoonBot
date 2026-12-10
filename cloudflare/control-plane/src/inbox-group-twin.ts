@@ -1,61 +1,86 @@
-import { groupMandateView, setHistoryConsent } from "./inbox-group-mandate";
 import { z } from "zod";
+import { groupMandateViews, setHistoryConsent } from "./inbox-group-mandate";
 import { HTTPError, json, readBoundedJSON } from "./http";
 
 const groupSeat = `FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id
   WHERE r.id=?1 AND r.kind='group' AND m.person=?2 AND m.state='active'`;
 const manager = "m.muted=0 AND (r.owner=m.person OR m.admin=1)";
-interface SeatView {
-  roomOwner: string;
-  admin: number;
-  muted: number;
-  twinOwner: string | null;
-  email: string | null;
-  stamp: string | null;
-}
+export const twinHandleInput = z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/i).transform(value => value.toLowerCase());
 
 const command = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("history"), grant: z.uuid(), actor: z.uuid(), enabled: z.boolean() }),
-  z.strictObject({ action: z.literal("invite"), actor: z.uuid() }),
+  z.strictObject({ action: z.literal("invite"), actor: z.uuid(), handle: twinHandleInput.optional() }),
   z.strictObject({ action: z.literal("remove"), actor: z.uuid(), stamp: z.string().regex(/^[a-f0-9]{32}$/) }),
 ]);
 
+interface TwinSeat {
+  owner: string;
+  email: string;
+  stamp: string;
+  handle: string | null;
+}
+
 export async function roomTwin(req: Request, db: D1Database, room: string, user: string) {
   if (req.method === "GET") {
-    const row = await db.prepare(`SELECT r.owner AS roomOwner,m.admin,m.muted,
-      (SELECT owner FROM inbox_group_twins WHERE room=r.id) AS twinOwner,
-      (SELECT stamp FROM inbox_group_twins WHERE room=r.id) AS stamp,
-      (SELECT u.email FROM inbox_group_twins t JOIN "user" u ON u.id=t.owner WHERE t.room=r.id) AS email
-      ${groupSeat}`).bind(room, user).first<SeatView>();
+    const [viewer, seats] = await db.batch([
+      db.prepare(`SELECT ${manager} AS manages,(SELECT handle FROM inbox_twin_handles WHERE owner=?2) AS ownHandle ${groupSeat}`).bind(room, user),
+      db.prepare(`SELECT t.owner,u.email,t.stamp,h.handle FROM inbox_group_twins t JOIN "user" u ON u.id=t.owner
+        LEFT JOIN inbox_twin_handles h ON h.owner=t.owner AND t.named=1 WHERE t.room=?1 AND EXISTS(SELECT 1 ${groupSeat}) ORDER BY h.handle,t.owner`).bind(room, user),
+    ]);
+    const row = viewer.results[0] as { manages: number; ownHandle: string | null } | undefined;
     if (!row) throw new HTTPError(404, "unavailable");
-    const manages = !row.muted && (row.roomOwner === user || Boolean(row.admin));
+    const mandates = await groupMandateViews(db, room, user);
+    const twins = (seats.results as TwinSeat[]).map(seat => ({
+      ...seat, name: "AI Twin", canRemove: Boolean(row.manages), mandate: mandates.get(seat.owner) ?? null,
+    }));
+    const twin = twins.length === 1 ? twins[0] : null;
+    const own = twins.find(value => value.owner === user);
     return json({
-      twin: row.twinOwner ? { owner: row.twinOwner, email: row.email, stamp: row.stamp, name: "AI Twin" } : null,
-      mandate: await groupMandateView(db, room, user),
-      canInvite: manages && !row.twinOwner,
-      canRemove: Boolean(row.twinOwner) && manages,
+      twin, mandate: twin?.mandate ?? null, canInvite: Boolean(row.manages) && !twins.length,
+      canRemove: Boolean(twin?.canRemove), twins, ownHandle: row.ownHandle,
+      canInviteMyTwin: Boolean(row.manages) && (!own || !own.handle),
     });
   }
   if (req.method !== "POST") throw new HTTPError(405, "method_not_allowed");
   const parsed = command.safeParse(await readBoundedJSON(req));
   if (!parsed.success) throw new HTTPError(400, "invalid_request");
-  if (parsed.data.actor !== user) throw new HTTPError(409, "account_changed");
-  if (parsed.data.action === "history") return setHistoryConsent(db, room, user, parsed.data);
+  const action = parsed.data;
+  if (action.actor !== user) throw new HTTPError(409, "account_changed");
+  if (action.action === "history") return setHistoryConsent(db, room, user, action);
   const allowed = `EXISTS(SELECT 1 ${groupSeat} AND ${manager})`;
-  const sql = parsed.data.action === "invite"
-    ? `INSERT INTO inbox_group_twins(room,owner,stamp) SELECT ?1,?2,lower(hex(randomblob(16))) WHERE ${allowed}
-       ON CONFLICT(room) DO UPDATE SET owner=excluded.owner WHERE owner=excluded.owner`
-    : `DELETE FROM inbox_group_twins WHERE room=?1 AND stamp=?3 AND ${allowed}`;
-  const params = parsed.data.action === "remove" ? [room, user, parsed.data.stamp] : [room, user];
-  const result = await db.prepare(sql).bind(...params).run();
-  if (!result.meta.changes) throw new HTTPError(409, "twin_seat_unavailable");
-  return json({ ok: true });
+  if (action.action === "remove") {
+    const result = await db.prepare(`DELETE FROM inbox_group_twins WHERE room=?1 AND stamp=?3 AND ${allowed}`)
+      .bind(room,user,action.stamp).run();
+    if (!result.meta.changes) throw new HTTPError(409, "twin_seat_unavailable");
+    return json({ ok:true });
+  }
+  const handle = "(SELECT handle FROM inbox_twin_handles WHERE owner=?2)";
+  const [, result] = await db.batch([
+    db.prepare(`INSERT OR IGNORE INTO inbox_twin_handles(owner,handle) SELECT ?2,?3 WHERE ?3 IS NOT NULL AND ${allowed}`)
+      .bind(room,user,action.handle ?? null),
+    db.prepare(`INSERT INTO inbox_group_twins(room,owner,stamp,named) SELECT ?1,?2,lower(hex(randomblob(16))),${handle} IS NOT NULL WHERE ${allowed}
+      AND CASE WHEN ?3 IS NOT NULL THEN ${handle}=?3 WHEN ${handle} IS NOT NULL THEN 1
+        ELSE NOT EXISTS(SELECT 1 FROM inbox_group_twins WHERE room=?1 AND owner!=?2) END
+      ON CONFLICT(room,owner) DO UPDATE SET named=excluded.named,
+        stamp=CASE WHEN inbox_group_twins.named=0 AND excluded.named=1 THEN excluded.stamp ELSE inbox_group_twins.stamp END`).bind(room,user,action.handle ?? null),
+  ]);
+  if (!result.meta.changes) throw new HTTPError(409, action.handle ? "twin_handle_unavailable" : "twin_seat_unavailable");
+  return json({ ok:true });
 }
 
 export const delegated = "COALESCE(json_extract(g.provider,'$.delegatedGroup'),0)=1";
 export const invitedRef = (room: string, owner: string) =>
   `(SELECT t.room||'.'||t.stamp FROM inbox_group_twins t WHERE t.room=${room} AND t.owner=${owner})`;
-export const twinMention = (body: string) =>
-  `(CASE WHEN lower(substr(${body},1,6))='@twin ' THEN length(trim(substr(${body},7),char(9,10,11,12,13,32)))
-     WHEN lower(substr(${body},1,9))='@ai twin ' THEN length(trim(substr(${body},10),char(9,10,11,12,13,32)))
-     ELSE 0 END > 0)`;
+export const seatHandle = (room: string, owner: string) =>
+  `(SELECT h.handle FROM inbox_group_twins t JOIN inbox_twin_handles h ON h.owner=t.owner
+    WHERE t.room=${room} AND t.owner=${owner} AND t.named=1)`;
+export const soleTwin = (room: string) => `(SELECT count(*) FROM inbox_group_twins twins WHERE twins.room=${room})=1`;
+export const twinAddress = (body: string) =>
+  `(lower(substr(${body},1,6)) IN ('@twin.','@twin ') OR lower(substr(${body},1,9))='@ai twin ')`;
+export const twinMention = (body: string, room: string, owner: string) => {
+  const prefix = `('@twin.'||${seatHandle(room,owner)}||' ')`;
+  return `(CASE WHEN lower(substr(${body},1,length(${prefix})))=${prefix} THEN length(trim(substr(${body},length(${prefix})+1),char(9,10,11,12,13,32)))
+    WHEN ${soleTwin(room)} AND lower(substr(${body},1,6))='@twin ' THEN length(trim(substr(${body},7),char(9,10,11,12,13,32)))
+    WHEN ${soleTwin(room)} AND lower(substr(${body},1,9))='@ai twin ' THEN length(trim(substr(${body},10),char(9,10,11,12,13,32)))
+    ELSE 0 END > 0)`;
+};

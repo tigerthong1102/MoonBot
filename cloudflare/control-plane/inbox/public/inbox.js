@@ -1,4 +1,4 @@
-import { generatedComposerNotice, prepareInboxPost } from "./twin-generated-notice.js";
+import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
 import { installExactReview } from "./twin-exact.js";
 import { installTwinPairing } from "./twin-pairing.js";
 import { language, languageNames, setLanguage, t } from "./inbox-i18n.js";
@@ -61,11 +61,15 @@ let botChoices = [], botInviteLoad = 0;
 
 const generatedNotice = generatedComposerNotice({ api, me: () => me, room: () => current, el, t });
 const twinInvite = groupTwinInviteSuggestion({
-  draft: el("draft"), control: el("mention-invite-group-twin"), api, refresh, status, fail, t,
+  draft: el("draft"), control: el("mention-invite-group-twin"), choices: el("group-twin-choices"), api, refresh, status, fail, t,
+  openInvite: () => {
+    el("room-options").open = true;
+    el("manage").querySelector("[data-group-twin]")?.focusInvite();
+  },
   group: () => {
     const r = rooms.find(room => room.id === current);
     if (viewingSaved || !me?.generatedAnswer || r?.state !== "active" || r.kind !== "group" ||
-      r.muted || !(r.isOwner || r.admin)) return undefined;
+      r.muted || (r.announcements && !(r.isOwner || r.admin))) return undefined;
     return { id: r.id, account: me.id };
   },
 });
@@ -93,6 +97,7 @@ function fail(error) {
     skill_file_length: t("personalInbox.skillLength"),
     request_too_large: me ? t("personalInbox.maxSize", { size: fileSize(me.maxFileBytes) }) : t("personalInbox.tooLarge"),
     rate_limited: t("personalInbox.rateLimit"),
+    twin_handle_unavailable: t("personalInbox.groupTwinHandleUnavailable"),
     room_limit_or_conflict:
       t("personalInbox.roomLimit"),
     unavailable: t("personalInbox.unavailable"),
@@ -480,7 +485,7 @@ async function refreshRoom(poll) {
       bots.dataset.bots = ""; el("manage").append(bots); bots.open = !!botPanelOpen;
       if (me.generatedAnswer) {
         const account = me.id;
-        const twin = groupTwin({ room: r, actor: account, node, button, api, refresh, status, t,
+        const twin = groupTwin({ room: r, actor: account, node, button, api, refresh, status, fail, t,
           active: () => current === r.id && me?.id === account });
         el("manage").append(twin);
         twin.open = !!twinPanelOpen;
@@ -750,9 +755,8 @@ function composeLabels() {
 }
 el("compose").elements.kind.onchange = composeLabels;
 el("draft").onkeydown = (event) => {
-  if (event.key === "ArrowDown" && twinInvite.available()) {
+  if (event.key === "ArrowDown" && !event.isComposing && twinInvite.focusSuggestion()) {
     event.preventDefault();
-    el("mention-invite-group-twin").focus();
     return;
   }
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing && el("compose").elements.kind.value === "text") {
@@ -803,6 +807,10 @@ el("compose").onsubmit = run(async () => {
   if (eligible && generatedNotice.needsConfirmation(body) && !notice) {
     status(t("personalInbox.groupTwinConfirmMention"), true);
     el("ask-group-twin").focus();
+    return;
+  }
+  if (eligible && !notice && me?.generatedAnswer && rooms.find(room => room.id === current)?.kind === "group" && invokesGroupTwin(body)) {
+    status(t("personalInbox.groupTwinChooseTarget"), true);
     return;
   }
   pendingPost = prepareInboxPost(pendingPost, { room: current, kind, body, generatedNotice: notice });
@@ -1011,6 +1019,7 @@ function updateComposer() {
   const disableTwinControls = busy || voice.active || attachments.length > 0 || el("compose").elements.kind.value !== "text";
   el("ask-group-twin").disabled = disableTwinControls;
   el("mention-invite-group-twin").disabled = disableTwinControls;
+  el("group-twin-choices").inert = disableTwinControls;
   voice.update();
 }
 function removeAttachment(item) {

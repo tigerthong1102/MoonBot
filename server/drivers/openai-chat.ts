@@ -125,7 +125,7 @@ const MAX_ANNOUNCEMENT_NUDGES = 3;
 const stoppedAfter = (count: string) =>
   `Stopped after ${count} without a final answer. The steps so far already ran, so ask only for what's left.`;
 
-type CompletionRequestOptions = Pick<TextGenerationOptions, "beforeRequest" | "requireIsolatedText"> & { logicalRequestId?: string };
+type CompletionRequestOptions = Pick<TextGenerationOptions, "beforeRequest" | "requireIsolatedText" | "outputTokenLimit"> & { logicalRequestId?: string };
 
 interface DeliveredUserMessage {
   text: string;
@@ -261,13 +261,17 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         : timeoutController.signal;
 
       const served = options.servedModel ? await options.servedModel(model) : model;
-      const payload = JSON.stringify(route === "responses"
+      const basePayload = route === "responses"
         ? responsesRequest({ model: served, messages, tools, replay: (message) => responseOutputs.get(message), summaries: routes.summaries(model), effort: options.requestBody(served, messages, stream, variant).reasoning_effort })
         : {
           ...options.requestBody(served, messages, stream, variant, threadId),
           ...(route === "chat-reasoning-off" ? (options.reasoningOffBody?.(served) ?? { reasoning_effort: "none" }) : {}),
           ...(tools.length ? { tools } : {}),
-        });
+        };
+      const limit = request.outputTokenLimit;
+      if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) throw new Error("Invalid text output token limit");
+      const limitKey = route === "responses" ? "max_output_tokens" : endpoint?.hostname === "api.openai.com" ? "max_completion_tokens" : "max_tokens";
+      const payload = JSON.stringify(limit === undefined ? basePayload : { ...basePayload, [limitKey]:limit });
       const hasImages = messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type === "image_url"));
       const send = options.timeoutMs > FETCH_LIMIT_MS ? fetchPastLimit : fetch;
       request.beforeRequest?.();
@@ -980,9 +984,9 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         return () => listeners.delete(listener);
       },
     },
-    generateText: async (prompt, { signal, onUsage, model: named, comparison, beforeRequest, requireIsolatedText, visibleTextOnly } = {}) => {
+    generateText: async (prompt, { signal, onUsage, model: named, comparison, beforeRequest, requireIsolatedText, visibleTextOnly, outputTokenLimit } = {}) => {
       const model = named ?? options.generateModel?.() ?? options.models().default;
-      const { text, reasoning, toolCalls } = await complete([{ role: "user", content: prompt }], model, false, signal, undefined, [], onUsage, comparison?.variant, undefined, { beforeRequest, requireIsolatedText });
+      const { text, reasoning, toolCalls } = await complete([{ role: "user", content: prompt }], model, false, signal, undefined, [], onUsage, comparison?.variant, undefined, { beforeRequest, requireIsolatedText, outputTokenLimit });
       if (toolCalls.length) throw new ChatProtocolError("provider returned tool calls to a text-only helper");
       if (text.trim() || visibleTextOnly) return text;
       return reasoning;

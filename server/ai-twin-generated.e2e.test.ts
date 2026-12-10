@@ -147,6 +147,7 @@ it("checks the owner-approved provider release and source on dispatch and before
     const context = [{seq:9,text:"The review is due Friday."}];
     const assigned = await call(path, {...fields, job:randomUUID(), mandate, context});
     expect(await assigned.json()).toEqual({answer:"General fixture answer."});
+    expect(JSON.parse(calls.at(-1)!)).toHaveProperty("max_tokens",512);
     expect(calls.at(-1)).toContain(mandate.instructions);
     expect(calls.at(-1)).toContain(context[0]!.text);
     expect(calls.at(-1)).not.toMatch(/PRIVATE_STYLE_SECRET|PRIVATE_LESSON_SECRET/);

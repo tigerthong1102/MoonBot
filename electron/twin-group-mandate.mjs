@@ -16,7 +16,6 @@ export function validGroupContext(entries, mode, source) {
   return true;
 }
 
-// An extractive summary is built on the desktop before provider dispatch.
 export function groupContextForProvider(entries, mode) {
   if (mode !== "summary") return entries;
   const points = [];

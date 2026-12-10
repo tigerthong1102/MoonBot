@@ -8,7 +8,7 @@ Bản nền tích hợp là `0279842e80cef44f15de114e6d0fe111e4832354`. Bản s�
 
 | Kênh | Bằng chứng đạt | Điều kiện còn thiếu |
 |---|---|---|
-| Zalo Bot Platform | Xác minh callback HTTPS thật trong đợt trước. Màn hình đóng gói gọi được API kiểm tra Bot bằng quyền chủ máy. | Tin thật từ một người nhận đã đồng ý qua webhook vào Inbox, duyệt phản hồi, đối chiếu giao thực tế và phí trên tài khoản. |
+| Zalo Bot Platform | **GO cho pilot có giám sát** trên macOS arm64. Bot thử thật nhận tin qua HTTPS và bản đóng gói gửi đúng một phản hồi có duyệt. Đã đối chiếu biên nhận và tin hiển thị trên iPhone. | Phát hành thương mại còn cần endpoint HTTPS bền vững, đối chiếu gói và hạn mức trên tài khoản triển khai, cùng gói desktop ký phân phối. |
 | OA OpenAPI | Đã ghép #338, #340, #341, #342. Runtime và danh sách thông tin xác thực trả lời từ app đóng gói khi bật pilot. Có test xoay khóa, thu hồi và duyệt gửi. | Chưa có OA xác thực và ứng dụng Developers có quyền. Chưa thử refresh, callback, gửi và đối chiếu chi phí bằng thông tin xác thực thật. |
 | ClawBot | QR thật xác minh được bot thử. Một lượt thử trước đã nhận tin riêng. Lần đọc được cho phép gần nhất chưa nhận tin khớp, số phản hồi gửi ở lượt này bằng 0. | Chưa xác nhận trọn vòng trong gói khách hàng, phục hồi sau khi mở lại và quyền thương mại của sản phẩm dùng giao thức ClawBot. |
 | Personal | #343–#348 đã ghép. Trên commit cũ `09c4aced9`, bản thử trả lời phép cộng thật trong mục tự nhắn qua model cục bộ. Bản đóng gói mới tạo được QR, chủ tài khoản báo đã quét. | Phiên thử mới dừng trước bước lưu. Chưa nghiệm thu lưu và phục hồi khóa thật, lệnh tự nhắn, phản hồi, reconnect hay thu hồi trên bản cuối. SDK không chính thức. Cần Zalo chấp thuận StartupBot trước khi tiếp tục. Giữ tắt cho khách hàng. |
@@ -41,7 +41,13 @@ Gói StartupBot 1.0.0 macOS arm64 ký Apple Development tại commit merge `49c2
 
 Trên iOS, trạng thái đã thu hồi có thể che lời mời ghép mới. [PR #367](https://github.com/tigerthong1102/MoonBot/pull/367) đưa lời mời mới đến màn hình xác nhận. Bản iOS QA có ghi dấu chẩn đoán đã nhận lời mời sau thu hồi khi ứng dụng vẫn mở. Sau khi chạm Kết nối, Mac ghi nhận đúng một thiết bị với ID mới. Thu hồi lần hai làm danh sách thiết bị trống. Khóa được khôi phục trong bài này thuộc kết nối iPhone với StartupBot.
 
-Chủ tài khoản cho phép dùng riêng **Bot thong ai** để thử webhook và gửi một phản hồi về chính mình. Đã tìm thấy tên bot trong danh bạ Zalo thật. Để ràng buộc token với đúng bot, đối chiếu ID hoặc tên kỹ thuật từ trang quản lý với kết quả API. Tên hiển thị trong danh bạ chưa xác minh quyền quản lý, hạn mức hoặc biên nhận. [Zalo getMe](https://bot.zapps.me/docs/apis/getMe/)
+Bản QA sạch có mã ứng dụng tại `01696993f1936ac5cbdf5c2811bf564d531b3784` giữ màn hình xác nhận sau khi giao diện lấy lời mời ra khỏi hàng đợi. 487 bài Swift đạt. Trên gói Mac dựng lại tại cùng SHA và iPhone QA ký từ cùng mã, lời mời đầu tiên khi mở ứng dụng, thoát, mở lại, phục hồi khóa, thu hồi, ghép mới khi iPhone đang mở và thu hồi lần hai đều đạt. Sáu API Zalo được kiểm tra ở cấu hình mặc định và pilot trước và sau restart. Cả bốn lượt ứng dụng thoát với mã 0.
+
+### Bot thong ai trên tài khoản thật
+
+Chủ tài khoản cho phép một phản hồi về chính mình. Token từ thông báo tạo bot được đối chiếu bằng `getMe`. Zalo trả webhook trống trước khi cấu hình. Hai callback xác minh qua HTTPS được StartupBot trả HTTP 204. Người dùng gửi lệnh ghép trên iPhone và xác nhận qua kênh riêng. Tin thử tiếp theo khớp đúng văn bản, bot, grant, chat riêng và người gửi. Gói StartupBot 1.0.0 macOS arm64 ký Apple Development tại SHA nêu trên đọc lại tin nguồn qua API owner, duyệt bản trả lời và gửi một lần. Zalo xác nhận, biên nhận đọc lại trùng khớp và tin đến hiển thị trên iPhone 13 Pro Max. Thử nghiệm sử dụng API của cửa sổ desktop; giao diện bấm duyệt và tự động trả lời chưa được thử trực tiếp ở lượt này.
+
+Sau thử nghiệm, Zalo xác nhận đã gỡ webhook và URL rỗng. Grant cùng endpoint cục bộ đã được thu hồi, tunnel đã đóng. Khi đưa vào vận hành, dùng HTTPS ổn định, kiểm tra gói và hạn mức của bot triển khai, phân phối bản desktop đã ký và notarize theo quy trình phát hành macOS. Zalo công bố gói Basic miễn phí, tối đa 50 người dùng mỗi bot và 3.000 tin gửi mỗi tháng. Chưa có số liệu đối soát phí riêng của tài khoản thử. [Gói Zalo Bot](https://bot.zaloplatforms.com/) · [Điều khoản dịch vụ](https://bot.zapps.me/docs/terms/)
 
 ### Bàn giao, phát hành và quay lui
 

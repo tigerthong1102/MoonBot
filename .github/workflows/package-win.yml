@@ -21,6 +21,9 @@ on:
         type: string
 
 # least privilege: the build only reads the checkout, it never writes back
+env:
+  STARTUPBOT_INBOX_ORIGIN: ${{ vars.STARTUPBOT_INBOX_ORIGIN }}
+
 permissions:
   contents: read
 

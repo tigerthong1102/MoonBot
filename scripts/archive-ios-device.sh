@@ -2,7 +2,7 @@
 set -euo pipefail
 output=mobile-artifacts/ios-device
 mkdir -p "$output"
-xcodebuild archive -project ios/StartupBot.xcodeproj -scheme StartupBot "STARTUPBOT_MOBILE_ORIGIN=${STARTUPBOT_MOBILE_ORIGIN:-}" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath mobile-artifacts/DerivedData-device -archivePath "$output/StartupBot.xcarchive" CODE_SIGNING_ALLOWED=NO -jobs 2
+xcodebuild archive -project ios/StartupBot.xcodeproj -scheme StartupBot "STARTUPBOT_INBOX_ORIGIN=${STARTUPBOT_INBOX_ORIGIN:-}" "STARTUPBOT_MOBILE_ORIGIN=${STARTUPBOT_MOBILE_ORIGIN:-}" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath mobile-artifacts/DerivedData-device -archivePath "$output/StartupBot.xcarchive" CODE_SIGNING_ALLOWED=NO -jobs 2
 /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$output/StartupBot.xcarchive/Products/Applications/StartupBot.app/Info.plist" | grep -qx ai.startupbot.ios
 /usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$output/StartupBot.xcarchive/Products/Applications/StartupBot.app/Info.plist" | grep -qx iPhoneOS
 lipo "$output/StartupBot.xcarchive/Products/Applications/StartupBot.app/StartupBot" -verify_arch arm64

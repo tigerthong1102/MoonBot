@@ -24,6 +24,7 @@ directories:
 
 # electron-builder makes copied directories group-writable by default. The
 # Linux CUA trust boundary requires root-owned package ancestors to be 0755.
+beforePack: ./scripts/package-inbox-origin.mjs
 afterPack: ./scripts/after-pack.mjs
 
 # The app is three self-contained pieces, none needing node_modules at

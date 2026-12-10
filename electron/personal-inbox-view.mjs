@@ -285,9 +285,11 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
             if (!groupDelegation) return false;
             const review = await confirmInboxPages({
               fields: [grant.origin, grant.owner, chosen[0].title, chosen[0].id, p.name, p.model, p.destination,
-                p.mandate.name, p.mandate.instructions, translate("personalInbox.mandateContext." + p.mandate.context),
-                translate("personalInbox.mandateApproval." + p.mandate.approval), new Date(grant.expires).toLocaleString()],
-              current, translate, purpose: "mandate", show: options => showInboxReview(win, options, skins.get(win)),
+                p.mandate.name, p.mandate.instructions,
+                translate({ none: "personalInbox.groupMissionContextNone", recent: "personalInbox.groupMissionContextRecent", summary: "personalInbox.groupMissionContextSummary" }[p.mandate.context]),
+                translate(p.mandate.approval === "automatic" ? "personalInbox.groupMissionAutomatic" : "personalInbox.groupMissionAsk"),
+                translate("personalInbox.groupMissionTerms"), new Date(grant.expires).toLocaleString()],
+              current, translate, signal: AbortSignal.timeout(600000), purpose: "mandate", show: options => showInboxReview(win, options, skins.get(win)),
             });
             return review ? { delegatedGroup: true } : false;
           }

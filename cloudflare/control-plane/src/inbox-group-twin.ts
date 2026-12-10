@@ -13,6 +13,13 @@ const command = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("remove"), actor: z.uuid(), stamp: z.string().regex(/^[a-f0-9]{32}$/) }),
 ]);
 
+interface TwinSeat {
+  owner: string;
+  email: string;
+  stamp: string;
+  handle: string | null;
+}
+
 export async function roomTwin(req: Request, db: D1Database, room: string, user: string) {
   if (req.method === "GET") {
     const [viewer, seats] = await db.batch([
@@ -23,9 +30,8 @@ export async function roomTwin(req: Request, db: D1Database, room: string, user:
     const row = viewer.results[0] as { manages: number; ownHandle: string | null } | undefined;
     if (!row) throw new HTTPError(404, "unavailable");
     const mandates = await groupMandateViews(db, room, user);
-    const twins = seats.results.map((seat) => ({
-      owner: String(seat.owner), email: seat.email, stamp: seat.stamp, handle: seat.handle,
-      name: "AI Twin", canRemove: Boolean(row.manages), mandate: mandates.get(String(seat.owner)) ?? null,
+    const twins = (seats.results as TwinSeat[]).map(seat => ({
+      ...seat, name: "AI Twin", canRemove: Boolean(row.manages), mandate: mandates.get(seat.owner) ?? null,
     }));
     const twin = twins.length === 1 ? twins[0] : null;
     const own = twins.find(value => value.owner === user);

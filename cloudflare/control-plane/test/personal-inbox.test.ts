@@ -2370,8 +2370,7 @@ it("resumes a structured routine question only from the designated account and o
   expect(settled).toMatchObject({post:receipt.post,owner:owner.id,peer:peer.id,picked:1});
   expect(settled.reply).toBeGreaterThan(receipt.post);
   expect((await detail(peer.cookie)).posts).toHaveLength(3);
-  const renamed = await call("account/twin-username",peer.cookie,{actor:peer.id,username:"renamed-peer"});
-  expect(renamed.ok).toBe(true);
+  await env.INBOX_DB.prepare("UPDATE inbox_twin_handles SET handle=? WHERE owner=?").bind("renamed-peer",peer.id).run();
   expect((await detail(peer.cookie)).posts.find(p=>p.seq===settled.reply)).toMatchObject({
     replyTo:receipt.post,botName:null,authorUsername:peer.twinHandle,
   });

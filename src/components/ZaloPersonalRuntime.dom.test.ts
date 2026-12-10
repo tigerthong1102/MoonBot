@@ -159,3 +159,26 @@ it("loads contacts only with consent and fills the chosen direct conversation", 
     expect(host.querySelector<HTMLInputElement>('input[pattern]')!.value).toBe("321");
   } finally { flushSync(() => root.unmount()); }
 });
+
+it("requires explicit consent for the private self-command scope", async () => {
+  setLocale("vi"); const requests: Record<string, unknown>[] = [], grantId = "71ab96cd-b118-4055-9f3f-d8d1b66ee900";
+  vi.stubGlobal("fetch", async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body)); requests.push(body);
+    if (body.action === "status") return Response.json({ state: "stopped", autoAvailable: true });
+    if (body.action === "list") return Response.json({ grants: [] });
+    if (body.action === "self-enroll") return Response.json({ grantId, conversationId: "456" });
+    return Response.json({});
+  });
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    await act(async () => { root.render(createElement(ZaloPersonalRuntime, { accounts: ["123"] })); });
+    const button = Array.from(host.querySelectorAll("button")).find(item => item.textContent === "Dùng Cloud của tôi")!;
+    expect(button.disabled).toBe(true);
+    const label = Array.from(host.querySelectorAll("label")).find(item => item.textContent?.includes("đồng ý dùng Cloud của tôi"))!;
+    await act(async () => { label.querySelector<HTMLInputElement>("input")!.click(); });
+    await act(async () => { button.click(); });
+    expect(requests.find(row => row.action === "self-enroll")).toEqual({ action: "self-enroll", accountId: "123", confirmed: true });
+    expect(host.textContent).toContain("Gửi /startupbot theo sau bởi câu hỏi");
+    expect(host.querySelector<HTMLInputElement>("input[type=checkbox]:checked")).toBeNull();
+  } finally { flushSync(() => root.unmount()); }
+});

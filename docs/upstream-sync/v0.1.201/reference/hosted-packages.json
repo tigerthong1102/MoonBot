@@ -1,9 +1,198 @@
 {
   "founder_baseline": "3500479f095e3e87889b63f83e081c177daede59",
   "upstream": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
-  "observed_at": "2026-12-11T13:08:11+00:00",
+  "observed_at": "2026-12-11T13:55:25+00:00",
   "scope": "GitHub-hosted internal packages and Actions artifact archive digests. source_sha identifies the checkout; workflow_sha identifies the dispatch. Platform success applies to that checkout. Simulator and unsigned device archive evidence do not establish physical-device acceptance or production signing. Only completed jobs are listed. A workflow can still be active while individual package jobs and their archived artifacts have completed. Local readbacks identify their packaged source, host, target and test mode separately. Android ABI names distinguish build-only artifacts from emulator execution. Device archives are unsigned.",
   "runs": [
+    {
+      "run_id": 48791291829,
+      "run_attempt": 1,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791291829",
+      "scope": "Candidate Linux packages",
+      "source_sha": "592c605bc60a1d32cdf368e50068bbbff23e6304",
+      "workflow_sha": "592c605bc60a1d32cdf368e50068bbbff23e6304",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "DEB + RPM + AppImage (Ubuntu 24.04 x64)",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791291829/job/150004753927",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16526003347,
+          "name": "StartupBot-ubuntu-1.0.0-x64",
+          "sha256": "08ea22164bb4ef1165453013d9a38aebd8db2e971cf243c9eca1ae73551d02cc",
+          "size_bytes": 582857739,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791291829/artifacts/16526003347"
+        }
+      ],
+      "verified_linux_checksums": {
+        "StartupBot-1.0.0-x86_64.AppImage": "64997bbe44e90447d3f8e823b52459afb2e372e08720a3222cbbdd324d945342",
+        "StartupBot-1.0.0-amd64.deb": "28108524089d3409bc730dbda7f24e4ebf69c699037b2dd99608657fb3f18ee0",
+        "StartupBot-1.0.0-x86_64.rpm": "8c3bb2cbf9f7359f099b336b0fe262cd4272e03d7d4501e8334d19cae1dadb49"
+      }
+    },
+    {
+      "run_id": 48791280146,
+      "run_attempt": 1,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791280146",
+      "scope": "Candidate Mac ARM/Win x64 installed template readback + frozen founder upgrade",
+      "source_sha": "592c605bc60a1d32cdf368e50068bbbff23e6304",
+      "workflow_sha": "592c605bc60a1d32cdf368e50068bbbff23e6304",
+      "jobs": [
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791280146/job/150004714401",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        },
+        {
+          "name": "Windows packaged old-profile upgrade",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791280146/job/150004714597",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16526899359,
+          "name": "work-bot-windows-upgrade-48791280146-1",
+          "sha256": "a8d0b68a6b4cb39a58b853a8ccaf28ee4f293fb4229a2aec327fbd18cb009818",
+          "size_bytes": 54717,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791280146/artifacts/16526899359"
+        },
+        {
+          "id": 16525813476,
+          "name": "StartupBot-Windows-x64-INTERNAL-592c605bc60a1d32cdf368e50068bbbff23e6304-1",
+          "sha256": "ff4d953f611982e340ea4c4c0304ec8b82c31f6b4af7d86a915ff7b2103b1738",
+          "size_bytes": 158165404,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791280146/artifacts/16525813476"
+        }
+      ],
+      "verified_upgrade": {
+        "installers": {
+          "baseline": {
+            "commit": "3500479f095e3e87889b63f83e081c177daede59",
+            "sha256": "79C1FA352376BBDF60E605FCD1F0038F81E0F93E12D61542E829C64AE45F6985"
+          },
+          "candidate": {
+            "commit": "592c605bc60a1d32cdf368e50068bbbff23e6304",
+            "sha256": "B88F44348894F1B07E1540945D6BA0E6BAE466F42C998764B7DDF407108F0505"
+          }
+        },
+        "baseline_payload": {
+          "status": "PASS",
+          "files": 4400,
+          "bytes": 1022696185,
+          "manifestSha256": "3ffec9367a6eed426e20c3252c7344b4cf99073cff5785dd65d7bf6d878f61cc",
+          "installerExtras": [
+            "Uninstall StartupBot.exe"
+          ]
+        },
+        "candidate_payload": {
+          "status": "PASS",
+          "files": 2380,
+          "bytes": 720140303,
+          "manifestSha256": "66370ac0ad1bbdd48feae5af1d77fea8031c223cb0252a084ee36b56251d3ba6",
+          "installerExtras": [
+            "Uninstall StartupBot.exe"
+          ]
+        },
+        "candidate_launches": {
+          "status": "PASS",
+          "first": {
+            "status": "PASS",
+            "phoneKeyRecovery": "NOT RUN",
+            "sameBotAndThread": true,
+            "workRequestId": "6e4ac1aa-39af-4eb0-b56c-94479228398f",
+            "noReplayObservedMs": 3000,
+            "fileRetained": true,
+            "fullAccessRetained": true,
+            "theme": "PASS",
+            "workspace": "PASS"
+          },
+          "second": {
+            "status": "PASS",
+            "phoneKeyRecovery": "NOT RUN",
+            "sameBotAndThread": true,
+            "workRequestId": "6e4ac1aa-39af-4eb0-b56c-94479228398f",
+            "noReplayObservedMs": 3000,
+            "fileRetained": true,
+            "fullAccessRetained": true,
+            "theme": "PASS",
+            "workspace": "PASS"
+          },
+          "limits": "Synthetic profile; theme PASS; workspace PASS; no due-time routine, companion, or live-provider test"
+        }
+      },
+      "verified_windows_payload": {
+        "architecture": "x64",
+        "installer": "StartupBot-1.0.0-Setup.exe",
+        "installer_sha256": "e67905a8ad093199fe870c7ff1a452553baa06f39d8e088a9e36c03df77c94d3",
+        "status": "PASS",
+        "files": 2380,
+        "bytes": 720140303,
+        "manifestSha256": "66370ac0ad1bbdd48feae5af1d77fea8031c223cb0252a084ee36b56251d3ba6",
+        "installerExtras": [
+          "Uninstall StartupBot.exe"
+        ],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        },
+        "template_export_download": {
+          "status": "PASS",
+          "platform": "win32",
+          "arch": "x64",
+          "files": [
+            "sales-helper/bot.md",
+            "sales-helper/skills/pricing/SKILL.md"
+          ],
+          "zipSha256": "9829d0e44807954706a9ad1f13b39f955514a812a0a27300810c155e24a55bca",
+          "skillSha256": "a4e9882ed058ac7c9dd1ad4c1efd740365d8a639131c16fef7f0b520fcf9a819"
+        }
+      },
+      "observed_workflow_status": "queued"
+    },
+    {
+      "run_id": 48791286238,
+      "run_attempt": 1,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791286238",
+      "scope": "Candidate Mac Intel/Win ARM installed template readback",
+      "source_sha": "592c605bc60a1d32cdf368e50068bbbff23e6304",
+      "workflow_sha": "592c605bc60a1d32cdf368e50068bbbff23e6304",
+      "jobs": [
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791286238/job/150004733287",
+          "status": "completed",
+          "conclusion": "failure",
+          "failed_steps": [
+            "Test the packaged browser and server"
+          ]
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16526897519,
+          "name": "StartupBot-Windows-failure-48791286238-1",
+          "sha256": "ff02d4cce0edbd8e7e32a7cf73c7b1afa05556c5eb37c548a84409ac9c70903c",
+          "size_bytes": 163269953,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791286238/artifacts/16526897519"
+        }
+      ],
+      "observed_workflow_status": "in_progress"
+    },
     {
       "run_id": 48784412237,
       "run_attempt": 1,
@@ -44,6 +233,8 @@
       "scope": "Mac ARM, Win x64 and frozen founder upgrade",
       "source_sha": "fa42081bcc43380a8686903617d325c44691c4ae",
       "workflow_sha": "fa42081bcc43380a8686903617d325c44691c4ae",
+      "status": "completed",
+      "conclusion": "failure",
       "jobs": [
         {
           "name": "Windows packaged old-profile upgrade",
@@ -57,6 +248,13 @@
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48784400137/job/149980888052",
           "status": "completed",
           "conclusion": "success",
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48784400137/job/149980888058",
+          "status": "completed",
+          "conclusion": "cancelled",
           "failed_steps": []
         }
       ],
@@ -76,6 +274,25 @@
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48784400137/artifacts/16523243982"
         }
       ],
+      "verified_windows_payload": {
+        "architecture": "x64",
+        "installer": "StartupBot-1.0.0-Setup.exe",
+        "installer_sha256": "59a12413b293f3a4ca26219b445515aaee9493fa7da1078cf0a75a63affdc908",
+        "status": "PASS",
+        "files": 2380,
+        "bytes": 720127848,
+        "manifestSha256": "32ec0c9b3564ac28b380c2219fd93acf556dedbfea77e496d0c0c0a37cd9ba69",
+        "installerExtras": [
+          "Uninstall StartupBot.exe"
+        ],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        }
+      },
       "verified_upgrade": {
         "installers": {
           "candidate": {
@@ -131,27 +348,7 @@
           },
           "limits": "Synthetic profile; theme PASS; workspace PASS; no due-time routine, companion, or live-provider test"
         }
-      },
-      "verified_windows_payload": {
-        "architecture": "x64",
-        "installer": "StartupBot-1.0.0-Setup.exe",
-        "installer_sha256": "59a12413b293f3a4ca26219b445515aaee9493fa7da1078cf0a75a63affdc908",
-        "status": "PASS",
-        "files": 2380,
-        "bytes": 720127848,
-        "manifestSha256": "32ec0c9b3564ac28b380c2219fd93acf556dedbfea77e496d0c0c0a37cd9ba69",
-        "installerExtras": [
-          "Uninstall StartupBot.exe"
-        ],
-        "packaged_desktop": "PASS",
-        "restart": "PASS",
-        "signed_inbox": {
-          "signedInvites": 1,
-          "unsignedInvites": 0,
-          "invalidProofs": 0
-        }
-      },
-      "observed_workflow_status": "queued"
+      }
     },
     {
       "run_id": 48784407274,
@@ -160,7 +357,16 @@
       "scope": "Mac Intel and Win ARM",
       "source_sha": "fa42081bcc43380a8686903617d325c44691c4ae",
       "workflow_sha": "fa42081bcc43380a8686903617d325c44691c4ae",
+      "status": "completed",
+      "conclusion": "success",
       "jobs": [
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48784407274/job/149980911172",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        },
         {
           "name": "StartupBot Windows internal EXE",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48784407274/job/149980911303",
@@ -170,6 +376,20 @@
         }
       ],
       "artifacts": [
+        {
+          "id": 16527945531,
+          "name": "StartupBot-macOS-arm64-INTERNAL-fa42081bcc43380a8686903617d325c44691c4ae-1",
+          "sha256": "7292c4a20fe37b439c596178c884f0bc25756d8aa6a74aa7308203c404db6395",
+          "size_bytes": 175331687,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48784407274/artifacts/16527945531"
+        },
+        {
+          "id": 16527243096,
+          "name": "StartupBot-macOS-x64-INTERNAL-fa42081bcc43380a8686903617d325c44691c4ae-1",
+          "sha256": "e6eeff6ddf2608de0d1515db0016038c37e61fef12bdfd283208d6b5bef4b826",
+          "size_bytes": 196544804,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48784407274/artifacts/16527243096"
+        },
         {
           "id": 16524455483,
           "name": "StartupBot-Windows-arm64-INTERNAL-fa42081bcc43380a8686903617d325c44691c4ae-1",
@@ -197,7 +417,24 @@
           "invalidProofs": 0
         }
       },
-      "observed_workflow_status": "in_progress"
+      "verified_macos_payload": {
+        "architecture": "x64",
+        "installer": "StartupBot-1.0.0-x64.dmg",
+        "installer_sha256": "7001d59737477aa6c4fa5d38b4c35d90ca86ddda0a07fcf69b54579f62c16225",
+        "status": "PASS",
+        "files": 2576,
+        "bytes": 636516657,
+        "manifestSha256": "3d279345f18ab618b17273628e975e557a2685f8c7b3958c5188392a94d302f3",
+        "installerExtras": [],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        },
+        "qualification": "native-smoke-pass"
+      }
     },
     {
       "run_id": 48778202687,
@@ -239,6 +476,8 @@
       "scope": "Reviewed Mac ARM, Win x64 and frozen founder upgrade",
       "source_sha": "ebf7e0189d375340e2d19bcc56f8df142a883627",
       "workflow_sha": "ebf7e0189d375340e2d19bcc56f8df142a883627",
+      "status": "completed",
+      "conclusion": "failure",
       "jobs": [
         {
           "name": "StartupBot Windows internal EXE",
@@ -255,6 +494,13 @@
           "failed_steps": [
             "Create closed baseline fixture and test candidate twice"
           ]
+        },
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48778192864/job/149959460510",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "failed_steps": []
         }
       ],
       "artifacts": [
@@ -291,8 +537,7 @@
           "unsignedInvites": 0,
           "invalidProofs": 0
         }
-      },
-      "observed_workflow_status": "queued"
+      }
     },
     {
       "run_id": 48778198378,
@@ -421,6 +666,25 @@
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48773643221/artifacts/16518541647"
         }
       ],
+      "verified_windows_payload": {
+        "architecture": "x64",
+        "installer": "StartupBot-1.0.0-Setup.exe",
+        "installer_sha256": "db125968a5b07b6b74b90959c284f21d084bebd79413cbd575465f80b18d7758",
+        "status": "PASS",
+        "files": 2380,
+        "bytes": 720106014,
+        "manifestSha256": "0695ca2622d87ceba46ea2524821821a107ad02d95a013e7b5e2117b029a5fb0",
+        "installerExtras": [
+          "Uninstall StartupBot.exe"
+        ],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        }
+      },
       "verified_upgrade": {
         "installers": {
           "baseline": {
@@ -475,25 +739,6 @@
             "workspace": "PASS"
           },
           "limits": "Synthetic profile; theme PASS; workspace PASS; no due-time routine, companion, or live-provider test"
-        }
-      },
-      "verified_windows_payload": {
-        "architecture": "x64",
-        "installer": "StartupBot-1.0.0-Setup.exe",
-        "installer_sha256": "db125968a5b07b6b74b90959c284f21d084bebd79413cbd575465f80b18d7758",
-        "status": "PASS",
-        "files": 2380,
-        "bytes": 720106014,
-        "manifestSha256": "0695ca2622d87ceba46ea2524821821a107ad02d95a013e7b5e2117b029a5fb0",
-        "installerExtras": [
-          "Uninstall StartupBot.exe"
-        ],
-        "packaged_desktop": "PASS",
-        "restart": "PASS",
-        "signed_inbox": {
-          "signedInvites": 1,
-          "unsignedInvites": 0,
-          "invalidProofs": 0
         }
       }
     },
@@ -670,6 +915,25 @@
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48765473107/artifacts/16512998019"
         }
       ],
+      "verified_windows_payload": {
+        "architecture": "x64",
+        "installer": "StartupBot-1.0.0-Setup.exe",
+        "installer_sha256": "e1b74e7eaeb43acf4788cc7929e960ba4787e8b11db94fd7a85165ef811feacc",
+        "status": "PASS",
+        "files": 2380,
+        "bytes": 720103357,
+        "manifestSha256": "64457e749e078048fc5bb5c35960864a18d554e244823a3d61bde23cc5d9027b",
+        "installerExtras": [
+          "Uninstall StartupBot.exe"
+        ],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        }
+      },
       "verified_upgrade": {
         "installers": {
           "candidate": {
@@ -724,25 +988,6 @@
             "workspace": "PASS"
           },
           "limits": "Synthetic profile; theme PASS; workspace PASS; no due-time routine, companion, or live-provider test"
-        }
-      },
-      "verified_windows_payload": {
-        "architecture": "x64",
-        "installer": "StartupBot-1.0.0-Setup.exe",
-        "installer_sha256": "e1b74e7eaeb43acf4788cc7929e960ba4787e8b11db94fd7a85165ef811feacc",
-        "status": "PASS",
-        "files": 2380,
-        "bytes": 720103357,
-        "manifestSha256": "64457e749e078048fc5bb5c35960864a18d554e244823a3d61bde23cc5d9027b",
-        "installerExtras": [
-          "Uninstall StartupBot.exe"
-        ],
-        "packaged_desktop": "PASS",
-        "restart": "PASS",
-        "signed_inbox": {
-          "signedInvites": 1,
-          "unsignedInvites": 0,
-          "invalidProofs": 0
         }
       }
     },
@@ -1085,6 +1330,25 @@
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48753502682/artifacts/16507185696"
         }
       ],
+      "verified_windows_payload": {
+        "architecture": "x64",
+        "installer": "StartupBot-1.0.0-Setup.exe",
+        "installer_sha256": "00573af9e024786a9a0862d8b4eebbc21abb9b076710c6ff59a210d07e8504fc",
+        "status": "PASS",
+        "files": 2380,
+        "bytes": 720102848,
+        "manifestSha256": "96232bc34b5e9a1a26eac86852b12fb6d747cab68f4cd412e311408439748442",
+        "installerExtras": [
+          "Uninstall StartupBot.exe"
+        ],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        }
+      },
       "verified_upgrade": {
         "installers": {
           "baseline": {
@@ -1140,25 +1404,6 @@
           },
           "limits": "Synthetic profile; theme PASS; workspace PASS; no due-time routine, companion, or live-provider test"
         }
-      },
-      "verified_windows_payload": {
-        "architecture": "x64",
-        "installer": "StartupBot-1.0.0-Setup.exe",
-        "installer_sha256": "00573af9e024786a9a0862d8b4eebbc21abb9b076710c6ff59a210d07e8504fc",
-        "status": "PASS",
-        "files": 2380,
-        "bytes": 720102848,
-        "manifestSha256": "96232bc34b5e9a1a26eac86852b12fb6d747cab68f4cd412e311408439748442",
-        "installerExtras": [
-          "Uninstall StartupBot.exe"
-        ],
-        "packaged_desktop": "PASS",
-        "restart": "PASS",
-        "signed_inbox": {
-          "signedInvites": 1,
-          "unsignedInvites": 0,
-          "invalidProofs": 0
-        }
       }
     },
     {
@@ -1209,6 +1454,24 @@
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48753509067/artifacts/16507425426"
         }
       ],
+      "verified_macos_payload": {
+        "architecture": "x64",
+        "installer": "StartupBot-1.0.0-x64.dmg",
+        "installer_sha256": "bf69cf2236c732c2e19d23cfc36a9e0a27f63ec3f11253b68cfc93e8f195933e",
+        "status": "PASS",
+        "files": 2576,
+        "bytes": 636487532,
+        "manifestSha256": "b2e52d452f0b06ff31c7874f80981cbc110597f0937c2006804a4e39e8021811",
+        "installerExtras": [],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        },
+        "qualification": "native-smoke-pass"
+      },
       "verified_windows_payload": {
         "architecture": "arm64",
         "installer": "StartupBot-1.0.0-arm64-Setup.exe",
@@ -1227,24 +1490,6 @@
           "unsignedInvites": 0,
           "invalidProofs": 0
         }
-      },
-      "verified_macos_payload": {
-        "architecture": "x64",
-        "installer": "StartupBot-1.0.0-x64.dmg",
-        "installer_sha256": "bf69cf2236c732c2e19d23cfc36a9e0a27f63ec3f11253b68cfc93e8f195933e",
-        "status": "PASS",
-        "files": 2576,
-        "bytes": 636487532,
-        "manifestSha256": "b2e52d452f0b06ff31c7874f80981cbc110597f0937c2006804a4e39e8021811",
-        "installerExtras": [],
-        "packaged_desktop": "PASS",
-        "restart": "PASS",
-        "signed_inbox": {
-          "signedInvites": 1,
-          "unsignedInvites": 0,
-          "invalidProofs": 0
-        },
-        "qualification": "native-smoke-pass"
       }
     },
     {
@@ -1937,6 +2182,24 @@
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746017123/artifacts/16501193644"
         }
       ],
+      "verified_macos_payload": {
+        "architecture": "x64",
+        "installer": "StartupBot-1.0.0-x64.dmg",
+        "installer_sha256": "3e99d3780338de1451d959185d237ce0e138587f627fc3213a94902053a6d0ed",
+        "status": "PASS",
+        "files": 2571,
+        "bytes": 636484916,
+        "manifestSha256": "bdb400a208d08553faa05ebf48fc3f4cced5d6e7f52c584ba5166093f06f99a7",
+        "installerExtras": [],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        },
+        "qualification": "native-smoke-pass"
+      },
       "verified_windows_payload": {
         "architecture": "arm64",
         "installer": "StartupBot-1.0.0-arm64-Setup.exe",
@@ -1955,24 +2218,6 @@
           "unsignedInvites": 0,
           "invalidProofs": 0
         }
-      },
-      "verified_macos_payload": {
-        "architecture": "x64",
-        "installer": "StartupBot-1.0.0-x64.dmg",
-        "installer_sha256": "3e99d3780338de1451d959185d237ce0e138587f627fc3213a94902053a6d0ed",
-        "status": "PASS",
-        "files": 2571,
-        "bytes": 636484916,
-        "manifestSha256": "bdb400a208d08553faa05ebf48fc3f4cced5d6e7f52c584ba5166093f06f99a7",
-        "installerExtras": [],
-        "packaged_desktop": "PASS",
-        "restart": "PASS",
-        "signed_inbox": {
-          "signedInvites": 1,
-          "unsignedInvites": 0,
-          "invalidProofs": 0
-        },
-        "qualification": "native-smoke-pass"
       }
     },
     {
@@ -3326,6 +3571,46 @@
   "verified_docker_checks": [
     {
       "event": "pull_request",
+      "pull_request_head_sha": "61333f92edc3ad400d1b51d902b0ea5ff3fc7aba",
+      "run_id": 48795314195,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48795314195",
+      "jobs": [
+        {
+          "name": "arm64 image + boot smoke",
+          "conclusion": "success",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48795314195/job/150018788972",
+          "tested_checkout_sha": "79a8da4beffca9e95865aac9cfd4cac19c3e85dc"
+        },
+        {
+          "name": "build image + boot smoke",
+          "conclusion": "success",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48795314195/job/150018789713",
+          "tested_checkout_sha": "79a8da4beffca9e95865aac9cfd4cac19c3e85dc"
+        }
+      ]
+    },
+    {
+      "event": "pull_request",
+      "pull_request_head_sha": "592c605bc60a1d32cdf368e50068bbbff23e6304",
+      "run_id": 48791200954,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791200954",
+      "jobs": [
+        {
+          "name": "arm64 image + boot smoke",
+          "conclusion": "success",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791200954/job/150004421575",
+          "tested_checkout_sha": "366b206abeacee6e20bb5c4c0c4fe90f8a02d17e"
+        },
+        {
+          "name": "build image + boot smoke",
+          "conclusion": "success",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48791200954/job/150004421770",
+          "tested_checkout_sha": "366b206abeacee6e20bb5c4c0c4fe90f8a02d17e"
+        }
+      ]
+    },
+    {
+      "event": "pull_request",
       "pull_request_head_sha": "fa42081bcc43380a8686903617d325c44691c4ae",
       "run_id": 48784325823,
       "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48784325823",
@@ -3851,6 +4136,40 @@
       }
     }
   },
+  "local_packaged_lifecycle": {
+    "source_sha": "fa42081bcc43380a8686903617d325c44691c4ae",
+    "platform": "darwin",
+    "arch": "arm64",
+    "app": "fresh electron-builder internal macOS ARM application",
+    "status": "PASS",
+    "restart": {
+      "status": "PASS",
+      "phoneKeyRecovery": "NOT RUN",
+      "sameBotAndThread": true,
+      "workRequestId": "55726deb-2e76-41e0-83a7-d32ce7e3981c",
+      "noReplayObservedMs": 3000,
+      "fileRetained": true,
+      "fullAccessRetained": true,
+      "theme": "PASS",
+      "workspace": "PASS"
+    },
+    "credential_backend": "Chromium per-process --use-mock-keychain, temporary HOME, both launches; hosted native default Keychain acceptance tracked separately",
+    "negative_control": "Two full local smoke attempts against an empty HOME with the native default Keychain deferred shutdown. A process sample recorded SecKeychainItemCreateFromContent waiting on defaultKeychainUI and AuthorizationCopyRights. The same two-launch test passed with process-local credential storage. Hosted tests retain the default system Keychain."
+  },
+  "candidate_packaged_template_smoke": {
+    "status": "PASS",
+    "platform": "darwin",
+    "arch": "arm64",
+    "files": [
+      "sales-helper/bot.md",
+      "sales-helper/skills/pricing/SKILL.md"
+    ],
+    "zipSha256": "9829d0e44807954706a9ad1f13b39f955514a812a0a27300810c155e24a55bca",
+    "skillSha256": "a4e9882ed058ac7c9dd1ad4c1efd740365d8a639131c16fef7f0b520fcf9a819",
+    "packaged_source_sha": "fa42081bcc43380a8686903617d325c44691c4ae",
+    "smoke_script_sha": "3824c29b3dcebe80bf91cbe6b97e209c85aaf77d",
+    "runtime": "Installed package server staged by scripts/smoke-packaged-server.mjs on native Apple Silicon."
+  },
   "windows_x64_packed_read_helper": {
     "source_sha": "fa42081bcc43380a8686903617d325c44691c4ae",
     "run_id": 48784400137,
@@ -3899,39 +4218,5 @@
       "installation": "BLOCKED: owner provisioning required",
       "TestFlight": "NOT UPLOADED"
     }
-  },
-  "local_packaged_lifecycle": {
-    "source_sha": "fa42081bcc43380a8686903617d325c44691c4ae",
-    "platform": "darwin",
-    "arch": "arm64",
-    "app": "fresh electron-builder internal macOS ARM application",
-    "status": "PASS",
-    "restart": {
-      "status": "PASS",
-      "phoneKeyRecovery": "NOT RUN",
-      "sameBotAndThread": true,
-      "workRequestId": "55726deb-2e76-41e0-83a7-d32ce7e3981c",
-      "noReplayObservedMs": 3000,
-      "fileRetained": true,
-      "fullAccessRetained": true,
-      "theme": "PASS",
-      "workspace": "PASS"
-    },
-    "credential_backend": "Chromium per-process --use-mock-keychain, temporary HOME, both launches; hosted native default Keychain acceptance tracked separately",
-    "negative_control": "Two full local smoke attempts against an empty HOME with the native default Keychain deferred shutdown. A process sample recorded SecKeychainItemCreateFromContent waiting on defaultKeychainUI and AuthorizationCopyRights. The same two-launch test passed with process-local credential storage. Hosted tests retain the default system Keychain."
-  },
-  "candidate_packaged_template_smoke": {
-    "status": "PASS",
-    "platform": "darwin",
-    "arch": "arm64",
-    "files": [
-      "sales-helper/bot.md",
-      "sales-helper/skills/pricing/SKILL.md"
-    ],
-    "zipSha256": "9829d0e44807954706a9ad1f13b39f955514a812a0a27300810c155e24a55bca",
-    "skillSha256": "a4e9882ed058ac7c9dd1ad4c1efd740365d8a639131c16fef7f0b520fcf9a819",
-    "packaged_source_sha": "fa42081bcc43380a8686903617d325c44691c4ae",
-    "smoke_script_sha": "3824c29b3dcebe80bf91cbe6b97e209c85aaf77d",
-    "runtime": "Installed package server staged by scripts/smoke-packaged-server.mjs on native Apple Silicon."
   }
 }

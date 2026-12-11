@@ -2569,5 +2569,25 @@
       "scripts/testing/cloud-sleep-wake.e2e.test.ts"
     ],
     "candidate_sha256": "f13785be1533b26ab504811684dc1686c0aa7e419e6d3530e520cf2b0ca992a8"
+  },
+  "server/self-help-features.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Assert the StartupBot default-on Skills library, explicit disablement, and the separate skill authoring requirement for review.",
+    "evidence": [
+      "server/self-help-features.test.ts",
+      "server/self-help-features.ts",
+      "server/skill-library.ts"
+    ],
+    "candidate_sha256": "df4ded28f5f9f98e7560aa910ecac202e07e6bcf849236a6de45ddd09b1d6c3a"
+  },
+  "server/verification-fixture.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Prove the fixture detects only its scripted Claude and fails closed without the independently installed Grok Build SDK.",
+    "evidence": [
+      "server/verification-fixture.e2e.test.ts",
+      "scripts/control-omb.ts",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
+    ],
+    "candidate_sha256": "24be2d0cdf78820da040dbacc3b869587913bb1871ad89fde7ef511b697f6197"
   }
 }

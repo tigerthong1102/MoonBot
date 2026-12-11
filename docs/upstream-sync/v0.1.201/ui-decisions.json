@@ -1157,6 +1157,33 @@
     "reason": "Retain the full runtime and locale brand scans. Accept only the exact legacy launcher marker and path, extension session label and cache ownership signature needed for compatibility.",
     "source_sha256": "277b784be002b275f5bb896e4e7b524ad610a3f7f2374415a79f86af575ec53b"
   },
+  "server/announcements/release-notes.test.ts": {
+    "candidate_blob": "2f69b9a050f37f7ddbcae6d0bc4abe935f3aeaf3",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "announcements/releases.json"
+    ],
+    "reason": "Compare the bundled StartupBot notes to the published product file, including an empty publication, while retaining freshness, sorting, size and remote-cache tests.",
+    "source_sha256": "0c3ae2019e91d751907abeba312d7eee0a3efa4265d129bec0b21e0c8cbc042a"
+  },
+  "server/attachment-references.test.ts": {
+    "candidate_blob": "fb078658fbb87a84fa22a2eebbf20b86cf477d08",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/attachment-references.ts"
+    ],
+    "reason": "Exercise a persisted upload hold and a hold acquired between removals while a genuinely unreferenced file is removed.",
+    "source_sha256": "0f6634b0d9ae4d45524cf0c447865ff830b46257505869d72cdf6274ee57c956"
+  },
+  "server/attachment-references.ts": {
+    "candidate_blob": "ec58edd3ca1ffae89f0f07d4addeeaf5ff32c850",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/app-settings.e2e.test.ts"
+    ],
+    "reason": "Batch cleanup checks durable upload references from cleared conversations immediately before removing each batch, preserving files across restart and deletion of related forks.",
+    "source_sha256": "dc0936fbcf884ef5726da84483fdd5e9164c53726aed2af0730718ecbb1f5e8b"
+  },
   "server/boat-recovery.ts": {
     "candidate_blob": "1bae3d3b649bb4e61651704aa2d80097fd2d832a",
     "category": "imported_with_adaptation",
@@ -2100,6 +2127,42 @@
     "reason": "Use StartupBot or the explicit Chrome extension role in skill integrity diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
     "source_sha256": "0af291db69d7e7a9e0e761c9399c699feff8ca201aa085276a67aa2ad2a6e774"
   },
+  "server/skills-library-default.test.ts": {
+    "candidate_blob": "efffa9da893a8728b794e56c1acafee9b9eeb7a0",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-library.ts"
+    ],
+    "reason": "Exercise the product default and explicit opt-out while preserving checks for review, one-way migration, private files, and tamper detection.",
+    "source_sha256": "d86c5cf29e98453f54632350faa8beb37e614a8a4801783164b94b3ceb848917"
+  },
+  "server/startupbot-skill-catalog.test.ts": {
+    "candidate_blob": "8569f1804de5d28323cfc27775694e33d443a10d",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/startupbot-skill-catalog.ts"
+    ],
+    "reason": "Exercise a real prior-product media package upgrade and verify approval and updated provider instructions alongside existing historical and customized package coverage.",
+    "source_sha256": "6c6cae46ed836afe8c7fa974426adbcbf72c82989c62871a4b3e8c31728513d3"
+  },
+  "server/startupbot-skill-catalog.ts": {
+    "candidate_blob": "79a1019a8f5fb400262b250ed7088e7cd1b99c7c",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/startupbot-skill-catalog.test.ts"
+    ],
+    "reason": "Recognize the exact previous product media folder digest for the corrected provider guide; the installed instructions, source and every reviewed byte remain subject to existing verification.",
+    "source_sha256": "80b43917bff2314658128d650383cfdc389a47db5afcaeb278094aa240acf0de"
+  },
+  "server/testing/fixtures/skill-audit-before.json": {
+    "candidate_blob": "09354ac182290c4231acbf61d67bc165a94e218c",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/startupbot-skill-catalog.test.ts"
+    ],
+    "reason": "Restore the historic provider setup guide from the preceding product tree in old media fixtures so their authenticated digests remain reproducible.",
+    "source_sha256": "2361e8231209683f845a7e343652c6826b634c4bae1b8ccfa147652ee044f18c"
+  },
   "server/tool-result-spill.ts": {
     "candidate_blob": "c068fd28c8e652f62148365513efefe5139a80ea",
     "category": "imported_with_adaptation",
@@ -2110,6 +2173,15 @@
     ],
     "reason": "Derive a hook output path with the same raw thread, turn and item key for the persisted evidence reader and retention scanner.",
     "source_sha256": "e490a40ce5a5d1e59cb56c0de7358da0c60114ff53141b9948b85713671fd95c"
+  },
+  "server/transcript-rows.ts": {
+    "candidate_blob": "327187eaa5aa43f1d659f9f1062b0aa4f8de4450",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/app-settings.e2e.test.ts"
+    ],
+    "reason": "Index persisted upload holds by name to support exact indexed retention checks across conversations during batch cleanup.",
+    "source_sha256": "7cda71c182c16fd1f1a2fcc5337a2835291a34f3524f439c1b77563e627d9c73"
   },
   "server/user-errors.ts": {
     "candidate_blob": "63216c034233a6b0323afb08c68f08ea14181ffa",

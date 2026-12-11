@@ -18,7 +18,7 @@ const { learnSource } = await import("./skill-learn.ts");
 const { flushDecisionLog } = await import("./decision-log.ts");
 const { personKey } = await import("./person-key.ts");
 const { workspaceDir } = await import("./workspace.ts");
-const { saveWorkflowSkill, workflowSkillsPrompt } = await import("./skill-burger/store.ts");
+const { saveWorkflowSkill, setWorkflowEveryChat, workflowSkillsPrompt } = await import("./skill-burger/store.ts");
 const { DATA_DIR } = await import("./config.ts");
 
 type Bot = { id: string; name: string; color: string; threadId: string; createdBy?: string; reportsTo?: string; home?: unknown };
@@ -147,6 +147,9 @@ describe("a skill on all of the person's bots", () => {
     const root = mkdtempSync(join(tmpdir(), "burger-"));
     const saved = saveWorkflowSkill({ workflow: { version: 1, summary: "Send the weekly report", args: {}, steps: [{ id: "s1", kind: "ai", deterministic: false, label: "Write it", prompt: "Write it." }] } as never, place: { botId: chief.id }, botIds: [chief.id], name: "weekly-report", root });
     if ("error" in saved) throw new Error(saved.error);
+    expect(workflowSkillsPrompt(chief.id, root)).toBe("");
+    const shared = setWorkflowEveryChat({ name: saved.name, sha256: saved.sha256, everyChat: true, botId: chief.id, botIds: [chief.id], root });
+    expect(shared).toMatchObject({ everyChat: true });
     expect(workflowSkillsPrompt(chief.id, root)).toContain("- weekly-report:");
     expect(workflowSkillsPrompt(chief.id, root, new Set(["weekly-report"]))).toBe("");
   });

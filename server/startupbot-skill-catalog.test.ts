@@ -59,6 +59,25 @@ it("upgrades verified audit snapshots while preserving approvals and customized 
   }
 });
 
+it("upgrades the previous provider setup guide only on an intact media skill", () => {
+  const root = mkdtempSync(join(tmpdir(), "startupbot-media-provider-guide-"));
+  try {
+    const catalog = join(root, "catalog"), library = join(root, "library");
+    cpSync("skills/catalog/media-use", join(catalog, "media-use"), { recursive: true });
+    const guide = "references/setup-providers.md";
+    writeFileSync(join(catalog, "media-use", guide), Buffer.from(auditSnapshot["media-use-file-safety-previous/" + guide]!, "base64"));
+    const entries = JSON.parse(readFileSync("skills/catalog/index.json", "utf8")).filter((entry: { name: string }) => entry.name === "media-use");
+    writeFileSync(join(catalog, "index.json"), JSON.stringify(entries));
+    expect(installStartupBotSkillCatalog({ catalog, root: library })).toEqual({ installed: 1, failed: [] });
+    expect(setLibrarySkillReviewState("media-use", "approved", library)).not.toHaveProperty("error");
+    expect(installStartupBotSkillCatalog({ root: library })).toEqual({ installed: catalogSize, failed: [] });
+    expect(readSkillLibraryIndex(library)["media-use"].reviewState).toBe("approved");
+    expect(readFileSync(join(library, "skills/media-use", guide), "utf8")).toEqual(readFileSync(join("skills/catalog/media-use", guide), "utf8"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it("upgrades the merged media skill and preserves approval", () => {
   const root = mkdtempSync(join(tmpdir(), "startupbot-media-security-upgrade-"));
   try {

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AppConfig } from "./config.ts";
 
 // config.ts resolves DATA_DIR at import time; isolate before importing.
 process.env.OMB_DATA_DIR = mkdtempSync(join(tmpdir(), "omb-skills-library-default-"));
@@ -19,9 +18,10 @@ const SKILL = (name: string, body = "Do the thing.") =>
 const unique = (prefix: string) => `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
 
 describe("skills library default", () => {
-  it("stays off when no config asks for it", () => {
-    expect(library.skillsLibraryEnabled(config.parseStoredConfig({}))).toBe(false);
-    expect(library.skillsLibraryEnabled(config.parseStoredConfig({ features: { browser: true } }))).toBe(false);
+  it("is enabled by default and honors an explicit opt-out", () => {
+    expect(library.skillsLibraryEnabled(config.parseStoredConfig({}))).toBe(true);
+    expect(library.skillsLibraryEnabled(config.parseStoredConfig({ features: { browser: true } }))).toBe(true);
+    expect(library.skillsLibraryEnabled(config.parseStoredConfig({ features: { skillsLibrary: false } }))).toBe(false);
   });
 
   it("leaves every per-bot file exactly where a release without the library reads it while off", () => {
@@ -33,7 +33,7 @@ describe("skills library default", () => {
     const file = skills.readSkillFile(bot, name);
 
     // The boot wiring only runs the sweep behind features.skillsLibrary.
-    if (library.skillsLibraryEnabled({} as AppConfig)) {
+    if (library.skillsLibraryEnabled(config.parseStoredConfig({ features: { skillsLibrary: false } }))) {
       migration.runSkillsLibraryBootSweep({ bots: [{ id: bot }] });
     }
 

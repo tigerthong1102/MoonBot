@@ -22,6 +22,8 @@ export type MessageRows = (after: number, limit: number) => readonly MessageRow[
 export interface AttachmentReferencesDeps {
   /** A reader for one pass. The default reads messages.db, and throws when the database was reopened during the pass. */
   rows?: () => MessageRows;
+  /** Exact upload names kept when the owner clears a transcript while retaining its files. */
+  retained?: (names: readonly string[]) => readonly string[];
   watchWrites?: (listener: (json: string) => void) => () => void;
   now?: () => number;
   /** Gives the event loop back between slices. */
@@ -206,7 +208,10 @@ export function createAttachmentReferences(deps: AttachmentReferencesDeps = {}):
         for (let at = 0; at < left.length; at += batch) {
           if (now() - started >= sliceMs) { await pause(); started = now(); }
           const going = left.slice(at, at + batch).filter((name) => !found.has(name));
-          try { if (going.length) removed += request.remove(going); } catch { /* the remover warns for itself */ }
+          if (!going.length) continue;
+          const kept = new Set(deps.retained?.(going));
+          const unreferenced = going.filter((name) => !kept.has(name));
+          try { if (unreferenced.length) removed += request.remove(unreferenced); } catch { /* the remover warns for itself */ }
         }
         request.resolve(removed);
       }
@@ -242,4 +247,9 @@ export function createAttachmentReferences(deps: AttachmentReferencesDeps = {}):
 }
 
 /** The server's one: every clean-up shares it, so only one pass over messages.db runs at a time. */
-export const attachmentReferences = createAttachmentReferences();
+export const attachmentReferences = createAttachmentReferences({
+  retained(names) {
+    const rows = prepared("SELECT DISTINCT name FROM retained_uploads WHERE name IN (SELECT value FROM json_each(?))").all(JSON.stringify(names));
+    return rows.map((row) => String(row.name));
+  },
+});

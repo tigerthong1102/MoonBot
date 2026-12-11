@@ -78,6 +78,21 @@ describe("which uploads no remaining message names", () => {
     expect(pauses).toBeGreaterThan(1);
   });
 
+  it("keeps retained uploads, including a transcript cleared between removal batches", async () => {
+    const retained = new Set(["first.png"]);
+    const removed: string[] = [];
+    const references = createAttachmentReferences({
+      rows: rowsOf([]), batch: 1, sliceMs: 0,
+      retained: (names) => names.filter((name) => retained.has(name)),
+    });
+    await references.removeUnreferenced(["first.png", "gone.png", "later.png"], (names) => {
+      removed.push(...names);
+      retained.add("later.png");
+      return names.length;
+    });
+    expect(removed).toEqual(["gone.png"]);
+  });
+
   it("removes nothing when the pass cannot finish", async () => {
     const references = createAttachmentReferences({ rows: () => () => { throw new Error("messages.db was reopened during the check"); } });
     const going: string[] = [];

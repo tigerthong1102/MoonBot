@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import publishedFeed from "../../announcements/releases.json" with { type: "json" };
 import { compareVersions } from "../../shared/announcements.ts";
 import { RELEASES_URL, type ReleaseFeed } from "../../shared/release-notes.ts";
 import { ANNOUNCEMENTS_DISABLE_ENV } from "./remote-file.ts";
@@ -24,7 +25,7 @@ function subject(options: { fetch?: typeof fetch; dir?: string; env?: NodeJS.Pro
 }
 
 it("bundles the repository's file: newest first, at most twenty, and well under the size an install reads", () => {
-  expect(BUNDLED_RELEASES.releases.length).toBeGreaterThan(0);
+  expect(BUNDLED_RELEASES.releases).toEqual(publishedFeed.releases);
   expect(BUNDLED_RELEASES.releases.length).toBeLessThanOrEqual(20);
   const versions = BUNDLED_RELEASES.releases.map((entry) => entry.version);
   expect([...versions].sort((a, b) => compareVersions(b, a) ?? 0)).toEqual(versions);

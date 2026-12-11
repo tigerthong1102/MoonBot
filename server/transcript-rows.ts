@@ -11,6 +11,7 @@ export const TRANSCRIPT_RETENTION_SCHEMA = `
     CREATE INDEX IF NOT EXISTS report_section_sources ON report_sections(source_thread);
     CREATE TABLE IF NOT EXISTS cleared_transcripts (thread_id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS retained_uploads (thread_id TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (thread_id, name));
+    CREATE INDEX IF NOT EXISTS retained_upload_names ON retained_uploads(name);
     CREATE TABLE IF NOT EXISTS retained_chat_docs (
       thread_id TEXT NOT NULL, doc TEXT NOT NULL, PRIMARY KEY (thread_id, doc)
     );

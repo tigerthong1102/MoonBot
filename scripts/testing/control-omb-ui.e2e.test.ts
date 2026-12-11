@@ -130,13 +130,26 @@ describe("control-omb ui drives the real renderer", () => {
     await ui("click", info.ui, "--name", "Open Pepper's profile");
     await openPanelMore(info.ui);
     await ui("click", info.ui, "--name", "Find in conversation");
+    await ui("eval", info.ui, "--js", `(() => {
+      const row = [...document.querySelectorAll('[data-mid]')].find(el => el.textContent.includes('Find the striped zebra'));
+      if (!row) throw new Error("Expected the sent message to be visible before searching");
+      window.searchBubbleFlashed = false;
+      const observer = new MutationObserver(() => {
+        const bubble = row.querySelector('[data-chat-bubble]');
+        if (!bubble || row.querySelector('.ring-2') !== bubble) return;
+        window.searchBubbleFlashed = bubble.getBoundingClientRect().width < row.lastElementChild.getBoundingClientRect().width;
+        observer.disconnect();
+      });
+      observer.observe(row, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      return true;
+    })()`);
     await ui("type", info.ui, "--name", "Find in this conversation", "--text", "zebra");
     const highlighted = async () => (await ui("eval", info.ui, "--js", "[...CSS.highlights.get('search-result-text') ?? []][0]?.toString() ?? null")).result;
     await expect.poll(async () => (await ui("snapshot", info.ui)).snapshot, { timeout: 10_000 }).toContain("1 of 1");
     expect((await ui("snapshot", info.ui)).snapshot).not.toContain("Show less");
     mkdirSync(evidenceDir, { recursive: true });
     await ui("screenshot", info.ui, "--out", join(evidenceDir, "search-result.png"));
-    await expect.poll(async () => (await ui("eval", info.ui, "--js", "(() => { const row = [...document.querySelectorAll('[data-mid]')].find(el => el.textContent.includes('Find the striped zebra')); const bubble = row?.querySelector('[data-chat-bubble]'); return !!bubble && row.querySelector('.ring-2') === bubble && bubble.getBoundingClientRect().width < row.lastElementChild.getBoundingClientRect().width; })()")).result, { timeout: 10_000 }).toBe(true);
+    await expect.poll(async () => (await ui("eval", info.ui, "--js", "window.searchBubbleFlashed")).result, { timeout: 10_000 }).toBe(true);
     await expect.poll(highlighted, { timeout: 10_000 }).toBe("zebra");
     await ui("type", info.ui, "--name", "Message Pepper", "--text", `${"hay ".repeat(160)}saffron`);
     await ui("press", info.ui, "--keys", "Enter");

@@ -3143,5 +3143,14 @@
     ],
     "reason": "Recover archived waits before subscribing to changes, release the watcher on disposal, and keep the boot ordering requirement in executable tests.",
     "candidate_sha256": "4022a7629f40de4938671715deecdad277aa58d0ef0753a9c8820375d45a1ad2"
+  },
+  "scripts/testing/control-omb-ui.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The Chromium fixture observes the short-lived search ring on the actual message bubble while the search executes. Slow accessibility snapshots or screenshot capture cannot erase the recorded observation. It also checks bubble width, text range, and long-message scrolling.",
+    "evidence": [
+      "scripts/testing/control-omb-ui.e2e.test.ts",
+      "src/lib/focus-message.ts"
+    ],
+    "candidate_sha256": "d96b005a073846afd73cb392e8f4050ef90b82e48f47882c5a840be2b4533eaa"
   }
 }

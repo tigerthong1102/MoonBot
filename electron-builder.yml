@@ -33,6 +33,7 @@ afterPack: ./scripts/after-pack.mjs
 # shipped in Resources and run on Electron's own Node via
 # ELECTRON_RUN_AS_NODE (the agentcal-hq pattern).
 files:
+  - shared/service-hosts.mjs
   - electron/**
   - "!electron/**/*.test.*"
   - "!electron/**/*.node-test.*"

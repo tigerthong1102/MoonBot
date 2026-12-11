@@ -3562,5 +3562,13 @@
       "server/share.e2e.test.ts"
     ],
     "candidate_sha256": "70402048191b2a80a4c7caff19bbe7674ff574a5ad18254f5be37dee535e7d7d"
+  },
+  "server/bot-moves-places.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Run all 200 deterministic three-place sequences as independently timed tests with per-seed durable fixture cleanup. The event schedule and all assertions are preserved.",
+    "evidence": [
+      "server/bot-moves-places.test.ts"
+    ],
+    "candidate_sha256": "2b744d37ac64eeecae780e2fe1359ddaac8e35fe7f89ac4ab8114591bf20e4b6"
   }
 }

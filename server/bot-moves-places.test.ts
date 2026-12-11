@@ -197,13 +197,10 @@ describe("pointing a line at where its bot lives now", () => {
   });
 });
 
-// The invariant (bot-moves.ts, top) over three places: in any order of the steps a move runs, lapses, crashes and stopped
-// tries, the bot is never live in two of them; it is live in none only while a move holds it; a move past its first
-// switch only goes forward; and a try after all of it ends with the bot live where it went, every other place a line
-// that names that place. The side whose hold can lapse (a server, My Cloud) switches first; from a computer, either.
-it("the invariant, three places: one live copy at every point of any sequence of moves, lapses, crashes and stopped tries", async () => {
+describe("one live copy across moves, lapses, crashes and stopped tries", () => {
   const random = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  for (let seed = 1; seed <= 200; seed++) {
+  const seeds = Array.from({ length: 200 }, (_, index) => index + 1);
+  it.each(seeds)("keeps a single live copy across three places for seed %i", async (seed) => {
     const next = random(seed);
     const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
     const start = pick(KINDS);
@@ -275,5 +272,5 @@ it("the invariant, three places: one live copy at every point of any sequence of
     expect(journal.trips, said()).toBe(trips + 1);
     expect(KINDS.filter((kind) => live(places[kind])), said()).toEqual([going]);
     for (const kind of KINDS) if (kind !== going && scoutOf(places[kind])) expect(scoutOf(places[kind]), `${said()}: ${kind}`).toMatchObject({ hidden: true, movedTo: { state: "moved", team: TEAMS[going] } });
-  }
+  });
 });

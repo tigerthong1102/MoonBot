@@ -43,7 +43,7 @@ describe("a turn's Email tools", () => {
     const dataDir = mkdtempSync(join(tmpdir(), "omb-mail-host-")); dirs.push(dataDir);
     const service = createEmailService({ dataDir, publicOnly: false, guard: openGuard });
     let change: (event: { type: string; threadId?: string; botId?: string }) => void = () => {};
-    createEmailHost({ service, dataDir, bot: () => null, inRoom: () => false, appendMessage: () => {}, onChange: (listener) => { change = listener; } });
+    createEmailHost({ markOutside: () => {}, service, dataDir, bot: () => null, inRoom: () => false, appendMessage: () => {}, onChange: (listener) => { change = listener; } });
     const file = (bot: string, thread: string) => { const folder = boxUploadsDir(dataDir, bot, thread); mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, "a.pdf"), "x"); return join(folder, "a.pdf"); };
     const [one, two, three] = [file("b1", "t1"), file("b1", "t2"), file("b2", "t3")];
     change({ type: "thread.deleted", threadId: "t1" });

@@ -25,6 +25,8 @@ overrides:
   # Mammoth and plist allow an @xmldom/xmldom inside GHSA-x4fp-j954-r2f4 (crafted end tags spin the parser).
   "@xmldom/xmldom": 0.8.15
   dompurify: 3.5.1
+  katex: 0.18.2
+  "terser@>=5 <5.51.3": 5.51.3
   fast-uri: 3.1.9
   source-map-js: 1.2.2
   # zca-js 2.2 needs the CommonJS default export.

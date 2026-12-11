@@ -2,7 +2,7 @@
 // renderer never fetches from GitHub itself, so the catalog route reads each picture here (https to
 // raw.githubusercontent.com only, no redirects, 64 KB at most, checked to be the picture its name says) and hands it on
 // as a data: URL. A picture that can't be read is left out this time, and the card draws that bot's mascot instead.
-import { TEAM_LIBRARY_RAW_ROOT, type TeamCatalog } from "./team-library.ts";
+import { teamCatalogConfigured, TEAM_LIBRARY_RAW_ROOT, type TeamCatalog } from "./team-library.ts";
 
 type Fetcher = typeof fetch;
 
@@ -39,6 +39,7 @@ async function readPicture(path: string, fetcher: Fetcher): Promise<string | nul
 
 /** The catalog with each named picture read into a data: URL, or left out. */
 export async function withCatalogPictures(catalog: TeamCatalog, fetcher: Fetcher = fetch): Promise<TeamCatalog> {
+  if (!teamCatalogConfigured && fetcher === fetch) return catalog;
   const paths = [...new Set(catalog.teams.flatMap((team) => (team.avatars ?? []).flatMap((face) => (face.picture ? [face.picture] : []))))]
     .slice(0, MAX_PICTURES);
   await Promise.all(paths.filter((path) => !cache.has(path)).map(async (path) => {

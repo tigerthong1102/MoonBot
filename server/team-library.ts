@@ -4,8 +4,10 @@ import { PACKAGE_V1_VERSION } from "../shared/package-format.ts";
 import { fetchGithubFolder } from "./share-github.ts";
 import { parseTeamManifest, type ParsedTeamManifest } from "./team-manifest.ts";
 
-export const TEAM_LIBRARY_REPOSITORY = "https://github.com/milind-soni/openmausbot-teams";
-export const TEAM_LIBRARY_RAW_ROOT = "https://raw.githubusercontent.com/milind-soni/openmausbot-teams/main";
+const catalogSource = (process.env.STARTUPBOT_TEAM_CATALOG ?? "").match(/^([A-Za-z0-9-]+\/[A-Za-z0-9_.-]+)@([a-f0-9]{40})$/);
+export const teamCatalogConfigured = Boolean(catalogSource);
+export const TEAM_LIBRARY_REPOSITORY = `https://github.com/${catalogSource?.[1] ?? "tigerthong1102/MoonBot"}`;
+export const TEAM_LIBRARY_RAW_ROOT = `https://raw.githubusercontent.com/${catalogSource?.[1] ?? "tigerthong1102/MoonBot"}/${catalogSource?.[2] ?? "main"}`;
 export const TEAM_LIBRARY_CATALOG_URL = `${TEAM_LIBRARY_RAW_ROOT}/catalog.json`;
 
 // Templates published from MausBot are merged into the catalog automatically, so it grows by several a day.
@@ -205,6 +207,7 @@ async function fetchText(url: string, maxBytes: number, fetcher: Fetcher): Promi
 }
 
 export async function fetchTeamCatalog(fetcher: Fetcher = fetch): Promise<TeamCatalog> {
+  if (!teamCatalogConfigured && fetcher === fetch) return { format: "openmaus.catalog", version: 1, repositoryUrl: TEAM_LIBRARY_REPOSITORY, teams: [] };
   return parseTeamCatalog(await fetchJson(TEAM_LIBRARY_CATALOG_URL, MAX_CATALOG_BYTES, fetcher));
 }
 

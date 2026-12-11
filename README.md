@@ -7,8 +7,8 @@
 [startupbot.ai](https://startupbot.ai) · [Source](https://github.com/tigerthong1102/MoonBot)
 
 StartupBot is an open-source fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot).
-It retains the upstream OSS features while the StartupBot branding and distribution are being developed.
-StartupBot releases are not yet available from this repository.
+It adds native mobile apps, private AI Twin memory and Vietnamese business workflows.
+No public StartupBot download is available from this repository.
 
 <br>
 

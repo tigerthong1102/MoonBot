@@ -1,5 +1,8 @@
 # Licensing
 
+StartupBot distributes the filtered open-source edition of OpenMausBot. The vendor commit, exclusion manifest, historical object audit and synchronization procedure are recorded in [the integration documentation](docs/upstream-sync/README.md). The upstream licensing guide below describes the original repository. Third-party components retain their own terms. StartupBot uses its own application identity and artwork.
+
+
 OpenMausBot is open source under the [Apache License 2.0](LICENSE), with one
 carve-out and a few notes.
 

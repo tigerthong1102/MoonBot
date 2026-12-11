@@ -113,7 +113,7 @@ export class DirectPiMcp implements PiMcpClient {
   }
 
   async init(advertiseUi = false): Promise<void> {
-    const base = { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "openmausbot-pi-mcp", version: "0.1.0" } };
+    const base = { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "startupbot-pi-mcp", version: "0.1.0" } };
     if (advertiseUi) {
       try {
         await this.request("initialize", withUiExtension(base), this.startupMs);

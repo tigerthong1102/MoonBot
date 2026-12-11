@@ -201,6 +201,7 @@ COPY deploy/fly/Caddyfile deploy/fly/Caddyfile.tls deploy/fly/Caddyfile.tunnel d
 # start otherwise (codeTrustProblem), and this check refuses to build.
 # DuckDB and resvg change on a version bump, not per commit: beneath the app files.
 COPY --from=build /src/dist-native/duckdb/target ./duckdb
+COPY --from=build /src/LICENSE /src/NOTICE ./
 COPY --from=build /src/dist-server ./dist-server
 COPY --from=build /src/dist ./dist
 # The bundled skills (server/skill-library.ts reads ./skills from /app).
@@ -263,6 +264,7 @@ ARG ENGINES=""
 RUN case "$ENGINES" in *@anthropic-ai/claude-*|*@cursor/sdk*) echo "Install authorized Claude and Cursor runtimes separately" >&2; exit 1 ;; esac \
   && if [ -n "$ENGINES" ]; then HOME=/tmp/omb-build-home npm install -g --no-audit --no-fund $ENGINES && rm -rf /tmp/omb-build-home /tmp/node-compile-cache; fi
 COPY --from=build --chown=maus:maus /src/dist-native/duckdb/target ./duckdb
+COPY --from=build --chown=maus:maus /src/LICENSE /src/NOTICE ./
 COPY --from=build --chown=maus:maus /src/dist-server ./dist-server
 COPY --from=build --chown=maus:maus /src/dist ./dist
 COPY --from=build --chown=maus:maus /src/skills ./skills

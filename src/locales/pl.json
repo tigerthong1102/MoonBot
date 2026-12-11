@@ -8340,7 +8340,7 @@
   "knowledge.answerProviderUnavailable": "Wybrany model AI jest niedostępny. Sprawdź jego połączenie lub wybierz inny model i zapytaj ponownie.",
   "knowledge.answerAccess": "Nie udało się potwierdzić dostępu. Zaloguj się i sprawdź swoje uprawnienia do rozmowy i jej źródeł.",
   "knowledge.answerNetwork": "Nie udało się połączyć z serwerem na czas. Sprawdź połączenie i spróbuj ponownie.",
-  "knowledge.answerLimit": "Osiągnięto limit wydatków lub wykorzystania. Przed kolejną próbą sprawdź Ustawienia → Wykorzystanie.",
+  "knowledge.answerLimit": "Osiągnięto limit wydatków lub wykorzystania. Przed kolejną próbą sprawdź Ustawienia → Wydatki.",
   "knowledge.answerMoved": "Ten bot został przeniesiony. Otwórz go w nowej instalacji StartupBot i ponownie zadaj pytanie.",
   "knowledge.chartRow": "Wynik zapytania · wiersz {row}",
   "knowledge.chartMark": "Wykreślone wartości",

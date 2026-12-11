@@ -223,6 +223,7 @@ describe("whose GitHub sign-in a bot import uses", () => {
     vi.stubGlobal("fetch", recording);
     const store = { bot: (id: string) => (id === botId ? { id } : undefined), bots: [] } as unknown as Store;
     const routes = [createBotSkillsRoutes({
+      visibleBot: () => true,
       store,
       cfg: {} as AppConfig,
       listBotSkills: () => [],

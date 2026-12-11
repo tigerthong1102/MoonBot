@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DATA_DIR } from "./config.ts";
 import { closeMessageDb,
-  appDocRefs, clearThreadMessages, threadsReferencing, deleteThread,
+  appDocRefs, clearThreadMessages, deleteThread,
   deleteThreads,
   indexMemoryFile,
   indexedMemoryFiles,

@@ -9,4 +9,4 @@ for arch in arm64 x86_64; do
   python3 ios/check_privacy.py "$output/StartupBot.app/PrivacyInfo.xcprivacy"
   node scripts/verify-ios-simulator.mjs "$output/StartupBot.app" "$arch" "$output"
 done
-ln -s "DerivedData-$(uname -m)" mobile-artifacts/DerivedData
+ln -sfn "DerivedData-$(uname -m)" mobile-artifacts/DerivedData

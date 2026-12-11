@@ -136,7 +136,7 @@ export class InProcessMcpClient implements ChatMcpTransport {
   ): Promise<unknown[]> {
     const deadline = performance.now() + startupMs;
     const remaining = () => Math.max(0, Math.ceil(deadline - performance.now()));
-    const handshake = { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "openmausbot-chat", version: "1" } };
+    const handshake = { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "startupbot-chat", version: "1" } };
     let initialized: unknown;
     if (observer?.mount.extension) {
       try { initialized = await this.call("initialize", withUiExtension(handshake), signal, remaining(), true, startupMs); }

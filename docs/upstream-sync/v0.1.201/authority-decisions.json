@@ -1,0 +1,2146 @@
+{
+  "cloudflare/composio-broker/wrangler.jsonc": {
+    "category": "excluded_infrastructure",
+    "reason": "Uses a placeholder D1 binding, disables workers.dev and defaults to closed registration. No upstream broker account or database is selected.",
+    "evidence": [
+      "cloudflare/composio-broker/wrangler.jsonc",
+      "server/composio-broker-access.test.ts"
+    ],
+    "candidate_sha256": "6f57308dca5cccbb6603dec2476250c3d179b6d71ee101dc268c3d3a9f4c729d"
+  },
+  "cloudflare/control-plane/migrations/0019_cloud_home_push.sql": {
+    "category": "imported_with_adaptation",
+    "reason": "Applies upstream cloud-home push schema at migration 0021, after existing mobile desktop drafts and receiver grants. This preserves the fork migration sequence for upgraded databases.",
+    "evidence": [
+      "cloudflare/control-plane/migrations/0019_mobile_desktop_drafts.sql",
+      "cloudflare/control-plane/migrations/0020_mobile_receiver_grants.sql",
+      "cloudflare/control-plane/migrations/0021_cloud_home_push.sql",
+      "cloudflare/control-plane/test/migrations.test.ts",
+      "cloudflare/control-plane/test/push-cloud-homes.test.ts"
+    ],
+    "candidate_sha256": null
+  },
+  "cloudflare/control-plane/migrations/0021_cloud_home_push.sql": {
+    "category": "imported_with_adaptation",
+    "reason": "Applies upstream cloud-home push schema at migration 0021, after existing mobile desktop drafts and receiver grants. This preserves the fork migration sequence for upgraded databases.",
+    "evidence": [
+      "cloudflare/control-plane/migrations/0019_mobile_desktop_drafts.sql",
+      "cloudflare/control-plane/migrations/0020_mobile_receiver_grants.sql",
+      "cloudflare/control-plane/migrations/0021_cloud_home_push.sql",
+      "cloudflare/control-plane/test/migrations.test.ts",
+      "cloudflare/control-plane/test/push-cloud-homes.test.ts"
+    ],
+    "candidate_sha256": "c4be747fb089e1d497742f2cca7240feb4eaa57a9eb29f65f9a1010c03b3d631"
+  },
+  "cloudflare/control-plane/src/config.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires operator-supplied Worker authority and rejects upstream authentication and companion hosts. Miniflare injects isolated bindings and a synthetic mail sender.",
+    "evidence": [
+      "cloudflare/control-plane/src/config.ts",
+      "cloudflare/control-plane/test/control-plane.test.ts",
+      "cloudflare/control-plane/vitest.config.ts"
+    ],
+    "candidate_sha256": "64b003046384b26e895336e1b769478d5a051a00d899fd8905cb20dde573342f"
+  },
+  "cloudflare/control-plane/src/index.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains authenticated mobile schedule proofs, opt-in desktop draft handoff and expiry sweeping alongside the upstream installation, relay and push routes.",
+    "evidence": [
+      "cloudflare/control-plane/src/mobile-schedule-authority.ts",
+      "cloudflare/control-plane/test/mobile-desktop-drafts.test.ts",
+      "cloudflare/control-plane/test/control-plane.test.ts"
+    ],
+    "candidate_sha256": "8597faef6a86629f8c14db6e55560f0fb635da6c41c5920d382a6c401af2f4aa"
+  },
+  "cloudflare/control-plane/src/otp-rate-limit.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserves generic OTP responses and recipient throttling while narrowing the limiter dependency to the database and auth secret.",
+    "evidence": [
+      "cloudflare/control-plane/src/otp-rate-limit.ts",
+      "cloudflare/control-plane/test/control-plane.test.ts"
+    ],
+    "candidate_sha256": "dc6e50920385ed068523cdb32c586f256e6367acaba6cfda95980c2468073dba"
+  },
+  "cloudflare/control-plane/src/relay.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Issues relay descriptors only for explicitly provisioned nodes. Isolated Worker fixtures cover missing nodes and a configured local test region.",
+    "evidence": [
+      "cloudflare/control-plane/src/relay.ts",
+      "cloudflare/control-plane/test/relay.test.ts"
+    ],
+    "candidate_sha256": "ff247c485fd86ef9a6ce63061a893fa0bd903ca8885364865c0623c520f7f8f1"
+  },
+  "cloudflare/control-plane/test/control-plane.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires operator-supplied Worker authority and rejects upstream authentication and companion hosts. Miniflare injects isolated bindings and a synthetic mail sender.",
+    "evidence": [
+      "cloudflare/control-plane/test/control-plane.test.ts",
+      "cloudflare/control-plane/src/config.ts",
+      "cloudflare/control-plane/vitest.config.ts"
+    ],
+    "candidate_sha256": "f90430637a631d932a6e76d2d2a4a3b2dc0e243da64ffc8aaa136a12a4ff61f4"
+  },
+  "cloudflare/control-plane/test/endpoint-accounts.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Exercises managed endpoint allocation against synthetic endpoint accounts and zones. The deployment template carries no production account roster.",
+    "evidence": [
+      "cloudflare/control-plane/test/endpoint-accounts.test.ts",
+      "cloudflare/control-plane/wrangler.jsonc",
+      "cloudflare/control-plane/vitest.config.ts"
+    ],
+    "candidate_sha256": "2dffce7bbf77015a29498daece1eb021410a937453b349dc6a5319220b4384bb"
+  },
+  "cloudflare/control-plane/test/managed-endpoints.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Exercises managed endpoint allocation against synthetic endpoint accounts and zones. The deployment template carries no production account roster.",
+    "evidence": [
+      "cloudflare/control-plane/test/managed-endpoints.test.ts",
+      "cloudflare/control-plane/wrangler.jsonc",
+      "cloudflare/control-plane/vitest.config.ts",
+      "cloudflare/control-plane/test/endpoint-accounts.test.ts"
+    ],
+    "candidate_sha256": "8375e54d9c0e805fe39088306678f23c24c2276dd1a9b707d63bb6425641ccb2"
+  },
+  "cloudflare/control-plane/test/relay.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Issues relay descriptors only for explicitly provisioned nodes. Isolated Worker fixtures cover missing nodes and a configured local test region.",
+    "evidence": [
+      "cloudflare/control-plane/test/relay.test.ts",
+      "cloudflare/control-plane/src/relay.ts"
+    ],
+    "candidate_sha256": "95c3a2467610716d0dd59f84631113aa3088fa92f79ab5b89f8c854ffceff9fe"
+  },
+  "cloudflare/control-plane/vitest.config.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires operator-supplied Worker authority and rejects upstream authentication and companion hosts. Miniflare injects isolated bindings and a synthetic mail sender.",
+    "evidence": [
+      "cloudflare/control-plane/src/config.ts",
+      "cloudflare/control-plane/test/control-plane.test.ts",
+      "cloudflare/control-plane/vitest.config.ts"
+    ],
+    "candidate_sha256": "e4d17501cd1103c9d7c2a5d04e636eede7b5c8d004781be8e4a8f04328ace03b"
+  },
+  "cloudflare/control-plane/wrangler.jsonc": {
+    "category": "excluded_infrastructure",
+    "reason": "Removed the upstream production routes, D1 database IDs, account and zone identifiers, managed endpoints, relay nodes and email sender. The Worker must be provisioned by the operator.",
+    "evidence": [
+      "cloudflare/control-plane/wrangler.jsonc",
+      "cloudflare/control-plane/test/control-plane.test.ts",
+      "cloudflare/control-plane/test/endpoint-accounts.test.ts",
+      "cloudflare/control-plane/test/relay.test.ts"
+    ],
+    "candidate_sha256": "a6c8b44b8fe1a34db036f53f2e8dc7047594ae42f649f67bc848630501a91145"
+  },
+  "companion/src/e2e/config.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "de364b7459b60f24dab1eee1625368d7798ac437566dc2f753f232a435e06c50"
+  },
+  "companion/src/e2e/descriptor.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "75c3addcd2d5115e3686961c29a3d70e8e7a0f05de7db24fc0d56a15bd31e776"
+  },
+  "companion/src/e2e/relay-client.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "234b4c276da842ceefa257c583c4f1aa41b5b1039fb9dd1069e18fc6a795edc2"
+  },
+  "companion/test/e2e/registry.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "companion/test/e2e/registry.test.ts",
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "71835a74db4f906dc4fd0e7d4710f117dbfa231f132b604d798186be9946bb59"
+  },
+  "companion/test/e2e/relay-client.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "companion/test/e2e/relay-client.test.ts",
+      "shared/service-hosts.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "47818c1839f503b80627f3711e09450db07f9cc3a6c8c92778cb6cff71e56551"
+  },
+  "companion/test/e2e/rig.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "9708a028cb3a1821b734799e62bdfcd3a6743d394cafb24b92dddf3206dcc668"
+  },
+  "companion/test/e2e/sidecar.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "companion/test/e2e/sidecar.test.ts",
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "9c848dd06159cd3a66c5209931c838831df4f396a3b7f5058ece560fc2902fa6"
+  },
+  "companion/test/e2e/soak.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "companion/test/e2e/soak.test.ts",
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "491e686e5a327016256d70f584fc117af2432c6cab602d3f8e02b83124e95728"
+  },
+  "connector/e2e/run.sh": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/update-runner.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "f27397b81c94f044e5dc905ed60dbdeb06ce18f37fc7bb20fd7458467035263c"
+  },
+  "connector/host/mausbot-update-runner.sh": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/update-runner.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "f6d06d98400cc4c0bb0a6377716e77dc6193515171e06f19ab0e1e2b826cb3e1"
+  },
+  "connector/install.sh": {
+    "category": "stronger_startupbot",
+    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration.",
+    "evidence": [
+      "connector/src/protocol.ts",
+      "connector/test/protocol.test.ts",
+      "connector/test/install-script.test.ts"
+    ],
+    "candidate_sha256": "bea7199d96a30629f5693d01322e2a442e4ae5cd7bd1fa5a3ac617e949c470b7"
+  },
+  "connector/src/adopted-home.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/update-runner.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "e67553d2f1eb258e4cee14931591a1dd4919ce2f6a5d61ad8bee0f8166ac8472"
+  },
+  "connector/src/agent.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output.",
+    "evidence": [
+      "connector/src/log.ts",
+      "connector/test/agent.test.ts",
+      "connector/test/audit.test.ts",
+      "connector/test/redaction.test.ts"
+    ],
+    "candidate_sha256": "e199b6ea0fddfc111a3f39488c75b9cf18df1cb588e41f52b3958b436d9fccc2"
+  },
+  "connector/src/audit.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output.",
+    "evidence": [
+      "connector/src/log.ts",
+      "connector/test/agent.test.ts",
+      "connector/test/audit.test.ts",
+      "connector/test/redaction.test.ts"
+    ],
+    "candidate_sha256": "96e661510aca90fc87b3105e87f448b46a5150cfc69a13d0cb35d9a6ad826d27"
+  },
+  "connector/src/customer-run.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/update-runner.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "29d41b4df78135a8c643116ecb8903f485c9ff4921df470967b772004f6a11ab"
+  },
+  "connector/src/enroll.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration.",
+    "evidence": [
+      "connector/src/protocol.ts",
+      "connector/test/protocol.test.ts",
+      "connector/test/install-script.test.ts"
+    ],
+    "candidate_sha256": "56f6e4872cce69537cc6ac6d41bed5e8bcc7b64ada5224e0636d1e465bdcce20"
+  },
+  "connector/src/images.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/update-runner.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "0ae6b5beaca6105ff0a5df9dd3e79f90f2214ded6a42ba26a0393fdfd0ec7592"
+  },
+  "connector/src/log.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output.",
+    "evidence": [
+      "connector/src/log.ts",
+      "connector/test/agent.test.ts",
+      "connector/test/audit.test.ts",
+      "connector/test/redaction.test.ts"
+    ],
+    "candidate_sha256": "79e020f8935d088f423c2f71b36379d687e5c144d886b74753cb50d342f7a6b1"
+  },
+  "connector/src/main.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/update-runner.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "0da7fb124f1b0f972330a93b815019854dd05179cd6440c375e57dd64c17bf97"
+  },
+  "connector/src/protocol.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration.",
+    "evidence": [
+      "connector/src/protocol.ts",
+      "connector/test/protocol.test.ts",
+      "connector/test/install-script.test.ts"
+    ],
+    "candidate_sha256": "c583c6b6fff1f478f8856e6f590bdafb9b0709085080703ad28c0a1dcbe97c8c"
+  },
+  "connector/test/agent.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output.",
+    "evidence": [
+      "connector/test/agent.test.ts",
+      "connector/src/log.ts",
+      "connector/test/audit.test.ts",
+      "connector/test/redaction.test.ts"
+    ],
+    "candidate_sha256": "9ed87be0a594e4837874a099687a9f4813b2e3a6dc3b1c7bd84242846df88f29"
+  },
+  "connector/test/audit.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output.",
+    "evidence": [
+      "connector/test/audit.test.ts",
+      "connector/src/log.ts",
+      "connector/test/agent.test.ts",
+      "connector/test/redaction.test.ts"
+    ],
+    "candidate_sha256": "df635ae7e3fa7c186d36db13cbc7bad53d027ca736e1bd7b3e64ac3bee922927"
+  },
+  "connector/test/customer-run.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/test/customer-run.test.ts",
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/update-runner.test.ts"
+    ],
+    "candidate_sha256": "bd9dc2cffb4be0159a43e9b1cd1bdd1d6a3fa9394d09b74158adee6e8b53522c"
+  },
+  "connector/test/home.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/test/home.test.ts",
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/update-runner.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "3c798113de7c5448926595a073adf4f92882c4622d6176aafe84c030ca2b7aae"
+  },
+  "connector/test/host.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/test/host.test.ts",
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/update-runner.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "780b94188c139599e9a5f4686d3db11d900b15a8a4681e980b072eb5edf84a91"
+  },
+  "connector/test/images.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/test/images.test.ts",
+      "connector/src/images.ts",
+      "connector/test/update-runner.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "a6d607be3516537046c5af7a3823395747bd38ee41c93c723e82f47ecd0f16da"
+  },
+  "connector/test/install-script.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration.",
+    "evidence": [
+      "connector/test/install-script.test.ts",
+      "connector/src/protocol.ts",
+      "connector/test/protocol.test.ts"
+    ],
+    "candidate_sha256": "16bbaf2ed0dc0ed772a5acce680a42b03e1b4cc8f4208add54354e458b4f6832"
+  },
+  "connector/test/jobs.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/test/jobs.test.ts",
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/update-runner.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "cccc0f667e787e2cff43c54ca1923b911077e95e8dda0f4a75aae5d5379524bf"
+  },
+  "connector/test/protocol.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration.",
+    "evidence": [
+      "connector/test/protocol.test.ts",
+      "connector/src/protocol.ts",
+      "connector/test/install-script.test.ts"
+    ],
+    "candidate_sha256": "78b1f2daa1f456cfa87118a235274a1cb6da4acc4f9454bbd29d9945247413dc"
+  },
+  "connector/test/redaction.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output.",
+    "evidence": [
+      "connector/test/redaction.test.ts",
+      "connector/src/log.ts",
+      "connector/test/agent.test.ts",
+      "connector/test/audit.test.ts"
+    ],
+    "candidate_sha256": "13bf765eaa1e49f1a178424b5f1f203ed30097039aed59b62301aaf85a706d5d"
+  },
+  "connector/test/self-update.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/test/self-update.test.ts",
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/update-runner.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "46d5713689d4a22a6ea3f5286c4739f2229fa69921cd210651a3658b5ab58e59"
+  },
+  "connector/test/update-runner.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "evidence": [
+      "connector/test/update-runner.test.ts",
+      "connector/src/images.ts",
+      "connector/test/images.test.ts",
+      "connector/test/customer-run.test.ts"
+    ],
+    "candidate_sha256": "f3906233f46f067f56555c62087f84b91eaa8cd06edf879bcb0b4e38d81cd8d1"
+  },
+  "electron/companion-e2e.test.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "electron/companion-e2e.test.mjs",
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "b566aac43343998d49616246cbfff4f8ebd8817280595dbb5d1cd1e39557c295"
+  },
+  "electron/managed-composio.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "server/composio-broker-access.test.ts",
+      "server/composio-files.test.ts",
+      "server/devs-report-send.test.ts"
+    ],
+    "candidate_sha256": "a3f8ddb24667f821ab9e0921bc057b9c04bbe36b014d4942d4a3c3962fcda018"
+  },
+  "electron/relay-token.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "a63c67aaba8484b4227a363334b23492a1df18aa17595c09a43305567b157077"
+  },
+  "packages/phone-protocol/src/pairing-link.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Serializes structurally valid relay hostnames in offline QR data while rejecting malformed values. Connection authorization is enforced separately by relay clients.",
+    "evidence": [
+      "shared/pairing-link.test.ts",
+      "companion/test/e2e/relay-client.test.ts"
+    ],
+    "candidate_sha256": "d7fd67833c72a567a8dc9c643d2ff303f43d221899fc8316abdbe4fa1685c355"
+  },
+  "server/ai-twin-routine.e2e.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Verifies stored Twin assignment and preserves the waiting state and active run ID when the same assignment continues. Standard installed routines retain their established assignment contract.",
+    "evidence": [
+      "server/ai-twin-routine.e2e.test.ts",
+      "server/host/twin-routines.test.ts"
+    ],
+    "candidate_sha256": "05b688df783d5f3e198abfb3965935c5aa39f504acf823688c5e593537398d9e"
+  },
+  "server/announcements/prompts.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Uses the StartupBot repository for the operator-controlled remote manifest or feature flag. Model metadata caches include their retrieval source and the bundled manifest remains available.",
+    "evidence": [
+      "server/announcements/prompts.test.ts",
+      "server/model-manifest/manifest.test.ts",
+      "server/model-manifest/wiring.test.ts"
+    ],
+    "candidate_sha256": "216d0a38ef2a8ef5b7cf1b8fc05d7fc9945bf39a37bf0e954c623b7403a7faae"
+  },
+  "server/app-settings/places.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserves provider-specific no-secret instruction checks and supports the expanded catalog of setup providers.",
+    "evidence": [
+      "server/app-settings/places.test.ts"
+    ],
+    "candidate_sha256": "0613c30acf7099a8c324ea4541d14de2cdcfe2d459c0958474266bb8fff5d5bb"
+  },
+  "server/app-trigger-config.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves durable held app events and their replay receipt, rechecks the active account and destination when configuration changes, and reconciles upstream trigger registration across reconnects.",
+    "evidence": [
+      "server/app-trigger-lifecycle.test.ts",
+      "server/app-trigger-retry.test.ts",
+      "server/app-trigger-switches.test.ts",
+      "server/app-triggers.test.ts"
+    ],
+    "candidate_sha256": "5a5dc3063ed33f97372518d7850e122e3947a8b72d5c35e3a447d981124b70ad"
+  },
+  "server/app-trigger-file.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves durable held app events and their replay receipt, rechecks the active account and destination when configuration changes, and reconciles upstream trigger registration across reconnects.",
+    "evidence": [
+      "server/app-trigger-lifecycle.test.ts",
+      "server/app-trigger-retry.test.ts",
+      "server/app-trigger-switches.test.ts",
+      "server/app-triggers.test.ts"
+    ],
+    "candidate_sha256": "645d04aefb045a12a2adea9634a5c2cbe7c30016de2fafdc8b484b4ffdbdbfea"
+  },
+  "server/app-trigger-held.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves durable held app events and their replay receipt, rechecks the active account and destination when configuration changes, and reconciles upstream trigger registration across reconnects.",
+    "evidence": [
+      "server/app-trigger-lifecycle.test.ts",
+      "server/app-trigger-retry.test.ts",
+      "server/app-trigger-switches.test.ts",
+      "server/app-triggers.test.ts"
+    ],
+    "candidate_sha256": "586258c0acf4d1725e433569ab418f920fdb102a92b46cabf004b7a2d4459283"
+  },
+  "server/app-trigger-host.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves durable held app events and their replay receipt, rechecks the active account and destination when configuration changes, and reconciles upstream trigger registration across reconnects.",
+    "evidence": [
+      "server/app-trigger-lifecycle.test.ts",
+      "server/app-trigger-retry.test.ts",
+      "server/app-trigger-switches.test.ts",
+      "server/app-triggers.test.ts"
+    ],
+    "candidate_sha256": "95a21a5010b36f0c1431f72859e3694980fe71b1aebedcecbfdaf92fdea40ce1"
+  },
+  "server/app-trigger-lifecycle.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves durable held app events and their replay receipt, rechecks the active account and destination when configuration changes, and reconciles upstream trigger registration across reconnects.",
+    "evidence": [
+      "server/app-trigger-lifecycle.test.ts",
+      "server/app-trigger-retry.test.ts",
+      "server/app-trigger-switches.test.ts",
+      "server/app-triggers.test.ts"
+    ],
+    "candidate_sha256": "4738bec485b7ea82945f66fd74dcb9e45178546b4a31350cbcbbfcd9d92f7d18"
+  },
+  "server/app-trigger-mutation.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves durable held app events and their replay receipt, rechecks the active account and destination when configuration changes, and reconciles upstream trigger registration across reconnects.",
+    "evidence": [
+      "server/app-trigger-lifecycle.test.ts",
+      "server/app-trigger-retry.test.ts",
+      "server/app-trigger-switches.test.ts",
+      "server/app-triggers.test.ts"
+    ],
+    "candidate_sha256": "437c1138509903baeef0bc4673bb2b416ea0b7e97730fb4db07ccff17d8006cb"
+  },
+  "server/app-trigger-options.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves durable held app events and their replay receipt, rechecks the active account and destination when configuration changes, and reconciles upstream trigger registration across reconnects.",
+    "evidence": [
+      "server/app-trigger-lifecycle.test.ts",
+      "server/app-trigger-retry.test.ts",
+      "server/app-trigger-switches.test.ts",
+      "server/app-triggers.test.ts"
+    ],
+    "candidate_sha256": "4e3917e80cafd6d378148b68f243a089ed6f4985ec23f3bc3c4831079382f6cf"
+  },
+  "server/app-trigger-retry.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves durable held app events and their replay receipt, rechecks the active account and destination when configuration changes, and reconciles upstream trigger registration across reconnects.",
+    "evidence": [
+      "server/app-trigger-retry.test.ts",
+      "server/app-trigger-lifecycle.test.ts",
+      "server/app-trigger-switches.test.ts",
+      "server/app-triggers.test.ts"
+    ],
+    "candidate_sha256": "726d56ef153db88db4bdc926035da73bcef7331e721609285161e0af236b981a"
+  },
+  "server/app-trigger-switches.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "The candidate matches the filtered vendor source. Preserves durable held app events and their replay receipt, rechecks the active account and destination when configuration changes, and reconciles upstream trigger registration across reconnects.",
+    "evidence": [
+      "server/app-trigger-switches.test.ts",
+      "server/app-trigger-lifecycle.test.ts",
+      "server/app-trigger-retry.test.ts",
+      "server/app-triggers.test.ts"
+    ],
+    "candidate_sha256": "4a7276c3be07c588691b365a769c69c38b61b3f97a6ecf336c14cc038756aa2a"
+  },
+  "server/app-triggers.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves durable held app events and their replay receipt, rechecks the active account and destination when configuration changes, and reconciles upstream trigger registration across reconnects.",
+    "evidence": [
+      "server/app-triggers.test.ts",
+      "server/app-trigger-lifecycle.test.ts",
+      "server/app-trigger-retry.test.ts",
+      "server/app-trigger-switches.test.ts"
+    ],
+    "candidate_sha256": "8c7d2f034797e52a72933f016715e15606c9c92e217fbe84034b126a09b6bc6e"
+  },
+  "server/app-triggers.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves durable held app events and their replay receipt, rechecks the active account and destination when configuration changes, and reconciles upstream trigger registration across reconnects.",
+    "evidence": [
+      "server/app-trigger-lifecycle.test.ts",
+      "server/app-trigger-retry.test.ts",
+      "server/app-trigger-switches.test.ts",
+      "server/app-triggers.test.ts"
+    ],
+    "candidate_sha256": "65f6f31139d21d8f00cf24686e12ae6530fce852ffdeeeb09d650c09b4c2195b"
+  },
+  "server/automation-destinations.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Marks outside event destinations durably while preserving the authenticated owner wait exception, existing bot ownership and safe fallback to a dedicated chat.",
+    "evidence": [
+      "server/automation-destinations.test.ts",
+      "server/outside-lineage.e2e.test.ts"
+    ],
+    "candidate_sha256": "80601be4ad2447460e222e387feab450da392a6535e487c4cadca0f567084bca"
+  },
+  "server/automation-destinations.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Marks outside event destinations durably while preserving the authenticated owner wait exception, existing bot ownership and safe fallback to a dedicated chat.",
+    "evidence": [
+      "server/automation-destinations.test.ts",
+      "server/outside-lineage.e2e.test.ts"
+    ],
+    "candidate_sha256": "fb5be41b6de125f156725a986dc32377e04583196fb2a900e90e9895c29e0151"
+  },
+  "server/automation-reports.e2e.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves routine result visibility and attention status on restart, including held and quiet cases, while retaining the upstream report path and links.",
+    "evidence": [
+      "server/automation-reports.e2e.test.ts",
+      "server/automation-reports.test.ts"
+    ],
+    "candidate_sha256": "e1a05b659e6722e563f1bdffc5c1e1098cbe5a7f34689c279700161192b51012"
+  },
+  "server/automation-reports.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves routine result visibility and attention status on restart, including held and quiet cases, while retaining the upstream report path and links.",
+    "evidence": [
+      "server/automation-reports.test.ts",
+      "server/automation-reports.e2e.test.ts"
+    ],
+    "candidate_sha256": "9771f6613f0cd574522d19ef36a27172089f22f3315bea5b567f8115e43417b1"
+  },
+  "server/automation-reports.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves routine result visibility and attention status on restart, including held and quiet cases, while retaining the upstream report path and links.",
+    "evidence": [
+      "server/automation-reports.test.ts",
+      "server/automation-reports.e2e.test.ts"
+    ],
+    "candidate_sha256": "50e85a44cb5f44662e5ab6640b3e1f7602a896abe7106d389711aeb1c01418ce"
+  },
+  "server/bot-api-as-owner.e2e.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves the caller credential and current account through Bot API operations. Idempotency retains attachment identity and accepts compatible historical receipts.",
+    "evidence": [
+      "server/bot-api-as-owner.e2e.test.ts",
+      "server/bot-api-host.test.ts"
+    ],
+    "candidate_sha256": "7ec1e3bab05005f838ea13435907a558e6f6e57be4cbc844962b7880c7385717"
+  },
+  "server/bot-api-host.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves the caller credential and current account through Bot API operations. Idempotency retains attachment identity and accepts compatible historical receipts.",
+    "evidence": [
+      "server/bot-api-host.test.ts",
+      "server/bot-api-as-owner.e2e.test.ts"
+    ],
+    "candidate_sha256": "9253346ae0dc33acd308102179aceb87a7c4550623e6a822549fcb434d7f9129"
+  },
+  "server/bot-api-host.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves the caller credential and current account through Bot API operations. Idempotency retains attachment identity and accepts compatible historical receipts.",
+    "evidence": [
+      "server/bot-api-host.test.ts",
+      "server/bot-api-as-owner.e2e.test.ts"
+    ],
+    "candidate_sha256": "ab6d68622fbe483f92c00704600da0f203c6bcd74678bb1eff561e13bdcb782f"
+  },
+  "server/bot-link/dial.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "The candidate matches the filtered vendor source. Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "evidence": [
+      "server/bot-link/dial.test.ts",
+      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/link-dial.test.ts",
+      "server/bot-link/dial-files.test.ts"
+    ],
+    "candidate_sha256": "462796e0c87c672034096db37eaa3743f7e06291599bef7ccf218d7988759588"
+  },
+  "server/bot-link/dial.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "evidence": [
+      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/link-dial.test.ts",
+      "server/bot-link/dial-files.test.ts"
+    ],
+    "candidate_sha256": "0ef0281ab6fa2c228b224a9237f4c91134aaecdb70700d3ce66cd632a93130a0"
+  },
+  "server/bot-link/link-crossing.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "evidence": [
+      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/link-dial.test.ts",
+      "server/bot-link/dial-files.test.ts"
+    ],
+    "candidate_sha256": "8a65729877f3eaef2f6dff121c825dfc1b8bbcd5b39f371dcbea1aaafd363b96"
+  },
+  "server/bot-link/link-dial.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "evidence": [
+      "server/bot-link/link-dial.test.ts",
+      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/dial-files.test.ts"
+    ],
+    "candidate_sha256": "66f7aaada6c3355ab6b1859a04b14606c50b43086e7794d21abadbed62039c04"
+  },
+  "server/bot-link/link.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "evidence": [
+      "server/bot-link/link.test.ts",
+      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/link-dial.test.ts",
+      "server/bot-link/dial-files.test.ts"
+    ],
+    "candidate_sha256": "5b893f0963258133f37197f098072f0c598ed22af4bf7c83bf11a8750c06937b"
+  },
+  "server/bot-link/link.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "evidence": [
+      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/link-dial.test.ts",
+      "server/bot-link/dial-files.test.ts"
+    ],
+    "candidate_sha256": "802a2c878db34cb11f7eaf08d15ce70bad04d8b46c7cb608e4f6e7ce3f84f60b"
+  },
+  "server/bot-link/owner-lineage.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "evidence": [
+      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/link-dial.test.ts",
+      "server/bot-link/dial-files.test.ts"
+    ],
+    "candidate_sha256": "3e8ba7601c8c8354a281f9c799bb335ac55e7c3fa4a4d13e382e4c306352ac31"
+  },
+  "server/bot-projects-api.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reads the isolated SDK fixture dump through the harness while retaining project API behavior.",
+    "evidence": [
+      "server/bot-projects-api.test.ts"
+    ],
+    "candidate_sha256": "d154d355ce7d617825f94d8b3ba86ca2825127dd5bf63070d2cef32dcffc2a1d"
+  },
+  "server/cli-relay.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "server/cli-relay.test.ts",
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "378c6b57728ba3d808afcf50a1eb416b7a8a50bc8d97b03bf5a4ff7dda5c1356"
+  },
+  "server/cloud-computer-background.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises the revoked or changed in-flight status across the same queued polling operation.",
+    "evidence": [
+      "server/cloud-computer-background.test.ts"
+    ],
+    "candidate_sha256": "28f56281abd50a676016bcc602eeb3d16f1052290841e0ce11a0f1a9d6e16ecd"
+  },
+  "server/cloud-home.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "server/composio-broker-access.test.ts",
+      "server/composio-files.test.ts",
+      "server/devs-report-send.test.ts"
+    ],
+    "candidate_sha256": "db44ae3251479f16b93ef8a24bcc9e402f3dd2eeb3a9d8b0d28867c1ef6e27e2"
+  },
+  "server/cloud-send-big.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Batches large cloud-send fixture writes and preserves the ownership assertion on stored records.",
+    "evidence": [
+      "server/cloud-send-big.test.ts"
+    ],
+    "candidate_sha256": "91539fc80148c7c67a18914ead15159a6326b476627d8c69683648b59355e169"
+  },
+  "server/composio-broker-access.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "evidence": [
+      "server/composio-broker-access.test.ts",
+      "shared/service-hosts.test.ts",
+      "server/composio-files.test.ts",
+      "server/devs-report-send.test.ts"
+    ],
+    "candidate_sha256": "88191cfe83137eb569c168540ee3414109e5dd2febcff6f41489aeb15ecb2f1d"
+  },
+  "server/composio-broker-access.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "server/composio-broker-access.test.ts",
+      "server/composio-files.test.ts",
+      "server/devs-report-send.test.ts"
+    ],
+    "candidate_sha256": "8cddb6081fc73957114f9efa9ccec15f058988caa579e8666c11634f5078619e"
+  },
+  "server/composio-files.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "server/composio-broker-access.test.ts",
+      "server/composio-files.test.ts",
+      "server/devs-report-send.test.ts"
+    ],
+    "candidate_sha256": "ff1b94456365f21c1d56573d675fdf1043931f89a9ae88b5ed6673944ceff22e"
+  },
+  "server/composio.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "server/composio-broker-access.test.ts",
+      "server/composio-files.test.ts",
+      "server/devs-report-send.test.ts"
+    ],
+    "candidate_sha256": "a2774053bbb1572c7c7711ed4c9eb3e593e6481a158ce98ac7c9ed39f75ebbb2"
+  },
+  "server/daily-checkin.test.ts": {
+    "category": "excluded_infrastructure",
+    "reason": "Replaces the embedded upstream analytics project key with explicit operator configuration. Unconfigured installs send no request or device ID, and cached IDs are scoped to the configured project.",
+    "evidence": [
+      "server/daily-checkin.test.ts"
+    ],
+    "candidate_sha256": "2ce623905b4d8779ebb4a43660b4dd8e8bbb5049d3e95a80bd70205cd23cee33"
+  },
+  "server/daily-checkin.ts": {
+    "category": "excluded_infrastructure",
+    "reason": "Replaces the embedded upstream analytics project key with explicit operator configuration. Unconfigured installs send no request or device ID, and cached IDs are scoped to the configured project.",
+    "evidence": [
+      "server/daily-checkin.test.ts"
+    ],
+    "candidate_sha256": "a234f984f0c744b181c1210709ae04ec743d477c877e236f2e21ab27954ef425"
+  },
+  "server/decider-rooms.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises current room decision routing with the merged provider fixture and real HTTP host.",
+    "evidence": [
+      "server/decider-rooms.e2e.test.ts"
+    ],
+    "candidate_sha256": "fa3a87af5ee9e3563d9850fd820b9f882a50a7bbf924c83b8b77880c4aa0d972"
+  },
+  "server/delta-context.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Masks held, cancelled, previously dispatched and uncertain routed work in replayed context. A stopped request cannot be implicitly re-executed after continuation.",
+    "evidence": [
+      "server/delta-context.test.ts"
+    ],
+    "candidate_sha256": "c764b49adbd91cf87294083f2b9c6afae9552d4f18c4d1dc930793d95be5f55d"
+  },
+  "server/delta-context.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Masks held, cancelled, previously dispatched and uncertain routed work in replayed context. A stopped request cannot be implicitly re-executed after continuation.",
+    "evidence": [
+      "server/delta-context.test.ts"
+    ],
+    "candidate_sha256": "44c2ab32f1e7212da837328b0182c84fa7b1d982c46054e033fbe0b1eea91858"
+  },
+  "server/devs-report-send.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "evidence": [
+      "server/devs-report-send.test.ts",
+      "shared/service-hosts.test.ts",
+      "server/composio-broker-access.test.ts",
+      "server/composio-files.test.ts"
+    ],
+    "candidate_sha256": "cd9b8bec24465efa40092d3294049698b285162f36320d39b301b662b4e68ef8"
+  },
+  "server/devs-report-send.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "server/composio-broker-access.test.ts",
+      "server/composio-files.test.ts",
+      "server/devs-report-send.test.ts"
+    ],
+    "candidate_sha256": "a2ee889439ad6bf2c26637caea5fb527fbe8f4dbfd27c9d333a79dbaba7d803b"
+  },
+  "server/host/bot-holds.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains active cap enforcement and releases or cancels pending work with the correct bot and turn when capacity changes.",
+    "evidence": [
+      "server/host/bot-holds.test.ts",
+      "server/usage-caps.test.ts",
+      "server/usage-caps.e2e.test.ts"
+    ],
+    "candidate_sha256": "be91d5aa40f39f74e52438ddcd2725991dcb108bfa117da8c998f6fab6512c2f"
+  },
+  "server/host/bot-link-host.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "evidence": [
+      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/link-dial.test.ts",
+      "server/bot-link/dial-files.test.ts"
+    ],
+    "candidate_sha256": "4d5138a263c3500acb39f00ec5a29db8ea353bdc507cb344d095f1dc2310d2b1"
+  },
+  "server/host/bot-link-rooms.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "evidence": [
+      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/link-dial.test.ts",
+      "server/bot-link/dial-files.test.ts"
+    ],
+    "candidate_sha256": "3d1ea9d72878dc2626dd4d95325449746fbe510ee6121c6487d7c08cce6243ba"
+  },
+  "server/host/brief-cards.ts": {
+    "category": "imported_unchanged",
+    "reason": "The candidate matches the filtered vendor source. Keeps scoped mailbox access for the brief and combines Gmail and Outlook eligibility and lifecycle tests with the upstream card flow.",
+    "evidence": [
+      "server/host/brief.test.ts",
+      "server/host/brief-cards.test.ts"
+    ],
+    "candidate_sha256": "f66197cd7549b1f3b5f93f8f8030f6ffe40c262ad4f35f25f36a9e5f73c24b79"
+  },
+  "server/host/brief.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Keeps scoped mailbox access for the brief and combines Gmail and Outlook eligibility and lifecycle tests with the upstream card flow.",
+    "evidence": [
+      "server/host/brief.test.ts",
+      "server/host/brief-cards.test.ts"
+    ],
+    "candidate_sha256": "64033794088866924159813ead5ccaf2349116f266a635abb5e745a864ad6da6"
+  },
+  "server/host/brief.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Keeps scoped mailbox access for the brief and combines Gmail and Outlook eligibility and lifecycle tests with the upstream card flow.",
+    "evidence": [
+      "server/host/brief.test.ts",
+      "server/host/brief-cards.test.ts"
+    ],
+    "candidate_sha256": "8572020f024fa7b04b2174c0a90f79b2e69d65a127e62082aa66dd6ed869e8a0"
+  },
+  "server/host/delete-leftovers.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "The candidate matches the filtered vendor source. Cleans the deleted bot’s stored uploads and ancillary files while preserving symlink containment and the backing-store cleanup checks.",
+    "evidence": [
+      "server/host/delete-leftovers.test.ts"
+    ],
+    "candidate_sha256": "08fb62c76d097a6d6021896ecc3b27f40da5552e31f48aad967892e26a473ee7"
+  },
+  "server/host/delete-leftovers.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Cleans the deleted bot’s stored uploads and ancillary files while preserving symlink containment and the backing-store cleanup checks.",
+    "evidence": [
+      "server/host/delete-leftovers.test.ts"
+    ],
+    "candidate_sha256": "3190ca83a95cb79344ff677b6303f0c03e861cb72d0c1baf36214fe3f0705444"
+  },
+  "server/host/desktop-approval-grant.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Only the private desktop channel may advance the stored approval grant, and each phase verifies the target and current model support.",
+    "evidence": [
+      "server/host/desktop-approval-grant.ts",
+      "server/index-9.test.ts"
+    ],
+    "candidate_sha256": "0faff96ddca6e5034e2eb8ef8358cf965c038e23bca45dfc551f4c897886013f"
+  },
+  "server/host/devs-reports.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Allows eligible user-originated diagnostics only. Work-bot copies, held work and handoffs cannot originate a report.",
+    "evidence": [
+      "server/host/devs-reports.test.ts",
+      "server/devs-report-send.test.ts"
+    ],
+    "candidate_sha256": "330613b2ea1746d2d046b8f5e7f98194e833b60936ebb060c89c638058ae033c"
+  },
+  "server/host/grok-handoff.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "evidence": [
+      "server/host/grok-handoff.test.ts",
+      "server/host/outside-lineage.test.ts",
+      "server/outside-lineage.e2e.test.ts",
+      "server/host/refused-handoffs.test.ts"
+    ],
+    "candidate_sha256": "e1893d9af67f8466a7a25f199b660f99fe225cdf07667b75cd22cceb21a5de8c"
+  },
+  "server/host/meetings-host.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Marks the receiving thread as externally driven before appending or dispatching a meeting follow-up. The mark survives handoff and subsequent privilege checks.",
+    "evidence": [
+      "server/meetings/routes.test.ts",
+      "server/outside-lineage.e2e.test.ts",
+      "server/host/outside-lineage.test.ts"
+    ],
+    "candidate_sha256": "74dc9710dfcce48d9af255428d07d9697506797ca6747db40a6f9f7751f8a6d5"
+  },
+  "server/host/outside-lineage.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "evidence": [
+      "server/host/outside-lineage.test.ts",
+      "server/outside-lineage.e2e.test.ts",
+      "server/host/refused-handoffs.test.ts"
+    ],
+    "candidate_sha256": "e12666b047ce4502cee99878dad0e05981d896f03f1d26aad19b08f8df0350f5"
+  },
+  "server/host/outside-lineage.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "evidence": [
+      "server/host/outside-lineage.test.ts",
+      "server/outside-lineage.e2e.test.ts",
+      "server/host/refused-handoffs.test.ts"
+    ],
+    "candidate_sha256": "4b11668b8c94e94b2d11dc9dc3ad2dbc03300ddb1c434be197cdb82e58c4ba04"
+  },
+  "server/host/proactive.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "evidence": [
+      "server/host/outside-lineage.test.ts",
+      "server/outside-lineage.e2e.test.ts",
+      "server/host/refused-handoffs.test.ts"
+    ],
+    "candidate_sha256": "8ad7fa64c64475f26162db4295e9a786e9dfdf085010b4688144e81be48cc5d8"
+  },
+  "server/host/refused-handoffs.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "evidence": [
+      "server/host/refused-handoffs.test.ts",
+      "server/host/outside-lineage.test.ts",
+      "server/outside-lineage.e2e.test.ts"
+    ],
+    "candidate_sha256": "c094ea0f24226872b3cdadda0509b2b11cf3c1f760fc74dde50747e0bd15e898"
+  },
+  "server/host/resume-check.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "evidence": [
+      "server/host/outside-lineage.test.ts",
+      "server/outside-lineage.e2e.test.ts",
+      "server/host/refused-handoffs.test.ts"
+    ],
+    "candidate_sha256": "7472fa8553422a6a4d7fe0e059bf40e5916cb09d569305af7d1335b52013b69a"
+  },
+  "server/host/routine-checks.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Rechecks the reader’s current connector permission and run-specific access, and carries Gmail revision and judged Outlook message state across routine checks.",
+    "evidence": [
+      "server/host/routine-checks.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "b9107f95d28472fcefb273b985bea2ad8b33d7e83d172bc18745c8e4a130f181"
+  },
+  "server/host/routine-checks.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Rechecks the reader’s current connector permission and run-specific access, and carries Gmail revision and judged Outlook message state across routine checks.",
+    "evidence": [
+      "server/host/routine-checks.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "97ba34e80d5cfc32c5c5836732df70c2615dc60f774e0074b32ec8c63490d1db"
+  },
+  "server/host/routine-responder.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "68c340790af817193a6a52daf4bec2ec9fd77d9c4727905ba1515c73ac9147c9"
+  },
+  "server/host/routine-script-tools.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Both consumers keep their response contract. Workflow execution receives the connector response envelope and routine app calls receive its validated result data.",
+    "evidence": [
+      "server/host/routine-script-tools.test.ts",
+      "server/skill-burger/executors.test.ts"
+    ],
+    "candidate_sha256": "7e86744215e24c0a26e0234223953c66942dea76b0af4714eb5e86886469c563"
+  },
+  "server/host/twin-routines.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Verifies stored Twin assignment and preserves the waiting state and active run ID when the same assignment continues. Standard installed routines retain their established assignment contract.",
+    "evidence": [
+      "server/host/twin-routines.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "5b4b7837c0bc953891f0ee6a2da4ed0a3501faebe4263ba2ad365008294a1a7e"
+  },
+  "server/host/twin-routines.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Verifies stored Twin assignment and preserves the waiting state and active run ID when the same assignment continues. Standard installed routines retain their established assignment contract.",
+    "evidence": [
+      "server/host/twin-routines.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "59db5e006f8409d6c79a78c32bec0f11599f4d2e55f5e6e648a6925f8629f0a2"
+  },
+  "server/host/usage-cap-gate.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains active cap enforcement and releases or cancels pending work with the correct bot and turn when capacity changes.",
+    "evidence": [
+      "server/host/usage-cap-gate.test.ts",
+      "server/usage-caps.test.ts",
+      "server/usage-caps.e2e.test.ts",
+      "server/host/bot-holds.test.ts"
+    ],
+    "candidate_sha256": "c34f5bffe637a86f24f73875f9a358a9e23a4c2760448689c6907ffa5a1b62ea"
+  },
+  "server/index-10.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “injects the bot's standing instructions (soul) into a real turn, directly after the persona” and “does not coach an ordinary request even when the bot profile is blank”.",
+    "evidence": [
+      "server/index-10.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "859aaf3ded4f47164ca5db5f72c9300d2361741907e6fccaa22c183b41ec3f4a"
+  },
+  "server/index-11.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “reconciles a committed crash-stale bot reference before ACK and profile-id reuse” and “clears bot references when a named browser profile is removed”.",
+    "evidence": [
+      "server/index-11.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "d635b156bcfc93e683f41ab10e2c093d459960f6b580cd63060637a19da2ab84"
+  },
+  "server/index-12.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “never removes an unmanaged container that squats on a bot's exact Local VM name” and “keeps a room credential card owned by the member that raised it”.",
+    "evidence": [
+      "server/index-12.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "0e26638baa1da322574601b44996d101e0210b569a07279916ca3789a4e62b2c"
+  },
+  "server/index-13.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “applies a bot's own profile change at once, records history, and undoes it from its receipt” and “stages learned skill references on the card and explains the SKILL.md size cap”.",
+    "evidence": [
+      "server/index-13.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "142ebbc3d221b050720f2d95e406a90361b36e05951111f7cdece11ad8ff7766"
+  },
+  "server/index-14.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “creates an independent webhook, accepts a delivery, deduplicates it, and rotates its secret” and “keeps avatar providers and externally stored image credentials separate”.",
+    "evidence": [
+      "server/index-14.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "7a252255ab69cf65b93f5404ecbb2a67bebbbb3bbbdba795e772c32fa2a559b5"
+  },
+  "server/index-15.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “round-trips soul through both PATCH routes and mirrors it to SOUL.md” and “keeps mixed-request runtime revocations effective when profile persistence fails”.",
+    "evidence": [
+      "server/index-15.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "4fc6cfdac6381d9c33f5bbe37adfe3db1cd5c2ecb289a964ea544f50d47afdd8"
+  },
+  "server/index-16.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “shares a single output with conversation readers and revokes its link” and “downloads only a file linked by the exact stored bot message”.",
+    "evidence": [
+      "server/index-16.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "838f4ce4731f0d99854314859824005a05f3101ca4d683206ab9483c8547afe5"
+  },
+  "server/index-3.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “creates team computers only with consent, retains failed creates, and assigns safely” and “shares one team computer across direct and room turns without overriding explicit destinations”.",
+    "evidence": [
+      "server/index-3.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "9dddd39132bb1b69287245a77f856106ee794ee54e581342d5f626e02f762a5f"
+  },
+  "server/index-4.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “routes a goal run around a member parked at the computer wait ceiling and never runs that step aga” and “lists sanitized cloud computers and requires explicit safe lifecycle actions”.",
+    "evidence": [
+      "server/index-4.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "ce6c51d6597783cf8ab04a2698ded70ff6a8e626d278eec300454f0a39c88a36"
+  },
+  "server/index-5.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “serves audio attachments with single-range 206s and keeps images full”.",
+    "evidence": [
+      "server/index-5.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "0cc188abaa87312316b3873abe46814ba145caac76283b3fa2d74406778e4ac5"
+  },
+  "server/index-6.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “carries a Full bot's access across engines silently, and keeps Custom bots on Codex” and “installs a complete bot package with a Chief, room, playbook, connector intent, and paused routine”.",
+    "evidence": [
+      "server/index-6.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "23876f8ce88370dc554832134ae00f886beb90e5bc47f8c54ad4b3f90747f07e"
+  },
+  "server/index-7.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “saves a login from the sign-in card for its site, resumes the bot to fill it, and never hands the ” and “leaves the earlier pending credential card actionable when the fresh card append fails”.",
+    "evidence": [
+      "server/index-7.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "fc45900e6d358fc5fa127f868db9f331e5f424ac2402efe0b4f797843844b367"
+  },
+  "server/index-8.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “a new bot greets its person by first name and is announced in its chosen look, or a fresh one, fro” and “writes a new bot's setup answers with its own engine on Haiku 5.5 without thinking, and keeps the ”.",
+    "evidence": [
+      "server/index-8.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "c144b044595e78906cdb39322ad9694c2fa6dad990df3948b76bb3a5fd968879"
+  },
+  "server/index-9.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “retires a journaled Boat proven gone before clearing and later restoring credentials” and “rejects a Boat token change while create and rename own the lifecycle lane”.",
+    "evidence": [
+      "server/index-9.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "9b2f33bb92aa04472a12d4b4eec74a6b80d96f6543d3a97416778f41b13fb4fd"
+  },
+  "server/index.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “restores a live unanswered provider question after a server restart” and “reconciles durable working goal cards with scheduler truth after a restart”.",
+    "evidence": [
+      "server/index.test.ts",
+      "server/testing/index-fixture.ts"
+    ],
+    "candidate_sha256": "c83d04703939ebe8bb41e55304b9d0346eb45399084753ea873dd867d212bb25"
+  },
+  "server/index.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host.",
+    "evidence": [
+      "server/outside-lineage.e2e.test.ts",
+      "server/routine-delegation.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts",
+      "server/index-9.test.ts",
+      "server/index-16.test.ts"
+    ],
+    "candidate_sha256": "a6e4cde4ac074707271c225872b61dbbc00659d3e3637c9cc73951aa7142ccaf"
+  },
+  "server/main-thread.ts": {
+    "category": "imported_unchanged",
+    "reason": "The candidate matches the filtered vendor source. Preserves the existing memory home thread selector and current upstream task routing with a single exported selector.",
+    "evidence": [
+      "server/main-thread.ts",
+      "server/thread-notes.test.ts"
+    ],
+    "candidate_sha256": "c462838e8ac43b9dd0fdfcd18181f8e2c2f87df90e4e5bee063e2f5722568cd1"
+  },
+  "server/meetings/routes.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Marks the receiving thread as externally driven before appending or dispatching a meeting follow-up. The mark survives handoff and subsequent privilege checks.",
+    "evidence": [
+      "server/meetings/routes.test.ts",
+      "server/outside-lineage.e2e.test.ts",
+      "server/host/outside-lineage.test.ts"
+    ],
+    "candidate_sha256": "bf620ba7ffbc64cb17415e3cf7911597a278f6062e30f813529a4d739ee56d95"
+  },
+  "server/meetings/routes.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Marks the receiving thread as externally driven before appending or dispatching a meeting follow-up. The mark survives handoff and subsequent privilege checks.",
+    "evidence": [
+      "server/meetings/routes.test.ts",
+      "server/outside-lineage.e2e.test.ts",
+      "server/host/outside-lineage.test.ts"
+    ],
+    "candidate_sha256": "7f48c3c4ce8cd3b7c48485bcd94b4fe1fafb3fe674573c4af912401948ffc238"
+  },
+  "server/model-manifest/manifest.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Uses the StartupBot repository for the operator-controlled remote manifest or feature flag. Model metadata caches include their retrieval source and the bundled manifest remains available.",
+    "evidence": [
+      "server/model-manifest/manifest.test.ts",
+      "server/announcements/prompts.test.ts",
+      "server/model-manifest/wiring.test.ts"
+    ],
+    "candidate_sha256": "139ea89d9958d4ea9038704d74b580b42c912059e0a740bdd909ff0fae6bdcca"
+  },
+  "server/model-manifest/manifest.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Uses the StartupBot repository for the operator-controlled remote manifest or feature flag. Model metadata caches include their retrieval source and the bundled manifest remains available.",
+    "evidence": [
+      "server/announcements/prompts.test.ts",
+      "server/model-manifest/manifest.test.ts",
+      "server/model-manifest/wiring.test.ts"
+    ],
+    "candidate_sha256": "2b15cc5f322def38c7b967888881dd58c562a0bed13753c16978773f0be5723a"
+  },
+  "server/model-manifest/wiring.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Uses the StartupBot repository for the operator-controlled remote manifest or feature flag. Model metadata caches include their retrieval source and the bundled manifest remains available.",
+    "evidence": [
+      "server/model-manifest/wiring.test.ts",
+      "server/announcements/prompts.test.ts",
+      "server/model-manifest/manifest.test.ts"
+    ],
+    "candidate_sha256": "2c3035161e18c88049620ab06d163a464e99b075c60976c034b2f8edd2a484b2"
+  },
+  "server/org-library.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "server/composio-broker-access.test.ts",
+      "server/composio-files.test.ts",
+      "server/devs-report-send.test.ts"
+    ],
+    "candidate_sha256": "cb797d63e89a4c7a849232b3783d0707e9b213494d0e9484f5ec108dbfdb3a73"
+  },
+  "server/outside-lineage.e2e.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "evidence": [
+      "server/outside-lineage.e2e.test.ts",
+      "server/host/outside-lineage.test.ts",
+      "server/host/refused-handoffs.test.ts"
+    ],
+    "candidate_sha256": "c09150fd8f64fc9bea2928dc762e03a72a76e5655bd4769324a2590f4d7d97bd"
+  },
+  "server/pages/published-pages.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Waits for the outstanding page reader to settle before asserting cleanup.",
+    "evidence": [
+      "server/pages/published-pages.test.ts"
+    ],
+    "candidate_sha256": "62b6541f5638dad2c54b2cfa488d012e00c43b57fce8ca951a5d76b3e15957a3"
+  },
+  "server/permission-proxy.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "The candidate matches the filtered vendor source. The native SDK permission stream replaces the removed legacy proxy. Approval-card and unattended-turn checks run against current SDK event shapes.",
+    "evidence": [
+      "server/drivers/claude-asks.ts",
+      "server/index-9.test.ts",
+      "server/steer-unattended.e2e.test.ts"
+    ],
+    "candidate_sha256": null
+  },
+  "server/permission-proxy.ts": {
+    "category": "imported_unchanged",
+    "reason": "The candidate matches the filtered vendor source. The native SDK permission stream replaces the removed legacy proxy. Approval-card and unattended-turn checks run against current SDK event shapes.",
+    "evidence": [
+      "server/drivers/claude-asks.ts",
+      "server/index-9.test.ts",
+      "server/steer-unattended.e2e.test.ts"
+    ],
+    "candidate_sha256": null
+  },
+  "server/phone-relay.e2e.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "server/phone-relay.e2e.test.ts",
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts"
+    ],
+    "candidate_sha256": "516b587dfadb52ea51b50b2d68477b781f4b674f3669e12699dae411d4a85e09"
+  },
+  "server/phone-relay.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "server/phone-relay.test.ts",
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "e4c6edda53f2ac99097ceb4d923ed88aa035f88562aca5f107409355705da67f"
+  },
+  "server/post-to-room.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Keeps real room posting and speaker assertions in the current host fixture.",
+    "evidence": [
+      "server/post-to-room.test.ts"
+    ],
+    "candidate_sha256": "d37e1a0ad8a363ab0b05950e130486b982d504987d75dc6b95e75bd863a1b87c"
+  },
+  "server/postiz.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserves per-connection secret and approval behavior across the Postiz flow.",
+    "evidence": [
+      "server/postiz.e2e.test.ts"
+    ],
+    "candidate_sha256": "b9d45d9204bf915db3cfd8b15cf8a933c8258cbf733a18db9c22ee7338d879a9"
+  },
+  "server/read-and-draft.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Rechecks the reader’s current connector permission and run-specific access, and carries Gmail revision and judged Outlook message state across routine checks.",
+    "evidence": [
+      "server/host/routine-checks.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "78075240ff7aad64cc82fd8fc3d1575ec7211af1bc235d1b4ff9ebc91dc505f0"
+  },
+  "server/recent-work.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises the current recent-work shape using the StartupBot user fixture.",
+    "evidence": [
+      "server/recent-work.test.ts"
+    ],
+    "candidate_sha256": "36e7c1305b87ee29e887d9273cf26128f2fa57ef91a159c948c926d2c5382c29"
+  },
+  "server/routes/bot-memory.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Keeps thread-level authorization checks in the memory route fixture.",
+    "evidence": [
+      "server/routes/bot-memory.test.ts"
+    ],
+    "candidate_sha256": "8ccd997cfc4f1148551094146ed322b4ac068246c0ea8bc81882d7e7de6c72dc"
+  },
+  "server/routine-check-types.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Rechecks the reader’s current connector permission and run-specific access, and carries Gmail revision and judged Outlook message state across routine checks.",
+    "evidence": [
+      "server/host/routine-checks.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "d6ee57616bcdfc3586a0272e7685ae6aa5ef106abf47180f6e607e88cd66eee8"
+  },
+  "server/routine-delegation.e2e.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "evidence": [
+      "server/routine-delegation.e2e.test.ts",
+      "server/routine-request-script.test.ts"
+    ],
+    "candidate_sha256": "8f3514aa1f636505b99564b52a2ea51f5bce1065a902056f603be4cbcccae125"
+  },
+  "server/routine-failure-spacing.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routine-failure-spacing.test.ts",
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "ebdb7e65b3f1bea794fad15b8d9c029597b4bb3eb1feee6d3f3c0546bbdc97b9"
+  },
+  "server/routine-failure-spacing.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "2f16826e154eb1c640b8e8f17649fb04fd6a1d15cd123d31844526e0b9228747"
+  },
+  "server/routine-input.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "5c72d58033efb9c74ac1f8798cfc950458541ffd27cab24961281fa941020632"
+  },
+  "server/routine-intervals.ts": {
+    "category": "imported_unchanged",
+    "reason": "The candidate matches the filtered vendor source. Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "3440c634709590341111ff8e07e9ed35eefc1a7ab101198f0343d0255966d9ee"
+  },
+  "server/routine-list.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "2adaebe3919cbbfeb671bee7be73e6473f3d52af1837a066ebdb35c5d9d5b9b9"
+  },
+  "server/routine-load.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "ec5724d19413dd22fa2db766511d471fd4509b19e16842ea79d52c5e53c9ff94"
+  },
+  "server/routine-manager-options.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "bd44f027c94e24fd849edf49e14c124be82ace71a95fa86d55f19baf7f11950b"
+  },
+  "server/routine-recovery.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routine-recovery.e2e.test.ts",
+      "server/routines.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "32979b3bb120b1631b6b976c3af5d8407c8e387e3e1b0c2e43e1a6e6aa0af395"
+  },
+  "server/routine-recovery.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routine-recovery.test.ts",
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "bfaffff05584f009dfdc3ad93722c7a07042060a1d3d89fa97f73aab87088b3c"
+  },
+  "server/routine-recovery.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "1bcb23008ddced8459f4ca564d2fc9475ec5772deb8f9b5b2e4c36e706964142"
+  },
+  "server/routine-request-receipt.ts": {
+    "category": "imported_unchanged",
+    "reason": "The candidate matches the filtered vendor source. Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "evidence": [
+      "server/routine-request-script.test.ts",
+      "server/routine-delegation.e2e.test.ts"
+    ],
+    "candidate_sha256": "29eba6267245b40634622ed7990a5f03a6ca294d7992ac9a1c2584102ab7610d"
+  },
+  "server/routine-request-schemas.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "evidence": [
+      "server/routine-request-script.test.ts",
+      "server/routine-delegation.e2e.test.ts"
+    ],
+    "candidate_sha256": "cc0e9ae65e3ed28002067578f804d2fe2a428216d4d7fea9b647662bdc54d828"
+  },
+  "server/routine-request-script.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "evidence": [
+      "server/routine-request-script.test.ts",
+      "server/routine-delegation.e2e.test.ts"
+    ],
+    "candidate_sha256": "d1dba146d345daf605b0c442f41de9fb63f2010eac87504c113cb2755aa4fff4"
+  },
+  "server/routine-requests.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "evidence": [
+      "server/routine-requests.test.ts",
+      "server/routine-request-script.test.ts",
+      "server/routine-delegation.e2e.test.ts"
+    ],
+    "candidate_sha256": "a8d8742f4e8b52264b47e73663ef88cffe16f1f351270826b6d80e4b022ac277"
+  },
+  "server/routine-requests.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "evidence": [
+      "server/routine-request-script.test.ts",
+      "server/routine-delegation.e2e.test.ts"
+    ],
+    "candidate_sha256": "459b325242504db005e1a1d701611c2b7f16caccb89fe3721cd4e23afb274032"
+  },
+  "server/routine-run-gate.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routine-run-gate.test.ts",
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "0d2c80c4bf8f8a8ee8e685a3be2fb784ca913a407f96360678d59f4b41fe9524"
+  },
+  "server/routine-run-watch.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "The candidate matches the filtered vendor source. Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routine-run-watch.test.ts",
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "757f2290e8b1b248fcd4bf1e13138d2ec61a73cd466f339df3c44d644b037c7a"
+  },
+  "server/routines-startup.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routines-startup.test.ts",
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "0b37327619cdacaec66ff1b596b9435306bab25a31203098585f9805376a6f5f"
+  },
+  "server/routines.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "3c31395076b58dd3c238b8e7ca6bbf6fc6ac657c6822a22b7b1730d41e4adeed"
+  },
+  "server/routines.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "evidence": [
+      "server/routines.test.ts",
+      "server/routine-recovery.e2e.test.ts",
+      "server/ai-twin-routine.e2e.test.ts"
+    ],
+    "candidate_sha256": "84917c2da6dbf9dcd6c089ea75429d5432f895dff9f9a7799455e8c3e27cec49"
+  },
+  "server/shared-computers.gate.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Retains shared-computer gate and eligible target coverage.",
+    "evidence": [
+      "server/shared-computers.gate.test.ts"
+    ],
+    "candidate_sha256": "23a98489feb82f1fd03f2da771996c32eaa991039babba976e5af6cc9267b066"
+  },
+  "server/sign-in-mail.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserves the mail sign-in ownership and account fixtures.",
+    "evidence": [
+      "server/sign-in-mail.test.ts"
+    ],
+    "candidate_sha256": "1949a1ddbc2d1723ca98aade0dc34238bd29e4c43e455753a4301f13d2b204a8"
+  },
+  "server/skill-burger/executors.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Both consumers keep their response contract. Workflow execution receives the connector response envelope and routine app calls receive its validated result data.",
+    "evidence": [
+      "server/skill-burger/executors.test.ts",
+      "server/host/routine-script-tools.test.ts"
+    ],
+    "candidate_sha256": "74bc2be662e9490daddf71f4397507976d5df12a91e52b2c2b1691021259a35a"
+  },
+  "server/skill-burger/executors.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Both consumers keep their response contract. Workflow execution receives the connector response envelope and routine app calls receive its validated result data.",
+    "evidence": [
+      "server/host/routine-script-tools.test.ts",
+      "server/skill-burger/executors.test.ts"
+    ],
+    "candidate_sha256": "df36fde3bf74931175c3144b01f315a410dd97a2ae0b485a1627bdcaf47ef587"
+  },
+  "server/steer-unattended.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises unattended provider permission prompts with current native session events.",
+    "evidence": [
+      "server/steer-unattended.e2e.test.ts"
+    ],
+    "candidate_sha256": "a2415d1b2289faa05c9f68d31466902319b095595b910cb29e8dbb49de88c198"
+  },
+  "server/surface.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Keeps handoff and surface provenance available to turn routing alongside current upstream surface selection.",
+    "evidence": [
+      "server/surface.ts",
+      "server/delta-context.test.ts"
+    ],
+    "candidate_sha256": "927ef328267f911d6f5199513a392cfffc777fd04c3cde019aed3d0f425313bf"
+  },
+  "server/task-record.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "evidence": [
+      "server/host/outside-lineage.test.ts",
+      "server/outside-lineage.e2e.test.ts",
+      "server/host/refused-handoffs.test.ts"
+    ],
+    "candidate_sha256": "b383d34298e460db2c441966c40ef3e61fc955172a8e9c53dba8a85c8e414b6f"
+  },
+  "server/testing/index-fixture.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The real-server fixture uses an isolated synthetic provider billing identity for each cloned instance to preserve production rejection of ambiguous payer mappings.",
+    "evidence": [
+      "server/testing/index-fixture.ts",
+      "server/index-9.test.ts",
+      "server/index-16.test.ts"
+    ],
+    "candidate_sha256": "670bdcae1222c86739133dc502b33a2936083b3556a458080e3b1977835c2f5a"
+  },
+  "server/testing/phone-relay-rig.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "45aed5840da5f98a46bb636af4a4201d48a7d0c41067857921fc1b2435a0a9cd"
+  },
+  "server/thread-notes.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Maintains scoped thread-note reads and writes, including bounded reach and the authenticated requester’s eligible conversations.",
+    "evidence": [
+      "server/thread-notes.test.ts"
+    ],
+    "candidate_sha256": "524c99cc7e570c87a1c51468d0656e5109e209c12d74c46c253b4e1dccdd2e09"
+  },
+  "server/thread-notes.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Maintains scoped thread-note reads and writes, including bounded reach and the authenticated requester’s eligible conversations.",
+    "evidence": [
+      "server/thread-notes.test.ts"
+    ],
+    "candidate_sha256": "e3dd7ab9ab7f967eb1d9b2f520734931bcf11b62a7ae342c50377d199aa3bfb4"
+  },
+  "server/thread-rows/flag.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Uses the StartupBot repository for the operator-controlled remote manifest or feature flag. Model metadata caches include their retrieval source and the bundled manifest remains available.",
+    "evidence": [
+      "server/announcements/prompts.test.ts",
+      "server/model-manifest/manifest.test.ts",
+      "server/model-manifest/wiring.test.ts"
+    ],
+    "candidate_sha256": "59a6da47dc121f377d03b28dc1484be18d3ff79e9f1b636b776241aa65cc5bc5"
+  },
+  "server/turn-continuation.ts": {
+    "category": "imported_unchanged",
+    "reason": "The candidate matches the filtered vendor source. Masks held, cancelled, previously dispatched and uncertain routed work in replayed context. A stopped request cannot be implicitly re-executed after continuation.",
+    "evidence": [
+      "server/delta-context.test.ts"
+    ],
+    "candidate_sha256": "d8c5c8fcee2cfe299056e49fb07847f2e00c936c61f1480a100101a6cdc855a0"
+  },
+  "server/turn-images.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reconciles upstream video handling and validated handoff images, matching quoted routed messages before restoring their attachment data.",
+    "evidence": [
+      "server/turn-images.test.ts"
+    ],
+    "candidate_sha256": "679dacf9fbb3cb8875bf97b3701dce07d1392126686f518933d5dac943d14038"
+  },
+  "server/turn-images.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reconciles upstream video handling and validated handoff images, matching quoted routed messages before restoring their attachment data.",
+    "evidence": [
+      "server/turn-images.test.ts"
+    ],
+    "candidate_sha256": "c5054090f1d35469061955795dbd359ccd4d2b4c50564e6840cdc957e375b956"
+  },
+  "server/turn-log.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains structured lifecycle telemetry without prompt, thought or reply text. The test exercises sensitive sentinel values.",
+    "evidence": [
+      "server/turn-log.test.ts"
+    ],
+    "candidate_sha256": "1f1687a65dfa731c75afe6b149f344bc35a4f12ff37f1e99f22bc44de55179ba"
+  },
+  "server/turn-log.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains structured lifecycle telemetry without prompt, thought or reply text. The test exercises sensitive sentinel values.",
+    "evidence": [
+      "server/turn-log.test.ts"
+    ],
+    "candidate_sha256": "abf06273c3b461e0b24e5f964f44fa26d0d0b9cfebb07d611089ee473935c114"
+  },
+  "server/usage-caps.e2e.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains active cap enforcement and releases or cancels pending work with the correct bot and turn when capacity changes.",
+    "evidence": [
+      "server/usage-caps.e2e.test.ts",
+      "server/usage-caps.test.ts",
+      "server/host/bot-holds.test.ts"
+    ],
+    "candidate_sha256": "c7ef6c08279f8807e0cba7b7d0f10595321dbc0c9e4d8e2dc5f4f07c4126d7dc"
+  },
+  "server/usage-caps.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains active cap enforcement and releases or cancels pending work with the correct bot and turn when capacity changes.",
+    "evidence": [
+      "server/usage-caps.test.ts",
+      "server/usage-caps.e2e.test.ts",
+      "server/host/bot-holds.test.ts"
+    ],
+    "candidate_sha256": "0758da7403505d0589e14d051c729c20dfac9e7a17bc2434cf0e8b5fae9efadd"
+  },
+  "server/usage-caps.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retains active cap enforcement and releases or cancels pending work with the correct bot and turn when capacity changes.",
+    "evidence": [
+      "server/usage-caps.test.ts",
+      "server/usage-caps.e2e.test.ts",
+      "server/host/bot-holds.test.ts"
+    ],
+    "candidate_sha256": "d644285426a4f0a81edd56c7d6cbdad6745d4ae1444be36a35297e459b4cd07f"
+  },
+  "server/vps-computer.runner.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Retains isolated VPS runner lifecycle and permission assertions.",
+    "evidence": [
+      "server/vps-computer.runner.test.ts"
+    ],
+    "candidate_sha256": "fe9e99266934b2daf4edaca23d2695845e5ddb2248e59239003fd767e865cc8a"
+  },
+  "server/wait-host.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Persists who established a wait, so later delivery and restored follow-ups inherit only the authority recorded for the original turn.",
+    "evidence": [
+      "server/waits.test.ts",
+      "server/host/outside-lineage.test.ts"
+    ],
+    "candidate_sha256": "254ebc062b3a4e8d9d1b3ec1eb1918f099b99e5432156d89942e4ac96b26179b"
+  },
+  "server/waits.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Persists who established a wait, so later delivery and restored follow-ups inherit only the authority recorded for the original turn.",
+    "evidence": [
+      "server/waits.test.ts",
+      "server/host/outside-lineage.test.ts"
+    ],
+    "candidate_sha256": "262ab17c768b9e1c94252964d1df3e9044c05dba2a65aba4239328a0e2692cd4"
+  },
+  "server/webhook-ingress.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Bounds the actual stream by bytes and preserves request ownership and connection handling when a caller needs the shared HTTP socket to remain available.",
+    "evidence": [
+      "server/webhook-ingress.test.ts",
+      "server/automation-destinations.test.ts"
+    ],
+    "candidate_sha256": "a66ceeecacf9a7ccd0c83c2db920cb199e91170f0cf9742e8f8d454999d788c6"
+  },
+  "server/workspace-backup-app-events.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "dd3b2c325a628917859f55bd8fd5be6fa1249c9eeb98146f79426d7182e80175"
+  },
+  "server/workspace-backup-databases.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "67df3c6c92645b1b9f3f2f2fd9fb018c49acc2817ea9879b458188594953efff"
+  },
+  "server/workspace-backup-db.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "c9cf12d20ceccc38fcaab71aac7aa82996275234f2221850e08f16c83ce5c9cb"
+  },
+  "server/workspace-backup-http.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "d62be22162e1d5bae59049a79983096d07992ae1a2b4824769a5161c3b745792"
+  },
+  "server/workspace-backup-http.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "9939223d193acffd1db2bd7ee65e944a40e1a3b1ea69fb181143d6c78e4bb984"
+  },
+  "server/workspace-backup-maintenance.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-maintenance.test.ts",
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "9fbbf832222a8a9c90b9a9a10f69f269db0b9b04ff563d0a0ef92de6ff8e78e8"
+  },
+  "server/workspace-backup-maintenance.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "1b144fd7bf05bbe3d084c9fc06d81fc6b4b52736377753837792c8f9cd551187"
+  },
+  "server/workspace-backup-paths.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "fa9fcff7db225cc21e0363a58568eb5594d2f6d82ee53f1ed954ab33758758c9"
+  },
+  "server/workspace-backup-policy.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "143de6caab9a0befa0d4c4cdb2360255967cffcf82761911478bfe31bb68093e"
+  },
+  "server/workspace-backup-team-private.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "9c720553195d33f3b7feae59af7625e3a13612528925802359d8a21072ebc61e"
+  },
+  "server/workspace-backup-team-private.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "b118c13bffd11418b529bfbc76ae6a2a2e5a88346831176557786862ba3a8f15"
+  },
+  "server/workspace-backup.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup.test.ts",
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "8eb7a7d367352b956c801c7b67f4379b5345f3032270e6428c73084734ebf222"
+  },
+  "server/workspace-backup.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "7a1c79f6ff77ad2a5addc945e352a78769d95754cfd6a0769f3ef27cd9fcf4d2"
+  },
+  "server/zip-archive.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "evidence": [
+      "server/workspace-backup-http.test.ts",
+      "server/workspace-backup-team-private.test.ts",
+      "server/workspace-backup-databases.test.ts",
+      "server/workspace-backup-policy.test.ts"
+    ],
+    "candidate_sha256": "0cb8e2880e9849902d5395c5184fdb05387a6415d8e4761fa74e55a8e379e983"
+  },
+  "shared/pairing-link.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Serializes structurally valid relay hostnames in offline QR data while rejecting malformed values. Connection authorization is enforced separately by relay clients.",
+    "evidence": [
+      "shared/pairing-link.test.ts",
+      "companion/test/e2e/relay-client.test.ts"
+    ],
+    "candidate_sha256": "5923ad489c9a7a7f7452b4d5164143eb94a3b1075e63e07b561b9d4168671f47"
+  },
+  "shared/prompts-flag.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Uses the StartupBot repository for the operator-controlled remote manifest or feature flag. Model metadata caches include their retrieval source and the bundled manifest remains available.",
+    "evidence": [
+      "server/announcements/prompts.test.ts",
+      "server/model-manifest/manifest.test.ts",
+      "server/model-manifest/wiring.test.ts"
+    ],
+    "candidate_sha256": "20f6f2b94d8ba9c914b0ff91ab9e3fffa2772d5c3ed741f5ae2284bb747f19ca"
+  },
+  "shared/service-hosts.d.mts": {
+    "category": "stronger_startupbot",
+    "reason": "Defines the common exact relay hostname allowlist and the prohibited upstream infrastructure hosts, including historical aliases and the staging service.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "ef3f22f79fe47699d5bb9e7ed8d692997d2b445c174cfda4d205134d28e1c7ed"
+  },
+  "shared/service-hosts.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Defines the common exact relay hostname allowlist and the prohibited upstream infrastructure hosts, including historical aliases and the staging service.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "4e5bc2082d3bc4f4d775dc1bc9114855062675b97c07f5e3b84b53bca637dae2"
+  },
+  "shared/service-hosts.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Defines the common exact relay hostname allowlist and the prohibited upstream infrastructure hosts, including historical aliases and the staging service.",
+    "evidence": [
+      "shared/service-hosts.test.ts",
+      "companion/test/e2e/relay-client.test.ts",
+      "server/phone-relay.e2e.test.ts"
+    ],
+    "candidate_sha256": "d018e0e2dcb3b37e3e865a0bb9dbaefea276b8a052caffb6dedbe34a10aa498b"
+  }
+}

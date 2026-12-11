@@ -3,9 +3,11 @@
 
 import argparse
 from collections import Counter, defaultdict
+from difflib import SequenceMatcher
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -63,10 +65,34 @@ def matches_clean_merge(repo, common, baseline, vendor, candidate):
     base, ours, theirs, final = [oid for _, oid in entries]
     process = subprocess.run(["git", "-C", str(repo), "merge-file", "--object-id", "-p",
                               ours, base, theirs], capture_output=True)
-    if process.returncode != 0:
+    if process.returncode == 0 and git_hash_blob(process.stdout, len(final)) == final:
+        return "git_merge_file"
+    # Edits on different words of the same line conflict in a line merge. Retain
+    # every byte, including layout and comments, and accept only independent edits.
+    inputs = [git(repo, "cat-file", "blob", oid) for oid in (base, ours, theirs)]
+    if any(len(data) > 100_000 or b"\0" in data for data in inputs):
         return False
-    content = process.stdout
-    return git_hash_blob(content, len(final)) == final
+    tokens = [re.findall(rb"\s+|[A-Za-z0-9_$]+|[^\sA-Za-z0-9_$]", data) for data in inputs]
+    original = tokens[0]
+    edits = set()
+    for side in tokens[1:]:
+        matcher = SequenceMatcher(None, original, side)
+        for tag, start, end, replacement_start, replacement_end in matcher.get_opcodes():
+            if tag != "equal":
+                edits.add((start, end, b"".join(side[replacement_start:replacement_end])))
+    combined = []
+    previous_end = 0
+    previous_start = -1
+    for start, end, replacement in sorted(edits):
+        if start < previous_end or start == previous_start:
+            return False
+        combined.extend(original[previous_end:start])
+        combined.append(replacement)
+        previous_start, previous_end = start, end
+    combined.extend(original[previous_end:])
+    if git_hash_blob(b"".join(combined), len(final)) == final:
+        return "disjoint_token_edits"
+    return False
 
 
 def git_hash_blob(content, oid_length):
@@ -261,9 +287,9 @@ def inventory(args):
             category = EQUIVALENT
         elif kind == "upstream_only" and f == v:
             category = UNCHANGED
-        elif kind == "overlapping" and not exempt and not origins[name] and matches_clean_merge(product, c, b, v, f):
+        elif kind == "overlapping" and not exempt and not origins[name] and (proof := matches_clean_merge(product, c, b, v, f)):
             category = UNCHANGED if f == v else ADAPTED
-            row["source_evidence"] = "Exact blob and mode of the clean three-way merge of the baseline, common and vendor entries recorded here."
+            row["source_evidence"] = {"method": proof, "result": "Exact blob and mode reproduced from the recorded common, baseline and vendor entries."}
         else:
             category = REVIEW
         if reviewed is not None:

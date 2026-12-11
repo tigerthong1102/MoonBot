@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { Window } from "happy-dom";
 import { test } from "vitest";
 import { validateTranslationCatalog } from "./generate-locale.mjs";
 
@@ -13,8 +14,8 @@ test("every English desktop message has Vietnamese text and the same arguments",
 
 test("Vietnamese iOS app and share catalogs preserve every localized format argument", () => {
   const formats = (value) => (value.match(/%(?:\d+\$)?(?:lld|ld|@|d|f|s)/g) ?? []).sort();
-  for (const bundle of ["App", "ShareExtension"]) {
-    const catalog = load("ios/" + bundle + "/Localizable.xcstrings").strings;
+  for (const file of ["App/Localizable", "ShareExtension/Localizable", "App/PhoneTwin", "App/StartupBotMobile"]) {
+    const catalog = load("ios/" + file + ".xcstrings").strings;
     for (const [english, entry] of Object.entries(catalog)) {
       if (entry.shouldTranslate === false) continue;
       const vi = entry.localizations?.vi?.stringUnit;
@@ -24,6 +25,36 @@ test("Vietnamese iOS app and share catalogs preserve every localized format argu
       assert.doesNotMatch(vi.value, /<unk>|ZX[A-Z]QZ/, english);
       assert.deepEqual(formats(vi.value), formats(english), english);
     }
+  }
+});
+
+test("Vietnamese Android resources cover all translatable strings and preserve format arguments", async () => {
+  const window = new Window();
+  try {
+    const parser = new window.DOMParser();
+    function strings(bundle, locale) {
+      const dir = new URL(`../android/app/src/${bundle}/res/${locale}/`, import.meta.url);
+      const entries = new Map();
+      for (const name of readdirSync(dir).filter(name => name.endsWith(".xml"))) {
+        const xml = parser.parseFromString(readFileSync(new URL(name, dir), "utf8"), "application/xml");
+        for (const item of xml.querySelectorAll("resources > string")) {
+          if (item.getAttribute("translatable") !== "false") entries.set(item.getAttribute("name"), item.textContent);
+        }
+      }
+      return entries;
+    }
+    const formats = value => (value.match(/%(?:\d+\$)?[sdf]/g) ?? []).sort();
+    for (const bundle of ["main", "preview"]) {
+      const english = strings(bundle, "values"), vi = strings(bundle, "values-vi");
+      assert.ok(english.size > 0);
+      assert.deepEqual([...vi.keys()].sort(), [...english.keys()].sort());
+      for (const [name, text] of vi) {
+        assert.ok(text.trim(), name);
+        assert.deepEqual(formats(text), formats(english.get(name)), name);
+      }
+    }
+  } finally {
+    await window.happyDOM.close();
   }
 });
 

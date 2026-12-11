@@ -74,7 +74,7 @@ const MAIN_JOBS = ["build", "vitest", "behavior-evals", "packaged-server", "elec
 const mainLane = () => ({ jobs: MAIN_JOBS, vitest_os: MAIN, packaged_server_os: MAIN, vitest_matrix: vitestMatrix(MAIN) });
 
 describe("vitest matrix", () => {
-  it("gives Windows sixteen shards, Linux eight and macOS four, and only Linux every e2e file", () => {
+  it("gives Windows sixteen shards, Linux eight and macOS five, and only Linux every e2e file", () => {
     const { include } = vitestMatrix(["macos-latest", "ubuntu-latest", "windows-latest"]);
     const count = (os: string) => include.filter((entry) => entry.os === os).length;
     expect([count("ubuntu-latest"), count("windows-latest"), count("macos-latest")]).toEqual([8, 16, 5]);
@@ -100,7 +100,7 @@ describe("vitest matrix", () => {
       .toEqual(vitestMatrix(["ubuntu-latest"]).include.map((entry) => [entry.part, entry.workers]));
     expect(include.every((entry) => entry.skip === "server/a.e2e.test.ts server/b.e2e.test.ts")).toBe(true);
     expect(ciOutputs(MAIN_SCOPE, MAIN).vitest_matrix).toEqual(vitestMatrix(MAIN));
-    expect(vitestMatrix(MAIN).include.filter((entry) => entry.os === "windows-latest")).toHaveLength(8);
+    expect(vitestMatrix(MAIN).include.filter((entry) => entry.os === "windows-latest")).toHaveLength(16);
   });
 });
 
@@ -801,7 +801,9 @@ describe("jobs that load only part of the server", () => {
     const starts = loaded.filter((file) => /\.[cm]?[jt]sx?$/.test(file)
       && /\b(?:spawn|spawnSync|fork|execFile|execFileSync)\(\s*process\.execPath|\bnew Worker\(/.test(readFileSync(join(ROOT, file), "utf8")));
     // setup.ts loads message-db (and its search worker) only when a test file does, so the driver's tests do not.
-    expect(starts.sort()).toEqual(["server/browser/cdp/s4-identity.e2e.test.ts"]);
+    expect(starts.sort()).toEqual(["server/browser/cdp/s4-identity.e2e.test.ts", "server/group-exec.ts"]);
+    // The supervisor passed to node -e is a static import. Its changes must schedule this job.
+    expect(loaded).toContain("server/group-exec-supervisor.ts");
     expect(loaded).toContain("server/browser/cdp/testing/hold-chrome.ts");
     expect(loaded).not.toContain("server/message-search.worker.ts");
     expect(reach["browser-driver"]("server/index.ts")).toBe(false);

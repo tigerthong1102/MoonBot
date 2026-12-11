@@ -9,7 +9,7 @@ For tasks routed to the desktop, StartupBot runs them on the paired computer. Th
 online and running StartupBot. A phone connection does not keep tasks running
 when the host is off.
 
-Check Settings → Phone & devices and the paired device's access scope. Use only
+Check Settings → Devices and the paired device's access scope. Use only
 routes enabled by the owner:
 
 - Same Wi-Fi/LAN: both devices must be able to reach each other.

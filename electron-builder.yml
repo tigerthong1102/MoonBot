@@ -57,6 +57,8 @@ asar: true
 
 extraResources:
   # Ship the app's own license terms in every desktop distribution.
+  - from: NOTICE
+    to: licenses/StartupBot-NOTICE.txt
   - from: LICENSE
     to: licenses/OpenMausBot-LICENSE.txt
   - from: node_modules/@fontsource-variable/geist

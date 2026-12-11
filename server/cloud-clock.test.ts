@@ -50,8 +50,8 @@ function homeClock(w: ReturnType<typeof world>) {
 
 describe("reading a clock from the outside", () => {
   it("asks the Admin first, then its own hosts, each host once", () => {
-    expect(clockSources("https://admin.example/")).toEqual(["https://admin.example", "https://accounts.openmausbot.com", "https://relay1.openmausbot.com"]);
-    expect(clockSources("https://accounts.openmausbot.com")).toEqual(["https://accounts.openmausbot.com", "https://relay1.openmausbot.com"]);
+    expect(clockSources("https://admin.example/", [ACCOUNTS, RELAY])).toEqual(["https://admin.example", ACCOUNTS, RELAY]);
+    expect(clockSources(ACCOUNTS, [ACCOUNTS, RELAY])).toEqual([ACCOUNTS, RELAY]);
   });
 
   it("takes an answer's Date, and refuses a cached one, a slow one and one without a Date", async () => {

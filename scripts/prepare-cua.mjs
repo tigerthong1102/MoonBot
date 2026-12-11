@@ -44,9 +44,9 @@ async function validBinary(candidate) {
   } catch { return false; }
 }
 
-async function buildCommand(command, args, cwd) {
+async function buildCommand(command, args, cwd, env = process.env) {
   await new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, stdio: "inherit", env: process.env });
+    const child = spawn(command, args, { cwd, stdio: "inherit", env });
     child.once("error", reject);
     child.once("exit", (code, signal) => code === 0 ? resolve() : reject(new Error(`${command} failed (${code ?? signal})`)));
   });
@@ -81,9 +81,12 @@ async function patchedBinary() {
     const targets = MAC_ARCHES.map((arch) => arch === "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin");
     const rustup = process.env.STARTUPBOT_RUSTUP || "rustup";
     await buildCommand(rustup, ["toolchain", "install", "1.97.1", "--profile", "minimal", ...targets.flatMap((target) => ["--target", target])], cwd);
+    // Cargo can find an unrelated Homebrew rustc on PATH, even under rustup run.
+    const compiler = await run(rustup, ["which", "--toolchain", "1.97.1", "rustc"]);
+    const buildEnv = { ...process.env, RUSTC: compiler.stdout.trim() };
     const binaries = [];
     for (const target of targets) {
-      await buildCommand(rustup, ["run", "1.97.1", "cargo", "build", "--locked", "--release", "-p", "cua-driver", "--target", target], cwd);
+      await buildCommand(rustup, ["run", "1.97.1", "cargo", "build", "--locked", "--release", "-p", "cua-driver", "--target", target], cwd, buildEnv);
       const targetDirectory = process.env.CARGO_TARGET_DIR ? resolve(cwd, process.env.CARGO_TARGET_DIR) : join(cwd, "target");
       binaries.push(join(targetDirectory, target, "release", "cua-driver"));
     }

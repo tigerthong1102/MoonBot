@@ -313,7 +313,7 @@ describe("CI concurrency", () => {
       // run only. It is not part of the merge gate.
       if (name === "deploy-composio-broker") {
         expect(job.needs).toEqual(["control-plane"]);
-        expect(job.if).toBe("(github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'");
+        expect(job.if).toBe(false); // StartupBot production deployments are deferred.
         expect(workflow.jobs.gate.needs).not.toContain(name);
         // Without the Cloudflare token a fork skips the deploy with a warning; this repository
         // fails, so a deploy that never happens shows. Every step after the check waits on it.

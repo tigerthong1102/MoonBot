@@ -7143,7 +7143,7 @@
   "knowledge.answerProviderUnavailable": "Seçilen yapay zekâ modeli kullanılamıyor. Bağlantısını kontrol edin veya başka bir model seçip tekrar sorun.",
   "knowledge.answerAccess": "Erişim doğrulanamadı. Oturum açıp sohbete ve kaynaklarına erişiminizi kontrol edin.",
   "knowledge.answerNetwork": "Sunucuya zamanında ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.",
-  "knowledge.answerLimit": "Harcama veya kullanım sınırına ulaşıldı. Yeniden denemeden önce Ayarlar → Kullanım bölümünü kontrol edin.",
+  "knowledge.answerLimit": "Harcama veya kullanım sınırına ulaşıldı. Yeniden denemeden önce Ayarlar → Harcamalar bölümünü kontrol edin.",
   "knowledge.answerMoved": "Bu bot başka bir StartupBot kurulumuna taşındı. Botu orada açıp sorunuzu yeniden sorun.",
   "knowledge.chartRow": "Sorgu sonucu · satır {row}",
   "knowledge.chartMark": "Çizilen değerler",

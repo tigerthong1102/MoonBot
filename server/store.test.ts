@@ -1449,7 +1449,7 @@ describe("Store", () => {
     const setup = (requestId: string, botId: string, approval?: "ask" | "auto" | "full") => store.applyTeamSetup({ version: 1, requestId, botId: chief.id,
       threadId: chief.threadId, reason: "Requested", createdAt: 1, requesterRevision: "fixture", newTeams: [], operations: [
         { action: "create", botId, threadId: `${botId}-thread`, fields: { name: botId, section: "Ops", modelSelection: selection() } },
-      ] }, approval);
+      ] }, undefined, undefined, approval);
     setup("setup-auto", "templated", "auto");
     setup("setup-plain", "plain");
     const reloaded = new Store(selection);

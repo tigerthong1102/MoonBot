@@ -165,7 +165,7 @@ export async function createCodexLiveSession(input: LiveCodexCli & { sdp: string
   const startProcess = async (disabledMcp: string[]) => {
     const child = openCodexVoiceProcess(input, cwd, deadline, disabledMcp, onNotice, () => { if (ready) finish(true); });
     process = child;
-    await child.ask("initialize", { clientInfo: { name: "openmausbot_voice", version: "0.1.0" }, capabilities: { experimentalApi: true } });
+    await child.ask("initialize", { clientInfo: { name: "startupbot_voice", version: "0.1.0" }, capabilities: { experimentalApi: true } });
     child.notify("initialized");
     const { config } = await child.ask<{ config?: VoiceConfig }>("config/read", { cwd, includeLayers: false });
     assertVoiceConfig(config);

@@ -47,7 +47,7 @@ describe.skipIf(!certificate)("mail dispatch after a turn ends", () => {
     service.store.put({ address: ADDRESS, username: ADDRESS, password: PASSWORD, connectedAt: 1,
       imap: { host: "imap.example.test", port: 993, secure: true }, smtp: { host: HOST, port: smtp.port, secure: true } });
     const rows: unknown[] = [];
-    const host = createEmailHost({ service, dataDir, bot: () => ({ id: "bot", name: "Bot" }), inRoom: () => false,
+    const host = createEmailHost({ markOutside: () => {}, service, dataDir, bot: () => ({ id: "bot", name: "Bot" }), inRoom: () => false,
       appendMessage: (_thread, message) => rows.push(message), run: { readMessage: async () => {
         await pause();
         return { uid: 1, from: "recipient@example.test", to: [ADDRESS], subject: "Question", date: null, unread: true,

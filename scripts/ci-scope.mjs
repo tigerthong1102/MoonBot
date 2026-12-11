@@ -353,7 +353,7 @@ export const JOB_TESTS = {
   "browser-identity": ["scripts/testing/browser-identity.e2e.test.ts", "scripts/testing/browser-passkey.e2e.test.ts"],
   "browser-driver": [
     "server/browser/cdp/s4-", "server/browser/checklist.e2e", "server/browser/passkey-wall.e2e", "server/browser/viewers/viewers.e2e",
-    "server/browser/viewers/stream-v2.e2e", "server/browser/desktop/desktop.e2e",
+    "server/browser/viewers/stream-v2.e2e", "server/browser/viewers/element-evidence.e2e", "server/browser/desktop/desktop.e2e",
   ],
   "behavior-evals": ["evals/"],
 };
@@ -532,7 +532,7 @@ export function laneOf(event) {
   return "full";
 }
 
-export const VITEST_SHARDS = { "macos-latest": 4, "ubuntu-latest": 8, "windows-latest": 16 };
+export const VITEST_SHARDS = { "macos-latest": 5, "ubuntu-latest": 8, "windows-latest": 16 };
 export const VITEST_WORKERS = { "macos-latest": 1, "ubuntu-latest": 4, "windows-latest": 1 };
 
 // A pull request that runs Windows runs it on half the shards, four files at once like a Linux shard on the same

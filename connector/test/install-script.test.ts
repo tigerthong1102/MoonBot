@@ -75,11 +75,12 @@ describe("install.sh", () => {
   });
 
   it("refuses upstream administrators, userinfo and another connector publisher before contacting a server", () => {
-    for (const env of [
+    const invalidSettings: Record<string, string>[] = [
       { MAUSBOT_ADMIN_URL: "https://cloud.openmausbot.com" },
       { MAUSBOT_ADMIN_URL: "https://our.example@cloud.openmausbot.com" },
       { MAUSBOT_CONNECTOR_IMAGE: `ghcr.io/milind-soni/mausbot-connector@sha256:${"1".repeat(64)}` },
-    ]) {
+    ];
+    for (const env of invalidSettings) {
       const result = run(["MB-1A2B-3C4D"], { env });
       expect(result.status).not.toBe(0);
       expect(result.stderr).toMatch(/administrator|connector image/);

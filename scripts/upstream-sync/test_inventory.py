@@ -114,6 +114,12 @@ class Fixture(unittest.TestCase):
         combined = blob("StartupBot\nkeep\nmiddle\nkeep\nOSS feature\n")
         self.assertTrue(audit.matches_clean_merge(self.repo, base, startup, vendor, combined))
         self.assertFalse(audit.matches_clean_merge(self.repo, base, startup, vendor, startup))
+        original = blob("allow(user, account, budget);\n")
+        owner = blob("allow(owner, account, budget);\n")
+        limits = blob("allow(user, account, reservedBudget);\n")
+        both = blob("allow(owner, account, reservedBudget);\n")
+        self.assertEqual(audit.matches_clean_merge(self.repo, original, owner, limits, both), "disjoint_token_edits")
+        self.assertFalse(audit.matches_clean_merge(self.repo, original, owner, limits, limits))
         self.assertFalse(audit.matches_clean_merge(self.repo, base, startup, vendor, combined.replace("644", "755", 1)))
 
     def test_detects_dropped_customization_and_mode_loss(self):

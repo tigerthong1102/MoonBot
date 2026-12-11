@@ -17,8 +17,13 @@
 import { write } from "node:fs";
 import { performance } from "node:perf_hooks";
 
-/** Hosts this home reaches anyway and that keep their own clocks, besides its Admin: the account service and a phone relay. */
-export const CLOCK_HOSTS = ["https://accounts.openmausbot.com", "https://relay1.openmausbot.com"] as const;
+/** Explicit HTTPS clock sources operated by this installation. A single source cannot authorize a clock change. */
+export const CLOCK_HOSTS = (process.env.STARTUPBOT_CLOCK_ORIGINS ?? "").split(",").flatMap(value => {
+  try {
+    const origin = new URL(value.trim());
+    return origin.protocol === "https:" && origin.origin === value.trim() ? [origin.origin] : [];
+  } catch { return []; }
+});
 /** Errors smaller than this are left alone. Above cloud-power.ts's resume jump (20 s), so the server sees a step as a resume. */
 export const CLOCK_STEP_MS = 30_000;
 /** Answers must agree within this (each `Date` is whole seconds, and half the round trip is a guess). */

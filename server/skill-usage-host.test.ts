@@ -27,7 +27,7 @@ let unique = 0;
 const nameFor = (prefix: string) => `${prefix}-${process.pid}-${(unique += 1)}`;
 
 function saveBurger(name: string, root: string): void {
-  const saved = saveWorkflowSkill({ workflow, name, origin: "maker", botIds: [], root });
+  const saved = saveWorkflowSkill({ place: { everyChat: true }, workflow, name, origin: "maker", botIds: [], root });
   if ("error" in saved) throw new Error(saved.error);
 }
 
@@ -48,7 +48,7 @@ async function runRoute(root: string) {
   let turn = { botId: "chat-bot", threadId: "chat-thread" };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
-    const calling: BurgerTurn = { ...turn, cwd: root, mayEditBurgers: true, internal: async () => ({ ok: false, body: {} }), publish: () => {} };
+    const calling: BurgerTurn = { ...turn, cwd: root, mayEditEveryChat: true, internal: async () => ({ ok: false, body: {} }), publish: () => {} };
     if (!await dispatchRoutes([runs.internalRoutes(calling)], { req, res, url, path: url.pathname, method: req.method ?? "GET", auth: {} as RequestAuth, json, readBody })) json(res, 404, {});
   });
   servers.push(server);

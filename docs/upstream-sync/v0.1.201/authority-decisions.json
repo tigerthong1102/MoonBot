@@ -527,7 +527,7 @@
       "electron/server-install.node-test.mjs",
       "server/ssh-pairing.test.ts"
     ],
-    "candidate_sha256": "f816d361c68bebd2c0e4c2a438185333235af122b6f90742c293f8ee89063d57"
+    "candidate_sha256": "6d2ec100a6dcb245c21769cea1d5a73c46d4ab3b04ada83e64feb23c3aacab09"
   },
   "deploy/e2e/ssh-install.mjs": {
     "category": "stronger_startupbot",
@@ -633,7 +633,7 @@
   },
   "electron/server-install.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Saves the environment identity at pairing, serializes setup and local uninstall, and stops or removes the SSH target only after its desktop session is confirmed ended or absent. Bootstraps only via the authenticated SSH command, rotates legacy sign-ins and verifies the resulting administrator session and environment.",
+    "reason": "Saves the environment identity at pairing, serializes setup and local uninstall, and stops or removes the SSH target only after its desktop session is confirmed ended or absent. Bootstraps only via the authenticated SSH command, rotates legacy sign-ins and verifies the resulting administrator session and environment. Suppresses remote diagnostics for the credential-bearing SSH command.",
     "evidence": [
       "electron/server-install.mjs",
       "electron/ssh-uninstall-session.node-test.mjs",
@@ -642,7 +642,7 @@
       "electron/server-install.node-test.mjs",
       "server/ssh-pairing.test.ts"
     ],
-    "candidate_sha256": "3ef8844a2ed15c6b5bad1446676efb39b013e0acc7745d61c07baebc73f5c94f"
+    "candidate_sha256": "2284b77dadf64adaf4ce227394dcb54a30bc02c841ff1e6f47ced71ead7449ea"
   },
   "electron/server-install.node-test.mjs": {
     "category": "stronger_startupbot",
@@ -652,7 +652,7 @@
       "electron/server-install.node-test.mjs",
       "server/ssh-pairing.test.ts"
     ],
-    "candidate_sha256": "041576bb2c2e1f1037964f022f979aa5dfff56fd9bf254cbed1eac5883ee1470"
+    "candidate_sha256": "bd09d430b9f0f7b24e3c1db3aa9f51c3d7a621b0cb562907a160b115a1ebd904"
   },
   "electron/ssh-uninstall-session.node-test.mjs": {
     "category": "stronger_startupbot",

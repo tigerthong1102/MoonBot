@@ -181,6 +181,14 @@ test("failures name their step and what stopped them", async (t) => {
     assert.deepEqual([view.failure.step, view.failure.code], ["pair", "protected"]);
     assert.deepEqual(saved, []);
   });
+  await t.test("a pairing command that echoes its input cannot disclose the setup proof in the failure view", async () => {
+    const client = fakeClient();
+    const run = client.run.bind(client);
+    client.run = (target, script, options) => script.includes("SSH_PAIR_END") ? Promise.resolve({ code: 1, stderr: script }) : run(target, script, options);
+    const { install, settled } = setup({ client });
+    install.start({ target: "box" });
+    assert.deepEqual((await settled()).failure, { step: "pair", code: "protected", detail: "" });
+  });
   await t.test("an address that isn't one", async () => {
     const { install, client } = setup();
     const view = install.start({ target: "-oProxyCommand=id" });

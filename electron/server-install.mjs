@@ -169,7 +169,8 @@ export function createServerInstall({ client, tunnels, environments, save, fetch
     return pair({ id: newId(), target, sshPort, remotePort, folder, name, socket: layout.env.OMB_TUNNEL_SOCKET, install: installKey({ install_id: installed.install_id, user: facts.user }),
       mint: async (environmentId) => {
         await prepare();
-        const result = await script(target, sshPairingScript({ folder, port: remotePort, environmentId, proof, label: deviceLabel }), { sshPort, step: "pair", signal, connected: true });
+        const result = await script(target, sshPairingScript({ folder, port: remotePort, environmentId, proof, label: deviceLabel }), { sshPort, step: "pair", signal, connected: true })
+          .catch(() => { throw new Stop("protected"); }); // A remote shell's diagnostic may echo its input.
         if (!/^omb_pair_[A-Za-z0-9_-]{43}$/.test(result.pairing_credential ?? "")) throw new Stop("protected");
         return result.pairing_credential;
       },

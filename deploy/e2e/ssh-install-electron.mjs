@@ -203,6 +203,9 @@ try {
   const saved = environments().environments.find((entry) => entry.ssh?.target === "e2e-box");
   assert.ok(saved, "saved with its ssh details");
   const origin = saved.origin;
+  const unit = "~/.config/systemd/user/openmausbot-server.service";
+  const readVerifier = () => box.asMaus(`sed -n 's/.*OMB_SSH_PAIR_DIGEST=\\([0-9a-f]*\\).*/\\1/p' ${unit}`).trim();
+  const verifiers = [readVerifier()];
   const cookies = await main(`return (await electron.session.defaultSession.cookies.get({ url: ${JSON.stringify(origin)} })).map((cookie) => cookie.name);`);
   assert.ok(cookies.some((name) => name.startsWith("omb_session_")), `paired with a session cookie (${cookies})`);
 
@@ -246,9 +249,7 @@ try {
   const sessionAt = () => main(`return (await (await electron.session.defaultSession.fetch(${JSON.stringify(origin + "/api/auth/session")}, { credentials: "include" })).json()).id;`);
   const oldSession = await sessionAt();
   assert.ok(oldSession);
-  const unit = "~/.config/systemd/user/openmausbot-server.service";
-  const readVerifier = () => box.asMaus(`sed -n 's/.*OMB_SSH_PAIR_DIGEST=\\([0-9a-f]*\\).*/\\1/p' ${unit}`).trim();
-  const verifiers = [readVerifier()];
+  verifiers.push(readVerifier());
   await quit();
   const legacy = environments();
   const old = legacy.environments.find(entry => entry.id === saved.id);

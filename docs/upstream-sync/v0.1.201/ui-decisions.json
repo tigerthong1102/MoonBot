@@ -1559,25 +1559,25 @@
     "source_sha256": "59565bc7df70f1fd10e69772197db614085756086b412590cb6d559658dc84ec"
   },
   "server/host/idle-reclaim.test.ts": {
-    "candidate_blob": "75fc219f7765f723c15a7db6c663252bc82c55af",
+    "candidate_blob": "69eba1749834de107a8e4e4af8bde2c63fb1e261",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/idle-reclaim.test.ts"
     ],
-    "reason": "Assert the current product identity in idle session reclaim notices while retaining expected outcomes and identifiers.",
-    "source_sha256": "582498e52be0ad0024e84b689483f5dffc2d50b2f7a3ce82e7ccfc0753323ad2"
+    "reason": "Assert the current product identity in idle session reclaim notices while retaining expected outcomes and identifiers. The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks.",
+    "source_sha256": "ca2318a235971638f1dcfcb3d8c33f224aecef898c2da1587f5489f3e78643fd"
   },
   "server/host/idle-reclaim.ts": {
-    "candidate_blob": "f2802a064bc3a3d2829ada581414f55e83d5161b",
+    "candidate_blob": "e7310c92ba14cf10364ae927e701ebe5559952ea",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/idle-reclaim.test.ts",
       "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in idle session reclaim notices. Keep stored identifiers, permission decisions and transport contracts.",
-    "source_sha256": "d1ecfdf6903231e07e453aa52fc94e5ac7f3dc2d8e033e1722c052e8e46c9d77"
+    "reason": "Use StartupBot or the explicit Chrome extension role in idle session reclaim notices. Keep stored identifiers, permission decisions and transport contracts. The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks.",
+    "source_sha256": "9b30bb1b8592de6e6e4167899ef721e3928917fbbc7a5ddaf622e0e17e005536"
   },
   "server/host/remote-teammate-handoff.test.ts": {
     "candidate_blob": "389d6c59184412f850647f3a135591471ce53d43",
@@ -1612,26 +1612,26 @@
     "source_sha256": "58b66ed75fc0af7f0176f9aabbe11ef963ad3282d8268c5e5eff642ea02e0b80"
   },
   "server/host/tool-results-sweep.test.ts": {
-    "candidate_blob": "9733d53981f95d691373ec9f751a3d9af7696825",
+    "candidate_blob": "260ab7cb44858b4ca134742b86e006f286780d0a",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/host/tool-results-sweep.test.ts",
       "server/compacted-tool-results.ts",
       "server/tool-result-retention.ts"
     ],
-    "reason": "Exercise real compacted tool output recall after gate cleanup and host sweeps, including truncated results, sanitized-ID collisions, orphan expiry, and unavailable or changing transcripts.",
-    "source_sha256": "2f7f02d897e3a86e1fc5561567350f869706efa9f05b7d077a6504bdd45f97f1"
+    "reason": "Exercise real compacted tool output recall after gate cleanup and host sweeps, including truncated results, sanitized-ID collisions, orphan expiry, and unavailable or changing transcripts. The first timer must honor a stamp persisted after scheduler registration. The test writes that stamp just before the timer fires and checks the exact next pass boundary.",
+    "source_sha256": "7db7c2c55652bd65bd571a4d8b6a34618926c12fd4308476bdb533050ff2a2df"
   },
   "server/host/tool-results-sweep.ts": {
-    "candidate_blob": "2b12df8f25b9895d4a81eb60ebc458d02fa1c057",
+    "candidate_blob": "0f2ea3ba81c71b720f1268ae08b9f1ba55e648d1",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/host/tool-results-sweep.test.ts",
       "server/compacted-tool-results.ts",
       "server/tool-result-retention.ts"
     ],
-    "reason": "Apply the imported age and cap scheduling to verified unreferenced hook outputs. Both pruning paths require a current transcript reference snapshot and retain files when lookup fails.",
-    "source_sha256": "57dc45a1152bdbcae0304f41393106ec83e69c2d0d6787f1db04059b973c4893"
+    "reason": "Apply the imported age and cap scheduling to verified unreferenced hook outputs. Both pruning paths require a current transcript reference snapshot and retain files when lookup fails. The first timer must honor a stamp persisted after scheduler registration. The test writes that stamp just before the timer fires and checks the exact next pass boundary.",
+    "source_sha256": "368476e0d8baff7ff443977af4d68f2f27d8d8b78d9812c3d1ca3c94db5e6152"
   },
   "server/independent-threads-api.test.ts": {
     "candidate_blob": "51c02be77016f8757fe69982f7b3733561d536b7",

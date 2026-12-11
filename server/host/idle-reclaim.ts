@@ -437,7 +437,6 @@ export async function reclaimIdle(deps: IdleReclaimDeps): Promise<IdleReclaimRep
   });
 }
 
-/** The first pass a quarter of an hour after start, then one every half hour; each reads the switch again. */
 export function startIdleReclaim(deps: IdleReclaimDeps & { firstPassMs?: number; everyMs?: number }): void {
   let running = false;
   const pass = () => {

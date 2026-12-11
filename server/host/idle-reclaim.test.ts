@@ -2,11 +2,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createConversationFolderCleanup } from "./conversation-folder-cleanup.ts";
 import {
-  describeIdleReclaim, IDLE_RECLAIM, idleReclaimMode, idleReclaimNote, idleReclaimSummary, reclaimIdle, type IdleReclaimDeps, type IdleReclaimMode, type StampedRecords,
+  describeIdleReclaim, IDLE_RECLAIM, idleReclaimMode, idleReclaimNote, idleReclaimSummary, reclaimIdle, startIdleReclaim, type IdleReclaimDeps, type IdleReclaimMode, type StampedRecords,
 } from "./idle-reclaim.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -88,6 +88,29 @@ function fixture(over: Partial<IdleReclaimDeps> = {}) {
   };
   return { sandbox, dataDir, deps, tasks, busy, logs, folder, npmProject, fill, volume, used, setMode: (next: IdleReclaimMode) => { mode = next; }, setPaused: (why: string | null) => { paused = why; } };
 }
+
+it("defers reclaim at startup and observes a mode change before the next interval", async () => {
+  vi.useFakeTimers();
+  try {
+    const f = fixture();
+    f.setPaused("backup");
+    startIdleReclaim({ ...f.deps, firstPassMs: 10, everyMs: 100 });
+    await vi.advanceTimersByTimeAsync(9);
+    expect(f.logs).toEqual([]);
+    f.setMode("off");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.logs).toEqual([]);
+    f.setMode("report");
+    await vi.advanceTimersByTimeAsync(89);
+    expect(f.logs).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.logs).toHaveLength(1);
+    expect(f.logs[0]).toContain("backup");
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  }
+});
 
 describe("idle reclaim switch", () => {
   it("is off unless set, and only report, dry-run or remove turn it on", () => {

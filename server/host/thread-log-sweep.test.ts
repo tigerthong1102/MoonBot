@@ -50,6 +50,28 @@ const threads = (entries: Record<string, boolean>) => () => new Map<string, Thre
 const sessionIds = (file: string) => readFileSync(file, "utf8").split("\n").filter((line) => line.includes('"session.started"')).map((line) => JSON.parse(line).sessionId);
 const BIG_CAP = 1024 ** 4;
 
+it("honors a sweep stamp written after registration but before the first timer", async () => {
+  vi.useFakeTimers({ now: NOW });
+  try {
+    const interval = 6 * 60 * 60_000;
+    const stamp = join(dataDir, "startup-stamp.json");
+    const pass = vi.fn(async () => true);
+    schedulePasses(stamp, interval, pass);
+    await vi.advanceTimersByTimeAsync(FIRST_PASS_MS - 1);
+    expect(pass).not.toHaveBeenCalled();
+    writeFileSync(stamp, JSON.stringify({ at: Date.now() }));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pass).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(interval - 2);
+    expect(pass).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pass).toHaveBeenCalledOnce();
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  }
+});
+
 describe("the conversation logs' switch and cap", () => {
   it("never cuts unless OMB_THREAD_LOG_CUT is set", async () => {
     expect(threadLogCutEnabled({})).toBe(false);

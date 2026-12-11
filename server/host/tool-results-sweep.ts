@@ -9,20 +9,13 @@ import { setImmediate as yieldNow, setTimeout as sleep } from "node:timers/promi
 
 export type ToolResultsSweepMode = "off" | "report" | "on";
 
-/** The MCP gate's own age for its saved results (mcp-gate.ts SPILL_MAX_AGE_MS). */
 export const MAX_AGE_MS = SPILL_MAX_AGE_MS;
-/** Past this, the hook's outputs younger than a day go too, oldest first. */
 export const CAP_BYTES = 1024 ** 3;
 /** Never under the cap: a result this new may belong to a turn that has just paused. */
 export const MIN_AGE_MS = 60 * 60_000;
-/** Soon after a start (a home that sleeps by stopping may be up only minutes), after the logs' sweep (3 minutes) and
- * before the engine sessions' (7), so the three do not start at once. */
 export const FIRST_PASS_MS = 5 * 60_000;
-/** A pass that stopped for a turn, a move or a backup is tried again this soon. */
 export const RETRY_MS = 30 * 60_000;
-/** When the last whole pass ended, under the data folder's cache/ (left out of backups). */
 export const STAMP_FILE = join("cache", "tool-results-sweep.json");
-/** While a turn runs nothing is removed: the pass waits this long for a quiet moment, then stops until the next. */
 export const TURN_WAIT_MS = 10 * 60_000;
 const TURN_POLL_MS = 15_000;
 export const PASS_EVERY_MS = 6 * 60 * 60_000;
@@ -45,7 +38,6 @@ export interface ToolResultsSweepResult {
   stopped: boolean;
 }
 
-/** True once nothing is paused and no turn runs; false when paused, or still busy after `waitMs`. */
 async function quietMoment(deps: { paused?(): boolean; turnsRunning?(): boolean }, waitMs: number): Promise<boolean> {
   for (let waited = 0; ; waited += TURN_POLL_MS) {
     if (deps.paused?.()) return false;
@@ -67,7 +59,6 @@ export async function sweepToolResults(deps: {
   root: string;
   mode: Exclude<ToolResultsSweepMode, "off">;
   paused?(): boolean;
-  /** Any turn running anywhere on this server. */
   turnsRunning?(): boolean;
   turnWaitMs?: number;
   cap?: number;
@@ -173,13 +164,13 @@ export function sweepLine(result: ToolResultsSweepResult): string {
     + (result.stopped ? " (incomplete; paused, busy or transcript references unavailable; will retry)" : "");
 }
 
-/** Cloud homes only, and only with OMB_TOOL_RESULTS_SWEEP set: a pass when due, at the earliest FIRST_PASS_MS after start. */
+/** A Cloud home must opt in through OMB_TOOL_RESULTS_SWEEP. */
 export function startToolResultsSweep(deps: { cloudHome: boolean; env: NodeJS.ProcessEnv; dataDir: string; root: string; paused?(): boolean; turnsRunning?(): boolean; log?(line: string): void }): boolean {
   const mode = toolResultsSweepMode(deps.env);
   if (!deps.cloudHome || mode === "off") return false;
   const log = deps.log ?? ((line: string) => console.log(line));
   const pass = async (): Promise<boolean> => {
-    // A frozen or backing-up home: no read, no change, and no stamp, so the pass is tried again soon.
+    // A move freeze or active backup precludes both inspection and mutation.
     if (deps.paused?.()) return false;
     try {
       const result = await sweepToolResults({ root: deps.root, databasePath: join(deps.dataDir, "messages.db"), mode, paused: deps.paused, turnsRunning: deps.turnsRunning });
@@ -194,11 +185,6 @@ export function startToolResultsSweep(deps: { cloudHome: boolean; env: NodeJS.Pr
   return true;
 }
 
-/**
- * Runs `pass` FIRST_PASS_MS after start, or later when the last whole pass (saved in `stamp`) is not yet `every` old,
- * then every `every`; a pass that stopped early is tried again after RETRY_MS. A stamp from the future (a clock set
- * back) counts as none, and a home that slept past its time runs one pass on waking, never one per missed interval.
- */
 export function schedulePasses(stamp: string, every: number, pass: () => Promise<boolean>, now: () => number = Date.now): void {
   const run = async () => {
     const whole = await pass();
@@ -210,7 +196,6 @@ export function schedulePasses(stamp: string, every: number, pass: () => Promise
     }
     setTimeout(() => void run(), whole ? every : RETRY_MS).unref();
   };
-  // The stamp is read in the first timer, never while the server is still starting.
   const first = () => {
     let last: number | null = null;
     try {

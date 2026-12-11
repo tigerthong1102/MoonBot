@@ -2363,13 +2363,13 @@
   },
   "server/host/engine-session-sweep.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Restores the retained-session liveness check after asynchronous scan, quiet-period and filesystem work, immediately before each same-volume quarantine move. Moves for a session run in one event-loop turn so a newly resumed conversation or handed session cannot lose sibling files between moves. Keep the cleanup and scheduling implementation free of inline narration while retaining provider constraints and final liveness and filesystem identity safeguards.",
+    "reason": "Restores the retained-session liveness check after asynchronous scan, quiet-period and filesystem work, immediately before each same-volume quarantine move. Moves for a session run in one event-loop turn so a newly resumed conversation or handed session cannot lose sibling files between moves. Keep the cleanup and scheduling implementation free of inline narration while retaining provider constraints and final liveness and filesystem identity safeguards. State the Cloud opt-in contract without narrating the startup sequence, which the persisted-stamp test exercises.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
       "server/host/engine-session-sweep.test.ts",
       "server/host/engine-session-sweep.e2e.test.ts"
     ],
-    "candidate_sha256": "369d2cc767f72e7e7070f7e9ddcd85b9fe533148693c83e075e96a78988a81a9"
+    "candidate_sha256": "b8d136ddea91ecd533e39e1ba696f0ca0fd4aa9187a6ffd15383036447a44f96"
   },
   "server/host/github-sign-in-cards.ts": {
     "category": "imported_with_adaptation",
@@ -2429,11 +2429,12 @@
   },
   "server/host/orphan-sweep.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the orphan sweep header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the orphan sweep header. All source bytes following that header match the reviewed integration checkpoint. The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "server/host/orphan-sweep.test.ts"
     ],
-    "candidate_sha256": "369167fc8a302111d602f55461d5d1b7d012d0265bea739027d0cfd05d3375dc"
+    "candidate_sha256": "501e22cc6feb3d1d73f71e2408b2f6dd6ccc495081d415152292a74175d885d8"
   },
   "server/host/place-move.ts": {
     "category": "imported_with_adaptation",
@@ -2574,11 +2575,12 @@
   },
   "server/host/thread-log-sweep.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the thread log sweep header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the thread log sweep header. All source bytes following that header match the reviewed integration checkpoint. The first timer must honor a stamp persisted after scheduler registration. The test writes that stamp just before the timer fires and checks the exact next pass boundary.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "server/host/thread-log-sweep.test.ts"
     ],
-    "candidate_sha256": "b5c0b41da988b2009152df64876b0ea61f6f3db9dbf9b1f525231cd1ff83220c"
+    "candidate_sha256": "c017957109c1789d685c39c17819841e69c136539a37ef3830449b1f03802552"
   },
   "server/phone-push.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -3087,5 +3089,41 @@
     ],
     "reason": "Preserve the update status and failure type contract without an implementation-file pointer.",
     "candidate_sha256": "8a74f425dd8ac1ca87fbcd6895ef2f6ae88d1e9beff621842743643f35ec31f2"
+  },
+  "server/cache-sweep/host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserve sandbox cache ownership and deferred maintenance. The timer fixture exercises a failed interval and recovery. Remove internal startup and implementation narration.",
+    "evidence": [
+      "server/cache-sweep/sweeper.test.ts",
+      "server/cache-sweep/sweeper-failures.test.ts",
+      "server/host/start-upkeep.test.ts"
+    ],
+    "candidate_sha256": "b96b21d0f0fe61a4dc698067eeabea5c4e84d746a8a862e963c65a6c1e7fbeab"
+  },
+  "server/cache-sweep/sweeper.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserve sandbox cache ownership and deferred maintenance. The timer fixture exercises a failed interval and recovery. Remove internal startup and implementation narration.",
+    "evidence": [
+      "server/cache-sweep/sweeper.test.ts",
+      "server/cache-sweep/sweeper-failures.test.ts",
+      "server/host/start-upkeep.test.ts"
+    ],
+    "candidate_sha256": "45557a1c058c2f374b2b3dd77b2883f2699f3fc19d3bc7569a993eee9eae5b09"
+  },
+  "server/host/orphan-sweep.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks.",
+    "evidence": [
+      "server/host/orphan-sweep.test.ts"
+    ],
+    "candidate_sha256": "9dd300e30202d95f3a9b20c671970eabbb34b50dc92332f6f4ab0d22ed959e4d"
+  },
+  "server/host/thread-log-sweep.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The first timer must honor a stamp persisted after scheduler registration. The test writes that stamp just before the timer fires and checks the exact next pass boundary.",
+    "evidence": [
+      "server/host/thread-log-sweep.test.ts"
+    ],
+    "candidate_sha256": "8a69d93a2a4fd5dc17759ec95ff41d21f77cd97c6b97391cbe236a7dbf0a79eb"
   }
 }

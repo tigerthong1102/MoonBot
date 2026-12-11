@@ -1,10 +1,10 @@
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createConversationFolderCleanup, type LiveRecords } from "./conversation-folder-cleanup.ts";
-import { describeOrphanReport, orphanSweepMaxShare, orphanSweepMode, sweepOrphans, type OrphanSweepDeps, type OrphanSweepMode } from "./orphan-sweep.ts";
+import { describeOrphanReport, orphanSweepMaxShare, orphanSweepMode, startOrphanSweep, sweepOrphans, type OrphanSweepDeps, type OrphanSweepMode } from "./orphan-sweep.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const made: string[] = [];
@@ -81,12 +81,34 @@ function fixture(over: Partial<OrphanSweepDeps> = {}) {
   };
   const later = (days: number) => { now += days * DAY; };
   const state = () => JSON.parse(readFileSync(join(dataDir, "orphan-sweep.json"), "utf8")) as { seen: Record<string, { first: number; days: string[] }>; mode: string; cursor?: string; last: { at: number } };
-  return { sandbox, dataDir, outside, bots, groups, stored, files, warnings, sweep, daily, later, state, install, setMode: (next: OrphanSweepMode) => { mode = next; }, nowIs: () => now };
+  return { deps, sandbox, dataDir, outside, bots, groups, stored, files, warnings, sweep, daily, later, state, install, setMode: (next: OrphanSweepMode) => { mode = next; }, nowIs: () => now };
 }
 type Fixture = ReturnType<typeof fixture>;
 
 const present = (paths: Record<string, string>) => Object.fromEntries(Object.entries(paths).map(([key, path]) => [key, existsSync(path)]));
 const allThere = (f: Fixture) => Object.values(present(f.files)).every(Boolean);
+
+it("defers its first pass and rechecks the mode at each interval", async () => {
+  vi.useFakeTimers();
+  try {
+    const log = vi.fn();
+    const f = fixture({ log, paused: () => "backup" });
+    startOrphanSweep({ ...f.deps, firstPassMs: 10, everyMs: 100 });
+    await vi.advanceTimersByTimeAsync(9);
+    expect(log).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(log).toHaveBeenCalledOnce();
+    f.setMode("off");
+    await vi.advanceTimersByTimeAsync(90);
+    expect(log).toHaveBeenCalledOnce();
+    f.setMode("report");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(log).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  }
+});
 
 describe("the orphan sweep's switches", () => {
   it("is off unless set, and reads report (or dry-run) and remove", () => {

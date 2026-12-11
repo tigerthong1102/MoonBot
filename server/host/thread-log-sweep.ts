@@ -16,11 +16,8 @@ const DAY_MS = 24 * 60 * 60_000;
 export const READ_FLOOR = { lines: EVENTS_PER_THREAD, bytes: MAX_TAIL_BYTES } as const;
 /** A log written to within this long is left alone: its conversation may be mid-turn or about to be. */
 export const QUIET_MS = DAY_MS;
-/** An idle log older than this is trimmed to READ_FLOOR whether or not the folders are over the cap. */
 export const AGE_MS = 30 * DAY_MS;
-/** Over the cap after trimming, logs idle this long are cut to their session lines, least recently written first. */
 export const CUT_AFTER_MS = 7 * DAY_MS;
-/** A log smaller than this is never worth a trim. */
 export const MIN_TRIM_BYTES = 1024 * 1024;
 export const MIN_CAP_BYTES = 2 * GIB;
 export const CAP_SHARE = 0.03;
@@ -28,14 +25,9 @@ const CHUNK = 1024 * 1024;
 const MAX_CARRY = 16 * 1024 * 1024;
 const SESSION_MARK = Buffer.from('"session.started"');
 const LOG_NAME = /^([\w-]{1,128})\.ndjson$/;
-/** Soon after a start (a home that sleeps by stopping may be up only minutes); the tool results' and the engine
- * sessions' sweeps start at 5 and 7 minutes, so the three do not start at once. */
 export const FIRST_PASS_MS = 3 * 60_000;
-/** A pass that stopped for a turn, a move or a backup is tried again this soon. */
 export const RETRY_MS = 30 * 60_000;
-/** When the last whole pass ended, under cache/ (left out of backups): a restart does not reset the schedule. */
 export const STAMP_FILE = join("cache", "thread-log-sweep.json");
-/** While a turn runs nothing is changed: the pass waits this long for a quiet moment, then stops until the next. */
 export const TURN_WAIT_MS = 10 * 60_000;
 const TURN_POLL_MS = 15_000;
 export const PASS_EVERY_MS = 6 * 60 * 60_000;
@@ -145,7 +137,6 @@ async function readAt(handle: FileHandle, position: number, length: number): Pro
   return buffer.subarray(0, filled);
 }
 
-/** Where the newest `floor` begins: 0 when the whole file fits, else just after a newline. */
 async function tailStart(handle: FileHandle, size: number, floor: { lines: number; bytes: number }): Promise<number> {
   let best = size;
   let lines = 0;
@@ -282,12 +273,11 @@ export interface ThreadLogSweepDeps {
   /** Any turn running anywhere on this server: the pass waits up to `turnWaitMs` before each change, then stops. */
   turnsRunning?(): boolean;
   turnWaitMs?: number;
-  /** The event bus has nothing queued or being written for this conversation's log (bus.ts logQuiet). */
+  /** True only when the event bus has no queued or in-progress write for this log. */
   logQuiet?(threadId: string): boolean;
   now?(): number;
 }
 
-/** True once nothing is paused and no turn runs; false when paused, or still busy after `waitMs`. */
 export async function quietMoment(deps: { paused?(): boolean; turnsRunning?(): boolean }, waitMs: number): Promise<boolean> {
   for (let waited = 0; ; waited += TURN_POLL_MS) {
     if (deps.paused?.()) return false;
@@ -319,17 +309,14 @@ export async function sweepThreadLogs(deps: ThreadLogSweepDeps): Promise<ThreadL
     const thread = threads.get(file.threadId);
     return thread !== undefined && !thread.busy && now - file.mtimeMs >= QUIET_MS;
   };
-  /** What each trim freed (or would): a report counts a later cut of the same log net of it. */
   const freedBy = new Map<LogFile, number>();
   const apply = async (file: LogFile, floor: typeof READ_FLOOR | null): Promise<boolean> => {
     if (!(await quietMoment(deps, deps.turnWaitMs ?? TURN_WAIT_MS))) {
       result.stopped = true;
       return false;
     }
-    // A busy flag read now, not at the start of the pass.
     if (deps.threads().get(file.threadId)?.busy) return true;
     const earlier = freedBy.get(file) ?? 0;
-    // A log trimmed in this pass is listed again, so its cut sees what the trim left.
     const target = earlier && write ? await relisted(file) : file;
     if (!target) return true;
     const freed = (await trimLog(target, floor, write, () => !deps.paused?.() && !deps.turnsRunning?.() && deps.logQuiet?.(file.threadId) !== false)) - (write ? 0 : earlier);
@@ -391,13 +378,13 @@ export interface StartThreadLogSweepDeps {
   log?(line: string): void;
 }
 
-/** Cloud homes only, and only with OMB_THREAD_LOG_SWEEP set: a pass when due, at the earliest FIRST_PASS_MS after start. */
+/** A Cloud home must opt in through OMB_THREAD_LOG_SWEEP. */
 export function startThreadLogSweep(deps: StartThreadLogSweepDeps): boolean {
   const mode = threadLogSweepMode(deps.env);
   if (!deps.cloudHome || mode === "off") return false;
   const log = deps.log ?? ((line: string) => console.log(line));
   const pass = async (): Promise<boolean> => {
-    // A frozen or backing-up home: no read, no change, and no stamp, so the pass is tried again soon.
+    // A move freeze or active backup precludes both inspection and mutation.
     if (deps.paused?.()) return false;
     try {
       const cap = threadLogCap(deps.env, volumeBytes(deps.dataDir));
@@ -413,11 +400,6 @@ export function startThreadLogSweep(deps: StartThreadLogSweepDeps): boolean {
   return true;
 }
 
-/**
- * Runs `pass` FIRST_PASS_MS after start, or later when the last whole pass (saved in `stamp`) is not yet `every` old,
- * then every `every`; a pass that stopped early is tried again after RETRY_MS. A stamp from the future (a clock set
- * back) counts as none, and a home that slept past its time runs one pass on waking, never one per missed interval.
- */
 export function schedulePasses(stamp: string, every: number, pass: () => Promise<boolean>, now: () => number = Date.now): void {
   const run = async () => {
     const whole = await pass();
@@ -429,7 +411,6 @@ export function schedulePasses(stamp: string, every: number, pass: () => Promise
     }
     setTimeout(() => void run(), whole ? every : RETRY_MS).unref();
   };
-  // The stamp is read in the first timer, never while the server is still starting.
   const first = () => {
     let last: number | null = null;
     try {

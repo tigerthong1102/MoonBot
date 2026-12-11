@@ -169,7 +169,6 @@ export async function sweepOrphans(deps: OrphanSweepDeps): Promise<OrphanReport>
     return await walk(path) ? total : null;
   };
 
-  // What is on disk, from listings alone: every conversation it holds something of, and which of those are orphans.
   type Item = { key: string; kind: "results" | "log" | "workspace"; path: string; id: string; name: string };
   const items: Item[] = [];
   const onDisk = new Set<string>(), orphaned = new Set<string>();
@@ -202,7 +201,6 @@ export async function sweepOrphans(deps: OrphanSweepDeps): Promise<OrphanReport>
     }
   }
   report.conversations = { onDisk: onDisk.size, orphaned: orphaned.size };
-  // A pass that stopped at its budget left a cursor: this one starts there.
   const start = state.cursor ? Math.max(0, items.findIndex((item) => item.key === state.cursor)) : 0;
   const ordered = [...items.slice(start), ...items.slice(0, start)];
 
@@ -248,7 +246,6 @@ export async function sweepOrphans(deps: OrphanSweepDeps): Promise<OrphanReport>
     }
   }
 
-  // Anything the pass did not reach keeps its notes; what is gone, or no longer an orphan, loses them.
   const listed = new Set(items.map((item) => item.key));
   for (const [key, value] of Object.entries(state.seen)) if (!(key in seen) && listed.has(key) && report.partial) seen[key] = value;
 
@@ -283,8 +280,6 @@ export async function sweepOrphans(deps: OrphanSweepDeps): Promise<OrphanReport>
   return report;
 }
 
-/** The first pass ten minutes after start, then one a day; each reads the switch again, so it can be turned on or off
- * without a restart where the environment allows. */
 export function startOrphanSweep(deps: OrphanSweepDeps & { firstPassMs?: number; everyMs?: number }): void {
   let running = false;
   const pass = () => {

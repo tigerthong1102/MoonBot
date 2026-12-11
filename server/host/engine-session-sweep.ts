@@ -490,7 +490,7 @@ export async function engineSessionPass(deps: EngineSessionPassDeps): Promise<En
   });
 }
 
-/** Cloud homes only, and only with OMB_ENGINE_SESSION_SWEEP set: a pass when due, at the earliest FIRST_PASS_MS after start. */
+/** A Cloud home must opt in through OMB_ENGINE_SESSION_SWEEP. */
 export function startEngineSessionSweep(deps: StartEngineSessionSweepDeps): boolean {
   const mode = engineSessionSweepMode(deps.env);
   if (!deps.cloudHome || mode === "off") return false;

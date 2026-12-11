@@ -41,6 +41,28 @@ function seed() {
   };
 }
 
+it("honors a sweep stamp written after registration but before the first timer", async () => {
+  vi.useFakeTimers({ now: NOW });
+  try {
+    const interval = 6 * 60 * 60_000;
+    const stamp = join(base, "startup-stamp.json");
+    const pass = vi.fn(async () => true);
+    schedulePasses(stamp, interval, pass);
+    await vi.advanceTimersByTimeAsync(FIRST_PASS_MS - 1);
+    expect(pass).not.toHaveBeenCalled();
+    writeFileSync(stamp, JSON.stringify({ at: Date.now() }));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pass).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(interval - 2);
+    expect(pass).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pass).toHaveBeenCalledOnce();
+  } finally {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  }
+});
+
 describe("the tool results' sweep", () => {
   it("keeps recalled outputs across both sweeps, including colliding folders and truncated results", async () => {
     const folder = join(root, "thread_a");

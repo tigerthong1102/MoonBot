@@ -23,7 +23,7 @@ export const botEnginesLive = (): boolean => botEngineSessions().live.size > 0;
 export function createCacheSweepHost(dataDir: string, env: Record<string, string | undefined> = process.env, home: string = homedir()): CacheSweeper {
   return createCacheSweeper({
     dataDir, home, env,
-    // Only while the box is live do bots' tools write there (bot-box/tool-caches.ts); with it off they run unboxed.
+    // Unboxed tools may use the person's caches. Only sandbox-managed tool caches are eligible.
     tools: () => toolCachesOn(env) && botBox.enabled(),
     audienceHomes: () => audienceHomes(dataDir),
     keep: () => { const own = getCompileCacheDir?.(); return own ? [resolve(own)] : []; },

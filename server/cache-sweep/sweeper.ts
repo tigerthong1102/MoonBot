@@ -33,12 +33,11 @@ export interface CacheSweeperDeps {
   /** Compile cache folders never removed: the running server's own. */
   keep: () => readonly string[];
   volume: (path: string) => Promise<{ total: number; free: number }>;
-  /** The roots a live process uses (in-use.ts rootsInUse). */
+  /** The roots a live process uses. */
   inUse?: (roots: readonly string[]) => Promise<Set<string>>;
-  /** Whether this system can delete by open folders (tree.ts); only Linux. */
+  /** Only Linux supports deletion relative to pinned directory descriptors. */
   supported?: () => boolean;
   now?: () => number;
-  /** Reads the state file (a test counts the reads). */
   readText?: (path: string) => Promise<string>;
   pace?: Pace;
   log?: (line: string) => void;
@@ -110,10 +109,9 @@ export function createCacheSweeper(deps: CacheSweeperDeps) {
   let state: State | null = null;
   let running: Promise<unknown> | null = null;
   let timer: NodeJS.Timeout | null = null;
-  /** A turn runs or an engine is kept warm (start-upkeep.ts). Until the sweeper is started, the home counts as busy. */
+  /** An active or warm engine may execute cached files. Keep them until the home is known idle. */
   let globalBusy: () => boolean = () => true;
   let busyLoggedAt: number | null = null;
-  /** When the emergency pass last measured, so a disk that stays full is not walked again every tick. */
   let emergencyTriedAt: number | null = null;
   let loading: Promise<State> | null = null;
   const said = new Set<string>();
@@ -165,8 +163,6 @@ export function createCacheSweeper(deps: CacheSweeperDeps) {
   const oldestFirst = (entries: ReadonlyArray<{ unit: Unit; tally: Tally }>) =>
     entries.filter((entry) => !recent(entry.tally, now())).sort((a, b) => a.tally.newest - b.tally.newest);
 
-  /** One pass over every root: the folders that alone exceed their root's cap are left (and logged) and not counted; the
-   * rest are removed, least recently written first, while the root is over its cap. A busy tools root is not touched. */
   const sweep = async (): Promise<{ skipped: string } | NonNullable<State["lastSweep"]> & { busy: boolean }> => {
     if (!on()) return { skipped: "off" };
     if (!supported()) { once("unsupported", "cache sweep: deleting by open folders needs Linux; nothing is removed here"); return { skipped: "unsupported" }; }
@@ -211,7 +207,6 @@ export function createCacheSweeper(deps: CacheSweeperDeps) {
       await closeAll(opened);
     }
     const result = { at: now(), roots };
-    // A busy root's pass is not done: the next tick tries again.
     if (!anyBusy) { current.lastSweep = result; await save(); }
     return { ...result, busy: anyBusy };
   };
@@ -261,7 +256,6 @@ export function createCacheSweeper(deps: CacheSweeperDeps) {
     return result;
   };
 
-  /** Removes every unit of `scope` (or counts them, dry); a busy tools root is left whole. */
   const clearScope = async (scope: "tools" | "app" | "all", dryRun: boolean): Promise<ClearResult> => {
     const result: ClearResult = { dryRun, bytes: 0, entries: 0, files: 0, recent: 0, busy: 0, partial: 0, refusedRoots: [] };
     if (!supported()) return { ...result, unsupported: true };
@@ -300,7 +294,6 @@ export function createCacheSweeper(deps: CacheSweeperDeps) {
     return next;
   };
 
-  /** The tick: the emergency pass, then a sweep that is due (hourly) or that a busy home put off. */
   const tick = async () => {
     await emergency();
     const last = past((await load()).lastSweep?.at ?? null);
@@ -311,7 +304,6 @@ export function createCacheSweeper(deps: CacheSweeperDeps) {
     sweep: () => serial(sweep),
     emergency: () => serial(emergency),
     tick: () => serial(tick),
-    /** An operator's, and the future "Clear cache" button's: what goes (or would, `dryRun`), by default a dry run. */
     clearCaches: (options: { dryRun?: boolean; scope?: "tools" | "app" | "all" } = {}): Promise<ClearResult> => {
       const dryRun = options.dryRun !== false;
       if (!on()) return Promise.reject(new CacheSweepOff());
@@ -319,14 +311,11 @@ export function createCacheSweeper(deps: CacheSweeperDeps) {
     },
     /** The counters for the storage report, without waiting: null until the state file is read (after start). */
     counters: (): { cacheCleared: Cleared; emergency: State["emergency"] } | null => (state ? { cacheCleared: state.cleared, emergency: state.emergency } : null),
-    /** The routes are there only with the switch on. */
     available: () => on(),
     report: async () => {
       const current = await load();
       return { on: on(), tools: deps.tools(), cacheCleared: current.cleared, emergency: current.emergency, lastSweep: current.lastSweep };
     },
-    /** Starts the tick, when the switch is on. `busy`: a turn runs or an engine is kept warm. Called once the server
-     * answers (start-upkeep.ts); the first tick is TICK_EVERY_MS later. */
     start(busyNow: () => boolean): void {
       if (!on() || timer) return;
       globalBusy = busyNow;

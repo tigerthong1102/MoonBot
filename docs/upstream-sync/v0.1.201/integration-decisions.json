@@ -780,13 +780,14 @@
     "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity."
   },
   "server/host/team-files.ts": {
-    "candidate_sha256": "d16b7d7575427b5091e5875968f66401af41fc166a5aa74fd7a5c2e2559ddacd",
+    "candidate_sha256": "61d3b874659dbf44d168560824fa208fe25f84202ecb9ae4bc51b65e01018d1e",
     "category": "stronger_startupbot",
     "evidence": [
       "server/host/team-files.test.ts",
-      "server/host/team-files.ts"
+      "server/host/team-files.ts",
+      "AGENTS.md"
     ],
-    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity."
+    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity. Removed an implementation-narrating header in accordance with the project comment policy."
   },
   "server/initial-greeting.test.ts": {
     "candidate_sha256": "4d1a81564cac10c3f797d95298ea0b1d59c1185a03af0df1c5ec153b9f5a186c",

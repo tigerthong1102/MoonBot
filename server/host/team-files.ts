@@ -1,9 +1,3 @@
-// Team files: one shared folder per Team Cloud (`team-files/` in the data folder, audience `team`) that every teammate
-// and every bot can use: payroll records, client lists, templates, brand assets. People reach it through the Team files
-// page (server/routes/team-files.ts); bots through the bot box, where it is at /team-files, read-only unless an admin
-// marked the bot "Can edit team files" (server/host/team-box-scope.ts). What changed, and who changed it, is kept in
-// `team-files-activity.json`: the page's uploads and deletes as they happen, a bot's writes after each turn that could
-// write (a cheap size and time comparison of the folder before and after). Nothing here exists off a Team Cloud.
 import { closeSync, constants, createReadStream, createWriteStream, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, type Stats } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { dirname, join, relative, isAbsolute } from "node:path";

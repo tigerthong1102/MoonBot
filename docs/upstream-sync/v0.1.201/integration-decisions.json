@@ -3986,5 +3986,23 @@
       "server/host/wait-words.test.ts"
     ],
     "candidate_sha256": "1c32b2f0c15017ed3c53f585376591b515ac01c5dd873ebaa0867f38c9b1f0d8"
+  },
+  "shared/skill-md.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Scan the base64 alphabet once while preserving contiguous and wrapped warning thresholds on every skill text.",
+    "evidence": [
+      "shared/skill-md.scan.test.ts",
+      "server/startupbot-skill-catalog.test.ts"
+    ],
+    "candidate_sha256": "94846896ddbaadcf74a00b42a41a2100b80d795030180fad5952f6bf762cf63a"
+  },
+  "shared/skill-md.scan.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Scan the base64 alphabet once while preserving contiguous and wrapped warning thresholds on every skill text.",
+    "evidence": [
+      "shared/skill-md.scan.test.ts",
+      "server/startupbot-skill-catalog.test.ts"
+    ],
+    "candidate_sha256": "6ed716f746950741800a1146455ea3c1fd76b7cd2e80f3be9e63cb2b63c96342"
   }
 }

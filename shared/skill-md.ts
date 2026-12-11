@@ -135,14 +135,36 @@ export function isSkillScanWarningCode(value: string): value is SkillScanWarning
   return (SKILL_SCAN_WARNING_CODES as readonly string[]).includes(value);
 }
 
+const base64Alphabet = new Uint8Array(128);
+for (const char of "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/") {
+  base64Alphabet[char.charCodeAt(0)] = 1;
+}
+
+// A wrapped blob has a first run of at least 60 characters and a continuation
+// occupying the entire next line. Check the continuation only at a run's end.
+function hasBase64Blob(raw: string): boolean {
+  const continuation = /={0,2}\r?\n[A-Za-z0-9+/]+={0,2}(?=\r?\n|$)/y;
+  let length = 0;
+  for (let i = 0; i < raw.length; i++) {
+    if (base64Alphabet[raw.charCodeAt(i)]) {
+      if (++length === 120) return true;
+    } else {
+      if (length >= 60) {
+        continuation.lastIndex = i;
+        if (continuation.test(raw)) return true;
+      }
+      length = 0;
+    }
+  }
+  return false;
+}
+
 /** Static red flags before a human review. Presence is a warning shown in
  * the review screen, never a silent rejection — the reviewer decides. These
  * are the three patterns the public registry audits actually caught. */
 export function scanSkillText(raw: string): SkillScanWarningCode[] {
   const warnings: SkillScanWarningCode[] = [];
-  // base64 is usually wrapped at 64 or 76 columns, so a blob can be split across lines
-  const blob = /[A-Za-z0-9+/]{120,}={0,2}|[A-Za-z0-9+/]{60,}={0,2}(?:\r?\n[A-Za-z0-9+/]{1,}={0,2}(?=\r?\n|$))+/;
-  if (blob.test(raw)) warnings.push("base64-blob");
+  if (hasBase64Blob(raw)) warnings.push("base64-blob");
   if (/\b(curl|wget)\b[^\n]{0,200}\|\s*(ba|z|da)?sh\b/.test(raw)) warnings.push("curl-pipe-sh");
   // zero-width and bidi-control characters hide text from the reviewer while
   // the model still reads it — the invisible-instruction trick

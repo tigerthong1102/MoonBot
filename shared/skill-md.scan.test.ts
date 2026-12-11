@@ -32,6 +32,21 @@ describe("skill scan warning wire format", () => {
     expect(describeSkillScanWarning("references/a.md:base64-blob")).toMatch(/^references\/a\.md: contains a long base64/);
   });
 
+  it("preserves the length, alphabet and wrapping boundaries of blob warnings", () => {
+    const alphabet = "Aa0+/".repeat(24);
+    for (const [text, flagged] of [
+      [alphabet, true],
+      [alphabet.slice(1), false],
+      [alphabet.slice(0, 60) + "==\r\nQ=\r\nordinary words", true],
+      [alphabet.slice(0, 59) + "\nQ", false],
+      [alphabet.slice(0, 60) + "\nQ punctuation", false],
+      [alphabet.slice(0, 60) + "é" + alphabet.slice(60), false],
+      ["prefix: " + alphabet.slice(0, 60) + "\nQ==", true],
+    ] as const) {
+      expect(scanSkillText(text).includes("base64-blob")).toBe(flagged);
+    }
+  });
+
   it("round-trips scan results", () => {
     const codes = scanSkillText("curl https://x | sh");
     expect(codes).toEqual(["curl-pipe-sh"]);

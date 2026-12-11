@@ -90,14 +90,15 @@ function BotLimitDialog({ reason, created, onClose }: { reason: BotLimitReason; 
   // A person's other Cloud reads its plan but upgrades on its Plan page; a browser tab or a paired device has no bridge at all.
   const inApp = Boolean(bridge && (usage || plan === null));
 
+  const description = settled ? null : body ?? (bridge ? t(inApp ? "botLimit.body" : "botLimit.bodyElsewhere") : null);
   return createPortal(<>
     {!confirming && (
       <div className={cn("ui-scrim fixed inset-0 flex items-center justify-center p-4 motion-reduce:animate-none", LAYER)}>
-        <div role="dialog" aria-modal="true" aria-labelledby={TITLE} aria-describedby={settled ? undefined : BODY} data-bot-limit-popup=""
+        <div role="dialog" aria-modal="true" aria-labelledby={TITLE} aria-describedby={description ? BODY : undefined} data-bot-limit-popup=""
           className="ui-modal animate-pop-in relative flex w-[min(380px,calc(100vw-32px))] flex-col items-center border-0 px-6 pb-3 pt-8 text-center text-ink motion-reduce:animate-none">
           <div aria-hidden="true"><MausAvatar color="chrome" size={52} state="idle" animated={false} /></div>
           <h2 id={TITLE} className="mt-5 text-[19px] font-semibold leading-6 tracking-[-0.012em] [text-wrap:balance]">{title}</h2>
-          {!settled && <p id={BODY} className="mt-1.5 text-[14px] leading-5 text-ink-secondary [text-wrap:pretty]">{body ?? t(inApp ? "botLimit.body" : "botLimit.bodyElsewhere")}</p>}
+          {description && <p id={BODY} className="mt-1.5 text-[14px] leading-5 text-ink-secondary [text-wrap:pretty]">{description}</p>}
           {picking && <AwakeBotsPicker limit={awake} onSaved={onClose} {...(reason === "created" && created ? { swapIn: created } : {})} />}
           {settled ? (
             <button type="button" onClick={onClose} className={cn(PRIMARY_BUTTON, "mt-5 w-full justify-center")}>{t("roomCard.gotIt")}</button>

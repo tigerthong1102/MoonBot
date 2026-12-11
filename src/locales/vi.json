@@ -14542,7 +14542,7 @@
   "chat.clearMessages.wait": "Chờ bot hoàn thành lượt trả lời này.",
   "chat.clearMessages.cancelled": "Đã hủy. Các tin nhắn vẫn được giữ lại.",
   "chat.clearMessages.expired": "Yêu cầu này đã hết hiệu lực. Hãy yêu cầu lại trong hội thoại này.",
-  "chat.settingsCard.elsewhere": "Thiết lập trên chính máy tính đó bằng cách mở StartupBot → Cài đặt → Thiết bị → Các máy tính khác của bạn.",
+  "chat.settingsCard.elsewhere": "Thiết lập này nằm trên chính máy tính: mở StartupBot ở đó, rồi vào Cài đặt → Thiết bị → Mạng riêng → Cho phép các máy tính khác của tôi kết nối.",
   "grokMove.connect.private": "Liên kết hoạt động trong một giờ, trong khi StartupBot vẫn mở. Nó đi qua Cloudflare đến máy tính này và không có gì được lưu trữ ở bất cứ nơi nào khác. Bất cứ ai có nó đều có thể gửi Bot đến đây, vì vậy hãy giữ nó cho riêng mình.",
   "skills.usage.prior": "{count} lượt gọi các bản trước. Kiểm tra bản này ở lượt chạy kế tiếp.",
   "skills.usage.calls": "{count} lượt gọi bản này. Dùng gần nhất {date}.",

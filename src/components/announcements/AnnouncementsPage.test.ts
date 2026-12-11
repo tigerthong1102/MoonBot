@@ -58,7 +58,7 @@ describe("Announcements", () => {
     const teams = rows()[1]!;
     expect(teams.querySelector("time")?.getAttribute("datetime")).toBe("2026-11-17T00:00:00.000Z");
     expect(teams.textContent).toContain("Nov 17, 2026");
-    expect(teams.textContent).toContain("MausBot is better with your team");
+    expect(teams.textContent).toContain("StartupBot is better with your team");
     expect(teams.textContent).toContain("Show again");
     const hunt = rows().find(row => row.dataset.announcementItem === "product-hunt-launch-2026-10")!;
     expect(hunt.querySelector("[data-announcement-ended]")?.textContent).toBe("Ended");
@@ -94,9 +94,9 @@ describe("Announcements", () => {
     await open();
     await click(rows().find(row => row.dataset.announcementItem === TEAMS_NOTICE)?.querySelector("button"));
     const popup = document.querySelector("[data-teams-popup]");
-    expect(popup?.getAttribute("data-teams-popup")).toBe("start");
+    expect(popup?.getAttribute("data-teams-popup")).toBe("got-it");
     expect(track).toHaveBeenCalledWith("whats_new", { action: "seen", slide: "teams", audience: "no_team", campaign: TEAMS_NOTICE });
-    await click([...popup!.querySelectorAll("button")].find(button => button.textContent === "Not now"));
+    await click([...popup!.querySelectorAll("button")].find(button => button.textContent === "Got it"));
     expect(document.querySelector("[data-teams-popup]")).toBeNull();
     expect(f.remembered).toHaveBeenCalledWith(TEAMS_NOTICE, undefined, expect.objectContaining({ team: false }));
 

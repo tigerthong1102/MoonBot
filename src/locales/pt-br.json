@@ -14542,7 +14542,7 @@
   "chat.clearMessages.wait": "Aguarde o fim da resposta atual.",
   "chat.clearMessages.cancelled": "A exclusão foi cancelada. Suas mensagens foram mantidas.",
   "chat.clearMessages.expired": "Esta solicitação expirou. Faça o pedido novamente nesta conversa.",
-  "chat.settingsCard.elsewhere": "Isso é definido no próprio computador: abra o StartupBot lá, depois Configurações → Dispositivos → Seus outros computadores.",
+  "chat.settingsCard.elsewhere": "Isso é definido no próprio computador: abra o StartupBot lá, depois Configurações → Dispositivos → Rede privada → Deixar meus outros computadores se conectarem.",
   "grokMove.connect.private": "O link funciona por uma hora, enquanto o StartupBot estiver aberto. Ele passa pela Cloudflare até este computador e nada fica guardado em nenhum outro lugar. Quem tiver o link pode enviar bots para cá, então não o compartilhe.",
   "skills.usage.prior": "Chamadas em revisões anteriores: {count}. Confira esta revisão na próxima execução.",
   "skills.usage.calls": "Chamadas nesta revisão: {count}. Último uso: {date}.",

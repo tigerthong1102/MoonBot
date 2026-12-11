@@ -947,6 +947,15 @@
     "reason": "Candidate file is byte-identical to the filtered vendor version. Its rendering or protocol consumers are checked through the listed paths.",
     "source_sha256": "4e04a8e60dc5c89b8f6e5d15f783c293b0e8438c7af0cbd1b7faaa3756139071"
   },
+  "packages/phone-protocol/src/computer-ask.ts": {
+    "candidate_blob": "45a61287d8b029364d2635150b8efb54b0e814bf",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/LendComputerSwitch.dom.test.ts"
+    ],
+    "reason": "Browser lending and mobile computer-ask links use the StartupBot repository releases, while desktop-local capabilities still gate the relevant actions.",
+    "source_sha256": "7217f627e8f0d640119774447824a6e01c9c5632dbae59ed8971f5a12012dccb"
+  },
   "packages/phone-protocol/src/cursor-face-data.ts": {
     "candidate_blob": "2d7382e77cce21d8f267f9d22b5d73bb0fa6b662",
     "category": "excluded_license",
@@ -2258,6 +2267,15 @@
     "reason": "Merges workflow schema and replay metadata with fork source provenance. Drafts and recorded steps identify the original tool, inputs and owner before editing or replay.",
     "source_sha256": "e86671dc5184a4b3465ab443d0fe5128e4d73d182e9d32ff470287af671a0cdc"
   },
+  "src/App.cloud-add-web.test.ts": {
+    "candidate_blob": "b1831825c3e35e2c12feec9d4a22b0c3012bd83c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/App.cloud-add-web.test.ts"
+    ],
+    "reason": "External checkout stays closed without a plan service. Only a hosted team with a server-supplied HTTPS dashboard can open and count that action.",
+    "source_sha256": "023f355651ca2a94618fa62f2c43d8b76831daf8452ddb7c45c28ec33f2a138d"
+  },
   "src/App.tsx": {
     "candidate_blob": "7db184606052213fc32269fe124122d330895cc8",
     "category": "imported_with_adaptation",
@@ -2280,6 +2298,24 @@
     ],
     "reason": "Preserves the preview state matrix with an example.test invitation target and only the locally available team creation action.",
     "source_sha256": "d92df1621a2f46616709c2f6d56ca8173872c9335f8367a46800b8dacc87accf"
+  },
+  "src/components/AccountCodeFields.tsx": {
+    "candidate_blob": "6974d39a6760fa1d67302d06873d2927196e3fef",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/PhoneSetupFlow.ime.test.ts"
+    ],
+    "reason": "Email and code fields honor composition-confirming Enter and busy state before invoking account actions.",
+    "source_sha256": "6a9e2e8fdd1d1ad021acafb8739db0a431105a338caed3a24f5305fba92efc80"
+  },
+  "src/components/AiTwinGeneratedRelease.dom.test.ts": {
+    "candidate_blob": "75a0fe6d64682b66d34b30692958a11c0e64c1cd",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/Select.tsx"
+    ],
+    "reason": "The desktop test verifies the label and keyboard focus on the visible dropdown trigger, and exercises the intended approval button.",
+    "source_sha256": "4ba7b1635918f2561511563cb3381a3f3922847d925c4fe4587ec7c0e199e2a1"
   },
   "src/components/AnalyticsRow.tsx": {
     "candidate_blob": null,
@@ -2394,17 +2430,27 @@
     "reason": "Candidate file is byte-identical to the filtered vendor version. Its rendering or protocol consumers are checked through the listed paths.",
     "source_sha256": "6ef1be33f5760e634fe17b0a086ea5def2f44412d09ef8df7aed4e6db8d34b25"
   },
+  "src/components/BotLimitPopup.test.ts": {
+    "candidate_blob": "499fdc90a9b0b63cf9ca847daeb409728556488f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/BotLimitPopup.test.ts"
+    ],
+    "reason": "The browser keeps the limit and dismissal controls while only desktop accounts with a management bridge receive Plan-page guidance.",
+    "source_sha256": "f4492e16698b839c3ed7869d7427d3d8e3b7bf04a4d5d590ba7d657659982b14"
+  },
   "src/components/BotLimitPopup.tsx": {
-    "candidate_blob": "8639f82f58a9b923a4b4dc69fe228e3c91d2a2c8",
+    "candidate_blob": "8f3dc47de308f208b6431eabb6627ebe6f0e7cae",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/lib/whats-new.test.ts",
       "src/lib/teams-whats-new.test.ts",
       "src/components/whats-new/TeamsPopup.test.ts",
-      "src/components/BotLimitPopup.tsx"
+      "src/components/BotLimitPopup.tsx",
+      "src/components/BotLimitPopup.test.ts"
     ],
-    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
-    "source_sha256": "179d929f2ddea9b72c1f94336eb3fb1ac0a9cc39cedbc0152b1c17cbc4c69dd6"
+    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals. The browser keeps the limit and dismissal controls while only desktop accounts with a management bridge receive Plan-page guidance.",
+    "source_sha256": "1029850c93073a3793fe4946e3596ab44d7c0a04cce9992f0a640718136204d3"
   },
   "src/components/BotPickerList.tsx": {
     "candidate_blob": "03ba12a52f1268bd3160c44d37a0e27b2c2910c3",
@@ -2496,6 +2542,15 @@
     "reason": "Preserves the fork chat skill library and the user’s bubble appearance while passing the attachment queue and message context into transcript rendering.",
     "source_sha256": "7f4d3fd3afe64d67837e07a8e1859b04878e0450cd289996e6820f476c0110b2"
   },
+  "src/components/CliLoginCard.dom.test.ts": {
+    "candidate_blob": "00b41c6b82f47e808efe34ec0dba2d6db74fa898",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "The UI regression exercises the branded StartupBot copy and product-owned destinations with the original action checks.",
+    "source_sha256": "bdfd6a957383f33525f063b90491a57e708494d12a3307aeda4ed7650451dae6"
+  },
   "src/components/CloudAccountSettings.test.ts": {
     "candidate_blob": "35cdeb28267413980a8ccdffde96f16871144c6b",
     "category": "imported_with_adaptation",
@@ -2582,6 +2637,15 @@
     "reason": "Combines simplified composer controls with recovery of failed sends, attachments, ranked skill commands and scoped bot capabilities. Draft restoration stays with the original conversation. Props, draft snapshots and the agent capability check now live together in composer-types.",
     "source_sha256": "d52c7df66bbb909fdbaba0bd7b71acd499a1cf1a2d149e4c4feed7aaa8557ca8"
   },
+  "src/components/ComposerSourceLines.dom.test.ts": {
+    "candidate_blob": "17072d0ee14bf6ac51e98e353c1a814329a34263",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/ComposerSourceLines.tsx"
+    ],
+    "reason": "The attachment test clicks the explicit attachment button independently of the desktop dropdown trigger.",
+    "source_sha256": "3bde1993fcbf7c1c96d253e1423b0f16f8eccfb22b5b3b65ad0577748d6222f3"
+  },
   "src/components/ComposerSourceLines.tsx": {
     "candidate_blob": "53ded7471f016fe5b36ca7680b74ba55b6fe8b78",
     "category": "imported_with_adaptation",
@@ -2591,6 +2655,24 @@
     ],
     "reason": "Preserves provenance links from the selected source and the composer’s read-only source indicators.",
     "source_sha256": "751027c316b905632ecf66bcd7ff592c1db7be6e38dfcecac9a51577e879c568"
+  },
+  "src/components/ComputerAskCard.test.ts": {
+    "candidate_blob": "52ee53a1f07a684a29e1af70f0a808bb9ff3b6df",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/LendComputerSwitch.dom.test.ts"
+    ],
+    "reason": "Browser lending and mobile computer-ask links use the StartupBot repository releases, while desktop-local capabilities still gate the relevant actions.",
+    "source_sha256": "df3f0882c8f15dd6ac41bb5eea7be4b3f42d388442c6b2784e3048e4e0aea442"
+  },
+  "src/components/ComputerFilesPane.test.ts": {
+    "candidate_blob": "d1322c2352b2acd49c3b0898bfe1d155aec39329",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/ComputerFilesPane.tsx"
+    ],
+    "reason": "File-action fixtures provide the groups collection used to resolve conversation-specific draft targets.",
+    "source_sha256": "aec2bebd7b240abe68d354798da08c9ad25086dd55c889d60511804927a32222"
   },
   "src/components/ComputerFilesPane.tsx": {
     "candidate_blob": "4669a97b7dae5ce873aed8033cddde2b1e131471",
@@ -2612,6 +2694,15 @@
     ],
     "reason": "Upstream’s added lines explain the synthetic blur in happy-dom. The retained test checks IME composition Enter and ordinary Enter using the same blur behavior.",
     "source_sha256": "94f7de95c591f548d636d78480decccce5f929d59d8c41937edc5b08c943dab6"
+  },
+  "src/components/ComputerPanel.simple.test.ts": {
+    "candidate_blob": "4f3433fbc07c35958357e5895bab3f5072379e0f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/ComputerFilesPane.tsx"
+    ],
+    "reason": "The mock desktop state includes the group list for computer file actions and draft targeting.",
+    "source_sha256": "5e74ad02c4af13e27e2bde5706158198352228186fe2da0585f204d2c7c4b906"
   },
   "src/components/ComputerPanel.tsx": {
     "candidate_blob": "ae7531d46766fe65f83cfb7291b9784749c4efac",
@@ -2719,14 +2810,33 @@
     "reason": "Preserves engine setup and supported sign-in and quota displays while hiding consumer Claude subscription and quota flows. Claude uses the authorized API configuration.",
     "source_sha256": "96a18330642009aa0cf3a080d662db84355cb7f5320a5ed73ec7baa7e5f6bedd"
   },
-  "src/components/GrokMoveDialog.test.ts": {
-    "candidate_blob": "15a74a3f63ac55223b8b90d27c9ea11d68ff3cfd",
+  "src/components/ExtensionLoginCard.dom.test.ts": {
+    "candidate_blob": "5858548c3528be605da83bd47d5021ec34c1aabf",
     "category": "imported_with_adaptation",
     "evidence": [
-      "src/components/GrokMoveDialog.test.ts"
+      "src/locales/en.json"
     ],
-    "reason": "Retains the behavior checked by the GrokMoveDialog.test.ts suite. Its assertions include “the preview names the Bot and counts it, says routines are paused and how many apps, and writes nothing” and “hands drags back to the chat box once it closes”.",
-    "source_sha256": "836a9a34bf1bc407548ccede6a315b1ac7942a6232cc1a91af5fca844141dba5"
+    "reason": "The UI regression exercises the branded StartupBot copy and product-owned destinations with the original action checks.",
+    "source_sha256": "79536523ef485f5506ed3779b51eaf841fd6498ed34430bf170ed041a836ccea"
+  },
+  "src/components/GrokConnector.test.ts": {
+    "candidate_blob": "7bb76923d1c2cd26594fbd533a38a2e80d0cc953",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "The UI regression exercises the branded StartupBot copy and product-owned destinations with the original action checks.",
+    "source_sha256": "22c9e26d89c2937424ea1dd0496840d420f577c0e4e260c88032b3108120cec1"
+  },
+  "src/components/GrokMoveDialog.test.ts": {
+    "candidate_blob": "12a8a9a6f7f71fb0048e90f858228b2b21956d72",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/GrokMoveDialog.test.ts",
+      "src/locales/en.json"
+    ],
+    "reason": "Retains the behavior checked by the GrokMoveDialog.test.ts suite. Its assertions include “the preview names the Bot and counts it, says routines are paused and how many apps, and writes nothing” and “hands drags back to the chat box once it closes”. The UI regression exercises the branded StartupBot copy and product-owned destinations with the original action checks.",
+    "source_sha256": "7f26aa75fcf1a7417234694a871e60e72cac4e269188f0965399dbe2d3d518cc"
   },
   "src/components/GroupView.failed-turn.test.ts": {
     "candidate_blob": "36708d14ad45576ab788b8c6ac8f698d1cfa90fc",
@@ -2747,6 +2857,24 @@
     ],
     "reason": "Candidate file is byte-identical to the filtered vendor version. Its rendering or protocol consumers are checked through the listed paths.",
     "source_sha256": "fb2a20e94ab5482df8f05d1e7a2f786a58d6c1d16f3576c29af7e0a0a54d0777"
+  },
+  "src/components/HomeScreen.test.ts": {
+    "candidate_blob": "2c804c1e3522efc53ff7d4909c5ef157a6b641c0",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "The UI regression exercises the branded StartupBot copy and product-owned destinations with the original action checks.",
+    "source_sha256": "d12c57b065fec2dfcc99ae90572709e5872eb73514bbab4a50be2e753fb07523"
+  },
+  "src/components/HostFirewallNote.test.ts": {
+    "candidate_blob": "c28a233c140b5c2b75e910cf3ad01ddb4c08ba12",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "The UI regression exercises the branded StartupBot copy and product-owned destinations with the original action checks.",
+    "source_sha256": "1328eeea3ba6da88faa570502fcd2828d665f9a9f16117158419f41a3382913e"
   },
   "src/components/ImageGenerationSettings.test.ts": {
     "candidate_blob": "3707042440ca0ec13f8a3b8ca8bf1992a4cf0663",
@@ -2777,6 +2905,24 @@
     ],
     "reason": "Keeps the StartupBot Inbox composer and native dictation transient state tied to the current draft.",
     "source_sha256": "d4e857010a3a203c36c6cc6a0586e8d6e5c234218851d6f3b394cf120a57880a"
+  },
+  "src/components/LendComputerSwitch.dom.test.ts": {
+    "candidate_blob": "2a5d470eb96071ea41cea3e2553426aad0726997",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "The UI regression exercises the branded StartupBot copy and product-owned destinations with the original action checks.",
+    "source_sha256": "72693aa1df77ff25c772fa9839110702323de12b26736045c0eece08def24534"
+  },
+  "src/components/LicenceCard.dom.test.ts": {
+    "candidate_blob": "0ab182bdfc446f4b3e4b2be360acbcc3db22c8ee",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "The UI regression exercises the branded StartupBot copy and product-owned destinations with the original action checks.",
+    "source_sha256": "a9727078b48ab316e2a2e022b8f862a83974703375388be6be47112266ed5b25"
   },
   "src/components/ManageMembersPanel.tsx": {
     "candidate_blob": "32c44b0334069d5a10df1babac418fac50da9d5a",
@@ -3180,6 +3326,24 @@
     "reason": "Retains the behavior checked by the SkillsSection.behavior.test.ts suite. Its assertions include “shows verified full source and requires explicit approval before enabling” and “clears a skill from this computer whose source folder is gone, for every bot”.",
     "source_sha256": "6d0767663861f373fb1352d895d06a4329d59b246dd686c554506312f49c30fb"
   },
+  "src/components/SkillsSection.rename.dom.test.ts": {
+    "candidate_blob": "050b149a3bc1a7b6b4ade44f616005a677be6c67",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/SkillsSection.tsx"
+    ],
+    "reason": "Library tests verify visible skill provenance, the current localized search label, and post-rename keyboard focus.",
+    "source_sha256": "bdc459d95dec511f1ecd215484fcc1fe2ebc0b8c97a59bef1929989c55e694d1"
+  },
+  "src/components/SkillsSection.test.ts": {
+    "candidate_blob": "9e4c4cb2ed5e1409d392b2ead4008794f6fba775",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/SkillsSection.tsx"
+    ],
+    "reason": "Library tests verify visible skill provenance, the current localized search label, and post-rename keyboard focus.",
+    "source_sha256": "e33ec17cb569d0f1871b23236b08666f03fefb3ee9b51041b134f723408b8de7"
+  },
   "src/components/SkillsSection.tsx": {
     "candidate_blob": "05013c920e2c420a38cca26eb96100cab7f4c168",
     "category": "imported_with_adaptation",
@@ -3260,6 +3424,15 @@
     "reason": "Retains the fork’s external trigger controls alongside schedule and routine navigation.",
     "source_sha256": "a4e6d952af9426903d8d53665ac930e1679e5b5af92ae3148ee479bf19564513"
   },
+  "src/components/VaultSettings.test.ts": {
+    "candidate_blob": "d282fc1cf3006f77fd9a7332d1d88a6bef035d0b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/VaultSettings.tsx"
+    ],
+    "reason": "The credential row states Bitwarden and its scope while retaining the no-secret-echo and provider lifecycle assertions.",
+    "source_sha256": "7540a30f966a98ef141be534871d4f7752e3783b00781e3c8a8963aba34e34c9"
+  },
   "src/components/VaultSettings.tsx": {
     "candidate_blob": "06cb45d27641b28bf47ca60d8cb845aca250e462",
     "category": "imported_with_adaptation",
@@ -3270,6 +3443,15 @@
     ],
     "reason": "Keeps native secret capture and the fork’s local vault grants while displaying distinct Bitwarden account and Secrets Manager status and bot permissions.",
     "source_sha256": "fa1105d38d69eda830e4c20da5e0962341ecb051d5863529251c8990ac334c54"
+  },
+  "src/components/VideoGenerationSettings.test.ts": {
+    "candidate_blob": "7f9a065225253e9c00e91397571d7a1a4efd39f6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "The UI regression exercises the branded StartupBot copy and product-owned destinations with the original action checks.",
+    "source_sha256": "4f3e772bab2d25822afce3f0509349a1b9d437068fc9c182962ed8fcd5d0e483"
   },
   "src/components/WatchScreenButton.tsx": {
     "candidate_blob": "b9d650fd3fb14aebb435ae6fe1e636e94c6b2ffd",
@@ -3289,6 +3471,15 @@
     ],
     "reason": "Use the live roster and dispatch to open a created bot only while it is available and visible.",
     "source_sha256": "474c0d9070b909a829a895aa679c42aef762435291cace04ff9ea731c9685583"
+  },
+  "src/components/WorkspaceBackupRecovery.tsx": {
+    "candidate_blob": "ca371bafdf9bc5a59ba4ebf8ed2012fc103d2c5d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/WorkspaceBackupSettings.test.ts"
+    ],
+    "reason": "Recovery matches the blocked receipt to the initiating marker, retains local drafts and waits for a deliberate return to this installation.",
+    "source_sha256": "596b64d3bd4b698e115ff5dc5a0eb222ffae4ac5b331bde2e14b8aa991244565"
   },
   "src/components/WorkspaceBackupSettings.tsx": {
     "candidate_blob": "42a95b65ca3c5df9e58e2918692c955a02dcf964",
@@ -3311,6 +3502,15 @@
     ],
     "reason": "Require the existing local place and connected active selection before preparing the reviewed Zalo workflow.",
     "source_sha256": "7ef95b222d48dd4076d82f8d8b22357c46d02a14990af89796d6079b27e8bd23"
+  },
+  "src/components/announcements/AnnouncementsPage.test.ts": {
+    "candidate_blob": "5295ca944c493195d784357a89f683e71597efdd",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/teams-whats-new.ts"
+    ],
+    "reason": "The archive reopens the informational Team announcement, counts the original audience and preserves the existing dismiss action.",
+    "source_sha256": "d62060dfa958bb7648a560908a49519c29365d3e615f6b38c6b1566e005de49c"
   },
   "src/components/app/PageTools.tsx": {
     "candidate_blob": "d4b12a2ea1573a60ba07ff6334d58ea6fc158d10",
@@ -4256,6 +4456,24 @@
     "reason": "Preserves native and browser clipboard paths, including failure and a bounded asynchronous write.",
     "source_sha256": "908c16c865d9b0aefeaef399ff8fc72ac449d5b28e38f901e7f3b5dac766ce7c"
   },
+  "src/lib/cloud-add-web.test.ts": {
+    "candidate_blob": "40bc41341fd296a8060a8ddc2dde7367755d010e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/App.cloud-add-web.test.ts"
+    ],
+    "reason": "External checkout stays closed without a plan service. Only a hosted team with a server-supplied HTTPS dashboard can open and count that action.",
+    "source_sha256": "98cc3109abeffd77e9b73962e7380dbc43825eed35d8d007653c651fc720e3ee"
+  },
+  "src/lib/cloud-add-web.ts": {
+    "candidate_blob": "6a866aae64348f90e68d65ab40b66bc29b7faeff",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/App.cloud-add-web.test.ts"
+    ],
+    "reason": "External checkout stays closed without a plan service. Only a hosted team with a server-supplied HTTPS dashboard can open and count that action.",
+    "source_sha256": "5461589a3c0f0aa1d8ba4870519a154e1fd4884cff56fa08c5500d6ad964201d"
+  },
   "src/lib/copy-text.ts": {
     "candidate_blob": "cdf5c736ddea39017302465ee1ffa7d17447de57",
     "category": "imported_with_adaptation",
@@ -4540,16 +4758,17 @@
     "source_sha256": "2ce63aff139a63478d4002c6792f876f82e17a37ae4d658048132ffac74c6626"
   },
   "src/lib/teams-whats-new.ts": {
-    "candidate_blob": "a57b5febfa138ed03137809b923cb56dad1aa1a0",
+    "candidate_blob": "68ff83d455370d28d8908e299787cd9b99223bcf",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/lib/whats-new.test.ts",
       "src/lib/teams-whats-new.test.ts",
       "src/components/whats-new/TeamsPopup.test.ts",
-      "src/lib/teams-whats-new.ts"
+      "src/lib/teams-whats-new.ts",
+      "src/components/announcements/AnnouncementsPage.test.ts"
     ],
-    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
-    "source_sha256": "17f1f7b1f7f522fcf48bcf47ef4d0781243f7f865a56b7f48e1d20bb08f53b38"
+    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals. Informational Team notices without a team record retain the no-team audience in analytics.",
+    "source_sha256": "39548fc73fc0ddee2cbc6865e2d506e64e4d06830cec3af6ef8cb40c5ff7bef6"
   },
   "src/lib/updater.ts": {
     "candidate_blob": "a381a13cb95d8559389fb5ee85cc6cd78888bad3",
@@ -4630,17 +4849,18 @@
     "source_sha256": "c808dea4980a01e3e2a19cd9b032e590c190bf58f1ac3a32f3932cf5e93ae34f"
   },
   "src/locales/en.json": {
-    "candidate_blob": "28a2a2581a0dcbe886489aa95b33b73019d8b18a",
+    "candidate_blob": "004f38578395ca750f5ed209bb406cdd50db068b",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
       "src/locales/en.json",
       "src/locales/settings-words.test.ts",
-      "scripts/startupbot-runtime-branding.test.ts"
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/app-settings/places.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the en catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access.",
-    "source_sha256": "f483b84bf924b0b212f97cebd905c4c72e04628fe949bdcba73e5abd57477301"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the en catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access. Remote connection guidance matches the current Settings path through Devices and Private network.",
+    "source_sha256": "6697344c03bdca4c57ee2d3ef2a10d2db2e9bef10c067b05caaa11d38ab541b0"
   },
   "src/locales/es.json": {
     "candidate_blob": "59b637f5f75da4d8d99d41f9972fb1d85117324b",
@@ -4772,17 +4992,18 @@
     "source_sha256": "9dd1ee90a63c16f6862dfe9f21ca8552fa001395268157a63624c2bf64e875cb"
   },
   "src/locales/pt-br.json": {
-    "candidate_blob": "07d97f67da115bbb494f503a5d0411a8fd1b6286",
+    "candidate_blob": "a69597863e0d18c8053763450f3d3fc94a4766e6",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
       "src/locales/pt-br.json",
       "src/locales/settings-words.test.ts",
-      "scripts/startupbot-runtime-branding.test.ts"
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/app-settings/places.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the pt-br catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access.",
-    "source_sha256": "4618c5792876a12f5e4dcc4c177d974bac0e3fe0652216f6ec17e56840527905"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the pt-br catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access. Remote connection guidance matches the current Settings path through Devices and Private network.",
+    "source_sha256": "17427638f6bf9b1620214ee7471d07636c8c0d9d3a1a80478efb7001497b7695"
   },
   "src/locales/ru.json": {
     "candidate_blob": "cce28172369e29830c245ac3f677e8a8bc439891",
@@ -4798,17 +5019,18 @@
     "source_sha256": "71238dcd0934d573455d5d40f91587c99ebb430d313b381535aad94312609975"
   },
   "src/locales/source-hashes.json": {
-    "candidate_blob": "9d56230498e95eddb099fd8385011a800573c0ec",
+    "candidate_blob": "571fe549af61e6eb7d26b9a4f8e5de72dbbc53ed",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
       "src/locales/source-hashes.json",
       "src/locales/settings-words.test.ts",
-      "scripts/startupbot-runtime-branding.test.ts"
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/app-settings/places.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Bind the translated entries to the revised canonical English text so locale freshness detection covers the changed Settings, recovery and onboarding keys. The Persian translation of the signed-out server state is bound to the existing English source hash.",
-    "source_sha256": "aec4466923691e051bbf8e074767d0ee83a1dd05db9e956277f875c96f690283"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Bind the translated entries to the revised canonical English text so locale freshness detection covers the changed Settings, recovery and onboarding keys. The Persian translation of the signed-out server state is bound to the existing English source hash. Remote connection guidance matches the current Settings path through Devices and Private network.",
+    "source_sha256": "1a99280f558376936e3161fdb1923b6ba72975fa3d644d62a9f0171cd06ccf3d"
   },
   "src/locales/th.json": {
     "candidate_blob": "2f9bbecffa8de867d8f60f1bd46f0b81a088d30a",
@@ -4850,17 +5072,18 @@
     "source_sha256": "774bb9c6ad43e2dde400afafbbf60005e4d9a72f8cd76fe8597c7026426c91e5"
   },
   "src/locales/vi.json": {
-    "candidate_blob": "97aa5d6ff90f2fa3f629f832299a900869b7cc2c",
+    "candidate_blob": "453dfc277b1f13177df7c0b25fe67fe6deb79b29",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
       "src/locales/vi.json",
       "src/locales/settings-words.test.ts",
-      "scripts/startupbot-runtime-branding.test.ts"
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/app-settings/places.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the vi catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access.",
-    "source_sha256": "f1bb477cf188fb0490de68472771a085575523f903b50534839ecbd98d288398"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the vi catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access. Remote connection guidance matches the current Settings path through Devices and Private network.",
+    "source_sha256": "b009cb14b054c1f3acbee0eedb1265f2c350c0186cb1f108b7ed26831753ebfb"
   },
   "src/locales/vocabulary.test.ts": {
     "candidate_blob": "2bd25feed2c0bd461a50d25526b8141f5cc70acc",

@@ -14542,7 +14542,7 @@
   "chat.clearMessages.wait": "Wait for the current turn to finish.",
   "chat.clearMessages.cancelled": "Cancelled. Your messages were kept.",
   "chat.clearMessages.expired": "This request has expired. Ask again in this conversation.",
-  "chat.settingsCard.elsewhere": "This is set on the computer itself: open StartupBot there, then Settings → Devices → Your other computers.",
+  "chat.settingsCard.elsewhere": "This is set on the computer itself: open StartupBot there, then Settings → Devices → Private network → Let my other computers connect.",
   "grokMove.connect.private": "The link works for an hour, while StartupBot stays open. It goes through Cloudflare to this computer and nothing is stored anywhere else. Anyone who has it can send Bots here, so keep it to yourself.",
   "skills.usage.prior": "{count} calls on previous revisions. Review this revision on its next run.",
   "skills.usage.calls": "{count} calls on this revision. Last used {date}.",

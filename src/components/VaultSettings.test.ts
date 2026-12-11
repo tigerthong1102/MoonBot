@@ -445,7 +445,7 @@ describe("Settings → Vault: logins", () => {
     expect(host.innerHTML).not.toContain("fake-master");
     expect(host.querySelector('[data-secret-row="Stripe"]')!.textContent).toContain("From Bitwarden · All bots");
     const row = host.querySelector('[data-login-row="github.com"]')!;
-    expect(row.textContent).toContain("From Bitwarden");
+    expect(row.textContent).toContain("Bitwarden · All bots");
     expect(row.querySelectorAll("button"), "read-only here").toHaveLength(0);
     await click("Disconnect Bitwarden");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });

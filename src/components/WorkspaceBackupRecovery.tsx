@@ -4,7 +4,7 @@ import { api } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { applyWorkspaceClientState, WORKSPACE_RESTORE_MARKER } from "@/lib/workspace-backup-client";
 
-export type BackupStatus = { busy: boolean; pendingRestore?: boolean; restarts?: boolean; lastRestoreId?: string };
+export type BackupStatus = { busy: boolean; pendingRestore?: boolean; restarts?: boolean; lastRestoreId?: string; restoreBlockedId?: string; restoreBlockedReason?: string };
 const buttonClass = "cursor-pointer inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-[13px] font-medium text-accent-ink disabled:opacity-40";
 
 /** A renderer reload cannot apply a restore; the owning server must restart. A server that restarts itself (My Cloud)
@@ -64,6 +64,7 @@ export function WorkspaceBackupRecovery({ children }: { children: ReactNode }) {
   const [restoreId] = useState(pendingRestoreId);
   const [ready, setReady] = useState(!restoreId);
   const [error, setError] = useState<string | null>(null);
+  const [restoreBlocked, setRestoreBlocked] = useState(false);
   const [restartRequired, setRestartRequired] = useState(false);
   const [serverRestarts, setServerRestarts] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -71,10 +72,16 @@ export function WorkspaceBackupRecovery({ children }: { children: ReactNode }) {
     if (!restoreId) return;
     let alive = true;
     setError(null);
+    setRestoreBlocked(false);
     void (async () => {
       const status: BackupStatus = await api("/api/workspace-backup/status");
       if (!alive) return;
       if (status.pendingRestore) { setServerRestarts(status.restarts === true); setRestartRequired(true); return; }
+      if (status.restoreBlockedId === restoreId && status.restoreBlockedReason) {
+        setRestoreBlocked(true);
+        setError(t("backup.restoreAppEventsBlocked"));
+        return;
+      }
       if (status.lastRestoreId !== restoreId) {
         localStorage.removeItem(WORKSPACE_RESTORE_MARKER);
         setReady(true);
@@ -100,8 +107,8 @@ export function WorkspaceBackupRecovery({ children }: { children: ReactNode }) {
     {error && <p role="alert" className="max-w-lg break-words text-[13px] text-danger">{error}</p>}
     {error && <button type="button" className={buttonClass} onClick={() => { setRestartRequired(false); setAttempt((value) => value + 1); }}>{t("connectors.action.retry")}</button>}
     {error && <>
-      <p className="max-w-lg text-[13px] text-ink-secondary">{t("backup.skipDraftsHint")}</p>
-      <button type="button" className="cursor-pointer rounded-lg border border-hairline/50 bg-control px-3 py-2 text-[13px] font-medium text-ink" onClick={continueWithoutDrafts}>{t("backup.skipDrafts")}</button>
+      {!restoreBlocked && <p className="max-w-lg text-[13px] text-ink-secondary">{t("backup.skipDraftsHint")}</p>}
+      <button type="button" className="cursor-pointer rounded-lg border border-hairline/50 bg-control px-3 py-2 text-[13px] font-medium text-ink" onClick={continueWithoutDrafts}>{t(restoreBlocked ? "backup.restoreBlockedContinue" : "backup.skipDrafts")}</button>
     </>}
   </main>;
 }

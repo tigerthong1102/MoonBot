@@ -99594,7 +99594,7 @@
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
       "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
-      "chat.settingsCard.elsewhere": "634063d385d84e554516209903fb093b2d90ca9f7848a69cb1312e18a4f4253a"
+      "chat.settingsCard.elsewhere": "e213fefab9625bf7c0d77f5735d660575536ebb2f8f3943c84ebd631f352411d"
     },
     "ru": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -146228,7 +146228,7 @@
       "chat.clearMessages.wait": "df22f0bbd88be108ed537204e3109d2d4733368ae95d2864144b8312d09cf3d1",
       "chat.clearMessages.cancelled": "a423a8d5ee041d085e09d6ce43f5a4ef9d1619a1ad938e64aaca1a151ac87815",
       "chat.clearMessages.expired": "54d8c502187bf060adcddfb9edfe1e0f1084b8d21435b538b4ce15a5bca6bcd4",
-      "chat.settingsCard.elsewhere": "634063d385d84e554516209903fb093b2d90ca9f7848a69cb1312e18a4f4253a",
+      "chat.settingsCard.elsewhere": "e213fefab9625bf7c0d77f5735d660575536ebb2f8f3943c84ebd631f352411d",
       "grokMove.connect.private": "3a750386dc6db798472e9e2b2808e393db3fe7e8e4a4db308c983d1790b354ac",
       "teamImport.newer": "6d01faf852c96d38674513fedc6d4b427fb7fecd9348a193a82961085281e5be",
       "personalInbox.voiceMessage": "f6933dae4ef88c16276f078d4c799776e085e125d684ceb71b9cb58d9721c984",

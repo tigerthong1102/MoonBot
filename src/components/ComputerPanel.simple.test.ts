@@ -92,7 +92,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
     state: {
       config: { box: { configured: true }, ...fixture.config },
       instances: fixture.instances,
-      computerControl: {},
+      groups: [], computerControl: {},
       routines: [],
       routineRuns: [],
     },

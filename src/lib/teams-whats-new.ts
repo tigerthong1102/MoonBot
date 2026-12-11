@@ -14,7 +14,7 @@ export const TEAMS_SOURCE = "app_whats_new_teams";
  * only tells them to write in), else on the website. */
 export type TeamsAction =
   | { kind: "invite"; url: string }
-  | { kind: "got-it" }
+  | { kind: "got-it"; withoutTeam?: true }
   | { kind: "start"; inApp: true };
 
 export function teamsAction({ team, viewer, account, canAddCloud }: {
@@ -31,7 +31,7 @@ export function teamsAction({ team, viewer, account, canAddCloud }: {
     return url ? { kind: "invite", url } : { kind: "got-it" };
   }
   const audience = account === null ? null : whatsNewAudience(account);
-  return canAddCloud && audience === "own" ? { kind: "start", inApp: true } : { kind: "got-it" };
+  return canAddCloud && audience === "own" ? { kind: "start", inApp: true } : audience === "team" ? { kind: "got-it" } : { kind: "got-it", withoutTeam: true };
 }
 
 /** The account menu's Create a team, for someone with no team: what What's new's Team slide starts (Add a Cloud in the app
@@ -56,7 +56,7 @@ export type TeamsStep = "seen" | "invite" | "start_team" | "see_team_plans" | "g
 type TeamsAudience = "team_admin" | "team_member" | "no_team";
 
 export function teamsAudience(action: TeamsAction): TeamsAudience {
-  return action.kind === "invite" ? "team_admin" : action.kind === "got-it" ? "team_member" : "no_team";
+  return action.kind === "invite" ? "team_admin" : action.kind === "got-it" && !action.withoutTeam ? "team_member" : "no_team";
 }
 
 /** The `whats_new` event, as the earlier popup counts its steps, under this popup's campaign. */

@@ -149,7 +149,7 @@ it("renames a skill after reading its file, sends its sha256, and refreshes the 
 
 it("returns focus to the search field when the renamed row is filtered out", async () => {
   await renderSection();
-  const search = container.querySelector<HTMLInputElement>('input[aria-label="Search by name, description, or source"]')!;
+  const search = container.querySelector<HTMLInputElement>('input[aria-label="Search by name or description"]')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search, "order-audit");
     search.dispatchEvent(new Event("input", { bubbles: true }));

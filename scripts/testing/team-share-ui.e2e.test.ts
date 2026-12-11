@@ -24,7 +24,7 @@ describe("Share a department in the real renderer", () => {
     let stderr = "";
     let info: { ui: string; url: string; botId: string; logPath: string };
     child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-omb.ts"), "ui", "launch"], {
-      cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"],
+      cwd: ROOT, env: { ...process.env, STARTUPBOT_TEAM_CATALOG: "" }, stdio: ["ignore", "pipe", "pipe"],
     });
     child.stdout!.on("data", (chunk: Buffer) => { stdout += String(chunk); });
     child.stderr!.on("data", (chunk: Buffer) => { stderr += String(chunk); });
@@ -55,7 +55,8 @@ describe("Share a department in the real renderer", () => {
     await click("Save as template…");
     await expect.poll(snapshot, { timeout: 20_000 }).toContain("Chats, memory and keys are never shared");
     const dialog = await snapshot();
-    for (const line of ["Save Sales desk as a template", "Publishing isn't available here", "Upload on GitHub", "Save folder…"]) expect(dialog).toContain(line);
+    for (const line of ["Save Sales desk as a template", "Publishing isn't available here", "Your GitHub repo…", "Save folder…"]) expect(dialog).toContain(line);
+    expect(dialog, "no community repository was configured").not.toContain("Upload on GitHub");
     expect(dialog, "shared instructions are not the card's line").not.toContain("Quote list prices only.");
     expect(await evaluate("document.querySelector('[data-share-department]').closest('[role=dialog]').querySelectorAll('input, textarea, select, [role=checkbox]').length")).toBe(0);
     await ui("screenshot", "--out", join(ROOT, ".omb-scratch", "verify-evidence", "share-department.png"));

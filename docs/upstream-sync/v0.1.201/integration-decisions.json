@@ -1873,6 +1873,15 @@
     ],
     "candidate_sha256": "61aae03f026cc5cafeb9204e4e653f9c96a9b8fc66a3edb5993c32e77b94d115"
   },
+  "scripts/testing/team-share-ui.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify the real template dialog offers the personal repository and a redacted ZIP, and shows no community upload destination when the operator has configured none.",
+    "evidence": [
+      "scripts/testing/team-share-ui.e2e.test.ts",
+      "src/components/ShareTemplateDialog.tsx"
+    ],
+    "candidate_sha256": "a2810512f37af17d61c413ed5dc097151d3ebc277c55245408acdc77bd8a14d9"
+  },
   "scripts/smoke-upgrade-profile.mjs": {
     "candidate_sha256": "75d837229cbcc31beb96e47002046f229b83eab0cce2d3398caf7215adb2c494",
     "category": "stronger_startupbot",

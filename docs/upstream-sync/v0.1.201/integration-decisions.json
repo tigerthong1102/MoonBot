@@ -3725,13 +3725,13 @@
   },
   "server/host/mcp-config.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server.",
+    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server. A personal key or OAuth token used by a probe must remain current through transport and response delivery.",
     "evidence": [
       "server/host/mcp-config.test.ts",
       "server/routes/internal-mcp.test.ts",
       "server/routes/mcp-servers.test.ts"
     ],
-    "candidate_sha256": "93e45965e3154e8b067b29fba06da29148ab4c45acd23b1af196863a25cb618c"
+    "candidate_sha256": "b4026588ce10a6a93392bd98f5510547b31b69a37231a6288b25116ff1832756"
   },
   "server/routes/mcp-servers.test.ts": {
     "category": "imported_with_adaptation",
@@ -3757,13 +3757,13 @@
   },
   "server/host/mcp-config.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server.",
+    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server. A personal key or OAuth token used by a probe must remain current through transport and response delivery.",
     "evidence": [
       "server/host/mcp-config.test.ts",
       "server/routes/internal-mcp.test.ts",
       "server/routes/mcp-servers.test.ts"
     ],
-    "candidate_sha256": "d7a57b0e79bcfe596fc4086e89757fd67dd0ea6e446f43e5a6654b28c2cfcc18"
+    "candidate_sha256": "da3b0eece9e1a9df08d01bd207ef159c2f2502af2e7e50586d3677db97d1e22a"
   },
   "server/vault-store.test.ts": {
     "category": "imported_with_adaptation",

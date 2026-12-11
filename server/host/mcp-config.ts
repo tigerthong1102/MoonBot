@@ -272,10 +272,17 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
         const botId = asBot?.id ?? target.bot ?? execBot?.id;
         if (!isRemoteMcpServer(target) && execBot?.id !== botId) return { status: 200, body: refused() };
         let oauth = mcpOAuth;
+        let personalCurrent = () => true;
         if (personal && isRemoteMcpServer(target) && !target.oauth && Object.keys(target.headers).length > 0) {
           const own = person?.(target.url);
           if (!own) return { status: 403, ...userError("serverError.mcp.testSignInFirst") };
           oauth = own.oauth;
+          const url = target.url;
+          const key = own.key && { ...own.key };
+          personalCurrent = () => {
+            const latest = person?.(url);
+            return latest?.oauth === oauth && isDeepStrictEqual(latest.key, key);
+          };
           target = { ...target, headers: own.key ? { [own.key.header]: own.key.value } : {} };
         } else if (!personal && isRemoteMcpServer(target)) {
           target = { ...target, headers: { ...target.headers, ...postizKeyHeaders(cfg.postiz, name, target) } };
@@ -293,26 +300,33 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
         let sentSignIn = false;
         if (isRemoteMcpServer(target) && oauth.authState(name, target.url) === "signed-in") {
           const signedIn = (await withMcpSignIn({ [name]: target }, oauth))[name];
-          if (signedIn) {
-            target = { ...signedIn, enabled: target.enabled } as typeof target;
-            sentSignIn = true;
-          }
+          if (!signedIn) return { status: 200, body: refused() };
+          target = { ...signedIn, enabled: target.enabled } as typeof target;
+          sentSignIn = true;
         }
         const authorized = () => {
-          if (!current()) return false;
+          if (!current() || !personalCurrent()) return false;
           if (personal || !deps.keys) return true;
           if (!deps.keys.allowed(name, parsed.server, botId)) return false;
           const latest = deps.keys.resolve(name, keyInput, botId);
           return latest.ok && isDeepStrictEqual(latest.server, keyedTarget);
         };
         if (!authorized()) return { status: 200, body: refused() };
-        const options = { tryReadOnlyTool: true, ...(personal ? {} : appCatalog?.probeOptions(name, cataloged) ?? {}), ...(execBot && { asBot: execBot }), current: authorized };
+        const options = { tryReadOnlyTool: true, ...(personal ? {} : appCatalog?.probeOptions(name, cataloged) ?? {}), ...(execBot && { asBot: execBot }) };
         const viaBots = isRemoteMcpServer(target) ? deps.botsPath?.() ?? null : null;
         const probe = (server: typeof target) => {
-          if (!authorized()) return Promise.resolve(refused());
-          return viaBots && isRemoteMcpServer(server)
-            ? probeAsBots(viaBots, name, server, signal, options)
-            : probeMcpServer(server, undefined, signal, options);
+          const current = () => {
+            if (!authorized()) return false;
+            if (!sentSignIn || !isRemoteMcpServer(server)) return true;
+            const record = oauth.signInRecord(name, server.url);
+            return record?.state === "signed-in" && !!record.tokens && server.headers.Authorization === `Bearer ${record.tokens.access}`;
+          };
+          if (!current()) return Promise.resolve(refused());
+          const guardedOptions = { ...options, current };
+          const pending = viaBots && isRemoteMcpServer(server)
+            ? probeAsBots(viaBots, name, server, signal, guardedOptions)
+            : probeMcpServer(server, undefined, signal, guardedOptions);
+          return pending.then((result) => current() ? result : refused());
         };
         let result = await probe(target);
         if (!authorized()) return { status: 200, body: refused() };

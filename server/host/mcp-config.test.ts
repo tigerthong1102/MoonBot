@@ -108,6 +108,35 @@ describe("an MCP server's key kept in the Vault", () => {
     } finally { probe.mockRestore(); }
   });
 
+  it.each(["personal key", "OAuth token"])("stops transport and result delivery when the %s rotates", async (credential) => {
+    const url = "https://data.example.com/mcp";
+    const dir = mkdtempSync(join(tmpdir(), "mcp-test-rotation-"));
+    const oauth = new McpOAuthManager({ file: join(dir, "oauth.json") });
+    const personal = credential === "personal key";
+    const { cfg, config } = fixture({ mcpOAuth: oauth, personal: personal ? ["warehouse"] : [] });
+    cfg.mcpServers = { warehouse: { ...remote(url), headers: { Authorization: "" } } };
+    const key = { header: "Authorization", value: "one" };
+    const signIn = (access: string) => oauth.adopt("warehouse", url, { url, state: "signed-in", tokens: { access } }, () => true);
+    if (!personal) signIn("one");
+    const probe = vi.spyOn(probeModule, "probeMcpServer").mockImplementation(async (_server, _fetch, _signal, options) => {
+      expect(options?.current?.()).toBe(true);
+      await Promise.resolve();
+      if (personal) key.value = "two";
+      else signIn("two");
+      expect(options?.current?.()).toBe(false);
+      return { ok: true, tools: [] };
+    });
+    try {
+      const result = await config.test("warehouse", { signal: new AbortController().signal, person: () => ({ oauth, key }) });
+      expect(probe).toHaveBeenCalledOnce();
+      expect(result).toMatchObject({ body: { ok: false, reason: "keys" } });
+    } finally {
+      probe.mockRestore();
+      oauth.dispose();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("stops a shared probe if the server becomes personal while its key is loading", async () => {
     const personal: string[] = [];
     const resolve = vi.fn();

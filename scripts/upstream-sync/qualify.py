@@ -18,16 +18,23 @@ def main():
     args = parser.parse_args()
     tools = Path(__file__).resolve().parent
     repo = tools.parent.parent
-    manifest = json.loads(args.manifest.read_text())
     candidate = subprocess.check_output(["git", "-C", repo, "rev-parse", "--verify",
                                          "--end-of-options", args.candidate + "^{commit}"], text=True).strip()
+    manifest_path = args.manifest.resolve().relative_to(repo)
+    def candidate_file(path):
+        return subprocess.check_output(["git", "-C", repo, "show", f"{candidate}:{path}"])
+
+    manifest = json.loads(candidate_file(manifest_path))
     base = [sys.executable, tools / "inventory.py", "--repo", repo, "--upstream-repo", args.source_repo.resolve(),
             "--upstream", manifest["upstream_sha"], "--baseline", manifest["destination_baseline"],
             "--common", manifest["vendor_parent"], "--vendor", manifest["vendor_sha"],
-            "--exclusions", repo / manifest["exclusion_manifest"], "--candidate", candidate]
+            "--candidate", candidate]
     if manifest.get("previous_upstream_sha"):
         base.extend(["--upstream-base", manifest["previous_upstream_sha"]])
     with tempfile.TemporaryDirectory(prefix="startupbot-sync-inventory-") as tmp:
+        exclusions = Path(tmp) / "exclusions.json"
+        exclusions.write_bytes(candidate_file(manifest["exclusion_manifest"]))
+        base.extend(["--exclusions", exclusions])
         raw, merge, ast, decisions = [Path(tmp) / (name + ".json") for name in ("raw", "merge", "ast", "bound")]
         # Initial inventory normally reports open decisions. Corruption/ancestry failures
         # cannot be masked by proceeding to the semantic review.
@@ -41,7 +48,13 @@ def main():
         subprocess.run([sys.executable, tools / "structural_decisions.py", "--repo", repo,
                         "--mergiraf", args.mergiraf.resolve(), "--inventory", raw, "--output", merge], check=True, cwd=repo)
         subprocess.run(["node", tools / "typescript-decisions.mjs", raw, ast], check=True, cwd=repo)
-        ledgers = sorted(args.manifest.resolve().parent.glob("*-decisions.json"))
+        ledger_paths = subprocess.check_output(["git", "-C", repo, "ls-tree", "--name-only",
+                                                f"{candidate}:{manifest_path.parent}"], text=True).splitlines()
+        ledgers = []
+        for name in sorted(path for path in ledger_paths if path.endswith("-decisions.json")):
+            ledger = Path(tmp) / name
+            ledger.write_bytes(candidate_file(manifest_path.parent / name))
+            ledgers.append(ledger)
         binding = subprocess.run([sys.executable, tools / "bind_decisions.py", "--repo", repo,
                                   "--inventory", raw, "--output", decisions, "--structural-proof", merge,
                                   "--structural-proof", ast, *ledgers], cwd=repo)

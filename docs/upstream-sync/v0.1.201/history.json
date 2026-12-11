@@ -93,5 +93,14 @@
     "git ls-tree -r <baseline> (compare each blob ID to the historical Enterprise blob IDs)",
     "gh api repos/tigerthong1102/MoonBot/branches/main",
     "gh api repos/tigerthong1102/MoonBot/rules/branches/main"
-  ]
+  ],
+  "baseline_advance": {
+    "previous": "266e2d5f8191201a0fbcf9990584305745316f25",
+    "frozen_destination": "3500479f095e3e87889b63f83e081c177daede59",
+    "changed_paths": [
+      "server/drivers/claude.test.ts"
+    ],
+    "new_enterprise_objects": 0,
+    "verification": "git rev-list --objects 266e2d5f..3500479f -- enterprise returned no entries. Initial historical findings below remain applicable."
+  }
 }

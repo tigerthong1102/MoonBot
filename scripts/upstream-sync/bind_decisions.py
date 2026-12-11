@@ -54,7 +54,10 @@ def bind(repo, inventory, documents, structural=()):
         classifications = {d["category"] for d in semantic or structural_proofs}
         same_target = len({(d.get("target"), d["fingerprint"]) for d in decisions}) == 1
         unsupported = any(d["category"] not in {"imported_with_adaptation", "already_equivalent"} for d in structural_proofs)
-        incompatible = structural_proofs and not classifications <= {"imported_with_adaptation", "stronger_startupbot", "already_equivalent"}
+        supported = {"imported_with_adaptation", "stronger_startupbot", "already_equivalent"}
+        if rows[name]["vendor"] == rows[name]["candidate"] and rows[name]["original_upstream_delta"]:
+            supported.add("imported_unchanged")
+        incompatible = structural_proofs and not classifications <= supported
         if len(classifications) != 1 or not same_target or unsupported or incompatible:
             issues.append(f"conflicting decisions for {name}")
             continue

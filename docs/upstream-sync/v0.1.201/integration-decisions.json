@@ -154,15 +154,6 @@
     ],
     "reason": "Preserve the upstream control-plane workspace together with the destination Inbox asset build, Brotli dependency and localized invitation/email verification copy."
   },
-  "connector/e2e/run.sh": {
-    "candidate_sha256": "5f4023570c179674d88a4dda734da7b4a7d5bac038409147644906d54ddd42ec",
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "connector/e2e/run.sh",
-      "connector/e2e/registry-fixture.py"
-    ],
-    "reason": "Build both home manifests and the connector from the candidate for digest-to-digest update and rollback on an isolated runner. The copied fixture changes the registry host only."
-  },
   "connector/src/docker.ts": {
     "candidate_sha256": "c6c4c582685bcc22417aeaeeb7a50145da1c0b20627774e979ca4318ec8c2e65",
     "category": "imported_with_adaptation",
@@ -729,7 +720,7 @@
       "server/host/team-files.test.ts",
       "server/host/team-files.ts"
     ],
-    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member\u2019s file or consume the same capacity."
+    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity."
   },
   "server/host/team-files.ts": {
     "candidate_sha256": "d16b7d7575427b5091e5875968f66401af41fc166a5aa74fd7a5c2e2559ddacd",
@@ -738,7 +729,7 @@
       "server/host/team-files.test.ts",
       "server/host/team-files.ts"
     ],
-    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member\u2019s file or consume the same capacity."
+    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity."
   },
   "server/initial-greeting.test.ts": {
     "candidate_sha256": "4d1a81564cac10c3f797d95298ea0b1d59c1185a03af0df1c5ec153b9f5a186c",
@@ -788,7 +779,7 @@
       "server/bot-library.test.ts",
       "server/message-db-bot-text-indexes.ts"
     ],
-    "reason": "The upstream schema includes the fork\u2019s indexed bot text filter and partial index for linked or attached library files."
+    "reason": "The upstream schema includes the fork’s indexed bot text filter and partial index for linked or attached library files."
   },
   "server/message-db.test.ts": {
     "candidate_sha256": "3da746f63f82043616bc973a17eef79b2bf44f7624cbfe6f653cb5136d6eeb43",

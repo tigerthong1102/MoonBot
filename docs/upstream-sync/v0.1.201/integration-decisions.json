@@ -4292,5 +4292,37 @@
       "src/state/side-question.test.ts"
     ],
     "candidate_sha256": "8f20c6dd7e548232e0f461f28253074e35afe6f07e169ab23391b40568bfe4bf"
+  },
+  "src/state/read-visible.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Use the displayed bot thread when issuing read receipts; preserve the visible fork beside a blank chat.",
+    "evidence": [
+      "src/state/read-visible.test.ts"
+    ],
+    "candidate_sha256": "dca43be26fc82a682cfd92086527b648faba44ae6791792ee54203c3cc0bf46a"
+  },
+  "src/state/read-visible.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify that the hidden previous thread stays unread and a displayed fork receives only its own receipt.",
+    "evidence": [
+      "src/state/read-visible.ts"
+    ],
+    "candidate_sha256": "e11c23c5e4195a0f29ec1e465e3d8e84d3e0629f3a8ede4738b7728b5c6fe0da"
+  },
+  "src/state/thread-navigation.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Keep notifications for a hidden previous thread while a blank conversation covers it.",
+    "evidence": [
+      "src/state/store.test.ts"
+    ],
+    "candidate_sha256": "2cac98ba7073b1ec99bfa616d31b054281383b37c2889152d45fa13de30f3e46"
+  },
+  "src/state/store.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Qualify blank-chat notification routing with and without a visible fork.",
+    "evidence": [
+      "src/state/thread-navigation.ts"
+    ],
+    "candidate_sha256": "c9ad764ff6c1fa68aa9cbf3cd9eceb17fa7b500178d577e4b875bd6bb7c200fb"
   }
 }

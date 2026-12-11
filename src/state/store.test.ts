@@ -1034,6 +1034,14 @@ describe("notification routing", () => {
     });
   });
 
+  it("can notify about a previous thread under a blank chat while its visible fork stays quiet", () => {
+    const state = { activeView: "chat" as const, selectedId: "bot-1", bots, groups,
+      newChat: { session: 1, botId: "bot-1", held: [] },
+      forkPanel: { kind: "bot", ownerId: "bot-1", threadId: "fork-thread" } as AppState["forkPanel"] };
+    expect(visibleNotificationThread(state, "main-thread")).toBeNull();
+    expect(visibleNotificationThread(state, "fork-thread")).toBe("fork-thread");
+  });
+
   it("identifies only the exact chat thread currently on screen", () => {
     expect(visibleNotificationThread({
       activeView: "chat",

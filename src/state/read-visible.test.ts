@@ -15,6 +15,20 @@ it("marks both visible bot threads read while leaving a hidden task unread", () 
   expect(bot.unread).toBe(true);
 });
 
+it.each([false, true])("keeps the previous thread unread in a blank chat (fork open: %s)", (forkOpen) => {
+  const bot = { id: "bot", unread: true, tasks: [
+    { threadId: "previous", unread: true, updatedAt: 10 }, { threadId: "fork", unread: true, updatedAt: 20 },
+  ] } as unknown as BotAnnouncement;
+  const state = { selectedId: bot.id, activeView: "chat", bots: [{ id: bot.id, threadId: "previous" }],
+    newChat: { session: 1, botId: bot.id, held: [] },
+    forkPanel: forkOpen ? { kind: "bot", ownerId: bot.id, threadId: "fork" } : null } as unknown as AppState;
+  const post = vi.fn();
+  markVisibleBotThreadsRead(state, bot, true, post);
+  expect(post.mock.calls).toEqual(forkOpen ? [["/api/bots/bot/read", "fork", 20, "seen"]] : []);
+  expect(bot.tasks?.map((task) => task.unread)).toEqual([true, !forkOpen]);
+  expect(bot.unread).toBe(true);
+});
+
 it("marks the main room and its open fork read", () => {
   const group = { id: "room", unread: true, tasks: [
     { threadId: "main", unread: true }, { threadId: "fork", unread: true }, { threadId: "hidden", unread: true },

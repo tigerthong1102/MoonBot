@@ -125,8 +125,7 @@ function visibleThreadIds(state: AppState, kind: "bot" | "group", ownerId: strin
 
 export function markVisibleBotThreadsRead(state: AppState, bot: BotAnnouncement, focused: boolean, post: SendRead = sendRead): void {
   if (!focused || !(chatShows(state, bot.id) || panelHolds(state, "bot", bot.id))) return;
-  const selected = chatShows(state, bot.id) ? state.bots.find((candidate) => candidate.id === bot.id) : undefined;
-  const shown = selected?.switchingTo ?? selected?.threadId;
+  const shown = bot.id === state.selectedId ? shownBotThread(state) : undefined;
   const visibleThreads = visibleThreadIds(state, "bot", bot.id, shown);
   if (visibleThreads.length === 0) return;
   let held = false;

@@ -245,7 +245,13 @@ describe("Grok Build sign-in", () => {
     expect(instance!.authenticationMethod).toBeUndefined();
     const started = await instance!.startAuthentication!();
     expect(started.phase).toBe("waiting");
-    expect(started.authorizationUrl).toMatch(/^https:\/\/cursor\.com\/loginDeepControl\?challenge=/);
+    const authorizationUrl = new URL(started.authorizationUrl!);
+    expect(authorizationUrl.origin).toBe("https://cursor.com");
+    expect(authorizationUrl.pathname).toBe("/loginDeepControl");
+    expect(authorizationUrl.searchParams.get("challenge")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(authorizationUrl.searchParams.get("uuid")).toBeTruthy();
+    expect(authorizationUrl.searchParams.get("mode")).toBe("login");
+    expect(authorizationUrl.searchParams.get("redirectTarget")).toBe("sdk");
     expect(started.userCode).toBeUndefined();
     let status = await instance!.getAuthentication!(started.flowId!);
     for (let tries = 0; status.phase === "waiting" && tries < 400; tries += 1) {
@@ -264,6 +270,49 @@ describe("Grok Build sign-in", () => {
     await instance!.signOut!();
     expect(existsSync(credentialPath(directory))).toBe(false);
     expect(await instance!.snapshot()).toMatchObject({ authenticated: false });
+  });
+
+  it("binds each browser login flow and private credential file to its own provider instance", async () => {
+    const firstId = "grok-build-user-host-first";
+    const first = await start({}, firstId);
+    const secondId = "grok-build-user-host-second";
+    const second = await GrokBuildDriver.create({
+      instanceId: secondId,
+      displayName: undefined,
+      enabled: true,
+      environment: {
+        HOME: scratch,
+        USERPROFILE: scratch,
+        OPENMAUSBOT_PROBE_LOCAL_INJECT: "0",
+        FAKE_GROK_BUILD_LOG: join(scratch, "sdk.jsonl"),
+      },
+      config: GrokBuildDriver.decodeConfig({}),
+    });
+    try {
+      const firstFlow = await first.startAuthentication!();
+      const secondFlow = await second.startAuthentication!();
+      await expect(second.getAuthentication!(firstFlow.flowId!)).rejects.toThrow(/no longer available/);
+
+      let firstStatus = await first.getAuthentication!(firstFlow.flowId!);
+      let secondStatus = await second.getAuthentication!(secondFlow.flowId!);
+      for (let tries = 0; (firstStatus.phase === "waiting" || secondStatus.phase === "waiting") && tries < 400; tries += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        if (firstStatus.phase === "waiting") firstStatus = await first.getAuthentication!(firstFlow.flowId!);
+        if (secondStatus.phase === "waiting") secondStatus = await second.getAuthentication!(secondFlow.flowId!);
+      }
+      expect(firstStatus.phase).toBe("succeeded");
+      expect(secondStatus.phase).toBe("succeeded");
+
+      const firstDirectory = grokBuildDirectory(firstId, DATA_DIR);
+      const secondDirectory = grokBuildDirectory(secondId, DATA_DIR);
+      expect(firstDirectory).not.toBe(secondDirectory);
+      expect(existsSync(credentialPath(firstDirectory))).toBe(true);
+      expect(existsSync(credentialPath(secondDirectory))).toBe(true);
+      expect(existsSync(pendingCredentialPath(firstDirectory))).toBe(false);
+      expect(existsSync(pendingCredentialPath(secondDirectory))).toBe(false);
+    } finally {
+      await second.dispose();
+    }
   });
 
   it("keeps nothing from a sign-in cancelled before it finished", async () => {

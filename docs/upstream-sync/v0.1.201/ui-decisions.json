@@ -212,15 +212,27 @@
     "source_sha256": "815df7c8fbea1d826a85fcd08bea81e8ef26799e3243838d401b3710f3040e44"
   },
   "apps/docs/content/docs/computers/index.mdx": {
-    "candidate_blob": "8e227d9f5a4e0514575ccfdc278b1d31580ceca4",
+    "candidate_blob": "38834efd52a71941d544debd1d71f031449b41e3",
     "category": "imported_with_adaptation",
     "evidence": [
       "apps/docs/scripts/sync-assets.mjs",
       "public/startupbot-icon-512.png",
-      "apps/docs/components/brand-title.tsx"
+      "apps/docs/components/brand-title.tsx",
+      "shared/startupbot-release.ts",
+      "apps/docs/package.json"
     ],
-    "reason": "Replaces the filtered screenshot in this guide with text that explains the relevant action. The page renders with the shared StartupBot navigation and owned product icon.",
-    "source_sha256": "2c1891af2a6abf6ad95aea4b0eacd6f7e3d204167db661a420736d827b914a2e"
+    "reason": "Replaces the filtered screenshot in this guide with text that explains the relevant action. The page renders with the shared StartupBot navigation and owned product icon. Publish the installed openmausbot command in computers documentation and direct installation, backup and version selection instructions to StartupBot releases and the product image.",
+    "source_sha256": "576e07c0cbffcbdcc8f9fb629dcea6b54d5ab0741cb65555cfbdb5f0529072ad"
+  },
+  "apps/docs/content/docs/computers/lend-to-your-server.mdx": {
+    "candidate_blob": "0a65991fe4696252a2b5e1217c61b7c0f1641b62",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "apps/docs/package.json"
+    ],
+    "reason": "Publish the installed openmausbot command in computers documentation and direct installation, backup and version selection instructions to StartupBot releases and the product image.",
+    "source_sha256": "d51ae3fb1048cef421aa341757bb3c8023e1a4e9042f6d4b05fefffe913a37e2"
   },
   "apps/docs/content/docs/connected-apps/index.mdx": {
     "candidate_blob": "6585f38c6e159a7b760fb0ff6ece444d19115fca",
@@ -323,6 +335,26 @@
     "reason": "Preserves the upstream event catalog, and describes the fork’s explicit analytics opt-in, HTTPS collector configuration, privacy overrides and local icon delivery.",
     "source_sha256": "04f7149163ee3e08e26d937408d0af87af55ad856bfbedc8956f0889112df493"
   },
+  "apps/docs/content/docs/self-hosting/deploy-vps.mdx": {
+    "candidate_blob": "c9a3cf3f3a5e63d4378a5db5eda24a1a7e9eba44",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "apps/docs/package.json"
+    ],
+    "reason": "Publish the installed openmausbot command in self-hosting documentation and direct installation, backup and version selection instructions to StartupBot releases and the product image.",
+    "source_sha256": "a68eaefdc9429e6b639dba23dd68ebd0668deaa52cc2490b4aab0e2658252df1"
+  },
+  "apps/docs/content/docs/self-hosting/index.mdx": {
+    "candidate_blob": "b222c9965c4eacdd4a4ad4084e7c3d5b48495660",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "apps/docs/package.json"
+    ],
+    "reason": "Publish the installed openmausbot command in self-hosting documentation and direct installation, backup and version selection instructions to StartupBot releases and the product image.",
+    "source_sha256": "7ce2ff08b333d6dc1d40e738946e14f06bba5ac66b059a0618b01c6a23dd851d"
+  },
   "apps/docs/content/docs/troubleshooting/updates.mdx": {
     "candidate_blob": "7b15eaa7062ec2958c859b8e250310d69d6c3fcf",
     "category": "imported_with_adaptation",
@@ -343,6 +375,16 @@
     ],
     "reason": "Builds documentation with the StartupBot-owned PNG and local styles. Removes references to the filtered screenshot directory and obsolete screenshot presentation.",
     "source_sha256": "1e187805e04fc457621efe4d03585fbaf0f7a1c3d2ced51d1b7905909a04ed20"
+  },
+  "companion/src/session-route.ts": {
+    "candidate_blob": "8563fdfbf665dec028fd5f3207e310028307d60f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "companion/src/session-route.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in companion session polling and retry errors. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "40a68fbdb251958ed72a1e1de2ab77b301caefd471ce6c9d29b1c3001af2257c"
   },
   "docs/analytics.md": {
     "candidate_blob": "6e1b8943db3fa38bd8ae4e5260202b764b8c3bfb",
@@ -697,6 +739,136 @@
     "reason": "Preserves the upstream verification description. The 2 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
     "source_sha256": "10de0b62727974989995dba9e8f25705fa13e519b156a914f98265ec078c49f5"
   },
+  "electron/app-install-desktop.node-test.mjs": {
+    "candidate_blob": "5d0b74bbe5d106e120f34e0edc26f22846c8d593",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/app-install.node-test.mjs",
+      "electron/app-install-mac.node-test.mjs"
+    ],
+    "reason": "Use the product launcher directory and executable in desktop fixture and installation handling; old records remain restricted to immediate children and embedded app identifiers.",
+    "source_sha256": "28ac9bf6b044e58cf73658e0865eaa8e3b116d00e5627a79e0266135a3e557c7"
+  },
+  "electron/app-install-mac.node-test.mjs": {
+    "candidate_blob": "c8b24f6ac552364c1048b55d9334659532f56db4",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/app-install.node-test.mjs",
+      "electron/app-install-mac.node-test.mjs"
+    ],
+    "reason": "Use the product launcher directory and executable in desktop fixture and installation handling; old records remain restricted to immediate children and embedded app identifiers.",
+    "source_sha256": "d2575a6f2c5e401491114ed6e801811c1d0516f55daa64ed6f6f4895e1e1594d"
+  },
+  "electron/app-install-test-fixture.mjs": {
+    "candidate_blob": "6810cb6f9e4caa18ed15096121a5c9f754affd68",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/app-install.node-test.mjs",
+      "electron/app-install-mac.node-test.mjs"
+    ],
+    "reason": "Use the product launcher directory and executable in desktop fixture and installation handling; old records remain restricted to immediate children and embedded app identifiers.",
+    "source_sha256": "94da55a1e487219c05957ac4d34c2af56cd1d79e2bc908a9721a23799a154652"
+  },
+  "electron/app-install.node-test.mjs": {
+    "candidate_blob": "164c810394755a72f71552b03fa652c0af91bce5",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/app-install.node-test.mjs",
+      "electron/app-install-mac.node-test.mjs"
+    ],
+    "reason": "Use the product launcher directory and executable in desktop fixture and installation handling; old records remain restricted to immediate children and embedded app identifiers.",
+    "source_sha256": "dc8c2c73ddaa13ae6d2b9aecb491ad4792f02c1e0051866b2a6fcdb6581d9ac6"
+  },
+  "electron/app-install/installer.mjs": {
+    "candidate_blob": "203444481b8cd5bd5d45b3849b6e21415bcc79d4",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/app-install.node-test.mjs",
+      "electron/app-install-mac.node-test.mjs"
+    ],
+    "reason": "Use the product launcher directory and executable in desktop fixture and installation handling; old records remain restricted to immediate children and embedded app identifiers.",
+    "source_sha256": "e286359d15f952784b7faaef7d9370390e3fd4c596094fdf9db4c198fb30720e"
+  },
+  "electron/app-install/names.mjs": {
+    "candidate_blob": "058e60c473c4709729787425e2a9d810cb77ec9f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/app-install.node-test.mjs",
+      "electron/app-install-mac.node-test.mjs"
+    ],
+    "reason": "Use the product launcher directory and executable in desktop fixture and installation handling; old records remain restricted to immediate children and embedded app identifiers.",
+    "source_sha256": "88629dc7ab904193f26aa2cae74bd562acf2b7ff335a8cec4e42ce3ebb4db3e2"
+  },
+  "electron/extension-grants.mjs": {
+    "candidate_blob": "5956607e29e4f365e599b845d1c004e0677ac652",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "electron/extension-grants.mjs"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in extension grant and renewal diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "901a1d3c4fcbf0af62d4666727e0645141ac6d0aa33f867521ae95b2c93f9a27"
+  },
+  "electron/extension-login-host.mjs": {
+    "candidate_blob": "751fd3609b8d0fb42c7676a537c06860c1289a2a",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "electron/extension-login-host.mjs"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in extension sign-out diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "3363778fac657f6c9d9f3a2ea2c77d0a835ae823c4fbb13d9f5b145252338461"
+  },
+  "electron/keep-awake.mjs": {
+    "candidate_blob": "a3dfe2d57a9a22fc59064ce7efb0c059fbe68d35",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "electron/keep-awake.mjs"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in the system power-inhibition requester. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "1944f99649a44ac3c4204a9e501f2a9507befc48c13fadd6c8e2826f6f2a5606"
+  },
+  "electron/package-install-command.mjs": {
+    "candidate_blob": "ec239a815620a15850fddbf5ebb96f1eefa956cf",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/lib/bot-sandbox.test.ts"
+    ],
+    "reason": "Show the StartupBot release destination for manual installation. The sandbox helper requires a validated version and a safe hostname for its copyable install command.",
+    "source_sha256": "4207a6ef17ee89256eb8a4cb54495fbfb8366e869f17dbbf059cd7f0c8996615"
+  },
+  "electron/server-install-main.mjs": {
+    "candidate_blob": "8b2a70929eaff9e2696aada2c2de7ccc9d41888f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "electron/server-install-main.mjs"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in desktop-managed setup diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "d1bae6c2a604f280f24aa7ddfad34b00d5153d4aa98b26612a36c3e5d57198be"
+  },
+  "electron/ssh-client.mjs": {
+    "candidate_blob": "3efeeabdc9541ea23c6d79ef2d2f3c00c28c9010",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "electron/ssh-client.mjs"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in the generated SSH host configuration heading. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "7dbcc65224ae096107372aea13d5a190451da23b9b228b2abe5e2fe06ba2be3d"
+  },
+  "electron/system-tray.mjs": {
+    "candidate_blob": "50ac82ddbaae38ac0051a6e6642b344b9468933b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "electron/system-tray.mjs"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in the desktop tray tooltip. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "11371675d89ddb9356304ff0625a1937f2c0f9e42abd24569255febd4321d7d5"
+  },
   "ios/App/MausFaceData.swift": {
     "candidate_blob": "56c3a94f71937869b204dc955c670d8a9681661d",
     "category": "imported_with_adaptation",
@@ -800,6 +972,16 @@
     "reason": "Retains the shared transport types used by the native and desktop clients, including supported model selection and effort values.",
     "source_sha256": "2b0c31ccc4a10a8efdc757c25d8ce8ee09049dcb34975af371f948383101e141"
   },
+  "packages/phone-protocol/src/helper-followup.ts": {
+    "candidate_blob": "5b578f734c0d1f4a591a22fab1d50dceda28e5d5",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routes/helper-followup.test.ts",
+      "src/components/HelperIntro.test.ts"
+    ],
+    "reason": "Use the same provider-neutral AI setup explanation in the persisted phone protocol fallback and desktop localization. Keep owner-specific team instructions.",
+    "source_sha256": "33447f08b850e44e826316b0cd517af5aaa35fe25eecff7a370bb616531c97c3"
+  },
   "packages/phone-protocol/src/mascot-bodies.ts": {
     "candidate_blob": "ca528ef747720e459bf14d0252214076be2b2f02",
     "category": "excluded_license",
@@ -849,6 +1031,16 @@
     ],
     "reason": "Preserves schedule and request fields, including script and external-origin approval metadata used when rendering pending requests.",
     "source_sha256": "1b94a766cdf03abbddfff4795d2ae9b52c33c0acce2f20c0cb6d5449c7c92c5f"
+  },
+  "packages/phone-protocol/src/sign-in-request.ts": {
+    "candidate_blob": "a24c3357d8ff95ca6f155be7e91b79196be0a273",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "packages/phone-protocol/src/sign-in-request.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in handoff completion and expiry summaries. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "8b6b6fae75a437a4b6418373e374ec5ff4d6a96bcef729bfdf61ef62bbc1d575"
   },
   "packages/phone-protocol/src/wire.ts": {
     "candidate_blob": "9574d85c6588bc83a2dbabf0dc9ee98ef1fa8e50",
@@ -936,6 +1128,606 @@
     ],
     "reason": "The filtered vendor tree excludes this upstream geometry source. StartupBot independently implements the required interface at the same path. Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
     "source_sha256": "2b9cf6e9549c40c6775c17c53a45f26272e083711d5ae52748bed866d513b362"
+  },
+  "scripts/startupbot-runtime-branding.test.ts": {
+    "candidate_blob": "17f75fd8218949568b6173f3fb149eef6b9fbb20",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/app-install.node-test.mjs",
+      "server/bot-box/tool-caches.test.ts"
+    ],
+    "reason": "Retain the full runtime and locale brand scans. Accept only the exact legacy launcher marker and path, extension session label and cache ownership signature needed for compatibility.",
+    "source_sha256": "277b784be002b275f5bb896e4e7b524ad610a3f7f2374415a79f86af575ec53b"
+  },
+  "server/boat-recovery.ts": {
+    "candidate_blob": "1bae3d3b649bb4e61651704aa2d80097fd2d832a",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/boat-recovery.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in cloud recovery and machine preservation notices. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "4910e792161b81c2ee79c71e657c8daa90824ea5f1348c5b64228a5c956232ac"
+  },
+  "server/bot-box/tool-caches.ts": {
+    "candidate_blob": "bbc70c6d051856d7615bb39945883e2e5c1f259d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/bot-box/tool-caches.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
+    ],
+    "reason": "Create new cache folders with the StartupBot ownership tag and accept the exact legacy tag. Unknown, missing and symlink markers stay ineligible.",
+    "source_sha256": "20497b71ca121f42e5bd160d37ee4e50cc2705933426f83f7e17495dfcbe06b2"
+  },
+  "server/bot-link/far-side.ts": {
+    "candidate_blob": "154cd64184b46c2abfffe5919084786daf39503f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/bot-link/far-side.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in remote shell permission guidance. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "ee95cba5f5f822ecec4e0563d9ea58fe893ecc040d1f9cb7114dd7ac69e05426"
+  },
+  "server/browser/desktop/displays.ts": {
+    "candidate_blob": "c80e090e6f60db46442d3374cdca6036ea90d665",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/browser/desktop/displays.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in the virtual desktop display name. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "ac51e4b4bfd695329d3f940406dc49797522efaa92c46e03f4e9c76166f9d7f9"
+  },
+  "server/browser/egress/policy.ts": {
+    "candidate_blob": "0a4938f77d7ddbced6dc007d52489704cbd2fdab",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/browser/egress/policy.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in browser egress diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "19674bb98294fdf5595544a8f092efb10f9d737d5b77c9fc64641b835f2e6d25"
+  },
+  "server/cloud-connections-prompt.test.ts": {
+    "candidate_blob": "38e5abe54e3421942631e75c2b31f29231f15508",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/cloud-connections-prompt.test.ts"
+    ],
+    "reason": "Assert the current product identity in signed-in connected app discovery messages while retaining expected outcomes and identifiers.",
+    "source_sha256": "80587e7548594edb9de90609d4f5d07a825cc59ff0a933f7197b2c718b78a196"
+  },
+  "server/cloud-connections-prompt.ts": {
+    "candidate_blob": "5054e9996e0fc2cb650af51cab828450ab217b01",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/cloud-connections-prompt.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in signed-in connected app discovery messages. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "2b0a155a90377dc8ef8248e558053031fe6014200474e530ed59e15860283480"
+  },
+  "server/composio-project.ts": {
+    "candidate_blob": "94ce160c5cb8deadddacca8da7abeb7968231149",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/composio-project.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in connector project-key recovery instructions. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "70f8ace140d9a513a812fc26fedfef32aa5c93c4f0e3bf9e6abb0eb6641462ee"
+  },
+  "server/composio-sign-in.ts": {
+    "candidate_blob": "67c43d625bde10c8ad670fb417389edbf04411ff",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/composio-sign-in.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in the OAuth registration source. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "0d009fc3c96e963fc62416e45c97bff9a9ef068b221e5c58169db662c1f16859"
+  },
+  "server/composio-users.test.ts": {
+    "candidate_blob": "203d76afce7f9425c5dd46d9c93a6325a5b9ea7a",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/composio-users.test.ts"
+    ],
+    "reason": "Assert the product prefix for newly allocated connector identities while retaining legacy saved user IDs and ambiguity checks.",
+    "source_sha256": "a37c9f29d423f80c120ff448511d5b9ba105ef089991a122920c2fb8c6e19edf"
+  },
+  "server/composio-users.ts": {
+    "candidate_blob": "687b4b93fab7fe019b959ddcbf11c6bb7d121f92",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/composio-users.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in the connector credential-format guidance. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "e8d9b7db6be2342bbe1a77826575fab30ac57aa0530f831986c8d86c2e0e3af7"
+  },
+  "server/connector-account-hint.ts": {
+    "candidate_blob": "cc4e9c02af02662815d705f60e399ab230f3deb7",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/connector-account-hint.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in tool-result account hints. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "bdcd1e2b92fbd85344ed18c2c88a30148e043420d01b072c94efb4e9c99746da"
+  },
+  "server/connector-files.ts": {
+    "candidate_blob": "1bd1b8cff94651a322c19584f02a41d4e68d7b73",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/connector-files.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in attachment transfer refusal messages. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "83796447a5bdab79a1a4b52d051aa2495466ba27dc1d0111017b65d48fd05568"
+  },
+  "server/connector-verdict.ts": {
+    "candidate_blob": "4f024c191df58c04dbdae22d9cc0b0f343c34962",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/connector-verdict.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in account and permission rejection messages. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "881df0cf65910ac0826a675b4aee9ce21b0223d3c754f6a2ede0514780532cc7"
+  },
+  "server/doctor/checks/data-format.test.ts": {
+    "candidate_blob": "128563d3b059d90947c8e36c53e7dcb496c638cb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/doctor/checks/data-format.test.ts"
+    ],
+    "reason": "Assert the current product identity in incompatible data-format recovery diagnostics while retaining expected outcomes and identifiers.",
+    "source_sha256": "7fc90887528fc7244ebf0443b7f2b8d1b6a2cf030c8c4462a14b5a504ab5860f"
+  },
+  "server/doctor/checks/data-format.ts": {
+    "candidate_blob": "103d2cd7fc87bdadb32a4eaee483cb0917b777d0",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/doctor/checks/data-format.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in incompatible data-format recovery diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "33204bf28530f51135f8d7981bcad8828fb6e4a6e250db115cb507f8611b0924"
+  },
+  "server/doctor/checks/lease.ts": {
+    "candidate_blob": "fa240d2cdf7c58b8fd7a139a0036e6f9ec9694c8",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/doctor/checks/lease.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in data-directory lease diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "0c7f544de652e5693ce08548ec9d485429033e0e9ba0c145cb334ec742a17c2b"
+  },
+  "server/drivers/acp/dsh-approval-plugin.ts": {
+    "candidate_blob": "2f093a4b9ce4fb64eb8bc7aedea584fdbb1e6b7e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/acp/dsh-approval-plugin.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in approval prompts displayed by the agent runtime. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "b00c75137e99d243864056cfe3b9ddb9d582ec870079b4205a3b4b423585ad3c"
+  },
+  "server/drivers/acp/version-probe.ts": {
+    "candidate_blob": "5908f144e4d3cbdeca8353329c7a7e75f1146137",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/acp/version-probe.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in runtime version troubleshooting. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "26324a9f9e4c94c4f1a2624d064790e85ee27e9a3f608dcda316b0e5b607ad4b"
+  },
+  "server/drivers/agents-skill-tools.ts": {
+    "candidate_blob": "c520b75987727cd6024f07c0c2b834cedcbe8ec8",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/agents-skill-tools.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in workflow approval continuation instructions. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "f5d0de5b7853127c4e0291588f7ed5c8a458d964836300ff17f7bda85d3e6c05"
+  },
+  "server/drivers/chat-context-room.ts": {
+    "candidate_blob": "14961c546ba45f3760ea71a333ebc0c0c49903f6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/chat-context-room.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in interrupted group-reply recovery instructions. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "392ac2fc59391f901673c3082af898a1fa37147380d98d6eb059e71c501dc74f"
+  },
+  "server/drivers/claude-asks.test.ts": {
+    "candidate_blob": "66664ca1e809c1e97df02e75187b66bf130427e0",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/claude-asks.test.ts"
+    ],
+    "reason": "Assert the current product identity in permission denial and timed-out question replies while retaining expected outcomes and identifiers.",
+    "source_sha256": "a6d71e9ebde4c78767f233a2b9d1d80f1f3712d8ed995d331a9c7dcc7884cf0a"
+  },
+  "server/drivers/claude-asks.ts": {
+    "candidate_blob": "0a3998c63ba2b1ba51fae050372cfb3dceefb822",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/claude-asks.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in permission denial and timed-out question replies. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "d0ef5758c04ada6ce466304cf2c7c100977b25634a451078d17383731cb56cc6"
+  },
+  "server/drivers/claude-cli-version.ts": {
+    "candidate_blob": "d25f2c6631f9ff47c225adb2c8c0fba00a482eba",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/claude-cli-version.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in CLI compatibility diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "48aa0e70086cfc2b40ac71fa9e4b93e96eff0866374b6845cef71144117d32ee"
+  },
+  "server/drivers/claude-keepwarm.ts": {
+    "candidate_blob": "366f0f55ca250a050d6220890246083ea46d48af",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/claude-keepwarm.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in the no-tools warmup denial message. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "850c61089de1f859a6d46565e2fe45eb976bd6881223b107d8e998a58003a186"
+  },
+  "server/drivers/codex-errors.ts": {
+    "candidate_blob": "ce5c861e838ec85be4ae680ddbba717c6413c32d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/codex-errors.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in conflicting session guidance. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "617fb6c9345dac46cd07912d9a1a1aa55c99564077cd30493940647374c61a2e"
+  },
+  "server/drivers/codex-warm.ts": {
+    "candidate_blob": "bffdf7d666b4bd7447829cbd389e32440749f9bb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/codex-warm.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in idle thread indication. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "69a003fb65b8f178451208763ecf2599a9cd58a8266433bbbcf8954c1ead17f9"
+  },
+  "server/drivers/pi-agent-dir.ts": {
+    "candidate_blob": "ddad9439a3af678b3589809ed9f8be09a81e5701",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/pi-agent-dir.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in Pi profile and sign-in directory diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "fb14c41811626055dd070e24fdb0895a4e7289b5b8ae0ea1ad1eb6bb3a763ee2"
+  },
+  "server/drivers/pi.test.ts": {
+    "candidate_blob": "2fa5760b547921fd5e27fdeaa18040c81d6627d5",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/pi.test.ts"
+    ],
+    "reason": "Assert the current product identity in pi output while retaining expected outcomes and identifiers.",
+    "source_sha256": "84cb6b2d2448c9682780f4d4591bb39f19929a748f4ab055e28afcef12a03f96"
+  },
+  "server/drivers/session-tool-budget.test.ts": {
+    "candidate_blob": "d4cd377ef7454b18725e4f2434afe8872b28a32b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/session-tool-budget.test.ts"
+    ],
+    "reason": "Assert the current product identity in session tool-budget diagnostics while retaining expected outcomes and identifiers.",
+    "source_sha256": "1c3909ff32f20c3ecbe99d6b643e040ec1794006f21458a0a96daa6ad2276680"
+  },
+  "server/drivers/session-tool-budget.ts": {
+    "candidate_blob": "aa5dd3ff0075e30d16ab06f116849c7c22eba90e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/drivers/session-tool-budget.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in session tool-budget diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "024488491c584dc6397fd7b72a896adf3befb6a20f8f7d062e229c419baff586"
+  },
+  "server/github/sign-in.ts": {
+    "candidate_blob": "886bb9411d3d6632e47102fbc9cd3170d13645d1",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/github/sign-in.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in the GitHub request user agent. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "65c543e7659ca0a06353a610fc2dc617e94b6a94412ae48e88dc4e4c379639b8"
+  },
+  "server/harness/bus.ts": {
+    "candidate_blob": "efb0f8cc048ce8babb50b7e3627a8ecdeb431369",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/harness/bus.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in event-log truncation diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "aec4cec2ff9ba087bc236f219e01a16dfcd172e81899ee3dbceef83fb22759f6"
+  },
+  "server/headless/main.ts": {
+    "candidate_blob": "b25c55a727f9e2f638f0c0055220a3cd635105d0",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/headless/main.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in headless command help. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "d81ec543117966602d6aa636c9b3aec408b6587d0a5ec87007a35c7381d6655d"
+  },
+  "server/host/check-backs.ts": {
+    "candidate_blob": "f58f4bd8fa1e166c8ab71308724d329a73fb9ba2",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/host/check-backs.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in late scheduled check-back explanations. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "addc6c9d40eb3ba084adf7ef53bf368857e82f474d4b0e89dccc0acf57bfbf93"
+  },
+  "server/host/check-work.ts": {
+    "candidate_blob": "bfff17758e03cbfabb2010d71b4779bfc414a971",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/host/check-work.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in task completion review markers. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "9822591021b919d090965c079a4fc25b44078fcf7b190c753c6381bd3ea0f695"
+  },
+  "server/host/idle-reclaim.test.ts": {
+    "candidate_blob": "75fc219f7765f723c15a7db6c663252bc82c55af",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/host/idle-reclaim.test.ts"
+    ],
+    "reason": "Assert the current product identity in idle session reclaim notices while retaining expected outcomes and identifiers.",
+    "source_sha256": "582498e52be0ad0024e84b689483f5dffc2d50b2f7a3ce82e7ccfc0753323ad2"
+  },
+  "server/host/idle-reclaim.ts": {
+    "candidate_blob": "07dc2456ad191f85e365608bfa99b907d3774758",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/host/idle-reclaim.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in idle session reclaim notices. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "8b5ac1db80b03c959c20cd3a91ea27e4608e0a88cd01c788d587fa952411d269"
+  },
+  "server/host/remote-teammate-handoff.test.ts": {
+    "candidate_blob": "389d6c59184412f850647f3a135591471ce53d43",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/host/remote-teammate-handoff.test.ts"
+    ],
+    "reason": "Assert the current product identity in remote delegation provenance while retaining expected outcomes and identifiers.",
+    "source_sha256": "f30da5c15d7aeeb2179a3e2a680a44cc6ae440afe35e0e5bfb166939308424a3"
+  },
+  "server/host/remote-teammate-handoff.ts": {
+    "candidate_blob": "2ad50218ecba179948629ef8ffa5e9e7d7dfbaeb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/host/remote-teammate-handoff.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in remote delegation provenance. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "436b1bcd23af08c02763feb55485ad4e684e029af66a09db93975caf02381542"
+  },
+  "server/host/skills-for-all-bots-host.ts": {
+    "candidate_blob": "3d52fd1ec039e06d6beae748fd131c133912ef41",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/host/skills-for-all-bots-host.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in workspace-wide skill integrity warnings. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "35097667fe9dcad6bccd8ee832edc3b8e496c8ec3e6e33055b5c90860f58bfcc"
+  },
+  "server/login-fill.ts": {
+    "candidate_blob": "064f55fa437f118952deba2e8fb135c5e824ba3e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/login-fill.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in sign-in form failure guidance. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "250a7352fbbbdb46710f4cf19a67120120deacc3ba9769b71d617d59d4506c44"
+  },
+  "server/mcp-sign-in-card.test.ts": {
+    "candidate_blob": "c3ba33a5b0b10226a00303903812b9dd68f18ec0",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/mcp-sign-in-card.test.ts"
+    ],
+    "reason": "Assert the current product identity in mcp sign in card output while retaining expected outcomes and identifiers.",
+    "source_sha256": "ca89d9742285fc49e6155ceb0315c6e28b18b23ab91de7a04da6e332d7a13073"
+  },
+  "server/pairing-request.ts": {
+    "candidate_blob": "6243d6af21f28610c7beebaaa5e054aa30442422",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/pairing-request.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in installation identifier validation messages. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "48f679387edf0b2faa1c0667f80d1543b7b75b443a5b6909b67486d864f9a4b5"
+  },
+  "server/remote-teammates.test.ts": {
+    "candidate_blob": "5e79c56fe0b8d17736208abe43d18cdc57f44ed4",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/remote-teammates.test.ts"
+    ],
+    "reason": "Assert the current product identity in saved teammate recovery guidance while retaining expected outcomes and identifiers.",
+    "source_sha256": "f978dc4e1e3b225e852705ef53bce5e03d9e96b536d93638c0905c58ddeadf9c"
+  },
+  "server/remote-teammates.ts": {
+    "candidate_blob": "189d1b4b058e831e86664e1ca71aacb903171597",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/remote-teammates.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in saved teammate recovery guidance. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "3de325cfa88617354c62c8381eec0aff63f76fc26514bf0685a62270c882a72e"
+  },
+  "server/restart-hold.ts": {
+    "candidate_blob": "8ac1367e684b7cfb479bde60ab4fd7dfdd62aed1",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/restart-hold.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in update restart notices. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "a2b72d82527b6534280051c3d4198f0eb25301d5120f4398f331e10bc46466a6"
+  },
+  "server/routes/cli-login.ts": {
+    "candidate_blob": "f48461335f3b53adea470d531e32f6356a8be592",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/routes/cli-login.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in terminal pairing status. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "78a360be9e7b7487e73d1ab2ca4ba60c8f13473bc6f455229ab52450b8524713"
+  },
+  "server/routes/email-sign-in.ts": {
+    "candidate_blob": "ef7d66d03d13e92c0d5a9706b640d3277263e151",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/routes/email-sign-in.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in extension-only sign-in guidance. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "0707498b466b8f268b1b9bdfc2b3396c2c563b37717f78afe1e93c8afd2b5caf"
+  },
+  "server/routes/extension-login.ts": {
+    "candidate_blob": "04f1798b9365c36c049a59c65c33ef0675d89fbe",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/routes/extension-login.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in desktop and Chrome extension sign-in and renewal guidance. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "43b790415a0a1ee8aa3d12c76eb7d600330d0048cf661969a36053ce44770ffb"
+  },
+  "server/routes/member-code.ts": {
+    "candidate_blob": "8e5e43ba7ae3ae2cc65f0af4f69e3c2ef483b941",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/routes/member-code.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in per-installation pairing guidance. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "62dac17e0566be2016be453f78be2ccbfc2f4d98f4563dcce3b15bfc03db5194"
+  },
+  "server/routes/pair-extension.ts": {
+    "candidate_blob": "3ea7bc952e8c0a323a98d8b1c9ab2316dfb00c2c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/routes/pair-extension.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in browser confirmation and return-to-extension pages. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "4dcdbba64e64ff4b53ecad3574baf85e61332ed2da4b923d3c76b5d3f64e9de4"
+  },
+  "server/routes/share.ts": {
+    "candidate_blob": "4d0a967c6832c4217ebe026c87188f7d9af130a4",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/routes/share.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in publication status guidance. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "7ba37f62d900812ec95cf678a6dcfc97e5d077eb6f964673d60b0e444f0bb8c1"
+  },
+  "server/self-help.test.ts": {
+    "candidate_blob": "adf6ae6e1ec7b2fb350ebb8de2120f69b0cfe20b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/self-help.test.ts"
+    ],
+    "reason": "Assert the current product identity in the running server identity in help output while retaining expected outcomes and identifiers.",
+    "source_sha256": "6ccc38a7bb8f54b85fa2d217aa959013873bf8f7e3eb8528b03789fd3cc43841"
+  },
+  "server/self-help.ts": {
+    "candidate_blob": "25eeb83565529ee576ab3f82c62495ae15b85d8f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/self-help.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in the running server identity in help output. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "e13890665e9fcfba5982c37a442bc708baeb22c3b4e83620a9dc3620bd011ef2"
+  },
+  "server/share-github.ts": {
+    "candidate_blob": "d13e59ba1b33a79c34d83ffa1a5a5fe798bfe9d5",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/share-github.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in unsupported share link explanations. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "9e36c4a665360f6bf395750528805ccca4f474ac88066968b76448f3cde1375c"
+  },
+  "server/share-publish.ts": {
+    "candidate_blob": "5e12d92b63963b949ec362fe053c5dee5161855d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/share-publish.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in share publication sign-in prompts. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "3e4ea760f09693330d68b01ad3984d12afaa1732ca291c03f104679df6f9faf8"
+  },
+  "server/shared-computers.test.ts": {
+    "candidate_blob": "87c0b92a94e916c2a1a19feac59604ffcc47068b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/shared-computers.test.ts"
+    ],
+    "reason": "Assert the current product identity in lent folder access guidance while retaining expected outcomes and identifiers.",
+    "source_sha256": "7af87d4001c98784877e5defca62c91b401998c24d355bcb719b84c8c85a628c"
+  },
+  "server/shared-computers.ts": {
+    "candidate_blob": "8202934fa095f3c8c25efea2c8cc6575607d119a",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/shared-computers.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in lent folder access guidance. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "0905d5aaad7302600cb128a833c334493a2cfb1c5d786891ab352628a86b0836"
   },
   "server/skill-burger/computer-step.test.ts": {
     "candidate_blob": "f28b730b0277d14b0866e75be072a2d144dfcef7",
@@ -1244,6 +2036,46 @@
     ],
     "reason": "The workflow host resolves the active actor and tool scope. The executor checks permission again after a decision and the computer executor checks the mounted desk before actions.",
     "source_sha256": "84a389fe96fe4f1b1a323dbaaec3fa5cdcb386602da77c54b9db40d133d91a72"
+  },
+  "server/skills-for-all-bots-ops.ts": {
+    "candidate_blob": "67a01d8fbe4a304c4823481ce5423f29de7e8469",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/skills-for-all-bots-ops.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in skill integrity diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "0af291db69d7e7a9e0e761c9399c699feff8ca201aa085276a67aa2ad2a6e774"
+  },
+  "server/user-errors.ts": {
+    "candidate_blob": "63216c034233a6b0323afb08c68f08ea14181ffa",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "server/user-errors.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in localized server error fallbacks. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "46622cf4e2b8452557f26081747b1c19735415c2f6423c99905434de9dca58fe"
+  },
+  "shared/share-folder.test.ts": {
+    "candidate_blob": "8a034d411793de6652eb26522f8e69e5915d466a",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "shared/share-folder.test.ts"
+    ],
+    "reason": "Assert the current product identity in template format migration notices while retaining expected outcomes and identifiers.",
+    "source_sha256": "959690b9103af42be6149f886ed2672964b99c3afa769e9bf703331ddd287446"
+  },
+  "shared/share-folder.ts": {
+    "candidate_blob": "9f9f42ebabdaea1d34710834172a1857201f5fd7",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "shared/share-folder.test.ts"
+    ],
+    "reason": "Use StartupBot or the explicit Chrome extension role in template format migration notices. Keep stored identifiers, permission decisions and transport contracts.",
+    "source_sha256": "ec3be70faacc8a0303319fbca16fc87fcfb8dc93c05d920228f1655e50149b25"
   },
   "shared/skill-burger/apps.ts": {
     "candidate_blob": "b2f08c548c18c8640e1a939be816e83d2c1d959a",
@@ -1927,6 +2759,26 @@
     "reason": "Combines the Devices and pairing UI with the fork’s verified account session, native onboarding and explicit access choices. Direct and strongly pinned pairing paths have distinct handling.",
     "source_sha256": "9b1ab3010950f06f4bfc616383c7bc909d3f6691d020758934c386115eabac28"
   },
+  "src/components/PlaceAddSheet.tsx": {
+    "candidate_blob": "aae283d8945aa769c8940210a923fc591b15ab69",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
+    ],
+    "reason": "Display the installed pairing command in the desktop connection sheet.",
+    "source_sha256": "3bbd954e39f7323082e273ffa3a2728562973021dc4ea08e50da11176b17935e"
+  },
+  "src/components/PlacesRail.test.ts": {
+    "candidate_blob": "2d77e9be270ba268bf84b84fa1a15c01dca8b78e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
+    ],
+    "reason": "Check pairing through the binary already installed on the target.",
+    "source_sha256": "a88a65c04bced4211df47a1e37488a309b766889877130a1e0496f7c519b5912"
+  },
   "src/components/PluginsPanel.tsx": {
     "candidate_blob": "2ddfb4c335dbc488cb442d82f359ed9fb163bfec",
     "category": "imported_with_adaptation",
@@ -1952,6 +2804,26 @@
     "reason": "Uses the StartupBot account flow for the eligible account and renders plan or team actions only for supported offers. The fork disables unconfigured upstream promotions and removed external checkout targets.",
     "source_sha256": "89bf14faabd911108094c9030a4a5ff2e6215a3a50109bafab8502567ceb6a75"
   },
+  "src/components/RemoteComputerSection.test.ts": {
+    "candidate_blob": "e032f2a8856b31a64072c8cf4562331c1310e872",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
+    ],
+    "reason": "Offer the installed pairing binary for both full access and restricted client pairing.",
+    "source_sha256": "72a26adb19aefa2743da37e2ef6f50163e2f56421429b4800a9bb3a18c09f216"
+  },
+  "src/components/RemoteComputerSection.tsx": {
+    "candidate_blob": "ff088c4c68f747ee858be6c6228e90f7bdf9f45b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
+    ],
+    "reason": "Offer the installed pairing binary for both full access and restricted client pairing.",
+    "source_sha256": "d2cbdecc3354dfa82c8a254dadb3288809708e87ec827a144be5c02e1fa8a168"
+  },
   "src/components/RoutineCalendarPage.tsx": {
     "candidate_blob": "84e71888f17830e2043082842d4ef106dd5f4831",
     "category": "imported_with_adaptation",
@@ -1971,6 +2843,26 @@
     ],
     "reason": "Opens search results in their originating bot conversation and file context.",
     "source_sha256": "62d2594b2768a27f50b266895d544eb101bd0312f4f0da398589f9d997314818"
+  },
+  "src/components/ServerList.test.ts": {
+    "candidate_blob": "b3800da0705e90edeafd4759ea066d97f5a85ecb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
+    ],
+    "reason": "Generate global and temporary update commands from the validated product release archive, suppressing the copy action when a release is unknown.",
+    "source_sha256": "37498aea8f2ba46fb8faff915373818fb31ba56416da4f585fba8eb99fe09fc7"
+  },
+  "src/components/ServerList.tsx": {
+    "candidate_blob": "0f77908e3f25e4caae59b86459295c3124b1d8b1",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
+    ],
+    "reason": "Generate global and temporary update commands from the validated product release archive, suppressing the copy action when a release is unknown.",
+    "source_sha256": "5eddc760eff185a4e03ded89033422e42822eb74600f251e82395bc1ded22e91"
   },
   "src/components/ServiceIcon.test.ts": {
     "candidate_blob": "f4c81e26d9b63401904c0fc338820c31efd17989",
@@ -2031,16 +2923,18 @@
     "source_sha256": "8b8ef1a59b45d8bcf77147f83de6ccae16d9fb67a7f21d1d34213adf16ce9412"
   },
   "src/components/SidebarNewRoomPanel.tsx": {
-    "candidate_blob": "238740ce756eeb847d913c1921ede979df1bd087",
+    "candidate_blob": "94addcfdcb1caa8358b05c269166b881b37f1980",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/SidebarNewRoomPanel.ime.test.ts",
       "src/components/settings/settings-index.test.ts",
       "src/components/onboarding/WelcomeFlow.test.ts",
-      "src/components/SidebarNewRoomPanel.tsx"
+      "src/components/SidebarNewRoomPanel.tsx",
+      "scripts/testing/store-read-ratchet.test.ts",
+      "src/state/store-select.test.ts"
     ],
-    "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points.",
-    "source_sha256": "371cc67f084507f0ff664ffefac824257e69e69669af12c1047a0e6d971e14b4"
+    "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points. Subscribe only to the roster, rooms and configuration needed to create a new room while preserving its input method and routing decisions.",
+    "source_sha256": "7fe3a4b31fadaba875cb2e72701aa0ec998ceb35f65847f2d20253e673990a24"
   },
   "src/components/SidebarPhoneBar.tsx": {
     "candidate_blob": "1c8d1ead028d4c3347156f9ad981607247f8ee48",
@@ -2201,6 +3095,16 @@
     "reason": "Keeps the watch-screen action gated on the selected computer capability and access.",
     "source_sha256": "99dfaa5c90fdec334c13e237fa0e996ee4f6402d91c9733f76c26b9dcee7e1ec"
   },
+  "src/components/WorkBotOfferCard.tsx": {
+    "candidate_blob": "bf2ed97bf3d67d63d615f3a85af4580f00952450",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/store-read-ratchet.test.ts",
+      "src/state/store-select.test.ts"
+    ],
+    "reason": "Use the live roster and dispatch to open a created bot only while it is available and visible.",
+    "source_sha256": "474c0d9070b909a829a895aa679c42aef762435291cace04ff9ea731c9685583"
+  },
   "src/components/WorkspaceBackupSettings.tsx": {
     "candidate_blob": "42a95b65ca3c5df9e58e2918692c955a02dcf964",
     "category": "imported_with_adaptation",
@@ -2213,6 +3117,16 @@
     "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points.",
     "source_sha256": "d9f32f3b416bf6097a59b00c935994d89143de1fb17d7d57ffb2f2e8e170207f"
   },
+  "src/components/ZaloWorkflowReview.tsx": {
+    "candidate_blob": "25a70e0a7850a27b1f39f00458e8155313c245d8",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/store-read-ratchet.test.ts",
+      "src/state/store-select.test.ts"
+    ],
+    "reason": "Require the existing local place and connected active selection before preparing the reviewed Zalo workflow.",
+    "source_sha256": "7ef95b222d48dd4076d82f8d8b22357c46d02a14990af89796d6079b27e8bd23"
+  },
   "src/components/app/PageTools.tsx": {
     "candidate_blob": "d4b12a2ea1573a60ba07ff6334d58ea6fc158d10",
     "category": "imported_with_adaptation",
@@ -2224,6 +3138,16 @@
     ],
     "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points.",
     "source_sha256": "a94c07fe35e4931d7f135a4ec5b75aef2c81e5b33a45976f97a96c486fd99493"
+  },
+  "src/components/automations/BusinessBlueprintForm.tsx": {
+    "candidate_blob": "1bb63da4452011feef781c0e7807d25832d0c988",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/store-read-ratchet.test.ts",
+      "src/state/store-select.test.ts"
+    ],
+    "reason": "Compute the routine audience and result destination from the selected bot, account team and active view.",
+    "source_sha256": "b4c937e73ff21e4c68d249c15142f19e1f1d01da9e45f510add289ed01217484"
   },
   "src/components/automations/actions.ts": {
     "candidate_blob": "d741fb274b9fb1f7584089a9949dde0575f8e107",
@@ -2395,6 +3319,16 @@
     "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points.",
     "source_sha256": "49eb8c43b2a660ead598a89648c243eaa5c2921d397c4d75d1b8975d638610d2"
   },
+  "src/components/bot-settings/InstructionStudio.tsx": {
+    "candidate_blob": "e21df025ec34e114008c407e6ff0456f4ca13647",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/store-read-ratchet.test.ts",
+      "src/state/store-select.test.ts"
+    ],
+    "reason": "Subscribe to engine instances and flush saved bot instruction patches through the stable action source.",
+    "source_sha256": "e0c4ea957b43b33add0954692954ed74f2c308860b33ac74accbe462a46b8534"
+  },
   "src/components/bot-settings/MemorySection.tsx": {
     "candidate_blob": "6842c68c7568c2b3b4e0bd475e57afc1cd453355",
     "category": "imported_with_adaptation",
@@ -2446,6 +3380,36 @@
     "reason": "Retains the behavior checked by the DataGrid.test.ts suite. Its assertions include “reloads same-count revisions but not unrelated renders” and “invalidates in-flight blocks when sorting changes on the same datasource”.",
     "source_sha256": "6a3065f72b482737eb59090bb3d5175bef778edc544344542f515b7da63248b8"
   },
+  "src/components/devices/AddDevicePanel.tsx": {
+    "candidate_blob": "7f697cb0e77210293373cf725909197819513751",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
+    ],
+    "reason": "Offer versioned manual setup commands from an available product release.",
+    "source_sha256": "296472de56ce89cefdf0260cfc43d7c3488f498b3bd8079b6773a1e1ca2b2943"
+  },
+  "src/components/devices/DeviceDetails.tsx": {
+    "candidate_blob": "8ccccd499e1c572a4a814d71866989ad16bd12e9",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
+    ],
+    "reason": "Only expose a device update action when its installation type yields a usable command.",
+    "source_sha256": "a25177acf6852582939586b53ce1183d1aa6a17d0b348292baca18853f912029"
+  },
+  "src/components/devices/PairCodePanel.tsx": {
+    "candidate_blob": "b5e64ff02c3080da27970be44f09a3d9543429aa",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
+    ],
+    "reason": "Build both private-network and tunnel command lines from the same validated StartupBot release.",
+    "source_sha256": "9946801a773d822624daccd9ea3a8c2e93ed4591e33a3dc37e4318618fb76e36"
+  },
   "src/components/file-viewers/PdfViewer.tsx": {
     "candidate_blob": "70816635d787ed7f200bdc6e7e88be21809e5f53",
     "category": "imported_with_adaptation",
@@ -2488,14 +3452,26 @@
     "reason": "Keeps the updated workspace Inbox while preserving the separate account-scoped StartupBot personal Inbox.",
     "source_sha256": "126cf73034aee531f7746492e17d0fbaad2d64fa60292a4881fdecdd879ea592"
   },
-  "src/components/inbox/TodayTaskDetails.tsx": {
-    "candidate_blob": "0d3f851feed9d73d1799d5fe3680b7fbebf6ef26",
+  "src/components/inbox/Today.tsx": {
+    "candidate_blob": "ba2e31aea1d2e3f42ce09c78ad3a2844c8f2bcae",
     "category": "imported_with_adaptation",
     "evidence": [
-      "src/components/inbox/TodayTaskDetails.tsx"
+      "scripts/testing/store-read-ratchet.test.ts",
+      "src/state/store-select.test.ts"
     ],
-    "reason": "Shows the selected Today task and continues its own conversation using the current bot and place.",
-    "source_sha256": "31a7d983c50eac0f341c1907bfeb15bb7467171e038c69d34b63de81b4101866"
+    "reason": "Select the visible bots, groups, activity queue, routines and place configuration for Today, including routing to the original conversation.",
+    "source_sha256": "1760c0ffc0fa84753bcd49db173fd47655caf98d22df5dd13c889a8013ed86d6"
+  },
+  "src/components/inbox/TodayTaskDetails.tsx": {
+    "candidate_blob": "21537ed42317cc7c86a5992d948769026bb98b2a",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/inbox/TodayTaskDetails.tsx",
+      "scripts/testing/store-read-ratchet.test.ts",
+      "src/state/store-select.test.ts"
+    ],
+    "reason": "Shows the selected Today task and continues its own conversation using the current bot and place. Dispatch updates to the selected task without subscribing to unrelated workspace changes.",
+    "source_sha256": "c22002f4410261d5eedf82cfe7d3b024899b63e2d052547f10cbdb9cf20a7944"
   },
   "src/components/keys/KeyPanels.tsx": {
     "candidate_blob": "7504975ca774f6d9290b9e619f60d07380a10372",
@@ -2525,6 +3501,16 @@
     ],
     "reason": "Preserves VPS configuration and points the walkthrough to the maintained fork documentation.",
     "source_sha256": "92a11c9ea6393fff7a7b0e28a8e1bac7ec099210b3bfa74ec209471144121453"
+  },
+  "src/components/knowledge/BrainDialog.tsx": {
+    "candidate_blob": "defde0fecb2705ba9216e1e8b0d81cf52f4d991d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/store-read-ratchet.test.ts",
+      "src/state/store-select.test.ts"
+    ],
+    "reason": "Subscribe to the bot roster and place configuration for personal knowledge and authorized local Zalo imports.",
+    "source_sha256": "6eb5af1c7e5c945264f1e5d040d9a917e635eb1e2b81390f7c9f84a4593a28d2"
   },
   "src/components/lazy-screens.test.ts": {
     "candidate_blob": "2cca8b3279487c0b2b22d7863a1af80ce7d978e9",
@@ -2624,6 +3610,16 @@
     "reason": "Uses the StartupBot account flow for the eligible account and renders plan or team actions only for supported offers. The fork disables unconfigured upstream promotions and removed external checkout targets.",
     "source_sha256": "13f70996f8403493f232baea9e4ce6f33eeacd3920030c20409f4b94fbcad3c9"
   },
+  "src/components/settings/pages/DevicesPage.dom.test.ts": {
+    "candidate_blob": "1ea040de3a90a54fb1dd233e4c2d43e625c26e2e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
+    ],
+    "reason": "Exercise the full manual device setup and the independent product release URL in the rendered copyable command.",
+    "source_sha256": "c3e31fc1e317c00f300d92bc95b1474f0a39749a9e7ee7bc96eb40f5b9777862"
+  },
   "src/components/settings/pages/PlacePages.tsx": {
     "candidate_blob": null,
     "category": "imported_unchanged",
@@ -2656,15 +3652,17 @@
     "source_sha256": "46b96556f460fc3e359aaba28d21b5a4862e548bf4fff49b46f9712e073e4a61"
   },
   "src/components/settings/settings-index.ts": {
-    "candidate_blob": "eea6fa03f9356c985641e3fe1d746375a42d5e39",
+    "candidate_blob": "ccd0f012ebb8806ac25fc29c2f4e3d456e713cdd",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/settings/settings-index.test.ts",
       "src/components/onboarding/WelcomeFlow.test.ts",
-      "src/components/settings/settings-index.ts"
+      "src/components/settings/settings-index.ts",
+      "scripts/gen-settings-places.ts",
+      "src/components/settings/settings-places.test.ts"
     ],
-    "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points.",
-    "source_sha256": "aeba256e566df78f259749ab1212771e30a3b01866b31bbc7ccdd55ffe06e6a6"
+    "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points. Generate bot-facing place descriptions from actual Settings navigation and product terms. The index is usable by the Node TypeScript generator.",
+    "source_sha256": "39cc5974496ceb1b99d86a4cb343d4003a4ae1df54bf55053ca37626e9744e98"
   },
   "src/components/settings/settings-pages.ts": {
     "candidate_blob": "fef96bfdbcb8e985510d9814b7c288996e2f1975",
@@ -2676,6 +3674,16 @@
     ],
     "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points.",
     "source_sha256": "f9067498c391dd5bd236a0556d38f5d8e9b0b7027d8a2bc8be7b25a3e0292a7e"
+  },
+  "src/components/settings/settings-places.ts": {
+    "candidate_blob": "0770b4fcbdee9e33de4641e8610889da0682199d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/gen-settings-places.ts",
+      "src/components/settings/settings-places.test.ts"
+    ],
+    "reason": "Generate bot-facing place descriptions from actual Settings navigation and product terms. The index is usable by the Node TypeScript generator.",
+    "source_sha256": "e08a9a8e5872b1439a141d877747c26cfbd87246d8b31bdbd7c1bbc6b37d18d4"
   },
   "src/components/sidebar-preview.ts": {
     "candidate_blob": "aa8ab728ad48cb800898fba0d1e3486cc9cdbaf5",
@@ -2919,16 +3927,17 @@
     "source_sha256": "1970dccedf1db74b2deb1f5a59e7e24f25c0e7b155baa0bddc759c13ac9e0819"
   },
   "src/devices-preview.tsx": {
-    "candidate_blob": "b18e0d0804fd8f7e24a524105b32b1dba0ddd1d7",
+    "candidate_blob": "29f332fa0b02541d7a216257784ba84c5bae5eff",
     "category": "imported_with_adaptation",
     "evidence": [
       "shared/service-hosts.mjs",
       "src/lib/e2e/relay-link.test.ts",
       "src/lib/remote-access-diagnosis.test.ts",
-      "src/devices-preview.tsx"
+      "src/devices-preview.tsx",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames.",
-    "source_sha256": "456e907dfec193b6edcc447f7db5933f0a07bc0e887c6c5b6173f399fc397255"
+    "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames. Reflect product identity in the devices-preview preview; example device and app destinations use reserved hosts.",
+    "source_sha256": "9aa94ceca0c7c65a669f397051e02c91f006eff9be71ab62cfb1b588d17a5251"
   },
   "src/hooks/use-modal-dialog.ts": {
     "candidate_blob": "d7084e4d945ebe5ceb2ab9692535b5aaadfddf76",
@@ -3022,6 +4031,26 @@
     ],
     "reason": "The fork does not offer the vendor referral credit. Removes the upstream promotion and its tests while retaining explicitly configured Boat account and key settings.",
     "source_sha256": null
+  },
+  "src/lib/bot-sandbox.test.ts": {
+    "candidate_blob": "1439f61ffa9780f210b457e4727acc80a9ba7fdc",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/lib/bot-sandbox.test.ts"
+    ],
+    "reason": "Show the StartupBot release destination for manual installation. The sandbox helper requires a validated version and a safe hostname for its copyable install command.",
+    "source_sha256": "da57a2a04f29c35291339db66038f27687fc05de592ab1d5090045611d619820"
+  },
+  "src/lib/bot-sandbox.ts": {
+    "candidate_blob": "dc503f4ecb2b17b3101dd1060768ed5e6e58766e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/lib/bot-sandbox.test.ts"
+    ],
+    "reason": "Show the StartupBot release destination for manual installation. The sandbox helper requires a validated version and a safe hostname for its copyable install command.",
+    "source_sha256": "68606a15ffde5b22faae21fbc30e6587645ba23535a65020073455825baabe35"
   },
   "src/lib/browser-stream-client.ts": {
     "candidate_blob": "b8e99b48c284004121b186c2bcd653e31f7851c5",
@@ -3374,82 +4403,106 @@
     "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
     "source_sha256": "e5178983210af4a60729cdf69ebb927913d37c4cd298595a7717c24cb1e2ea7a"
   },
+  "src/local-apps-preview.tsx": {
+    "candidate_blob": "993736e89dacf8919dcd7d2571d35b8ba4ba66dc",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "src/local-apps-preview.tsx"
+    ],
+    "reason": "Reflect product identity in the local-apps-preview preview; example device and app destinations use reserved hosts.",
+    "source_sha256": "9328591efa074c669041e3f67ac61503f72b9ef6c9e1a21f49e8fbb9c7670fa0"
+  },
   "src/locales/de.json": {
-    "candidate_blob": "c48759b9cb259fd92da809d4df2a81b430ba2a3a",
+    "candidate_blob": "322bed7fd78d4605ccd2403ffe0632e3f5ca1754",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/de.json"
+      "src/locales/de.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "af5abdca21b8c2ff6fda641e76fdcf656f5870f074f66efc0534c045e5e60eb0"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the de catalog’s recovery and support destinations to the product repository, preserving keys and placeholders.",
+    "source_sha256": "c808dea4980a01e3e2a19cd9b032e590c190bf58f1ac3a32f3932cf5e93ae34f"
   },
   "src/locales/en.json": {
-    "candidate_blob": "f08d956302aff0f75a2cc77b418f522427f51f21",
+    "candidate_blob": "28a2a2581a0dcbe886489aa95b33b73019d8b18a",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/en.json"
+      "src/locales/en.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "ad3f2355d0193e572b8f0d717bbb91f22dc106b5f330d799596de28829eb3f80"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the en catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access.",
+    "source_sha256": "f483b84bf924b0b212f97cebd905c4c72e04628fe949bdcba73e5abd57477301"
   },
   "src/locales/es.json": {
-    "candidate_blob": "19f674880aacff5b6ac50ebd2cb5061d5bdbe7e4",
+    "candidate_blob": "59b637f5f75da4d8d99d41f9972fb1d85117324b",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/es.json"
+      "src/locales/es.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "b1810806f8e303455dd35a3192bdbd65b1c11adb7edf42f46b1637562b3c9fa5"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the es catalog’s recovery and support destinations to the product repository, preserving keys and placeholders.",
+    "source_sha256": "0aa99d5690528d7e28dfffe6fd84ab4b9d44d511bbade67232a1e28a3ea1270e"
   },
   "src/locales/fa.json": {
-    "candidate_blob": "6374c325afb2bceea5a0602d018b07c6b1302dee",
+    "candidate_blob": "665695996eed254b76e49c59594fa9041b412081",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/fa.json"
+      "src/locales/fa.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "9b7a963541ce2db6c501cea9aa9306cc757c775b97bafcbf07aea2da6a837cb7"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the fa catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Complete the rendered Settings labels in this language.",
+    "source_sha256": "67d5e17d6eeb9d0de889a33f7c8a1b85d0de41756d0e6cf134211a460105b441"
   },
   "src/locales/fr.json": {
-    "candidate_blob": "cc91c92c4e44df1febad45d9232644be6dae71e6",
+    "candidate_blob": "09d4d7c5482166225e090a36599efc1d49674317",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/fr.json"
+      "src/locales/fr.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "777d663a1ca0f1886a6a784439dc555d20fb3d1a0bac0b7ae86c8c3d2913e9b7"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the fr catalog’s recovery and support destinations to the product repository, preserving keys and placeholders.",
+    "source_sha256": "b19a0af6b60e90462747d097b1da1a0fcb9d04ab1bb1f70a9d42bf8228b7075a"
   },
   "src/locales/hi.json": {
-    "candidate_blob": "5e505dce70c58ad2dbe3d516ca590a6b857c8d84",
+    "candidate_blob": "64abab60c29ec576c184c39f04c7f9cb3f87df01",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/hi.json"
+      "src/locales/hi.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "26853e19426b188c80687722b204ae2ff530548a3ed4839d68ec181123dcb0a4"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the hi catalog’s recovery and support destinations to the product repository, preserving keys and placeholders.",
+    "source_sha256": "0dff9a460db3164e039fd0de2a95884c8e7a284eef0bc9d3e175d97f67b716e9"
   },
   "src/locales/id.json": {
-    "candidate_blob": "39796eff0ca2c5d546b33246ab13f8f54fdacebd",
+    "candidate_blob": "e5a9e3c26475fa250c1250486025fcff0567d0b7",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/id.json"
+      "src/locales/id.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "e122a5a18cdc9b64fc823a4687dd5fd0dbf83aaacbe3ba71fd9213b2e352ce6b"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the id catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Complete the rendered Settings labels in this language. Explain how to connect an available model in Settings without offering consumer subscription access.",
+    "source_sha256": "44ad553b045ac8ca1f8c60a510ae00f69a5e378bd37a73c454abaf7b447aabcd"
   },
   "src/locales/index.ts": {
     "candidate_blob": "a2b952a44043d6e189659ec350fb549753a96f7d",
@@ -3464,125 +4517,147 @@
     "source_sha256": "470108b44818ff82b564994a119088c20dc8ded7aff4da2f9fa91a42144106ac"
   },
   "src/locales/it.json": {
-    "candidate_blob": "f15886153d1653e05734f62abf7be5bafa467dc0",
+    "candidate_blob": "c38be2bbe23a610f54bc646c101df6d7ac55f2a8",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/it.json"
+      "src/locales/it.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "c7fbd5826b48aedcf470731c26a7fa3418080aaeb8ed2a70e6b9685c6a4f8a6a"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the it catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access.",
+    "source_sha256": "339aaca38ebb8f4310791edb8f6c4b6241be1a7a92c7e9b068a0ab9ffb29cff9"
   },
   "src/locales/ja.json": {
-    "candidate_blob": "afa430ad5010c81afb59853052d372b6f933445a",
+    "candidate_blob": "e11cfd48b0adfce71968aef02fe6770598282f4d",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/ja.json"
+      "src/locales/ja.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "26f2340b1507dcad733a98b73e5588c97cf429083a3fca609e55bbb1dd01b2ac"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the ja catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access.",
+    "source_sha256": "8738c846a3c0766e38cf738464eb4d4cc91ba7a0f91005cc3d19205bca9606cc"
   },
   "src/locales/ko.json": {
-    "candidate_blob": "70143be10505130e32f3147fa9a84b025b6ac5b3",
+    "candidate_blob": "5db440d2a0afed96faaa94bcdb442ef426c3ef3b",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/ko.json"
+      "src/locales/ko.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "2bd2efef458fd77256524d529cb860c1942880351982fce34042d6d1b5249b94"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the ko catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access.",
+    "source_sha256": "fa98114ca00acb229750ef4781f4d6550f4b3684c97771831252794254b2f81d"
   },
   "src/locales/pl.json": {
-    "candidate_blob": "9dcc6adfd7b178ef766702ba88abcf1ef42ba0b4",
+    "candidate_blob": "b9910cd2e08902bba65fc5f94b541da55f9943d1",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/pl.json"
+      "src/locales/pl.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "0ee31bd210190d792ed2a46881fc71cea9fa442ee5ca244e135ba8a06b7e96de"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the pl catalog’s recovery and support destinations to the product repository, preserving keys and placeholders.",
+    "source_sha256": "9dd1ee90a63c16f6862dfe9f21ca8552fa001395268157a63624c2bf64e875cb"
   },
   "src/locales/pt-br.json": {
-    "candidate_blob": "84ebdb11f9026054d4e57bd380eb3f275322971d",
+    "candidate_blob": "07d97f67da115bbb494f503a5d0411a8fd1b6286",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/pt-br.json"
+      "src/locales/pt-br.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "02f82ecb5a04207a987219fa6bf3e9d1def6614ac5429dd1b2c24b9967791307"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the pt-br catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access.",
+    "source_sha256": "4618c5792876a12f5e4dcc4c177d974bac0e3fe0652216f6ec17e56840527905"
   },
   "src/locales/ru.json": {
-    "candidate_blob": "c57f8751d2ae57878357ebddf0ab4e79bd34c699",
+    "candidate_blob": "cce28172369e29830c245ac3f677e8a8bc439891",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/ru.json"
+      "src/locales/ru.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "45d99e506309aa310e7f1d413513be25f0e443f89559c69ff877ed54853dd5ec"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the ru catalog’s recovery and support destinations to the product repository, preserving keys and placeholders.",
+    "source_sha256": "71238dcd0934d573455d5d40f91587c99ebb430d313b381535aad94312609975"
   },
   "src/locales/source-hashes.json": {
-    "candidate_blob": "9d0f16204c3c7004ba3cb0ae993ed32bfc200719",
+    "candidate_blob": "d2507a03df390def0303533d94507e9920df17b3",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/source-hashes.json"
+      "src/locales/source-hashes.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "580cca57d19c66843c9176f649b8978ba2d7d02c636ce0bcdfabe27d4db7f82f"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Bind the translated entries to the revised canonical English text so locale freshness detection covers the changed Settings, recovery and onboarding keys.",
+    "source_sha256": "4a31d6fdbd6c63403b47ab546076a0aa39ca0696ad043dd2011415b3b907ed11"
   },
   "src/locales/th.json": {
-    "candidate_blob": "150744b4108f1c7e87af02ccb2b9105749246f18",
+    "candidate_blob": "2f9bbecffa8de867d8f60f1bd46f0b81a088d30a",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/th.json"
+      "src/locales/th.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "13c69359396209485e36ab86194a9a746acb8db89fe48d77baa8280d3af85858"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the th catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Complete the rendered Settings labels in this language. Explain how to connect an available model in Settings without offering consumer subscription access.",
+    "source_sha256": "15c18a02f484398d79045d7ebb6af26862f0294ac1632f8740e50d55af671de4"
   },
   "src/locales/tr.json": {
-    "candidate_blob": "e81d3905185a8e8695b03944367844c911d08d5b",
+    "candidate_blob": "5d25e6846e315034f51dd532af0d9779761c09ed",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/tr.json"
+      "src/locales/tr.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "0ce4fe940e0765d4ec0a66732618371ddec490a1ce7faf868a6a9e3a2c53f27e"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the tr catalog’s recovery and support destinations to the product repository, preserving keys and placeholders.",
+    "source_sha256": "cfdd5aac2604a1eec161b3510e5b4490359872703f38286953b4515bb93b1e85"
   },
   "src/locales/uk.json": {
-    "candidate_blob": "1d9bd8636ca74144d550f00d8a2639890e6b631f",
+    "candidate_blob": "e674e2e92b44c2efc073e0c295cf1b95035f4317",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/uk.json"
+      "src/locales/uk.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "7bd29dc7ab63e8f0c862608c69995a6c6c429c6c5cba083bdf4aca312807d850"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the uk catalog’s recovery and support destinations to the product repository, preserving keys and placeholders.",
+    "source_sha256": "774bb9c6ad43e2dde400afafbbf60005e4d9a72f8cd76fe8597c7026426c91e5"
   },
   "src/locales/vi.json": {
-    "candidate_blob": "6ea2e08d0e07b7b4501504163bfcd218080ab7d5",
+    "candidate_blob": "97aa5d6ff90f2fa3f629f832299a900869b7cc2c",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/vi.json"
+      "src/locales/vi.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "6570cef8b5f5392877631888e0524603d84460f9d7e1c91cd220eba70097854c"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the vi catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access.",
+    "source_sha256": "f1bb477cf188fb0490de68472771a085575523f903b50534839ecbd98d288398"
   },
   "src/locales/vocabulary.test.ts": {
     "candidate_blob": "2bd25feed2c0bd461a50d25526b8141f5cc70acc",
@@ -3595,26 +4670,30 @@
     "source_sha256": "4280fcbcb0edb53555d7ecb6095ed74b05c38cc51dcd4849610ce9dda82cfb4b"
   },
   "src/locales/zh-tw.json": {
-    "candidate_blob": "eccdb2b0011181f391dc5e8da8758c1d374b022b",
+    "candidate_blob": "f8d0061d8d70dcd3eb6e86d1f7350c054e937458",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/zh-tw.json"
+      "src/locales/zh-tw.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "a978332087fb9cad5d7d049a052f917a29626b99983aba39bc54f9a78da66bf2"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the zh-tw catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access.",
+    "source_sha256": "a6eb02bf6b324c3a041f9dde1d976dfe6853e8596660f7b29d4c4fd42de3fc0c"
   },
   "src/locales/zh.json": {
-    "candidate_blob": "08f803aaf7fb732bbb5b004e6efffa88d42e1c64",
+    "candidate_blob": "8ad400fb28bd7a2fcf4dacdc7c57c9fe8e1ea891",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
       "scripts/generate-locale.mjs",
-      "src/locales/zh.json"
+      "src/locales/zh.json",
+      "src/locales/settings-words.test.ts",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs.",
-    "source_sha256": "b408d8bc871bb130ae7af319ef23dc2bbb6a96e2404b60ae4dda879ef42dc30e"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the zh catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Explain how to connect an available model in Settings without offering consumer subscription access.",
+    "source_sha256": "8ea883c968cf9b9fb0f72972bac0d0d31c777c10c6b0f11dea7adc3c7ec1d830"
   },
   "src/main.tsx": {
     "candidate_blob": "7768584086c6d49a212c60069d5c57d1ead83ac5",
@@ -3625,18 +4704,30 @@
     "reason": "Preserves StartupBot initial theme, localization and native launch handoff when mounting the updated app shell.",
     "source_sha256": "4ed2e75f65990b2889e622e1b58c4279c6f2d992ced570a59f17c5372fed4cca"
   },
+  "src/pair/PairPage.test.ts": {
+    "candidate_blob": "8c6c1021f7b39e170aaef5cabfdf8eddedc6bf14",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
+    ],
+    "reason": "Guide a device entering a local pairing code to the already installed command.",
+    "source_sha256": "128cb830565964e64eff09c423df77dd99f2e552076c44a80f77450ccdfcf110"
+  },
   "src/pair/PairPage.tsx": {
-    "candidate_blob": "3fb5066c2bb3f552155ec5a7ffc0e3d822f20094",
+    "candidate_blob": "dd74be935cf85e1a6fb9a281d6421c990f5ceaef",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/pair/PairPage.dom.test.ts",
       "src/pair/PairPage.test.ts",
       "src/components/PhoneDevicesSection.page.test.ts",
       "ios/Tests/CompanionCoreTests/ConnectionTests.swift",
-      "src/pair/PairPage.tsx"
+      "src/pair/PairPage.tsx",
+      "shared/startupbot-release.ts",
+      "src/components/ServerList.test.ts"
     ],
-    "reason": "Combines the Devices and pairing UI with the fork’s verified account session, native onboarding and explicit access choices. Direct and strongly pinned pairing paths have distinct handling.",
-    "source_sha256": "70b1bbadd5a060a09793bd7e0f3e5cbb42ccf18905f6e0b35269564491dc907c"
+    "reason": "Combines the Devices and pairing UI with the fork’s verified account session, native onboarding and explicit access choices. Direct and strongly pinned pairing paths have distinct handling. Guide a device entering a local pairing code to the already installed command.",
+    "source_sha256": "d99cf88f1695962f611e1c71d3ee0bc9bc7c427e2390e498bfa039cff2ece5c3"
   },
   "src/phone-relay-preview.tsx": {
     "candidate_blob": "fddbfa0135bd41c87f655ea3bed806164dd4fc03",
@@ -3649,6 +4740,16 @@
     ],
     "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames.",
     "source_sha256": "923e6ef75a3f680ae59675b9b4233786f4df639fe367b75f3dadf4be8d907e07"
+  },
+  "src/places-preview.tsx": {
+    "candidate_blob": "d6ad723d7aa85f20ceee69190bb1a85d1ef49146",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/startupbot-runtime-branding.test.ts",
+      "src/places-preview.tsx"
+    ],
+    "reason": "Reflect product identity in the places-preview preview; example device and app destinations use reserved hosts.",
+    "source_sha256": "cb5993a3f4baaac7980fdb55617af29673fb219a852c8ed485053a17a15c9c4e"
   },
   "src/state/api.ts": {
     "candidate_blob": "6cec9aecea56afaf202e7c536ef38bc25af7b88f",
@@ -3691,13 +4792,14 @@
     "source_sha256": "2282047199ce572fc55f18ddc04c011c1780a47f530c03899b1a13eceea7d5fe"
   },
   "src/together-preview.tsx": {
-    "candidate_blob": "eb7967666a9dedc59d04ae84a5b38e4714678623",
+    "candidate_blob": "5d97bf7091e1e774d7d0aeaa91b6644fe3f7648b",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/lib/teams-whats-new.test.ts",
-      "src/together-preview.tsx"
+      "src/together-preview.tsx",
+      "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Preserves the preview state matrix with an example.test invitation target and only the locally available team creation action.",
-    "source_sha256": "a8c1bf64985d8f07ce4e8843b5018d8023889f69f6bdaf28986371525e3e58f6"
+    "reason": "Preserves the preview state matrix with an example.test invitation target and only the locally available team creation action. Reflect product identity in the together-preview preview; example device and app destinations use reserved hosts.",
+    "source_sha256": "5dde36e4fbb8affc16291e144e57dba815071bc53a88e7ba68d1413bfc021206"
   }
 }

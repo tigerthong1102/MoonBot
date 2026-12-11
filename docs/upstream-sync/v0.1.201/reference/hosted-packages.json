@@ -1,40 +1,21 @@
 {
   "founder_baseline": "3500479f095e3e87889b63f83e081c177daede59",
   "upstream": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
-  "observed_at": "2026-12-11T07:20:02+00:00",
+  "observed_at": "2026-12-11T07:50:17+00:00",
   "scope": "GitHub-hosted internal packages and Actions artifact archive digests. source_sha identifies the checkout; workflow_sha identifies the dispatch. Platform success applies to that checkout. Simulator and unsigned device archive evidence do not establish physical-device acceptance or production signing.",
   "runs": [
     {
-      "run_id": 48735099162,
-      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735099162",
-      "scope": "Windows x64 isolated appData repair",
-      "source_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
-      "workflow_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
-      "status": "queued",
-      "conclusion": null,
-      "jobs": [
-        {
-          "name": "StartupBot Windows internal EXE",
-          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735099162/job/149813492766",
-          "status": "queued",
-          "conclusion": null,
-          "failed_steps": []
-        }
-      ],
-      "artifacts": []
-    },
-    {
-      "run_id": 48735098973,
-      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735098973",
-      "scope": "Windows ARM64 isolated appData repair",
-      "source_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
-      "workflow_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
+      "run_id": 48737490343,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490343",
+      "scope": "Windows x64 persisted consent-held upgrade from frozen baseline",
+      "source_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
+      "workflow_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
       "status": "in_progress",
       "conclusion": null,
       "jobs": [
         {
-          "name": "StartupBot Windows internal EXE",
-          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735098973/job/149813494572",
+          "name": "Windows packaged old-profile upgrade",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490343/job/149821401694",
           "status": "in_progress",
           "conclusion": null,
           "failed_steps": []
@@ -43,23 +24,320 @@
       "artifacts": []
     },
     {
-      "run_id": 48735099145,
-      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735099145",
-      "scope": "Windows x64 frozen baseline upgrade after appData repair",
-      "source_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
-      "workflow_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
+      "run_id": 48737490185,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490185",
+      "scope": "Mac Intel and Windows ARM Simple computer panel qualification",
+      "source_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
+      "workflow_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
       "status": "queued",
       "conclusion": null,
       "jobs": [
         {
-          "name": "Windows packaged old-profile upgrade",
-          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735099145/job/149813493702",
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490185/job/149821392796",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490185/job/149821393215",
           "status": "queued",
           "conclusion": null,
           "failed_steps": []
         }
       ],
+      "artifacts": [
+        {
+          "id": 16498780061,
+          "name": "StartupBot-Windows-arm64-INTERNAL-99686533e5ac46f2cc08927d3c70425ecaf5053b-1",
+          "sha256": "a70b1c3898f88c5e3b554468640f32036211bc0f537ecaa104dc7c3ad14e26ae",
+          "size_bytes": 163125440,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490185/artifacts/16498780061"
+        }
+      ],
+      "verified_windows_payload": {
+        "architecture": "arm64",
+        "installer": "StartupBot-1.0.0-arm64-Setup.exe",
+        "installer_sha256": "7957745f54778c87b93e33675b823603c1775760d99b4916f7147384821d5ac2",
+        "status": "PASS",
+        "files": 2375,
+        "bytes": 713628796,
+        "manifestSha256": "68142fb3839bce497cb2bf18ca23ee1fecadef8d7c863a6c5ab3c78d5f173a9a",
+        "installerExtras": [
+          "Uninstall StartupBot.exe"
+        ],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        }
+      }
+    },
+    {
+      "run_id": 48737490300,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490300",
+      "scope": "Mac ARM and Windows x64 Simple computer panel qualification",
+      "source_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
+      "workflow_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
+      "status": "queued",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490300/job/149821399965",
+          "status": "queued",
+          "conclusion": null,
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490300/job/149821400243",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16498735489,
+          "name": "StartupBot-Windows-x64-INTERNAL-99686533e5ac46f2cc08927d3c70425ecaf5053b-1",
+          "sha256": "a3184bb86934e922f5cc5aa2d45b4a260f6a80ab61fcf6f1451e9f5165b44e6e",
+          "size_bytes": 158073074,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490300/artifacts/16498735489"
+        }
+      ],
+      "verified_windows_payload": {
+        "architecture": "x64",
+        "installer": "StartupBot-1.0.0-Setup.exe",
+        "installer_sha256": "192ddbb88793d65993874eaa4159ec49e9c8b01845a7a5951b858e8528731120",
+        "status": "PASS",
+        "files": 2375,
+        "bytes": 720938105,
+        "manifestSha256": "92fce0ee4eb8d720039bb75b5e7f0229bf4bae8ed1eb5607c991f2e122c970e0",
+        "installerExtras": [
+          "Uninstall StartupBot.exe"
+        ],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        }
+      }
+    },
+    {
+      "run_id": 48737105085,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737105085",
+      "scope": "Linux x64 DEB, RPM and AppImage install and upgrade",
+      "source_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
+      "workflow_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "DEB + RPM + AppImage (Ubuntu 24.04 x64)",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737105085/job/149820112866",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16498520043,
+          "name": "StartupBot-ubuntu-1.0.0-x64",
+          "sha256": "1e0aedb39049ad796d19e10d3181e2ea1f259fdab54bcedab1ea737e4df028b6",
+          "size_bytes": 582903710,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737105085/artifacts/16498520043"
+        }
+      ],
+      "verified_linux_checksums": {
+        "StartupBot-1.0.0-x86_64.AppImage": "4a350f897ba0a46056b714c0bfe0794875068b229218b43fb417937ddd6663c6",
+        "StartupBot-1.0.0-amd64.deb": "6ab242d5bfc8aa4b5d9d7f63f638d1f3343a9a6bf507794a51382d721caefe52",
+        "StartupBot-1.0.0-x86_64.rpm": "e2b21f9ace0b497c878e055572b84deafdffb9061300b3f4b09af6ed4bf85f1a"
+      }
+    },
+    {
+      "run_id": 48736430042,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736430042",
+      "scope": "Frozen baseline upgrade before consent-held fixture correction",
+      "source_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
+      "workflow_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
+      "status": "in_progress",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "Windows packaged old-profile upgrade",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736430042/job/149817903016",
+          "status": "in_progress",
+          "conclusion": null,
+          "failed_steps": [
+            "Create closed baseline fixture and test candidate twice"
+          ]
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16497438582,
+          "name": "work-bot-windows-upgrade-48736430042-1",
+          "sha256": "de2b753df89b04182bef8a036340bacba7fcfa22613e822332feb75223772d21",
+          "size_bytes": 139113,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736430042/artifacts/16497438582"
+        }
+      ]
+    },
+    {
+      "run_id": 48736429859,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736429859",
+      "scope": "Superseded Mac Intel and Windows ARM package run",
+      "source_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
+      "workflow_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "jobs": [
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736429859/job/149817900783",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736429859/job/149817901239",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "failed_steps": []
+        }
+      ],
       "artifacts": []
+    },
+    {
+      "run_id": 48736429847,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736429847",
+      "scope": "Mac ARM and Windows x64 before Simple panel fixture correction",
+      "source_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
+      "workflow_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
+      "status": "in_progress",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736429847/job/149817900460",
+          "status": "completed",
+          "conclusion": "failure",
+          "failed_steps": [
+            "Install EXE and test the installed application"
+          ]
+        },
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736429847/job/149817900846",
+          "status": "in_progress",
+          "conclusion": null,
+          "failed_steps": []
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16498115736,
+          "name": "StartupBot-Windows-failure-48736429847-1",
+          "sha256": "fec853fd1e6c4bd490cc1e41d0c2b5fcbbc6b984bc221468a113712335831a9b",
+          "size_bytes": 157300584,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736429847/artifacts/16498115736"
+        }
+      ]
+    },
+    {
+      "run_id": 48735099162,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735099162",
+      "scope": "Windows x64 isolated appData repair",
+      "source_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
+      "workflow_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
+      "status": "completed",
+      "conclusion": "failure",
+      "jobs": [
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735099162/job/149813492766",
+          "status": "completed",
+          "conclusion": "failure",
+          "failed_steps": [
+            "Install EXE and test the installed application"
+          ]
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16497071481,
+          "name": "StartupBot-Windows-failure-48735099162-1",
+          "sha256": "0f48fb9520408d497cf51926dbc60ec2a7b855d962f40293f40fc311b979255d",
+          "size_bytes": 157295084,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735099162/artifacts/16497071481"
+        }
+      ]
+    },
+    {
+      "run_id": 48735098973,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735098973",
+      "scope": "Windows ARM64 isolated appData repair",
+      "source_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
+      "workflow_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
+      "status": "completed",
+      "conclusion": "failure",
+      "jobs": [
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735098973/job/149813494572",
+          "status": "completed",
+          "conclusion": "failure",
+          "failed_steps": [
+            "Install EXE and test the installed application"
+          ]
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16496609184,
+          "name": "StartupBot-Windows-failure-48735098973-1",
+          "sha256": "6a2a2c50ca655a75ffe37e3cbcbf55da62b615398f72bfa0685e8d1a19bbd210",
+          "size_bytes": 162347823,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735098973/artifacts/16496609184"
+        }
+      ]
+    },
+    {
+      "run_id": 48735099145,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735099145",
+      "scope": "Windows x64 frozen baseline upgrade after appData repair",
+      "source_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
+      "workflow_sha": "762ef2e27ec831f730faf3032954a871b7507ee9",
+      "status": "completed",
+      "conclusion": "failure",
+      "jobs": [
+        {
+          "name": "Windows packaged old-profile upgrade",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735099145/job/149813493702",
+          "status": "completed",
+          "conclusion": "failure",
+          "failed_steps": [
+            "Create closed baseline fixture and test candidate twice"
+          ]
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16498360045,
+          "name": "work-bot-windows-upgrade-48735099145-1",
+          "sha256": "13a9ed7c823ee3e2df52082b55195ef7c552ff354352c04268955b5b0e37f05a",
+          "size_bytes": 139727,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48735099145/artifacts/16498360045"
+        }
+      ]
     },
     {
       "run_id": 48732632048,
@@ -165,18 +443,28 @@
       "scope": "Windows hosted x64 profile upgrade from frozen baseline 3500479f095e3e87889b63f83e081c177daede59",
       "source_sha": "d28499d65566016ddd43e454fc66dea483eb8bd3",
       "workflow_sha": "d28499d65566016ddd43e454fc66dea483eb8bd3",
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "failure",
       "jobs": [
         {
           "name": "Windows packaged old-profile upgrade",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48732658492/job/149805495338",
-          "status": "in_progress",
-          "conclusion": null,
-          "failed_steps": []
+          "status": "completed",
+          "conclusion": "failure",
+          "failed_steps": [
+            "Create closed baseline fixture and test candidate twice"
+          ]
         }
       ],
-      "artifacts": []
+      "artifacts": [
+        {
+          "id": 16495718927,
+          "name": "work-bot-windows-upgrade-48732658492-1",
+          "sha256": "ce3dc901066d53e913d1537ea1e8568440c528581229185ce34f41854806f0b8",
+          "size_bytes": 139075,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48732658492/artifacts/16495718927"
+        }
+      ]
     },
     {
       "run_id": 48732671615,

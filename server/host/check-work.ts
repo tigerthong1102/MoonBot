@@ -207,9 +207,9 @@ export function createCheckWork(deps: CheckWorkDeps) {
     const root = (deps.folder ?? ((at: Place) => { try { return ensureTaskWorkspace(at.botId, at.threadId); } catch { return null; } }))(place);
     if (!root) return "";
     const lines: string[] = [];
-    for (const file of files) {
+    for (const [index, file] of files.entries()) {
       try {
-        lines.push(`- ${await placeInInbox({ root, fromPart: "check", assignmentPart: `round-${flow.round}` }, file.path, file.name)}`);
+        lines.push(`- ${await placeInInbox({ root, fromPart: "check", assignmentPart: `round-${flow.round}-${index < flow.files.length ? "source" : "result"}-${index + 1}` }, file.path, file.name)}`);
       } catch (error) {
         lines.push(`- ${file.name}: could not be passed (${reasonOf(error)})`);
       }
@@ -242,13 +242,14 @@ export function createCheckWork(deps: CheckWorkDeps) {
       ...(flow.round > 1 && flow.report ? ["", "<earlier-report>", inside("earlier-report", flow.report), "</earlier-report>"] : []),
       "", "<result>", inside("result", flow.answer), "</result>",
     ].join("\n");
-    await turn(flow, place, "check", brief, (outcome) => checked(flow, outcome, place));
+    const priorIds = new Set(deps.messages(place.threadId).map(message => message.id));
+    await turn(flow, place, "check", brief, (outcome) => checked(flow, outcome, place, priorIds));
   }
 
-  function checked(flow: Flow, outcome: HostTurnResult, place: Place): void {
+  function checked(flow: Flow, outcome: HostTurnResult, place: Place, priorIds: ReadonlySet<string>): void {
     const label = flow.label ?? "";
     if (!outcome.ok) return notChecked(flow, deps.line(flow.threadId, "server.checkWork.checkerFailed", { checker: label, reason: (outcome.failure?.text || outcome.text).split("\n", 1)[0]!.slice(0, 240) }));
-    const written = deps.messages(place.threadId).filter((message) => message.role === "bot" && message.kind === "text" && !message.from && message.text?.trim())
+    const written = deps.messages(place.threadId).filter((message) => !priorIds.has(message.id) && message.role === "bot" && message.kind === "text" && !message.from && message.text?.trim())
       .map((message) => message.text!.trim());
     const last = written.at(-1) ?? outcome.text.trim();
     let verdict = readVerdict(last), report = last;

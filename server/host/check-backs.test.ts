@@ -69,6 +69,24 @@ describe("check-backs", () => {
     expect(manager.threads("nobody")).toEqual([]);
   });
 
+  it("honors cancellation while an earlier due check-back is starting", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const starts: string[] = [];
+    const { h, manager } = harness({ start: async record => { starts.push(record.id); await pending; } });
+    const first = manager.create(asked());
+    const second = manager.create(asked({ threadId: "t2" }));
+    if (!first.ok || !second.ok) throw Error("failed to schedule both check-backs");
+    h.clock += 5 * MIN;
+    const tick = manager.tick();
+    expect(starts).toEqual([first.record.id]);
+    expect(manager.cancel(second.record.id)).not.toBeNull();
+    release();
+    await tick;
+    expect(starts).toEqual([first.record.id]);
+    expect([...h.lines.values()].map(line => line.status)).toEqual(["started", "cancelled"]);
+  });
+
   it("fires once at its time in the same conversation, with nobody asked, and keeps the asker's origin", async () => {
     const { h, manager } = harness();
     const made = manager.create(asked());

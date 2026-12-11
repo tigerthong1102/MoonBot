@@ -1480,24 +1480,24 @@
     "source_sha256": "d81ec543117966602d6aa636c9b3aec408b6587d0a5ec87007a35c7381d6655d"
   },
   "server/host/check-backs.ts": {
-    "candidate_blob": "f58f4bd8fa1e166c8ab71308724d329a73fb9ba2",
+    "candidate_blob": "dca2e5dffde6868aa3fb92ef490e597432cfbabc",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/check-backs.test.ts"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in late scheduled check-back explanations. Keep stored identifiers, permission decisions and transport contracts.",
-    "source_sha256": "addc6c9d40eb3ba084adf7ef53bf368857e82f474d4b0e89dccc0acf57bfbf93"
+    "reason": "Use StartupBot or the explicit Chrome extension role in late scheduled check-back explanations. Keep stored identifiers, permission decisions and transport contracts. Revalidate a queued check-back before dispatch after an earlier asynchronous start to honor completed cancellations.",
+    "source_sha256": "806fa285d868cb8175f28b0331749abf639205b23ac618b4ed724add61a883b1"
   },
   "server/host/check-work.ts": {
-    "candidate_blob": "bfff17758e03cbfabb2010d71b4779bfc414a971",
+    "candidate_blob": "bc43d2688b91d7b9f16c8f3b4d9702be3c64d3e8",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/check-work.test.ts"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in task completion review markers. Keep stored identifiers, permission decisions and transport contracts.",
-    "source_sha256": "9822591021b919d090965c079a4fc25b44078fcf7b190c753c6381bd3ea0f695"
+    "reason": "Use StartupBot or the explicit Chrome extension role in task completion review markers. Keep stored identifiers, permission decisions and transport contracts. Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check.",
+    "source_sha256": "54232c3aedd9b3806d472513303fe3063bfb4bfb8ff2b4a6ddc43cbc30d45822"
   },
   "server/host/idle-reclaim.test.ts": {
     "candidate_blob": "75fc219f7765f723c15a7db6c663252bc82c55af",

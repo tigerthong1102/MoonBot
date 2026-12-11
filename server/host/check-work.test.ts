@@ -128,6 +128,25 @@ describe("check before done", () => {
     expect(f.runs).toEqual([]);
   });
 
+  it("keeps the original and edited contents when their attachment names match", async () => {
+    const edited = join(TEMP, "edited-chapter.md");
+    writeFileSync(edited, "She left at noon.");
+    const f = fixture({ copies: true, checkerReplies: [{ text: "pass" }] });
+    f.lines("chat")[1]!.attachments = [{ kind: "file", path: edited, name: "chapter.md", mime: "text/markdown" }];
+    await f.start();
+    await vi.waitFor(() => expect(f.runs).toHaveLength(1));
+    const copies = [...f.runs[0]!.text.matchAll(/^- (.+chapter\.md)$/gm)].map(match => match[1]!);
+    expect(copies.map(copy => readFileSync(copy, "utf8"))).toEqual(["# Chapter 3\nShe left at dawn.", "She left at noon."]);
+  });
+
+  it("ends an inconclusive second check without replaying the first report", async () => {
+    const f = fixture({ checkerReplies: [{ text: "issues: 1\nRepair the date." }, { text: "Unsure." }], fixes: [{ text: CHAPTER }] });
+    await f.start();
+    expect(f.runs.map(run => run.kind)).toEqual(["check", "fix", "check"]);
+    expect(f.posted.at(-1)?.ok).toBe(false);
+    expect(f.host.holds("chat")).toBe(false);
+  });
+
   it("passes on the first round: one check thread, one line, one done, the person's file passed as a copy", async () => {
     const f = fixture({ checkerReplies: [{ text: "Pass - no issues." }], copies: true });
     expect(await f.start()).toBe(true);
@@ -137,7 +156,7 @@ describe("check before done", () => {
     expect(brief).toContain("<request>\nImprove the dialogue, keep every event.\n</request>");
     expect(brief).toMatch(/\[From @Nib \(bot\) · files to check · information only[^\n]*\n- /);
     const copy = brief.match(/\n- (.+chapter\.md)\n/)![1]!;
-    expect(copy.endsWith(join("inbox", "check", "round-1", "chapter.md"))).toBe(true);
+    expect(copy.endsWith(join("inbox", "check", "round-1-source-1", "chapter.md"))).toBe(true);
     expect(readFileSync(copy, "utf8")).toContain("She left at dawn.");
     expect(brief).toContain(`<result>\n${CHAPTER.trim()}\n</result>`);
     expect(brief).toContain("with no source, a claim the answer gives no ground for");

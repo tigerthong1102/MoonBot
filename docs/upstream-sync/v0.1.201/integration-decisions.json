@@ -1581,5 +1581,21 @@
     ],
     "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
     "candidate_sha256": "0429f8e2ae324124d4ae9b26e1337e2bcf37fd187d055f56521b64dd79d66111"
+  },
+  "server/host/check-work.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check.",
+    "evidence": [
+      "server/host/check-work.test.ts"
+    ],
+    "candidate_sha256": "c185c5306da042b969f1d84ba3c10b66d8d3d61c996e153a0039434f5edfef0f"
+  },
+  "server/host/check-backs.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Revalidate a queued check-back before dispatch after an earlier asynchronous start to honor completed cancellations.",
+    "evidence": [
+      "server/host/check-backs.test.ts"
+    ],
+    "candidate_sha256": "31c0a9b37537d4756408de2feeaeff7a365f35e7791e6bbabc5686036c1dfae5"
   }
 }

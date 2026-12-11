@@ -8,15 +8,15 @@ import { createSshTunnels } from "./ssh-tunnels.mjs";
 const LINUX = ["os=Linux", "arch=x86_64", "home=/home/maus", "user=maus", "libc=glibc", "disk_mb=50000", "node=none", "docker=no", "fetch=curl", "sha=sha256sum", "tar=yes", "systemd_user=yes", "linger=no", "tailscale=no", "installed=none", "port=none", "running=no"];
 
 /** An ssh client whose scripts answer by what they are: the connect check, the preflight, install, start. */
-function fakeClient({ connect = { code: 0, stderr: "" }, facts = LINUX, install = ["@@step node", "@@step package", "@@fact port=8799", "@@fact version=0.1.193", "@@done"], start = ["@@step wait", "@@fact linger=no", "@@done"], drop = {} } = {}) {
+function fakeClient({ connect = { code: 0, stderr: "" }, facts = LINUX, install = ["@@step node", "@@step package", "@@fact port=8799", "@@fact version=0.1.193", "@@done"], start = ["@@step wait", "@@fact linger=no", "@@done"], pairing = ["@@fact pairing_credential=omb_pair_" + "a".repeat(43)], drop = {} } = {}) {
   const runs = [];
   return {
     runs,
     async run(target, script, { onLine } = {}) {
       runs.push({ target, script });
-      const kind = script.startsWith("printf '@@done") ? "connect" : /fact os/.test(script) ? "check" : /npm install/.test(script) ? "install" : /systemctl --user restart|launchctl bootstrap/.test(script) ? "start" : "other";
+      const kind = script.startsWith("printf '@@done") ? "connect" : /fact os/.test(script) ? "check" : /npm install/.test(script) ? "install" : /systemctl --user restart|launchctl bootstrap/.test(script) ? "start" : script.includes("SSH_PAIR_END") ? "pair" : "other";
       if (kind === "connect") { if (connect.code === 0) onLine?.("@@done"); return connect; }
-      const lines = kind === "check" ? [...facts.map((fact) => `@@fact ${fact}`), "@@done"] : kind === "install" ? install : kind === "start" ? start : ["@@done"];
+      const lines = kind === "check" ? [...facts.map((fact) => `@@fact ${fact}`), "@@done"] : kind === "install" ? install : kind === "start" ? start : kind === "pair" ? pairing : ["@@done"];
       // `drop[kind]`: ssh's stderr when the connection goes partway through that script.
       if (drop[kind] !== undefined) { onLine?.(lines[0]); return { code: 255, stderr: drop[kind] }; }
       for (const line of lines) onLine?.(line);
@@ -39,19 +39,21 @@ function fakeTunnels({ up = true } = {}) {
 
 const json = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 
-function fakeFetch({ mint = json(200, { code: "ABCD-EFGH-JKLM", credential: "omb_pair_x" }), signedIn = false } = {}) {
+function fakeFetch({ signedIn = false } = {}) {
   const calls = [];
   return {
     calls,
     fetch: async (url, init = {}) => {
       calls.push({ url, init });
       if (url.endsWith("/.well-known/openmausbot/environment")) return json(200, { environmentId: "env-remote", label: "box", version: "0.1.193" });
-      if (url.endsWith("/api/auth/pairing")) return mint;
+
       throw new Error(`unexpected ${url}`);
     },
     session: async (url, init) => {
       calls.push({ url, init, session: true });
-      return url.endsWith("/api/auth/session") ? (signedIn ? json(200, { kind: "session" }) : json(401, {})) : json(200, { session: {} });
+      if (url.endsWith("/api/auth/pair")) { signedIn = true; return json(200, { session: {} }); }
+      if (url.endsWith("/api/auth/session")) return signedIn ? json(200, { kind: "session", environmentId: "env-remote", scopes: ["admin"] }) : json(401, {});
+      throw new Error("unexpected window request");
     },
   };
 }
@@ -97,14 +99,15 @@ test("a fresh Linux machine: install, start, tunnel, pair, then saved with its s
   assert.deepEqual(view.result, { id: "new-id", name: "Box", version: "0.1.193" });
   assert.deepEqual(view.notes, ["linger"]);
   assert.equal(view.machine.user, "maus");
-  assert.deepEqual(client.runs.map((run) => run.target), Array(4).fill("maus@10.0.0.5"));
-  assert.deepEqual(tunnels.opened.get("new-id"), { target: "maus@10.0.0.5", remotePort: 8799, localPort: 47_001, folder: ".openmausbot-server" });
-  assert.deepEqual(saved, [{ id: "new-id", origin: "http://127.0.0.1:47001", name: "Box", ssh: { target: "maus@10.0.0.5", remotePort: 8799, localPort: 47_001, environmentId: "env-remote", folder: ".openmausbot-server" } }]);
+  assert.deepEqual(client.runs.map((run) => run.target), Array(5).fill("maus@10.0.0.5"));
+  assert.deepEqual(tunnels.opened.get("new-id"), { target: "maus@10.0.0.5", socket: "/home/maus/.startupbot-ssh-8799.sock", remotePort: 8799, localPort: 47_001, folder: ".openmausbot-server" });
+  assert.deepEqual(saved, [{ id: "new-id", origin: "http://127.0.0.1:47001", name: "Box", ssh: { target: "maus@10.0.0.5", socket: "/home/maus/.startupbot-ssh-8799.sock", remotePort: 8799, localPort: 47_001, environmentId: "env-remote", folder: ".openmausbot-server" } }]);
   const mint = net.calls.find((call) => call.url.endsWith("/api/auth/pairing"));
-  assert.equal(mint.session, undefined, "minted with a plain fetch, never the window's session");
+  assert.equal(mint, undefined, "the forwarded listener never receives the setup proof or a mint request");
+  assert.ok(client.runs.some(run => run.script.includes("SSH_PAIR_END")));
   const redeem = net.calls.find((call) => call.url.endsWith("/api/auth/pair"));
   assert.equal(redeem.session, true);
-  assert.deepEqual(JSON.parse(redeem.init.body), { code: "ABCD-EFGH-JKLM", cookie: true, label: "laptop" });
+  assert.deepEqual(JSON.parse(redeem.init.body), { code: "omb_pair_" + "a".repeat(43), browser: true, cookie: true, label: "laptop" });
 });
 
 test("a server picked by its Host name is called that; one typed as an address, what it calls itself", async () => {
@@ -120,9 +123,9 @@ test("a server picked by its Host name is called that; one typed as an address, 
 });
 
 test("running it again on a server already up to date skips the restart and keeps the saved entry and port", async () => {
-  const environments = [{ id: "kept", name: "Box", origin: "http://127.0.0.1:47555", ssh: { target: "box", remotePort: 8801, localPort: 47_555, folder: ".openmausbot-server" } }];
-  const facts = LINUX.map((fact) => (fact === "installed=none" ? "installed=0.1.193" : fact === "running=no" ? "running=yes" : fact === "port=none" ? "port=8801" : fact));
-  const { install, client, saved, net, settled } = setup({ environments, net: fakeFetch({ signedIn: true }), client: fakeClient({ facts, install: ["@@fact port=8801", "@@fact version=0.1.193", "@@done"] }) });
+  const environments = [{ id: "kept", name: "Box", origin: "http://127.0.0.1:47555", ssh: { target: "box", socket: "/home/maus/.startupbot-ssh-8801.sock", environmentId: "env-remote", remotePort: 8801, localPort: 47_555, folder: ".openmausbot-server" } }];
+  const facts = ["ssh_socket=yes", ...LINUX.map((fact) => (fact === "installed=none" ? "installed=0.1.193" : fact === "running=no" ? "running=yes" : fact === "port=none" ? "port=8801" : fact))];
+  const { install, client, saved, settled } = setup({ environments, net: fakeFetch({ signedIn: true }), client: fakeClient({ facts, install: ["@@fact port=8801", "@@fact version=0.1.193", "@@done"] }) });
   install.start({ target: "box" });
   const view = await settled();
   assert.equal(view.status, "done");
@@ -130,7 +133,7 @@ test("running it again on a server already up to date skips the restart and keep
   assert.equal(saved[0].id, "kept");
   assert.equal(saved[0].ssh.localPort, 47_555);
   assert.equal(saved[0].name, "Box");
-  assert.equal(net.calls.some((call) => call.url.endsWith("/api/auth/pairing")), false, "still signed in: no new sign-in there");
+  assert.equal(client.runs.some(run => run.script.includes("SSH_PAIR_END")), false, "still signed in: no new sign-in there");
 });
 
 test("a MausBot already answering there that this app didn't set up is left alone: installed beside it", async () => {
@@ -139,7 +142,7 @@ test("a MausBot already answering there that this app didn't set up is left alon
   install.start({ target: "box" });
   const view = await settled();
   assert.equal(view.status, "done");
-  assert.equal(client.runs.length, 4, "installed and started its own");
+  assert.equal(client.runs.length, 5, "installed, started and paired its own");
   assert.equal(saved[0].ssh.remotePort, 8801);
 });
 
@@ -172,7 +175,7 @@ test("failures name their step and what stopped them", async (t) => {
     assert.deepEqual(tunnels.stopped, ["new-id"]);
   });
   await t.test("a server that asks for a sign-in code", async () => {
-    const { install, saved, settled } = setup({ net: fakeFetch({ mint: json(403, { error: "shared server" }) }) });
+    const { install, saved, settled } = setup({ client: fakeClient({ pairing: ["@@fail protected"] }) });
     install.start({ target: "box" });
     const view = await settled();
     assert.deepEqual([view.failure.step, view.failure.code], ["pair", "protected"]);
@@ -221,7 +224,7 @@ test("tunnels: up once the server answers, down with a reason and opened again, 
     fetch: async () => (answering ? json(200, { app: "openmausbot" }) : json(502, {})),
     timers,
   });
-  const ssh = { target: "box", remotePort: 8799, localPort: 47_100, folder: ".openmausbot-server" };
+  const ssh = { target: "box", socket: "/home/maus/.startupbot-ssh-8799.sock", remotePort: 8799, localPort: 47_100, folder: ".openmausbot-server" };
   tunnels.sync([{ id: "a", ssh }, { id: "plain", origin: "https://x" }]);
   assert.equal(await tunnels.ready("a", 500), true);
   assert.deepEqual(tunnels.view(), { a: { state: "up" } });
@@ -255,7 +258,7 @@ test("a server already newer than this app is kept, never downgraded, and the pa
     assert.equal(view.status, "done", JSON.stringify(view.failure));
     assert.equal(versionIn(client), newer, "repaired at the version it runs, not this app's 0.1.193");
     assert.equal(floorIn(client), newer, "and never below it");
-    assert.equal(client.runs.some((run) => /systemctl --user restart/.test(run.script)), false, "running and current: left as it is");
+    assert.equal(client.runs.some((run) => /systemctl --user restart/.test(run.script)), true, "a legacy unit is secured even when its version is current");
     assert.ok(view.notes.includes("kept"));
     assert.equal(view.machine.installed, newer);
     assert.ok(views.some((step) => step.steps.install === "running" && step.detail === "kept"), "the install step says it keeps it");
@@ -278,7 +281,7 @@ test("one install reached by another name is the entry already saved; template c
   const ID = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
   const installing = (id) => ["@@step package", ...(id ? [`@@fact install_id=${id}`] : []), "@@fact port=8799", "@@fact version=0.1.193", "@@done"];
   const key = installKey({ install_id: ID, user: "maus" });
-  const saved0 = { id: "kept", name: "Box", origin: "http://127.0.0.1:47555", ssh: { target: "box", remotePort: 8799, localPort: 47_555, folder: ".openmausbot-server", install: key } };
+  const saved0 = { id: "kept", name: "Box", origin: "http://127.0.0.1:47555", ssh: { target: "box", socket: "/home/maus/.startupbot-ssh-8799.sock", environmentId: "env-remote", remotePort: 8799, localPort: 47_555, folder: ".openmausbot-server", install: key } };
   // Machines cloned from one template share the machine id, host keys, host name, user and folder: only the id each
   // install wrote tells them apart.
   const template = { machine_id: "4c4c4544004d3510804bb4c04f4e3732", hostname: "ubuntu" };
@@ -286,9 +289,9 @@ test("one install reached by another name is the entry already saved; template c
   const same = setup({ environments: [saved0], net: fakeFetch({ signedIn: true }), client: fakeClient({ facts: withFacts(template), install: installing(ID) }) });
   same.install.start({ target: "maus@10.0.0.5" });
   assert.equal((await same.settled()).status, "done");
-  assert.deepEqual(same.saved, [{ id: "kept", origin: "http://127.0.0.1:47555", name: "Box", ssh: { target: "maus@10.0.0.5", remotePort: 8799, localPort: 47_555, environmentId: "env-remote", folder: ".openmausbot-server", install: key } }]);
+  assert.deepEqual(same.saved, [{ id: "kept", origin: "http://127.0.0.1:47555", name: "Box", ssh: { target: "maus@10.0.0.5", socket: "/home/maus/.startupbot-ssh-8799.sock", remotePort: 8799, localPort: 47_555, environmentId: "env-remote", folder: ".openmausbot-server", install: key } }]);
   assert.deepEqual([...same.tunnels.opened.keys()], ["kept"]);
-  assert.equal(same.net.calls.some((call) => call.url.endsWith("/api/auth/pairing")), false, "still signed in: no second sign-in");
+  assert.equal(same.client.runs.some(run => run.script.includes("SSH_PAIR_END")), false, "still signed in: no second sign-in");
 
   for (const [label, facts, input, id, environments] of [
     ["a template clone (its own install id)", template, { target: "maus@10.0.0.6" }, "1f1e2d3c4b5a69788796a5b4c3d2e1f0", [saved0]],
@@ -371,4 +374,31 @@ test("uninstall while a setup still runs there says busy and forgets nothing", a
   const { install, tunnels } = setup({ client, environments });
   assert.deepEqual(await install.uninstall("kept"), { ok: false, problem: "busy" });
   assert.deepEqual(tunnels.stopped, []);
+});
+
+test("saved legacy SSH entries never start an unauthenticated forward, including on reconnect", () => {
+  const client = { forward: () => assert.fail("legacy TCP forward opened") };
+  const tunnels = createSshTunnels({ client });
+  const ssh = { target: "box", remotePort: 8799, localPort: 47001 };
+  for (const socket of [undefined, "127.0.0.1:8799", "/tmp/unrelated.sock", "/home/maus/.startupbot-ssh-8800.sock"]) {
+    tunnels.sync([{ id: "old", ssh: { ...ssh, socket } }]);
+    assert.deepEqual(tunnels.view().old, { state: "down", problem: "protected" });
+    tunnels.reconnect("old");
+    assert.equal(tunnels.view().old.state, "down");
+  }
+  tunnels.stopAll();
+});
+
+test("repair of a saved legacy service installs service trust and private forwarding, then rotates the legacy sign-in", async () => {
+  const facts = withFacts({ installed: "0.1.193", running: "yes", port: "8799" });
+  const old = { id: "legacy", name: "Box", ssh: { target: "box", remotePort: 8799, localPort: 47555, folder: ".openmausbot-server" } };
+  const { client, saved, install, settled } = setup({ environments: [old], net: fakeFetch({ signedIn: true }), client: fakeClient({ facts }) });
+  install.start({ target: "box" });
+  assert.equal((await settled()).status, "done");
+  const written = client.runs.find(run => run.script.includes("systemctl --user restart")).script;
+  assert.match(written, /OMB_LOOPBACK_TRUST=service/);
+  assert.match(written, /OMB_TUNNEL_SOCKET=\/home\/maus\/\.startupbot-ssh-8799\.sock/);
+  assert.equal(saved[0].id, old.id);
+  assert.equal(saved[0].ssh.socket, "/home/maus/.startupbot-ssh-8799.sock");
+  assert.equal(client.runs.some(run => run.script.includes("SSH_PAIR_END")), true);
 });

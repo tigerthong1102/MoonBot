@@ -45,7 +45,7 @@ try {
     get: async ({ name }) => [...cookieJar].filter(([key]) => !name || key === name).map(([key, value]) => ({ name: key, value })),
     remove: async (_origin, name) => { cookieJar.delete(name); },
   });
-  const sessionFetch = async (url, init) => {
+  const sessionFetch = async (url, init = {}) => {
     assert.equal(new URL(url).hostname, "127.0.0.1");
     const headers = new Headers(init.headers);
     if (cookieJar.size) headers.set("cookie", [...cookieJar].map(([name, value]) => name + "=" + value).join("; "));
@@ -79,7 +79,8 @@ try {
   assert.equal(saved[0].ssh.target, "e2e-box");
   assert.match(net.calls[0], /^omb_session_\d+_[0-9a-f]+=omb_sess_/, "paired with a session cookie");
   const origin = saved[0].origin;
-  const health = await (await fetch(`${origin}/api/health`)).json();
+  assert.deepEqual(await (await fetch(origin + "/api/health")).json(), { app: "openmausbot" }, "unpaired tunnel has public reachability only");
+  const health = await (await sessionFetch(`${origin}/api/health`)).json();
   assert.equal(health.app, "openmausbot");
   assert.equal(docker("exec", "-u", "maus", NAME, "sh", "-c", "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user is-enabled openmausbot-server").trim(), "enabled");
 
@@ -93,7 +94,7 @@ try {
     install = installer(next);
     view = await run({ target: "e2e-box" });
     assert.equal(view.status, "done", JSON.stringify(view.failure));
-    assert.equal((await (await fetch(`${origin}/api/health`)).json()).version, next);
+    assert.equal((await (await sessionFetch(`${origin}/api/health`)).json()).version, next);
     assert.equal(docker("exec", "-u", "maus", NAME, "readlink", `${ROOT}/previous`).trim(), `app/${ladder[index]}`);
     // Only the version running and the one before it stay; the npm cache the install used goes, ~/.npm is never used.
     assert.deepEqual(versionsThere(), [ladder[index], next]);
@@ -134,7 +135,7 @@ try {
   while (broken.view().status === "running") await sleep(500);
   assert.deepEqual([broken.view().failure?.step, broken.view().failure?.code], ["start", "rolledBack"]);
   assert.equal(docker("exec", "-u", "maus", NAME, "readlink", "/home/maus/.openmausbot-server/current").trim(), `app/${version}`);
-  assert.equal((await (await fetch(`${origin}/api/health`)).json()).version, version);
+  assert.equal((await (await sessionFetch(`${origin}/api/health`)).json()).version, version);
 
   console.log("3. the service restarts there: the tunnel keeps answering");
   docker("exec", "-u", "maus", NAME, "sh", "-c", "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart openmausbot-server");
@@ -153,7 +154,7 @@ try {
   view = await run({ target: "e2e-box" });
   assert.equal(view.failure?.code, "package", JSON.stringify(view));
   assert.equal(docker("exec", "-u", "maus", NAME, "readlink", `${ROOT}/current`).trim(), `app/${version}`);
-  assert.equal((await (await fetch(`${origin}/api/health`)).json()).version, version);
+  assert.equal((await (await sessionFetch(`${origin}/api/health`)).json()).version, version);
 
   console.log("4c. an older app keeps the newer server there: no downgrade");
   const older = createServerInstall({
@@ -169,7 +170,7 @@ try {
   assert.ok(older.view().notes.includes("kept"));
   assert.equal(older.view().machine.installed, version);
   assert.equal(docker("exec", "-u", "maus", NAME, "sh", "-c", `readlink ${ROOT}/current; readlink ${ROOT}/previous`), before);
-  assert.equal((await (await fetch(`${saved[0].origin}/api/health`)).json()).version, version);
+  assert.equal((await (await sessionFetch(`${saved[0].origin}/api/health`)).json()).version, version);
   assert.deepEqual(versionsThere(), keptThere);
 
   console.log("4d. the ssh connection is cut partway through the install: it says the connection dropped");

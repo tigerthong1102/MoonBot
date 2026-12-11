@@ -26,6 +26,7 @@ if (process.env.OMB_SSH_LINK_E2E !== "1") {
 }
 const IDENTITY = "/.well-known/openmausbot/environment";
 const REMOTE = 18787;
+const socket = "/home/maus/.startupbot-ssh-18787.sock";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(what, label, ms = 60_000) {
   const end = Date.now() + ms;
@@ -47,11 +48,11 @@ try {
 
   // The server, on the container's own loopback, as if it ran there.
   reverse = spawn("ssh", ["-F", join(home, ".ssh", "config"), "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "-o", "ExitOnForwardFailure=yes", "-N", "-T",
-    "-R", `127.0.0.1:${REMOTE}:127.0.0.1:${serverPort}`, "--", "e2e-box"], { stdio: ["ignore", "ignore", "inherit"] });
-  await until(() => { try { return /openmausbot/.test(box.asMaus(`curl -s http://127.0.0.1:${REMOTE}/api/health || true`)); } catch { return false; } }, "the server answers inside the container");
+    "-R", `${socket}:127.0.0.1:${serverPort}`, "--", "e2e-box"], { stdio: ["ignore", "ignore", "inherit"] });
+  await until(() => { try { return /openmausbot/.test(box.asMaus(`curl --unix-socket ${socket} -s http://localhost/api/health || true`)); } catch { return false; } }, "the server answers inside the container");
 
   const local = await freeLoopbackPort();
-  const entry = { id: "box", kind: "remote", name: "Box", origin: `http://127.0.0.1:${local}`, ssh: { target: "e2e-box", localPort: local, remotePort: REMOTE } };
+  const entry = { id: "box", kind: "remote", name: "Box", origin: `http://127.0.0.1:${local}`, ssh: { target: "e2e-box", localPort: local, remotePort: REMOTE, socket } };
   const the = { switch: true };
   const sent = [];
   const windowFetch = async (url, init = {}) => {
@@ -86,7 +87,7 @@ try {
   console.log("2. the tunnel's ssh dies: the link holds at once, and asks again once the tunnel is back and the server said who it is");
   const held = [];
   const watching = setInterval(() => { void links().then((now) => held.push(now[0]?.held === true)).catch(() => {}); }, 100);
-  spawn("pkill", ["-f", `127.0.0.1:${local}:127.0.0.1:${REMOTE}`]);
+  spawn("pkill", ["-f", `127.0.0.1:${local}:${socket}`]);
   await until(() => held.includes(true), "held");
   await until(async () => tunnels.view().box?.state === "up", "the tunnel is back");
   await until(async () => (await links())[0]?.held === false && (await links())[0]?.online === true, "asked again");

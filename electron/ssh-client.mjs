@@ -1,3 +1,4 @@
+import sshService from "./ssh-service.cjs";
 // The system ssh client, as the server install and its tunnels use it: the person's own ~/.ssh/config, keys and agent
 // decide how to connect. This app never reads a key file.
 import { spawn as nodeSpawn, execFile as nodeExecFile } from "node:child_process";
@@ -90,10 +91,11 @@ export function createSshClient({ dir, home = osHomedir(), platform = process.pl
     });
   }
 
-  /** A long-lived `ssh -N -L`: 127.0.0.1:local here reaches 127.0.0.1:remote there. Its own connection, never shared,
+  /** A long-lived SSH local forward reaches only the managed IPC listener, whose requests require a paired session. Its own connection, never shared,
    * so stopping an install's connection never drops it. */
-  function forward(target, { local, remote, sshPort }) {
-    return spawn("ssh", [...base({ sshPort, share: false }), "-N", "-T", "-o", "ExitOnForwardFailure=yes", "-L", `127.0.0.1:${local}:127.0.0.1:${remote}`, "--", target], { stdio: ["ignore", "ignore", "pipe"], env, windowsHide: true });
+  function forward(target, { local, remote, socket, sshPort }) {
+    if (!sshService.validManagedSocket(socket, remote)) throw new Error("Set up this SSH server again to enable authenticated forwarding.");
+    return spawn("ssh", [...base({ sshPort, share: false }), "-N", "-T", "-o", "ExitOnForwardFailure=yes", "-L", `127.0.0.1:${local}:${socket}`, "--", target], { stdio: ["ignore", "ignore", "pipe"], env, windowsHide: true });
   }
 
   /** The Host names in the person's ssh config (and the files it includes), each with where it goes. */

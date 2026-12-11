@@ -6,6 +6,7 @@ import { isIP } from "node:net";
 import { normalizeClientPlatform, type SessionClientPlatform } from "../shared/session-device.ts";
 import type { SessionEndCode } from "../shared/session-end.ts";
 
+import { sshSetupPairing } from "./ssh-pairing.ts";
 import { BOT_PROFILE_PATCH_FIELDS } from "./bot-profile.ts";
 import { LICENSE_PROOF_HEADER } from "./license-proof.ts";
 import type { Scope, SessionRecord, SessionRegistry } from "./sessions.ts";
@@ -19,7 +20,7 @@ export type LoopbackTrust = "owner" | "service";
 
 export type RequestAuth =
   | {
-    kind: "loopback"; scopes: readonly Scope[]; trust?: "service"; desktopOwner?: true;
+    kind: "loopback"; scopes: readonly Scope[]; trust?: "service"; desktopOwner?: true; sshSetup?: true;
     /** Set only on the verified companion-token path: the sidecar's id for the phone that authenticated. */
     companionDevice?: string;
     /** Set only when the desktop's capability came from no browser page: the app's own main process (move-back.ts). */
@@ -116,6 +117,7 @@ function loopbackTrust(input: Parameters<typeof resolveLoopbackTrust>[0]): { tru
   if (input.cloudHome) {
     return { trust: "service", reason: "StartupBot Cloud home", ...(raw !== undefined && requested !== "service" ? { warning: "OMB_LOOPBACK_TRUST is ignored on a StartupBot Cloud home: a local request is always a service" } : {}) };
   }
+  if ((input.env ?? process.env).OMB_INSTALLED_BY === "desktop-ssh") return { trust: "service", reason: "SSH-managed server" };
   if (input.desktopManaged) {
     return { trust: "owner", reason: "desktop app", ...(raw !== undefined ? { warning: "OMB_LOOPBACK_TRUST is ignored in the desktop app" } : {}) };
   }
@@ -763,6 +765,7 @@ export interface ResolveOptions {
 }
 
 const CLI_OWNER_HEADER = "x-openmausbot-cli-owner";
+const takeSshSetupProof = sshSetupPairing(process.env);
 const CLI_OWNER_ROUTE = /^\/api\/auth\/pairing$/;
 
 const DESKTOP_OWNER_HEADER = "x-openmausbot-desktop-owner";
@@ -883,6 +886,9 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
       return deny(403, userError("serverError.auth.desktopOrPaired"));
     }
     if (options.loopbackMutationToken === undefined && options.loopbackTrust === "service") {
+      if (!fromBrowser(req) && takeSshSetupProof(method, path, headerValue(req.headers["x-startupbot-ssh-pair"]))) {
+        return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES, sshSetup: true }, status: 401, error: "" };
+      }
       if (
         options.cliOwnerToken && CLI_OWNER_ROUTE.test(path) && ["GET", "POST"].includes(method.toUpperCase()) &&
         secureTokenMatch(headerValue(req.headers[CLI_OWNER_HEADER]), options.cliOwnerToken)

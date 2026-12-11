@@ -1,3 +1,4 @@
+import sshService from "./ssh-service.cjs";
 // What the desktop runs on a machine of the person's own to install StartupBot's server there over ssh: the host list from
 // ~/.ssh/config, the checks, the install, start, uninstall scripts, and how to read what they print. Pure: no processes.
 //
@@ -273,6 +274,7 @@ export function preflightScript({ folder = DEFAULT_INSTALL_FOLDER, port = DEFAUL
     'if [ -L "$ROOT/current" ]; then C=$(currentversion) || fail folder "Unrecognized current release folder"; fact installed "$C"; else fact installed none; fi',
     "if [ -f \"$ROOT/port\" ]; then fact port \"$(cat \"$ROOT/port\")\"; P=$(cat \"$ROOT/port\"); else fact port none; P=$PORT; fi",
     "if health \"$P\" | grep -q '\"app\":\"openmausbot\"'; then fact running yes; else fact running no; fi",
+    "if [ -S \"$HOME/.startupbot-ssh-$P.sock\" ] && curl -fsS --max-time 3 --unix-socket \"$HOME/.startupbot-ssh-$P.sock\" http://localhost/api/health 2>/dev/null | grep -Fqx '{\"app\":\"openmausbot\"}'; then fact ssh_socket yes; fi",
     "say done",
   ].join("\n") + "\n";
 }
@@ -433,15 +435,18 @@ function assertLine(value) {
 }
 
 /** The paths and command a service runs, from the folder and the facts the checks read. */
-export function serviceLayout({ home, folder = DEFAULT_INSTALL_FOLDER, port }) {
+export function serviceLayout({ home, folder = DEFAULT_INSTALL_FOLDER, port, pairingDigest }) {
   if (!validFolder(folder) || !validPort(port)) throw new Error("layout");
   const root = `${assertLine(home)}/${folder}`;
+  const socket = sshService.managedSocket(home, port);
+  if (!socket) throw new Error("unsupported SSH service socket path");
+  if (pairingDigest !== undefined && !/^[0-9a-f]{64}$/.test(pairingDigest)) throw new Error("invalid SSH setup verifier");
   const node = `${root}/node/${NODE_PIN.version}/bin/node`;
   const dataDir = `${root}/data`;
   return {
     root, dataDir,
     command: [node, `${root}/current/node_modules/openmausbot/dist-server/openmausbot.js`, "serve", "--port", String(port), "--data-dir", dataDir],
-    env: { HOME: home, OMB_DATA_DIR: dataDir, OMB_INSTALLED_BY: "desktop-ssh", PATH: `${root}/node/${NODE_PIN.version}/bin:${home}/.local/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin` },
+    env: { HOME: home, OMB_DATA_DIR: dataDir, OMB_INSTALLED_BY: "desktop-ssh", OMB_LOOPBACK_TRUST: "service", OMB_TUNNEL_SOCKET: socket, ...(pairingDigest ? { OMB_SSH_PAIR_DIGEST: pairingDigest } : {}), PATH: `${root}/node/${NODE_PIN.version}/bin:${home}/.local/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin` },
     log: `${root}/logs/service.log`,
   };
 }
@@ -515,6 +520,12 @@ function hereDoc(path, text) {
 export function startScript({ keep, layout, port, waitSeconds = 120 }) {
   if (!validPort(port)) throw new Error("port");
   const lines = [...SCRIPT_HEAD, `P=${port}`, `ROOT=${shellQuote(layout.root)}`, `LOG=${shellQuote(layout.log)}`, "U=$(id -u)"];
+  const pairingDigest = layout.env.OMB_SSH_PAIR_DIGEST;
+  if (pairingDigest) {
+    if (!/^[0-9a-f]{64}$/.test(pairingDigest)) throw new Error("invalid SSH setup verifier");
+    lines.push('mkdir -p "$ROOT/data" && rm -f "$ROOT/data"/.startupbot-ssh-pair-* || fail service',
+      `: > "$ROOT/data/.startupbot-ssh-pair-${pairingDigest}" || fail service`);
+  }
   if (keep === "systemd") {
     lines.push(
       "[ -n \"${XDG_RUNTIME_DIR:-}\" ] || export XDG_RUNTIME_DIR=/run/user/$(id -u)",

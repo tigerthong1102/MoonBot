@@ -30,7 +30,9 @@ export async function createPairingCode(req: IncomingMessage, res: ServerRespons
   if ("error" in requested) return json(res, 400, requested);
   let opened: ReturnType<SessionRegistry["openPairing"]>;
   try {
-    opened = deps.sessions.openPairing(requested.installation && !requested.renewal ? { ...requested, restore: true } : requested);
+    opened = auth.kind === "loopback" && auth.sshSetup
+      ? deps.sessions.openPairing({ browser: true, scopes: ["admin", "client"], label: requested.label })
+      : deps.sessions.openPairing(requested.installation && !requested.renewal ? { ...requested, restore: true } : requested);
   } catch (error) {
     const refused = (error as { code?: unknown }).code;
     if (refused === "cloud_personal" || refused === "installation_removed") return json(res, 403, { error: (error as Error).message, code: refused, ...userErrorFields(error) });

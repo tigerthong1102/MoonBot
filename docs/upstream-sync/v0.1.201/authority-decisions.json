@@ -519,23 +519,27 @@
   },
   "deploy/e2e/ssh-install-electron.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Stages the real desktop app with its release-policy module and a test-only SSH transport inside a disposable copy. The desktop fixture installs packages assembled from this checkout for upgrade and pairing. Finds the update status and uninstall confirmation using the shipped translations. Verifies the paired SSH cookie is gone after uninstall while remote data and logs are retained.",
+    "reason": "Stages the real desktop app with its release-policy module and a test-only SSH transport inside a disposable copy. The desktop fixture installs packages assembled from this checkout for upgrade and pairing. Finds the update status and uninstall confirmation using the shipped translations. Verifies the paired SSH cookie is gone after uninstall while remote data and logs are retained. Exercises Electron with the managed Unix listener and a saved legacy profile, then checks credential rotation, cookie-only scope and removal.",
     "evidence": [
       "deploy/e2e/ssh-install-electron.mjs",
       "deploy/e2e/ssh-install-archives.mjs",
-      "electron-builder.yml"
+      "electron-builder.yml",
+      "electron/server-install.node-test.mjs",
+      "server/ssh-pairing.test.ts"
     ],
-    "candidate_sha256": "d4f6615e3f193b70582a5305a3b6fa32dc7d0b70b416231a4c1e0ba5740b274f"
+    "candidate_sha256": "f816d361c68bebd2c0e4c2a438185333235af122b6f90742c293f8ee89063d57"
   },
   "deploy/e2e/ssh-install.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Exercises the SSH installer, upgrades, rollback, repair and absence of a requested release using the same candidate package bytes under simulated version tags. No historical upstream registry release supplies the tested server. Verifies the paired SSH cookie is gone after uninstall while remote data and logs are retained.",
+    "reason": "Exercises the SSH installer, upgrades, rollback, repair and absence of a requested release using the same candidate package bytes under simulated version tags. No historical upstream registry release supplies the tested server. Verifies the paired SSH cookie is gone after uninstall while remote data and logs are retained. Uses the paired session for private health and checks the public response through the authenticated-forwarding service.",
     "evidence": [
       "deploy/e2e/ssh-install.mjs",
       "deploy/e2e/ssh-install-archives.mjs",
-      "electron/server-install-plan.mjs"
+      "electron/server-install-plan.mjs",
+      "electron/server-install.node-test.mjs",
+      "server/ssh-pairing.test.ts"
     ],
-    "candidate_sha256": "8f8ead9105141229f1ceb31687c4d2e585ca2f5951486335b2579056395a6526"
+    "candidate_sha256": "9a362512ccd30fc439790b6561d5b005d636d60bca497f2b21f3a4f31441e079"
   },
   "docs/verification/ssh-install.md": {
     "category": "imported_with_adaptation",
@@ -560,13 +564,15 @@
   },
   "electron/environments.cjs": {
     "category": "stronger_startupbot",
-    "reason": "Retains the paired SSH environment identifier when loading and saving entries. Earlier saved SSH entries without this field resolve the environment over their own SSH tunnel.",
+    "reason": "Retains the paired SSH environment identifier when loading and saving entries. Earlier saved SSH entries without this field resolve the environment over their own SSH tunnel. Persists a validated remote socket for the security migration while keeping older saved entries available for explicit repair.",
     "evidence": [
       "electron/server-install.mjs",
       "electron/remote-sessions.mjs",
-      "electron/ssh-uninstall-session.node-test.mjs"
+      "electron/ssh-uninstall-session.node-test.mjs",
+      "electron/server-install.node-test.mjs",
+      "server/ssh-pairing.test.ts"
     ],
-    "candidate_sha256": "56860ed969b76ea9f075883c2aa8922f6de8790eb0e6d10fced3d51b5ac339b4"
+    "candidate_sha256": "07658258206c93e6f0578cf86018277f3661b5496b47720f71c70aa536b79e51"
   },
   "electron/managed-composio.mjs": {
     "category": "stronger_startupbot",
@@ -599,11 +605,13 @@
   },
   "electron/server-install-plan.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Installs only the requested StartupBot server archive over SSH, verifies the installed package identity and version, and preserves the installed version floor. The package name and layout from existing StartupBot installs are retained. Compares numeric prerelease identifiers exactly at the downgrade floor. Reads the current release from its installation link, rechecks its version and package identity under lock, and refuses a linked target folder.",
+    "reason": "Installs only the requested StartupBot server archive over SSH, verifies the installed package identity and version, and preserves the installed version floor. The package name and layout from existing StartupBot installs are retained. Compares numeric prerelease identifiers exactly at the downgrade floor. Reads the current release from its installation link, rechecks its version and package identity under lock, and refuses a linked target folder. Writes service trust, the remote IPC listener and a single-use setup verifier for both supported service managers.",
     "evidence": [
-      "electron/server-install-plan.node-test.mjs"
+      "electron/server-install-plan.node-test.mjs",
+      "electron/server-install.node-test.mjs",
+      "server/ssh-pairing.test.ts"
     ],
-    "candidate_sha256": "2fe5ee50532c1674f2c822c3408f987e981e7779e705a57d831da6c783dc9b38"
+    "candidate_sha256": "a09683af6eeff9d16c70a9a8a0121921c651cf789ae222aa76617e719271e612"
   },
   "electron/server-install-plan.node-test.mjs": {
     "category": "stronger_startupbot",
@@ -625,23 +633,26 @@
   },
   "electron/server-install.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Saves the environment identity at pairing, serializes setup and local uninstall, and stops or removes the SSH target only after its desktop session is confirmed ended or absent.",
+    "reason": "Saves the environment identity at pairing, serializes setup and local uninstall, and stops or removes the SSH target only after its desktop session is confirmed ended or absent. Bootstraps only via the authenticated SSH command, rotates legacy sign-ins and verifies the resulting administrator session and environment.",
     "evidence": [
       "electron/server-install.mjs",
       "electron/ssh-uninstall-session.node-test.mjs",
       "deploy/e2e/ssh-install-electron.mjs",
-      "deploy/e2e/ssh-install.mjs"
+      "deploy/e2e/ssh-install.mjs",
+      "electron/server-install.node-test.mjs",
+      "server/ssh-pairing.test.ts"
     ],
-    "candidate_sha256": "8c395966b6bb42cf1fa7614fbac7e99d81634eb791ece013cedb23b21301f230"
+    "candidate_sha256": "3ef8844a2ed15c6b5bad1446676efb39b013e0acc7745d61c07baebc73f5c94f"
   },
   "electron/server-install.node-test.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Retains install, pairing and retry checks and verifies that saved SSH entries carry the environment returned by the authenticated tunnel.",
+    "reason": "Retains install, pairing and retry checks and verifies that saved SSH entries carry the environment returned by the authenticated tunnel. Checks secure first setup, explicit legacy migration, fail-closed reconnect, authenticated session reuse and SSH-scoped pairing.",
     "evidence": [
       "electron/server-install.mjs",
-      "electron/server-install.node-test.mjs"
+      "electron/server-install.node-test.mjs",
+      "server/ssh-pairing.test.ts"
     ],
-    "candidate_sha256": "9216a4eaa588ae6930245927851cb52cf8019e4df7857e0721903baf2f6f4cd4"
+    "candidate_sha256": "041576bb2c2e1f1037964f022f979aa5dfff56fd9bf254cbed1eac5883ee1470"
   },
   "electron/ssh-uninstall-session.node-test.mjs": {
     "category": "stronger_startupbot",
@@ -2563,12 +2574,14 @@
   },
   "server/request-auth.ts": {
     "category": "stronger_startupbot",
-    "reason": "Preserves authenticated knowledge and workflow routes, checks the private desktop capability independently of local viewer/CLI tokens, and adopts the vendor’s narrower service, proxy and encoded-path rules.",
+    "reason": "Preserves authenticated knowledge and workflow routes, checks the private desktop capability independently of local viewer/CLI tokens, and adopts the vendor’s narrower service, proxy and encoded-path rules. Forces SSH-managed installs into service trust and limits authenticated setup to one cookie-only pairing through the remote service.",
     "evidence": [
       "server/request-auth.test.ts",
-      "server/request-auth.e2e.test.ts"
+      "server/request-auth.e2e.test.ts",
+      "electron/server-install.node-test.mjs",
+      "server/ssh-pairing.test.ts"
     ],
-    "candidate_sha256": "0d91eb927a8577f7f1f546ed568b9744f213629a43797f87ef8551ea844b739f"
+    "candidate_sha256": "f3f851f2a2038de296b73b02fda4b9dacecb4bc16f740ec8303b3fd367d7cc08"
   },
   "server/room-turn-timeout.test.ts": {
     "category": "already_equivalent",

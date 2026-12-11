@@ -194,12 +194,13 @@
   },
   "server/bot-box/env.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Checks the upstream box environment filter with the fork's smoke home, AI Twin and alternate companion port inputs so child tools cannot inherit host-only control settings.",
+    "reason": "Checks the upstream box environment filter with the fork's smoke home, AI Twin and alternate companion port inputs so child tools cannot inherit host-only control settings. Includes the SSH setup verifier in the server-owned environment inventory.",
     "evidence": [
       "server/bot-box/env.test.ts"
     ],
     "source_sha256": "f7cf5a05f4c7e1add205bff9344eb418ede7c5002f834e045fefb5bdbfd71404",
-    "candidate_blob": "62d14edfae7f3c0fc13e8910556bda8f7c176149"
+    "candidate_blob": "62d14edfae7f3c0fc13e8910556bda8f7c176149",
+    "candidate_sha256": "9249991cc8e10d584ec0fbed54159d4414c56b4f09ebe3bc604e930de8a5f557"
   },
   "server/bot-box/env.ts": {
     "category": "imported_with_adaptation",

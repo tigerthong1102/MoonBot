@@ -10,7 +10,7 @@
 // this computer. Its windows show on screen while it runs.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -241,6 +241,59 @@ try {
   await until(`!document.querySelector('[data-device-details="${node}"] [data-device-action="setup-again"]') && !${localLabels("devicesPage.note.updateReady")}.some(label => document.querySelector('[data-device-node="${node}"]')?.closest("[data-device-row]")?.textContent?.includes(label))`,
     { ms: 15_000, what: "the row to drop Update, well before the next minute's check" });
   await shot("06b-row-updated");
+
+  log("4b. A saved pre-migration installation stays closed, then Set up again rotates its session in place");
+  const sessionAt = () => main(`return (await (await electron.session.defaultSession.fetch(${JSON.stringify(origin + "/api/auth/session")}, { credentials: "include" })).json()).id;`);
+  const oldSession = await sessionAt();
+  assert.ok(oldSession);
+  const unit = "~/.config/systemd/user/openmausbot-server.service";
+  const readVerifier = () => box.asMaus(`sed -n 's/.*OMB_SSH_PAIR_DIGEST=\\([0-9a-f]*\\).*/\\1/p' ${unit}`).trim();
+  const verifiers = [readVerifier()];
+  await quit();
+  const legacy = environments();
+  const old = legacy.environments.find(entry => entry.id === saved.id);
+  delete old.ssh.socket;
+  writeFileSync(join(paths.userData, "environments.json"), JSON.stringify(legacy), { mode: 0o600 });
+  box.asMaus(`sed -i '/OMB_SSH_PAIR_DIGEST=/d; /OMB_TUNNEL_SOCKET=/d; /OMB_LOOPBACK_TRUST=/d' ${unit}`);
+  box.asMaus("systemctl --user daemon-reload");
+  box.asMaus("systemctl --user restart openmausbot-server.service");
+  await launch(NEW);
+  await until(`location.port === "${PORTS[0]}" && Boolean(document.querySelector("#root > *"))`, { ms: 120_000, what: "the local page with a legacy entry" });
+  const before = await inPage(`new Promise(resolve => { const off = window.ogb.serverInstall.onTunnels(v => { off(); resolve(v[${JSON.stringify(saved.id)}]); }); })`);
+  assert.deepEqual(before, { state: "down", problem: "protected" });
+  assert.equal(await fetch(origin + "/api/health", { redirect: "error", signal: AbortSignal.timeout(2000) }).then(() => true, () => false), false, "legacy profile opened no listener");
+  await openDevices();
+  await until(`Boolean(document.querySelector("[data-add-device]"))`, { what: "add a server to repair it" });
+  await click("[data-add-device]");
+  await until(`Boolean(document.querySelector('[data-add-kind="server"]'))`, { what: "the repair host picker" });
+  await click('[data-add-kind="server"]');
+  await until(`Boolean(document.querySelector('[data-setup-host="e2e-box"]'))`, { what: "the previous installation" });
+  await click('[data-setup-host="e2e-box"]');
+  await click("[data-setup-start]");
+  assert.equal(await until(`document.querySelector("[data-setup-ready]") ? "ready" : document.querySelector("[data-setup-failure]")?.textContent ?? ""`, { ms: 180_000, what: "secure repair" }), "ready");
+  const repaired = environments().environments.filter(entry => entry.ssh?.target === "e2e-box");
+  assert.equal(repaired.length, 1);
+  assert.deepEqual([repaired[0].id, repaired[0].origin, repaired[0].ssh.socket], [saved.id, origin, saved.ssh.socket]);
+  const freshSession = await sessionAt();
+  assert.ok(freshSession && freshSession !== oldSession, "replaced the legacy session");
+  const sessions = await main(`return (await (await electron.session.defaultSession.fetch(${JSON.stringify(origin + "/api/auth/sessions")}, { credentials: "include" })).json()).sessions.map(s => s.id);`);
+  assert.ok(sessions.includes(freshSession) && !sessions.includes(oldSession), "only the repaired session is still active");
+  assert.match(freshSession, /^[A-Za-z0-9_-]+$/);
+  const cookieOnly = box.asMaus(`~/.openmausbot-server/node/*/bin/node -e 'const data=JSON.parse(require("node:fs").readFileSync(process.env.HOME+"/.openmausbot-server/data/sessions.json")); console.log(data.sessions.some(s=>s.id===process.argv[1] && s.cookieOnly===true))' ${freshSession}`).trim();
+  assert.equal(cookieOnly, "true", "issued a cookie-only session");
+  assert.deepEqual(await (await fetch(origin + "/api/health")).json(), { app: "openmausbot" });
+  assert.equal((await fetch(origin + "/api/auth/sessions")).status, 403, "unpaired forwarded client has no session access");
+  const status = JSON.parse(box.asMaus("curl -fsS http://127.0.0.1:8799/api/auth/session"));
+  assert.deepEqual([status.kind, status.trust], ["loopback", "service"]);
+  verifiers.push(readVerifier());
+  assert.ok(verifiers.every(v => /^[0-9a-f]{64}$/.test(v)));
+  const publicState = await inPage(`new Promise(resolve => { const off = window.ogb.serverInstall.onState(v => { off(); resolve(JSON.stringify(v)); }); })`);
+  const outputs = [publicState, JSON.stringify(repaired), readFileSync(join(paths.evidence, "electron.log"), "utf8"), box.asMaus("journalctl --user -u openmausbot-server.service --no-pager")];
+  for (const output of outputs) {
+    assert.equal(/omb_(?:sess|pair)_[A-Za-z0-9_-]{43}|SSH_PAIR_END/.test(output), false, "logs and public results must omit session, pairing and setup material");
+    assert.equal([...output.matchAll(/[A-Za-z0-9_-]{43}/g)].some(([value]) => verifiers.includes(createHash("sha256").update(value).digest("hex"))), false, "logs and public results must omit the setup proof");
+  }
+  await click("[data-setup-done]");
 
   log("5. Uninstall from its row: the service goes, the data stays, the row goes");
   // Done goes back to the list with the server's row open.

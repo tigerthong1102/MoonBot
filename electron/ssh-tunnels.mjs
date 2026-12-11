@@ -1,9 +1,6 @@
 // The ssh tunnels to servers this app set up: one `ssh -N -L` per saved server that has `ssh`, kept open while the app
 // runs and opened again (with backoff) when it drops, so the saved address keeps answering after a restart or sleep.
-//
-// Open risk: while a tunnel is open, any program on this computer that reaches 127.0.0.1:<local port> talks to that
-// server as its owner would from there (a self-hosted server trusts its own loopback). A program running as this user
-// could already ssh there itself; another account on this computer could not, and can reach the port.
+import sshService from "./ssh-service.cjs";
 import { sshProblem } from "./server-install-plan.mjs";
 
 const BACKOFF_MS = [2_000, 5_000, 15_000, 30_000, 60_000];
@@ -21,7 +18,7 @@ export function createSshTunnels({ client, fetch: fetchImpl = fetch, onChange = 
     return Object.fromEntries([...tunnels].map(([id, tunnel]) => [id, { state: tunnel.state, ...(tunnel.problem ? { problem: tunnel.problem } : {}) }]));
   }
 
-  const keyOf = (ssh) => JSON.stringify([ssh.target, ssh.sshPort ?? null, ssh.localPort, ssh.remotePort]);
+  const keyOf = (ssh) => JSON.stringify([ssh.target, ssh.sshPort ?? null, ssh.localPort, ssh.remotePort, ssh.socket]);
 
   async function answers(port) {
     try {
@@ -59,9 +56,14 @@ export function createSshTunnels({ client, fetch: fetchImpl = fetch, onChange = 
     timers.clearTimeout(tunnel.retry);
     timers.clearTimeout(tunnel.poll);
     if (tunnel.stopped) return;
+    // Saved installations predating authenticated forwarding stay closed until Set up again installs the secure unit.
+    if (!sshService.validManagedSocket(tunnel.ssh.socket, tunnel.ssh.remotePort)) {
+      set(tunnel, "down", "protected");
+      return;
+    }
     if (tunnel.state !== "down") set(tunnel, "connecting");
     let stderr = "";
-    const child = client.forward(tunnel.ssh.target, { local: tunnel.ssh.localPort, remote: tunnel.ssh.remotePort, sshPort: tunnel.ssh.sshPort });
+    const child = client.forward(tunnel.ssh.target, { local: tunnel.ssh.localPort, remote: tunnel.ssh.remotePort, socket: tunnel.ssh.socket, sshPort: tunnel.ssh.sshPort });
     tunnel.child = child;
     tunnel.opened = Date.now();
     child.stderr?.setEncoding("utf8");
@@ -136,7 +138,7 @@ export function createSshTunnels({ client, fetch: fetchImpl = fetch, onChange = 
     /** Resolves true once the server answers through the tunnel, false after `ms`. */
     ready(id, ms = 15_000) {
       const tunnel = tunnels.get(id);
-      if (!tunnel) return Promise.resolve(false);
+      if (!tunnel || tunnel.problem === "protected") return Promise.resolve(false);
       if (tunnel.state === "up") return Promise.resolve(true);
       return new Promise((resolve) => {
         const timer = timers.setTimeout(() => { tunnel.waiters = tunnel.waiters.filter((waiter) => waiter !== finish); resolve(false); }, ms);

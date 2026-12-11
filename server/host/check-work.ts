@@ -281,8 +281,6 @@ export function createCheckWork(deps: CheckWorkDeps) {
     });
   }
 
-  // A check a restart cut short ends with its line, and the notice its first answer held back: once the app has
-  // started, since what notifies is made after this.
   const cutShort = deps.saved.read();
   deps.saved.write([]);
   if (cutShort.length) deps.timer(() => {

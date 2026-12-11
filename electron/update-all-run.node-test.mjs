@@ -450,6 +450,40 @@ test("this app installs only under its own server's hold, and lets it go when th
   assert.equal(hold.released, 1);
 });
 
+for (const outcome of ["handoff", "declined", "rejected"]) {
+  test(`holds the desktop restart while its asynchronous install is pending: ${outcome}`, async () => {
+    const hold = holdAt(() => 0);
+    const w = world({ "127.0.0.1:29270": { ...CALM_HERE, hold: hold.handle } });
+    const app = fakeApp();
+    const entered = Promise.withResolvers();
+    const decision = Promise.withResolvers();
+    app.install = async () => {
+      entered.resolve();
+      await decision.promise;
+      if (outcome === "rejected") throw new Error("installation unavailable");
+      if (outcome === "declined") return false;
+      app.set({ status: "handed-off" });
+      return true;
+    };
+    const { run, finished } = runner(w, app);
+    run.start({ servers: [], withApp: true });
+    await entered.promise;
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(run.view().rows.app.phase, "restarting");
+    assert.equal(hold.by, "update-all");
+    assert.equal(hold.released, 0);
+    decision.resolve();
+    const end = await finished();
+    if (outcome === "handoff") {
+      assert.equal(end.rows.app.phase, "handed-off");
+      assert.equal(hold.released, 0);
+    } else {
+      assert.equal(end.rows.app.failure.why, "install");
+      assert.equal(hold.released, 1);
+    }
+  });
+}
+
 test("this app never restarts when it cannot learn its own chats: no own origin, no answer, or chats past the wait", async () => {
   for (const [here, answer] of [[null, null], ["http://127.0.0.1:29270", () => ({ nope: true })], ["http://127.0.0.1:29270", () => ({ running: false, activeTurns: 1, engines: [] })]]) {
     const w = world(answer ? { "127.0.0.1:29270": { engines: { answer } } } : {});

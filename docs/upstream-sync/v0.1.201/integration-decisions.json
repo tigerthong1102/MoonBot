@@ -3008,5 +3008,23 @@
       "server/host/engine-session-sweep.test.ts"
     ],
     "candidate_sha256": "c97d985aacef04a4af2a59f3949a1941cba742242e2cc2b4ac9bb4a875ab94aa"
+  },
+  "electron/update-all-run.mjs": {
+    "candidate_sha256": "3a02daab3a7d404a37e2d136321965b90500467a7ac5854ea5035d24f5714643",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/update-all-run.node-test.mjs",
+      "electron/updater-staged-recheck.node-test.mjs"
+    ],
+    "reason": "Wait for desktop installation's asynchronous work check before observing its terminal state. A rejected or declined installation releases the acquired restart hold."
+  },
+  "electron/update-all-run.node-test.mjs": {
+    "candidate_sha256": "357f1da38afdac548dd4e9c26978666f2047073a2eca9584a2c7600affc0ef77",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/update-all-run.node-test.mjs",
+      "electron/updater-staged-recheck.node-test.mjs"
+    ],
+    "reason": "Hold the installer pending across an event-loop turn and assert the restart hold and row remain active until handoff, refusal or rejection."
   }
 }

@@ -1548,15 +1548,15 @@
     "source_sha256": "743725d8e93beecfdebeb02f61f3513f51c2bcb4d765b441f3981c6fe57a974d"
   },
   "server/host/check-work.ts": {
-    "candidate_blob": "e8d12f0570a969df9771e421ab0dbf7f4efa429b",
+    "candidate_blob": "dc5fe330445a37793c5e143b2295cd9e2d19b183",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/check-work.test.ts",
       "AGENTS.md"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in task completion review markers. Keep stored identifiers, permission decisions and transport contracts. Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check. Dispose of the unused checking conversation if model discovery completes after the owner stopped or replaced the check. Removed the implementation-narrating header per repository comment guidance.",
-    "source_sha256": "add7a8c13c88684ed51e6b8cf4fdc38522efb2cd20961007fc015d613403afb2"
+    "reason": "Use StartupBot or the explicit Chrome extension role in task completion review markers. Keep stored identifiers, permission decisions and transport contracts. Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check. Dispose of the unused checking conversation if model discovery completes after the owner stopped or replaced the check. Removed the implementation-narrating header per repository comment guidance. Restart recovery remains covered by the interrupted-check test, including the delayed notice and missing conversation case.",
+    "source_sha256": "1e24251af889d6b7735de6167b0e82a41fcdee8a50283a9356d5c6197347c239"
   },
   "server/host/idle-reclaim.test.ts": {
     "candidate_blob": "75fc219f7765f723c15a7db6c663252bc82c55af",

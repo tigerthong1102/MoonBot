@@ -108,7 +108,7 @@ it("offers a separate invitation after typing @Twin and preserves the draft acro
     .mockResolvedValueOnce({});
   const draft = el("draft"), control = el("invite");
   let target = { id: "old-group", account: "owner" };
-  const suggest = groupTwinInviteSuggestion({
+  groupTwinInviteSuggestion({
     draft, control, group: () => target, api, refresh: vi.fn(), status: vi.fn(), fail: vi.fn(), t,
   });
   const input = (text) => { draft.value = text; draft.dispatchEvent(new Event("input")); };
@@ -116,14 +116,14 @@ it("offers a separate invitation after typing @Twin and preserves the draft acro
   target = { ...target, id: "group" };
   pending.resolve({ canInvite: true, twin: null });
   await flush();
-  expect(suggest.available()).toBe(false);
+  expect(control.hidden).toBe(true);
 
   input("@t");
   await flush();
   expect(control.hidden).toBe(true);
   input("@Twin");
   await flush();
-  expect(suggest.available()).toBe(true);
+  expect(control.hidden).toBe(false);
   expect(api).toHaveBeenCalledTimes(3);
   control.click();
   await flush();
@@ -174,4 +174,82 @@ it("lets a member grant or withdraw only their own history for the displayed mis
   control().click();
   await flush();
   expect(api).toHaveBeenCalledWith("rooms/group/twin", { action: "history", actor: "member", grant: "mission", enabled: false });
+});
+
+it("asks for only the selected handle and never reuses a different provider notice", async () => {
+  const firstLookup = Promise.withResolvers();
+  const api = vi.fn()
+    .mockResolvedValueOnce({ notice: null })
+    .mockReturnValueOnce(firstLookup.promise)
+    .mockResolvedValueOnce({ notice: { id: "second-token", provider, delegatedGroup: true, handle: "second" } });
+  const { composer, input } = mountComposer(api);
+  await composer.refresh();
+
+  input("@Twin.TigerThong Question?");
+  expect(composer.forDraft()).toBeUndefined();
+  expect(api).toHaveBeenLastCalledWith("twin-generated?notice=group-a&delegatedGroup=1&mandate=1&handle=tigerthong");
+  input("@Twin.SECOND Other question?");
+  firstLookup.resolve({ notice: { id: "stale-token", provider, delegatedGroup: true, handle: "tigerthong" } });
+  await flush();
+  expect(api).toHaveBeenLastCalledWith("twin-generated?notice=group-a&delegatedGroup=1&mandate=1&handle=second");
+  expect(el("ask-group-twin").textContent).toBe("personalInbox.groupTwinAskNamed");
+  expect(composer.forDraft()).toBeUndefined();
+  el("ask-group-twin").click();
+  expect(el("draft").value).toBe("@Twin.SECOND Other question?");
+  expect(composer.forDraft()).toBe("second-token");
+});
+
+it("lists matching Twin handles to a regular group member and inserts the selected token", async () => {
+  document.body.innerHTML = `<textarea id="draft"></textarea><div id="choices"></div><button id="invite" hidden>Invite</button>`;
+  const draft = el("draft"), control = el("invite"), choices = el("choices");
+  const api = vi.fn().mockResolvedValue({ twins: [
+    { owner: "first-owner", handle: "tigerthong" },
+    { owner: "second-owner", handle: "second" },
+  ], canInviteMyTwin: false });
+  const suggest = groupTwinInviteSuggestion({
+    draft, control, choices, group: () => ({ id: "group", account: "member" }), api, refresh: vi.fn(),
+    status: vi.fn(), fail: vi.fn(), t,
+  });
+  const input = (text) => { draft.value = text; draft.dispatchEvent(new Event("input")); };
+  input("@");
+  await flush();
+  expect([...choices.children].map(node => node.textContent)).toEqual(["@Twin.tigerthong", "@Twin.second"]);
+  expect(control.hidden).toBe(true);
+  input("@Twin.se");
+  await flush();
+  expect(choices.children).toHaveLength(1);
+  expect(suggest.focusSuggestion()).toBe(true);
+  expect(document.activeElement.textContent).toBe("@Twin.second");
+  document.activeElement.click();
+  expect(draft.value).toBe("@Twin.second ");
+  expect(choices.children).toHaveLength(0);
+});
+
+it("asks a manager to claim their handle from the composer and submits it with their identity", async () => {
+  document.body.innerHTML = `<textarea id="draft"></textarea><button id="invite" hidden>Invite</button>`;
+  const node = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const api = vi.fn().mockResolvedValue({ twins: [], canInviteMyTwin: true, ownHandle: null });
+  const panel = groupTwin({
+    room: { id: "group" }, actor: "owner", node, api, refresh: vi.fn(), active: () => true, status: vi.fn(), fail: vi.fn(), t,
+    button: (text, onclick) => Object.assign(node("button", text), { onclick }),
+  });
+  document.body.append(panel);
+  const draft = el("draft"), control = el("invite");
+  groupTwinInviteSuggestion({
+    draft, control, group: () => ({ id: "group", account: "owner" }), api, refresh: vi.fn(),
+    status: vi.fn(), fail: vi.fn(), openInvite: () => panel.focusInvite(), t,
+  });
+  draft.value = "@Twin";
+  draft.dispatchEvent(new Event("input"));
+  await flush();
+  control.click();
+  panel.ontoggle();
+  await flush();
+  expect(api.mock.calls.every(([,body]) => body === undefined)).toBe(true);
+  const handle = panel.querySelector("input");
+  expect(document.activeElement).toBe(handle);
+  handle.value = "TigerThong";
+  panel.querySelector("form").requestSubmit();
+  await flush();
+  expect(api).toHaveBeenLastCalledWith("rooms/group/twin", { action:"invite", actor:"owner", handle:"tigerthong" });
 });

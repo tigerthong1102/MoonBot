@@ -103,7 +103,7 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       if (!sameProvider(grant.provider, await provider(key)) || epoch !== version) throw unavailable();
       const signature = sign(null, Buffer.from(generatedGrantMessage(grant)), key.key).toString("hex");
       journal.add(grant);
-      const session = { grant, key, kinds, roomIds: new Set(chosen.map(room => room.id)), used: new Map(), expires: key.expires, deadline: key.deadline, abort: new AbortController() };
+      const session = { grant, key, kinds, handle: grant.provider.delegatedGroup ? chosen[0].handle : undefined, roomIds: new Set(chosen.map(room => room.id)), used: new Map(), expires: key.expires, deadline: key.deadline, abort: new AbortController() };
       active = session;
       try {
         const result = await inbox("twin-generated", { action: "offer", id: grant.id, owner: grant.owner,
@@ -194,7 +194,7 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
         const listing = await inbox("twin-generated?rooms=1");
         const room = listing.owner === key.owner && listing.rooms?.find(candidate => candidate.id === job.room);
         if (!room || !room.title || (job.kind && room.kind !== job.kind) ||
-            (grant.provider.delegatedGroup && (room.kind !== "group" || room.delegatedGroup !== true || room.delegatedRef !== grant.rooms[0])) ||
+            (grant.provider.delegatedGroup && (room.kind !== "group" || room.delegatedGroup !== true || room.delegatedRef !== grant.rooms[0] || room.handle !== session.handle)) ||
             (grant.provider.release && room.recipient !== grant.provider.recipient)) throw unavailable();
         return { room: job.room, title: room.title, kind: room.kind };
       }
@@ -212,8 +212,8 @@ export function createOnlineGenerated({ state, check, checkOnline, profile, gene
       const delegatedGroup = grant.provider.delegatedGroup;
       let question = input.question;
       if (delegatedGroup) {
-        const mention = /^@(?:AI +)?Twin\s+/i.exec(question);
-        if (!mention) return;
+        const mention = /^@(?:Twin\.([a-z][a-z0-9_-]{2,29})|(?:AI +)?Twin)\s+/i.exec(question);
+        if (!mention || (mention[1] && mention[1].toLowerCase() !== session.handle)) return;
         question = question.slice(mention[0].length).trim();
         if (!question) return;
       }

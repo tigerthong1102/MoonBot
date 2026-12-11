@@ -135,3 +135,20 @@ node --experimental-strip-types scripts/verify-twin-inbox-pairing.mjs --generate
 ### Named group missions
 
 Invite the Twin to a group, assign a mission, then approve the displayed terms. Exercise both automatic and per-step replies. Test a mention after a member consents to share earlier posts, then withdraw consent during a pending reply. Check that a plain message causes no generation and a pending reply cannot publish against changed context. Summary mode selects excerpts locally. The generation request limits output to 512 tokens. Group replies produce text. External actions need an authorized automation with the relevant tools.
+### Multiple Twins in one group
+
+Use three distinct fixture accounts. The group owner opens a test group from
+Inbox. The second Twin owner joins, then the group owner gives them admin access
+under the group member controls. Both owners can type `@` in the group composer
+and choose **Invite my AI Twin**. On first use, enter a synthetic handle and
+submit it. Pick distinct case-insensitive handles for the two owners. If
+upgrading an earlier unnamed invitation, set up a fresh grant on its new seat.
+Approve generated replies separately from each paired desktop and Inbox session.
+
+On the third account, type `@`, select a visible Twin, and check that the
+composer inserts `@Twin.<handle>` and discloses that Twin’s provider. Send one
+synthetic question to each Twin. Confirm two correctly attributed replies.
+Then submit a bare `@Twin` question and check the composer asks for a handle.
+Remove one Twin and verify its old handle produces no notice while the other
+Twin can still answer. Use unrelated provider labels in the fixtures so a
+mismatched disclosure is visible.

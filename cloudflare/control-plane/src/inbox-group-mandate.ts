@@ -28,13 +28,14 @@ const currentMandate = `FROM inbox_generated_grants g ${pairing}
   AND json_type(g.provider,'$.mandate')='object' AND g.mandate_approved=1 AND ${live}
   AND NOT EXISTS(SELECT 1 FROM inbox_blocks b WHERE (b.person=?2 AND b.sender=g.owner) OR (b.person=g.owner AND b.sender=?2))`;
 
-export async function groupMandateView(db: D1Database, room: string, viewer: string) {
-  const row = await db.prepare(`SELECT g.id,g.provider,
+export async function groupMandateViews(db: D1Database, room: string, viewer: string) {
+  const { results } = await db.prepare(`SELECT g.id,g.owner,g.provider,
     EXISTS(SELECT 1 FROM inbox_mandate_history h WHERE h.grant_id=g.id AND h.person=?2) AS historyAllowed
-    ${currentMandate}`).bind(room,viewer).first<{id:string;provider:string;historyAllowed:number}>();
-  if (!row) return null;
-  const {name,model,destination,mandate} = JSON.parse(row.provider);
-  return {id:row.id,...groupMandate.parse(mandate),provider:{name,model,destination},historyAllowed:Boolean(row.historyAllowed)};
+    ${currentMandate}`).bind(room,viewer).all<{id:string;owner:string;provider:string;historyAllowed:number}>();
+  return new Map(results.map(row => {
+    const {name,model,destination,mandate} = JSON.parse(row.provider);
+    return [row.owner, {id:row.id,...groupMandate.parse(mandate),provider:{name,model,destination},historyAllowed:Boolean(row.historyAllowed)}];
+  }));
 }
 
 export async function setHistoryConsent(

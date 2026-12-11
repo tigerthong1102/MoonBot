@@ -1,4 +1,4 @@
-import { delegated, invitedRef, twinMention } from "./inbox-group-twin";
+import { delegated, invitedRef, seatHandle, soleTwin, twinAddress, twinMention } from "./inbox-group-twin";
 import { pairing, live, visibleAuthority, budget } from "./inbox-generated-authority";
 export const session = `g.owner=?1 AND g.id=?2 AND k.origin=?3 AND k.desktop_session=?4 AND ${live}`;
 export const manages = `((r.kind='group' AND (r.owner=m.person OR m.admin=1)) OR
@@ -21,23 +21,26 @@ export function noticeScope(room: string, viewer: string, origin: string) {
 }
 const needsDisclosure = `(a.id IS NOT NULL OR json_extract(g.provider,'$.release') IS NOT NULL OR ${wildcardRoom} OR ${delegated})`;
 export const grantedNoticeAtPost = `(SELECT g.id ${noticeScope("?1", "?2", "?8")} AND ?4='text' AND length(?5) BETWEEN 1 AND 1000 AND
-  (NOT (${delegated}) OR ${twinMention('?5')}) AND
+  (CASE WHEN ${delegated} THEN ${twinMention("?5", "r.id", "g.owner")}
+    ELSE r.kind!='group' OR NOT ${twinAddress("?5")} END) AND
   CASE WHEN ${needsDisclosure} THEN EXISTS(SELECT 1 FROM inbox_generated_disclosures d
     WHERE d.grant_id=g.id AND d.token=?7 AND d.room=r.id AND d.viewer=viewer.person) ELSE g.id=?7 END)`;
 
-export async function noticeForViewer(db: D1Database, room: string, viewer: string, origin: string) {
+export async function noticeForViewer(db: D1Database, room: string, viewer: string, origin: string, handle: string | null = null) {
   const candidates = `SELECT g.id FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id AND m.state='active' AND m.muted=0
     JOIN inbox_exact_seats seat ON seat.person=m.person AND seat.room=r.id JOIN inbox_generated_grants g ON g.owner=m.person ${pairing}
-    WHERE r.id=?1 AND k.origin=?3 AND ${live} AND (json_extract(g.provider,'$.release') IS NULL OR (r.kind='direct' AND ?2=json_extract(g.provider,'$.recipient')))
+    WHERE r.id=?1 AND ?4 IS NULL AND k.origin=?3 AND ${live} AND (json_extract(g.provider,'$.release') IS NULL OR (r.kind='direct' AND ?2=json_extract(g.provider,'$.recipient')))
     AND g.after_seq IS NOT NULL AND (${budget}) AND ${manages} AND (${wildcardRoom} OR ((a.id IS NOT NULL OR json_extract(g.provider,'$.release') IS NOT NULL) AND ${matchesRoom}))
     LIMIT 2`;
   const authorizedViewer = `EXISTS(SELECT 1 FROM inbox_members v WHERE v.room=?1 AND v.person=?2 AND v.state='active' AND v.muted=0
     AND v.person!=g.owner AND NOT EXISTS(SELECT 1 FROM inbox_blocks b WHERE (b.person=v.person AND b.sender=g.owner) OR (b.person=g.owner AND b.sender=v.person)))`;
   const bound = noticeScope("?1", "?2", "?3");
-  const args = [room, viewer, origin];
+  const addressed = `AND (CASE WHEN ?4 IS NOT NULL THEN ${delegated} AND ${seatHandle("r.id", "g.owner")}=?4
+    ELSE NOT (${delegated}) OR ${soleTwin("r.id")} END)`;
+  const args = [room, viewer, origin, handle];
   const existing = `SELECT CASE WHEN ${needsDisclosure} THEN (
     SELECT d.token FROM inbox_generated_disclosures d WHERE d.grant_id=g.id AND d.room=r.id AND d.viewer=viewer.person
-    ) ELSE g.id END AS id,g.provider ${bound}`;
+    ) ELSE g.id END AS id,g.provider,${seatHandle("r.id", "g.owner")} AS handle ${bound} ${addressed}`;
   const candidate = `SELECT g.id FROM candidates c JOIN inbox_generated_grants g ON g.id=c.id
     WHERE (SELECT count(*) FROM candidates)=1 AND ${authorizedViewer}
     AND NOT EXISTS(SELECT 1 FROM inbox_generated_rooms old JOIN inbox_generated_grants g ON g.id=old.grant_id ${pairing}
@@ -45,12 +48,12 @@ export async function noticeForViewer(db: D1Database, room: string, viewer: stri
   const current = await db
     .prepare(
       `WITH candidates AS (${candidates}) ${existing} UNION ALL
-    SELECT NULL AS id,NULL AS provider FROM (${candidate}) LIMIT 1`,
+    SELECT NULL AS id,NULL AS provider,NULL AS handle FROM (${candidate}) LIMIT 1`,
     )
     .bind(...args)
-    .first<{ id: string | null; provider: string }>();
+    .first<{ id: string | null; provider: string; handle: string | null }>();
   if (!current || current.id) return current;
-  const result = await db.batch<{ id: string; provider: string }>([
+  const result = await db.batch<{ id: string; provider: string; handle: string | null }>([
     db
       .prepare(
         `DELETE FROM inbox_generated_rooms WHERE room=? AND EXISTS
@@ -66,7 +69,7 @@ export async function noticeForViewer(db: D1Database, room: string, viewer: stri
     db
       .prepare(
         `INSERT OR IGNORE INTO inbox_generated_disclosures(token,grant_id,room,viewer)
-      SELECT ?4,g.id,r.id,viewer.person ${bound} AND ${needsDisclosure}`,
+      SELECT ?5,g.id,r.id,viewer.person ${bound} ${addressed} AND ${needsDisclosure}`,
       )
       .bind(...args, crypto.randomUUID()),
     db.prepare(existing).bind(...args),

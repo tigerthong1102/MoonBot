@@ -29,7 +29,6 @@ export interface PersonWaitsDeps {
 const NOTIFIED_ELSEWHERE: ReadonlySet<PersonWait["kind"]> = new Set(["question", "approval"]);
 const CARD_ROWS: ReadonlySet<Message["kind"]> = new Set(["secret", "signin", "connector", "options"]);
 
-/** A routine's report that ended on a NEEDS INPUT question (automation-reports.ts) asks the person in words, not on a card. */
 const routineReport = (row: Message): boolean =>
   row.role === "bot" && row.kind === "text" && row.automation !== undefined && row.automation.copyOf === undefined;
 const routineAsk = (row: Message): boolean => routineReport(row) && row.automation?.needsYou === true;

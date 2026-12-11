@@ -53,7 +53,6 @@ export interface BurstHostDeps {
   opened(threadId: string, parentThreadId: string): void;
   /** Whom this request came from, in the record's words, for what a turn may reach. */
   origin(burst: BurstRecord): WorkOrigin;
-  /** The level a child opened from `fromThreadId` on `selection` starts at (spawn-level.ts). */
   approval(bot: BotRecord, selection: ModelSelection, fromThreadId: string): NewThreadLevel | undefined;
   /** The model a burst defaults to: the bot's own engine's fast model, or the model of the chat that asked. */
   defaultModel(bot: BotRecord, threadId: string): ModelSelection;

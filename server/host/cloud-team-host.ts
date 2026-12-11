@@ -30,9 +30,7 @@ export interface CloudTeamHostDeps {
   serverProfile?: { read(): ServerProfile | undefined; clear(): void };
   /** Started on a team: each audience's engines get their own home (server/engine-homes). */
   engineHomes?: Pick<EngineHomes, "start">;
-  /** Given the audience rule on a team, for every box (server/host/team-box-scope.ts). */
   box?: { scopeAudiences(scope: BoxAudienceScope | null): void };
-  /** The team's shared folder in each bot's boxes (server/host/team-files-host.ts). */
   teamFiles?: TeamBoxScopeDeps["teamFiles"];
 }
 

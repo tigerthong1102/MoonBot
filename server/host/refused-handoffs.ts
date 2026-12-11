@@ -11,8 +11,6 @@ type Run = { id: string; routineId: string; botId: string };
 type Refused = { target: RosterMember; from: RosterMember };
 /** Who each run was refused by, per run and per bot: another run's late answer is never this run's. */
 type Refusals = Map<string, Map<string, Refused>>;
-/** The statuses a run still to finish has: the repo's own set of unfinished rows (routine-run-history.ts, routine-due.ts).
- * Every other status ends the run, and a run that has ended never calls `take()` again. */
 const NOT_FINISHED: ReadonlySet<RoutineRunStatus> = new Set<RoutineRunStatus>(["queued", "running", "waiting"]);
 /** Whether the run with this status can still say a refusal: it has a row the manager would hand `take()`, and has not ended. */
 const canSpeak = (status: RoutineRunStatus | undefined): boolean => status !== undefined && NOT_FINISHED.has(status);

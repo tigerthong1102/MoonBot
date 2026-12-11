@@ -34,8 +34,7 @@ export interface CloudLendingTurnsDeps {
   lifts?: () => Pick<ReturnType<typeof createLendingLifts>, "raise" | "declined" | "outsideAllowed" | "checkBackAllowed"> | null;
   /** Work a bot handed into this conversation since `since`: made, or run, after then. Not the conversation's own turns, nor what they hand on. */
   handedSince?(threadId: string, since: number): boolean;
-  /** A routine's run was refused the lent computer only because its routine isn't confirmed as the owner's
-   * (host/refused-lending.ts): `used` when it tried to use the computer, not only to list it. */
+   // An unconfirmed routine cannot use the owner’s lent computer.
   routineRefused?(threadId: string, runId: string, routineName: string, used: boolean): void;
 }
 

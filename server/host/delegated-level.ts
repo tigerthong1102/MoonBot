@@ -21,7 +21,7 @@ export interface DelegatedLevelDeps {
   guestDriven: (threadId: string) => boolean;
   /** Outside lineage inherits nothing (docs/runtime-contract.md §3). */
   handsNoLevel: (threadId: string) => boolean;
-  /** `target` is reached from `from` across audiences by the department bridge alone (personal-reach.ts bridgeOnly). */
+  // Across audiences, the department bridge is the only permitted path.
   bridged: (from: BotRecord, target: BotRecord) => boolean;
 }
 
@@ -57,9 +57,6 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
     return level ? { level, chief: above.chief, chiefMode } : null;
   }
 
-  /** The teammate's thread switches to the level the work came down with, keeps it, and says so once. A thread this hand-off
-   * just `opened` already took the sending conversation's level (spawn-level.ts): the Chief's is measured against the
-   * teammate's own, replaces it unless that is higher, and says so. */
   function apply(from: BotRecord, fromThreadId: string, fromNodeId: string | undefined, target: BotRecord, threadId: string, opened = false): void {
     const parentId = fromNodeId ? deps.node(fromNodeId)?.parentId : undefined;
     const own = deps.turnLevel(opened ? target : store.projectBotForTask(target.id, threadId) ?? target, false, threadId);

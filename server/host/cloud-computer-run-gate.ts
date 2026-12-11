@@ -12,8 +12,6 @@ const MAX_ROUTINES = 500;
 const ENDED = new Set<CloudComputerRecoveryState>(["needs-person", "unreachable", "capped"]);
 const SLEEPING = new Set(["archived", "archiving"]);
 
-/** `wakeRetries`: how often the run was queued again because its computer did not wake (routine-wake-retry.ts); it counts
- * only while the run has not started since (`startedAt`, `retried`). */
 export interface RunLike { routineId: string; botId: string; target: string; runOn?: string; computer?: string; wakeRetries?: number; startedAt?: number; retried?: string }
 interface Machine { id: string; state: string }
 

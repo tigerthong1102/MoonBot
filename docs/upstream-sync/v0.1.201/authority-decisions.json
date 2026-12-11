@@ -1818,24 +1818,26 @@
   },
   "server/host/bot-link-host.ts": {
     "category": "stronger_startupbot",
-    "reason": "Checks the owner’s live session and single-owner state after asynchronous pairing. A forbidden, malformed or upstream service origin cannot receive credentials from a new link, an existing link or a deferred close. Peer ownership is checked again before incoming file publication.",
+    "reason": "Checks the owner’s live session and single-owner state after asynchronous pairing. A forbidden, malformed or upstream service origin cannot receive credentials from a new link, an existing link or a deferred close. Peer ownership is checked again before incoming file publication. Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
     "evidence": [
       "server/bot-link/dial.test.ts",
       "server/bot-link/link-dial.test.ts",
       "server/bot-link/link-crossing.test.ts",
-      "server/bot-link/dial-files.test.ts"
+      "server/bot-link/dial-files.test.ts",
+      "server/bot-link-own.e2e.test.ts"
     ],
-    "candidate_sha256": "253dac3f8a05ba4ee481547e88be576cc0f824afe2313a7f2808f763def40dda"
+    "candidate_sha256": "24ed5f279def5d0362c4e9909a6e4ce0a03cdeb9e32ddf968c2d77a398fe860d"
   },
   "server/host/bot-link-rooms.ts": {
     "category": "stronger_startupbot",
-    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work. Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
     "evidence": [
       "server/bot-link/link-crossing.test.ts",
       "server/bot-link/link-dial.test.ts",
-      "server/bot-link/dial-files.test.ts"
+      "server/bot-link/dial-files.test.ts",
+      "server/bot-link.e2e.test.ts"
     ],
-    "candidate_sha256": "3d1ea9d72878dc2626dd4d95325449746fbe510ee6121c6487d7c08cce6243ba"
+    "candidate_sha256": "fae1141d5a68a57ee3c2795df53fa72f446921eaf575c3e8da83f247f80cfa0e"
   },
   "server/host/brief-cards.ts": {
     "category": "imported_unchanged",
@@ -1885,13 +1887,13 @@
   },
   "server/host/delete-leftovers.ts": {
     "category": "stronger_startupbot",
-    "reason": "Combines the retained-upload inventory with attachment references in stored transcripts before bot deletion. The cleanup fixture checks removal of owned data and isolation of surviving files.",
+    "reason": "Combines the retained-upload inventory with attachment references in stored transcripts before bot deletion. The cleanup fixture checks removal of owned data and isolation of surviving files. Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
     "evidence": [
       "server/host/delete-leftovers.ts",
       "server/host/delete-leftovers.test.ts",
       "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
     ],
-    "candidate_sha256": "a6ecef1b41801b8cc87ebfb6ef0800948776dad4a2a314f0b96e3cff220ab243"
+    "candidate_sha256": "ae83ccb34de86ad002db834747f31110f0ed388bf38cbc1ceb197d09d68432aa"
   },
   "server/host/desktop-approval-grant.ts": {
     "category": "stronger_startupbot",

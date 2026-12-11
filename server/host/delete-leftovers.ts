@@ -42,13 +42,11 @@ export interface DeleteLeftoversDeps {
     /** Set here: the store calls it before it tries to delete these conversations. */
     threadsGoing: (threadIds: readonly string[]) => void;
   };
-  /** Which uploads no remaining message names: one pass over the transcripts for them all (attachment-references.ts). */
   references: Pick<AttachmentReferences, "removeUnreferenced">;
   retainedUploads?(threadId: string): readonly string[];
   /** Stored names something other than a transcript uses (pictures, routines' files, files on their way into a turn);
    * null while that cannot be read, and then no upload is removed. */
   keptAttachments(): ReadonlySet<string> | null;
-  /** Removes these stored uploads, by name (attachments.ts deleteAttachments). */
   deleteAttachments(names: readonly string[]): void;
   engineFolders(): EngineSessionFolders;
   layers: MemoryLayerRecords;

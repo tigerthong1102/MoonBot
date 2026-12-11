@@ -21,7 +21,6 @@ export function createWaitWords(deps: WaitWordsDeps): EngineWaits & { queued(thr
     text(threadId, { first, running, ahead, limit, server }) {
       const language = deps.language(threadId);
       if (server) return limit !== undefined ? serverLine(language, first ? "server.room.turns" : "server.room.turnsStill", { limit, ahead }) : serverLine(language, first ? "server.room.wait" : "server.room.still", { running, ahead });
-      // A limit on a Cloud that is not on Starter is the Cloud's own (cloud-turn-cap.ts): the plan's line would name the wrong one.
       if (limit !== undefined && !deps.starter()) return serverLine(language, first ? "server.room.turns" : "server.room.turnsStill", { limit, ahead });
       if (limit !== undefined) return serverLine(language, first ? "server.planTurns.wait" : "server.planTurns.still", { limit, ahead });
       if (!first) return serverLine(language, "server.memory.still", { running, ahead });

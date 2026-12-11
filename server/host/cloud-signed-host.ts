@@ -33,20 +33,17 @@ export interface CloudSignedHostDeps {
   plan?: (cancelled: boolean) => void;
   /** Which plan this Cloud is on now (the Admin's signed request). */
   planTier?: (tier: string) => void;
-  /** The limits the Admin sets for this Cloud (host/cloud-turn-cap.ts); what is in force after them is sent back. */
   planLimits?: (limits: unknown) => unknown;
   /** Tests: the clock watch to use instead of the home's own (which measures over the network and is registered for wakes). */
   clock?: CloudClock;
 }
 
 export function createCloudSignedHost(deps: CloudSignedHostDeps): { cloudHealth: CloudHealth | null; cloudSigned: ReturnType<typeof createCloudSignedRoutes> | null } {
-  // Each completed storage pass the health read sees is kept for the diagnose read's growth figures (perf/storage-history.ts).
   const history = deps.cloudHome ? createStorageHistory({ dataDir: deps.health.dataDir }) : null;
   const storage = deps.health.storage;
   const health = storage && history ? { ...deps.health, storage: () => { const report = storage(); try { history.note(report); } catch {} return report; } } : deps.health;
   const cloudHealth = deps.cloudHome ? createCloudHealth({ ...health, box: deps.box }) : null;
   const diagnose = cloudHealth ? createCloudDiagnose({ health: cloudHealth, storage: storage ?? (() => null), history, dataDir: deps.health.dataDir, ...(process.env.HOME ? { home: process.env.HOME } : {}) }) : null;
-  // The home's clock against its Admin and two hosts of its own (server/cloud-clock.ts); wakes reach it through cloud-power.ts.
   const clock = deps.cloudHome ? deps.clock ?? createCloudClock({ origins: clockSources(deps.cloudHome.adminOrigin), kick: clockKicker(), log: (line) => console.warn(line), skewS: CLOUD_PAIRING_SKEW_S }) : null;
   if (clock && !deps.clock) registerCloudClock(clock);
   const cloudSigned = deps.cloudHome && cloudHealth

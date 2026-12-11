@@ -21,7 +21,6 @@ export function createOwnThreads(deps: Pick<SpawnLevelDeps, "sourceLevel" | "may
   /** Why turn start would run a thread chosen on `selection` on the bot's own model instead. */
   givesWay(selection: ModelSelection, botModel: ModelSelection): ThreadModelFallback | null;
   modelName(selection: ModelSelection): string;
-  /** Why an engine can't run now and how the person connects it (engine-hints.ts). */
   hint(instanceId: string): EngineHint;
   /** Engines whose saved settings could not be read. */
   broken?(): ReadonlyArray<{ name: string; hint: EngineHint }>;
@@ -29,7 +28,6 @@ export function createOwnThreads(deps: Pick<SpawnLevelDeps, "sourceLevel" | "may
   localOnce?(engines: readonly MenuEngine[]): { engines: MenuEngine[]; also?: string };
 }) {
   const { store } = deps;
-  /** The level a new thread opened from a conversation starts at (spawn-level.ts). */
   const levelFor = createSpawnLevel({ ...deps, driverKind: (instanceId) => deps.registry.cliTarget(instanceId)?.driverKind });
   const own = (requester: Omit<Placed, "threadId">, child: Omit<Placed, "threadId">) =>
     requester.botId === child.botId && !requester.groupId && !child.groupId;

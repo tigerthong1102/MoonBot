@@ -50,9 +50,7 @@ export interface TeamMemberLeftDeps {
   deleteTasks(botId: string, threadIds: string[]): { deleted: string[] } | null;
   /** The app's own deletion of a bot (its chats, notes and folder), MausBot included; false when it could not. */
   deleteBot(botId: string): Promise<boolean>;
-  /** Which uploads no remaining message names: one pass over the transcripts for them all (attachment-references.ts). */
   references: Pick<AttachmentReferences, "removeUnreferenced">;
-  /** Removes these stored uploads, by name (attachments.ts deleteAttachments). */
   deleteAttachments(names: readonly string[]): void;
   eraseBrowsers(audience: Audience): Promise<boolean>;
   /** Their own connections, keys and MCP sign-ins (team-connections.ts). */

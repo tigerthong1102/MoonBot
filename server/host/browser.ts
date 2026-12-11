@@ -153,7 +153,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     max: deps.browsersAtOnce ?? (() => defaultBrowserRoomSize()),
     spare: (session) => spareForRoom(agentBrowserRuntime.spare(session), { holds: !turnResources.free(`browser:${session}`), idleMs: idleMs() }),
     close: (session) => agentBrowserRuntime.closeIfIdle(session, 1),
-    // Short of room for its processes, an idle engine goes before this browser waits or is refused (session-idle.ts).
     ...(processRoom ? { admit: async (session: string, admitted?: (rollback: () => void) => void) => {
       if (processBudget.short(BROWSER_TASKS, 0)) await deps.engineMemory?.reclaimIdle?.().catch(() => false);
       return processRoom.enter(session, admitted);
@@ -196,7 +195,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     url: (port) => relay(port, { action: "cdp_url" }, { timeoutMs: 5_000, maxBytes: 65_536 }).then((answer) => answer.data?.cdpUrl),
   } });
   const host: HostKind = DESKTOP_MANAGED ? "desktop" : CLOUD_HOME || existsSync("/.dockerenv") ? "container" : "server";
-  // per-bot: a bot's browser, kept for any of its conversations; shorter as the server runs short of room (session-idle.ts).
   const idleMs = () => {
     const configured = browserIdleMs(cfg, { cloudHome: Boolean(CLOUD_HOME) });
     return idleAfter(configured, Math.min(configured, BROWSER_IDLE_FLOOR_MS), deps.engineMemory?.roomFactor?.() ?? 1);
@@ -455,7 +453,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     },
   };
   // Linux servers only: there a browser's proportional size can be read, and its memory is the home's. A Cloud home's root
-  // supervisor may also have put the bots' Chrome under a kernel memory limit (browser/memory-cgroup.ts).
+  // supervisor may also have put the bots' Chrome under a kernel memory limit.
   const browserGroup = process.platform === "linux" ? browserCgroupDir(process.env[BROWSER_CGROUP_ENV]) : null;
   const browserCeiling = process.platform === "linux" && !DESKTOP_MANAGED ? createBrowserCeiling({
     ...(browserGroup ? {
@@ -784,8 +782,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     return existsSync(browserDaemonFile(browserRuntimeEnv({ ...spec?.env, AGENT_BROWSER_SESSION: session }), ".pid"));
   }
   const browserDaemons = createBrowserDaemons();
-  /** Each running agent-browser daemon (its session's pid file) with the bots whose browser it is: one bot's own, or a
-   * profile's several bots share. For the per-bot footprint (perf/bot-footprint.ts): one small file read a session. */
   function browserOwners(): Array<{ pid: number; start?: string; session: string; botIds: string[]; kind: "browser" }> {
     return [...usedBrowserSessions].flatMap(([session, spec]) => {
       // A browser attached to the person's own Chrome is theirs, not a bot's.
@@ -800,16 +796,14 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       }
       let pid: number;
       try { pid = Number(readFileSync(browserDaemonFile(browserRuntimeEnv({ ...spec.env, AGENT_BROWSER_SESSION: session }), ".pid"), "utf8").trim()); } catch { return []; }
-      // Only a pid checked to run this session's daemon (the file may outlive it on a Cloud's volume): browser-daemons.ts.
+      // A stale pid file must never authorize closing an unrelated process.
       const daemon = browserDaemons.owner(spec.command, session, pid);
       if (!daemon) return [];
       const botIds = store.bots.filter((bot) => browserSessionsOf(bot.id, bot.browserProfile).includes(session)).map((bot) => bot.id);
       return [{ ...daemon, session, botIds, kind: "browser" as const }];
     });
   }
-  /** Closes the browsers of the conversations whose engine the memory cap stopped (bot-memory-cap.ts), as one stopped for
-   * memory is: each conversation's own session, so on a Team Cloud the same bot's browsers for other members stay open;
-   * never one on the person's own Chrome, never a profile another bot uses. */
+  // Preserve the person's Chrome, other members' sessions and any profile another bot uses.
   async function closeCapBrowsers(threadIds: readonly string[]): Promise<void> {
     const sessions = new Map<string, Spec>();
     for (const threadId of threadIds) {
@@ -839,7 +833,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       await sleep(2_000);
     }
   }
-  // Memory relief's early close of unused browsers (host/browser-reclaim.ts): attached and Chrome-engine ones never.
+  // Attached browsers and Chrome-engine sessions are exempt from idle reclamation.
   const browserReclaim = createBrowserReclaim({
     candidates: (busy) => {
       const busySessions = new Set(busy.flatMap((threadId) => threadBrowser(threadId)?.session ?? []));

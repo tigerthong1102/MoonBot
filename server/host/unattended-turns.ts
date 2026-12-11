@@ -71,7 +71,7 @@ function over(turn: Counted, limits: UnattendedLimits): Stop | undefined {
 }
 
 export function createUnattendedTurns(deps: UnattendedTurnDeps): UnattendedTurns {
-  // Monotonic: a clock set forward (server/cloud-clock-keeper.ts) or a computer asleep is not time a turn worked.
+  // Wall-clock adjustments and suspend time must not count as active work.
   const now = deps.now ?? (() => performance.now());
   const limits = deps.limits ?? (() => unattendedLimits());
   const loops = createLoopGuard({ ...deps, settings: (threadId) => deps.settings(deps.unattended(threadId)) });

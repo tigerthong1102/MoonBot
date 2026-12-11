@@ -15,7 +15,6 @@ export interface RoutineAppAsksDeps extends Pick<ConnectCardSettleDeps, "threads
   apps: ReadonlyArray<{ slug: string; label: string }>;
   /** Which of these apps are connected now. */
   connected(slugs: string[]): Promise<ReadonlySet<string>>;
-  /** Questions not written yet because their chat is busy (automation-reports.ts heldAsks / settleHeld). */
   held?: { asks(): Array<{ runId: string; text: string }>; settle(runId: string): void };
 }
 

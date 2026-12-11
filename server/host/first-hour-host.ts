@@ -51,7 +51,6 @@ export interface FirstHourHostDeps {
   cfg: AppConfig;
   dataDir: string;
   proactive: Pick<Proactive, "brief">;
-  /** A move into this Cloud is running: its lease is held (cloud-send-lease.ts), unless a test says otherwise. */
   moving?(): boolean;
   /** The person pressed Stop on the turn running in this chat. */
   stopped?(threadId: string): boolean;

@@ -60,8 +60,7 @@ export interface LinkedRoomsDeps {
   opener?(botId: string, threadId: string): HandoffOpener | undefined;
   /** After a member's answer is in the room: the members it names take their turns, as after any member's answer. */
   follow?(groupId: string, threadId: string, speaker: BotRecord, text: string, hop: number, source: HandoffView): void;
-  /** Security: why what is said in this room thread now is not the owner's own to send to another place
-   * (server/bot-link/owner-lineage.ts), or null. A room's turn for a far member never goes while it answers. */
+   // A room may send work to a far member only when its history belongs to the owner.
   stays?(threadId: string): string | null;
   maxHops?: number;
   now?: () => number;

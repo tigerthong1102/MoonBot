@@ -1,9 +1,9 @@
-// Security invariant: a Team Cloud person's own MausBot reaches past its audience (bot-visibility.ts sameAudience) only
+// Security invariant: a Team Cloud person's own MausBot reaches past its audience only
 // to the team bots that person may chat with, only from a chat private to them, and only with their own request behind
 // the turn. The work opens in a thread private to that same person, so nothing of it reaches a shared chat, a room, the
 // team's notes, another member or an admin. It never widens what the person could do themselves: a bot they cannot see
 // is never named to it, a bot they can only view is refused, and reaching a bot grants no authority over it.
-// Separately, when an admin explicitly enables inter-department coordination (shared/departments.ts), non-personal
+// Separately, when an admin explicitly enables inter-department coordination, non-personal
 // department bots may bridge across linked departments while keeping private personal bots strictly isolated.
 // Security invariant: work that crosses only by that bridge carries nothing of the sender's people. It opens in a thread
 // private to nobody and acts for nobody, so no person's own connections, vault or lent computer reach it, and it takes

@@ -49,8 +49,6 @@ export interface CloudComputerPowerDeps {
   readiness?: Pick<BoatReadiness, "awaitAnswer">;
   /** Where a wake or a create is noted, so a computer is never set aside within its first half hour unseen. */
   health?: Pick<BoatHealth, "woke">;
-  /** A computer woken or created for a turn stayed silent past the wake's patience: restart it, then set it aside
-   * within every guard (server/boat-recovery.ts). Absent, such a computer is only reported. */
   wakeTimedOut?(owner: string, boxId: string, ctx: WakeTimeoutContext): Promise<WakeTimeoutOutcome>;
 }
 

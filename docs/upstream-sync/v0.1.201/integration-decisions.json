@@ -2211,11 +2211,12 @@
   },
   "server/host/connect-card-settle.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the connect card settle header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the connect card settle header. All source bytes following that header match the reviewed integration checkpoint. Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "server/host/connect-card-settle.test.ts"
     ],
-    "candidate_sha256": "b8ed05766e390e4bb6aaf7590d48f356d28f36fbd5b0f1501a05429d618ee974"
+    "candidate_sha256": "c580935c7ad6f1b9e1e438f8d74b8e892e304712077308da8ed5856f9fcfa993"
   },
   "server/host/connector-gate-host.test.ts": {
     "category": "imported_with_adaptation",
@@ -2655,11 +2656,12 @@
   },
   "server/host/team-member-left.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the team member left header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the team member left header. All source bytes following that header match the reviewed integration checkpoint. Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "server/host/team-member-left.test.ts"
     ],
-    "candidate_sha256": "cec30b88ffc44fa6487009a95dc732f8cf03193fddb3c3f4e65b8d686e0dd100"
+    "candidate_sha256": "ca985fd958de991c032a50cc1db9f763e0b7129b43d55cf43069db190ed59919"
   },
   "server/host/teammate-skills-host.ts": {
     "category": "imported_with_adaptation",
@@ -2998,8 +3000,8 @@
     "evidence": [
       "server/host/cloud-computer-run-gate.test.ts"
     ],
-    "reason": "Retain the module boundary expressed by this header: An unanswered computer call may have completed its side effect. Losing the response must not cause the unattended run to replay it. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
-    "candidate_sha256": "b7492fbfdad2fce32bbe8743758963bc7ec32eb55b5ffeb57958d655de4f0e59"
+    "reason": "Retain the module boundary expressed by this header: An unanswered computer call may have completed its side effect. Losing the response must not cause the unattended run to replay it. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint. Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "candidate_sha256": "b8d58bd7d9ec639790d9063f92e2b561a30d7ed0c4bff39a1b8845d38f7cbd39"
   },
   "server/routine-due.ts": {
     "category": "imported_with_adaptation",
@@ -3861,5 +3863,125 @@
       "server/shared-computers.gate.test.ts"
     ],
     "candidate_sha256": "adc66eaff612cf9f731bc9c65b8bbe251e3f0e327dd9fb1950acab8b57293c82"
+  },
+  "server/host/browser.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/browser.test.ts"
+    ],
+    "candidate_sha256": "adfc9547bb354c4f69092af93477d698e368ec7dbc45e09c508788c3ba1b29dd"
+  },
+  "server/host/burst-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/burst-host.test.ts"
+    ],
+    "candidate_sha256": "0680b7248f05dd49e1ac49fadd524e0167db230a51d821d7b9f53c72f655d4cd"
+  },
+  "server/host/cloud-computer-power.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/cloud-computer-power.test.ts"
+    ],
+    "candidate_sha256": "aee5d6f65f10d7230099a184288af277d36c7afaac122fd42a91cda6f8a7175f"
+  },
+  "server/host/cloud-lending-turns.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/cloud-lending-turns.test.ts"
+    ],
+    "candidate_sha256": "a464e56be120e89edcbc1fcf14e994aa2f02a9d8d2b0d6ffd380cced0d349f17"
+  },
+  "server/host/cloud-signed-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/routes/cloud-signed-plan.test.ts"
+    ],
+    "candidate_sha256": "d39cc4d074de39a1f87b8ccadcfcb3cd2dd0fb7523dc42660b93ae9b7554ed26"
+  },
+  "server/host/cloud-team-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/cloud-team-host.test.ts"
+    ],
+    "candidate_sha256": "fd8343f4027a969fa9bf14d465f14b16de155b935e9952156a39805b966ec304"
+  },
+  "server/host/delegated-level.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/delegated-level.test.ts"
+    ],
+    "candidate_sha256": "2b1887a7cea58dbca7098f79e418cd96079149d188471f0bdc5405f38873c7e5"
+  },
+  "server/host/first-hour-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/first-hour.e2e.test.ts"
+    ],
+    "candidate_sha256": "be6dbd334555c1f458997d91b43978349faaaa16c93ab2f566c034c21bf90529"
+  },
+  "server/host/own-threads.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/bot-link-own.e2e.test.ts"
+    ],
+    "candidate_sha256": "f1741053309d1f01ec7de642be2376ddd8f7cb2a727d11ddb1a650e6af6ca138"
+  },
+  "server/host/person-waits.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/person-waits.test.ts"
+    ],
+    "candidate_sha256": "112fb395eceb68772e19c2dbd2bf789839baa96243af828425cea88fc684725d"
+  },
+  "server/host/personal-reach.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/personal-reach.test.ts"
+    ],
+    "candidate_sha256": "3c67552e240b53c7f09043e66f3cf000226a494f5c37fcff6f56454bc64025df"
+  },
+  "server/host/refused-handoffs.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/refused-handoffs.test.ts"
+    ],
+    "candidate_sha256": "59f30ae9cd2a6464bc8078a9d4ca496d4841f2193c1f3e460336a108fea3daa4"
+  },
+  "server/host/team-messages.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/team-messages.test.ts"
+    ],
+    "candidate_sha256": "89ab9eb26373b51ed873edb8fa8b56a430403701bd2b03f20968807f778214f8"
+  },
+  "server/host/unattended-turns.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/unattended-turns.test.ts"
+    ],
+    "candidate_sha256": "898019cfea72fc2fa162cc772b390f238c92dac2d648ac847d7e48c226435436"
+  },
+  "server/host/wait-words.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Remove cross-file implementation notes; preserve the security and platform requirements in the host.",
+    "evidence": [
+      "server/host/wait-words.test.ts"
+    ],
+    "candidate_sha256": "1c32b2f0c15017ed3c53f585376591b515ac01c5dd873ebaa0867f38c9b1f0d8"
   }
 }

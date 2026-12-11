@@ -117,8 +117,10 @@ public enum TranscriptRow: Identifiable, Hashable, Sendable {
 }
 
 public func rosterPreview(_ messages: [Message], detail: ActivityDetail) -> String {
-    guard let last = transcriptRows(messages, detail: detail).last(where: { $0.kind != .digest }) else { return "" }
-    switch last {
+    guard let last = messages.last(where: { $0.kind != .digest && (detail != .hidden || $0.kind != .activity) }) else { return "" }
+    guard detail == .reduced, last.kind == .activity, last.tool?.ok != false else { return previewText(of: last) }
+    guard let row = transcriptRows(messages, detail: detail).last(where: { $0.kind != .digest }) else { return "" }
+    switch row {
     case let .message(message):
         return previewText(of: message)
     case let .activityRun(items):

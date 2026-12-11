@@ -336,7 +336,7 @@ struct ChatView: View {
                     guard let last = transcript.last else { return }
                     withAnimation { proxy.scrollTo(last.id, anchor: .bottom) }
                 }
-                .onChange(of: session.state.streaming[threadId]?.count ?? 0) { _, length in
+                .onChange(of: session.state.streaming[threadId]?.utf8.count ?? 0) { _, length in
                     guard length > 0 else { return }
                     proxy.scrollTo(Self.liveBubbleId, anchor: .bottom)
                 }

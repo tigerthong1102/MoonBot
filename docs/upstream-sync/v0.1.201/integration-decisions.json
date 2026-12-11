@@ -4213,5 +4213,14 @@
       "docs/upstream-sync/v0.1.201/reference/android-roster.json"
     ],
     "candidate_sha256": "a65a9fce2a55f56d4fccc82fd246e0885db81876b707fd8d78891c24e1a7935c"
+  },
+  ".github/workflows/dev-workspace-smoke.yml": {
+    "category": "imported_with_adaptation",
+    "reason": "Use the signed Ubuntu 24.04 package index for the Ubuntu-provided OpenSSH and busybox test dependencies; unrelated runner feeds do not participate in this job.",
+    "evidence": [
+      "scripts/smoke-task-hosts.sh",
+      ".github/workflows/dev-workspace-smoke.yml"
+    ],
+    "candidate_sha256": "bd9e379a34260b95e724966a3ba1056f06494400c7e9be22db466d6233382a71"
   }
 }

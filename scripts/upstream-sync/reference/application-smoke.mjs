@@ -67,9 +67,9 @@ export function mouthFrame() { throw Error("The reference harness does not rende
   if (process.argv[4] === "--resources") {
     const { measureResources } = await import("./application-resources.mjs");
     await measureResources({ roots, report, destination });
-  } else if (["--original-suites", "--recovery-suites"].includes(process.argv[4])) {
+  } else if (["--original-suites", "--recovery-suites", "--engine-suites"].includes(process.argv[4])) {
     const { compareOriginalSuites } = await import("./original-suites.mjs");
-    compareOriginalSuites({ roots, workspace, report, destination, recovery: process.argv[4] === "--recovery-suites" });
+    compareOriginalSuites({ roots, workspace, report, destination, group: process.argv[4] });
   } else if (["--phases", "--immediate", "--cpu"].includes(process.argv[4])) {
     const { measurePhases } = await import("./application-phases.mjs");
     await measurePhases({ roots, workspace, report, destination });

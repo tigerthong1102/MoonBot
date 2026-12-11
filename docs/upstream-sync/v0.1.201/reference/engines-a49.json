@@ -1,0 +1,88 @@
+{
+  "reference": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "candidate": "a49bdf0b1a4c4ff7dd86b44b108cf0e579396056",
+  "versions": {
+    "vitest": "4.1.12",
+    "react": "19.2.8",
+    "happy-dom": "21.0.4"
+  },
+  "conditions": "Original filtered vendor test files executed verbatim in both trees. Fresh application data and homes, same candidate dependency installation.",
+  "fixtures": {
+    "server/drivers/acp/grok-session.test.ts": "2e79b5caea3c01ffc9d8be5089c4ad593366e8732e944bc7610b337eb5fe284e",
+    "server/drivers/acp/session-modes.test.ts": "6c24a023f53bbb5534f60e022b33b1ac7f3980fc65564f01b1982c147f8f7499",
+    "server/drivers/acp/session-reports.test.ts": "553936b4c73a883a1480b79001190f982832623fdb0dc5f79338683d55243e3d",
+    "server/drivers/chat-parallel-tools.test.ts": "076fbe23893c8f5aac8d62e113a21039458b5b83f6e0425ab14bf9a502a6cd1e",
+    "server/drivers/claude-context-usage.test.ts": "25f67de79037dfecbdeb37afb97bb2055f7c348a9d95c9312f206616f8629245",
+    "server/drivers/openai-chat-local-model.test.ts": "4150d273613b236c373e061f6114063680fc110260ee87ac62990750a77de13a",
+    "server/drivers/pi-session-recovery.test.ts": "3219f4e14daba7ec3f170aa823a7c49a1ff317fa9354afc0fbd714d3e42ecdf8",
+    "server/drivers/pi-session-spawn.test.ts": "a898e93d019143d01df7a460362336b5422e1d8df6b71c0ac80bc5609bea16ef",
+    "server/drivers/mcp-lazy-catalog.test.ts": "ad4058d80591342aad738684b30b2a27e85c4e82407aa11811e8f339c51e6373",
+    "server/host/routine-script-host.test.ts": "1c791e5a76ef14b62e715e14c285013a726e2f56d9af26c7df1bef85def06cf6",
+    "server/host/routine-script-tools.test.ts": "7093aadc63f0c6a60940baf224d51161c239d42e0f8ff6135908d17486611a40",
+    "server/webhook-idempotency.test.ts": "4a4b7cea5a4d3516e4e1be1e1b21bb42d0710f3a7a72ecb4468b69d110cb5534",
+    "server/webhook-payload-filter.test.ts": "65df135260356116a466a80c1993658d85d2c2fbaa8871ab7d6b0ee56fea94fd"
+  },
+  "actualDifferences": [],
+  "results": {
+    "reference": {
+      "exit": 0,
+      "passed": 107,
+      "failed": 0,
+      "suites": {
+        "server/webhook-idempotency.test.ts": 9,
+        "server/webhook-payload-filter.test.ts": 8,
+        "server/drivers/chat-parallel-tools.test.ts": 2,
+        "server/drivers/claude-context-usage.test.ts": 6,
+        "server/drivers/mcp-lazy-catalog.test.ts": 3,
+        "server/drivers/openai-chat-local-model.test.ts": 19,
+        "server/drivers/pi-session-recovery.test.ts": 6,
+        "server/drivers/pi-session-spawn.test.ts": 3,
+        "server/host/routine-script-host.test.ts": 4,
+        "server/host/routine-script-tools.test.ts": 8,
+        "server/drivers/acp/grok-session.test.ts": 14,
+        "server/drivers/acp/session-modes.test.ts": 6,
+        "server/drivers/acp/session-reports.test.ts": 19
+      }
+    },
+    "candidate": {
+      "exit": 0,
+      "passed": 107,
+      "failed": 0,
+      "suites": {
+        "server/webhook-idempotency.test.ts": 9,
+        "server/webhook-payload-filter.test.ts": 8,
+        "server/host/routine-script-host.test.ts": 4,
+        "server/host/routine-script-tools.test.ts": 8,
+        "server/drivers/chat-parallel-tools.test.ts": 2,
+        "server/drivers/claude-context-usage.test.ts": 6,
+        "server/drivers/mcp-lazy-catalog.test.ts": 3,
+        "server/drivers/openai-chat-local-model.test.ts": 19,
+        "server/drivers/pi-session-recovery.test.ts": 6,
+        "server/drivers/pi-session-spawn.test.ts": 3,
+        "server/drivers/acp/grok-session.test.ts": 14,
+        "server/drivers/acp/session-modes.test.ts": 6,
+        "server/drivers/acp/session-reports.test.ts": 19
+      }
+    },
+    "candidateOwnTests": {
+      "exit": 0,
+      "passed": 107,
+      "failed": 0,
+      "suites": {
+        "server/webhook-idempotency.test.ts": 9,
+        "server/webhook-payload-filter.test.ts": 8,
+        "server/drivers/chat-parallel-tools.test.ts": 2,
+        "server/drivers/claude-context-usage.test.ts": 6,
+        "server/drivers/mcp-lazy-catalog.test.ts": 3,
+        "server/drivers/openai-chat-local-model.test.ts": 19,
+        "server/drivers/pi-session-recovery.test.ts": 6,
+        "server/drivers/pi-session-spawn.test.ts": 3,
+        "server/host/routine-script-host.test.ts": 4,
+        "server/host/routine-script-tools.test.ts": 8,
+        "server/drivers/acp/grok-session.test.ts": 14,
+        "server/drivers/acp/session-modes.test.ts": 6,
+        "server/drivers/acp/session-reports.test.ts": 19
+      }
+    }
+  }
+}

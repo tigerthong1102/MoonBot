@@ -39,8 +39,26 @@ const recoverySuites = [
   "src/components/bot-settings/skill-import.dom.test.ts",
 ];
 
-export function compareOriginalSuites({ roots, workspace, report, destination, recovery }) {
-  const suites = recovery ? recoverySuites : originalSuites;
+const engineSuites = [
+  "server/drivers/acp/grok-session.test.ts",
+  "server/drivers/acp/session-modes.test.ts",
+  "server/drivers/acp/session-reports.test.ts",
+  "server/drivers/chat-parallel-tools.test.ts",
+  "server/drivers/claude-context-usage.test.ts",
+  "server/drivers/openai-chat-local-model.test.ts",
+  "server/drivers/pi-session-recovery.test.ts",
+  "server/drivers/pi-session-spawn.test.ts",
+  "server/drivers/mcp-lazy-catalog.test.ts",
+  "server/host/routine-script-host.test.ts",
+  "server/host/routine-script-tools.test.ts",
+  "server/webhook-idempotency.test.ts",
+  "server/webhook-payload-filter.test.ts",
+];
+
+const groups = { "--original-suites": originalSuites, "--recovery-suites": recoverySuites, "--engine-suites": engineSuites };
+
+export function compareOriginalSuites({ roots, workspace, report, destination, group }) {
+  const suites = groups[group];
   const results = {};
   const fixtures = {};
   const productFixtures = {};

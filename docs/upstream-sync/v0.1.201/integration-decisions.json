@@ -1885,12 +1885,12 @@
   },
   "server/host/team-files-windows.ts": {
     "category": "stronger_startupbot",
-    "reason": "Open each Windows directory component without following reparse points. Hold read-only sharing handles in the server until the synchronous operation returns and use the verified volume path.",
+    "reason": "Open each Windows directory component without following reparse points. Hold read-only sharing handles in the server until the synchronous operation returns and use the verified volume path. Windows no-replace moves use the native MoveFileExW call without overwrite or cross-volume copying.",
     "evidence": [
       "server/host/team-files-windows.node-test.mjs",
       ".github/workflows/team-files-windows.yml"
     ],
-    "candidate_sha256": "45bbbbfcec3d50366b5c9625b980bff087f93956650ff27a0cd6df5df6cbfe7c"
+    "candidate_sha256": "27a30d0038deaf65103096af9a4a06f6dc9109b450027d9b1d8e38bf739e50b3"
   },
   "server/host/team-files-windows.node-test.mjs": {
     "category": "stronger_startupbot",
@@ -1903,12 +1903,12 @@
   },
   ".github/workflows/team-files-windows.yml": {
     "category": "stronger_startupbot",
-    "reason": "Run the isolated Windows pin and release checks on the standard Windows runner with stock Node and inbox Windows PowerShell.",
+    "reason": "Run the isolated Windows pin and release checks on the standard Windows runner with stock Node and inbox Windows PowerShell. Verify that native file and directory moves refuse occupied destinations.",
     "evidence": [
       "server/host/team-files-windows.node-test.mjs",
       ".github/workflows/team-files-windows.yml"
     ],
-    "candidate_sha256": "2608ac031ebfdc282ffb6834a459fb748bb5ee1bd042b333351eeddcef3a6390"
+    "candidate_sha256": "9f9cdd449df19a990fb41bc42e46b0d6037ef0986e6b4c57080b06a28755defd"
   },
   "server/browser/desktop-executable.test.ts": {
     "category": "imported_with_adaptation",
@@ -1925,6 +1925,24 @@
       "companion/test/e2e/relay-probe-recovery.test.ts"
     ],
     "candidate_sha256": "d940afa88ded2b0e86d10e008aca196d979f7b30f4267c69d4cb5d0d80ebaeb4"
+  },
+  "server/host/team-files-rename.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Use native no-replace moves on all desktop platforms and explicitly inherit the Linux directory descriptors used by proc paths. Unsupported filesystems fail closed.",
+    "evidence": [
+      "server/host/team-files-rename.node-test.mjs",
+      ".github/workflows/team-files-windows.yml"
+    ],
+    "candidate_sha256": "ec32f9189b1a541d81abdfdb98ba8965eb2d58e352a28eab314122856b004357"
+  },
+  "server/host/team-files-rename.node-test.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Verify file and folder conflicts preserve the destination and both types move successfully between pinned directories.",
+    "evidence": [
+      "server/host/team-files-rename.node-test.mjs",
+      ".github/workflows/team-files-windows.yml"
+    ],
+    "candidate_sha256": "9df93e0ab94c4332031eeb7904f0c4ac94e21c24295b218afcfb554a3d3c2005"
   },
   "scripts/smoke-upgrade-profile.mjs": {
     "candidate_sha256": "75d837229cbcc31beb96e47002046f229b83eab0cce2d3398caf7215adb2c494",

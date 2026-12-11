@@ -28,6 +28,8 @@ public static class TeamDirectoryPin {
     static extern SafeFileHandle OpenProcess(uint access, bool inherit, int pid);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool MoveFileExW(string source, string destination, uint flags);
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int kind, out AttributeTag tag, uint size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -106,6 +108,11 @@ public static class TeamDirectoryPin {
         try {
             Console.InputEncoding = new UTF8Encoding(false);
             Console.OutputEncoding = new UTF8Encoding(false);
+            if (args.Length == 1 && args[0] == "rename") {
+                string from = Console.ReadLine(), to = Console.ReadLine();
+                if (!MoveFileExW(from, to, 0)) throw LastError();
+                return 0;
+            }
             using (SafeFileHandle owner = Parent()) {
                 if (args.Length == 1 && args[0] == "acquire") Acquire(owner.DangerousGetHandle());
                 else if (args.Length == 1 && args[0] == "release") {
@@ -162,13 +169,13 @@ try {
 }
 
 const invalidComponent = /[<>:"/\\|?*]|[ .]$|^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³])(?:\.|$)/iu;
-function invoke(mode: "acquire" | "release", input: string): string {
+function invoke(mode: "acquire" | "release" | "rename", input: string): string {
   try {
     return execFileSync(executable(), [mode], { input, encoding: "utf8", windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
   } catch (error) {
     const winError = String((error as { stderr?: unknown }).stderr ?? "").trim();
-    const code = ({ "2": "ENOENT", "3": "ENOENT", "267": "ENOTDIR", "1920": "ELOOP", "32": "EBUSY" } as Record<string, string>)[winError] ?? "EACCES";
-    throw Object.assign(new Error("Could not pin the Team Files directory.", { cause: error }), { code });
+    const code = ({ "2": "ENOENT", "3": "ENOENT", "267": "ENOTDIR", "1920": "ELOOP", "32": "EBUSY", "17": "EXDEV", "80": "EEXIST", "183": "EEXIST" } as Record<string, string>)[winError] ?? "EACCES";
+    throw Object.assign(new Error(`Could not ${mode} the Team Files entry.`, { cause: error }), { code });
   }
 }
 
@@ -183,4 +190,11 @@ export function withWindowsTeamDirectory<T>(root: string, parts: readonly string
   if (!handles || !/^\d+(,\d+)*$/.test(handles) || !full || !full.startsWith("\\\\?\\Volume{")) throw new Error("Invalid directory pin response.");
   try { return action(full); }
   finally { invoke("release", handles); }
+}
+
+export function renameWindowsTeamEntryNoReplace(source: string, destination: string): void {
+  if (process.platform !== "win32" || [source, destination].some(path => !win32.isAbsolute(path) || /[\n\r]/.test(path))) {
+    throw new Error("Invalid Windows Team Files rename paths.");
+  }
+  invoke("rename", source + "\n" + destination);
 }

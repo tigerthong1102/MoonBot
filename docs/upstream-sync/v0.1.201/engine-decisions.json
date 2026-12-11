@@ -1214,8 +1214,8 @@
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "docs/upstream-sync/v0.1.201/reference/claude-steer-grace.json"
     ],
-    "source_sha256": "d2e9b892ea3c524688e3127eb1c3ad7142a3239cceaf30d5d9f0bb5718275b49",
-    "candidate_blob": "46685584868bc0fd604fd61e54e6a1f251ea8a1b"
+    "source_sha256": "dedd96a171c7fe91583255c833af58adf36aa11defa58316c81fc00abe88c1f7",
+    "candidate_blob": "c8f29ae0122a4d0c611dabe623de112a28188893"
   },
   "server/drivers/claude-turns-5.test.ts": {
     "category": "imported_with_adaptation",
@@ -1225,8 +1225,8 @@
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
-    "source_sha256": "39aaddc470114f09868d3136f0aae20c9a102ff2771485feddccc79b81c414ba",
-    "candidate_blob": "9cb95ddb8ea9d07e66d83fc88f9fc5d606e245d8"
+    "source_sha256": "045047944d04e20bcb15a3ffa64dc0c630b978ff885fecac8c8bc7a51da7872a",
+    "candidate_blob": "09d9c5b4169ec57432dcb158e1a2defcb05c2e4c"
   },
   "server/drivers/claude-turns.test.ts": {
     "category": "imported_with_adaptation",

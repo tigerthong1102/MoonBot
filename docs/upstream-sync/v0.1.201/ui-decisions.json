@@ -34,14 +34,14 @@
     "source_sha256": "5b9f7767ee93eabc0a78648d23fc7333f8236c8d9a4ebd65986b4085541ab3ab"
   },
   "README.md": {
-    "candidate_blob": "ae5249a3c668bebc26d1e1106b237fc96aa2cb4b",
+    "candidate_blob": "d396082e294df958e070773024d4ffc17831a6ad",
     "category": "imported_with_adaptation",
     "evidence": [
       "docs/STARTUPBOT_MOBILE_INTERNAL.md",
       "README.md"
     ],
     "reason": "Retains product identity, contribution workflow and owned download and support destinations. Desktop, mobile and self-hosted instructions are bounded to the fork’s documented installation and release paths.",
-    "source_sha256": "88b1fe1ba290153fe95c3dac673d4c153396aa28cf4af933fe9822471531f415"
+    "source_sha256": "83064bd4933e3a548d5b34847b61ecfaa841e0b9eb84f4452a26f11cf86285ac"
   },
   "android/app/src/main/kotlin/com/openmausbot/companion/ui/MausBodies.kt": {
     "candidate_blob": "1f491fe3459d5cb0d221a2fc1df5258a79eed3c6",

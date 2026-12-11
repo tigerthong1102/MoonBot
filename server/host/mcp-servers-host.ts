@@ -1,6 +1,7 @@
 // Which config.json MCP servers each bot's turns start: every bot's and the bot's own, minus any that does not start.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { writeFileAtomic } from "../atomic.ts";
 import type { AppConfig } from "../config.ts";
@@ -12,8 +13,8 @@ import { grantMover, grantServersMark, storedGrantSpec, type GrantServer } from 
 import { createMcpHealth, nameList, toolLabel, type McpHealthDeps } from "../mcp-health.ts";
 import { probeMcpServer } from "../mcp-probe.ts";
 import { startCheckTimeout } from "../mcp-start-time.ts";
-import { isRemoteMcpServer, parseStoredMcpServer, type StoredRemoteMcpServer, type StoredStdioMcpServer } from "../mcp-registry.ts";
-import type { McpKeys } from "../vault/mcp-keys.ts";
+import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer, type StoredMcpServer, type StoredRemoteMcpServer, type StoredStdioMcpServer } from "../mcp-registry.ts";
+import { holdsVaultPointer, type McpKeys } from "../vault/mcp-keys.ts";
 import { canUseMcpServer } from "../../shared/tool-scope.ts";
 import { brokeredServer, type BrokerPath } from "../bot-box/broker-probe.ts";
 import { createMcpUrlChecks, initializeAnswer, withoutRedirects } from "./mcp-url-checks.ts";
@@ -105,6 +106,13 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
   const keyed = (bot: Bot): { servers: Record<string, McpServerSpec>; off: McpServerOff[] } => {
     const servers: Record<string, McpServerSpec> = {}, off: McpServerOff[] = [];
     for (const [name, server] of Object.entries(configured(bot))) {
+      if (deps.keys && "url" in server) {
+        const raw = parseStoredMcpServer(name, deps.cfg().mcpServers?.[name]);
+        if (raw.ok && isRemoteMcpServer(raw.server) && holdsVaultPointer(raw.server.oauth?.clientSecret)) {
+          const oauth = deps.keys.resolve(name, raw.server, bot.id);
+          if (!oauth.ok) { off.push({ name, error: oauth.why, key: true }); continue; }
+        }
+      }
       const resolved = deps.keys ? deps.keys.resolve(name, server, bot.id) : { ok: true as const, server };
       if (resolved.ok) servers[name] = resolved.server;
       else off.push({ name, error: resolved.why, key: true });
@@ -117,18 +125,40 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     const own = join(deps.dataDir, "workspaces", botId);
     return { id: botId, cwd: existsSync(own) ? own : deps.dataDir };
   };
-  const start: McpHealthDeps["start"] = deps.start ?? (async (name, server, botId, afterTimeout) => {
-    await deps.keys?.warm(name, server);
-    const keyedStart = deps.keys ? deps.keys.resolve(name, server) : { ok: true as const, server };
-    if (!keyedStart.ok) return { ok: false, error: keyedStart.why };
-    const result = await probeMcpServer({ ...keyedStart.server, enabled: true }, startCheckTimeout(server.command, afterTimeout), undefined, { asBot: asBot(botId) });
-    return result.ok ? { ok: true } : { ok: false, error: result.error, ...(result.reason === "timeout" ? { timeout: true as const } : {}) };
+  const selection = (name: string, bot: Bot | undefined): StoredMcpServer | null => {
+    if (!bot || !deps.startsServers(bot.id) || (bot.mcpServers && !bot.mcpServers.includes(name)) || !canUseMcpServer(bot.toolScope, name)) return null;
+    const parsed = parseStoredMcpServer(name, deps.cfg().mcpServers?.[name]);
+    if (!parsed.ok || !parsed.server.enabled || parsed.server.runsOn || !mcpServerServes(parsed.server, bot.id)) return null;
+    return Object.hasOwn(deps.policy({ [name]: parsed.server }), name) ? parsed.server : null;
+  };
+  const selected = (name: string, botId: string) => selection(name, deps.bots().find((bot) => bot.id === botId));
+  const allowed = (name: string, server: StoredMcpServer, botId: string) => !deps.keys || deps.keys.allowed(name, server, botId);
+  const permitted = (name: string, botId: string) => {
+    const server = selected(name, botId);
+    return server !== null && allowed(name, server, botId);
+  };
+  const users = (name: string) => deps.bots().filter((bot) => {
+    const server = selection(name, bot);
+    return server && allowed(name, server, bot.id);
   });
+  const start: McpHealthDeps["start"] = async (name, server, botId, afterTimeout, current) => {
+    const before = selected(name, botId);
+    if (!before || isRemoteMcpServer(before) || !allowed(name, before, botId)) return null;
+    if (deps.keys) {
+      await deps.keys.warm(name, before, botId);
+      if (!current() || !isDeepStrictEqual(before, selected(name, botId))) return null;
+    }
+    const keyedStart = deps.keys ? deps.keys.resolve(name, server, botId) : { ok: true as const, server };
+    if (!keyedStart.ok) return null;
+    if (deps.start) return deps.start(name, server, botId, afterTimeout, current);
+    const result = await probeMcpServer({ ...keyedStart.server, enabled: true }, startCheckTimeout(server.command, afterTimeout), undefined, { asBot: asBot(botId) });
+    if (!permitted(name, botId)) return null;
+    return result.ok ? { ok: true } : { ok: false, error: result.error, ...(result.reason === "timeout" ? { timeout: true as const } : {}) };
+  };
   const checks = createMcpHealth({
     file: join(deps.dataDir, "mcp-health.json"),
-    // A server whose Vault key is off is not started: it is off for that reason, not because it failed.
-    servers: () => Object.fromEntries(Object.entries(enabledCommandServers(deps.cfg())).filter(([name, server]) => !deps.keys || deps.keys.resolve(name, server).ok)),
-    users: (name) => deps.bots().filter((bot) => started(bot).includes(name)),
+    servers: () => deps.policy(enabledCommandServers(deps.cfg())),
+    users,
     start,
     tell: deps.tell,
   });
@@ -138,18 +168,29 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
       const personal = new Set(deps.personMcp?.() ?? []);
       return deps.policy(Object.fromEntries(Object.entries(enabledUrlServers(deps.cfg())).filter(([name]) => !personal.has(name))));
     },
-    users: (name) => deps.bots().filter((bot) => started(bot).includes(name)),
-    probe: async (name, server) => {
+    users,
+    probe: async (name, server, requestedBot) => {
       const stored = server as StoredRemoteMcpServer;
-      await deps.keys?.warm(name, stored);
-      const resolved = deps.keys ? deps.keys.resolve(name, stored) : { ok: true as const, server: stored };
+      const botId = requestedBot ?? users(name)[0]?.id;
+      if (!botId || !isDeepStrictEqual(stored, selected(name, botId)) || !allowed(name, stored, botId)) return { ok: false };
+      if (deps.keys) {
+        await deps.keys.warm(name, stored, botId);
+        if (deps.personMcp?.().includes(name) || !isDeepStrictEqual(stored, selected(name, botId))) return { ok: false };
+      }
+      const resolved = deps.keys ? deps.keys.resolve(name, stored, botId) : { ok: true as const, server: stored };
       // A server whose Vault key is off is off for that reason (keyed), not checked: no answer either way.
       if (!resolved.ok || !("url" in resolved.server)) return { ok: false };
       const probe = deps.probeUrl ?? initializeAnswer, path = deps.botsPath?.() ?? null;
-      if (!path) return probe(resolved.server);
+      const guardedFetch = (base: typeof fetch): typeof fetch => (input, init) => {
+        if (deps.personMcp?.().includes(name) || !isDeepStrictEqual(stored, selected(name, botId))) throw new Error("MCP server access changed.");
+        const live = deps.keys?.resolve(name, stored, botId);
+        if (live && (!live.ok || !isDeepStrictEqual(live.server, resolved.server))) throw new Error("MCP key access changed.");
+        return base(input, init);
+      };
+      if (!path) return probe(resolved.server, { fetch: guardedFetch(withoutRedirects()) });
       const brokered = brokeredServer(path, name, resolved.server);
       try {
-        return await probe({ ...resolved.server, url: brokered.url, headers: {} }, { fetch: withoutRedirects(brokered.fetch) });
+        return await probe({ ...resolved.server, url: brokered.url, headers: {} }, { fetch: guardedFetch(withoutRedirects(brokered.fetch)) });
       } finally {
         await brokered.done();
       }
@@ -161,11 +202,15 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
   const health = {
     ...checks,
     changed(name: string): void { restarts.set(name, (restarts.get(name) ?? 0) + 1); checks.changed(name); urls.changed([name]); },
-    engineFailed(botId: string, names: readonly string[]): void { checks.engineFailed(botId, names); urls.engineFailed(names); },
+    engineFailed(botId: string, names: readonly string[]): void {
+      const eligible = names.filter((name) => permitted(name, botId));
+      checks.engineFailed(botId, eligible);
+      urls.engineFailed(eligible, botId);
+    },
     async settled(): Promise<void> { await Promise.all([checks.settled(), urls.settled()]); },
   };
 
-  const mounted = (bot: Bot): Record<string, McpServerSpec> => withRestarts(urls.usable(health.usable(bot.id, keyed(bot).servers)), restarts);
+  const mounted = (bot: Bot): Record<string, McpServerSpec> => withRestarts(urls.usable(health.usable(bot.id, keyed(bot).servers), bot.id), restarts);
   /** `servers` as a saved "Always allow" names them (mcp-grant-spec.ts): no Vault key's value and no restart count. */
   const grantSpecs = (servers: Record<string, McpServerSpec>): Record<string, McpServerSpec> => {
     const stored = deps.cfg().mcpServers ?? {};
@@ -200,12 +245,12 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     /** Before a turn: any Vault key its servers read from a linked password manager, and the first start checks. */
     prepare: async (bot: Bot): Promise<void> => {
       if (deps.keys) {
-        for (const [name, raw] of Object.entries(deps.cfg().mcpServers ?? {})) {
-          const parsed = bot.mcpServers && !bot.mcpServers.includes(name) ? null : parseStoredMcpServer(name, raw);
-          if (parsed?.ok && parsed.server.enabled) await deps.keys.warm(name, parsed.server);
+        for (const name of started(bot)) {
+          const server = selected(name, bot.id);
+          if (server) await deps.keys.warm(name, server, bot.id);
         }
       }
-      await health.prepare(bot.id, started(bot));
+      await health.prepare(bot.id, started(bot).filter((name) => permitted(name, bot.id)));
       moveGrants(bot);
     },
     off: (bot: Bot): McpServerOff[] => [...health.off(bot.id, started(bot)), ...urls.off(started(bot)), ...keyed(bot).off.filter(({ name }) => canUseMcpServer(bot.toolScope, name))],

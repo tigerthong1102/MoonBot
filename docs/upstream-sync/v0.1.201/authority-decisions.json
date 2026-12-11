@@ -1932,13 +1932,16 @@
   },
   "server/host/mcp-url-checks.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Uses the upstream checked remote initialization flow with StartupBot as its client identity, keeping response validation, cancellation and URL checks in the host. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "reason": "Uses the upstream checked remote initialization flow with StartupBot as its client identity, keeping response validation, cancellation and URL checks in the host. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite. Command and URL health probes revalidate the selected bot, server configuration and current Vault grant at dispatch; skipped checks do not record a startup failure.",
     "evidence": [
       "server/host/mcp-url-checks.test.ts",
       "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
-      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json"
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/mcp-health-authority.test.ts",
+      "server/host/mcp-servers-host.test.ts",
+      "server/mcp-health.test.ts"
     ],
-    "candidate_sha256": "9141986b78f13ae1bc2afaab0787fc7aa72bd851321522daedb5c853ae0e9a30"
+    "candidate_sha256": "375285d0f41496fecdc3b41d4607d7ddc744fa45885233945e124969058e8337"
   },
   "server/host/meetings-host.ts": {
     "category": "stronger_startupbot",

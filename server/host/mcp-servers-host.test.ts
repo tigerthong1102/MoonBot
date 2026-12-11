@@ -106,22 +106,25 @@ it("where every bot reaches every folder (a desktop), keeps such servers every b
   expect(existsSync(join(data, "mcp-bot-servers.json")), "a later boxed start still moves them over").toBe(false);
 });
 
-it("moves servers over once: a server added in Settings afterwards stays every bot's across restarts", () => {
+it("moves servers over once: a server added in Settings afterwards stays every bot's across restarts", async () => {
   const first = setup();
   first.host.boot();
+  await first.host.health.settled();
   first.cfg.mcpServers!.shared = { command: "/usr/bin/python3", args: [script(first.data, "workspaces", "iris", "tools", "shared", "server.py")], enabled: true };
   const again = createMcpServersHost({
     dataDir: first.data, cfg: () => first.cfg, persist: (next) => { first.cfg.mcpServers = next; }, bots: () => [IRIS, PAUL], policy: (servers) => servers,
     tell: () => {}, startsServers: () => true, boxed: () => true, start: async () => ({ ok: true }),
   });
   again.boot();
+  await again.health.settled();
   expect(first.cfg.mcpServers!.shared).not.toHaveProperty("bot");
   expect(Object.keys(again.mounted(PAUL))).toContain("shared");
 });
 
-it("never makes a server the own of a deleted bot whose folder was left behind", () => {
+it("never makes a server the own of a deleted bot whose folder was left behind", async () => {
   const { cfg, host } = setup({ bots: [PAUL, ROSA] });
   host.boot();
+  await host.health.settled();
   expect(Object.values(cfg.mcpServers!).some((server) => "bot" in (server as object)), "Iris is gone").toBe(false);
 });
 

@@ -38,7 +38,7 @@ export interface McpHealthDeps {
   users(name: string): Bot[];
   /** Starts the server as `botId`'s AI would and lists its tools. `timeout: true`: the check ran out of time, which is
    * no verdict about the server. `afterTimeout`: its last check ran out of time, so this one may wait longer. */
-  start(name: string, server: StdioMcpSpec, botId: string, afterTimeout: boolean): Promise<{ ok: true } | { ok: false; error: string; timeout?: true }>;
+  start(name: string, server: StdioMcpSpec, botId: string, afterTimeout: boolean, current: () => boolean): Promise<{ ok: true } | { ok: false; error: string; timeout?: true } | null>;
   /** Says it to the person, once. */
   tell(text: string, about: Bot): void;
   now?(): number;
@@ -88,9 +88,13 @@ export function createMcpHealth(deps: McpHealthDeps) {
   const due = (check: McpStartCheck | undefined) =>
     !check || now() - check.at >= (check.ok ? RECHECK_STARTED_MS : check.timeout && !provenFailure(check) ? RECHECK_TIMEOUT_MS : RECHECK_FAILED_MS);
 
-  const record = (name: string, server: CommandServer, botId: string, key: string, generation: number, result: { ok: true } | { ok: false; error: string; timeout?: true }) => {
+  const currentCheck = (name: string, server: CommandServer, key: string, generation: number): boolean => {
     const current = deps.servers()[name];
-    if (!current || (generations.get(name) ?? 0) !== generation || current.bot !== server.bot || startKey(current) !== key) return;
+    return Boolean(current && (generations.get(name) ?? 0) === generation && current.bot === server.bot && startKey(current) === key);
+  };
+
+  const record = (name: string, server: CommandServer, botId: string, key: string, generation: number, result: { ok: true } | { ok: false; error: string; timeout?: true }) => {
+    if (!currentCheck(name, server, key, generation)) return;
     const health = state[name]?.key === key && state[name]!.checks ? state[name]! : (state[name] = { key, checks: {} });
     const prior = health.checks[standsFor(server, botId)];
     const timeouts = (prior?.timeout ? prior.timeouts ?? 1 : 0) + 1;
@@ -111,9 +115,10 @@ export function createMcpHealth(deps: McpHealthDeps) {
     const pending = running.get(id);
     if (pending) return pending;
     const afterTimeout = checkOf(name, server, botId)?.timeout === true;
-    const work = slot(() => deps.start(name, server, botId, afterTimeout))
+    const current = () => currentCheck(name, server, key, generation);
+    const work = slot(() => current() ? deps.start(name, server, botId, afterTimeout, current) : Promise.resolve(null))
       .catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }))
-      .then((result) => record(name, server, botId, key, generation, result))
+      .then((result) => { if (result) record(name, server, botId, key, generation, result); })
       .finally(() => running.delete(id));
     running.set(id, work);
     return work;

@@ -3651,5 +3651,45 @@
       "server/vault/bitwarden.test.ts"
     ],
     "candidate_sha256": "06a56ba789119f81d61d9eeaa4d5a59ab6acd500685f0a3379e0ec32801ae1df"
+  },
+  "server/host/mcp-servers-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Command and URL health probes revalidate the selected bot, server configuration and current Vault grant at dispatch; skipped checks do not record a startup failure.",
+    "evidence": [
+      "server/host/mcp-health-authority.test.ts",
+      "server/host/mcp-servers-host.test.ts",
+      "server/mcp-health.test.ts"
+    ],
+    "candidate_sha256": "a6d93878cb8a8901eb32b09c93f69106acc26bbf5e092f89dd7d391e994576dc"
+  },
+  "server/host/mcp-servers-host.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Command and URL health probes revalidate the selected bot, server configuration and current Vault grant at dispatch; skipped checks do not record a startup failure.",
+    "evidence": [
+      "server/host/mcp-health-authority.test.ts",
+      "server/host/mcp-servers-host.test.ts",
+      "server/mcp-health.test.ts"
+    ],
+    "candidate_sha256": "7d4f89081557035027748ba908efca24e73ef92b380a92f1513d2477ec3a5217"
+  },
+  "server/mcp-health.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Command and URL health probes revalidate the selected bot, server configuration and current Vault grant at dispatch; skipped checks do not record a startup failure.",
+    "evidence": [
+      "server/host/mcp-health-authority.test.ts",
+      "server/host/mcp-servers-host.test.ts",
+      "server/mcp-health.test.ts"
+    ],
+    "candidate_sha256": "4e523a96f2112e5cd25b274b67bf975c7df2d135d1fcdaf078107657c6c2c2d2"
+  },
+  "server/host/mcp-health-authority.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Command and URL health probes revalidate the selected bot, server configuration and current Vault grant at dispatch; skipped checks do not record a startup failure.",
+    "evidence": [
+      "server/host/mcp-health-authority.test.ts",
+      "server/host/mcp-servers-host.test.ts",
+      "server/mcp-health.test.ts"
+    ],
+    "candidate_sha256": "6e683a69e28a47c0e6056ee5de4934cd175c64081acd0bdf27c35b7416cc94be"
   }
 }

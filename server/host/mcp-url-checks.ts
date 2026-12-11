@@ -72,7 +72,7 @@ export interface McpUrlChecksDeps {
   servers(): Record<string, UrlServer>;
   /** The bots whose turns start `name`. */
   users(name: string): Bot[];
-  probe(name: string, server: UrlServer): Promise<UrlAnswer>;
+  probe(name: string, server: UrlServer, botId?: string): Promise<UrlAnswer>;
   tell(text: string, about: Bot): void;
   /** Where the servers the person was told about are kept, so a restart does not tell them again. */
   file?: string;
@@ -107,7 +107,7 @@ export function createMcpUrlChecks(deps: McpUrlChecksDeps) {
   const checkedAt = new Map<string, number>();
   const running = new Map<string, Promise<void>>();
 
-  const check = (name: string, force: boolean): Promise<void> => {
+  const check = (name: string, force: boolean, botId?: string): Promise<void> => {
     const server = deps.servers()[name];
     if (!server) { off.delete(name); return Promise.resolve(); }
     const key = urlKey(server);
@@ -117,7 +117,7 @@ export function createMcpUrlChecks(deps: McpUrlChecksDeps) {
     const last = checkedAt.get(id);
     if (!force && last !== undefined && now() - last < RECHECK_AFTER_ENGINE_MS) return Promise.resolve();
     checkedAt.set(id, now());
-    const work = deps.probe(name, server).catch((): UrlAnswer => ({ ok: false })).then((answer) => {
+    const work = deps.probe(name, server, botId).catch((): UrlAnswer => ({ ok: false })).then((answer) => {
       const current = deps.servers()[name];
       if (!current || urlKey(current) !== key) return;
       if (answer.ok) {
@@ -150,10 +150,10 @@ export function createMcpUrlChecks(deps: McpUrlChecksDeps) {
 
   return {
     /** `mounted` without the URL servers that are no MCP endpoint; one due to be tried again is, in the background. */
-    usable<T extends McpServerSpec>(mounted: Record<string, T>): Record<string, T> {
+    usable<T extends McpServerSpec>(mounted: Record<string, T>, botId?: string): Record<string, T> {
       return Object.fromEntries(Object.entries(mounted).filter(([name]) => {
         const entry = offNow(name);
-        if (entry && now() - entry.at >= RECHECK_NOT_MCP_MS) void check(name, true);
+        if (entry && now() - entry.at >= RECHECK_NOT_MCP_MS) void check(name, true, botId);
         return !entry;
       }));
     },
@@ -173,8 +173,8 @@ export function createMcpUrlChecks(deps: McpUrlChecksDeps) {
       for (const name of names) if (deps.servers()[name]) void check(name, true);
     },
     /** The bot's AI reported these did not connect: each is checked, at most once per address in RECHECK_AFTER_ENGINE_MS. */
-    engineFailed(names: readonly string[]): void {
-      for (const name of names) if (deps.servers()[name]) void check(name, false);
+    engineFailed(names: readonly string[], botId?: string): void {
+      for (const name of names) if (deps.servers()[name]) void check(name, false, botId);
     },
     /** In the background, every enabled URL server some bot's turns start. */
     checkAll(): void {

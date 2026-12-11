@@ -3572,5 +3572,15 @@
       "server/bot-moves-places.test.ts"
     ],
     "candidate_sha256": "2b744d37ac64eeecae780e2fe1359ddaac8e35fe7f89ac4ab8114591bf20e4b6"
+  },
+  "server/workspace-restore-holders.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Added native Windows coverage for a read-only WAL handle and required the exclusive-open probe to identify the held file before restore. Preserved the original writer and closed-handle acceptance checks.",
+    "evidence": [
+      "server/workspace-restore-holders.test.ts",
+      "server/workspace-restore-holders.ts",
+      "server/workspace-backup.test.ts"
+    ],
+    "candidate_sha256": "00a373f9c673b8bd3e3b33ec2917682cfcbfd9c03276a1ea41b039de300ed524"
   }
 }

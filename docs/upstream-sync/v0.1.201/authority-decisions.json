@@ -1677,6 +1677,14 @@
     ],
     "candidate_sha256": "f4cdb61e9a8cbe6f6d263a6159f9a8226cbe58aaa7abde7ab80dbabd54dfce72"
   },
+  "server/group-local-vm.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Gives the fixture Claude instance an explicit synthetic payer so all 58 group VM cases exercise admission, user consent, per-turn VM claims and resource cleanup through the normal provider path.",
+    "evidence": [
+      "server/group-local-vm.e2e.test.ts"
+    ],
+    "candidate_sha256": "82f8277ad955b2da1fa089b8dc625e48d56b505b320c6ae802213538e39ac6a8"
+  },
   "server/headless/connect.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Exercises remote pairing guidance without asking an operator to obtain an upstream package from a registry.",

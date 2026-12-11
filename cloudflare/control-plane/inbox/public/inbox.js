@@ -287,8 +287,8 @@ el("twin-username-form").onsubmit = run(async () => {
   } finally { submit.disabled = false; }
 });
 
-async function start() {
-  me = await api("me");
+async function start(profile) {
+  me = profile ?? await api("me");
   el("account").textContent = me.email;
   el("signin").hidden = true;
   el("logout").hidden = false;
@@ -1339,7 +1339,7 @@ function disconnectSignals() {
   socket?.close();
 }
 function connectSignals() {
-  if (!me?.signals || document.hidden || signalSocket) return;
+  if (!me?.signals || me.usernameRequired || document.hidden || signalSocket) return;
   const url = new URL("/api/events", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(url);
@@ -1362,14 +1362,25 @@ function connectSignals() {
     reconnectDelay = Math.min(30000, reconnectDelay * 2);
   };
 }
-let lastPollAt = 0;
+let lastPollAt = 0, checkingUsername = false;
+async function pollUsernameSetup() {
+  const owner = me;
+  checkingUsername = true;
+  try {
+    const profile = await api("me");
+    if (me === owner && profile.id === owner.id && !profile.usernameRequired) await start(profile);
+  } catch (error) {
+    if (me?.id === owner.id && !me.usernameRequired) fail(error);
+  } finally { checkingUsername = false; }
+}
 async function pollRooms(immediate = false) {
-  if (refreshes || !me || viewingSaved || document.hidden) return;
+  if (refreshes || checkingUsername || !me || viewingSaved || document.hidden) return;
   const now = Date.now();
   const interval = signalSocket?.readyState === WebSocket.OPEN ? 15000 : current && now - lastActivity < 60_000 ? 2500 : 5000;
   if (!immediate && !pendingSignal && now - lastPollAt < interval) return;
   pendingSignal = false;
   lastPollAt = now;
+  if (me.usernameRequired) return pollUsernameSetup();
   try {
     await refresh(true);
   } catch (error) {

@@ -112,6 +112,20 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     if (req.method === "POST") await limitInboxAction(env.DB, session.user.id, "inbox_twin_username", 20, 60_000);
     return selectTwinUsername(req, env.DB, session.user.id);
   }
+  if (url.pathname === "/api/account/updates") {
+    if (req.method === "POST") {
+      const choice = z.object({ enabled: z.boolean(), initial: z.boolean().optional(), email: z.email() }).safeParse(
+        await req.json().catch(() => null),
+      );
+      if (!choice.success) return errorResponse(400, "invalid_request");
+      if (choice.data.email !== session.user.email) return errorResponse(409, "account_changed");
+      await env.DB.prepare('UPDATE "user" SET product_updates=? WHERE id=? AND (?=0 OR product_updates IS NULL)')
+        .bind(Number(choice.data.enabled), session.user.id, Number(choice.data.initial === true)).run();
+    }
+    const value = await env.DB.prepare('SELECT product_updates FROM "user" WHERE id=?')
+      .bind(session.user.id).first<number>("product_updates");
+    return json({ email: session.user.email, enabled: value === null ? null : value === 1 });
+  }
   const username = await twinUsername(env.DB, session.user.id);
   if (username.usernameRequired && url.pathname !== "/api/me") return errorResponse(409, "username_required");
   if (url.pathname === "/api/twin-generated") {
@@ -131,20 +145,6 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     });
   }
   if (url.pathname === "/api/twin-pairing") return inboxTwinPairing(req, env.DB, { id: session.session.id, owner: session.user.id, expires: session.session.expiresAt.getTime() });
-  if (url.pathname === "/api/account/updates") {
-    if (req.method === "POST") {
-      const choice = z.object({ enabled: z.boolean(), initial: z.boolean().optional(), email: z.email() }).safeParse(
-        await req.json().catch(() => null),
-      );
-      if (!choice.success) return errorResponse(400, "invalid_request");
-      if (choice.data.email !== session.user.email) return errorResponse(409, "account_changed");
-      await env.DB.prepare('UPDATE "user" SET product_updates=? WHERE id=? AND (?=0 OR product_updates IS NULL)')
-        .bind(Number(choice.data.enabled), session.user.id, Number(choice.data.initial === true)).run();
-    }
-    const value = await env.DB.prepare('SELECT product_updates FROM "user" WHERE id=?')
-      .bind(session.user.id).first<number>("product_updates");
-    return json({ email: session.user.email, enabled: value === null ? null : value === 1 });
-  }
   if (url.pathname === "/api/language" && req.method === "POST") {
     const input = z.object({locale:z.string().refine(supportedInboxLanguage)}).safeParse(await req.json().catch(()=>null));
     if (!input.success) return errorResponse(400,"invalid_request");

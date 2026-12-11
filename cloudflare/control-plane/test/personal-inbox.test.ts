@@ -2444,6 +2444,10 @@ it("requires a chosen username before Inbox and accepts exactly one concurrent c
     }
     expect((await call("rooms",account.cookie,{id:uuid(),kind:"group",title:"Blocked room"})).status).toBe(409);
   }
+  expect(await (await call("account/updates",a.cookie)).json()).toMatchObject({enabled:null});
+  expect(await (await call("account/updates",a.cookie,{email:a.email,enabled:true})).json()).toMatchObject({enabled:true});
+  expect(await (await call("account/updates",a.cookie,{email:a.email,enabled:false})).json()).toMatchObject({enabled:false});
+  expect(await (await call("me",a.cookie)).json()).toMatchObject({usernameRequired:true});
   expect((await call("auth/sign-out",b.cookie,{})).status).toBe(200);
   const bAgain = await login(b.email,undefined,false);
   expect(bAgain).toMatchObject({username:null,usernameRequired:true});

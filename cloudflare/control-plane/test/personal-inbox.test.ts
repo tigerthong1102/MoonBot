@@ -648,7 +648,7 @@ it("resumes verified parallel file parts and publishes once after checking membe
   expect((await call(second + "/complete", b.cookie, {})).status).toBe(404);
 });
 
-it("enforces group management on the server across role changes, links, bans, messages and transfers", async () => {
+async function managedGroup() {
   const owner = await login("owner@example.test"), admin = await login("member@example.test"), member = await login("third@example.test");
   const id = uuid(), room = "rooms/" + id;
   const mod = (who: typeof owner, action: string, fields = {}) => call(room + "/moderate",who.cookie,{action,...fields});
@@ -661,6 +661,11 @@ it("enforces group management on the server across role changes, links, bans, me
   await call("rooms",owner.cookie,{id,kind:"group",title:"Team"});
   await call(room+"/invite",owner.cookie,{email:admin.email});
   await call(room+"/accept",admin.cookie,{});
+  return { owner, admin, member, id, room, mod, target, write, join, detail };
+}
+
+it("requires group management authority for invitations, link rotation and admission", async () => {
+  const { owner, admin, member, id, room, mod, target, write, join, detail } = await managedGroup();
   expect((await mod(admin,"promote",{person:admin.id})).status).toBe(404);
   expect((await mod(owner,"promote",{person:admin.id})).status).toBe(200);
   expect((await mod(admin,"newLink")).status).toBe(200);
@@ -683,6 +688,16 @@ it("enforces group management on the server across role changes, links, bans, me
   await join(key); await write(owner);
   expect((await mod(admin,"approve",target)).status).toBe(200);
   expect((await detail(member)).posts).toEqual([]);
+});
+
+it("enforces group roles for messages, bans, permissions and ownership transfer", async () => {
+  const { owner, admin, member, id, room, mod, target, write, join, detail } = await managedGroup();
+  expect((await mod(owner,"promote",{person:admin.id})).status).toBe(200);
+  expect((await mod(admin,"newLink")).status).toBe(200);
+  const key=(await detail(admin)).group.link;
+  expect(await (await join(key)).json()).toEqual({id,state:"requested"});
+  await write(owner);
+  expect((await mod(admin,"approve",target)).status).toBe(200);
   expect((await mod(member,"rename",{title:"New"})).status).toBe(404);
   expect((await mod(admin,"rename",{title:"New"})).status).toBe(200);
   expect((await mod(admin,"ban",{person:owner.id})).status).toBe(404);

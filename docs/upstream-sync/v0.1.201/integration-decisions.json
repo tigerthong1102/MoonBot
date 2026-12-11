@@ -4004,5 +4004,13 @@
       "server/startupbot-skill-catalog.test.ts"
     ],
     "candidate_sha256": "6ed716f746950741800a1146455ea3c1fd76b7cd2e80f3be9e63cb2b63c96342"
+  },
+  "cloudflare/control-plane/test/personal-inbox.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise group admission and moderation in independent D1 workspaces within the default test deadline.",
+    "evidence": [
+      "cloudflare/control-plane/test/personal-inbox.test.ts"
+    ],
+    "candidate_sha256": "373a9e9b404737ffdd56d60a48e3a4f6b4b9db150b0d5d3a8401fb62860e0554"
   }
 }

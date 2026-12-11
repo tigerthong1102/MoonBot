@@ -506,6 +506,15 @@
     ],
     "reason": "Stage the upstream 0.63.3 driver for the supported Windows architectures and validate its 0.9.0 contract and archive integrity."
   },
+  "scripts/smoke-phone-relay-auth.cjs": {
+    "candidate_sha256": "319ff9a2493474c3af1b84b5aac078f2bee9abe07ee4de5b5dbffa647982ded6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/smoke-phone-relay-auth.cjs",
+      "scripts/smoke-packaged-providers.mjs"
+    ],
+    "reason": "The packaged Electron phone relay fixture explicitly selects the checkout SDK and a synthetic payer for its fake CLI. It requires a completed provider reply after pairing and continues testing revoked credentials and forged headers."
+  },
   "scripts/testing/duration-sequencer.test.ts": {
     "candidate_sha256": "e2407899427c8e8364763285bd39855e9092678b91e4240973f0d0a829fd3f5d",
     "category": "imported_with_adaptation",

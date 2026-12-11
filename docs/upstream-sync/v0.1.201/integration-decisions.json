@@ -17,6 +17,15 @@
     ],
     "reason": "Retain upstream test selection, with StartupBot's native platform coverage, Vietnamese and private automation suites, Windows shard allocation and read-only integration CI. Restricted Enterprise tests do not ship."
   },
+  ".github/workflows/connector-e2e.yml": {
+    "candidate_sha256": "bf7356a60aaa94fd869adfd9ffade8bb5543ba305935374a8ddccbf18df46ee8",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/connector-e2e.yml",
+      "connector/e2e/run.sh"
+    ],
+    "reason": "Run the connector lifecycle with the candidate home images served by a loopback-only registry; unchanged production registry restrictions are checked separately."
+  },
   ".github/workflows/npm-package.yml": {
     "candidate_sha256": null,
     "category": "imported_with_adaptation",
@@ -144,6 +153,15 @@
       "cloudflare/control-plane/src/inbox-mail-text.json"
     ],
     "reason": "Preserve the upstream control-plane workspace together with the destination Inbox asset build, Brotli dependency and localized invitation/email verification copy."
+  },
+  "connector/e2e/run.sh": {
+    "candidate_sha256": "5f4023570c179674d88a4dda734da7b4a7d5bac038409147644906d54ddd42ec",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "connector/e2e/run.sh",
+      "connector/e2e/registry-fixture.py"
+    ],
+    "reason": "Build both home manifests and the connector from the candidate for digest-to-digest update and rollback on an isolated runner. The copied fixture changes the registry host only."
   },
   "deploy/local/Dockerfile": {
     "candidate_sha256": "0abb2a956fbb706bb5dc526af96c24f614ec702bfa16459d9ad93438a9b18777",
@@ -405,6 +423,24 @@
       "scripts/testing/cua-win-qualification.test.mjs"
     ],
     "reason": "Stage the upstream 0.63.3 driver for the supported Windows architectures and validate its 0.9.0 contract and archive integrity."
+  },
+  "scripts/testing/duration-sequencer.test.ts": {
+    "candidate_sha256": "e2407899427c8e8364763285bd39855e9092678b91e4240973f0d0a829fd3f5d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/duration-sequencer.test.ts",
+      "vite.config.ts"
+    ],
+    "reason": "Resolve the test-mode Vite configuration before inspecting discovery or shard settings. Both host selection and duration-balanced shard tests use the real file list."
+  },
+  "scripts/testing/host-e2e.test.ts": {
+    "candidate_sha256": "2edfb637653c190d50dcf65de174ceb6cad335cf6b083ba5618e354972d29377",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/host-e2e.test.ts",
+      "vite.config.ts"
+    ],
+    "reason": "Resolve the test-mode Vite configuration before inspecting discovery or shard settings. Both host selection and duration-balanced shard tests use the real file list."
   },
   "scripts/testing/vitest-shard-weights.json": {
     "candidate_sha256": "f63e9a64e0a16b65389b8d20bafd8e48e6caf6bba204ca2d83d9f254a7853b4d",
@@ -734,6 +770,24 @@
     ],
     "reason": "Combine the upstream tool catalog and prompt sections with StartupBot action, safe recovery and cost rules. Keep byte-budget checks and stable versus per-turn context."
   },
+  "server/routes/thread-models.test.ts": {
+    "candidate_sha256": "31dceb558b6b0fef41e2a620cc92df62010f11a3d40a15a5178931a04e504814",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/routes/thread-models.test.ts",
+      "server/store.ts"
+    ],
+    "reason": "Restore a supported saved bot grant only on a verified owner model switch. Automatic recovery, pending grants and unsupported levels stay at Ask."
+  },
+  "server/routes/thread-models.ts": {
+    "candidate_sha256": "1d436383161d21f26ddeb55f9deb005d6bd2979f896ebd4f79093b612847d668",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/routes/thread-models.ts",
+      "server/store.ts"
+    ],
+    "reason": "Restore a supported saved bot grant only on a verified owner model switch. Automatic recovery, pending grants and unsupported levels stay at Ask."
+  },
   "server/runtime/store.test.ts": {
     "candidate_sha256": "b15b309082b6230243befe1bff8288742fcc9db60500ba954bd3f05c39c52f27",
     "category": "imported_with_adaptation",
@@ -759,6 +813,204 @@
     ],
     "reason": "Identify StartupBot in user-facing scanner output while preserving read-only source checks and data-path handling."
   },
+  "server/skill-burger/app-failures.test.ts": {
+    "candidate_sha256": "f38f635c82e25417c33c5e0995aa36705464af7373f37870365bccf7c9a3fe43",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/app-failures.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "A failed operation with an uncertain outcome does not expose a reusable resume token."
+  },
+  "server/skill-burger/browser-actions.test.ts": {
+    "candidate_sha256": "cf84fb2e928b18aee1812c10bbf316e1b70ba1e786762227e175d9bfc62cd87f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/browser-actions.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Durable resume uses the paused token, initiating bot and form thread, and the saved workflow carries its scope."
+  },
+  "server/skill-burger/browser-location.test.ts": {
+    "candidate_sha256": "0f8cca87a68c1f5cc42df4204eb8e151c27e8b066c2497c2e96cafd07eb753aa",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/browser-location.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "A cloud browser handoff stays on the scoped VM and a pause for opening a page cannot dispatch local input."
+  },
+  "server/skill-burger/check-output.test.ts": {
+    "candidate_sha256": "dcac6a648fa86981fa0b40212a0a288290393eee9943b1e25cea74aed24929ef",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/check-output.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Review resumes require the token for the reviewer in the report thread."
+  },
+  "server/skill-burger/cloud-command-wait.test.ts": {
+    "candidate_sha256": "bef5ac964ec2db504c52e91e422372e4ece5b7843c8fb05529312fe75feef0dd",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/cloud-command-wait.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Cloud fallback checks the VM or computer guard before starting or polling a command."
+  },
+  "server/skill-burger/composed-fields.test.ts": {
+    "candidate_sha256": "99eb360535784c705812cbec514f5dbbc849d40588a7c43c484b38770a7eda14",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/composed-fields.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Composed input fields round-trip through the explicitly scoped workflow store."
+  },
+  "server/skill-burger/edit-id-references.test.ts": {
+    "candidate_sha256": "c32599b96b8f4f3399081886696b8c38624bddfb70152cc5f1abc26792a75ac4",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/edit-id-references.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Save and read the same scoped workflow when asserting stable references after a field edit."
+  },
+  "server/skill-burger/execution-errors.test.ts": {
+    "candidate_sha256": "3a248a8763d1f4967b6cbe2ccae18105efc4c901d194ca318de5578942bda182",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/execution-errors.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Failed file writes retain an unknown outcome without offering to repeat the write."
+  },
+  "server/skill-burger/file-edits.test.ts": {
+    "candidate_sha256": "47483d7e0933263aee5ccb71a67a13e162a298ba1ea7588abfd5deb66c838dc9",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/file-edits.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Bot-specific read access and separate edit authority accompany the upstream file edit assertions."
+  },
+  "server/skill-burger/handed-checks.test.ts": {
+    "candidate_sha256": "829c2fa4d3cad5a65e4979b2e4788198d1094bfa8f09ceacb47ca53c10008017",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/handed-checks.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "The initiating bot and thread own the paused workflow and its required check."
+  },
+  "server/skill-burger/input-renames.test.ts": {
+    "candidate_sha256": "8611693fa58562bcfe3eec308f19708a2ba014064f9ba2dabdeace38329b44ec",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/input-renames.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Renamed inputs are tested through the authorized bot route and the thread-bound paused state."
+  },
+  "server/skill-burger/nested-cases.test.ts": {
+    "candidate_sha256": "004bb80db2b91af73fd5691361c0f67044d34ffd877c7ef47f0959951b47b13d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/nested-cases.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Nested case selection retains separate workflow visibility and edit authority."
+  },
+  "server/skill-burger/numeric-rules.test.ts": {
+    "candidate_sha256": "491b0890145158eb355561e9c0de8660cd028d19304125b4e05da2cb3a64f7ac",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/numeric-rules.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "The numeric rules fixture explicitly chooses its every-chat scope and edit authority."
+  },
+  "server/skill-burger/pi-writes.test.ts": {
+    "candidate_sha256": "a262ddac9cbcc65f178d1f71e9cbd259b9a2b505c0e6887df008a417906820d6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/pi-writes.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Pi write replay requires the pause token and the matching thread."
+  },
+  "server/skill-burger/recorded-inputs.test.ts": {
+    "candidate_sha256": "ca181e998ba4db2d8a157a4cc45668b35d61b102489a3d6e31437dac588b3f9b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/recorded-inputs.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Recorded continuation uses structured failure metadata and the actual continuation token."
+  },
+  "server/skill-burger/review-validation.test.ts": {
+    "candidate_sha256": "89d54e9d7b722dcf173585f0cffe80fe2ac89372277a4ba6c3ac97c93df7bea7",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/review-validation.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Review validation reads the paused run under its actual bot and conversation."
+  },
+  "server/skill-burger/run-disconnect.test.ts": {
+    "candidate_sha256": "745b96a31c364d169118a4e10c0d6e646211254a5cf84a131de2ce0d71247ba7",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/run-disconnect.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Disconnect recovery retains availability and tool authorization at the workflow host."
+  },
+  "server/skill-burger/switch.test.ts": {
+    "candidate_sha256": "54ead41afa88c9f27a00e604795552acc10e22d6defd9ca98c017652f6dd8b40",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/switch.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Workflow tools are withheld until the host reports a visible workflow."
+  },
+  "server/skill-burger/turn-host.test.ts": {
+    "candidate_sha256": "cebad45d4f98ce66826591334ae669327f6515869bf748e09ed2836083541adc",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/turn-host.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "The turn host exposes workflow availability and separate bot and every-chat editing permissions."
+  },
+  "server/skill-burger/vm-fallback.test.ts": {
+    "candidate_sha256": "0857dff511dee3e8f19a8a164a241c532f3a73ce95567bb7dee7f085731da760",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/vm-fallback.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Cloud execution requires an explicit scoped tool guard, including refusal when computer access is denied."
+  },
+  "server/skill-burger/workflow-revisions.test.ts": {
+    "candidate_sha256": "1fc6a53fe58386040afe05daa8cb0b3dd3d9793a3bd468ba48b873de325ed698",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/workflow-revisions.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "Revision replay uses the explicitly scoped store and owner-bound edit permissions."
+  },
+  "server/skill-burger/working-directory.test.ts": {
+    "candidate_sha256": "f60c88627f813dd8b6003c009b6e47a5d0982689bedb8ed91578e56fdc33aefb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-burger/working-directory.test.ts",
+      "server/skill-burger/runner.ts"
+    ],
+    "reason": "The recorded bash event carries the working directory into replay."
+  },
   "server/skill-manifest.ts": {
     "candidate_sha256": "f01882a63315e9717a7fa32eb36b2089e76439734f7c14b24b848fd93d5ab8c6",
     "category": "imported_with_adaptation",
@@ -766,6 +1018,24 @@
       "server/skill-manifest.ts"
     ],
     "reason": "Extract the validated skill manifest schema from the shared runtime; keep repository origin metadata, pinned maintenance records and all-bot adoption while integrating upstream skill discovery."
+  },
+  "server/skill-usage-host.test.ts": {
+    "candidate_sha256": "c32f197411660f2358087030c20e9f4b9fb52c1cbba25275a13be777862c7a5c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-usage-host.test.ts",
+      "server/skill-library.ts"
+    ],
+    "reason": "Save workflows into the explicit shared scope while retaining origin attribution and target-bot checks."
+  },
+  "server/skills-for-all-bots.test.ts": {
+    "candidate_sha256": "3085888ae90a500efae4a03dd99c90fa5f4314f98bb6ad465d7f259c3dbce725",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skills-for-all-bots.test.ts",
+      "server/skill-library.ts"
+    ],
+    "reason": "Save workflows into the explicit shared scope while retaining origin attribution and target-bot checks."
   },
   "server/skills.ts": {
     "candidate_sha256": "0b77d4a190f6bddbfd5b7a4666fb65d6af2bfa8c27ef00c257301928ed6e1fd2",
@@ -854,6 +1124,15 @@
       "server/thread-memory.e2e.test.ts"
     ],
     "reason": "Exercise upstream compaction and notes on actual server turns with StartupBot's cross-bot full-message refusal and explicit source scope."
+  },
+  "server/thread-model.test.ts": {
+    "candidate_sha256": "b53e9186c9eae4aef8d3667016e6464e55c6c05aa2af39ce465b4cce04ad1d30",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/thread-model.test.ts",
+      "server/store.ts"
+    ],
+    "reason": "Restore a supported saved bot grant only on a verified owner model switch. Automatic recovery, pending grants and unsupported levels stay at Ask."
   },
   "server/thread-title-generate.ts": {
     "candidate_sha256": "6380b3956921da31ec9c2bb330a23fdce91b74220db0627a9c6d868a5e1ea8a6",

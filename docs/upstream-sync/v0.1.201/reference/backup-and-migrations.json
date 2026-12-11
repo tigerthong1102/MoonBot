@@ -1,0 +1,54 @@
+{
+  "workspace": {
+    "ok": true,
+    "identicalIds": true,
+    "transcriptPreserved": true,
+    "conversationContinued": true,
+    "attachmentBytesPreserved": true,
+    "skillAndProfilePreserved": true,
+    "sourceCredentialsExcluded": true,
+    "destinationCredentialsUnchanged": true,
+    "clientStateAllowlisted": true,
+    "oldDataSafetyCopy": true
+  },
+  "team": {
+    "ok": true,
+    "existingBotsKept": 2,
+    "importedBots": 2,
+    "originalConversationUnchanged": true,
+    "importedConversationContinued": true,
+    "standingInstructionsPreserved": true,
+    "templateSectionsIsolated": true
+  },
+  "environment": "Disposable local HTTP servers, isolated application homes and scripted engine. No live accounts or providers.",
+  "schema_migrations": {
+    "sqlite": "3.54.1",
+    "baseline": "3500479f095e3e87889b63f83e081c177daede59",
+    "candidate": "dd9db9a09d701908ce3dabb869784299ce5db5a1",
+    "fixture": "local SQLite",
+    "databases": [
+      {
+        "root": "cloudflare/composio-broker/migrations",
+        "baseline_count": 5,
+        "added": [
+          "0006_grok_links.sql"
+        ],
+        "schema_sha256": "c37134cfe2d8e507a6856f398762c441ba9878234ca68ccac4c379dd3b950d44"
+      },
+      {
+        "root": "cloudflare/control-plane/migrations",
+        "baseline_count": 20,
+        "added": [
+          "0021_cloud_home_push.sql"
+        ],
+        "schema_sha256": "9d31d6849e0dd0d51a7381eff35a1585ea79bf158751012b7e8b3a61ab7b95d1"
+      },
+      {
+        "root": "cloudflare/control-plane/inbox/migrations",
+        "baseline_count": 28,
+        "added": [],
+        "schema_sha256": "0701d59cbc953f486cce158201a54c627d8787ee1ad12e1116ecdf86732ac879"
+      }
+    ]
+  }
+}

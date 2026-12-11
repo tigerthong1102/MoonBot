@@ -26,7 +26,7 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
   for (const m of detail.members) {
     const isOwner = m.id === detail.group.owner;
     const role = isOwner ? t("personalInbox.owner") : m.admin ? t("personalInbox.admin") : t("personalInbox.member");
-    const li = node("li", m.email + " · " + role + (m.muted ? t("personalInbox.mutedSuffix") : ""));
+    const li = node("li", (m.username ?? m.email) + " · " + role + (m.muted ? t("personalInbox.mutedSuffix") : ""));
     if (manager && m.id !== me.id && !isOwner && (owner || !m.admin)) {
       const menu = node("details", "");
       menu.append(node("summary", t("personalInbox.managePerson", { email: m.email })));
@@ -50,6 +50,12 @@ export function groupControls({ room, detail, me, node, button, api, refresh, st
       li.append(menu);
     }
     list.append(li);
+    if (m.twinInvited) {
+      const owner = m.username ?? m.email;
+      const label = m.twinHandle ? "@Twin." + m.twinHandle + " · " + t("personalInbox.groupTwinTitle")
+        : t("personalInbox.groupTwinOwner", { owner });
+      list.append(node("li", label));
+    }
   }
   const controls = document.createDocumentFragment();
   if (manager) {

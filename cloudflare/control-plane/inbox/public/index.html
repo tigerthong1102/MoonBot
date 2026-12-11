@@ -38,6 +38,16 @@
           ><button class="ui-button" data-i18n="personalInbox.signIn">Sign in</button>
         </form>
       </section>
+      <section id="twin-username-setup" hidden>
+        <h2 data-i18n="personalInbox.twinUsernameChoose">Choose your username</h2>
+        <form id="twin-username-form">
+          <label><span data-i18n="personalInbox.humanUsername">Username</span><input name="username" dir="ltr" required
+            pattern="[A-Za-z][A-Za-z0-9_\-]{2,29}" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+          <p data-i18n="personalInbox.groupTwinHandleTerms"></p>
+          <p id="twin-username-error" role="status" hidden></p>
+          <button class="ui-button" type="submit" data-i18n="personalInbox.twinUsernameSave">Save username</button>
+        </form>
+      </section>
       <div id="join-prompt" hidden><strong dir="auto" id="join-title"></strong> <button class="ui-button" id="join-button" data-i18n="personalInbox.joinByLink">Join group via link</button></div>
       <div id="inbox" hidden>
         <aside>
@@ -70,6 +80,12 @@
           <label class="search"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-search"></use></svg><input dir="auto" type="search" id="filter" placeholder="Search conversations" data-i18n-placeholder="personalInbox.search" aria-label="Search conversations" data-i18n-aria-label="personalInbox.search" /></label>
           <nav id="rooms" aria-label="Conversations" data-i18n-aria-label="personalInbox.conversations"></nav>
           <button class="ui-button" id="open-saved" data-i18n="personalInbox.saved">Your skills and tasks</button>
+          <div id="twin-username" hidden>
+            <span data-i18n="personalInbox.humanUsername">Username</span>
+            <code id="twin-username-value" dir="ltr"></code>
+            <span data-i18n="personalInbox.twinAddress">AI Twin address</span>
+            <code id="twin-address-value" dir="ltr"></code>
+          </div>
           <details id="twin-pairing">
             <summary data-i18n="personalInbox.pairTitle">Pair a desktop Twin</summary>
             <p data-i18n="personalInbox.pairPurpose"></p>

@@ -1,3 +1,4 @@
+import { inboxAuthorLabel } from "./inbox-identities.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
 import { installExactReview } from "./twin-exact.js";
 import { installTwinPairing } from "./twin-pairing.js";
@@ -62,10 +63,6 @@ let botChoices = [], botInviteLoad = 0;
 const generatedNotice = generatedComposerNotice({ api, me: () => me, room: () => current, el, t });
 const twinInvite = groupTwinInviteSuggestion({
   draft: el("draft"), control: el("mention-invite-group-twin"), choices: el("group-twin-choices"), api, refresh, status, fail, t,
-  openInvite: () => {
-    el("room-options").open = true;
-    el("manage").querySelector("[data-group-twin]")?.focusInvite();
-  },
   group: () => {
     const r = rooms.find(room => room.id === current);
     if (viewingSaved || !me?.generatedAnswer || r?.state !== "active" || r.kind !== "group" ||
@@ -205,6 +202,10 @@ function signedOut() {
   pendingCreate = null;
   viewingSaved = false;
   clearRoom();
+  renderTwinUsername();
+  el("twin-username-setup").hidden = true;
+  el("twin-username-form").reset();
+  el("twin-username-error").hidden = true;
   for (const id of ["rooms", "saved-list", "blocked-list", "account"]) el(id).replaceChildren();
   for (const id of ["inbox", "logout", "saved"]) el(id).hidden = true;
   el("blocked").open = false;
@@ -261,8 +262,47 @@ el("logout").onclick = run(async () => {
   signedOut();
   status(t("personalInbox.signedOut"));
 });
-async function start() {
-  me = await api("me");
+function renderTwinUsername() {
+  const username = me?.username ?? me?.twinHandle;
+  el("twin-username").hidden = !username;
+  el("twin-username-value").textContent = username ?? "";
+  el("twin-address-value").textContent = username ? "@Twin." + username : "";
+}
+
+el("twin-username-form").onsubmit = run(async () => {
+  const owner = me?.id, form = el("twin-username-form");
+  const submit = form.querySelector('button[type="submit"]');
+  if (!owner || me.usernameRequired !== true || submit.disabled) return;
+  const error = el("twin-username-error");
+  error.hidden = true;
+  submit.disabled = true;
+  try {
+    await api("account/twin-username", { actor: owner, username: form.elements.username.value });
+    if (me?.id === owner) await start();
+  } catch (cause) {
+    if (me?.id !== owner) return;
+    if (cause.message === "username_already_selected") { await start(); return; }
+    if (cause.message !== "twin_handle_unavailable") throw cause;
+    error.textContent = t("personalInbox.groupTwinHandleUnavailable");
+    error.hidden = false;
+    form.elements.username.focus();
+  } finally { submit.disabled = false; }
+});
+
+async function start(profile) {
+  me = profile ?? await api("me");
+  el("account").textContent = me.email;
+  el("signin").hidden = true;
+  el("logout").hidden = false;
+  el("twin-username-setup").hidden = me.usernameRequired !== true;
+  if (me.usernameRequired) {
+    if (!pickedLanguage && el("desktop-back").hidden && me.locale) chooseLanguage(me.locale);
+    el("inbox").hidden = true;
+    el("join-prompt").hidden = true;
+    status("");
+    el("twin-username-form").elements.username.focus();
+    return;
+  }
   el("twin-exact").hidden=me.exactAnswer!==true;
   el("twin-generated").hidden=me.generatedAnswer!==true && me.generatedManageOnly!==true;
   if (pickedLanguage || !el("desktop-back").hidden || !me.locale) {
@@ -270,6 +310,7 @@ async function start() {
   } else chooseLanguage(me.locale);
   pickedLanguage = false;
   el("account").textContent = me.email;
+  renderTwinUsername();
   el("attach").title = t("personalInbox.attachLimit", { size: fileSize(me.maxFileBytes) });
   el("signin").hidden = true;
   if (accountOnly) {
@@ -293,7 +334,7 @@ async function showGroupInvitation() {
     if (joinToken !== token) return;
     el("join-title").textContent = t("personalInbox.joinTitle", { group: info.title });
     el("join-button").textContent = info.approval ? t("personalInbox.requestJoin") : t("personalInbox.joinGroup");
-    el("join-button").hidden = !me;
+    el("join-button").hidden = !me || me.usernameRequired === true;
     el("join-prompt").hidden = false;
   } catch {
     if (joinToken !== token) return;
@@ -924,10 +965,12 @@ function renderPosts() {
   list.lang = language;
   const items = [];
   let lastDay, previous;
+  const room = rooms.find(r => r.id === current);
   for (const p of posts) {
     const date = new Date(p.created);
     const day = date.toLocaleDateString(language);
-    const grouped = day === lastDay && previous?.author === p.author && previous?.botName === p.botName && previous?.generatedReply === p.generatedReply && previous?.exactReply === p.exactReply && p.created - previous.created < 120000;
+    const grouped = day === lastDay && previous?.author === p.author && previous?.botName === p.botName && previous?.generatedReply === p.generatedReply && previous?.exactReply === p.exactReply &&
+      previous?.authorUsername === p.authorUsername && previous?.twinHandle === p.twinHandle && p.created - previous.created < 120000;
     if (day !== lastDay) {
       const divider = node("li", date.toLocaleDateString(language, {day:"numeric",month:"long",year:"numeric"}));
       divider.className = "day";
@@ -936,12 +979,17 @@ function renderPosts() {
     }
     const li = node("li", "");
     li.dataset.seq = String(p.seq);
-    li.className = p.author === me.email ? "message mine" : "message";
+    li.className = p.author === me.email && !(p.generatedReply && p.twinHandle) ? "message mine" : "message";
     const bubble = node("div", "");
     bubble.className = "bubble";
     const type = {skill:t("personalInbox.skillSuffix"),task:t("personalInbox.taskSuffix")}[p.kind] || "";
-    const meta = node("small", (p.generatedReply ? t("personalInbox.generatedAttribution",{owner:p.author}) : p.exactReply ? t("personalInbox.exactAttribution",{ owner:p.author }) : p.botName ? t("personalInbox.botOwner",{bot:p.botName,owner:p.author}) : p.author === me.email ? t("personalInbox.you") : p.author.split("@")[0]) + type + " · " +
-      date.toLocaleTimeString(language, {hour:"2-digit",minute:"2-digit"}));
+    const meta = node("small", inboxAuthorLabel(p, me.email, room?.kind === "group", t));
+    if (p.generatedReply && p.twinHandle) {
+      const badge = node("span", t("personalInbox.groupTwinTitle"));
+      badge.className = "named-twin-author";
+      meta.append(" ", badge);
+    }
+    meta.append(type + " · " + date.toLocaleTimeString(language, {hour:"2-digit",minute:"2-digit"}));
     meta.title = p.author + " · " + date.toLocaleString(language);
     if (p.kind === "file") {
       bubble.append(isVoiceMessage(p.body) && p.fileSize <= me.voiceFileBytes ? voiceMessage(p) : attachmentCard(p));
@@ -978,7 +1026,6 @@ function renderPosts() {
       li.classList.add("continued");
       meta.className = "sr";
     }
-    const room = rooms.find(r => r.id === current);
     if (room?.kind === "group" && (p.author === me.email || room.isOwner || (room.admin && !moderators.has(p.author)))) {
       const options=node("details","");
       options.className="message-options";
@@ -1325,7 +1372,7 @@ function disconnectSignals() {
   socket?.close();
 }
 function connectSignals() {
-  if (!me?.signals || document.hidden || signalSocket) return;
+  if (!me?.signals || me.usernameRequired || document.hidden || signalSocket) return;
   const url = new URL("/api/events", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(url);
@@ -1348,14 +1395,25 @@ function connectSignals() {
     reconnectDelay = Math.min(30000, reconnectDelay * 2);
   };
 }
-let lastPollAt = 0;
+let lastPollAt = 0, checkingUsername = false;
+async function pollUsernameSetup() {
+  const owner = me;
+  checkingUsername = true;
+  try {
+    const profile = await api("me");
+    if (me === owner && profile.id === owner.id && !profile.usernameRequired) await start(profile);
+  } catch (error) {
+    if (me?.id === owner.id && !me.usernameRequired) fail(error);
+  } finally { checkingUsername = false; }
+}
 async function pollRooms(immediate = false) {
-  if (refreshes || !me || viewingSaved || document.hidden) return;
+  if (refreshes || checkingUsername || !me || viewingSaved || document.hidden) return;
   const now = Date.now();
   const interval = signalSocket?.readyState === WebSocket.OPEN ? 15000 : current && now - lastActivity < 60_000 ? 2500 : 5000;
   if (!immediate && !pendingSignal && now - lastPollAt < interval) return;
   pendingSignal = false;
   lastPollAt = now;
+  if (me.usernameRequired) return pollUsernameSetup();
   try {
     await refresh(true);
   } catch (error) {
@@ -1403,7 +1461,7 @@ function changeInboxLanguage(tag) {
   history.replaceState(null, "", url);
   renderAttachments();
   if (joinToken) void showGroupInvitation().catch(fail);
-  if (!me) return;
+  if (!me || me.usernameRequired) return;
   const account = me.id;
   savingLanguage = savingLanguage.then(async () => {
     if (me?.id !== account) return;

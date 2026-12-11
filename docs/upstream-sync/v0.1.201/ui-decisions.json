@@ -124,6 +124,138 @@
     "reason": "Retains the native direct pairing, selected route, typed address, repair and legacy consent coverage. An invitation with an encrypted descriptor cannot open the plain LAN route on this client.",
     "source_sha256": "f89439b070c97d49396aece3110b7dd4a34006cd59353258d9c6425e2867be41"
   },
+  "apps/docs/.gitignore": {
+    "candidate_blob": "48bef93aa6385bf80d9b41ca02213ba14d9e153b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Builds documentation with the StartupBot-owned PNG and local styles. Removes references to the filtered screenshot directory and obsolete screenshot presentation.",
+    "source_sha256": "c4ad14a5023f724803282eefcbc840844891dbdff130d6aaa59c0d914e444d7e"
+  },
+  "apps/docs/app/global.css": {
+    "candidate_blob": "a771fc648d50a0a1da14f6d2d23d119be476c4cc",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Builds documentation with the StartupBot-owned PNG and local styles. Removes references to the filtered screenshot directory and obsolete screenshot presentation.",
+    "source_sha256": "e0f309c291565387ec4213122c7dc712af0e35b600f55ed8da186b5b349e8195"
+  },
+  "apps/docs/app/layout.tsx": {
+    "candidate_blob": "ab2223db62c5b05d6a8a0a0a352627b02bc407c8",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Builds documentation with the StartupBot-owned PNG and local styles. Removes references to the filtered screenshot directory and obsolete screenshot presentation.",
+    "source_sha256": "2c7c165af61c998a04ba1ff4bffb01c2df17c3e8d3f82ca21c27b113f5589f4e"
+  },
+  "apps/docs/components/brand-title.tsx": {
+    "candidate_blob": "cae12176b151c765d7336ef2339ad2ce4aef6da9",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Builds documentation with the StartupBot-owned PNG and local styles. Removes references to the filtered screenshot directory and obsolete screenshot presentation.",
+    "source_sha256": "fc7bb0c8534cf28d05d5e9c4e42946d949ea7f4ecea12a925fc37accd8e465ba"
+  },
+  "apps/docs/components/mdx.tsx": {
+    "candidate_blob": "a640575f008467a1c752d093ab0d2bcbe5b65f97",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Builds documentation with the StartupBot-owned PNG and local styles. Removes references to the filtered screenshot directory and obsolete screenshot presentation.",
+    "source_sha256": "2fd2bdec62dbd2052364c8cca9515cb6f74ec5133f90e063388dabb78777f326"
+  },
+  "apps/docs/components/product-screenshot.tsx": {
+    "candidate_blob": null,
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "The component addressed a removed upstream screenshot catalog. Documentation pages now provide the available guidance as text, with product identity supplied by the shared brand header.",
+    "source_sha256": null
+  },
+  "apps/docs/content/docs/computers/byo-vps.mdx": {
+    "candidate_blob": "a49ca0b38a3fb774d0cd505826c6a2dc3bbb852f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Replaces the filtered screenshot in this guide with text that explains the relevant action. The page renders with the shared StartupBot navigation and owned product icon.",
+    "source_sha256": "815df7c8fbea1d826a85fcd08bea81e8ef26799e3243838d401b3710f3040e44"
+  },
+  "apps/docs/content/docs/computers/index.mdx": {
+    "candidate_blob": "8e227d9f5a4e0514575ccfdc278b1d31580ceca4",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Replaces the filtered screenshot in this guide with text that explains the relevant action. The page renders with the shared StartupBot navigation and owned product icon.",
+    "source_sha256": "2c1891af2a6abf6ad95aea4b0eacd6f7e3d204167db661a420736d827b914a2e"
+  },
+  "apps/docs/content/docs/connected-apps/index.mdx": {
+    "candidate_blob": "6585f38c6e159a7b760fb0ff6ece444d19115fca",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Replaces the filtered screenshot in this guide with text that explains the relevant action. The page renders with the shared StartupBot navigation and owned product icon.",
+    "source_sha256": "a317ef900ec1cf4466b84a5584fd83d29e25f052c82dbcf9d1c9c7046314412d"
+  },
+  "apps/docs/content/docs/features/approvals-and-inspector.mdx": {
+    "candidate_blob": "ac2eea7695877aeff6b30c1dc6801683439ced5e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Replaces the filtered screenshot in this guide with text that explains the relevant action. The page renders with the shared StartupBot navigation and owned product icon.",
+    "source_sha256": "bfbc74e4ee43466d9a74f598367458685f8eeae61bd1c09aaa825954e06c28d9"
+  },
+  "apps/docs/content/docs/features/automation.mdx": {
+    "candidate_blob": "4618ab8e65f1db6defed42d90d0580892c7e182d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Replaces the filtered screenshot in this guide with text that explains the relevant action. The page renders with the shared StartupBot navigation and owned product icon.",
+    "source_sha256": "782d07a9f533a132c35a9d276cdb783a4d47fab50b258039ad4bda8d9a4b8410"
+  },
+  "apps/docs/content/docs/getting-started/first-bot.mdx": {
+    "candidate_blob": "6e036e1058dea7b1f342876a40050faa500e509b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Replaces the filtered screenshot in this guide with text that explains the relevant action. The page renders with the shared StartupBot navigation and owned product icon.",
+    "source_sha256": "15eeb7b5d9ea448810bc1003fb1248f97795d13df75a6027e2694c89355df84b"
+  },
   "apps/docs/content/docs/getting-started/installation.mdx": {
     "candidate_blob": "8c3997ad2028634494dde66abb883730aa9e049f",
     "category": "imported_with_adaptation",
@@ -134,6 +266,39 @@
     ],
     "reason": "Retains product identity, contribution workflow and owned download and support destinations. Desktop, mobile and self-hosted instructions are bounded to the fork’s documented installation and release paths.",
     "source_sha256": "12fbc5844cf348e267546e60705ead6ad6f95fa8bfe01d55ed935415f1bd6667"
+  },
+  "apps/docs/content/docs/getting-started/quick-tour.mdx": {
+    "candidate_blob": "6c2626d7291978fdf0affc516ba311078f61203b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Replaces the filtered screenshot in this guide with text that explains the relevant action. The page renders with the shared StartupBot navigation and owned product icon.",
+    "source_sha256": "c86afc6796d579a22390ac7ec5272b42f8ab7b9bcf08f599bd6ba1b28eaadcab"
+  },
+  "apps/docs/content/docs/index.mdx": {
+    "candidate_blob": "ee57267f0a6ec6ab93e646fe098413bfcfacbd81",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Replaces the filtered screenshot in this guide with text that explains the relevant action. The page renders with the shared StartupBot navigation and owned product icon.",
+    "source_sha256": "0d126b53a39563d8fae8c803cbc46e1f3a8d211a7e5b94db4c8faa9401e83913"
+  },
+  "apps/docs/content/docs/providers/index.mdx": {
+    "candidate_blob": "5efb72602770dbde114b0d1ba3e7d29ff7261c44",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Replaces the filtered screenshot in this guide with text that explains the relevant action. The page renders with the shared StartupBot navigation and owned product icon.",
+    "source_sha256": "89a9a9c14c2500624c072e3d69134129572f0dbdc00a772c7c811235367ae61b"
   },
   "apps/docs/content/docs/security/analytics.mdx": {
     "candidate_blob": "9d1942bd2d00a337eb025a2c7f069c080ab7aaea",
@@ -157,6 +322,17 @@
     ],
     "reason": "Combines the current Settings diagnostics export and version location with StartupBot manual installer updates, download page and support destination.",
     "source_sha256": "22db0aecf6739d8f239ed59a9eacf5305091e8e0eee29839b02e0f124ea9ab9a"
+  },
+  "apps/docs/scripts/sync-assets.mjs": {
+    "candidate_blob": "030c0bcda5e5a1dd3fd807692d062a2cc949f9b6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "apps/docs/scripts/sync-assets.mjs",
+      "public/startupbot-icon-512.png",
+      "apps/docs/components/brand-title.tsx"
+    ],
+    "reason": "Builds documentation with the StartupBot-owned PNG and local styles. Removes references to the filtered screenshot directory and obsolete screenshot presentation.",
+    "source_sha256": "1e187805e04fc457621efe4d03585fbaf0f7a1c3d2ced51d1b7905909a04ed20"
   },
   "docs/analytics.md": {
     "candidate_blob": "6e1b8943db3fa38bd8ae4e5260202b764b8c3bfb",
@@ -763,14 +939,14 @@
     "source_sha256": "7b773526627e6f31b60d37b39305c6253237d978c48c1fe3c4a75828603cbfa3"
   },
   "server/skill-burger/store.test.ts": {
-    "candidate_blob": "56251783a3ac1382e230307a0597dd4c9fd7f1dc",
+    "candidate_blob": "bf2ad24d9c0422ae52759fffcbcf4c1bed2eec32",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/skill-burger/store.test.ts",
       "server/skill-burger/routes.test.ts"
     ],
-    "reason": "Routes and store qualify same-named private workflows by bot and keep a distinct shared scope. Publishing to the whole team requires explicit sharing consent and an authorized revision.",
-    "source_sha256": "bfaf5acab0d803d7327f65f3f4496c459359efa00e9cd0309d00f94d9944a6c9"
+    "reason": "Routes and store qualify same-named private workflows by bot and keep a distinct shared scope. Publishing to the whole team requires explicit sharing consent and an authorized revision. Listing coverage verifies a same-length workflow body replacement with the original modification time restored.",
+    "source_sha256": "b33f6afd486cbbc4c081dcff601cfb3caa58d843c6a6ecf729bbbba7ac1ae6b2"
   },
   "server/skill-burger/store.ts": {
     "candidate_blob": "6238037f91e074d2db42b67cec339011f960575c",

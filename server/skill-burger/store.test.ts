@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -156,7 +156,16 @@ describe("saved burgers", () => {
     const saved = saveWorkflowSkill({ workflow: original, name: "stale-workflow", place: { everyChat: true }, botIds, root });
     if ("error" in saved) throw new Error(saved.error);
     const changed = { ...original, steps: [{ ...original.steps[0]!, run: `printf first\n${"x".repeat(150)} new` }] };
-    writeFileSync(join(librarySkillDirectory(root, saved.name), WORKFLOW_FILE), JSON.stringify(changed));
+    const file = join(librarySkillDirectory(root, saved.name), WORKFLOW_FILE);
+    const prior = readFileSync(file, "utf8");
+    const stamp = new Date(1_700_000_000_000);
+    utimesSync(file, stamp, stamp);
+    expect(listWorkflowSkills(botIds, root)).toContainEqual(saved);
+    const size = statSync(file).size;
+    writeFileSync(file, prior.replace(" old", " new"));
+    utimesSync(file, stamp, stamp);
+    expect(statSync(file)).toMatchObject({ size, mtimeMs: stamp.getTime() });
+    expect(listWorkflowSkills(botIds, root)).toEqual([]);
     expect(replaceWorkflowSkill({ place: { everyChat: true }, name: saved.name, workflow: original, sha256: saved.sha256, root })).toEqual({ stale: true });
     expect(removeWorkflowSkill({ everyChat: true }, saved.name, saved.sha256, root)).toEqual({ stale: true });
     expect(JSON.parse(readFileSync(join(librarySkillDirectory(root, saved.name), WORKFLOW_FILE), "utf8"))).toEqual(changed);

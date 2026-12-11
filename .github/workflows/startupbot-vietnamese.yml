@@ -60,8 +60,7 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew :app:testDebugUnitTest --tests '*KeystoreTokenStoreTest' --tests '*SettingsReconnectWiringTest'
   ios:
-    # Use the same macOS 15 Apple Silicon and Xcode pair as the packaging workflow.
-    runs-on: macos-15
+    runs-on: macos-26-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
     timeout-minutes: 60

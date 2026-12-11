@@ -80,6 +80,7 @@ posixOnly("usage attribution e2e", () => {
     writeFileSync(
       join(home, ".startupbot", "config.json"),
       JSON.stringify({
+        anthropic: { key: "sk-ant-fixture-usage" },
         instances: {
           claude: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } },
           // restores a session's running cost on --resume, like the real CLI
@@ -243,7 +244,7 @@ posixOnly("usage attribution e2e", () => {
     expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "owner's codex turn" })).status).toBe(202);
     await waitFor(() => {
       try {
-        return readFileSync(join(home, ".openmausbot", "native", `${bot.threadId}.ndjson`), "utf8").includes('"method":"item/started"');
+        return readFileSync(join(home, ".startupbot", "native", `${bot.threadId}.ndjson`), "utf8").includes('"method":"item/started"');
       } catch {
         return false;
       }

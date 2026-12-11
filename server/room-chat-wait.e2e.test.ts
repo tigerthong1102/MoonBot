@@ -47,7 +47,7 @@ const api = async (
 const fixture = (displayName: string, environment: Record<string, string>) => ({
   driver: "claudeAgent",
   displayName,
-  environment,
+  environment: { ...environment, ANTHROPIC_API_KEY: "sk-ant-fixture-room" },
   config: { cli: FAKE_CLAUDE },
 });
 

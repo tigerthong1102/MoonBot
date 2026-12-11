@@ -1258,6 +1258,14 @@
     ],
     "candidate_sha256": "efd343029bb2be59b8d1bce842551ecc7312a71180e5e5bc041c5d00e04425fe"
   },
+  "server/cloud-routine-level.e2e.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires the outside-writer marker and restricted runtime for webhook-created work even on an unshared home. Owner-authored work retains full access.",
+    "evidence": [
+      "server/cloud-routine-level.e2e.test.ts"
+    ],
+    "candidate_sha256": "6c673af56ceed4d26f8a5c24223d2178f26a85433b6726de587276b0becf24f9"
+  },
   "server/cloud-send-big.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Batches large cloud-send fixture writes and preserves the ownership assertion on stored records.",
@@ -1635,6 +1643,14 @@
       "server/group-goal-run-one-on-one.e2e.test.ts"
     ],
     "candidate_sha256": "d703a6bc43708066f9bbc25125dfe7c25c6579a625929dd5fa0f8e2d0a87d537"
+  },
+  "server/group-goal-run.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Supplies isolated Claude billing to verify the multi-member goal lifecycle.",
+    "evidence": [
+      "server/group-goal-run.e2e.test.ts"
+    ],
+    "candidate_sha256": "12ad29b5841524e54125b897981a9edc3e81bb4d997d71b970643ce089cc7a85"
   },
   "server/group-goal-wait-cap.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -2583,6 +2599,22 @@
     ],
     "candidate_sha256": "f3f851f2a2038de296b73b02fda4b9dacecb4bc16f740ec8303b3fd367d7cc08"
   },
+  "server/room-chat-wait.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Supplies isolated Claude billing to retain the upstream waiting and interruption scenarios.",
+    "evidence": [
+      "server/room-chat-wait.e2e.test.ts"
+    ],
+    "candidate_sha256": "b9f4d3831d579686663ac40d202681ef88351b99e7eb5434133e17ed178acb96"
+  },
+  "server/room-holds.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses the isolated Claude payer to verify room speaker holds and release.",
+    "evidence": [
+      "server/room-holds.e2e.test.ts"
+    ],
+    "candidate_sha256": "76d218843d62de263773fc197b2e1b62074e2fed77cee3d195c991b9b1e70ec8"
+  },
   "server/room-turn-timeout.test.ts": {
     "category": "already_equivalent",
     "reason": "Retains the suspended-clock behavior and adopts upstream accounting for backwards clock changes, outstanding waits and longer tool activity. Existing deadlines remain enforceable when progress arrives late.",
@@ -3378,6 +3410,14 @@
     ],
     "candidate_sha256": "45aed5840da5f98a46bb636af4a4201d48a7d0c41067857921fc1b2435a0a9cd"
   },
+  "server/thread-aware-bots.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Provisions only synthetic Claude credentials and opts the title cases into generated titles while checking cross-bot visibility and denied actions.",
+    "evidence": [
+      "server/thread-aware-bots.e2e.test.ts"
+    ],
+    "candidate_sha256": "8ce47a1e6de28b55c98bedad17e55247a7562955cbcea71bd12110e96474f6e4"
+  },
   "server/thread-notes.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Filters held work-bot messages from transcript reads, applies the authorized thread scope and reserves space for messages when thread notes alone fill the read budget.",
@@ -3476,6 +3516,14 @@
       "server/routes/startupbot-update-check.test.ts"
     ],
     "candidate_sha256": "ac3c1958a0fba07c61c7b182b11eda7c4f049489ec6ff6b49cdb775c2f570774"
+  },
+  "server/usage-attribution.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses the active StartupBot native runtime and isolated Claude credentials to verify charge attribution.",
+    "evidence": [
+      "server/usage-attribution.e2e.test.ts"
+    ],
+    "candidate_sha256": "725d7a1f9ec58cfae45e88973ed2da2940d5512d5ad04024759d73f7b82a59dd"
   },
   "server/usage-caps.e2e.test.ts": {
     "category": "stronger_startupbot",

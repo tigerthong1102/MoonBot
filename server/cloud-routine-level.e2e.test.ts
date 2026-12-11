@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { spawnWithSecrets } from "./cloud-home-start.ts";
 import { cloudPairingSignature } from "./cloud-home.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { CLOUD_OUTSIDE_KEY } from "./cloud-sharing.ts";
 import { CLOUD_NOBODY_KEY, markLeftBehind } from "./testing/cloud-left-behind.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { freePortBlock } from "./testing/ports.ts";
@@ -80,7 +81,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-co
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
     instances: {
       ...Object.fromEntries(["cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
-      claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: claude } },
+      claude: { driver: "claudeAgent", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-routines" }, config: { cli: claude } },
       codex: { driver: "codex", displayName: "Codex", config: { cli: codex } },
     },
   }));
@@ -212,7 +213,7 @@ it("on a Cloud only its owner ever used, a routine with nobody's writer or none,
   await release(bot.id);
 }, hostTimeout(90_000));
 
-it("on a Cloud only its owner ever used, a routine a webhook's run made is the owner's and runs at the bot's own level", async () => {
+it("on a Cloud only its owner ever used, a webhook-created routine keeps its outside writer and runs with restricted permissions", async () => {
   const bot = await newBot("Hooked", "claude");
   const hook = (await api("POST", "/api/webhooks", { token: owner, body: { name: "Orders", prompt: "Handle the new order.", botId: bot.id } })).body;
   rmSync(claudeDump(), { force: true });
@@ -224,12 +225,12 @@ it("on a Cloud only its owner ever used, a routine a webhook's run made is the o
   const call = await agentTools(claudeDump());
   const made = routineId(await call("create_trigger", proposal("Hourly orders")));
   await release(bot.id);
-  expect(authors().writers[made]).toBe(OWNER_KEY);
+  expect(authors().writers[made]).toBe(CLOUD_OUTSIDE_KEY);
   // A webhook's report is still in that chat, so it is not proven the owner's alone for lending.
   expect(authors().routines[made]).toBeUndefined();
   const run = await claudeRun(made);
-  expect(after(run.argv, "--permission-mode")).toBe("bypassPermissions");
-  expect(run.argv).not.toContain("--restricted");
+  expect(after(run.argv, "--permission-mode")).not.toBe("bypassPermissions");
+  expect(run.argv).toContain("--restricted");
   await release(bot.id);
   expect(record("cloud-owner.json")).not.toHaveProperty("sharedSince");
 }, hostTimeout(90_000));

@@ -194,6 +194,7 @@ beforeAll(async () => {
       gated: {
         driver: "claudeAgent",
         displayName: "Gated fixture",
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-gated" },
         config: { cli: gated },
       },
       plain: {
@@ -833,6 +834,7 @@ describe("post_to_thread", () => {
 
 describe("list_threads", () => {
   it("lists your own threads and the ones you opened on a teammate, never a teammate's other threads", async () => {
+    expect((await api("PATCH", "/api/config", { features: { llmThreadTitles: true } })).status).toBe(200);
     const pm = await createBot("Parker", "gated");
     const qa = await createBot("Quinn", "gated");
     try {
@@ -911,6 +913,7 @@ describe("a Chief of Staff tidying its team (MOCA-202)", () => {
   }, 60_000);
 
   it("closes your own thread, auto-closes completed peer work, and refuses other or running threads", async () => {
+    expect((await api("PATCH", "/api/config", { features: { llmThreadTitles: true } })).status).toBe(200);
     const pm = await createBot("Parker", "gated");
     const qa = await createBot("Quinn", "gated");
     try {

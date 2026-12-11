@@ -10,18 +10,82 @@
       "scope": "Windows x64 persisted consent-held upgrade from frozen baseline",
       "source_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
       "workflow_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "success",
       "jobs": [
         {
           "name": "Windows packaged old-profile upgrade",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490343/job/149821401694",
-          "status": "in_progress",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "failed_steps": []
         }
       ],
-      "artifacts": []
+      "artifacts": [
+        {
+          "id": 16498043562,
+          "name": "work-bot-windows-upgrade-48737490343-1",
+          "sha256": "cb88f8c49c5a6381770eb676a6a6a066207e9100a565e9f71af7ad87e334ef87",
+          "size_bytes": 55169,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490343/artifacts/16498043562"
+        }
+      ],
+      "verified_upgrade": {
+        "installers": {
+          "candidate": {
+            "sha256": "8519C67F8051234C90DA7147B482553D75757288554EEFE7BA4888010B6C7D98",
+            "commit": "99686533e5ac46f2cc08927d3c70425ecaf5053b"
+          },
+          "baseline": {
+            "sha256": "66C9AB96A8EEE2CCDFCD96E112A88BCD558BBC9DE8221089D2BE4FB1ADD51576",
+            "commit": "3500479f095e3e87889b63f83e081c177daede59"
+          }
+        },
+        "baseline_payload": {
+          "status": "PASS",
+          "files": 4400,
+          "bytes": 1022696185,
+          "manifestSha256": "3ffec9367a6eed426e20c3252c7344b4cf99073cff5785dd65d7bf6d878f61cc",
+          "installerExtras": [
+            "Uninstall StartupBot.exe"
+          ]
+        },
+        "candidate_payload": {
+          "status": "PASS",
+          "files": 2375,
+          "bytes": 720938105,
+          "manifestSha256": "92fce0ee4eb8d720039bb75b5e7f0229bf4bae8ed1eb5607c991f2e122c970e0",
+          "installerExtras": [
+            "Uninstall StartupBot.exe"
+          ]
+        },
+        "candidate_launches": {
+          "status": "PASS",
+          "first": {
+            "status": "PASS",
+            "phoneKeyRecovery": "NOT RUN",
+            "sameBotAndThread": true,
+            "workRequestId": "453a0178-7df6-4aef-a24d-ac6e79cd0615",
+            "noReplayObservedMs": 3000,
+            "fileRetained": true,
+            "fullAccessRetained": true,
+            "theme": "PASS",
+            "workspace": "PASS"
+          },
+          "second": {
+            "status": "PASS",
+            "phoneKeyRecovery": "NOT RUN",
+            "sameBotAndThread": true,
+            "workRequestId": "453a0178-7df6-4aef-a24d-ac6e79cd0615",
+            "noReplayObservedMs": 3000,
+            "fileRetained": true,
+            "fullAccessRetained": true,
+            "theme": "PASS",
+            "workspace": "PASS"
+          },
+          "limits": "Synthetic profile; theme PASS; workspace PASS; no due-time routine, companion, or live-provider test"
+        }
+      }
     },
     {
       "run_id": 48737490185,

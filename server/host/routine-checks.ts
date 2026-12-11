@@ -337,7 +337,7 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
     }
 
     if (checks.includes("gmail-revision")) {
-      if (!readable("gmail") || !session.mailboxRevision) {
+      if (!apps?.gmail || !deps.mayRead(routine.botId, "gmail") || !session.mailboxRevision) {
         trouble.push({ app: "gmail", signedOut: apps?.gmail === false });
       } else if (!readable("gmail")) {
         if (!trouble.some(e => e.app === "gmail")) trouble.push({ app: "gmail", signedOut: entry.failures?.gmail?.signedOut === true });

@@ -85,7 +85,7 @@ if (existsSync("server/thread-lookup.ts")) {
   check("threads.initial-owners", owners(), [["bot", "bot"]]);
   groups[0].tasks.push(tasks[21]);
   check("threads.new-room-owner", owners(), [["bot", "bot"], ["group", "room"]]);
-  const reordered = [...tasks.slice(0, 3)];
+  const reordered = tasks.slice(0, 3);
   taskIn(reordered, "t2");
   reordered[0] = { ...reordered[2], ordinal: -1 };
   check("threads.first-duplicate-after-edit", taskIn(reordered, "t2")?.ordinal, -1);

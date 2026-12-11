@@ -1890,7 +1890,7 @@
       "server/host/team-files-windows.node-test.mjs",
       ".github/workflows/team-files-windows.yml"
     ],
-    "candidate_sha256": "48a68c9133f5e477d607aeb539011f19db032151d3a236f6487244e290ef2bae"
+    "candidate_sha256": "45bbbbfcec3d50366b5c9625b980bff087f93956650ff27a0cd6df5df6cbfe7c"
   },
   "server/host/team-files-windows.node-test.mjs": {
     "category": "stronger_startupbot",

@@ -1,11 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { win32 } from "node:path";
 
-// Windows PowerShell's inbox .NET Framework compiler emits this small helper once per server
-// process. Handles are duplicated into this Node process before the acquiring helper exits:
-// they stay locked throughout the callback even if every helper process has already exited.
+// The server owns the directory handles for the entire synchronous callback, including after the helper exits.
 const source = String.raw`
 using System;
 using System.Collections.Generic;
@@ -57,6 +54,13 @@ public static class TeamDirectoryPin {
         if (!DuplicateHandle(parent, handle, GetCurrentProcess(), out local, 0, false, 3)) throw LastError();
         if (!CloseHandle(local)) throw LastError();
     }
+    static void ReleaseAll(IntPtr parent, List<IntPtr> held) {
+        Exception failure = null;
+        for (int i = held.Count - 1; i >= 0; --i) {
+            try { Release(parent, held[i]); } catch (Exception error) { if (failure == null) failure = error; }
+        }
+        if (failure != null) throw failure;
+    }
     static string VolumePath(SafeFileHandle handle) {
         StringBuilder buffer = new StringBuilder(32768);
         uint size = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 1); // VOLUME_NAME_GUID
@@ -94,7 +98,7 @@ public static class TeamDirectoryPin {
             Console.WriteLine(path);
             Console.Out.Flush();
         } catch {
-            foreach (IntPtr handle in owned) Release(parent, handle);
+            ReleaseAll(parent, owned);
             throw;
         }
     }
@@ -105,7 +109,9 @@ public static class TeamDirectoryPin {
             using (SafeFileHandle owner = Parent()) {
                 if (args.Length == 1 && args[0] == "acquire") Acquire(owner.DangerousGetHandle());
                 else if (args.Length == 1 && args[0] == "release") {
-                    foreach (string h in Console.ReadLine().Split(',')) Release(owner.DangerousGetHandle(), new IntPtr(Int64.Parse(h, CultureInfo.InvariantCulture)));
+                    List<IntPtr> held = new List<IntPtr>();
+                    foreach (string h in Console.ReadLine().Split(',')) held.Add(new IntPtr(Int64.Parse(h, CultureInfo.InvariantCulture)));
+                    ReleaseAll(owner.DangerousGetHandle(), held);
                 } else throw new ArgumentException();
             }
             return 0;
@@ -121,25 +127,41 @@ public static class TeamDirectoryPin {
 let helper: string | undefined;
 function executable() {
   if (helper) return helper;
-  const work = mkdtempSync(win32.join(tmpdir(), "startupbot-team-pin-"));
-  const target = win32.join(work, "team-directory-pin.exe");
   const powershell = win32.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  const command = "$ErrorActionPreference='Stop'; Add-Type -TypeDefinition ([Console]::In.ReadToEnd()) -OutputAssembly $env:STARTUPBOT_PIN_OUTPUT -OutputType ConsoleApplication";
-  try {
-    execFileSync(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], {
-      input: source, windowsHide: true, timeout: 30_000, stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, PSModulePath: win32.join(win32.dirname(powershell), "Modules"), STARTUPBOT_PIN_OUTPUT: target },
-    });
-    helper = target;
-    process.once("exit", () => { try { rmSync(work, { recursive: true, force: true }); } catch { /* A scanner may retain the executable. */ } });
-    return target;
-  } catch (error) {
-    rmSync(work, { recursive: true, force: true });
-    throw error;
-  }
+  const compile = `
+$ErrorActionPreference = 'Stop'
+$base = [Environment]::GetFolderPath('LocalApplicationData')
+if ([string]::IsNullOrWhiteSpace($base)) { throw 'Local application data is unavailable' }
+$work = [IO.Path]::Combine($base, 'startupbot-team-pin-' + [Guid]::NewGuid().ToString('N'))
+$acl = New-Object Security.AccessControl.DirectorySecurity
+$owner = [Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl.SetOwner($owner)
+$acl.SetAccessRuleProtection($true, $false)
+$acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($owner, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+[void][IO.Directory]::CreateDirectory($work, $acl)
+try {
+    $env:TEMP = $work
+    $env:TMP = $work
+    $target = [IO.Path]::Combine($work, 'team-directory-pin.exe')
+    Add-Type -TypeDefinition ([Console]::In.ReadToEnd()) -OutputAssembly $target -OutputType ConsoleApplication
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    [Console]::Write($target)
+} catch {
+    [IO.Directory]::Delete($work, $true)
+    throw
+}`;
+  const target = execFileSync(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", compile], {
+    input: source, encoding: "utf8", windowsHide: true, stdio: ["pipe", "pipe", "pipe"],
+    env: { ...process.env, PSModulePath: win32.join(win32.dirname(powershell), "Modules") },
+  });
+  if (!win32.isAbsolute(target) || win32.basename(target) !== "team-directory-pin.exe" ||
+      !/^startupbot-team-pin-[a-f0-9]{32}$/.test(win32.basename(win32.dirname(target)))) throw new Error("Invalid directory pin executable.");
+  helper = target;
+  process.once("exit", () => { try { rmSync(win32.dirname(target), { recursive: true, force: true }); } catch { /* The system scanner may still hold the executable. */ } });
+  return target;
 }
 
-const invalidComponent = /[\x00-\x1f<>:"/\\|?*]|[ .]$|^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³])(?:\.|$)/iu;
+const invalidComponent = /[<>:"/\\|?*]|[ .]$|^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³])(?:\.|$)/iu;
 function invoke(mode: "acquire" | "release", input: string): string {
   try {
     return execFileSync(executable(), [mode], { input, encoding: "utf8", windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
@@ -156,7 +178,7 @@ export function withWindowsTeamDirectory<T>(root: string, parts: readonly string
   if (process.platform !== "win32" || !/^[A-Za-z]:[\\/]/.test(root)) throw new Error("A local Windows Team Files root is required.");
   const drive = root.slice(0, 2) + "\\";
   const components = [...root.slice(3).split(/[\\/]/).filter(Boolean), ...parts];
-  if (components.some(name => !name || invalidComponent.test(name) || Buffer.from(name).toString("utf8") !== name)) throw new Error("Invalid Team Files directory component.");
+  if (components.some(name => !name || invalidComponent.test(name) || Array.from(name).some(c => c.charCodeAt(0) < 32) || Buffer.from(name).toString("utf8") !== name)) throw new Error("Invalid Team Files directory component.");
   const [handles, full] = invoke("acquire", [drive, ...components].join("\n")).replace(/\r?\n$/, "").split(/\r?\n/);
   if (!handles || !/^\d+(,\d+)*$/.test(handles) || !full || !full.startsWith("\\\\?\\Volume{")) throw new Error("Invalid directory pin response.");
   try { return action(full); }

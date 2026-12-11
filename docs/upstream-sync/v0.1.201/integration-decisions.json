@@ -1185,7 +1185,7 @@
     "reason": "Save workflows into the explicit shared scope while retaining origin attribution and target-bot checks."
   },
   "server/skills-for-all-bots.test.ts": {
-    "candidate_sha256": "3085888ae90a500efae4a03dd99c90fa5f4314f98bb6ad465d7f259c3dbce725",
+    "candidate_sha256": "ddcfc56a3d2508070830e758c8e3ecea0d3495bc66f370f0461eaa125dc15354",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/skills-for-all-bots.test.ts",

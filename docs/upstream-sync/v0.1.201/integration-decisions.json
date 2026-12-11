@@ -1894,12 +1894,12 @@
   },
   "server/host/team-files-windows.node-test.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Exercise native directory pin lifetime and junction refusal with isolated temporary directories on Windows.",
+    "reason": "Exercise native directory pin lifetime and junction refusal with isolated temporary directories on Windows. Run the production folder, upload, open, rename and staged recursive remove lifecycle on the same host.",
     "evidence": [
       "server/host/team-files-windows.node-test.mjs",
       ".github/workflows/team-files-windows.yml"
     ],
-    "candidate_sha256": "fc489c10839ff6d7b833184037afb7bab2bec3e987d33b1eb985b9491ffb81bf"
+    "candidate_sha256": "6445518aa1477dcaa22443473fe893256762b7a074cd7a4d7a49bcf310089736"
   },
   ".github/workflows/team-files-windows.yml": {
     "category": "stronger_startupbot",

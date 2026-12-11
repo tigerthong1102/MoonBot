@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
 import { test } from "node:test";
+import { createTeamFiles } from "./team-files.ts";
 import { withWindowsTeamDirectory } from "./team-files-windows.ts";
 
 test("Windows holds Team Files ancestors while allowing normal child I/O and releases them on return or throw", { skip: process.platform !== "win32" }, () => {
@@ -30,5 +32,35 @@ test("Windows holds Team Files ancestors while allowing normal child I/O and rel
     assert.equal(called, false);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("production Team Files preserves contents and ownership through upload, open, rename and recursive removal", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "startupbot-team-files-lifecycle-"));
+  const owner = { person: "fixture-owner", admin: false };
+  const member = { person: "fixture-member", admin: false };
+  try {
+    const files = createTeamFiles({ dataDir });
+    files.folder("reports", owner);
+    files.folder("reports/December", owner);
+    const content = Buffer.from("verified fixture", "utf8");
+    const result = await files.upload("reports/December", "note.txt", Readable.from([content]), content.length, owner);
+    assert.equal(result.owner, owner.person);
+    assert.equal(files.used(), content.length);
+    const opened = files.open("reports/December/note.txt");
+    const chunks = [];
+    for await (const chunk of files.stream(opened.fd)) chunks.push(chunk);
+    assert.deepEqual(Buffer.concat(chunks), content);
+    assert.throws(() => files.rename("reports/December/note.txt", "report.txt", member), { code: "forbidden" });
+    files.rename("reports/December/note.txt", "reports/December/final.txt", owner);
+    files.rename("reports/December", "reports/Archive", owner);
+    assert.deepEqual(files.list("reports/Archive", owner).entries.map(({ name, owner }) => ({ name, owner })),
+      [{ name: "final.txt", owner: owner.person }]);
+    files.remove("reports", owner);
+    assert.deepEqual(files.list("", owner).entries, []);
+    assert.equal(files.used(), 0);
+    assert.equal(files.activity().at(-1)?.action, "deleted");
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
   }
 });

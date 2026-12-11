@@ -1,0 +1,345 @@
+{
+  "candidate_sha": "2922785b14df8585a104b6f8807b7c40058a1018",
+  "upstream_sha": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "founder_baseline_sha": "3500479f095e3e87889b63f83e081c177daede59",
+  "conclusion": "Mobile package inputs match the listed earlier builds. Candidate-local fixtures and native core suites passed.",
+  "input_equivalence": {
+    "prior_package_and_simulator_revisions": [
+      "348915bc91c9c3243aa4133a765ff684247c8167",
+      "a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13",
+      "fa42081bcc43380a8686903617d325c44691c4ae",
+      "ebf7e0189d375340e2d19bcc56f8df142a883627"
+    ],
+    "identical_git_trees_or_blobs": {
+      "android": "937e67f9406871cadcdff570bcd33aa445bb49e6",
+      "ios": "f8247f1cfdc52b9020b3d530cd253a940b1b5c11",
+      "companion": "f5932c96df5b631f854c9ec98523de4bfa47153c",
+      "packages/phone-protocol": "9ef9036048773824b7e1e1c9e53661965597729c",
+      "public/startupbot-icon-512.png": "fe7a8d1024dc889649f383e826a55425d23663fe",
+      "pnpm-lock.yaml": "6883ae0a183dfbdfedc8c20382682a37a34adc76",
+      "package.json": "40e0980d2365cdf606f6a051f484baf21d5d775c"
+    },
+    "workflow": ".github/workflows/package-linux.yml",
+    "identical_workflow_sections_sha256": {
+      "android": "53df9b8481369fe89f0e273d79077db1937c70a924502b0cd3aeb5e445f05471",
+      "ios": "3d09a2eb1c53a1f5c6e4cd4b9e91c38acf76ac9cc73201abb8c740a45c152221",
+      "ios-device": "da57fbcba0bbfe56ed94f4cda21360d37985282ea98f2df29072544e4257b967"
+    },
+    "identical_workflow_inputs_permissions_and_environment": true,
+    "unchanged_mobile_build_and_verification_scripts": [
+      "scripts/archive-ios-device.sh",
+      "scripts/build-ios-simulators.sh",
+      "scripts/generate-mobile-question-vectors.ts",
+      "scripts/install-ios-simulator-test.py",
+      "scripts/install-ios-simulator.py",
+      "scripts/ios-simulator-entitlements.node-test.mjs",
+      "scripts/mobile-command-test.py",
+      "scripts/mobile-command.py",
+      "scripts/mobile-qa-evidence.mjs",
+      "scripts/mobile_package_origin.py",
+      "scripts/opaque-icon.node-test.mjs",
+      "scripts/package-inbox-origin.mjs",
+      "scripts/package-payload.node-test.mjs",
+      "scripts/qa-simulator-capture.mjs",
+      "scripts/smoke-android-internal.sh",
+      "scripts/smoke-ios-internal.sh",
+      "scripts/stage-android-internal.py",
+      "scripts/stage-ios-simulators.sh",
+      "scripts/test-mobile-package-origin.py",
+      "scripts/verify-android-apk-payload-test.py",
+      "scripts/verify-android-apk-payload.py",
+      "scripts/verify-ios-simulator.mjs",
+      "scripts/verify-startupbot-mobile.mjs"
+    ],
+    "changed_scripts_since_oldest_artifact": [
+      "scripts/after-pack.mjs",
+      "scripts/bundle-server.mjs",
+      "scripts/package-windows-team-helper.mjs",
+      "scripts/package-windows-team-helper.test.mjs",
+      "scripts/smoke-desktop-fixture.mjs",
+      "scripts/smoke-internal-desktop.mjs",
+      "scripts/smoke-packaged-server.mjs",
+      "scripts/smoke-packaged-template.mjs",
+      "scripts/smoke-windows-template-helper.mjs",
+      "scripts/testing/control-omb-ui.e2e.test.ts",
+      "scripts/testing/host-e2e.ts",
+      "scripts/upstream-sync/reference/catalog-scan.mjs"
+    ],
+    "changed_shared_paths_since_android": [
+      "shared/skill-md.scan.test.ts",
+      "shared/skill-md.ts"
+    ],
+    "shared_change_scope": "The skill Markdown scanner and its test run on the host. Android and iOS build from their Kotlin and Swift sources. Their packaging jobs do not import this scanner.",
+    "mobile_origin": "https://startupbot-mobile-pilot.startupbot-pilot-038904.workers.dev",
+    "optional_inbox_origin": "",
+    "origin_provenance": "Repository Actions variables checked at qualification; the retained device archive and Android package mode use the standalone origin."
+  },
+  "candidate_tests": {
+    "native_swift_core": {
+      "command": "swift test --package-path ios --jobs 3",
+      "passed": 489,
+      "failed": 0
+    },
+    "native_android_core": {
+      "command": "./gradlew --offline --no-daemon --max-workers=2 :core:test --rerun",
+      "passed": 671,
+      "failures": 0,
+      "skipped": 0,
+      "suites": 63
+    },
+    "packaging": {
+      "native_identity_artwork_licenses_and_protocol": "PASS",
+      "origin_fixtures_passed": 9,
+      "android_apk_integrity_fixtures_passed": 7,
+      "ios_simulator_install_fixtures_passed": 7,
+      "ios_simulated_entitlement_fixtures_passed": 4
+    },
+    "host_functional_coverage": {
+      "suites": [
+        "server/share.test.ts",
+        "server/host/first-hour.test.ts",
+        "server/host/work-bot-host.test.ts",
+        "shared/skill-md.scan.test.ts"
+      ],
+      "passed": 78,
+      "failed": 0
+    },
+    "hosted_vietnamese_run": "https://github.com/tigerthong1102/MoonBot/actions/runs/48802908689",
+    "local_android_app_tests": "The local offline SDK lacked a recognized android-37.0 platform target. The Android core rerun succeeded; Android app-level qualification uses the hosted run."
+  },
+  "android": {
+    "source_sha": "348915bc91c9c3243aa4133a765ff684247c8167",
+    "workflow_job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48753515343/job/149912062806",
+    "packages": [
+      {
+        "artifact_id": 16506865411,
+        "file": "StartupBot-1.0.0-x86_64-INTERNAL-debug.apk",
+        "sha256": "34ec082f1659f5bb6d549809633720b9fe5f0b24d986a49ddf23d2f10be6b144",
+        "architecture": "x86_64",
+        "signing": "ephemeral-debug-key",
+        "qualification": "emulator-smoke-pass",
+        "actions_artifact": {
+          "id": 16506865411,
+          "name": "StartupBot-Android-x86_64-INTERNAL-standalone-348915bc91c9c3243aa4133a765ff684247c8167-1",
+          "sha256": "d96a3e6f23f99f41547ca9cd56851e918fde39ff56e76822abe4dc7fe30403c4",
+          "size_bytes": 36535126,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48753515343/artifacts/16506865411"
+        }
+      },
+      {
+        "artifact_id": 16506670694,
+        "file": "StartupBot-1.0.0-x86-INTERNAL-debug.apk",
+        "sha256": "80f77ddaadba1c1917049819c3622e744fa5bd1ea350a5c31b9f5723fe4f0d6c",
+        "architecture": "x86",
+        "signing": "ephemeral-debug-key",
+        "qualification": "build-and-payload-verification-only",
+        "actions_artifact": {
+          "id": 16506670694,
+          "name": "StartupBot-Android-x86-INTERNAL-standalone-348915bc91c9c3243aa4133a765ff684247c8167-1",
+          "sha256": "81d27bd77bf828327f0a7f7a41e9c300c973cef7e8830fa1fe7268ecf2b91bc5",
+          "size_bytes": 36075254,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48753515343/artifacts/16506670694"
+        }
+      },
+      {
+        "artifact_id": 16506570702,
+        "file": "StartupBot-1.0.0-universal-INTERNAL-debug.apk",
+        "sha256": "d94fdf173e74f38246f30166735db0b39666510e91ddf6594e48eeba1242c731",
+        "architecture": "universal",
+        "signing": "ephemeral-debug-key",
+        "qualification": "build-and-payload-verification-only",
+        "actions_artifact": {
+          "id": 16506570702,
+          "name": "StartupBot-Android-universal-INTERNAL-standalone-348915bc91c9c3243aa4133a765ff684247c8167-1",
+          "sha256": "cbd12a2277d34eb698733e0803fc6bb44e00795f7e9a280f36aa54b2ce47d423",
+          "size_bytes": 70042149,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48753515343/artifacts/16506570702"
+        }
+      },
+      {
+        "artifact_id": 16506236067,
+        "file": "StartupBot-1.0.0-UNSIGNED.aab",
+        "sha256": "762dd9ef018effcdf348a576ae863d21b72371cd97bb887e3cdbb7ed3ebdb1f5",
+        "architecture": "bundle",
+        "signing": "unsigned",
+        "qualification": "bundle-build-only",
+        "actions_artifact": {
+          "id": 16506236067,
+          "name": "StartupBot-Android-bundle-INTERNAL-standalone-348915bc91c9c3243aa4133a765ff684247c8167-1",
+          "sha256": "cb344c3156e1d456def849e7166abb641533025dde6fa0723cae2ae8a592f596",
+          "size_bytes": 39402124,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48753515343/artifacts/16506236067"
+        }
+      },
+      {
+        "artifact_id": 16506176160,
+        "file": "StartupBot-1.0.0-armeabi-v7a-INTERNAL-debug.apk",
+        "sha256": "e917595a8f29583c834281fac4cd6b9d5ec90681c26f40cdb58388348bba4a5b",
+        "architecture": "armeabi-v7a",
+        "signing": "ephemeral-debug-key",
+        "qualification": "build-and-payload-verification-only",
+        "actions_artifact": {
+          "id": 16506176160,
+          "name": "StartupBot-Android-armeabi-v7a-INTERNAL-standalone-348915bc91c9c3243aa4133a765ff684247c8167-1",
+          "sha256": "835c70350bd98c7d9320560119eb882f08c0a5057ea5e2d016724b80b9235237",
+          "size_bytes": 31045110,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48753515343/artifacts/16506176160"
+        }
+      },
+      {
+        "artifact_id": 16505776362,
+        "file": "StartupBot-1.0.0-arm64-v8a-INTERNAL-debug.apk",
+        "sha256": "f20304465c67871de3f0a5f5d00bdaff5e33e87e8870de4cb1820ef51315931e",
+        "architecture": "arm64-v8a",
+        "signing": "ephemeral-debug-key",
+        "qualification": "build-and-payload-verification-only",
+        "actions_artifact": {
+          "id": 16505776362,
+          "name": "StartupBot-Android-arm64-v8a-INTERNAL-standalone-348915bc91c9c3243aa4133a765ff684247c8167-1",
+          "sha256": "b33a1d2d7a3012c49366f5342ead764921d1b4d0137b17761b2b297a0b0c1e4d",
+          "size_bytes": 35191674,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48753515343/artifacts/16505776362"
+        }
+      }
+    ],
+    "emulator": "API 35 x86_64 installed, launched and tested; other ABIs and the universal APK had build, payload, signature and alignment checks.",
+    "physical_device": "Deferred; no physical Android run.",
+    "archived_emulator_readback": {
+      "revision": "348915bc91c9c3243aa4133a765ff684247c8167",
+      "smoke": {
+        "status": "PASS",
+        "scope": "APK installation, real emulator launch and onboarding branding",
+        "pairing": "NOT RUN",
+        "liveProvider": "NOT RUN"
+      },
+      "screenshot": {
+        "file": "startupbot-android.png",
+        "width": 1080,
+        "height": 2400,
+        "sha256": "db27808c93f70c11bc946b9452e2460e2939daf92e2ba1ad0e76582060adf3a9"
+      }
+    },
+    "archived_package_mode": {
+      "mode": "standalone",
+      "embeddedOriginMatches": true
+    }
+  },
+  "ios": {
+    "hosted_simulator_packages": {
+      "source_sha": "a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13",
+      "workflow_job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/job/149849708964",
+      "packages": [
+        {
+          "artifact_id": 16503549554,
+          "file": "StartupBot-1.0.0-build17-arm64-SIMULATOR.zip",
+          "sha256": "2f1528b5da998956de39bb773b21b47a67319f8ae8c5da56b765ee3af3ea4c57",
+          "payload": {
+            "status": "PASS",
+            "files": 304,
+            "bytes": 96395339,
+            "manifestSha256": "b51b3970f8fae7fb6fa2ca84a470ea9a269fb9717ae7631e1e7c07d17b9fd3e4",
+            "installerExtras": []
+          },
+          "actions_artifact": {
+            "id": 16503549554,
+            "name": "StartupBot-iOS-arm64-SIMULATOR-standalone-a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13-1",
+            "sha256": "98af56c0790d5d82908141f5375688f37d6b4376e52f4299c641dbde045f4a35",
+            "size_bytes": 38365095,
+            "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/artifacts/16503549554"
+          }
+        },
+        {
+          "artifact_id": 16503524438,
+          "file": "StartupBot-1.0.0-build17-x86_64-SIMULATOR.zip",
+          "sha256": "b28db6cf0ebc2344681289db0d347cf8fe65950b8b5b6fb810a5f5e1c8c8a4ac",
+          "payload": {
+            "status": "PASS",
+            "files": 151,
+            "bytes": 67390609,
+            "manifestSha256": "177a8d9da5067a474a326613b2cb38b2053d3842ff87c6a4246a64be98d0d814",
+            "installerExtras": []
+          },
+          "actions_artifact": {
+            "id": 16503524438,
+            "name": "StartupBot-iOS-x86_64-SIMULATOR-standalone-a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13-1",
+            "sha256": "f099e83babc26644a488e4d4535f8aca76790b7d39f016efcc1a3f5596fb0cd4",
+            "size_bytes": 27587774,
+            "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/artifacts/16503524438"
+          }
+        }
+      ]
+    },
+    "native_simulator": {
+      "source_sha": "fa42081bcc43380a8686903617d325c44691c4ae",
+      "native_host_arch": "arm64",
+      "target": "iPhone simulator",
+      "runtime": "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-2",
+      "tests": 72,
+      "passed": 72,
+      "failed": 0,
+      "skipped": 0,
+      "pdf_import_seconds": 9.399,
+      "focused_composer_seconds": 21.255,
+      "smoke": {
+        "status": "PASS",
+        "scope": "Simulator installation, launch and native navigation UI tests",
+        "pairing": "NOT RUN",
+        "physicalDevice": "NOT RUN"
+      }
+    },
+    "simulator_build_sha256": "54d7d10c7003ee98f7f674f8684617990c37344dde4ed6b69f5a5fb33716cd35",
+    "simulator_screenshot_sha256": "071ed8be1c3561361fac082224575e913278f910ff3efa4ff7350388887ad465",
+    "device_archive": {
+      "source_sha": "ebf7e0189d375340e2d19bcc56f8df142a883627",
+      "archive": "StartupBot-1.0.0-build17-DEVICE-UNSIGNED.xcarchive.zip",
+      "sha256": "8c1220790bb6ee73bbd7d4c6578096dd23915ab1e101ff312a5172962fd6f06c",
+      "build_host_architecture": "arm64",
+      "xcode": "Xcode 27.2\nBuild version 27B52",
+      "target_platform": "iPhoneOS",
+      "mach_o_build_platform": "IOS",
+      "architecture": "arm64",
+      "app_id": "ai.startupbot.ios",
+      "version": "1.0.0",
+      "build": "17",
+      "origins": {
+        "StartupBotInboxOrigin": "",
+        "StartupBotMobileOrigin": "https://startupbot-mobile-pilot.startupbot-pilot-038904.workers.dev"
+      },
+      "qualification": {
+        "qualification": "device-sdk-release-archive-build-only",
+        "signing": "UNSIGNED",
+        "installation": "BLOCKED: owner provisioning required",
+        "TestFlight": "NOT UPLOADED"
+      }
+    },
+    "physical": {
+      "current_reachability": "No connected iPhone in devicectl. Four paired devices disconnected and one unavailable.",
+      "tested_source_sha": "24a0884157a506a551d543b2b48c4d20be13ab94",
+      "identical_ios_source_tree": "f8247f1cfdc52b9020b3d530cd253a940b1b5c11",
+      "device": "iPhone 13 Pro Max",
+      "os": "iOS 27.2.1",
+      "build": "1.0.0 (17)",
+      "executable_sha256": "de142d55b9cc0f37bee0cc5d24df7c304ca2aa51e25393fd83980539a7e82df6",
+      "tested": {
+        "passed": 10,
+        "failed": 0,
+        "skipped": 0,
+        "seconds": 152.959,
+        "tests": [
+          "testAllQuestionsMustBeAnsweredAndMultipleChoicesStaySelected",
+          "testBackCenterReturnsToRosterWithFocusedComposer",
+          "testFailedCreationKeepsThreadPickerOpenWithError",
+          "testHomeSearchFindsSiblingTitlesAndFolders",
+          "testOpeningThreadsFromSlashButtonPreservesUnsentDraft",
+          "testRosterShowsFolderThreadsAndSwitchesLocally",
+          "testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone",
+          "testSwitchingThreadsKeepsSeparateUnsentDrafts",
+          "testUpdatesKeepSiblingThreadsSeparate",
+          "testVietnameseWelcomeAndUnpairedHome"
+        ]
+      },
+      "scope": "Authorized isolated Debug build with disposable app storage. The tests exercise Vietnamese first use and relaunch, eight thread-navigation flows, and structured questions using local fixtures. Paid providers, live device pairing, production credentials and store distribution were outside this smoke."
+    }
+  },
+  "runtime_boundaries": "Server behavior changed for template sharing, work-bot startup, host authentication and permission checks. These server changes can affect a connected client; the source suites cover related local behavior. The physical iPhone checks used offline fixtures. Live pairing, real-account billing, production traffic, signed distribution and physical Android execution have separate coverage requirements."
+}

@@ -1,9 +1,47 @@
 {
   "founder_baseline": "3500479f095e3e87889b63f83e081c177daede59",
   "upstream": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
-  "observed_at": "2026-12-11T06:17:54+00:00",
+  "observed_at": "2026-12-11T06:22:24+00:00",
   "scope": "GitHub-hosted internal packages and Actions artifact archive digests. source_sha identifies the checkout; workflow_sha identifies the dispatch. Platform success applies to that checkout. Simulator and unsigned device archive evidence do not establish physical-device acceptance or production signing.",
   "runs": [
+    {
+      "run_id": 48727526526,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48727526526",
+      "scope": "Linux x64 after Sentinel split bundle repair",
+      "source_sha": "b10e8653ad4af6b097031b19ab27c8e26e61d0a5",
+      "workflow_sha": "b10e8653ad4af6b097031b19ab27c8e26e61d0a5",
+      "status": "in_progress",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "DEB + RPM + AppImage (Ubuntu 24.04 x64)",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48727526526/job/149788587840",
+          "status": "in_progress",
+          "conclusion": null,
+          "failed_steps": []
+        }
+      ],
+      "artifacts": []
+    },
+    {
+      "run_id": 48727526204,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48727526204",
+      "scope": "Windows x64 with exact installed-path diagnostics",
+      "source_sha": "b10e8653ad4af6b097031b19ab27c8e26e61d0a5",
+      "workflow_sha": "b10e8653ad4af6b097031b19ab27c8e26e61d0a5",
+      "status": "in_progress",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48727526204/job/149788588382",
+          "status": "in_progress",
+          "conclusion": null,
+          "failed_steps": []
+        }
+      ],
+      "artifacts": []
+    },
     {
       "run_id": 48720417548,
       "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48720417548",
@@ -72,8 +110,8 @@
       "scope": "standalone Android and iOS",
       "source_sha": "8921a01e27fd45ac6d835659d6bb6509ea252cdf",
       "workflow_sha": "8921a01e27fd45ac6d835659d6bb6509ea252cdf",
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "failure",
       "jobs": [
         {
           "name": "StartupBot Android internal APK and AAB",
@@ -94,12 +132,26 @@
         {
           "name": "StartupBot iOS internal simulator",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48723471159/job/149775267836",
-          "status": "in_progress",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "failed_steps": []
         }
       ],
       "artifacts": [
+        {
+          "id": 16492766731,
+          "name": "StartupBot-iOS-x86_64-SIMULATOR-standalone-8921a01e27fd45ac6d835659d6bb6509ea252cdf-1",
+          "sha256": "a1220a1abfa533ffd0d2282db33510d874d9b6afd3420816faf5b690ce74b7e3",
+          "size_bytes": 27591257,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48723471159/artifacts/16492766731"
+        },
+        {
+          "id": 16492184409,
+          "name": "StartupBot-iOS-arm64-SIMULATOR-standalone-8921a01e27fd45ac6d835659d6bb6509ea252cdf-1",
+          "sha256": "29a3593079bc2fc3dedd1222050e8107ef07890eec520af7b827838ebd222ecc",
+          "size_bytes": 38368661,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48723471159/artifacts/16492184409"
+        },
         {
           "id": 16491947036,
           "name": "StartupBot-iOS-DEVICE-UNSIGNED-standalone-8921a01e27fd45ac6d835659d6bb6509ea252cdf-1",

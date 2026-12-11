@@ -1764,14 +1764,14 @@
   },
   "server/share.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent. Allowlisted template reads and staged folder replacement run inside the validated template owner and registered slug. Byte and directory limits apply before packaging. Invalid registry locations are ignored.",
+    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent. Allowlisted template reads and staged folder replacement run inside the validated template owner and registered slug. Byte and directory limits apply before packaging. Invalid registry locations are ignored. Export and reopen saved templates through the validated owned directory chain. Acquire workspace ancestors and the template slug together on Windows while retaining the bounded native file reader.",
     "evidence": [
       "server/share.test.ts",
       "src/components/TemplateCard.test.ts",
       "server/share.e2e.test.ts",
       "server/template-fs.test.ts"
     ],
-    "candidate_sha256": "b3db02a14ff4d0c710a1f5c5ccc1dbb5f4f4e1d34dd363c85db7f871071bd295"
+    "candidate_sha256": "d265359b0fd50b3acae3a908fbb382e92914878911f29b467a10e57138cb1b97"
   },
   "server/host/share.ts": {
     "category": "imported_with_adaptation",
@@ -1866,14 +1866,14 @@
     "reason": "Use a unique parent-owned scratch directory for the Windows founder upgrade and verify removal after the smoke subprocess exits."
   },
   "scripts/smoke-packaged-template.mjs": {
-    "candidate_sha256": "61fb385048b172425f4a5597fd7f451e9f79269ed97c8ba7b3211d32d5a45b59",
+    "candidate_sha256": "1bad87139ca065727040eec5943f1ecc3fc0034a423327bbb9c2c0152d293e7e",
     "category": "stronger_startupbot",
     "evidence": [
       "scripts/smoke-packaged-template.mjs",
       "scripts/smoke-packaged-server.mjs",
       "server/share.e2e.test.ts"
     ],
-    "reason": "Check the installed candidate server can export a local bot template and return exactly the original enabled skill in the downloaded ZIP. Capture the archive and skill digests for native package evidence."
+    "reason": "Record a durable status, elapsed time and failure context for each installed-server template stage. Exercise import, enable, export, metadata and ZIP content verification without retrying mutations."
   },
   "scripts/smoke-desktop-restart.mjs": {
     "candidate_sha256": "00402af7ec548aa2d44070e053ccc17bb80973766e68d80ae477f9c5f5af33ea",
@@ -3454,22 +3454,22 @@
   },
   "server/template-fs.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Pin absolute directory components and descend from held directory identities. Restrict reads to bounded, singly linked regular files, group Windows reads, and confine replacement and cleanup to owned directory entries.",
+    "reason": "Pin the full Windows template directory chain in one native acquisition. Hold every ancestor through the synchronous callback, read leaves through validated file handles, and preserve POSIX mount boundaries.",
     "evidence": [
       "server/template-fs.test.ts",
       "server/share.e2e.test.ts",
       "server/host/team-files-directory.test.ts"
     ],
-    "candidate_sha256": "65e365873da7f2e9c48b9d7e84f303ce24330e14da58b9b14effd56cc5e022e7"
+    "candidate_sha256": "e0314fd0f942a64c1165c46af9c270d334380c44f9a909ebc826308946e346b4"
   },
   "server/template-fs.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Exercise bounded nested reads, aggregate size limits, hard-link refusal, an unsupported ancestor, source digest mismatch, native names on cleanup and ordinary thirty-file batches.",
+    "reason": "Exercise nested template creation and ordinary I/O, the Windows ancestor lock throughout the callback, and release afterwards. Retain bounded reads and rejection of unsupported entries.",
     "evidence": [
       "server/template-fs.ts",
       "server/host/team-files-windows-read.ts"
     ],
-    "candidate_sha256": "8662f4fba92faf0479a35942d835884a0d8f07e0dc4fd0a6f7346b947997f896"
+    "candidate_sha256": "500eecf0cb2224f61a4d0b5df18d1494965f9e171c0f33e2128ae56d909b5d3c"
   },
   "server/host/team-files-directory.ts": {
     "category": "imported_with_adaptation",

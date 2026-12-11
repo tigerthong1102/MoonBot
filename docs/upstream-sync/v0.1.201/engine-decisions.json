@@ -164,13 +164,15 @@
   },
   "scripts/smoke-packaged-server.mjs": {
     "category": "imported_with_adaptation",
-    "reason": "Retains upstream packaged server, launcher, headless, starter app, trust and MCP probes. Also executes the fork's rollback and SQLite backup entry points through a linked installation directory. Both legacy browser staging and the operator-installed browser layout exercise isolated startup. Native Windows and macOS package tests export a synthetic template through the installed server and check the downloaded skill contents.",
+    "reason": "Retains upstream packaged server, launcher, headless, starter app, trust and MCP probes. Also executes the fork's rollback and SQLite backup entry points through a linked installation directory. Both legacy browser staging and the operator-installed browser layout exercise isolated startup. Native Windows and macOS package tests export a synthetic template through the installed server and check the downloaded skill contents. Create both Windows application-data directories in the throwaway profile before launching the packaged server, including the known folder required by the native directory helper.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "scripts/smoke-packaged-server.mjs"
+      "scripts/smoke-packaged-server.mjs",
+      "scripts/smoke-packaged-template.mjs",
+      "server/host/team-files-directory.test.ts"
     ],
-    "source_sha256": "e05cfdacd098aecc9396e04138d0f30fc8aeefea0dbed60f38a4b5994b182e17",
-    "candidate_blob": "fe84239e29614c8df128525aed35898be6cd6558"
+    "source_sha256": "2ca190bc1c185b5666628324c33d63f56555c1c269f6590406f0caf312c953f1",
+    "candidate_blob": "77aa3ab40e5863ad6a4141688acfadfc80c083d3"
   },
   "scripts/testing/cloud-send-fixture.ts": {
     "category": "imported_with_adaptation",

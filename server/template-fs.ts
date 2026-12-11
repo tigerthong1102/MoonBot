@@ -18,7 +18,7 @@ function component(name: string, native = false): string {
   return name;
 }
 
-export function withTemplateFolder<T>(chosen: string, visit: (dir: TemplateDirectory) => T, create = false): T {
+export function withTemplateFolder<T>(chosen: string, visit: (dir: TemplateDirectory) => T, create = false, children: string[] = []): T {
   let full = resolve(chosen);
   if (process.platform === "darwin") full = full.replace(/^\/(tmp|var|etc)(?=\/|$)/, "/private/$1");
   const root = parse(full).root;
@@ -33,7 +33,11 @@ export function withTemplateFolder<T>(chosen: string, visit: (dir: TemplateDirec
       return withTeamDirectory(pinned + sep, children, visitChild, { create: make, nativeNames: native });
     },
   });
-  return withTeamDirectory(root, absoluteParts, pinned => visit(directory(pinned)), { create, crossMounts: true, nativeNames: true });
+  if (process.platform === "win32") {
+    children.forEach(name => component(name));
+    return withTeamDirectory(root, [...absoluteParts, ...children], pinned => visit(directory(pinned)), { create, nativeNames: true });
+  }
+  return withTeamDirectory(root, absoluteParts, pinned => directory(pinned).within(children, visit, create), { create, crossMounts: true, nativeNames: true });
 }
 
 export function readTemplateFile(parent: TemplateDirectory, name: string, budget: number): Buffer | null {

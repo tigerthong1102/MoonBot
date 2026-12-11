@@ -3,7 +3,7 @@
 // walking up to ./node_modules.
 import { execFile, spawn } from "node:child_process";
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
@@ -103,6 +103,10 @@ const fixtureEnv = {
     PATH: process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32") : "/usr/bin:/bin",
   } : {}),
 };
+
+if (process.platform === "win32") {
+  for (const folder of [fixtureEnv.APPDATA, fixtureEnv.LOCALAPPDATA]) mkdirSync(folder, { recursive: true });
+}
 
 const child = spawn(process.execPath, [join(staging, "server", "index.js")], {
   cwd: staging,

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
@@ -13,6 +13,19 @@ const folder = () => {
   return dir;
 };
 afterEach(() => { for (const path of roots.splice(0)) rmSync(path, { recursive: true, force: true }); });
+
+it("holds a nested template directory and its workspace ancestors for the callback", () => {
+  const root = folder();
+  const parts = ["workspaces", "fixture", "templates"];
+  const parent = join(root, "workspaces", "fixture"), moved = join(root, "workspaces", "moved");
+  withTemplateFolder(root, dir => {
+    if (process.platform === "win32") expect(() => renameSync(parent, moved)).toThrow();
+    writeFileSync(join(dir.path, "note.txt"), "fixture");
+  }, true, parts);
+  renameSync(parent, moved);
+  expect(readFileSync(join(moved, "templates", "note.txt"), "utf8")).toBe("fixture");
+  expect(() => withTemplateFolder(root, () => {}, false, [".."])).toThrow();
+});
 
 it("reads the declared nested files within one byte budget and refuses multiply linked files", () => {
   const root = folder();

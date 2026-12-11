@@ -317,13 +317,13 @@ export function createShareHost(deps: ShareHostDeps) {
       return resolve(record.dir) === resolve(base, ...parts, record.slug);
     } catch { return false; }
   }
-  function parentOf<T>(record: Location, visit: (parent: TemplateDirectory) => T, create = false): T {
+  function inFolder<T>(record: Location, children: string[], visit: (parent: TemplateDirectory) => T, create = false): T {
     const { base, parts } = location(record);
-    return withTemplateFolder(base, baseDir => baseDir.within(parts, visit, create), create);
+    return withTemplateFolder(base, visit, create, [...parts, ...children]);
   }
   const readPackage = (record: TemplateRecord) => folderPackage(() =>
-    parentOf(record, parent => parent.within([record.slug], readTemplateFolder)), record.scope);
-  const replace = (record: Location, files: Record<string, string | Uint8Array>) => parentOf(record, parent => {
+    inFolder(record, [record.slug], readTemplateFolder), record.scope);
+  const replace = (record: Location, files: Record<string, string | Uint8Array>) => inFolder(record, [], parent => {
     const incoming = mkdtempSync(join(parent.path, ".template-"));
     const previous = ".previous-" + randomBytes(16).toString("hex");
     const target = join(parent.path, record.slug);
@@ -343,7 +343,7 @@ export function createShareHost(deps: ShareHostDeps) {
     } finally { clearTemplateEntry(parent, basename(incoming)); }
   }, true);
   const remove = (record: Location) => {
-    try { parentOf(record, parent => clearTemplateEntry(parent, record.slug)); }
+    try { inFolder(record, [], parent => clearTemplateEntry(parent, record.slug)); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   };
 

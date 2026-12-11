@@ -53,7 +53,7 @@ export class LicenceDelivery {
       const why = typeof value === "string" ? `it is not a licence (${value.length} characters)` : "it is not text";
       if (this.refused !== why) {
         this.refused = why;
-        this.options.log(`ignored the licence in MausBot's config: ${why}`);
+        this.options.log(`ignored the licence in StartupBot's config: ${why}`);
         try { this.options.record({ event: "licence", what: "refused", by: "admin", why }); } catch { /* logged above */ }
       }
       return this.tick();
@@ -84,7 +84,7 @@ export class LicenceDelivery {
   private failed(licence: string, why: string): void {
     if (this.wanted !== licence) return;
     this.retryAt = this.now() + (this.options.retryMs ?? LICENCE_RETRY_MS);
-    this.options.log(`could not save the licence MausBot sent: ${why}; trying again in ${Math.round((this.options.retryMs ?? LICENCE_RETRY_MS) / 60_000)} minutes`);
+    this.options.log(`could not save the licence StartupBot sent: ${why}; trying again in ${Math.round((this.options.retryMs ?? LICENCE_RETRY_MS) / 60_000)} minutes`);
   }
 
   private settle(licence: string, state: LicenceFileState): boolean {
@@ -95,7 +95,7 @@ export class LicenceDelivery {
     }
     if (state === "recent" && this.waitingSaid !== licence) {
       this.waitingSaid = licence;
-      this.options.log("license.key on the server was changed in the last few minutes, by hand or by the server's owner; the licence MausBot sent waits until the server has read it");
+      this.options.log("license.key on the server was changed in the last few minutes, by hand or by the server's owner; the licence StartupBot sent waits until the server has read it");
     }
     return state !== "differs";
   }
@@ -126,6 +126,6 @@ export class LicenceDelivery {
       if (state === "written" || state === "same") this.settled = { licence, at: this.now() };
       return;
     }
-    if (this.settle(licence, state) && state === "written") this.options.log(`saved the licence MausBot sent (${fingerprint}) to the server's data folder`);
+    if (this.settle(licence, state) && state === "written") this.options.log(`saved the licence StartupBot sent (${fingerprint}) to the server's data folder`);
   }
 }

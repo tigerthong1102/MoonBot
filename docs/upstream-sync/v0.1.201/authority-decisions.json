@@ -1274,6 +1274,14 @@
     ],
     "candidate_sha256": "91539fc80148c7c67a18914ead15159a6326b476627d8c69683648b59355e169"
   },
+  "server/cloud-sharing.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Authenticates the fake Claude engine to verify owner and guest routine confinement through cloud adoption, revocation and restart.",
+    "evidence": [
+      "server/cloud-sharing.e2e.test.ts"
+    ],
+    "candidate_sha256": "2adc901cb33c17f2097924ee6efe5851f0a4054f2afe1abae1b228f6083a3144"
+  },
   "server/cloud-team-admin.e2e.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Checks that a shared team API key reports API-key authentication without exposing a personal email address. The test retains its secret-redaction checks.",
@@ -1691,6 +1699,22 @@
       "server/headless/login.e2e.test.ts"
     ],
     "candidate_sha256": "8deb24bc7b16778acbe0c68be566086ea88a1dadc9b3c72600f97bbc906eadff"
+  },
+  "server/helper-model.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses an isolated fake Claude payer to verify helper model selection, automatic maintenance, saved settings and usage accounting across engines.",
+    "evidence": [
+      "server/helper-model.e2e.test.ts"
+    ],
+    "candidate_sha256": "ca6ddb9d72db827d348e538b041013a833afb0fc18051a4b6626b5ab15c127a6"
+  },
+  "server/hooks.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Provisions only the fake Claude payer and checks revoked hook tokens, redacted spills and post-compaction reads in the active StartupBot data directory.",
+    "evidence": [
+      "server/hooks.e2e.test.ts"
+    ],
+    "candidate_sha256": "7cd73b7a1654707bd7b91aefe212ee6232edba5b56d93ed52008ad82791a6d75"
   },
   "server/host/bot-holds.test.ts": {
     "category": "stronger_startupbot",
@@ -2516,6 +2540,14 @@
     ],
     "candidate_sha256": "68626e464dd5988172b39aade13d5d07ab20a6ee6dddff262b3500583474e364"
   },
+  "server/quota-switch.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Gives each fake Claude sign-in a distinct synthetic payer and verifies that a quota limit can move a request only to the explicitly authorized backup.",
+    "evidence": [
+      "server/quota-switch.e2e.test.ts"
+    ],
+    "candidate_sha256": "cd85b1209c6409919742589eecbfcb0318c30e4cd1dedecc38161ae3524595ac"
+  },
   "server/reaction-delivery-lifetime.test.ts": {
     "category": "imported_unchanged",
     "reason": "The upstream delivery check keeps the fork’s queue behavior for a cleared or replaced reaction before dispatch. Room notes and personal-inbox answers use the upstream implementation.",
@@ -3121,6 +3153,14 @@
       "server/safety-floor.e2e.test.ts"
     ],
     "candidate_sha256": "b1d4b7cc647b0275a0d150dbeaad706d14b36be33a59602c96a0cd5f4873dfba"
+  },
+  "server/secret-requests.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Authenticates only the fake engine so the fixture exercises one-use credential references, private file delivery, and the absence of both canaries in logs and saved records.",
+    "evidence": [
+      "server/secret-requests.e2e.test.ts"
+    ],
+    "candidate_sha256": "e482c10a72527112622f48c18c7214e7c32dd5a90e3feb2fccee384f60e822a9"
   },
   "server/secret-vault.test.ts": {
     "category": "stronger_startupbot",

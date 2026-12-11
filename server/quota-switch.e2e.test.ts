@@ -36,7 +36,7 @@ async function withQuotaFixture(
   const logPath = join(evidenceDir, `quota-switch-${Date.now()}-${process.pid}.log`);
   const backupFile = join(dataDir, "backup-prompts.jsonl");
   const engine = (displayName: string, environment: Record<string, string>) =>
-    ({ driver: "claudeAgent", displayName, config: { cli: FAKE_CLI }, environment });
+    ({ driver: "claudeAgent", displayName, config: { cli: FAKE_CLI }, environment: { ANTHROPIC_API_KEY: displayName === LIMITED ? "sk-ant-fixture-limited" : "sk-ant-fixture-second", ...environment } });
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
     instances: {
       claude: engine(LIMITED, { FAKE_CLAUDE_MODE: "usage-limit" }),

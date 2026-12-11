@@ -869,6 +869,15 @@
     "reason": "Use StartupBot or the explicit Chrome extension role in the desktop tray tooltip. Keep stored identifiers, permission decisions and transport contracts.",
     "source_sha256": "11371675d89ddb9356304ff0625a1937f2c0f9e42abd24569255febd4321d7d5"
   },
+  "ios/App/CompanionApp.swift": {
+    "candidate_blob": "fe5e1538736ddfe49ba8d6d2acaed6034e5a607a",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "ios/UITests/VietnameseOnboardingTests.swift"
+    ],
+    "reason": "Debug physical and simulator UI tests may reset only the welcome preference to verify first use and persistence independently of prior fixture runs. The internal probe remains simulator-only.",
+    "source_sha256": "29d72e7f7b4e1cee5d7ae439235c1f2e1dccce9be47e428a209a90b385133320"
+  },
   "ios/App/MausFaceData.swift": {
     "candidate_blob": "56c3a94f71937869b204dc955c670d8a9681661d",
     "category": "imported_with_adaptation",

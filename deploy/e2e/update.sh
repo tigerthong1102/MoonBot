@@ -127,7 +127,8 @@ else
   cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/Caddyfile" "$DIR/"
 fi
 printf '%s\n' '# settings' 'DOMAIN=update-e2e.invalid' "OMB_IMAGE=$REPO:v$FROM" >"$DIR/.env" && chmod 600 "$DIR/.env"
-(cd "$DIR" && docker compose up -d --no-build) >/dev/null 2>&1 || fail "compose up"
+(cd "$DIR" && docker compose up -d --no-build) 2>&1 | tee "$OUT/compose-up.txt"
+[ "${PIPESTATUS[0]}" = 0 ] || fail "compose up"
 wait_version "$FROM" || fail "$FROM did not come up"
 (cd "$DIR" && docker compose exec -T omb sh -c "echo 'written under $FROM' > /data/.openmausbot/e2e-sentinel.txt")
 OLD_ID=$(running_image)

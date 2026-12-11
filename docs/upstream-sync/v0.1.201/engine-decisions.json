@@ -2609,8 +2609,8 @@
       ".github/workflows/server-update-e2e.yml",
       "scripts/testing/deploy-update.test.ts"
     ],
-    "source_sha256": "8ba3e7edccbef680d08f16a22c8aa6287862f20721de1f1f4671755dc2e076a5",
-    "candidate_blob": "abf8a18b3ee4adb7cd31fe43ca2eb5ec2b84b899"
+    "source_sha256": "9d4e210e94a05837aef85cff3516a5898fef356b87d9c666ec18b732500a62d3",
+    "candidate_blob": "b93a802a63da4596b7bf2e8e7ae362800b2c9a49"
   },
   "third_party/cloudflared/README.md": {
     "category": "imported_with_adaptation",

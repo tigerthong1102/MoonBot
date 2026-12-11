@@ -46,10 +46,20 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
   const response = await serverFetch(path + query, { signal, credentials: "same-origin", cache: "no-store" });
   if (!response.ok) throw new DesktopUnreachable();
   const config = await response.json();
-  cancelled.throwIfAborted();
-  const { default: Client } = await import("@novnc/novnc");
-  cancelled.throwIfAborted();
+  const Client = await loadDesktopClient(signal);
+  signal.throwIfAborted();
   return openDesktop(Client, screen, socketUrl(`${path}/websockify${query}`), { password: config.password ?? "", signal: cancelled, events });
+}
+
+function loadDesktopClient(signal: AbortSignal): Promise<typeof RFB> {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    import("@novnc/novnc")
+      .then(({ default: Client }) => resolve(Client), reject)
+      .finally(() => signal.removeEventListener("abort", abort));
+  });
 }
 
 /** A same-origin WebSocket address for `path`. */

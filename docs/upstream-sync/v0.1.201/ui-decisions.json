@@ -5599,14 +5599,15 @@
     "source_sha256": "700713b9d14ac4ab9dbdbc9624ae2c17ae9e12cd1bae1d3c78ac5d897e96221f"
   },
   "src/lib/desktop-connection.ts": {
-    "candidate_blob": "9ee4bf63f52a6e74c32a57cf68e5d053a85171de",
+    "candidate_blob": "72f35fe1a06268b5b32ef8e1e3965a54ea046152",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/lib/desktop-connection.test.ts",
       "src/components/browser/BrowserDesktop.dom.test.ts",
-      "src/lib/desktop-connection.ts"
+      "src/lib/desktop-connection.ts",
+      "src/lib/desktop-connection-loading.test.ts"
     ],
-    "reason": "Use one lease scope for the local desktop credential request and WebSocket upgrade. Preserve administrator access without a lease and the separate VPS join. Load the remote desktop client when the viewer needs it. Preserve socket cancellation, input and clipboard behavior.",
-    "source_sha256": "5870177b92bf0105db60ef1e63f3d426fd98ea79487b21060e4ebba492efe5f5"
+    "reason": "Use one lease scope for the local desktop credential request and WebSocket upgrade. Preserve administrator access without a lease and the separate VPS join. Load the remote desktop client when the viewer needs it. Preserve socket cancellation, input and clipboard behavior. Apply the existing connection deadline to lazy module loading; reject caller cancellation immediately and prevent late connections.",
+    "source_sha256": "d2c5d43d991ed30e35cc604ecec27bd8008b6fb719d8ccff62766d885389f7df"
   }
 }

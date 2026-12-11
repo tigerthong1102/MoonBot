@@ -2245,13 +2245,13 @@
   },
   "vite.config.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps upstream renderer entries, bundling and test configuration alongside the fork's relay authority configuration. The release-only module guard rejects static proprietary SDK imports before writing a renderer and the actual Vite module graph feeds the shipped renderer license inventory.",
+    "reason": "Keeps upstream renderer entries, bundling and test configuration alongside the fork's relay authority configuration. The release-only module guard rejects static proprietary SDK imports before writing a renderer and the actual Vite module graph feeds the shipped renderer license inventory. Extensionless renderer assets use Windows-compatible names to preserve the PDF licenses in the installed payload.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "vite.config.ts"
     ],
-    "source_sha256": "7890f7ca4811b66d4fb04cc85b2e0217e5e0578158d6d4bc4395021e2c9344bc",
-    "candidate_blob": "ee78eb04c9c382fb546d2f0a151698e794e97d8a"
+    "source_sha256": "fcf83e8e7654e3dd3b39a46723aaf9d6a1703527786df3d88fc254a1fa3fa4b9",
+    "candidate_blob": "e8e54d87cf56e39febab1a61cf0f33d77daf72b4"
   },
   ".dockerignore": {
     "category": "imported_with_adaptation",

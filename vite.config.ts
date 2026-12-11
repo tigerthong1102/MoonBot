@@ -56,6 +56,8 @@ export default defineConfig(({ command, mode }) => ({
         // A cold page fetched about 200 chunks before its first conversation, half of them under 5 KB: over HTTP/1.1
         // that is a queue of round trips six at a time. Chunks under this size join a chunk loaded with them.
         experimentalMinChunkSize: 10_000,
+        // [extname] includes the dot only for files with an extension. NSIS must preserve PDF license filenames.
+        assetFileNames: "assets/[name]-[hash][extname]",
         manualChunks(id) {
           if (/[\\/]src[\\/]locales[\\/]en\.json$/.test(id)) return "locale-en";
           if (!id.includes("node_modules")) return undefined;

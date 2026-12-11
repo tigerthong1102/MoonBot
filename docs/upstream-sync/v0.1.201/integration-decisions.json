@@ -1961,5 +1961,35 @@
       "server/host/check-back-time.test.ts"
     ],
     "candidate_sha256": "e639d642c018eef0d59a1446dbb10f84dabcdc534c47af8b576fe36ac8b55595"
+  },
+  "deploy/e2e/own-server-link-ssh.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "The own-server exercise establishes a service-scoped SSH link while retaining the paired-desktop and workspace assertions.",
+    "evidence": [
+      "deploy/e2e/ssh-install-electron.mjs",
+      "electron/server-install.node-test.mjs",
+      "server/ssh-pairing.test.ts"
+    ],
+    "candidate_sha256": "e3b93cd6373c46cea5be8ff7ca83382335ccdf2dfd639d0edad2fe73fec23fb5"
+  },
+  "electron/ssh-tunnels.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "A saved SSH link may open only a previously authenticated service endpoint. Legacy unprotected links require repair through the existing Setup flow.",
+    "evidence": [
+      "deploy/e2e/ssh-install-electron.mjs",
+      "electron/server-install.node-test.mjs",
+      "server/ssh-pairing.test.ts"
+    ],
+    "candidate_sha256": "73b3d6380df2a6a64447851fa49c39ca79e66ea397f0494216068c813bba6481"
+  },
+  "server/routes/pairing-code.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "A verified one-time SSH setup proof permits a cookie-only paired session. Ordinary paired device and administrator code issuance retain their existing authority checks.",
+    "evidence": [
+      "deploy/e2e/ssh-install-electron.mjs",
+      "electron/server-install.node-test.mjs",
+      "server/ssh-pairing.test.ts"
+    ],
+    "candidate_sha256": "df2090b7b18eca9f39e28c4966b429f5f13be7676945ea07abb0254d600d95e9"
   }
 }

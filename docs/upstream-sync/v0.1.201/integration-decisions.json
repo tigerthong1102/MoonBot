@@ -1882,6 +1882,33 @@
     ],
     "candidate_sha256": "a2810512f37af17d61c413ed5dc097151d3ebc277c55245408acdc77bd8a14d9"
   },
+  "server/host/team-files-windows.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Open each Windows directory component without following reparse points. Hold read-only sharing handles in the server until the synchronous operation returns and use the verified volume path.",
+    "evidence": [
+      "server/host/team-files-windows.node-test.mjs",
+      ".github/workflows/team-files-windows.yml"
+    ],
+    "candidate_sha256": "48a68c9133f5e477d607aeb539011f19db032151d3a236f6487244e290ef2bae"
+  },
+  "server/host/team-files-windows.node-test.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Exercise native directory pin lifetime and junction refusal with isolated temporary directories on Windows.",
+    "evidence": [
+      "server/host/team-files-windows.node-test.mjs",
+      ".github/workflows/team-files-windows.yml"
+    ],
+    "candidate_sha256": "fc489c10839ff6d7b833184037afb7bab2bec3e987d33b1eb985b9491ffb81bf"
+  },
+  ".github/workflows/team-files-windows.yml": {
+    "category": "stronger_startupbot",
+    "reason": "Run the isolated Windows pin and release checks on the standard Windows runner with stock Node and inbox Windows PowerShell.",
+    "evidence": [
+      "server/host/team-files-windows.node-test.mjs",
+      ".github/workflows/team-files-windows.yml"
+    ],
+    "candidate_sha256": "2608ac031ebfdc282ffb6834a459fb748bb5ee1bd042b333351eeddcef3a6390"
+  },
   "scripts/smoke-upgrade-profile.mjs": {
     "candidate_sha256": "75d837229cbcc31beb96e47002046f229b83eab0cce2d3398caf7215adb2c494",
     "category": "stronger_startupbot",

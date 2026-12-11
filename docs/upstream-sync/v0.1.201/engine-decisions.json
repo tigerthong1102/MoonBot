@@ -2601,13 +2601,13 @@
   },
   "scripts/smoke-internal-desktop.mjs": {
     "category": "imported_with_adaptation",
-    "reason": "Checks the installed desktop automation manifest and compares both release modules inside the installed ASAR with their source files. The synthetic payer and external SDK exercise the direct-to-chat first run and its recorded completion.",
+    "reason": "Checks the installed desktop automation manifest and compares both release modules inside the installed ASAR with their source files. The synthetic payer and external SDK exercise the direct-to-chat first run and its recorded completion. Records an empty baseline fixture directory still held by Windows after the closed profile is copied. Any remaining profile contents or failed lifecycle check still fail qualification.",
     "evidence": [
       "scripts/smoke-internal-desktop.mjs",
       "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
     ],
-    "source_sha256": "33888a5ec683837cf71bb787db38e7a62d928b0e8c7b358851d885e481c0c587",
-    "candidate_blob": "4a61f864fb47ae56bd042ef77451fc22e59c3986"
+    "source_sha256": "c371e828d44dfc5e3bda697cd7b67f86d76278c441f389a101da8fdd64fbf3e6",
+    "candidate_blob": "8bbd56080f58ff3bd6f004d6c9ecd419c5479734"
   },
   "scripts/verify-linux-package.mjs": {
     "category": "imported_with_adaptation",

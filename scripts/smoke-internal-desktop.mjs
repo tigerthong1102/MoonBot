@@ -993,7 +993,18 @@ try {
     writeFileSync(path.join(evidence, "desktop-smoke.json"), JSON.stringify(report, null, 2) + "\n");
     const appLog = path.join(profile, "logs", "server.log");
     writeFileSync(launchLog, output + (existsSync(appLog) ? `\n${readFileSync(appLog, "utf8")}` : ""));
-    if (!report.retainedFixture) rmSync(fixture, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 });
+    if (!report.retainedFixture) {
+      try {
+        rmSync(fixture, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 });
+      } catch (error) {
+        const lockedBaselineDirectory = process.platform === "win32" && values["create-upgrade-fixture"]
+          && report.status === "PASS" && error.code === "EPERM" && path.resolve(error.path ?? "") === fixture;
+        if (!lockedBaselineDirectory || readdirSync(fixture).length !== 0) throw error;
+        report.emptyBaselineDirectoryPendingRemoval = fixture;
+        writeFileSync(path.join(evidence, "desktop-smoke.json"), JSON.stringify(report, null, 2) + "\n");
+        console.warn("The closed baseline profile was copied. Windows still holds its empty temporary directory.", fixture);
+      }
+    }
   }
 }
 assert.equal(report.status, "PASS", report.error);

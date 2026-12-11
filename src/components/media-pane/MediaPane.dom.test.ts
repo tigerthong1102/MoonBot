@@ -689,6 +689,36 @@ describe("a clip in the chat", () => {
     card.remove();
   });
 
+  it("uses the current video name when its first frame scrolls into view after a rerender", async () => {
+    const render = (name: string) => act(async () => root.render(createElement(VideoAttachment, {
+      file: { ...CLIP, name }, message: { ...message }, firstFrame: MEDIA_URL,
+    })));
+    await render("draft.mp4");
+    const observers = intersections.slice();
+    expect(observers).toHaveLength(1);
+    await render("final.mp4");
+    expect(intersections[0]).toBe(observers[0]);
+    const [watch] = observers;
+    await act(async () => watch.callback([{ isIntersecting: true, target: watch.target }]));
+    expect(host.querySelector("video")?.getAttribute("aria-label")).toContain("final.mp4");
+  });
+
+  it("ignores queued first-frame notifications after a clip changes or its card unmounts", async () => {
+    const render = (messageId: string) => act(async () => root.render(createElement(VideoAttachment, {
+      file: CLIP, message: { ...message, messageId }, firstFrame: MEDIA_URL.replace("m1", messageId),
+    })));
+    await render("m1");
+    const [original] = intersections;
+    await render("m2");
+    const [replacement] = intersections;
+    expect(replacement).not.toBe(original);
+    await act(async () => original.callback([{ isIntersecting: true, target: original.target }]));
+    expect(liveVideoCount()).toBe(0);
+    await act(async () => root.render(null));
+    await act(async () => replacement.callback([{ isIntersecting: true, target: replacement.target }]));
+    expect(liveVideoCount()).toBe(0);
+  });
+
   it("shows a made clip's own first frame before any click, in the element that then plays in the pane", async () => {
     stubPlay();
     await act(async () => root.render(createElement(Fragment, null,

@@ -26,7 +26,7 @@ function lazyPage(load: () => Promise<PageComponent>): LazyPage {
       if (!waited) return;
       waited = false;
       onShown?.();
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, on arrival
+    }, [onShown]);
     return <Resolved />;
   }
   return { Page, preload: () => start().then(() => {}) };

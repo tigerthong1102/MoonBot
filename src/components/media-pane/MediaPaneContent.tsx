@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Maximize2, MoreHorizontal, PanelRight, X } from "lucide-react";
 
@@ -112,7 +112,6 @@ export function MediaPaneContent({
   const fullSlot = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const shownBackdrop = useRef<HTMLDivElement | null>(null);
-  const opener = useRef<HTMLElement | null>(null);
   const closing = useRef<(() => void) | null>(null);
 
   // The full view's backdrop lingers for its fade out after the stage has already gone back beside the chat.
@@ -153,25 +152,6 @@ export function MediaPaneContent({
     if (autoFocus) focusStage();
   }, [autoFocus, focusStage]);
 
-  useEffect(() => {
-    if (!full) return;
-    opener.current = document.activeElement instanceof HTMLElement && !host.contains(document.activeElement) ? document.activeElement : null;
-    focusStage();
-    // Escape leaves full view wherever focus went, but never while the person types somewhere.
-    const onWindowKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || typing(event.target)) return;
-      event.preventDefault();
-      latest.current.leaveFull();
-    };
-    window.addEventListener("keydown", onWindowKey);
-    return () => {
-      window.removeEventListener("keydown", onWindowKey);
-      if (latest.current.docked) requestAnimationFrame(focusStage);
-      else if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [full]);
-
   // Leaving the pane: a copy of the frame it showed stays in it while it slides out (a clip's own element has gone back
   // to the chat).
   useLayoutEffect(() => () => {
@@ -204,14 +184,34 @@ export function MediaPaneContent({
     closeAnimated();
   };
   const showBeside = () => { if (canDock) onFullChange(false); };
-  const latest = useRef({ docked, leaveFull });
-  latest.current = { docked, leaveFull };
   const closeAnimated = () => {
     if (closing.current) return;
     const layer = backdrop.current;
     if (!shownFull || !animates(layer)) { onClose(); return; }
     closing.current = fadeOut(layer, () => { closing.current = null; onClose(); });
   };
+
+  const onEscape = useEffectEvent(leaveFull);
+  const restoreFocus = useEffectEvent((opener: HTMLElement | null) => {
+    if (docked) requestAnimationFrame(focusStage);
+    else if (opener?.isConnected) opener.focus({ preventScroll: true });
+  });
+  useEffect(() => {
+    if (!full) return;
+    const opener = document.activeElement instanceof HTMLElement && !host.contains(document.activeElement) ? document.activeElement : null;
+    focusStage();
+    // Escape leaves full view wherever focus went, but never while the person types somewhere.
+    const onWindowKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || typing(event.target)) return;
+      event.preventDefault();
+      onEscape();
+    };
+    window.addEventListener("keydown", onWindowKey);
+    return () => {
+      window.removeEventListener("keydown", onWindowKey);
+      restoreFocus(opener);
+    };
+  }, [full, focusStage, host]);
 
   // The keys stay on the stage across a step, so the next press steps again.
   const refocus = useRef(false);

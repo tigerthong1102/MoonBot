@@ -1,7 +1,7 @@
 import { groupDisplayName } from "@/lib/group-name";
 // Half-duplex like CallView: the native recognizer has no echo cancellation. Replies are queued so a fast second member
 // never cuts off the first.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { callKey, currentCall, deferCallCleanup, endCall, newSince } from "@/lib/call";
 import { useCallLevel } from "@/lib/call-level";
@@ -189,6 +189,11 @@ export default function GroupCall({ group, members }: { group: Group; members: B
     };
   }, [group.id]);
 
+  const startListeningOrWait = useEffectEvent(() => {
+    if ((group.working || group.busyBotId) && !approval && !question) move("working");
+    else listen();
+  });
+
   useEffect(() => {
     if (!bridge) return;
     const offTranscript = bridge.onSpeechTranscript((line) => {
@@ -303,14 +308,12 @@ export default function GroupCall({ group, members }: { group: Group; members: B
       }
       if (phaseRef.current === "listening") listen();
     });
-    if ((group.working || group.busyBotId) && !approval && !question) move("working");
-    else listen();
+    startListeningOrWait();
     return () => {
       offTranscript();
       offEnd();
       void bridge.speechStop();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bridge, dispatch, enqueueSpeech, group.id, group.threadId, hush, listen, move, scheduleListen]);
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { groupDisplayName } from "@/lib/group-name";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { t } from "@/lib/i18n";
 import { catchUpOldMarks, openFeedThread } from "@/lib/room-feed";
@@ -105,11 +105,12 @@ export function RoomFeedView({ group }: { group: Group }) {
   }, [group.id, dispatch, store, deletable]);
   // Unread marks older than the feed are read once, the first time the room shows as its feed on this device.
   const since = useStoreSelector((state) => state.config?.features?.roomFeedSince);
-  useEffect(() => {
-    void catchUpOldMarks(store.state().groups.find((candidate) => candidate.id === group.id) ?? group, since,
+  const onRoomShown = useEffectEvent((roomId: string, feedSince: number | undefined) => {
+    void catchUpOldMarks(store.state().groups.find((candidate) => candidate.id === roomId) ?? group, feedSince,
       (patched) => dispatch({ type: "groupPatched", group: patched }));
-    // Once per room shown, not on every change of its threads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    onRoomShown(group.id, since);
   }, [group.id, since]);
   const [pending, setPending] = useState<{ text: string; at: number; threadId: string | null } | null>(null);
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());

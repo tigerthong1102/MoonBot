@@ -70,29 +70,27 @@ function ObjectAvatarComponent({ definition, fill, faceColor, material, size = 4
   const cheering = useFinishCheer(state);
   const live = !reduced && (animated ?? (ACTIVE_STATES.has(state) || cheering));
   const shown = cheering && live ? DONE : objectLook(state);
-  const options: AvatarOptions = {
-    definition,
-    color: fill,
-    eyeColor: mascotFaceInk(faceColor),
-    material,
-    followPointer: trackPointer,
-    still: !live,
-    label: label ?? "",
-    ...shown,
-  };
+  const eyeColor = mascotFaceInk(faceColor);
   const host = useRef<HTMLSpanElement>(null);
   const avatar = useRef<MountedAvatar | null>(null);
   useEffect(() => {
-    const mounted = mountAvatar(host.current!, options);
-    avatar.current = mounted;
-    return () => {
-      mounted.destroy();
-      avatar.current = null;
+    const options: AvatarOptions = {
+      definition,
+      color: fill,
+      eyeColor,
+      material,
+      followPointer: trackPointer,
+      still: !live,
+      label: label ?? "",
+      ...shown,
     };
+    if (avatar.current) avatar.current.update(options);
+    else avatar.current = mountAvatar(host.current!, options);
+  }, [definition, fill, eyeColor, material, trackPointer, live, label, shown]);
+  useEffect(() => () => {
+    avatar.current?.destroy();
+    avatar.current = null;
   }, []);
-  // Only a change reaches the engine, which also skips options equal to what it shows.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `options` is rebuilt from exactly these each render
-  useEffect(() => avatar.current?.update(options), [definition, fill, options.eyeColor, material, trackPointer, live, options.label, shown.state, shown.mood]);
   return (
     <span
       {...avatarMarks(kind, "mascot")}

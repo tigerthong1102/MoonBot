@@ -4234,5 +4234,46 @@
       "scripts/cua-win-qualification.mjs"
     ],
     "candidate_sha256": "3b811ee486ffbe4beaa38367ac0ed77e209c1daf725b7f4a541fcd4079327631"
+  },
+  "src/components/ObjectAvatar.tsx": {
+    "category": "imported_with_adaptation",
+    "reason": "Mount and update one avatar from the currently rendered options; release it on cleanup.",
+    "evidence": [
+      "src/components/ObjectAvatar.dom.test.ts"
+    ],
+    "candidate_sha256": "c872e1e100a1d467a8dfc1957dba61b1bd027ccc03e6f6c841a7e784cceb6ee1"
+  },
+  "src/components/media-pane/MediaPane.dom.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise current video metadata after rerender and the active-card observer lifecycle.",
+    "evidence": [
+      "src/components/AttachmentGallery.tsx",
+      "src/components/media-pane/MediaPane.dom.test.ts"
+    ],
+    "candidate_sha256": "a6d7b72bdcdf3bd422e03af863f3fc5306c6ddde2d7de58d90ae4c3a223e7193"
+  },
+  "src/components/media-pane/MediaPaneContent.tsx": {
+    "category": "imported_with_adaptation",
+    "reason": "Bind fullscreen escape and focus restoration to the current pane, preserving text entry and opener focus.",
+    "evidence": [
+      "src/components/media-pane/MediaPane.dom.test.ts"
+    ],
+    "candidate_sha256": "1d15006c36dc55465ecd883a7533073ce228c9c51b779de0041950c19442e5a1"
+  },
+  "src/components/GroupCallBody.tsx": {
+    "category": "imported_with_adaptation",
+    "reason": "Read current approval and busy state on speech subscription setup while keeping the active call connected across state changes.",
+    "evidence": [
+      "src/components/GroupCallView.header.test.ts"
+    ],
+    "candidate_sha256": "5d60b96d3d125c9347743b228425663fce5682c7bbcc1e5380ddce1536f7803f"
+  },
+  "src/components/room-feed/RoomFeedView.tsx": {
+    "category": "imported_with_adaptation",
+    "reason": "Run unread catch-up for the room and cutoff while reading current group state.",
+    "evidence": [
+      "src/components/room-feed/RoomFeedView.dom.test.ts"
+    ],
+    "candidate_sha256": "8239a33151521c60833c41489ee2b9e586573b0b2add7f22b3e16ab8aeff65a4"
   }
 }

@@ -2518,17 +2518,19 @@
     "source_sha256": "63478cc1beca418303dcf2fe8ca39f79e81b111dd8fc17be5e38b37f3d0f9bbb"
   },
   "src/components/AttachmentGallery.tsx": {
-    "candidate_blob": "22c0349312ec19ad0b23a450a61636df6304d9d9",
+    "candidate_blob": "b65256ed5c001a2313816079ec4496eb4bb6a52e",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/AttachmentGallery.reply-group.test.ts",
       "src/components/AttachmentGallery.test.ts",
       "src/components/bot-panel/LibraryTab.dom.test.ts",
       "src/components/bot-panel/MemoryPage.dom.test.ts",
-      "src/components/AttachmentGallery.tsx"
+      "src/components/AttachmentGallery.tsx",
+      "src/components/AttachmentGallery.video.dom.test.ts",
+      "src/components/media-pane/MediaPane.dom.test.ts"
     ],
-    "reason": "Preserves loading and showing documents, memory or library entries in the selected bot and conversation. The fork retains private data scope and the attachment/file access path.",
-    "source_sha256": "9e56975c3e9e7b45896a671abc0fcbce7915dfde96ab1a0719f2df55d1f0b3a5"
+    "reason": "Preserves loading and showing documents, memory or library entries in the selected bot and conversation. The fork retains private data scope and the attachment/file access path. Keep video observation stable across metadata updates and obtain current clip metadata only for the active card.",
+    "source_sha256": "11d367de31518a1c44130a20a81a06f8badb6aa77c71406548901229d6b3f3c8"
   },
   "src/components/AttachmentPreview.tsx": {
     "candidate_blob": "67f5db6c20d42b487b5ae24117e815092473a26f",
@@ -4239,7 +4241,7 @@
     "source_sha256": null
   },
   "src/components/settings/pages/SettingsPageBody.tsx": {
-    "candidate_blob": "e5371765a6b4e9db0de403f38cdbff7171112a4e",
+    "candidate_blob": "300afcd5943869f5e959954a408eb9838b095650",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/settings/pages/SettingsPageBody.dom.test.ts",
@@ -4247,8 +4249,8 @@
       "src/components/onboarding/WelcomeFlow.test.ts",
       "src/components/settings/pages/SettingsPageBody.tsx"
     ],
-    "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points.",
-    "source_sha256": "61cb8a2d83198c703e5ca180c1b6625922009c1ff7c8c1873d2a269d00986542"
+    "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points. Track the arrival callback and consume a pending notification once per lazy-loaded page.",
+    "source_sha256": "cb6ac08c06f048d30981505ab4e07eec826dda75cd1d1465e8eb560780daff54"
   },
   "src/components/settings/settings-index.test.ts": {
     "candidate_blob": "122938035093d0b80eac7e71617cdc6b0d922187",

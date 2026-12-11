@@ -1,7 +1,7 @@
 // Security: local files and videos load only after an explicit action, through the server's exact-message file
 // authorization.
 import { ArtifactLink } from "./ArtifactLink";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { ChevronDown, ChevronUp, Download, Film, LoaderCircle, Maximize2, Music, PanelRight, Play, X } from "lucide-react";
 import { attachmentBasename, PREVIEW_MAX_BYTES, type TranscriptFileAttachment, type TranscriptImageAttachment } from "@/lib/composer-attachments";
@@ -295,12 +295,13 @@ export function VideoAttachment({ file, message, firstFrame, bare = false }: { f
   const hostedHere = Boolean(entry && slot.current && shownIn(entry) === slot.current);
   const elsewhere = Boolean(entry && entry.hosts.length > 0 && !hostedHere);
 
+  const hasEntry = entry !== undefined;
   useLayoutEffect(() => {
-    if (!inline || !slot.current || !videoEntry(key)) return;
+    if (!inline || !slot.current || !hasEntry) return;
     const unhost = hostVideo(key, slot.current, "card");
     if (focusVideo.current) { focusVideo.current = false; videoEntry(key)?.video.focus({ preventScroll: true }); }
     return unhost;
-  }, [inline, key, entry === undefined]);
+  }, [inline, key, hasEntry]);
   useEffect(() => { if (inline && !entry) setInline(false); }, [inline, entry]);
   // Remembered, so a clip paused (or handed back here) after it scrolled away still goes once idle.
   const offScreen = useRef(false);
@@ -308,28 +309,31 @@ export function VideoAttachment({ file, message, firstFrame, bare = false }: { f
     const now = videoEntry(key);
     if (offScreen.current && now && now.video.paused && !now.playWhenReady && now.hosts.length === 1 && now.hosts[0].container === slot.current) setInline(false);
   }, [key]);
-  useEffect(() => {
+  const showFirstFrame = useEffectEvent((clipKey: string, frame: string) => {
+    if (videoEntry(clipKey)) return;
+    // #t asks for a frame just past the start, which Chromium and WebKit paint once the metadata is in.
+    const link = frame.includes("#") ? frame : `${frame}#t=0.1`;
+    ensureVideo(clipKey, file, message, () => Promise.resolve(link));
+    setInline(true);
+  });
+  useLayoutEffect(() => {
     const element = card.current;
     if (!element || typeof IntersectionObserver !== "function") return;
+    let active = true;
     const watch = new IntersectionObserver(([seen]) => {
+      if (!active) return;
       offScreen.current = !seen?.isIntersecting;
       releaseIfIdle();
-      if (!offScreen.current) showFirstFrame();
+      if (!offScreen.current && firstFrame) showFirstFrame(key, firstFrame);
     }, { rootMargin: "600px 0px" });
     watch.observe(element);
-    return () => watch.disconnect();
-    // showFirstFrame reads only the link and the clip's key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [releaseIfIdle, firstFrame]);
+    return () => {
+      active = false;
+      watch.disconnect();
+    };
+  }, [releaseIfIdle, firstFrame, key]);
   useEffect(releaseIfIdle, [releaseIfIdle, entry?.playing, entry?.playWhenReady, entry?.hosts]);
 
-  // #t asks for a frame just past the start, which Chromium and WebKit paint once the metadata is in.
-  const showFirstFrame = () => {
-    if (!firstFrame || videoEntry(key)) return;
-    const link = firstFrame.includes("#") ? firstFrame : `${firstFrame}#t=0.1`;
-    ensureVideo(key, file, message, () => Promise.resolve(link));
-    setInline(true);
-  };
   const load = () => ensureVideo(key, file, message, firstFrame ? () => Promise.resolve(firstFrame) : loadMessageVideo);
   const start = () => { load(); requestPlay(key); };
   const playHere = () => {

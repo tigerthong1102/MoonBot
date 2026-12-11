@@ -23,25 +23,18 @@ const HOUR = 60 * MINUTE;
 export const FIRST_HOUR_FILE = "first-hour.json";
 export const LOOK_APPS = ["gmail", "googlecalendar"] as const;
 export type LookApp = (typeof LOOK_APPS)[number];
-/** The morning brief's time on a Cloud that began with its first hour, in the person's own zone. */
 export const MORNING = "08:00";
-/** The person is here and has not written: the offer comes anyway. */
 export const OFFER_UNASKED_MS = 90 * SECOND;
 export const LOOK_DRAFTS = 3;
-/** While the offer is open, how often a connection made elsewhere (another tab, the phone) is looked for, and how long. */
 const CONNECTED_POLL_MS = MINUTE;
 const CONNECTED_POLL_FOR_MS = 6 * HOUR;
-/** A first look that failed is tried once more after this: a new Cloud's AI or apps may need a moment more. */
 export const LOOK_RETRY_MS = MINUTE;
 export const LOOK_TRIES = 2;
 const LOOK_MAX_MS = 15 * MINUTE;
-/** A first look waiting on a busy chat stops waiting after this. */
 const LOOK_WAIT_MS = 30 * MINUTE;
-/** The Chief knows it is in the person's first day for this long. */
 const FIRST_DAY_MS = 24 * HOUR;
 const RECAP_AFTER_MS = 20 * HOUR;
 const TICK_MS = 15 * SECOND;
-/** A turn's chat is still busy as the turn ends: the next step is tried again this soon. */
 const SOON_MS = SECOND;
 const APP_NAME: Record<LookApp, string> = { gmail: "Gmail", googlecalendar: "Google Calendar" };
 const ROLE_ADDRESSES = new Set(["admin", "billing", "careers", "contact", "enquiries", "finance", "hello", "help", "hi", "hr", "info", "inquiries", "jobs", "mail",
@@ -62,15 +55,11 @@ const stateSchema = z.object({
   declinedAt: at.optional(),
   lookStartedAt: at.optional(),
   firstLookAt: at.optional(),
-  /** Why there was no first look: it failed, or the person's own task continued once its app was connected. */
   lookSkipped: z.enum(["failed", "own-task"]).optional(),
-  /** Tries of the first look that failed, the newest one's way of failing, and when the next try may start. */
   lookTries: z.number().int().min(0).max(LOOK_TRIES).optional(),
   lookFailure: z.enum(["start", "error", "stalled", "no-reply", "busy", "stopped"]).optional(),
   lookRetryAt: at.optional(),
-  /** How many messages the person had written in the look's chat when a try failed: one written since ends the retry. */
   lookSaid: z.number().int().nonnegative().optional(),
-  /** The Chief that greeted, and when bots of the person's own were first seen here besides it. */
   chiefId: id.optional(),
   movedInAt: at.optional(),
   briefOnAt: at.optional(),
@@ -89,15 +78,13 @@ export interface FirstHourReport {
   ms: Partial<Record<"seen" | "firstMessage" | "offered" | "firstApp" | "declined" | "firstLook" | "briefOn" | "phoneOffered" | "phonePaired" | "recap" | "movedIn", number>>;
   apps: LookApp[];
   look?: "delivered" | "failed" | "own-task";
-  /** How the newest failed try of the first look failed, and how many tries failed. */
   lookFailure?: NonNullable<FirstHourState["lookFailure"]>;
   lookTries?: number;
 }
 
 /** How a try of the first look ended without a look: never the turn's own words. */
 interface LookMiss { path: "start" | "settled"; ok?: boolean; replied?: boolean; stalled?: boolean; stopReason?: string | null; code?: string; cause?: string; rows?: string[];
-  /** The person pressed Stop on it. */ stopped?: boolean; /** Reply drafts it already wrote. */ drafted?: number }
-/** Causes no second try changes: the bot is paused or held, or gone. */
+  stopped?: boolean; drafted?: number }
 const LASTING = new Set([BOT_PAUSED_CODE, BOT_HELD_CODE, "moved", "404"]);
 /** A cause in the system's words, on one line, with no addresses in it. */
 const causeLine = (text: string | undefined): string | undefined => {
@@ -109,44 +96,31 @@ export interface FirstHourDeps {
   store: Pick<Store, "bot" | "bots" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage" | "patchTask" | "patchBot" | "taskByThread" | "groupByThread">;
   dataDir: string;
   now?: () => number;
-  /** The Chief the first hour belongs to: the place's MausBot, or its main Chief. */
   chief(): BotRecord | null;
   mainThread(botId: string): string | undefined;
   threadBusy(botId: string, threadId: string): boolean;
-  /** What the person is called and signed in with, as far as this Cloud knows. */
   person(): { name?: string; email?: string };
   language(): string | undefined;
   timeZone(): string | undefined;
   apps: {
-    /** Connected apps are set up here and on for the Chief. */
     reachable(bot: BotRecord): boolean;
     connected(): Promise<Partial<Record<LookApp, boolean>> | null>;
     card(slug: LookApp): Promise<{ label: string; description: string }>;
   };
-  /** A move into this Cloud is running or about to (cloud-send-lease.ts): the inbox is not offered while bots may still
-   * arrive, and the first look waits. */
   moving?(): boolean;
-  /** The person pressed Stop on the turn running in this chat. */
   stopped?(threadId: string): boolean;
-  /** The Chief's brief is on. */
   briefOn(): boolean;
-  /** An app it reads is in: the brief is made now if it was not yet. */
   ensureBrief(): void;
-  /** The newest morning brief card, which the recap's sorted count points to. */
   briefCard(): { threadId: string; messageId: string } | undefined;
   phones(): number;
   startTurn(botId: string, text: string, opts: { threadId: string; cardContinuation: true; onSettled: (outcome: HostTurnResult) => void }): Promise<unknown>;
   notify(bot: BotRecord, threadId: string, body: string): void;
-  /** A line the server wrote: the next turn reads it. */
   wrote(bot: BotRecord, threadId: string): void;
-  /** The Cloud's welcome steps are done: the Chief's chat is where it opens. */
   welcomeDone(): void;
   runs(): RoutineRun[];
   ledger: Pick<ValueLedger, "totals">;
 }
 
-/** A first name to greet with: the profile's first word, else an address like sam.lee@ or sam@, never a role address or a
- * run-together one. */
 export function firstName(person: { name?: string; email?: string }): string | undefined {
   const named = person.name?.trim().split(/\s+/)[0];
   if (named) return named.slice(0, 40);
@@ -157,7 +131,6 @@ export function firstName(person: { name?: string; email?: string }): string | u
   return first[0]!.toUpperCase() + first.slice(1);
 }
 
-/** `arrived`: the names of the person's own bots already here besides the Chief, which the greeting says are here now. */
 export function greetingMessage(bot: Pick<BotRecord, "name">, person: { name?: string; email?: string }, language: string | undefined, arrived: readonly string[] = []): Omit<Message, "id" | "at"> {
   const words = firstHourWords(language);
   return { role: "bot", kind: "text", text: arrived.length ? words.arrivedGreeting(firstName(person), bot.name, arrived) : words.greeting(firstName(person), bot.name) };
@@ -231,8 +204,6 @@ export function createFirstHour(deps: FirstHourDeps) {
   const written = (threadId: string): number => deps.store.messagesFor(threadId).filter((message) => message.role === "user" && message.kind === "text").length;
   const said = (threadId: string, from: number): boolean =>
     deps.store.messagesFor(threadId).some((message) => message.role === "user" && message.kind === "text" && message.at >= from);
-  /** The person's newest message on the shown branch has no answer from a bot turn yet (text or a rich reply such as a
-   * widget): a server line now would read as that answer. Server-written lines (no turnId) are not answers. */
   const personUnanswered = (threadId: string): boolean =>
     deps.store.activePath(threadId).findLast((message) =>
       message.role === "user" ? message.kind === "text" : Boolean(message.turnId) && message.kind !== "activity" && message.kind !== "digest" && message.kind !== "compaction",
@@ -251,7 +222,6 @@ export function createFirstHour(deps: FirstHourDeps) {
   type LookAttempt = { threadId: string; started: number; drafts: number };
   let look: LookAttempt | null = null;
   let offerTimer: ReturnType<typeof setTimeout> | null = null;
-  /** The offer was due while a move into this Cloud was running: it is tried again once the move lets go. */
   let offerHeld = false;
   let lastPoll = 0;
   let busy = false;
@@ -265,8 +235,6 @@ export function createFirstHour(deps: FirstHourDeps) {
     const own = greeter() ? deps.store.bot(greeter()!)?.name : undefined;
     return others().filter((bot) => !bot.defaultBot && (!own || (bot.name !== own && !bot.name.startsWith(`${own} (`)))).map((bot) => bot.name);
   };
-  /** Bots of the person's own came before the inbox was offered: the first hour greets them with those bots and never
-   * offers the inbox unasked. Decided once, and kept. */
   const movedIn = (): boolean => {
     if (!state) return false;
     if (state.movedInAt) return true;
@@ -392,7 +360,6 @@ export function createFirstHour(deps: FirstHourDeps) {
       mark({ lookTries: Math.min(LOOK_TRIES, (state.lookTries ?? 0) + 1), lookFailure: "stopped", lookSkipped: "failed", lookRetryAt: undefined });
       return;
     }
-    // A try that failed while a move into this Cloud ran is not counted: the move, not the look, was the trouble.
     const counted = !deps.moving?.();
     const tries = Math.min(LOOK_TRIES, (state.lookTries ?? 0) + (counted ? 1 : 0));
     const failure = miss.path === "start" ? "start" : miss.stalled ? "stalled" : miss.ok ? "no-reply" : "error";
@@ -409,7 +376,6 @@ export function createFirstHour(deps: FirstHourDeps) {
     }
     mark({ ...(tries ? { lookTries: tries } : {}), lookFailure: failure, lookSkipped: "failed", lookRetryAt: undefined });
     const w = words();
-    // A paused, held or gone bot has its own notice: "ask me later" would only be refused again.
     if (!lasting && !deps.threadBusy(bot.id, threadId)) say(bot, threadId, w.lookLater(w.list((state.apps ?? []).map((app) => APP_NAME[app])), state.apps?.length ?? 0));
     soon(afterLook);
   }
@@ -479,7 +445,6 @@ export function createFirstHour(deps: FirstHourDeps) {
     const at = now(), zone = deps.timeZone();
     if (at - state.startedAt < RECAP_AFTER_MS || localDate(at, zone) === localDate(state.startedAt, zone) || localMinutes(at, zone) < clockMinutes(MORNING)) return;
     if (state.movedInAt) {
-      // The recap tells an inbox's first day: someone who came for their own bots never had one.
       mark({ recapAt: at, recapQuiet: true });
       return;
     }
@@ -525,7 +490,6 @@ export function createFirstHour(deps: FirstHourDeps) {
 
   return {
     active: (): boolean => state !== null,
-    /** On a new personal Cloud's first boot, once its Chief exists: the first hour begins, and never again. */
     begin(): void {
       if (state || existsSync(file)) return;
       const place = home();
@@ -539,7 +503,6 @@ export function createFirstHour(deps: FirstHourDeps) {
       }
     },
     morningAt: (): string | undefined => (state ? MORNING : undefined),
-    /** The person opened the app: their name and language reach the greeting, and the offer comes even if they do not write. */
     arrived(): void {
       if (!state) return;
       if (!state.seenAt) mark({ seenAt: now() });
@@ -605,7 +568,6 @@ export function createFirstHour(deps: FirstHourDeps) {
     prompt(botId: string, threadId: string): string {
       const place = home();
       if (!state || !place || place.bot.id !== botId || place.threadId !== threadId || now() - state.startedAt > FIRST_DAY_MS) return "";
-      // A Chief that arrived by a move has its own history with the person: the first day is the greeting Chief's.
       if (greeter() && greeter() !== botId) return "";
       const name = firstName(deps.person());
       const theirs = name ? `${name}'s` : "the person's";

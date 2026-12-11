@@ -3992,7 +3992,8 @@
     "reason": "Scan the base64 alphabet once while preserving contiguous and wrapped warning thresholds on every skill text.",
     "evidence": [
       "shared/skill-md.scan.test.ts",
-      "server/startupbot-skill-catalog.test.ts"
+      "server/startupbot-skill-catalog.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/application-catalog-and-links.json"
     ],
     "candidate_sha256": "9fede703c89f8ed0d4fe3eb1da0d2316a605cb830ab255d3ec24f2a6ac0c8336"
   },
@@ -4017,7 +4018,8 @@
     "category": "imported_with_adaptation",
     "reason": "Avoid writing empty managed-link state to a new workspace and retain atomic writes when clearing an existing registry.",
     "evidence": [
-      "server/skills.test.ts"
+      "server/skills.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/application-catalog-and-links.json"
     ],
     "candidate_sha256": "176b5f33d63e039d5e1fb1966ee0ea07c3d7466b0ed49c82e2be676d3c9ab9e3"
   },

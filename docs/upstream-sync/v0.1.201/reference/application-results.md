@@ -49,3 +49,33 @@ At `33f59b2c1`, eight alternating pairs reached server readiness in a median 2.6
 At product commit `ebf7e0189`, all 48 scripted turns completed without a retry. Across eight alternating pairs, median readiness was 2,496 ms for the filtered vendor and 2,801 ms for StartupBot. Median time to first text over SSE was 217.4 ms and 270.3 ms respectively on the first turn, then 33.7 ms and 36.9 ms on subsequent turns. The median within-pair differences were 306.4 ms, 55.7 ms and 2.5 ms. Earlier measurements at `33f59b2c1` gave within-pair differences of 307.9 ms, 58.8 ms and 1.4 ms. Both runs used the same scripted provider and runtime on a shared host. [Trials, workload, machine and dependency versions](application-immediate-ebf7e0189.json)
 
 At `28c2bdf94`, all 48 scripted turns completed with `end_turn`. The median startup time was 2,489 ms on the vendor and 2,798 ms on StartupBot. First assistant text took 215.3 ms and 275.4 ms respectively on the first turn, then 33.0 ms and 37.6 ms on subsequent turns. The eight alternating pairs used fresh homes on the same M1 Pro. These timings measure local application overhead with a scripted provider. [Paired samples and host details](application-immediate-28c2bdf94.json)
+
+## Catalog import and first chat in a new workspace
+
+On a fresh product home, a startup CPU profile attributed 421 sampled milliseconds to catalog installation, including 155 ms in the text scanner. At `c125e9931`, the scanner checks each base64 character run once. Across eight alternating fresh-process pairs, median scan time over 528 catalog text files fell from 186.5 to 33.1 ms. The before range was 171.2–213.0 ms and the after range was 29.3–44.7 ms. Both versions returned identical ordered warnings for every catalog file. Separate tests cover positive detections, padding, CRLF wrapping, the alphabet and threshold boundaries.
+
+On the first chat in a fresh workspace, a filesystem trace found two durable saves of empty skill-link lists. At `d3838e8c1`, a missing list represents an empty set. Existing lists still clear atomically when links are revoked. In 24 alternating pairs, saving the initial bot and task link sets together took a median 11.378 ms before and 0.022 ms after. The full-server trace recorded two registry fsyncs before and zero after. Across eight pairs the median workspace setup phase fell from 30.5 to 23.5 ms. The end-to-end first-text measurement did not show a repeatable improvement.
+
+| Source-server comparison, medians in ms | Readiness | First assistant text | Subsequent assistant text |
+| --- | ---: | ---: | ---: |
+| Parent of scan change → scan change | 4087.5 → 3327.7 | 318.6 → 326.1 | 44.5 → 52.8 |
+| Filtered vendor → scan change | 2800.2 → 2959.1 | 253.9 → 304.6 | 43.5 → 54.1 |
+| Parent of link change → link change | 7468.8 → 5517.8 | 434.7 → 490.1 | 68.8 → 77.6 |
+| Filtered vendor → both changes | 2972.3 → 3274.6 | 264.6 → 337.3 | 46.4 → 50.7 |
+
+Each row used eight alternating pairs of fresh homes and loopback servers. All 192 scripted turns completed without retries. The shared eight-core host's one-minute load average ranged from 9.9 to 38.6 at trial boundaries. The direct measurements isolate the work removed by each change more precisely than the end-to-end timing differences. In the final comparison first-turn driver setup took a median 22.0 ms on the vendor and 85.5 ms on the product. StartupBot imports the operator-selected Claude Agent SDK on its first authorized use. This workload covers server readiness and application events with a scripted CLI. [Individual timings, profile totals, versions and host conditions](application-catalog-and-links.json)
+
+Run the application comparisons from the product checkout. To reproduce the scan measurement, use the same catalog checkout and run each scanner in its own Node process.
+
+```sh
+node scripts/upstream-sync/reference/application-smoke.mjs c125e9931 /tmp/scan-isolated.json --immediate d035b5d01
+node scripts/upstream-sync/reference/application-smoke.mjs c125e9931 /tmp/scan-vendor.json --immediate
+node scripts/upstream-sync/reference/application-smoke.mjs d3838e8c1 /tmp/links-isolated.json --immediate 50747123d
+node scripts/upstream-sync/reference/application-smoke.mjs d3838e8c1 /tmp/links-vendor.json --immediate
+
+scan_dir=$(mktemp -d)
+git show d035b5d01:shared/skill-md.ts > "$scan_dir/before.mts"
+git show c125e9931:shared/skill-md.ts > "$scan_dir/after.mts"
+node scripts/upstream-sync/reference/catalog-scan.mjs "$scan_dir/before.mts"
+node scripts/upstream-sync/reference/catalog-scan.mjs "$scan_dir/after.mts"
+```

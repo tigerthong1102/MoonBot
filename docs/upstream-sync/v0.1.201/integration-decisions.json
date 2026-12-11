@@ -3841,5 +3841,24 @@
       "server/routes/mcp-servers.test.ts"
     ],
     "candidate_sha256": "842261179e6d7f8a5fd4ba7dea8b1b6062c2c61e55dfecd0ec633d8477c7ef5b"
+  },
+  "server/lent-mcp.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Lent MCP probes, tool lists and calls use the current bot's key grants and recheck the selected server, lender, turn and resolved credentials when a job is dispatched, leased and returned. Active lent servers can warm a linked key for the selected bot before mounting.",
+    "evidence": [
+      "server/lent-mcp.test.ts",
+      "server/shared-computers.test.ts",
+      "server/cloud-lent-mcp.e2e.test.ts"
+    ],
+    "candidate_sha256": "611f87f99911c2da86c1ef46d8310ce4fabd06a9edab17a9441da073d763e7fd"
+  },
+  "server/lent-mcp.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Covers permitted cold keys and owner probes, empty turns, unavailable key resolution, withdrawal during readiness or warm, and suppression of results after turn, lender, scope or key changes.",
+    "evidence": [
+      "server/lent-mcp.ts",
+      "server/shared-computers.gate.test.ts"
+    ],
+    "candidate_sha256": "adc66eaff612cf9f731bc9c65b8bbe251e3f0e327dd9fb1950acab8b57293c82"
   }
 }

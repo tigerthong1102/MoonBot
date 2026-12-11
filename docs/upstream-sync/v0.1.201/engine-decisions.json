@@ -522,8 +522,8 @@
       "docs/upstream-sync/v0.1.201/reference/feature-preservation.json",
       "server/cloud-computer-lazy.e2e.test.ts"
     ],
-    "source_sha256": "c3e871aafc0732d721f77f89a243a4be532677e3cd4e58a32b55f8f3654ad16d",
-    "candidate_blob": "f7c3f16b11e35b7ae57d60eed38685c4a78e6b81",
+    "source_sha256": "ebc61424095b57280913892f4c1883ade1b31590796eec0db1c2de99beb89fb5",
+    "candidate_blob": "be307aa24dc659d1f921accc892881143e330520",
     "candidate_sha256": "ebc61424095b57280913892f4c1883ade1b31590796eec0db1c2de99beb89fb5"
   },
   "server/data-format-released.json": {
@@ -851,8 +851,8 @@
       "server/drivers/agents-proxy.test.ts",
       "server/drivers/agents-bridge.test.ts"
     ],
-    "source_sha256": "1324259da51197df8e4079be2cb405d3da5328a1ac88607bf12fcefeb06875fe",
-    "candidate_blob": "229ba03e3b67f4c984433e6a327806123139e801",
+    "source_sha256": "80f376129186ffffb8d0d651cd2ca5fc54ae956475d83062e2f2a0e78aaf0aa5",
+    "candidate_blob": "383068b65d713bb06857cb1cb5e847f5440d6213",
     "candidate_sha256": "80f376129186ffffb8d0d651cd2ca5fc54ae956475d83062e2f2a0e78aaf0aa5"
   },
   "server/drivers/agents-mcp-env.ts": {
@@ -1274,8 +1274,8 @@
       "docs/upstream-sync/v0.1.201/reference/claude-steer-grace.json",
       "server/cloud-computer-lazy.e2e.test.ts"
     ],
-    "source_sha256": "847d90f9195127f10135feff244ce5dd640df1d77d57f672e64637e98e199896",
-    "candidate_blob": "d75e7963abeaa08fb9618f756c431d46431c8493",
+    "source_sha256": "7203c8d65098994f1ebd8451d271b2837f6e4a4a9eeeca3b1b7e70b9a1ca6d57",
+    "candidate_blob": "16f0128c64a16d8b3ede6a081f3a536d6ed61ec2",
     "candidate_sha256": "7203c8d65098994f1ebd8451d271b2837f6e4a4a9eeeca3b1b7e70b9a1ca6d57"
   },
   "server/drivers/codex-instructions.test.ts": {

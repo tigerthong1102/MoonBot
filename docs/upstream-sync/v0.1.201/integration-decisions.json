@@ -1284,12 +1284,12 @@
     "reason": "Index stable Store snapshots and bounded owner membership while preserving first-match behavior for mutable arrays and duplicate task IDs."
   },
   "server/thread-memory.e2e.test.ts": {
-    "candidate_sha256": "9795f614d0471515158877099bb70d00213efbc4b87451fdc5c54990e60fed76",
+    "candidate_sha256": "54cb0cb4ed476fbe937ddf361212b012be4c74dbe6b2d61b0e9f8419ea664b78",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/thread-memory.e2e.test.ts"
     ],
-    "reason": "Exercise upstream compaction and notes on actual server turns with StartupBot's cross-bot full-message refusal and explicit source scope."
+    "reason": "Exercise upstream compaction and notes on actual server turns with StartupBot's cross-bot full-message refusal and explicit source scope. Matches each scripted response against its bot, thread and unique plan key so a concurrent background turn cannot supply evidence for a memory-access assertion."
   },
   "server/thread-model.test.ts": {
     "candidate_sha256": "b53e9186c9eae4aef8d3667016e6464e55c6c05aa2af39ce465b4cce04ad1d30",

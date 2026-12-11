@@ -33,12 +33,13 @@ it("keeps each conversation's matter in its own notes, and the person's facts ev
   };
   const cli = (...args: string[]) => runControlOmb([...args, "--url", fixture.info.url]) as Promise<any>;
   const turn = async (botId: string, threadId: string, text: string, steps: Step[] = [], reply = "Noted.", status: "settled" | "failed" = "settled") => {
-    const before = evidence().length;
-    writeFileSync(planPath, JSON.stringify({ [botId]: { steps, reply } }));
+    const key = `${threadId}-${evidence().length}`;
+    writeFileSync(planPath, JSON.stringify({ [botId]: { script: [{ key, match: [text], steps, reply }] } }));
     await cli("send", "--bot", botId, "--task", threadId, "--text", text);
-    await expect.poll(() => evidence().length, { timeout: 20_000 }).toBe(before + 1);
+    const record = () => evidence().find(row => row.planKey === key && row.botId === botId && row.threadId === threadId);
+    await expect.poll(record, { timeout: 20_000 }).toBeDefined();
     expect(await cli("wait", "--bot", botId, "--task", threadId, "--timeout", "30")).toMatchObject({ status });
-    const row = evidence().at(-1);
+    const row = record();
     return {
       context: `${String(row.system)}\n${JSON.stringify(row.prompt)}`,
       results: (row.evidence as Array<{ step?: Step; response: any }> ?? []).filter((entry) => entry.step).map((entry) => String(entry.response?.result?.content?.[0]?.text ?? "")),

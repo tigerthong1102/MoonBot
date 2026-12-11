@@ -41,6 +41,7 @@ jobs:
           $env:OMB_SMOKE_DIST = Join-Path $resources 'server'
           node scripts/smoke-browser-bundle.mjs --resources "$resources"
           if ($LASTEXITCODE -ne 0) { throw 'Original installer browser smoke failed' }
+          New-Item -ItemType Directory -Force release/internal/smoke | Out-Null
           node scripts/smoke-packaged-server.mjs --browser-bundle "$resources/browser-automation" --template-evidence release/internal/smoke
           if ($LASTEXITCODE -ne 0) { throw 'Original installer packaged server smoke failed' }
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

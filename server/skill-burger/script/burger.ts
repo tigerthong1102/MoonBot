@@ -63,7 +63,7 @@ function jobsHanded(run: ScriptRun, note?: string): RunEnvelope["requiresInput"]
   const first = jobs[0]!;
   const startedAt = Number(record(first.request).startedAt) || Date.now();
   const minutes = Math.max(0, Math.round((Date.now() - startedAt) / 60_000));
-  const token = JSON.stringify(run.id);
+  const token = JSON.stringify(run.pauseToken ?? run.id);
   return {
     type: "job",
     step: first.step,
@@ -71,7 +71,7 @@ function jobsHanded(run: ScriptRun, note?: string): RunEnvelope["requiresInput"]
     prompt: `${jobs.length > 1 ? `${jobs.length} jobs are` : `The job ${first.step} is`} still running on the cloud computer (${minutes} min so far).${note ? ` ${note}` : ""} `
       + `Nothing wakes you when it ends. To check again, call run_workflow with resume ${token} and no response; each check waits up to ${JOB_CHECK_SECONDS} s. `
       + `Check a few times if you have other work in this turn; otherwise tell the person it's still running and that resume ${token} picks it up within a day, then end your turn. Don't run its command again.`,
-    resumeToken: run.id,
+    resumeToken: run.pauseToken ?? run.id,
   };
 }
 
@@ -87,7 +87,7 @@ function asked(run: ScriptRun, note?: string): RunEnvelope["requiresInput"] {
     step: first.step,
     label: typeof request.label === "string" ? request.label : first.step,
     prompt: first.type === "decide" && cases ? `${prompt} Answer with exactly one of: ${cases.map((one) => JSON.stringify(one)).join(", ")}.` : `${prompt} Resume the run with what you wrote as the response.`,
-    resumeToken: run.id,
+    resumeToken: run.pauseToken ?? run.id,
     ...(request.input !== undefined ? { input: clip(redactSecretsInText(asText(request.input)), HANDED_INPUT_MAX) } : {}),
     ...(first.type === "decide" && cases ? { cases } : {}),
   };
@@ -130,7 +130,7 @@ export function createScriptBurgers(runs: ScriptRuns) {
       if (outcome.status === "cancelled") return { ...envelope, ok: true, status: "cancelled" };
       if (outcome.status === "done") return { ...envelope, ok: true, status: "ok", output: outcome.output };
       if (outcome.status === "failed") return { ...envelope, ok: false, error: { type: ERROR_TYPES[outcome.error.kind] ?? "runtime_error", message: clip(redactSecretsInText(outcome.error.message), ERROR_MAX) } };
-      const saved: ScriptRun = { ...base, waiting: outcome.waiting, journal: journalRecord(journal), snapshot: Buffer.from(outcome.snapshot).toString("base64"), createdAt: Date.now() };
+      const saved: ScriptRun = { ...base, pauseToken: base.pauseToken ?? base.id, waiting: outcome.waiting, journal: journalRecord(journal), snapshot: Buffer.from(outcome.snapshot).toString("base64"), createdAt: Date.now() };
       runs.save(saved);
       const handed = (note?: string) => ({ ...envelope, ok: true, status: "needs_input" as const, requiresInput: asked(saved, note) });
       const left = Math.floor((deadline - Date.now()) / 1_000);
@@ -142,8 +142,9 @@ export function createScriptBurgers(runs: ScriptRuns) {
         return handed();
       }
       if (!Object.keys(checked.ends).length) return handed(checked.note);
-      const taken = runs.take(base.id, base.botId);
+      const taken = runs.take(saved.pauseToken ?? saved.id, saved.botId, saved.threadId);
       if (!taken) return { ...envelope, ok: false, error: { type: "runtime_error", message: "This run was resumed somewhere else meanwhile." } };
+      base = { ...base, pauseToken: randomUUID() };
       outcome = await goOn(taken, checked.ends, deps);
     }
   }
@@ -161,7 +162,7 @@ export function createScriptBurgers(runs: ScriptRuns) {
     /** Goes on once the bot answered the run's open ask (a decide answer must be one of its cases), or once a job it
      * waits on has ended. */
     async resume(run: ScriptRun, response: string, turn: ScriptTurn): Promise<RunEnvelope> {
-      const base = { id: run.id, name: run.name, botId: run.botId, threadId: turn.threadId, source: run.source, args: run.args };
+      const base = { id: run.id, pauseToken: randomUUID(), name: run.name, botId: run.botId, threadId: turn.threadId, source: run.source, args: run.args };
       if (!run.waiting.length) return { protocolVersion: 1, ok: false, run: run.id, steps: [], error: { type: "runtime_error", message: "This run has nothing to resume." } };
       // Kept until it goes on: a cancelled turn, or a check the cloud computer doesn't answer, leaves it resumable. Its day
       // runs from when it last went on, so a job the computer never answers about doesn't keep it forever.
@@ -176,7 +177,7 @@ export function createScriptBurgers(runs: ScriptRuns) {
           const cases = Array.isArray(record(ask.request).cases) ? (record(ask.request).cases as unknown[]).map(String) : [];
           const chosen = cases.find((one) => one.toLowerCase() === response.trim().replace(/^["']|["']$/g, "").toLowerCase());
           if (cases.length && !chosen) {
-            return { protocolVersion: 1, ok: false, run: run.id, steps: [], error: { type: "runtime_error", message: `Answer with one of: ${cases.map((one) => JSON.stringify(one)).join(", ")}.`, step: ask.step, resumeToken: run.id } };
+            return { protocolVersion: 1, ok: false, run: run.id, steps: [], error: { type: "runtime_error", message: `Answer with one of: ${cases.map((one) => JSON.stringify(one)).join(", ")}.`, step: ask.step, resumeToken: run.pauseToken ?? run.id } };
           }
           value = chosen ?? response.trim();
         }
@@ -191,7 +192,7 @@ export function createScriptBurgers(runs: ScriptRuns) {
       }
       if (turn.signal.aborted) return handed();
       if (!ask && !Object.keys(checked.ends).length) return handed(checked.note);
-      const taken = runs.take(run.id, run.botId);
+      const taken = runs.take(run.pauseToken ?? run.id, run.botId, run.threadId);
       if (!taken) return { protocolVersion: 1, ok: false, run: run.id, steps: [], error: { type: "runtime_error", message: "This run was resumed somewhere else meanwhile." } };
       const journal = journalOf(taken.journal);
       const deps = depsFor(turn, run.id, run.name, journal);

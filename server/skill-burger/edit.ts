@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 import { caseName, caseOf, onCase, workflowStepSchema, type Workflow, type WorkflowStep } from "../../shared/skill-burger/format.ts";
@@ -30,7 +31,8 @@ export function mergeDraftInputs(workflow: Workflow, draft: Workflow): { workflo
   let steps = draft.steps;
   for (const [name, arg] of Object.entries(draft.args)) {
     let target = name;
-    if (name in args) {
+    if (Object.hasOwn(args, name)) {
+      if (isDeepStrictEqual(args[name]!.default, arg.default)) continue;
       let number = 2;
       do { const suffix = `_${number++}`; target = name.slice(0, 40 - suffix.length) + suffix; } while (reserved.has(target));
       reserved.add(target);

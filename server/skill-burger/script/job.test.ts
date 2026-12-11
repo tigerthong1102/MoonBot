@@ -53,8 +53,9 @@ return { exit: built.exitCode, note }`;
     expect(runs.has(first.run)).toBe(true);
 
     jobs[0]!.status = finished(0, "built 3 targets");
-    expect(await resume(first.run)).toMatchObject({ status: "needs_input", steps: [{ id: "build#1", state: "done" }], requiresInput: { type: "ai_step", step: "summary", input: "built 3 targets" } });
-    expect(await resume(first.run, "All three built.")).toMatchObject({ ok: true, status: "ok", output: { exit: 0, note: "All three built." } });
+    const summary = await resume(first.run);
+    expect(summary).toMatchObject({ status: "needs_input", steps: [{ id: "build#1", state: "done" }], requiresInput: { type: "ai_step", step: "summary", input: "built 3 targets" } });
+    expect(await resume(summary.requiresInput!.resumeToken, "All three built.")).toMatchObject({ ok: true, status: "ok", output: { exit: 0, note: "All three built." } });
     expect(jobs).toHaveLength(1);
     expect(runs.has(first.run)).toBe(false);
   });
@@ -75,7 +76,7 @@ return caught`);
     const second = await resume(first.run);
     expect(second).toMatchObject({ requiresInput: { type: "job" } });
     jobs[1]!.status = { state: "lost", error: "The cloud computer lost track of the job before it ended." };
-    const done = await resume(first.run);
+    const done = await resume(second.requiresInput!.resumeToken);
     expect(done).toMatchObject({ ok: true, status: "ok", steps: [{ id: "make#1", state: "failed" }, { id: "make#2", state: "failed" }] });
     expect(done.output).toEqual([expect.stringContaining("exit code 2: boom"), expect.stringContaining("lost track")]);
 
@@ -88,9 +89,10 @@ return caught`);
     const first = await start(`const [built, name] = await Promise.all([vm.job("build", { command: "make" }), ask.ai("name", { prompt: "Name the release." })])
 return { built: built.stdout, name }`);
     expect(first).toMatchObject({ requiresInput: { type: "ai_step", step: "name" } });
-    expect(await resume(first.run, "Atlas")).toMatchObject({ status: "needs_input", requiresInput: { type: "job", step: "build" } });
+    const next = await resume(first.run, "Atlas");
+    expect(next).toMatchObject({ status: "needs_input", requiresInput: { type: "job", step: "build" } });
     jobs[0]!.status = finished(0, "done");
-    expect(await resume(first.run, "ignored")).toMatchObject({ ok: true, output: { built: "done", name: "Atlas" } });
+    expect(await resume(next.requiresInput!.resumeToken, "ignored")).toMatchObject({ ok: true, output: { built: "done", name: "Atlas" } });
   });
 
   it("never starts a job again on a replay after an update", async () => {
@@ -129,9 +131,10 @@ return { built: built.exitCode, name }`);
     expect(await resume(first.run, "Atlas", cancelling.signal)).toMatchObject({ status: "needs_input", requiresInput: { type: "ai_step", step: "name" } });
     expect(runs.has(first.run)).toBe(true);
     cancelling = undefined;
-    expect(await resume(first.run, "Atlas")).toMatchObject({ requiresInput: { type: "job" } });
+    const next = await resume(first.run, "Atlas");
+    expect(next).toMatchObject({ requiresInput: { type: "job" } });
     jobs[0]!.status = finished(0);
-    expect(await resume(first.run)).toMatchObject({ ok: true, output: { built: 0, name: "Atlas" } });
+    expect(await resume(next.requiresInput!.resumeToken)).toMatchObject({ ok: true, output: { built: 0, name: "Atlas" } });
   });
 
   it("fails a start the cloud computer refused, once", async () => {

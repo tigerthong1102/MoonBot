@@ -4,7 +4,7 @@
 // psychoscript trusts for everything but the program's own code, and the journal answers steps on a replay, so the whole
 // record (bytes, journal, args, owner, program) is sealed with a key kept beside the runs, and a record whose seal
 // doesn't match is never resumed.
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -21,6 +21,8 @@ const MAC_BYTES = 32;
 /** Everything a resume needs. */
 export interface ScriptRun {
   id: string;
+  /** The credential for this pause. Older saved runs use their id for their current pause. */
+  pauseToken?: string;
   name: string;
   botId: string;
   threadId: string;
@@ -72,7 +74,7 @@ export function createScriptRuns(dir: string, now: () => number = Date.now) {
   return {
     save(run: ScriptRun): void {
       mkdirSync(dir, { recursive: true, mode: 0o700 });
-      writeFileAtomic(file(run.id), seal(Buffer.from(JSON.stringify(run), "utf8")), { mode: 0o600 });
+      writeFileAtomic(file(run.pauseToken ?? run.id), seal(Buffer.from(JSON.stringify(run), "utf8")), { mode: 0o600 });
       sweep();
     },
     /** The paused run, taken so nobody else can resume it; null when it is gone, too old, another bot's, or changed. */
@@ -81,15 +83,15 @@ export function createScriptRuns(dir: string, now: () => number = Date.now) {
       let sealed: Buffer;
       try { sealed = readFileSync(file(id)); } catch { return null; }
       const seen = open(sealed);
-      if (!seen || seen.id !== id || seen.botId !== botId || (threadId !== undefined && seen.threadId !== threadId) || now() - seen.createdAt > SCRIPT_RUN_TTL_MS) return null;
-      const taken = `${file(id)}.taken-${now()}`;
+      if (!seen || (seen.pauseToken ?? seen.id) !== id || seen.botId !== botId || (threadId !== undefined && seen.threadId !== threadId) || now() - seen.createdAt > SCRIPT_RUN_TTL_MS) return null;
+      const taken = `${file(id)}.taken-${randomUUID()}`;
       try {
         renameSync(file(id), taken);
       } catch {
         return null;
       }
       try {
-        return open(readFileSync(taken));
+        return sealed.equals(readFileSync(taken)) ? seen : null;
       } finally {
         rmSync(taken, { force: true });
       }

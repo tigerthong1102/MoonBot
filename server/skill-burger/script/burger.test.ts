@@ -89,7 +89,7 @@ describe("run_workflow with a script skill", () => {
       if (options.throws) throw new Error("EIO: i/o error");
       return name === "triage" && !options.revoked ? options.script ?? { source: PROGRAM, sha256: "x" } : null;
     } });
-    const turn: BurgerTurn = { botId: "b1", threadId: "t1", cwd: root, mayEditBurgers: true, publish: (event) => events.push(event), internal: async () => ({ ok: false, body: {} }) };
+    const turn: BurgerTurn = { botId: "b1", threadId: "t1", cwd: root, mayEditEveryChat: true, mayEditBot: true, publish: (event) => events.push(event), internal: async () => ({ ok: false, body: {} }) };
     const server = createServer(async (req, res) => {
       const url = new URL(req.url ?? "/", "http://localhost");
       if (!await dispatchRoutes([runs.internalRoutes(turn)], { req, res, url, path: url.pathname, method: req.method ?? "GET", auth: {} as RequestAuth, json, readBody })) json(res, 404, {});
@@ -113,8 +113,12 @@ describe("run_workflow with a script skill", () => {
     const run = first.body.run;
     // An answer that is none of the cases is refused, and the run waits on, still resumable.
     expect((await post(RESUME_PATH, { run, response: "maybe" })).body).toMatchObject({ ok: false, error: { message: 'Answer with one of: "bug", "billing".', resumeToken: run } });
-    expect((await post(RESUME_PATH, { run, response: "Bug" })).body).toMatchObject({ status: "needs_input", requiresInput: { type: "ai_step", step: "summary" } });
-    expect((await post(RESUME_PATH, { run, response: "Exports crash since Tuesday." })).body).toMatchObject({ ok: true, status: "ok", output: { route: "bug", ticket: "LIN-1" } });
+    const next = (await post(RESUME_PATH, { run, response: "Bug" })).body;
+    expect(next).toMatchObject({ run, status: "needs_input", requiresInput: { type: "ai_step", step: "summary" } });
+    const token = next.requiresInput!.resumeToken;
+    expect(token).not.toBe(run);
+    expect((await post(RESUME_PATH, { run, response: "Bug" })).status).toBe(404);
+    expect((await post(RESUME_PATH, { run: token, response: "Exports crash since Tuesday." })).body).toMatchObject({ ok: true, status: "ok", output: { route: "bug", ticket: "LIN-1" } });
     expect((await post(RESUME_PATH, { run, response: "again" })).status).toBe(404);
     expect(calls.map((call) => call.what)).toEqual(["gmail/GMAIL_FETCH_EMAILS", "linear/LINEAR_CREATE_ISSUE"]);
     expect(calls[0]!.input).toEqual({ query: "label:support" });

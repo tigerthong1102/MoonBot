@@ -1704,12 +1704,12 @@
   },
   "server/host/first-hour.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Verify onboarding and recovery behavior. Exercise late Gmail settlement with a controlled clock, an expired draft fence, a prior draft, and a safe retry when no draft was created.",
+    "reason": "Verify onboarding and recovery behavior. Exercise late Gmail settlement with a controlled clock, an expired draft fence, a prior draft, and a safe retry when no draft was created. Suspended connection and card lookups cover moves ending with or without an arriving bot, chat changes, connector unavailability and unanswered user messages.",
     "evidence": [
       "server/host/first-hour.ts",
       "server/first-hour.e2e.test.ts"
     ],
-    "candidate_sha256": "b891602ceaa099e93921c4b5b32557105a6b6392e40c9445c5401300dd4048e6"
+    "candidate_sha256": "cc4889f9257bf2d222c9005dbd862c87e7133d618ac7f092c5e47b5cbf0a406f"
   },
   "server/host/self-help-host.test.ts": {
     "category": "imported_with_adaptation",
@@ -2264,12 +2264,12 @@
   },
   "server/host/first-hour.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keep the Gmail draft count with its originating attempt through settlement, including after the tool fence expires. A failed attempt with a draft stops, and a failed attempt without a draft remains eligible for retry. Remove internal first-hour narration and file pointers. Move-before-offer and late draft settlement are asserted by isolated tests.",
+    "reason": "Keep the Gmail draft count with its originating attempt through settlement, including after the tool fence expires. A failed attempt with a draft stops, and a failed attempt without a draft remains eligible for retry. Remove internal first-hour narration and file pointers. Move-before-offer and late draft settlement are asserted by isolated tests. Onboarding rechecks the move lease and chat eligibility after connection and card lookups. A held offer waits for a settled move and an available Chief conversation before recording an offer or starting its first look.",
     "evidence": [
       "server/host/first-hour.test.ts",
       "server/first-hour.e2e.test.ts"
     ],
-    "candidate_sha256": "bfd0eccf358b9ffa05337420667f107c76a6600193c80a9ff53ba402beab8a40"
+    "candidate_sha256": "9fe5ad53a9ca132cc8dc3e96fef8c8df94155d5117f6065586cdf707a714a172"
   },
   "server/host/handoff-requests.ts": {
     "category": "imported_with_adaptation",

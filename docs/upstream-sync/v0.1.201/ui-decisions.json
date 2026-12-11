@@ -1561,17 +1561,18 @@
     "source_sha256": "62a1bd5ee44542cbc070f61898266b3a8e162c82983cbfb8156c7681248327bf"
   },
   "server/host/idle-reclaim.test.ts": {
-    "candidate_blob": "69eba1749834de107a8e4e4af8bde2c63fb1e261",
+    "candidate_blob": "aa1d8ae0262d650e1af318721401d3c2a57203df",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
-      "server/host/idle-reclaim.test.ts"
+      "server/host/idle-reclaim.test.ts",
+      "server/host/idle-reclaim.ts"
     ],
-    "reason": "Assert the current product identity in idle session reclaim notices while retaining expected outcomes and identifiers. The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks.",
-    "source_sha256": "ca2318a235971638f1dcfcb3d8c33f224aecef898c2da1587f5489f3e78643fd"
+    "reason": "Assert the current product identity in idle session reclaim notices while retaining expected outcomes and identifiers. The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks. The real cleanup fixture consumes and expires a note while its drain is suspended, then checks that pass completion leaves the note consumed.",
+    "source_sha256": "a3468a833fd432a4b1bdc2ce45033adccfebf251236a6c857a70d13f7a675cb8"
   },
   "server/host/idle-reclaim.ts": {
-    "candidate_blob": "2c5b571e238f00511246a27cd616216f621162c1",
+    "candidate_blob": "1ff3571034a8f2c1de74e5ca6b088ff63cf50b60",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
@@ -1579,8 +1580,8 @@
       "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
       "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in idle session reclaim notices. Keep stored identifiers, permission decisions and transport contracts. The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
-    "source_sha256": "9fddb946a2e2f04a8a07203b57f693f3b578d1427431a7041228c977d7c47da9"
+    "reason": "Use StartupBot or the explicit Chrome extension role in idle session reclaim notices. Keep stored identifiers, permission decisions and transport contracts. The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite. Private state-update narration was removed. A turn can consume its reinstall note while cleanup is draining and completion preserves that receipt.",
+    "source_sha256": "8ba4afb78625dc3cffe08e573f73539a2d628ae3feec82f3a6f2e8e212020bce"
   },
   "server/host/remote-teammate-handoff.test.ts": {
     "candidate_blob": "389d6c59184412f850647f3a135591471ce53d43",

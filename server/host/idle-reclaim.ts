@@ -22,17 +22,12 @@ export const IDLE_RECLAIM = {
   minIdleMs: 3 * DAY_MS,
   firstPassMs: 15 * 60 * 1000,
   everyMs: 30 * 60 * 1000,
-  /** Entries a "report" pass reads to measure what it would shed. */
   perPassEntries: 5_000_000,
-  /** Conversations waiting for their note; the oldest go past it. */
   maxNotes: 2_000,
   notePaths: 5,
-  /** A note is given again for this long after its first turn, so a turn started again (a recovery) still carries it. */
   noteRepeatMs: 10 * 60 * 1000,
-  /** A pass in "remove" that found nothing to shed waits this long, unless the volume fills by quietRise meanwhile. */
   quietMs: 6 * 60 * 60 * 1000,
   quietRise: 0.05,
-  /** Kinds of reasons a report counts. */
   maxReasons: 20,
 } as const;
 const STATE_FILE = "idle-reclaim.json";
@@ -52,7 +47,6 @@ export function idleReclaimMode(env: NodeJS.ProcessEnv = process.env): IdleRecla
 }
 
 type Stamped = { threadId: string; createdAt?: number; updatedAt?: number; archivedAt?: number; closedAt?: number; closedBy?: { at?: number } | { kind: string } };
-/** The records with each conversation's stamps (the store's bots and rooms). */
 export interface StampedRecords extends LiveRecords {
   readonly bots: ReadonlyArray<LiveRecords["bots"][number] & { tasks?: ReadonlyArray<Stamped & { cwd?: string | null; pinnedCwd?: string | null }> }>;
   readonly groups: ReadonlyArray<LiveRecords["groups"][number] & { tasks?: ReadonlyArray<Stamped & { cwd?: string | null; pinnedCwd?: string | null }> }>;
@@ -128,7 +122,6 @@ export interface IdleNote { at: number; paths: string[]; givenAt?: number }
 interface State { reclaiming: boolean; quietUntil?: number; quietAtUsed?: number; notes: Record<string, IdleNote>; totals: { passes: number; folders: number; conversations: number; freedBytes: number }; last?: IdleReclaimReport }
 const fresh = (): State => ({ reclaiming: false, notes: {}, totals: { passes: 0, folders: 0, conversations: 0, freedBytes: 0 } });
 
-/** The saved state, field by field; anything unreadable starts again from nothing. */
 function readState(dataDir: string): State {
   try {
     const read = JSON.parse(readFileSync(join(dataDir, STATE_FILE), "utf8")) as Partial<State>;
@@ -146,7 +139,6 @@ function readState(dataDir: string): State {
     return state;
   } catch { return fresh(); }
 }
-/** Read, change and save in one synchronous step, so a note taken by a turn is never written back by a pass. */
 function updateState(dataDir: string, change: (state: State) => void): State {
   const state = readState(dataDir);
   change(state);
@@ -156,9 +148,6 @@ function updateState(dataDir: string, change: (state: State) => void): State {
   return state;
 }
 
-/** The one line a bot's next turn in a conversation carries after its installs were shed; "" otherwise. Given again only
- * within noteRepeatMs of its first turn (that turn started again), then dropped. */
-/** A folder path the note may show to the bot. */
 const SHOWN_NAME = /^[\w.@+/-]+$/;
 
 export function idleReclaimNote(dataDir: string, threadId: string, now = Date.now()): string {
@@ -183,7 +172,6 @@ export function idleReclaimNote(dataDir: string, threadId: string, now = Date.no
   return `\n\n[From StartupBot, not the person: to free disk space while this conversation was idle, its installed dependencies were removed (${shown.join(", ")}${more}). The project's own files, lockfiles and git history are unchanged. Before you run the project again, reinstall from its lockfile (npm ci, pnpm install, yarn install, bun install, uv sync or pip install -r requirements.txt); do not mention this unless it matters to the person.]`;
 }
 
-/** What the storage view may say: the switch, the last pass and what every pass has freed. */
 export function idleReclaimSummary(dataDir: string): { last: IdleReclaimReport | null; totals: State["totals"] } {
   const state = readState(dataDir);
   return { last: state.last ?? null, totals: state.totals };
@@ -244,7 +232,6 @@ export async function reclaimIdle(deps: IdleReclaimDeps): Promise<IdleReclaimRep
   if (!before) return empty(now, mode, "the volume could not be read");
   const usedBefore = usedShare(before);
   const state = readState(dataDir);
-  // Hysteresis: a pass starts at startUsed and passes go on until stopUsed. A report never starts the remove's run.
   const over = usedBefore >= IDLE_RECLAIM.startUsed || (state.reclaiming && mode === "remove" && usedBefore > IDLE_RECLAIM.stopUsed);
   const save = (report: IdleReclaimReport, reclaiming: boolean, extra?: (state: State) => void) => {
     try {
@@ -297,7 +284,6 @@ export async function reclaimIdle(deps: IdleReclaimDeps): Promise<IdleReclaimRep
     const kind = why.startsWith("holds ") ? "holds other entries" : why.replace(/ (?:in|at|into) (?:\/|[A-Za-z]:[\\/]).*$/, "").slice(0, 80);
     if (kind in report.keptBecause || Object.keys(report.keptBecause).length < IDLE_RECLAIM.maxReasons) report.keptBecause[kind] = (report.keptBecause[kind] ?? 0) + 1;
   };
-  /** Bytes under `path`, each hard-linked file once in the pass (a pnpm store and the node_modules linking into it). */
   const measure = async (path: string): Promise<number> => {
     await step();
     const stats = await lstat(path).catch(() => null);
@@ -398,7 +384,6 @@ export async function reclaimIdle(deps: IdleReclaimDeps): Promise<IdleReclaimRep
           continue;
         }
         moved.push(relative(folder, tree.path));
-        // Saved at once: a turn that starts before the pass ends still learns what is gone.
         notes[threadId] = { at: now, paths: [...moved] };
         try { updateState(dataDir, (saved) => { saved.notes[threadId] = notes[threadId]!; }); } catch (error) { warn(`idle reclaim: could not save the note for ${threadId}: ${message(error)}`); }
       }

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { deferred } from "../testing/deferred.ts";
 import { createConversationFolderCleanup } from "./conversation-folder-cleanup.ts";
 import {
   describeIdleReclaim, IDLE_RECLAIM, idleReclaimMode, idleReclaimNote, idleReclaimSummary, reclaimIdle, startIdleReclaim, type IdleReclaimDeps, type IdleReclaimMode, type StampedRecords,
@@ -414,6 +415,29 @@ describe("a conversation that wakes, and the note", () => {
     expect(idleReclaimNote(f.dataDir, "older", Date.now() + IDLE_RECLAIM.noteRepeatMs + 60_000)).toBe("");
     expect(idleReclaimNote(f.dataDir, "older")).toBe("");
     expect(idleReclaimNote(f.dataDir, "old")).toBe("");
+  });
+
+  it("keeps a note consumed while the cleanup pass is draining off disk", async () => {
+    const f = fixture(), draining = deferred(), resume = deferred();
+    f.npmProject(f.folder("older"), 10);
+    age(f.dataDir, 30);
+    f.fill(0.95);
+    const drain = f.deps.cleanup.drain;
+    f.deps.cleanup = { ...f.deps.cleanup, drain: async () => {
+      draining.resolve(); await resume.promise; return drain();
+    } };
+    const pass = reclaimIdle(f.deps);
+    await draining.promise;
+    const now = Date.now();
+    let note: string, expired: string;
+    try {
+      note = idleReclaimNote(f.dataDir, "older", now);
+      expired = idleReclaimNote(f.dataDir, "older", now + IDLE_RECLAIM.noteRepeatMs + 1);
+    } finally { resume.resolve(); }
+    expect((await pass).folders).toBe(1);
+    expect(note).toContain("npm ci");
+    expect(expired).toBe("");
+    expect(idleReclaimNote(f.dataDir, "older", now)).toBe("");
   });
 
   it("a note taken by a turn is not written back by a later pass", async () => {

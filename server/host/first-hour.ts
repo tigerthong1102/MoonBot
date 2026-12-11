@@ -253,28 +253,45 @@ export function createFirstHour(deps: FirstHourDeps) {
     if (rows.at(-1)!.text !== text) deps.store.patchMessage(greeting.threadId, greeting.messageId, { text });
   }
 
-  async function offer(): Promise<void> {
-    if (!state || state.offeredAt || busy || movedIn()) return;
+  function offerTarget() {
+    if (!state || state.offeredAt) return null;
     if (deps.moving?.()) {
       offerHeld = true;
-      return;
+      return null;
     }
-    offerHeld = false;
+    if (movedIn()) {
+      offerHeld = false;
+      return null;
+    }
     const place = home();
-    if (!place || !deps.apps.reachable(place.bot) || deps.threadBusy(place.bot.id, place.threadId)) return;
+    if (!place || !deps.apps.reachable(place.bot) || deps.threadBusy(place.bot.id, place.threadId)) return null;
+    const lastText = deps.store.activePath(place.threadId).findLast(row => row.kind === "text" && (row.role === "user" || row.role === "bot"));
+    return lastText?.role === "user" ? null : place;
+  }
+
+  async function offer(): Promise<void> {
+    if (busy) return;
+    const place = offerTarget();
+    if (!place) return;
+    const stillEligible = () => {
+      const current = offerTarget();
+      return current?.bot.id === place.bot.id && current.threadId === place.threadId;
+    };
     busy = true;
     try {
       const connected = await deps.apps.connected().catch(() => null);
-      if (!state || state.offeredAt || movedIn() || deps.threadBusy(place.bot.id, place.threadId)) return;
+      if (!stillEligible()) return;
       const missing = LOOK_APPS.filter((app) => connected?.[app] !== true);
       const there = LOOK_APPS.filter((app) => connected?.[app] === true);
       if (!missing.length) {
+        offerHeld = false;
         mark({ offeredAt: now() });
         appsIn(there, true);
         return;
       }
       const cards = await Promise.all(missing.map(async (slug) => ({ slug, ...(await deps.apps.card(slug).catch(() => ({ label: APP_NAME[slug], description: "" }))) })));
-      if (!state || state.offeredAt || movedIn() || deps.threadBusy(place.bot.id, place.threadId)) return;
+      if (!stillEligible()) return;
+      offerHeld = false;
       const key = `${FIRST_HOUR_OFFER_KEY}${randomUUID()}`;
       say(place.bot, place.threadId, words().connect);
       for (const card of cards) {

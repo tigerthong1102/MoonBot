@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { deferred } from "../testing/deferred.ts";
 import type { RoutineRun } from "../routines.ts";
 import { Store, type Message } from "../store.ts";
 import { createFirstHour, firstName, greetingMessage, LOOK_DRAFTS, LOOK_RETRY_MS, lookPrompt, OFFER_UNASKED_MS, type FirstHourDeps } from "./first-hour.ts";
@@ -87,7 +88,7 @@ function setup(options: { start?: string; connected?: { gmail?: boolean; googlec
     await settle();
     await settle();
   };
-  return { store, chief, thread, world, ledger, make, rows, texts, cards, write, reply, answer, advance: (ms: number) => { now += ms; }, set: (iso: string) => { now = Date.parse(iso); }, now: () => now };
+  return { store, chief, thread, world, ledger, deps, make, rows, texts, cards, write, reply, answer, advance: (ms: number) => { now += ms; }, set: (iso: string) => { now = Date.parse(iso); }, now: () => now };
 }
 
 describe("a new Cloud the person's own bots came to", () => {
@@ -164,6 +165,91 @@ describe("a new Cloud the person's own bots came to", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(empty.cards()).toHaveLength(2);
     b.stop();
+  });
+
+  it.each([
+    ["connected", true], ["connected", false], ["card", true], ["card", false],
+  ] as const)("holds an offer suspended in %s and settles it after the move (bot arrived: %s)", async (stage, arrived) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const s = setup({ connected: stage === "connected" ? { gmail: true, googlecalendar: true } : {} });
+    const fh = s.make(), waiting = deferred(), resume = deferred();
+    const connected = s.deps.apps.connected, card = s.deps.apps.card;
+    if (stage === "connected") vi.spyOn(s.deps.apps, "connected").mockImplementationOnce(async () => {
+      waiting.resolve(); await resume.promise; return connected();
+    });
+    else vi.spyOn(s.deps.apps, "card").mockImplementationOnce(async slug => {
+      waiting.resolve(); await resume.promise; return card(slug);
+    });
+    fh.begin();
+    fh.arrived();
+    await vi.advanceTimersByTimeAsync(OFFER_UNASKED_MS);
+    await waiting.promise;
+    s.world.moving = true;
+    resume.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fh.health()!.ms.offered).toBeUndefined();
+    expect(fh.health()!.ms.firstApp).toBeUndefined();
+    expect(s.rows()).toHaveLength(1);
+    expect(s.world.turns).toHaveLength(0);
+    if (arrived) s.store.createBot({ name: "Coder" }, { seedMessages: false });
+    s.world.moving = false;
+    fh.tick();
+    await vi.advanceTimersByTimeAsync(0);
+    if (arrived) {
+      expect(fh.health()!.ms.movedIn).toBeDefined();
+      expect(fh.health()!.ms.offered).toBeUndefined();
+      expect(s.texts()[0]).toContain("Coder is here");
+      expect(s.cards()).toHaveLength(0);
+      expect(s.world.turns).toHaveLength(0);
+    } else {
+      expect(fh.health()!.ms.offered).toBeDefined();
+      expect(s.cards().map(row => row.connector!.slug)).toEqual(stage === "card" ? ["gmail", "googlecalendar"] : []);
+      expect(s.world.turns).toHaveLength(stage === "connected" ? 1 : 0);
+    }
+    fh.stop();
+  });
+
+  it("waits for a reply when a move ends with an unanswered message", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const s = setup(), fh = s.make();
+    fh.begin();
+    s.world.moving = true;
+    fh.arrived();
+    await vi.advanceTimersByTimeAsync(OFFER_UNASKED_MS);
+    s.write("Can you help me first?");
+    s.world.moving = false;
+    fh.tick();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.cards()).toHaveLength(0);
+    expect(fh.health()!.ms.offered).toBeUndefined();
+    s.reply("Yes.");
+    fh.tick();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.cards()).toHaveLength(2);
+    fh.stop();
+  });
+
+  it.each(["apps", "chat", "message"] as const)("drops stale offer cards when %s changes", async change => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const s = setup(), fh = s.make(), waiting = deferred(), resume = deferred();
+    const card = s.deps.apps.card;
+    vi.spyOn(s.deps.apps, "card").mockImplementationOnce(async slug => {
+      waiting.resolve(); await resume.promise; return card(slug);
+    });
+    fh.begin();
+    fh.arrived();
+    await vi.advanceTimersByTimeAsync(OFFER_UNASKED_MS);
+    await waiting.promise;
+    if (change === "apps") vi.spyOn(s.deps.apps, "reachable").mockReturnValue(false);
+    if (change === "chat") vi.spyOn(s.deps, "mainThread").mockReturnValue("another-thread");
+    if (change === "message") s.write("Please take my question first.");
+    resume.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fh.health()!.ms.offered).toBeUndefined();
+    expect(s.cards()).toHaveLength(0);
+    expect(s.texts()).toHaveLength(1);
+    expect(s.world.turns).toHaveLength(0);
+    fh.stop();
   });
 
   it("names the bots that came, not the computer's own MausBot that came with them, and stops rewriting the greeting after the first day", () => {

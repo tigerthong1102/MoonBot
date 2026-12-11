@@ -1,0 +1,1360 @@
+{
+  "builds": {
+    "candidate": {
+      "rendererSourceCommit": "50747123db0cde92135c4becb5b5801cf3747402",
+      "indexHtmlSha256": "d5d9487de72995687cfdf5fa117762dca4aeaff039e3efb7bdceecf50280f593"
+    },
+    "vendor": {
+      "rendererSourceCommit": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+      "indexHtmlSha256": "a7ba3633125d7c776169a4d1646d127576d1f2a5dd268281fa96cfebe5f5570b"
+    }
+  },
+  "conditions": {
+    "machine": "Apple M1 Pro, 8 logical CPUs, 16 GiB memory, macOS 26.7.3 (Darwin 25.6.0 arm64), shared host",
+    "browser": "Chrome/158.0.8127.108, headless, GPU disabled, 1440x900 at 1x, navigator.language vi-VN",
+    "build": "Vite 7.3.8, React 19.2.8, Node 26.4.0, same installed dependencies",
+    "route": "Loopback / with two independent bot conversations already seeded. Pointer focus, trusted insertion of fixture draft, focused textarea value on the next animation frame; clear the field. Click the other bot sidebar row and return, require target transcript and unobstructed enabled composer. Navigate to / again for warm readback. After clearing origin storage and HTTP cache, open /?thread=<second-thread>&bot=<second-bot> and monitor correct target for 2.2 s after first composer.",
+    "provider": "Same repository verification-server launcher and fake Claude executable, source backend running separately for each observation. The seeded transcripts used ordinary bot APIs. HTTPS blocked, DNS restricted to loopback, no live accounts.",
+    "profile": "New server data directory, cold Chrome process and empty client profile for each observation. Server language en, three release notices pre-dismissed (grok-move-2026-11, whats-new-2026-12 and teams-2026-11b). Warm navigation reuses that observation’s browser profile and cache. OS caches may be warm.",
+    "measurement": "Alternating pair order. All elapsed times use the browser navigation clock or Performance marks. Each run’s switch result is the mean of two sidebar transitions. Transfer and encoded body sizes are Resource Timing totals for completed /assets/ entries when the first draft was accepted. Synthetic Gzip-6 sizes sum per-file compression, not measured network transfer.",
+    "generalization": "Real production renderer in headless Chrome on one Mac, loopback and fake local provider. No physical device, desktop-shell startup, wide-area transfer, real engine latency or population-level inference."
+  },
+  "pairedBenchmark": {
+    "pairs": 7,
+    "medianBySide": {
+      "candidate": {
+        "firstContentfulPaintMs": 292,
+        "coldComposerMs": 637,
+        "warmComposerMs": 404.5,
+        "switchMs": 48.8,
+        "coldAssetRequests": 183,
+        "coldAssetBodyBytes": 8991614,
+        "coldAssetTransferBytes": 9046514
+      },
+      "vendor": {
+        "firstContentfulPaintMs": 224,
+        "coldComposerMs": 538.8,
+        "warmComposerMs": 289.6,
+        "switchMs": 37.35,
+        "coldAssetRequests": 111,
+        "coldAssetBodyBytes": 6394593,
+        "coldAssetTransferBytes": 6427893
+      }
+    },
+    "medianOfPairedCandidateMinusControl": {
+      "firstContentfulPaintMs": 52,
+      "coldComposerMs": 142.2,
+      "warmComposerMs": 141.5,
+      "switchMs": 11.45,
+      "coldAssetRequests": 72,
+      "coldAssetBodyBytes": 2597021,
+      "coldAssetTransferBytes": 2618621
+    },
+    "samples": [
+      {
+        "side": "candidate",
+        "order": 1,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          74.97,
+          51.86,
+          33.46
+        ],
+        "coldComposerMs": 589.4,
+        "warmComposerMs": 435.6,
+        "switchMs": [
+          38.9,
+          125.2
+        ],
+        "paints": {
+          "first-paint": 84,
+          "first-contentful-paint": 320
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 181,
+          "encodedBytes": 8916509,
+          "transferBytes": 8970809,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 181,
+          "encodedBytes": 8916509,
+          "transferBytes": 0,
+          "cacheHits": 181
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 366.4,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 366
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 457
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 2,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          68.88,
+          51.31,
+          33.48
+        ],
+        "coldComposerMs": 590.6,
+        "warmComposerMs": 231.3,
+        "switchMs": [
+          39.2,
+          24.9
+        ],
+        "paints": {
+          "first-paint": 408,
+          "first-contentful-paint": 408
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 0,
+          "cacheHits": 111
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 336.2,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 336
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 424
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "vendor",
+        "order": 3,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          58.45,
+          49.87,
+          33.27
+        ],
+        "coldComposerMs": 538.8,
+        "warmComposerMs": 263,
+        "switchMs": [
+          52.4,
+          23.6
+        ],
+        "paints": {
+          "first-paint": 84,
+          "first-contentful-paint": 200
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 0,
+          "cacheHits": 111
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 404,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 404
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 565
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "candidate",
+        "order": 4,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          51.82,
+          48.74,
+          33.07
+        ],
+        "coldComposerMs": 779.2,
+        "warmComposerMs": 404.5,
+        "switchMs": [
+          72.1,
+          35.7
+        ],
+        "paints": {
+          "first-paint": 88,
+          "first-contentful-paint": 240
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 9046514,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 0,
+          "cacheHits": 183
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 379.1,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 379
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 568
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "candidate",
+        "order": 5,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          45.46,
+          47.48,
+          32.8
+        ],
+        "coldComposerMs": 631,
+        "warmComposerMs": 329.8,
+        "switchMs": [
+          34.5,
+          29.5
+        ],
+        "paints": {
+          "first-paint": 52,
+          "first-contentful-paint": 344
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 9046514,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 0,
+          "cacheHits": 183
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 349.8,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 350
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 440
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 6,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          40.24,
+          46.29,
+          32.55
+        ],
+        "coldComposerMs": 716.9,
+        "warmComposerMs": 334.5,
+        "switchMs": [
+          30.4,
+          34.6
+        ],
+        "paints": {
+          "first-paint": 44,
+          "first-contentful-paint": 212
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 0,
+          "cacheHits": 111
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 325.4,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 325
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 403
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "vendor",
+        "order": 7,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          39.34,
+          46.01,
+          32.53
+        ],
+        "coldComposerMs": 525.7,
+        "warmComposerMs": 290.9,
+        "switchMs": [
+          42.1,
+          41
+        ],
+        "paints": {
+          "first-paint": 84,
+          "first-contentful-paint": 236
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 0,
+          "cacheHits": 111
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 310.5,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 311
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 384
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "candidate",
+        "order": 8,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          35.31,
+          44.92,
+          32.3
+        ],
+        "coldComposerMs": 637,
+        "warmComposerMs": 553.2,
+        "switchMs": [
+          47.4,
+          60
+        ],
+        "paints": {
+          "first-paint": 40,
+          "first-contentful-paint": 292
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 9046514,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 0,
+          "cacheHits": 183
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 702.6,
+          "stable": true,
+          "history": [
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 703
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "candidate",
+        "order": 9,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          31.57,
+          43.8,
+          32.05
+        ],
+        "coldComposerMs": 620.7,
+        "warmComposerMs": 313.7,
+        "switchMs": [
+          46.5,
+          23.1
+        ],
+        "paints": {
+          "first-paint": 48,
+          "first-contentful-paint": 332
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 9046514,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 181,
+          "encodedBytes": 8916509,
+          "transferBytes": 0,
+          "cacheHits": 181
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 332.4,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 332
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 488
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 10,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          28.8,
+          42.8,
+          31.84
+        ],
+        "coldComposerMs": 478.5,
+        "warmComposerMs": 288.1,
+        "switchMs": [
+          43.6,
+          29.7
+        ],
+        "paints": {
+          "first-paint": 32,
+          "first-contentful-paint": 224
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 0,
+          "cacheHits": 111
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 382,
+          "stable": true,
+          "history": [
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 382
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "vendor",
+        "order": 11,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          26.76,
+          41.9,
+          31.65
+        ],
+        "coldComposerMs": 482.8,
+        "warmComposerMs": 289.6,
+        "switchMs": [
+          42.6,
+          32.1
+        ],
+        "paints": {
+          "first-paint": 68,
+          "first-contentful-paint": 212
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 0,
+          "cacheHits": 111
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 390.5,
+          "stable": true,
+          "history": [
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 391
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "candidate",
+        "order": 12,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          25.81,
+          41.2,
+          31.51
+        ],
+        "coldComposerMs": 650.2,
+        "warmComposerMs": 445.7,
+        "switchMs": [
+          61.1,
+          36.5
+        ],
+        "paints": {
+          "first-paint": 80,
+          "first-contentful-paint": 264
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 9046514,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 0,
+          "cacheHits": 183
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 394.9,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 395
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 516
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "candidate",
+        "order": 13,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          24.6,
+          40.43,
+          31.36
+        ],
+        "coldComposerMs": 888.5,
+        "warmComposerMs": 336.7,
+        "switchMs": [
+          39.1,
+          29.6
+        ],
+        "paints": {
+          "first-paint": 232,
+          "first-contentful-paint": 272
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 9046514,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 0,
+          "cacheHits": 183
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 570.7,
+          "stable": true,
+          "history": [
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 571
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 14,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          24.27,
+          39.83,
+          31.25
+        ],
+        "coldComposerMs": 670.8,
+        "warmComposerMs": 346.9,
+        "switchMs": [
+          44.2,
+          51
+        ],
+        "paints": {
+          "first-paint": 68,
+          "first-contentful-paint": 252
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 0,
+          "cacheHits": 111
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 343.3,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 343
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 437
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      }
+    ]
+  },
+  "assetAudit": {
+    "candidate": {
+      "staticBytes": 8991614,
+      "estimatedGzipBytes": 2951083,
+      "fullyMatchedSkillDocuments": 213,
+      "embeddedSkillBytes": 1742679,
+      "chunksWithMatchedSkills": 95,
+      "browserLanguage": "vi-VN",
+      "identityEncodingForAllObservedAssets": true,
+      "largestObservedAssetsWithInitiator": [
+        {
+          "path": "/assets/vi-CghEFLQS.js",
+          "bytes": 1320656,
+          "type": "script",
+          "url": null,
+          "script": "/assets/dataviz-5gln_jv-.js",
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/locale-en-R2J476Xv.js",
+          "bytes": 1054051,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/dataviz-BGgcvjwT.css",
+          "bytes": 389640,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Stylesheet",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/ChatView-MBlKZFHM.js",
+          "bytes": 302827,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/Sidebar-CRUl57vo.js",
+          "bytes": 239345,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vendor-react-DQsF4KPt.js",
+          "bytes": 192646,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/ChatMarkdown-D21stD4s.js",
+          "bytes": 191267,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vendor-novnc-7yvbygTG.js",
+          "bytes": 181855,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/store-select-BIjuWXW6.js",
+          "bytes": 174320,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/mascot-mUaqggdF.js",
+          "bytes": 143632,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/dataviz-5gln_jv-.js",
+          "bytes": 139216,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/JumpToLatestButton-Iko-zQvU.js",
+          "bytes": 127215,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        }
+      ],
+      "initiatorsOfChunksContainingMatchedDocuments": {
+        "script client": {
+          "documents": 191,
+          "bytes": 1612018
+        },
+        "parser /": {
+          "documents": 22,
+          "bytes": 130661
+        }
+      },
+      "fullyMatchedSourcePaths": [
+        "skills/catalog-locales/en/chengfeng-cut.md",
+        "skills/catalog-locales/en/chengfeng-subtitle.md",
+        "skills/catalog-locales/vi/apify-ecommerce.md",
+        "skills/catalog-locales/vi/business-finance-fundamentals.md",
+        "skills/catalog-locales/vi/byted-las-asr-pro.md",
+        "skills/catalog-locales/vi/byted-las-pdf-parse-doubao.md",
+        "skills/catalog-locales/vi/byted-seedance-video-generate.md",
+        "skills/catalog-locales/vi/byted-seedream-image-generate.md",
+        "skills/catalog-locales/vi/byted-text-to-speech.md",
+        "skills/catalog-locales/vi/campaign-plan.md",
+        "skills/catalog-locales/vi/chengfeng-cut.md",
+        "skills/catalog-locales/vi/chengfeng-subtitle.md",
+        "skills/catalog-locales/vi/dataviz.md",
+        "skills/catalog-locales/vi/docx.md",
+        "skills/catalog-locales/vi/draft-outreach.md",
+        "skills/catalog-locales/vi/frontend-design.md",
+        "skills/catalog-locales/vi/gemini-api.md",
+        "skills/catalog-locales/vi/generated-ui.md",
+        "skills/catalog-locales/vi/google-ads-api-account-diagnostics.md",
+        "skills/catalog-locales/vi/google-ads-api-mcp-setup.md",
+        "skills/catalog-locales/vi/google-analytics-data-api-basics.md",
+        "skills/catalog-locales/vi/gws-docs.md",
+        "skills/catalog-locales/vi/gws-drive.md",
+        "skills/catalog-locales/vi/gws-forms.md",
+        "skills/catalog-locales/vi/gws-sheets.md",
+        "skills/catalog-locales/vi/gws-workflow-email-to-task.md",
+        "skills/catalog-locales/vi/media-use.md",
+        "skills/catalog-locales/vi/performance-report.md",
+        "skills/catalog-locales/vi/pipeline-review.md",
+        "skills/catalog-locales/vi/pptx.md",
+        "skills/catalog-locales/vi/pricing-strategy.md",
+        "skills/catalog-locales/vi/product-discovery.md",
+        "skills/catalog-locales/vi/producthunt.md",
+        "skills/catalog-locales/vi/recipe-backup-sheet-as-csv.md",
+        "skills/catalog-locales/vi/recipe-collect-form-responses.md",
+        "skills/catalog-locales/vi/recipe-compare-sheet-tabs.md",
+        "skills/catalog-locales/vi/recipe-create-doc-from-template.md",
+        "skills/catalog-locales/vi/recipe-generate-report-from-sheet.md",
+        "skills/catalog-locales/vi/roadmap-update.md",
+        "skills/catalog-locales/vi/seo-audit.md",
+        "skills/catalog-locales/vi/shopify.md",
+        "skills/catalog-locales/vi/site-md.md",
+        "skills/catalog-locales/vi/sprint-planning.md",
+        "skills/catalog-locales/vi/startup-idea.md",
+        "skills/catalog-locales/vi/synthesize-research.md",
+        "skills/catalog-locales/vi/team-leadership.md",
+        "skills/catalog-locales/vi/thesis-tracker.md",
+        "skills/catalog-locales/vi/translate-docs.md",
+        "skills/catalog-locales/vi/web-perf.md",
+        "skills/catalog-locales/vi/webapp-testing.md",
+        "skills/catalog-locales/vi/woocommerce.md",
+        "skills/catalog-locales/vi/write-spec.md",
+        "skills/catalog-locales/vi/xlsx.md",
+        "skills/catalog-locales/zh-tw/apify-ecommerce.md",
+        "skills/catalog-locales/zh-tw/business-finance-fundamentals.md",
+        "skills/catalog-locales/zh-tw/byted-kickart-video-subtitler.md",
+        "skills/catalog-locales/zh-tw/byted-las-asr-pro.md",
+        "skills/catalog-locales/zh-tw/byted-las-pdf-parse-doubao.md",
+        "skills/catalog-locales/zh-tw/byted-seedance-video-generate.md",
+        "skills/catalog-locales/zh-tw/byted-seedream-image-generate.md",
+        "skills/catalog-locales/zh-tw/byted-text-to-speech.md",
+        "skills/catalog-locales/zh-tw/campaign-plan.md",
+        "skills/catalog-locales/zh-tw/competitive-brief.md",
+        "skills/catalog-locales/zh-tw/comps-analysis.md",
+        "skills/catalog-locales/zh-tw/dataviz.md",
+        "skills/catalog-locales/zh-tw/dcf-model.md",
+        "skills/catalog-locales/zh-tw/docx.md",
+        "skills/catalog-locales/zh-tw/draft-outreach.md",
+        "skills/catalog-locales/zh-tw/earnings-analysis.md",
+        "skills/catalog-locales/zh-tw/frontend-design.md",
+        "skills/catalog-locales/zh-tw/generated-ui.md",
+        "skills/catalog-locales/zh-tw/google-ads-api-account-diagnostics.md",
+        "skills/catalog-locales/zh-tw/google-ads-api-mcp-setup.md",
+        "skills/catalog-locales/zh-tw/google-analytics-data-api-basics.md",
+        "skills/catalog-locales/zh-tw/gws-docs.md",
+        "skills/catalog-locales/zh-tw/gws-drive.md",
+        "skills/catalog-locales/zh-tw/gws-forms.md",
+        "skills/catalog-locales/zh-tw/gws-shared.md",
+        "skills/catalog-locales/zh-tw/gws-sheets.md",
+        "skills/catalog-locales/zh-tw/gws-workflow-email-to-task.md",
+        "skills/catalog-locales/zh-tw/gws-workflow-meeting-prep.md",
+        "skills/catalog-locales/zh-tw/internal-comms.md",
+        "skills/catalog-locales/zh-tw/media-use.md",
+        "skills/catalog-locales/zh-tw/pdf.md",
+        "skills/catalog-locales/zh-tw/performance-report.md",
+        "skills/catalog-locales/zh-tw/pipeline-review.md",
+        "skills/catalog-locales/zh-tw/pptx.md",
+        "skills/catalog-locales/zh-tw/pricing-strategy.md",
+        "skills/catalog-locales/zh-tw/product-discovery.md",
+        "skills/catalog-locales/zh-tw/producthunt.md",
+        "skills/catalog-locales/zh-tw/recipe-backup-sheet-as-csv.md",
+        "skills/catalog-locales/zh-tw/recipe-collect-form-responses.md",
+        "skills/catalog-locales/zh-tw/recipe-compare-sheet-tabs.md",
+        "skills/catalog-locales/zh-tw/recipe-create-doc-from-template.md",
+        "skills/catalog-locales/zh-tw/recipe-generate-report-from-sheet.md",
+        "skills/catalog-locales/zh-tw/roadmap-update.md",
+        "skills/catalog-locales/zh-tw/shopify.md",
+        "skills/catalog-locales/zh-tw/site-md.md",
+        "skills/catalog-locales/zh-tw/startup-idea.md",
+        "skills/catalog-locales/zh-tw/synthesize-research.md",
+        "skills/catalog-locales/zh-tw/team-leadership.md",
+        "skills/catalog-locales/zh-tw/thesis-tracker.md",
+        "skills/catalog-locales/zh-tw/translate-docs.md",
+        "skills/catalog-locales/zh-tw/web-perf.md",
+        "skills/catalog-locales/zh-tw/webapp-testing.md",
+        "skills/catalog-locales/zh-tw/woocommerce.md",
+        "skills/catalog-locales/zh-tw/write-spec.md",
+        "skills/catalog-locales/zh-tw/xlsx.md",
+        "skills/catalog-locales/zh/apify-ecommerce.md",
+        "skills/catalog-locales/zh/business-finance-fundamentals.md",
+        "skills/catalog-locales/zh/byted-kickart-video-subtitler.md",
+        "skills/catalog-locales/zh/byted-las-asr-pro.md",
+        "skills/catalog-locales/zh/byted-las-pdf-parse-doubao.md",
+        "skills/catalog-locales/zh/byted-seedance-video-generate.md",
+        "skills/catalog-locales/zh/byted-seedream-image-generate.md",
+        "skills/catalog-locales/zh/byted-text-to-speech.md",
+        "skills/catalog-locales/zh/campaign-plan.md",
+        "skills/catalog-locales/zh/chengfeng-subtitle.md",
+        "skills/catalog-locales/zh/competitive-brief.md",
+        "skills/catalog-locales/zh/comps-analysis.md",
+        "skills/catalog-locales/zh/dataviz.md",
+        "skills/catalog-locales/zh/docx.md",
+        "skills/catalog-locales/zh/draft-outreach.md",
+        "skills/catalog-locales/zh/earnings-analysis.md",
+        "skills/catalog-locales/zh/frontend-design.md",
+        "skills/catalog-locales/zh/generated-ui.md",
+        "skills/catalog-locales/zh/google-ads-api-account-diagnostics.md",
+        "skills/catalog-locales/zh/google-ads-api-mcp-setup.md",
+        "skills/catalog-locales/zh/gws-drive.md",
+        "skills/catalog-locales/zh/gws-forms.md",
+        "skills/catalog-locales/zh/gws-shared.md",
+        "skills/catalog-locales/zh/gws-workflow-email-to-task.md",
+        "skills/catalog-locales/zh/gws-workflow-meeting-prep.md",
+        "skills/catalog-locales/zh/internal-comms.md",
+        "skills/catalog-locales/zh/media-use.md",
+        "skills/catalog-locales/zh/pdf.md",
+        "skills/catalog-locales/zh/performance-report.md",
+        "skills/catalog-locales/zh/pipeline-review.md",
+        "skills/catalog-locales/zh/pptx.md",
+        "skills/catalog-locales/zh/pricing-strategy.md",
+        "skills/catalog-locales/zh/product-discovery.md",
+        "skills/catalog-locales/zh/recipe-backup-sheet-as-csv.md",
+        "skills/catalog-locales/zh/recipe-collect-form-responses.md",
+        "skills/catalog-locales/zh/recipe-compare-sheet-tabs.md",
+        "skills/catalog-locales/zh/recipe-create-doc-from-template.md",
+        "skills/catalog-locales/zh/recipe-generate-report-from-sheet.md",
+        "skills/catalog-locales/zh/roadmap-update.md",
+        "skills/catalog-locales/zh/seo-audit.md",
+        "skills/catalog-locales/zh/shopify.md",
+        "skills/catalog-locales/zh/site-md.md",
+        "skills/catalog-locales/zh/sprint-planning.md",
+        "skills/catalog-locales/zh/startup-idea.md",
+        "skills/catalog-locales/zh/synthesize-research.md",
+        "skills/catalog-locales/zh/team-leadership.md",
+        "skills/catalog-locales/zh/translate-docs.md",
+        "skills/catalog-locales/zh/web-perf.md",
+        "skills/catalog-locales/zh/webapp-testing.md",
+        "skills/catalog-locales/zh/woocommerce.md",
+        "skills/catalog-locales/zh/write-spec.md",
+        "skills/catalog-locales/zh/xlsx.md",
+        "skills/catalog/apify-ecommerce/SKILL.md",
+        "skills/catalog/business-finance-fundamentals/SKILL.md",
+        "skills/catalog/byted-kickart-video-subtitler/SKILL.md",
+        "skills/catalog/byted-las-pdf-parse-doubao/SKILL.md",
+        "skills/catalog/byted-seedance-video-generate/SKILL.md",
+        "skills/catalog/byted-seedream-image-generate/SKILL.md",
+        "skills/catalog/byted-text-to-speech/SKILL.md",
+        "skills/catalog/campaign-plan/SKILL.md",
+        "skills/catalog/chengfeng-cut/SKILL.md",
+        "skills/catalog/chengfeng-subtitle/SKILL.md",
+        "skills/catalog/competitive-brief/SKILL.md",
+        "skills/catalog/dataviz/SKILL.md",
+        "skills/catalog/dcf-model/SKILL.md",
+        "skills/catalog/draft-outreach/SKILL.md",
+        "skills/catalog/earnings-analysis/SKILL.md",
+        "skills/catalog/frontend-design/SKILL.md",
+        "skills/catalog/gemini-api/SKILL.md",
+        "skills/catalog/generated-ui/SKILL.md",
+        "skills/catalog/google-ads-api-account-diagnostics/SKILL.md",
+        "skills/catalog/google-ads-api-mcp-setup/SKILL.md",
+        "skills/catalog/google-analytics-data-api-basics/SKILL.md",
+        "skills/catalog/gws-docs/SKILL.md",
+        "skills/catalog/gws-forms/SKILL.md",
+        "skills/catalog/gws-shared/SKILL.md",
+        "skills/catalog/gws-sheets/SKILL.md",
+        "skills/catalog/gws-workflow-email-to-task/SKILL.md",
+        "skills/catalog/gws-workflow-meeting-prep/SKILL.md",
+        "skills/catalog/internal-comms/SKILL.md",
+        "skills/catalog/media-use/SKILL.md",
+        "skills/catalog/pdf/SKILL.md",
+        "skills/catalog/performance-report/SKILL.md",
+        "skills/catalog/pipeline-review/SKILL.md",
+        "skills/catalog/pptx/SKILL.md",
+        "skills/catalog/pricing-strategy/SKILL.md",
+        "skills/catalog/product-discovery/SKILL.md",
+        "skills/catalog/producthunt/SKILL.md",
+        "skills/catalog/recipe-backup-sheet-as-csv/SKILL.md",
+        "skills/catalog/recipe-collect-form-responses/SKILL.md",
+        "skills/catalog/recipe-compare-sheet-tabs/SKILL.md",
+        "skills/catalog/recipe-create-doc-from-template/SKILL.md",
+        "skills/catalog/recipe-generate-report-from-sheet/SKILL.md",
+        "skills/catalog/roadmap-update/SKILL.md",
+        "skills/catalog/seo-audit/SKILL.md",
+        "skills/catalog/shopify/SKILL.md",
+        "skills/catalog/site-md/SKILL.md",
+        "skills/catalog/sprint-planning/SKILL.md",
+        "skills/catalog/startup-idea/SKILL.md",
+        "skills/catalog/thesis-tracker/SKILL.md",
+        "skills/catalog/translate-docs/SKILL.md",
+        "skills/catalog/web-perf/SKILL.md",
+        "skills/catalog/woocommerce/SKILL.md",
+        "skills/catalog/write-spec/SKILL.md",
+        "skills/catalog/xlsx/SKILL.md"
+      ]
+    },
+    "vendor": {
+      "staticBytes": 6394593,
+      "estimatedGzipBytes": 1994046,
+      "fullyMatchedSkillDocuments": 0,
+      "embeddedSkillBytes": 0,
+      "chunksWithMatchedSkills": 0,
+      "browserLanguage": "vi-VN",
+      "identityEncodingForAllObservedAssets": true,
+      "largestObservedAssetsWithInitiator": [
+        {
+          "path": "/assets/locale-en-lykHrI5Y.js",
+          "bytes": 947800,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vi-BhjPdAhv.js",
+          "bytes": 602420,
+          "type": "script",
+          "url": null,
+          "script": "/assets/office-limits-Co0mxbPO.js",
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/office-limits-CBaDE3Q7.css",
+          "bytes": 389023,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Stylesheet",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/template-add-DSgd3FIQ.js",
+          "bytes": 292511,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/ChatView-CGyxM7NH.js",
+          "bytes": 288298,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/module-DCUsy2BQ.js",
+          "bytes": 241447,
+          "type": "script",
+          "url": null,
+          "script": "/assets/office-limits-Co0mxbPO.js",
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/Sidebar-DezEYCbK.js",
+          "bytes": 237297,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vendor-react-DQsF4KPt.js",
+          "bytes": 192646,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vendor-novnc-7yvbygTG.js",
+          "bytes": 181855,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/Avatar-BUMprqkW.js",
+          "bytes": 132244,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/computer-messages-wTox743R.js",
+          "bytes": 120218,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vendor-markdown-D2nRv8Y-.js",
+          "bytes": 118586,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        }
+      ]
+    }
+  },
+  "referenceAdaptations": "Reference mascot body/face modules use the neutral shapes from the repository reference adapter. Two omitted logo images and 18 omitted release announcement images/videos used local neutral substitutes solely to build the reference. These comparisons do not qualify reference artwork, release media or original asset weights."
+}

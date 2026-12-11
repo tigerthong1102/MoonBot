@@ -11,7 +11,7 @@ import { startRun } from "./runner.ts";
 const oldFolder = "/Users/ana/omb/task-workspaces/ae3a6bd7-afb4-4ad1-909b-5a7b6d887ac9/a48d8ea2-161f-4ca1-a80c-0591f3082283";
 const shell = (id: string, command: string, cwd?: string): RunMessage => ({
   id, role: "bot", kind: "activity",
-  tool: { name: "shell", ok: true, input: JSON.stringify({ command, ...(cwd ? { cwd } : {}) }) },
+  tool: { name: "bash", ok: true, input: JSON.stringify({ command, ...(cwd ? { cwd } : {}) }) },
 });
 const recorded = (cwd: string): RunMessage[] => [
   { id: "ask", role: "user", kind: "text", text: "Prepare the report" },

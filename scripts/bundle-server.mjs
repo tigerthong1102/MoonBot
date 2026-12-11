@@ -1,17 +1,24 @@
 // Bundles the harness-server entry points into ESM under dist-server: the
 // packaged app ships no node_modules. Entry points keep their exact relative
 // paths under dist-server, where the server locates each proxy by path.
-import { build } from "esbuild";
+import { build as esbuild } from "esbuild";
 import { createRequire } from "node:module";
 import { copyFileSync, cpSync, existsSync, readdirSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { shipAboutDocs } from "../server/self-help.ts";
+import { verifyEngineModule } from "./verify-engine-payload.mjs";
 import { serverLocalePlugin } from "./server-locale-plugin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const server = join(root, "server");
 const outdir = join(root, "dist-server");
+
+// Check actual inputs after module resolution so a future static import cannot inline a vendor runtime.
+async function build(options) {
+  const result = await esbuild({ ...options, metafile: true });
+  for (const file of Object.keys(result.metafile.inputs)) verifyEngineModule(file);
+}
 
 // Clear stale bundles and hashed chunks from earlier builds so Docker and
 // desktop packages only ship the current entry points and chunks.

@@ -12,6 +12,8 @@ import type { FakeRelay } from "../companion/test/e2e/fake-relay.ts";
 import { http, json, waitFor } from "../companion/test/e2e/rig.ts";
 import { startPhoneRelayRig, type PhoneRelayRig } from "./testing/phone-relay-rig.ts";
 
+process.env.STARTUPBOT_RELAY_HOSTS = "relay1.startupbot.test,relay2.startupbot.test";
+
 let rig: PhoneRelayRig;
 let relay: FakeRelay;
 let hostId: Buffer;
@@ -42,7 +44,7 @@ const owner = async (path: string, init: RequestInit = {}) => {
 describe("serve --relay", () => {
   it("pairs a phone through the relay with the server's own pairing code, as a session of its own", async () => {
     await waitFor(async () => (await owner("/api/auth/pairing")).body.relay?.relay === "connected", 15_000);
-    expect(readFileSync(logPath, "utf8")).toContain("phone relay: connected via relay1.openmausbot.com");
+    expect(readFileSync(logPath, "utf8")).toContain("phone relay: connected via relay1.startupbot.test");
     // The control plane hears exactly the fields its strict schema takes.
     expect(tokenRequests[0]).toEqual({ appVersion: expect.stringMatching(/^\d+\.\d+\.\d+/), devices: { e2e: 0, legacy: 0 }, kind: "server" });
 
@@ -52,7 +54,7 @@ describe("serve --relay", () => {
     const invite = new URL(minted.body.inviteUrl);
     expect(invite.searchParams.get("token")).toBe(minted.body.credential);
     const descriptor = JSON.parse(fromB64u(invite.searchParams.get("e2e")!)!.toString("utf8")) as { k: string; h: string; r: string[] };
-    expect(descriptor).toMatchObject({ h: b64u(hostId), r: ["relay1.openmausbot.com"] });
+    expect(descriptor).toMatchObject({ h: b64u(hostId), r: ["relay1.startupbot.test"] });
     const k = fromB64u(descriptor.k)!;
     const phone = (token: string) => dial({
       url: `${relay.url}/v1/phone`, transportByte: TRANSPORT_RELAY, remoteStatic: k, psk: psk(credentialHash(token), keyId(k)), app: "test/1",

@@ -1,52 +1,26 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Lock, X } from "lucide-react";
-import departmentsDark from "@/assets/whats-new/team-departments-dark.webp";
-import departmentsLight from "@/assets/whats-new/team-departments-light.webp";
-import officeDark from "@/assets/whats-new/team-office-network-dark.webp";
-import officeLight from "@/assets/whats-new/team-office-network-light.webp";
-import ownAppsDark from "@/assets/whats-new/team-own-apps-dark.webp";
-import ownAppsLight from "@/assets/whats-new/team-own-apps-light.webp";
+import { ArrowLeft, ArrowRight, Cable, Network, Users, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { useColorScheme } from "@/lib/color-scheme";
 import { t } from "@/lib/i18n";
 import type { TeamNewsSlide } from "@/lib/team-news";
 import type { LocaleKey } from "@/locales";
 import { CLOSE, PRIMARY, SHEET } from "../cloud-buy/parts";
-import { ClaudeMark } from "../ProviderIcons";
 
 export const TEAM_NEWS_POPUP = "[data-team-news]";
 
 const WORDS: Record<TeamNewsSlide, { title: LocaleKey; body: LocaleKey; picture: LocaleKey }> = {
   ownApps: { title: "teamNews.ownApps.title", body: "teamNews.ownApps.body", picture: "teamNews.ownApps.picture" },
-  ownClaude: { title: "teamNews.ownClaude.title", body: "teamNews.ownClaude.body", picture: "teamNews.ownClaude.picture" },
   departments: { title: "teamNews.departments.title", body: "teamNews.departments.body", picture: "teamNews.departments.picture" },
   officeNetwork: { title: "teamNews.officeNetwork.title", body: "teamNews.officeNetwork.body", picture: "teamNews.officeNetwork.picture" },
-};
-const SHOTS: Partial<Record<TeamNewsSlide, { light: string; dark: string }>> = {
-  ownApps: { light: ownAppsLight, dark: ownAppsDark },
-  departments: { light: departmentsLight, dark: departmentsDark },
-  officeNetwork: { light: officeLight, dark: officeDark },
 };
 const FRAME = "relative aspect-[2/1] shrink-0 overflow-hidden bg-ink/[0.035] [@media(max-height:600px)]:hidden";
 const NAV = "ui-button ui-button-pill min-h-9 gap-1 px-3";
 const titleId = (slide: TeamNewsSlide) => `team-news-${slide}-title`;
 
-/** A slide's picture: the app's own screen, in the look the person uses; the Claude sign-in is drawn, so it reads the same
- * in every language and never shows anyone's address. */
 function Picture({ slide }: { slide: TeamNewsSlide }) {
-  const scheme = useColorScheme(), shot = SHOTS[slide];
-  if (shot) return <div data-team-news-picture={slide} className={FRAME}>
-    <img src={scheme === "dark" ? shot.dark : shot.light} alt={t(WORDS[slide].picture)} decoding="async" draggable={false} className="absolute inset-0 size-full select-none object-cover" />
-  </div>;
-  return <div data-team-news-picture={slide} role="img" aria-label={t(WORDS[slide].picture)} className={cn(FRAME, "grid place-items-center")}>
-    <div className="flex w-[74%] min-w-[260px] items-center gap-3 rounded-xl border-[0.5px] border-ink/10 bg-app p-3 shadow-sm">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#d97757]/12"><ClaudeMark size={22} /></span>
-      <div className="min-w-0 flex-1">
-        <div className="text-[14px] font-medium text-ink">Claude</div>
-        <div className="flex items-center gap-1 whitespace-nowrap text-[12px] text-ink-secondary"><Lock size={12} aria-hidden="true" />{t("teamNews.ownClaude.private")}</div>
-      </div>
-      <span className="shrink-0 rounded-full bg-success/12 px-2 py-0.5 text-[11px] font-medium text-success">{t("teamNews.ownClaude.signedIn")}</span>
-    </div>
+  const Icon = slide === "ownApps" ? Cable : slide === "departments" ? Users : Network;
+  return <div data-team-news-picture={slide} aria-hidden="true" className={cn(FRAME, "grid place-items-center")}>
+    <span className="grid size-16 place-items-center rounded-2xl bg-accent/10 text-accent"><Icon size={30} /></span>
   </div>;
 }
 

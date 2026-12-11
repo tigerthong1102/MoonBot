@@ -2,12 +2,11 @@ import type { CloudAccountState } from "../../electron/cloud-account.mjs";
 import { track } from "@/lib/analytics";
 import { teamPeoplePage } from "@/lib/app-links";
 import { TEAMS_NOTICE } from "@/lib/notices";
-import { startTeamUrl, whatsNewAudience } from "@/lib/whats-new";
+import { whatsNewAudience } from "@/lib/whats-new";
 import type { WelcomeViewer } from "@/lib/onboarding";
 
 /** The Team plan's checkout on the Cloud website, tagged for this popup on the Cloud's funnel. */
 export const TEAMS_SOURCE = "app_whats_new_teams";
-export const startTeamsUrl = (staging = false) => startTeamUrl(staging).replace(/src=[^&]*/, `src=${TEAMS_SOURCE}`);
 
 /** What the Teams popup offers this person: on a Team Cloud, its Owner and Admins invite people from the team's People
  * page and its members are only told, as is a desktop whose Cloud sign-in is already in a team; everyone else starts a
@@ -16,7 +15,7 @@ export const startTeamsUrl = (staging = false) => startTeamUrl(staging).replace(
 export type TeamsAction =
   | { kind: "invite"; url: string }
   | { kind: "got-it" }
-  | { kind: "start"; inApp: boolean; url: string };
+  | { kind: "start"; inApp: true };
 
 export function teamsAction({ team, viewer, account, canAddCloud }: {
   team: { id: string; cloudPage?: string } | null | undefined;
@@ -32,8 +31,7 @@ export function teamsAction({ team, viewer, account, canAddCloud }: {
     return url ? { kind: "invite", url } : { kind: "got-it" };
   }
   const audience = account === null ? null : whatsNewAudience(account);
-  if (audience === "team") return { kind: "got-it" };
-  return { kind: "start", inApp: canAddCloud && audience === "own", url: startTeamsUrl(account?.staging === true) };
+  return canAddCloud && audience === "own" ? { kind: "start", inApp: true } : { kind: "got-it" };
 }
 
 /** The account menu's Create a team, for someone with no team: what What's new's Team slide starts (Add a Cloud in the app
@@ -47,11 +45,11 @@ export function createTeamAction({ team, account, canAddCloud, branded, organiza
   organization: boolean | null;
   promotions: boolean;
   remote: boolean;
-}): { inApp: true } | { inApp: false; url: string } | null {
+}): { inApp: true } | null {
   if (team || branded || organization !== false || !promotions || remote) return null;
   const action = teamsAction({ team: null, viewer: null, account, canAddCloud });
   if (action.kind !== "start") return null;
-  return action.inApp ? { inApp: true } : { inApp: false, url: startTeamUrl(account?.staging === true) };
+  return { inApp: true };
 }
 
 export type TeamsStep = "seen" | "invite" | "start_team" | "see_team_plans" | "got_it" | "not_now" | "close";

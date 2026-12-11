@@ -43,10 +43,10 @@ it("saves a run with separate composed fields in one app call", () => {
       text: { $step: writers[0]!.id },
       blocks: [{ text: { text: { $step: writers[1]!.id } } }],
     });
-    const saved = saveWorkflowSkill({ workflow: draft.workflow, root, botIds: [] });
+    const saved = saveWorkflowSkill({ place: { everyChat: true }, workflow: draft.workflow, root, botIds: [] });
     expect(saved).not.toHaveProperty("error");
     if ("error" in saved) throw new Error(saved.error);
-    expect(readWorkflowSkill(saved.name, root)?.workflow).toEqual(draft.workflow);
+    expect(readWorkflowSkill({ everyChat: true }, saved.name, root)?.workflow).toEqual(draft.workflow);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -66,7 +66,7 @@ it("resumes each composed field separately and delivers both results to the app"
       shell: unexpected, file: unexpected, browser: unexpected,
     },
     events: { started() {}, ended() {} },
-    save: (state) => saved.push(structuredClone(state)),
+    save: (state) => { saved.push(structuredClone(state)); },
   };
   const first = await startRun({ name: "sales", botId: "b", threadId: "t", sha256: "test", workflow }, deps);
   expect(first).toMatchObject({ status: "needs_input", requiresInput: { type: "ai_step", step: "s2_write" } });

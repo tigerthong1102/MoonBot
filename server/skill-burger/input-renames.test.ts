@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { removeSkill } from "../skills.ts";
 import { afterEach, expect, it } from "vitest";
 
 import type { Workflow } from "../../shared/skill-burger/format.ts";
@@ -18,6 +19,7 @@ import { resumeRun, startRun, type RunDeps } from "./runner.ts";
 const roots: string[] = [];
 const servers: Server[] = [];
 afterEach(async () => {
+  removeSkill("lead", "compare-sites");
   await Promise.all(servers.splice(0).map((server) => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))));
   roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true }));
 });
@@ -64,7 +66,7 @@ it.skipIf(process.platform === "win32").each([
   } });
   expect(saved.status).toBe(201);
   const savedBody = await saved.json() as { skill: { sha256: string } };
-  const read = await (await api("/api/skill-burgers/compare-sites")).json() as { workflow: Workflow };
+  const read = await (await api("/api/skill-burgers/compare-sites?botId=lead")).json() as { workflow: Workflow };
   const opened: string[] = [];
   const stateDir = join(root, "states");
   const deps: RunDeps = {
@@ -85,7 +87,7 @@ it.skipIf(process.platform === "win32").each([
   expect(opened).toEqual(expected);
   expect(result.requiresInput!.prompt).toContain(`Compare ${expected[0]} and ${expected[1]}`);
   expect(read.workflow.args).toEqual({ [left]: { default: "https://saved-alpha.example", label: "url" }, [right]: { default: "https://saved-beta.example", label: "url" } });
-  const state = createRunStates(stateDir).take(result.run, "lead");
+  const state = createRunStates(stateDir).take(result.requiresInput!.resumeToken, "lead", "replay");
   expect(state).not.toBeNull();
   expect(await resumeRun(state!, "Both current sites were compared.", deps)).toMatchObject({ ok: true, status: "ok" });
   expect(readFileSync(join(root, "summary.txt"), "utf8")).toBe("Both current sites were compared.");
@@ -96,5 +98,5 @@ it("rejects two inputs with the same final name without saving a workflow", asyn
   const saved = await api("/api/skill-burgers", { botId: "lead", threadId: "compare", name: "compare-sites", inputs: { url: { name: "target" }, url_2: { name: "target" } } });
   expect(saved.status).toBe(422);
   expect(await saved.json()).toMatchObject({ error: "There is already an input named target." });
-  expect((await api("/api/skill-burgers/compare-sites")).status).toBe(404);
+  expect((await api("/api/skill-burgers/compare-sites?botId=lead")).status).toBe(404);
 });

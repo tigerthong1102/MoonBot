@@ -214,7 +214,7 @@ interface Noted {
   /** The folders it worked in: a fork works in its source's folder, which may be left with no conversation. */
   folders: Set<string>;
 }
-const nothingNoted = (): Noted => ({ attachments: new Set(), sessions: new Set(), folders: new Set() });
+const nothingNoted = (uploads: readonly string[] = []): Noted => ({ attachments: new Set(uploads), sessions: new Set(), folders: new Set() });
 
 export function createDeleteLeftovers(deps: DeleteLeftoversDeps) {
   const dataDir = resolve(deps.dataDir);

@@ -136,6 +136,7 @@ ENV AGENT_BROWSER_EXECUTABLE_PATH=/opt/openmausbot-browser/chrome \
     OMB_PORT=8799 \
     OMB_WEBHOOK_PORT=8800 \
     NODE_ENV=production
+COPY --from=build /src/scripts/verify-engine-payload.mjs /usr/local/lib/startupbot-verify-engines.mjs
 WORKDIR /app
 
 FROM runtime AS cloud-home
@@ -177,7 +178,7 @@ RUN useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/
 # start, else the install runs once more, else the build fails.
 ARG CLOUD_HOME_ENGINES="@openai/codex"
 ARG ENGINES_CACHE_TAG=""
-RUN case "$CLOUD_HOME_ENGINES" in *@anthropic-ai/claude-*|*@cursor/sdk*) echo "Install the Claude CLI and Cursor SDK separately at runtime" >&2; exit 1 ;; esac \
+RUN case "$CLOUD_HOME_ENGINES" in *@anthropic-ai/claude-*|*@cursor/sdk*) echo "Install authorized Claude and Cursor runtimes separately" >&2; exit 1 ;; esac \
   && echo "engines: ${CLOUD_HOME_ENGINES:-none} ${ENGINES_CACHE_TAG}" \
   && engines_start() { \
        for package in $CLOUD_HOME_ENGINES; do \
@@ -204,6 +205,7 @@ COPY --from=build /src/dist-server ./dist-server
 COPY --from=build /src/dist ./dist
 # The bundled skills (server/skill-library.ts reads ./skills from /app).
 COPY --from=build /src/skills ./skills
+RUN node /usr/local/lib/startupbot-verify-engines.mjs /app "$(npm root -g)" /usr/local/bin
 RUN export HOME=/tmp/omb-build-home \
  && chmod go-w /app/cloud /app/cloud/Caddyfile /app/cloud/Caddyfile.tls /app/cloud/Caddyfile.tunnel /app/cloud/edge-routes.caddy \
  && caddy version \
@@ -258,12 +260,13 @@ RUN apt-get update \
   && bwrap --version && socat -V | head -1 && perl -e 'exit 0'
 # Optional engine CLIs baked into the image (space-separated npm packages).
 ARG ENGINES=""
-RUN case "$ENGINES" in *@anthropic-ai/claude-*|*@cursor/sdk*) echo "Install the Claude CLI and Cursor SDK separately at runtime" >&2; exit 1 ;; esac \
+RUN case "$ENGINES" in *@anthropic-ai/claude-*|*@cursor/sdk*) echo "Install authorized Claude and Cursor runtimes separately" >&2; exit 1 ;; esac \
   && if [ -n "$ENGINES" ]; then HOME=/tmp/omb-build-home npm install -g --no-audit --no-fund $ENGINES && rm -rf /tmp/omb-build-home /tmp/node-compile-cache; fi
 COPY --from=build --chown=maus:maus /src/dist-native/duckdb/target ./duckdb
 COPY --from=build --chown=maus:maus /src/dist-server ./dist-server
 COPY --from=build --chown=maus:maus /src/dist ./dist
 COPY --from=build --chown=maus:maus /src/skills ./skills
+RUN node /usr/local/lib/startupbot-verify-engines.mjs /app "$(npm root -g)" /usr/local/bin
 # `docker compose exec omb openmausbot pair`: the commands the CLI prints start the same way.
 RUN printf '#!/bin/sh\nexec node /app/dist-server/openmausbot.js "$@"\n' > /usr/local/bin/openmausbot && chmod 0755 /usr/local/bin/openmausbot
 # OMB_SERVER_IMAGE=1: this container is a server, never someone's own computer,

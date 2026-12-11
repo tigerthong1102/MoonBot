@@ -24,12 +24,13 @@ async function hostAnswering(contentType: string, render: (id: unknown) => strin
   });
   await new Promise<void>((resolve) => server!.listen(0, "127.0.0.1", resolve));
   return {
+    available: () => true,
     port: (server.address() as AddressInfo).port,
     cwd: () => "/tmp",
     mint: () => "token",
     browser: async () => null,
     publish: () => {},
-    mayEditBurgers: () => false,
+    mayEditEveryChat: () => false,
   };
 }
 

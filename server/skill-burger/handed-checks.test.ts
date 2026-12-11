@@ -25,7 +25,7 @@ async function checkedPath(check?: WorkflowCheck, manual = false) {
   folders.push(root);
   const name = "checked-report", botId = "checked-report-bot";
   const events: StepEvent[] = [];
-  const saved = saveWorkflowSkill({ root, name, origin: botId, botIds: [botId], workflow: {
+  const saved = saveWorkflowSkill({ place: { everyChat: true }, root, name, origin: botId, botIds: [botId], workflow: {
     version: 1, summary: "Prepare the checked report", args: { audience: { default: "the customer" } },
     steps: [{ id: "prepare", kind: "file", label: "Prepare", path: "prepared.txt", content: "ready" }],
   } });
@@ -33,7 +33,7 @@ async function checkedPath(check?: WorkflowCheck, manual = false) {
   const make = () => createSkillBurgerRuns({ root, dataDir: root });
   let runs = make();
   const turn = {
-    botId, threadId: "report-thread", cwd: root, mayEditBurgers: true,
+    botId, threadId: "report-thread", cwd: root, mayEditEveryChat: true, mayEditBot: true,
     internal: async () => ({ ok: false, body: {} }), publish: (event: StepEvent) => events.push(event),
   };
   const server = createServer(async (req, res) => {
@@ -49,18 +49,22 @@ async function checkedPath(check?: WorkflowCheck, manual = false) {
     { id: "publish", kind: "file", label: "Publish", path: "report.json", content: { $step: "reviewed" } },
   ] });
   expect(changed.status).toBe(200);
-  const workflow = readWorkflowSkill(name, root)!.workflow;
+  const workflow = readWorkflowSkill({ everyChat: true }, name, root)!.workflow;
   expect(workflow.steps.find((step) => step.label === "Write the report")?.check).toEqual(check);
   const selected = await (await post(RUN_PATH, { name })).json() as RunEnvelope;
   expect(selected).toMatchObject({ status: "needs_input", requiresInput: { type: "decide" } });
-  const run = selected.run;
-  const resume = async (response: string): Promise<RunEnvelope> => (await post(RESUME_PATH, { run, response })).json() as Promise<RunEnvelope>;
+  let pause = selected;
+  const resume = async (response: string): Promise<RunEnvelope> => {
+    const token = pause.requiresInput?.resumeToken ?? pause.error?.resumeToken;
+    pause = await (await post(RESUME_PATH, { run: token, response })).json() as RunEnvelope;
+    return pause;
+  };
   expect(await resume("report")).toMatchObject({ status: "needs_input", requiresInput: { type: "ai_step", step: "c1" } });
   return {
     resume, events, restart: () => { runs = make(); },
     published: () => existsSync(join(root, "report.json")),
     report: () => JSON.parse(readFileSync(join(root, "report.json"), "utf8")),
-    pending: () => JSON.parse(readFileSync(join(root, "skill-burger-runs", `${run}.json`), "utf8")) as RunState,
+    pending: () => JSON.parse(readFileSync(join(root, "skill-burger-runs", `${pause.requiresInput!.resumeToken}.json`), "utf8")) as RunState,
   };
 }
 
@@ -70,14 +74,10 @@ const report = { approved: true, text: "Ready for the customer." };
 it.each([false, true])("checks a resumed result before publishing (on the person's computer: %s)", async (manual) => {
   const h = await checkedPath(rule, manual);
   h.restart();
-  expect(await h.resume('{"approved":false,"text":"Still a draft"}')).toMatchObject({ ok: false, error: { type: "step_failed", step: "c1", message: expect.stringContaining("the report is approved") } });
+  const failed = await h.resume('{"approved":false,"text":"Still a draft"}');
+  expect(failed).toMatchObject({ ok: false, error: { type: "step_failed", step: "c1", message: expect.stringContaining("the report is approved") } });
+  expect(failed.error?.resumeToken).toBeUndefined();
   expect(h.published()).toBe(false);
-  expect(h.pending()).toMatchObject({ waiting: { step: "c1", type: "failed" }, results: { c1: { state: "failed", detail: { check: { passed: false } } } } });
-  h.restart();
-  expect(await h.resume("fixed")).toMatchObject({ status: "needs_input", requiresInput: { type: "ai_step", step: "c1" } });
-  expect(await h.resume(JSON.stringify(report))).toMatchObject({ status: "ok" });
-  expect(h.report()).toEqual(report);
-  expect(h.events.filter((event) => event.title === "Prepare")).toHaveLength(1);
 });
 
 it("publishes an AI result that passes its rule, with a successful check event", async () => {

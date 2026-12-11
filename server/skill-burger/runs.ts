@@ -45,7 +45,6 @@ export interface BurgerTurn extends Pick<ExecutorContext, "internal" | "connecte
   sharedSkillsEnabled?: boolean;
 }
 
-const CANT_EDIT = "On a Team Cloud a bot can't change a saved Skill Burger: whoever saved it, or an admin, can.";
 const runBody = z.object({ name: z.string().min(1).max(64), args: z.record(z.string(), z.unknown()).optional() }).strict();
 const resumeBody = z.object({ run: z.string().min(1).max(100), response: z.string().max(20_000) }).strict();
 const undoBody = z.object({ undo: z.string().min(1).max(64) }).strict();
@@ -102,7 +101,7 @@ export function createSkillBurgerRuns(deps: {
   const claims = new Set<string>();
   const open = new Map<string, Set<string>>();
   const runDeps = (turn: BurgerTurn, signal: AbortSignal): RunDeps => {
-    const exec = deps.executors?.(turn) ?? createExecutors({ botId: turn.botId, threadId: turn.threadId, cwd: turn.cwd, internal: turn.internal, connected: turn.connected, desk: turn.desk });
+    const exec = deps.executors?.(turn) ?? createExecutors({ botId: turn.botId, threadId: turn.threadId, cwd: turn.cwd, internal: turn.internal, cloudFallbackGuard: turn.guard, connected: turn.connected, desk: turn.desk });
     const noop: StepExecutors = { shell: async () => ({ ok: true, output: null }), app: async () => ({ ok: true, output: null }), browser: async () => ({ ok: true, output: null }), file: async () => ({ ok: true, output: null }) };
     return {
     exec: turn.guard ? guardedExecutors(exec, turn.guard) : exec,
@@ -111,6 +110,7 @@ export function createSkillBurgerRuns(deps: {
     save: (state, preserve) => states.save(state, preserve),
     signal,
     fileViaBot: Boolean(turn.guard),
+    vmViaExecutor: Boolean(turn.guard),
     };
   };
   const scriptTurn = (turn: BurgerTurn, signal: AbortSignal): ScriptTurn => ({ botId: turn.botId, threadId: turn.threadId, exec: runDeps(turn, signal).exec, publish: (event) => turn.publish(event), signal });

@@ -18,24 +18,21 @@ const title = () => host.querySelector("h2")?.textContent;
 const key = (name: string) => act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })); });
 
 it("gives a member three slides and the team's Owner and Admins a fourth, about the office network", () => {
-  expect(teamNewsSlides(false)).toEqual(["ownApps", "ownClaude", "departments"]);
-  expect(teamNewsSlides(true)).toEqual(["ownApps", "ownClaude", "departments", "officeNetwork"]);
+  expect(teamNewsSlides(false)).toEqual(["ownApps", "departments"]);
+  expect(teamNewsSlides(true)).toEqual(["ownApps", "departments", "officeNetwork"]);
 });
 
 it("walks its slides with Next, Back and the arrow keys, with a picture on each, and ends with Got it", () => {
   const done = render(true);
   expect(host.textContent).toContain("New in Team mode");
   expect(title()).toBe("Apps you connect are yours");
-  expect(host.querySelector('[data-team-news-picture="ownApps"] img')?.getAttribute("alt")).toBe("Connecting Linear, with Just me and Everyone to choose from");
+  expect(host.querySelector('[data-team-news-picture="ownApps"] svg')).toBeTruthy();
   expect(button("Got it"), "Got it only on the last slide").toBeUndefined();
   act(() => button("Next")!.click());
-  expect(title()).toBe("Your Claude plan, your limits");
-  expect(host.querySelector('[data-team-news-picture="ownClaude"]')?.textContent).toContain("Signed in as you");
-  key("ArrowRight");
   expect(title()).toBe("Departments work together through their Chiefs");
   key("ArrowLeft");
-  expect(title()).toBe("Your Claude plan, your limits");
-  act(() => button("Slide 4 of 4")!.click());
+  expect(title()).toBe("Apps you connect are yours");
+  act(() => button("Slide 3 of 3")!.click());
   expect(title()).toBe("Reach tools inside your office");
   expect(button("Next")).toBeUndefined();
   act(() => button("Got it")!.click());

@@ -2,14 +2,14 @@
 # MausBot on a server of your own: checks the server, installs the bot box's two security profiles, starts the MausBot
 # connector and connects it to MausBot with the one-time code MausBot shows. Running it again repairs the install.
 #
-#   curl -fsSL https://cloud.openmausbot.com/install.sh | sudo sh -s -- <code>
+#   curl -fsSL "$STARTUPBOT_ADMIN_URL/install.sh" | sudo sh -s -- <code>
 #
 # On a server where you already installed MausBot yourself (deploy/install.sh, in /opt/openmausbot) it connects that
 # MausBot instead of starting another: the connector then runs in customer-run mode, where MausBot may only start,
 # stop, update and back up your server and learns only its versions, health and seat count (connector/src/customer-run.ts).
 #
-#   curl -fsSL https://cloud.openmausbot.com/install.sh | sudo sh -s -- uninstall               (keeps your data)
-#   curl -fsSL https://cloud.openmausbot.com/install.sh | sudo sh -s -- uninstall --delete-data (deletes it too)
+#   curl -fsSL "$STARTUPBOT_ADMIN_URL/install.sh" | sudo sh -s -- uninstall               (keeps your data)
+#   curl -fsSL "$STARTUPBOT_ADMIN_URL/install.sh" | sudo sh -s -- uninstall --delete-data (deletes it too)
 #
 # MausBot serves this file with its own address and the connector's image (pinned by digest) filled in below.
 set -eu
@@ -60,9 +60,16 @@ need_settings() {
   case "$ADMIN_URL" in
     @*) fail "This installer was not downloaded from MausBot. Copy the install command from MausBot and run that." ;;
   esac
+  if ! printf '%s\n' "$ADMIN_URL" | grep -Eqx 'https://([A-Za-z0-9.-]+|\[([0-9a-fA-F:]+)\])(:[0-9]{1,5})?/?|http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]{1,5})?/?'; then
+    fail "Use an exact HTTPS origin for your StartupBot administrator."
+  fi
+  case "$(printf '%s' "$ADMIN_URL" | tr 'A-Z' 'a-z' | sed -E 's@^[a-z]+://@@;s@[/?:#].*@@;s@\.+$@@')" in
+    openmausbot.com|*.openmausbot.com|mausbot.com|*.mausbot.com|milindsoni201.workers.dev|*.milindsoni201.workers.dev|mausbot.si|*.mausbot.si|omb-cloud-staging.fly.dev) fail "Use your StartupBot administrator's install address." ;;
+  esac
   case "$CONNECTOR_IMAGE" in
     @*) fail "This installer was not downloaded from MausBot. Copy the install command from MausBot and run that." ;;
   esac
+  printf '%s\n' "$CONNECTOR_IMAGE" | grep -Eqx 'ghcr\.io/tigerthong1102/mausbot-connector@sha256:[0-9a-f]{64}' || fail "Use a digest-pinned StartupBot connector image."
 }
 
 tty_available() {

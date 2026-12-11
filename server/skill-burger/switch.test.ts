@@ -8,7 +8,7 @@ import { availableTools, catalogProfileFromEnv } from "../drivers/agents-catalog
 import { WORKFLOW_TOOL_NAMES } from "../drivers/agents-workflow-tool.ts";
 import { skillBurgerEnabled } from "./store.ts";
 
-const HOST: AgentsConversation["host"] = { skillAuthoring: true, sharedComputers: false, cloudHome: false, team: false, voiceNotes: false, x: false, research: false, imageGeneration: false, localVm: true };
+const HOST: AgentsConversation["host"] = { skillAuthoring: true, workflowsAvailable: true, sharedComputers: false, cloudHome: false, team: false, voiceNotes: false, x: false, research: false, imageGeneration: false, localVm: true };
 const CHAT: AgentsConversation = { threadId: "thread-1", bot: { id: "bot-1" }, room: false, teamComputer: false, host: HOST };
 const listedFor = (host: AgentsConversation["host"]) =>
   availableTools(catalogProfileFromEnv(agentsServerEnv({ ...CHAT, host }, { generation: "g", depth: 0, skillAuthoring: true }, () => "bearer", "http://127.0.0.1:1")))
@@ -38,8 +38,11 @@ describe("the Skill Burger switch on the server", () => {
     expect(listedFor({ ...HOST, skillBurger: false })).toEqual(listedFor(HOST).filter((name) => !WORKFLOW_TOOL_NAMES.has(name)));
   });
 
-  it("keeps the tools for an agents server started without the switch", () => {
+  it("withholds workflow tools until the host supplies a visible workflow", () => {
     const names = availableTools(catalogProfileFromEnv({})).map((tool) => tool.name);
-    for (const name of WORKFLOW_TOOL_NAMES) expect(names).toContain(name);
+    for (const name of WORKFLOW_TOOL_NAMES) {
+      expect(names).not.toContain(name);
+      expect(listedFor({ ...HOST, workflowsAvailable: false })).not.toContain(name);
+    }
   });
 });

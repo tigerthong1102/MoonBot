@@ -53,7 +53,7 @@ async function reviewing() {
     ],
   });
   const resume = async (envelope: RunEnvelope, response: string) => {
-    const state = createRunStates(stateDir).take(envelope.requiresInput!.resumeToken, "lead");
+    const state = createRunStates(stateDir).take(envelope.requiresInput!.resumeToken, "lead", "t");
     expect(state).not.toBeNull();
     return resumeRun(state!, response, deps);
   };

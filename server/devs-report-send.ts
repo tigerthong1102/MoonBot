@@ -2,6 +2,7 @@
 // {error, retryAfter} (seconds, also Retry-After). And asking that endpoint's origin what became of the reports this app
 // sent (POST /api/bug-reports/status): the same way on the desktop and on a Cloud, which also signs its question with the
 // bootstrap secret it shares with the Admin, so the Admin can tell whether its plan still runs.
+import { upstreamServiceHost } from "../shared/service-hosts.mjs";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { z } from "zod";
 
@@ -25,7 +26,7 @@ export function bugReportEndpoint(env: NodeJS.ProcessEnv): string | null {
   try {
     const url = new URL(explicit);
     const hostname = url.hostname.replace(/\.$/, "");
-    if (hostname === "omb-cloud-staging.fly.dev" || hostname === "openmausbot.com" || hostname.endsWith(".openmausbot.com")) return null;
+    if (upstreamServiceHost(hostname)) return null;
     const loopback = url.protocol === "http:" && ["127.0.0.1", "[::1]", "localhost"].includes(hostname);
     if ((url.protocol === "https:" || loopback) && !url.username && !url.password && !url.hash) return url.href;
   } catch {}

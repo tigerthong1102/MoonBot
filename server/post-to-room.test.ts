@@ -186,11 +186,11 @@ beforeAll(async () => {
     join(home, ".startupbot", "config.json"),
     JSON.stringify({
       instances: {
-        claude: { driver: "claudeAgent", displayName: "Fixture Claude", config: { cli: FAKE_CLAUDE_CLI } },
+        claude: { driver: "claudeAgent", displayName: "Fixture Claude", environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key" }, config: { cli: FAKE_CLAUDE_CLI } },
         mentioner: {
           driver: "claudeAgent",
           displayName: "Mentioning fixture",
-          environment: {
+          environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key",
             FAKE_CLAUDE_DUMP: mentionerDump,
             FAKE_CLAUDE_REPLIES: JSON.stringify([`@${OUTSIDE_BOT} what do you think?`]),
           },

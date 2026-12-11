@@ -15,9 +15,9 @@ function rig(steps: unknown[], internal: ExecutorContext["internal"] = async () 
   const cwd = mkdtempSync(join(tmpdir(), "burger-check-"));
   folders.push(cwd);
   const root = join(cwd, "skills");
-  const saved = saveWorkflowSkill({ workflow: { version: 1, summary: "Review and keep the report", args: {}, steps }, botIds: [], root });
+  const saved = saveWorkflowSkill({ place: { everyChat: true }, workflow: { version: 1, summary: "Review and keep the report", args: {}, steps }, botIds: [], root });
   if ("error" in saved) throw new Error(saved.error);
-  const workflow = readWorkflowSkill(saved.name, root)!.workflow;
+  const workflow = readWorkflowSkill({ everyChat: true }, saved.name, root)!.workflow;
   const states = createRunStates(join(cwd, "runs"));
   const deps: RunDeps = {
     exec: createExecutors({ botId: "reviewer", cwd, internal }),
@@ -39,7 +39,7 @@ it.each([true, { says: "the report is ready to archive" }])("keeps a checked fil
   expect(paused.requiresInput).toMatchObject({ type: "check", step: "report", input: "report.txt" });
   expect(readFileSync(join(h.cwd, "report.txt"), "utf8")).toBe("Quarterly report");
   expect(existsSync(join(h.cwd, "manifest.txt"))).toBe(false);
-  const state = h.states.take(paused.run, "reviewer")!;
+  const state = h.states.take(paused.requiresInput!.resumeToken, "reviewer", "report")!;
   const outputAtPause = state.results.report;
   const done = await resumeRun(state, "pass", h.deps);
   expect(done).toMatchObject({ status: "ok", steps: [{ id: "report", state: "done" }, { id: "manifest", state: "done" }] });
@@ -59,7 +59,7 @@ it.each(["pass", "fail: wrong recipient"])("preserves checked app data for a lat
   const paused = await h.start();
   expect(paused.requiresInput).toMatchObject({ type: "check", step: "draft", input: '{"id":"draft-current","message":{"threadId":"thread-current"}}' });
   expect(existsSync(join(h.cwd, "draft-id.txt"))).toBe(false);
-  const done = await resumeRun(h.states.take(paused.run, "reviewer")!, verdict, h.deps);
+  const done = await resumeRun(h.states.take(paused.requiresInput!.resumeToken, "reviewer", "report")!, verdict, h.deps);
   expect(calls).toHaveLength(1);
   if (verdict === "pass") {
     expect(done).toMatchObject({ ok: true, status: "ok" });

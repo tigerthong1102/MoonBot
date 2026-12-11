@@ -1,12 +1,11 @@
 // A web page's way to a `serve --relay` computer from anywhere: an end-to-end encrypted session through MausBot Relay
 // that carries plain HTTP to the server's own request handler (server/phone-relay.ts), as a session of its own.
+import { configuredRelayHost } from "./relay-policy.ts";
 import { fromB64u, type Bytes } from "./bytes.ts";
 import { admission, credentialHash, keyId, psk } from "./credentials.ts";
 import { streamFetch, type StreamRequest } from "./http.ts";
 import { dialRelay, type PhoneSession } from "./session.ts";
 
-/** As companion/src/e2e/descriptor.ts. */
-const RELAY_HOST = /^relay[1-9][0-9]?\.openmausbot\.com$/;
 const MAX_RELAY_NODES = 4;
 const PUBLIC_KEY_BYTES = 65;
 const HOST_ID_BYTES = 16;
@@ -33,7 +32,7 @@ export function relayRoute(descriptor: unknown, options: RelayRouteOptions = {})
   const remoteStatic = fromB64u(k);
   const hostId = fromB64u(h);
   if (remoteStatic?.length !== PUBLIC_KEY_BYTES || hostId?.length !== HOST_ID_BYTES) return null;
-  if (r.length < 1 || r.length > MAX_RELAY_NODES || !r.every((node) => typeof node === "string" && RELAY_HOST.test(node))) return null;
+  if (r.length < 1 || r.length > MAX_RELAY_NODES || !r.every((node) => configuredRelayHost(node))) return null;
   const nodeUrl = options.nodeUrl ?? ((node: string) => `wss://${node}/v1/phone`);
   return { remoteStatic, hostId, urls: r.map(nodeUrl) };
 }

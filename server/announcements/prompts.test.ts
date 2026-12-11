@@ -26,7 +26,7 @@ describe("the upgrade prompts' switch", () => {
     const { off } = BUNDLED_PROMPTS_FLAG;
     expect(subject({ bundled: BUNDLED_PROMPTS_FLAG }).store.switches()).toEqual({ upgradeCards: !off.includes("upgrade-cards"), cloudPopup: !off.includes("cloud-popup") });
     expect(subject().store.switches()).toEqual(ON);
-    expect(PROMPTS_URL).toBe("https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/announcements/prompts.json");
+    expect(PROMPTS_URL).toBe("https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/announcements/prompts.json");
   });
 
   it("the published file turns a prompt off on a running server, by name, and back on", async () => {

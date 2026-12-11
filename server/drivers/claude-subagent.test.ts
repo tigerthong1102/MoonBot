@@ -17,7 +17,7 @@ async function replay(frames: { before: unknown[]; after: unknown[] }, check: (e
   writeFileSync(path, JSON.stringify(frames));
   const instance = await ClaudeDriver.create({ instanceId: "claude-child-fixture", displayName: "Fixture", enabled: true,
     config: { cli: fileURLToPath(new URL("../testing/fake-claude-cli.ts", import.meta.url)), permissionMode: "acceptEdits" },
-    environment: { FAKE_CLAUDE_EXTRA_FRAMES: path } });
+    environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key", FAKE_CLAUDE_EXTRA_FRAMES: path } });
   const recorder = recordEvents(instance.adapter), threadId = basename(scratch);
   try {
     await instance.adapter.sendTurn({ threadId, text: "Answer briefly." });

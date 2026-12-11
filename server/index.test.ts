@@ -31,7 +31,7 @@ describe("harness HTTP API", () => {
     writeFileSync(join(isolatedStatic, "assets", "smoke.css"), "body{}");
     writeFileSync(join(isolatedData, "config.json"), JSON.stringify({
       instances: {
-        claude: { driver: "claudeAgent", displayName: "Fixture Claude", config: { cli: FAKE_CLAUDE_CLI } },
+        claude: { driver: "claudeAgent", displayName: "Fixture Claude", environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key" }, config: { cli: FAKE_CLAUDE_CLI } },
       },
     }));
 

@@ -710,7 +710,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
         onAutomations: () => dispatch({ type: "showRoutines", view: "list" }),
         // Every place has its bots and departments to see on the map, with or without a team.
         onTeamMap: () => dispatch({ type: "showTeamMap" }),
-        onCreateTeam: createTeam ? () => createTeam.inApp ? dispatch({ type: "openCloudAdd", source: WHATS_NEW_SOURCES.team }) : void openExternalLink(createTeam.url) : undefined,
+        onCreateTeam: createTeam ? () => dispatch({ type: "openCloudAdd", source: WHATS_NEW_SOURCES.team }) : undefined,
         onFiles: filesReady ? () => dispatch({ type: "showFiles" }) : undefined,
         onPublishedApps: () => dispatch({ type: "showPublishedApps" }),
         onSkillBurgers: skillBurger ? () => dispatch({ type: "showSkillBurgers" }) : undefined,

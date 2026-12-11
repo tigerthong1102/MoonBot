@@ -1,3 +1,4 @@
+import { upstreamServiceHost } from "../../../shared/service-hosts.mjs";
 import { z } from "zod";
 
 const MAX_ALLOWED_ORIGINS = 20;
@@ -183,7 +184,8 @@ function exactHTTPSOrigin(value: string, label: string): string {
     throw new Error(`${label} must be a valid HTTPS origin`);
   }
   if (
-    url.protocol !== "https:"
+    upstreamServiceHost(url.hostname)
+    || url.protocol !== "https:"
     || url.username
     || url.password
     || url.pathname !== "/"
@@ -198,7 +200,7 @@ function exactHTTPSOrigin(value: string, label: string): string {
 function hostnameSuffix(value: string): string {
   // 34-byte opaque label plus the separating dot must remain within the
   // 253-byte DNS hostname limit.
-  if (value !== value.toLowerCase() || value.length > 218 || value.endsWith(".")) {
+  if (upstreamServiceHost(value) || value !== value.toLowerCase() || value.length > 218 || value.endsWith(".")) {
     throw new Error("COMPANION_HOST_SUFFIX must be a lowercase DNS suffix");
   }
   const labels = value.split(".");

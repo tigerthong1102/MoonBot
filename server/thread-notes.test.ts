@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import { memoryOverview, parseMemoryPath, readMemoryDoc, threadNotesPath, writeMemoryDoc } from "./memory-store.ts";
 import {
-  THREAD_READ_BUDGET,
   THREAD_NOTES_MAX_LINES,
   THREAD_NOTES_MAX_BYTES,
   THREAD_READ_BUDGET,

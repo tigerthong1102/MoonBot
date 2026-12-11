@@ -1,5 +1,5 @@
 // Grok Build: the official `@cursor/sdk` agent, run in an engine process of its own (bridge.ts) that speaks ACP, so
-// OpenMausBot's ACP runtime drives it like its other engines. The sign-in is the SDK's own login, kept per instance.
+// StartupBot's ACP runtime drives it like its other engines. The sign-in is the SDK's own login, kept per instance.
 import { renameSync, rmSync } from "node:fs";
 import type { ModelCatalog, ProviderDriver, ProviderInstance, ProviderSnapshot, SendTurnInput } from "../../contracts.ts";
 import { DATA_DIR } from "../../config.ts";
@@ -80,7 +80,7 @@ export function grokBuildSpawnArgs(config: AcpConfig, turn: SendTurnInput, catal
 
 function loginFailure(output: string): string {
   if (/creating an SDK API key failed/i.test(output)) {
-    return "Grok Build signed you in but could not create a key for OpenMausBot. Your team's settings may not allow API keys: ask a team admin, or set CURSOR_API_KEY for this engine.";
+    return "Grok Build signed you in but could not create a key for StartupBot. Your team's settings may not allow API keys: ask a team admin, or set CURSOR_API_KEY for this engine.";
   }
   if (/timed out|Login failed/i.test(output)) return "Grok Build sign-in did not finish in time. Start sign-in again.";
   if (/Cannot find (module|package)/i.test(output)) return GROK_BUILD_SETUP;

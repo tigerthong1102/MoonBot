@@ -1,3 +1,4 @@
+import { createPackage } from "@electron/asar";
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -31,6 +32,18 @@ afterEach(() => {
   for (const directory of temporaryDirectories.splice(0)) {
     fs.rmSync(directory, { recursive: true, force: true });
   }
+});
+
+it("rejects an external runtime under an alias inside the actual ASAR before signing", async () => {
+  const { appOutDir, resources } = fixture();
+  const source = path.join(appOutDir, "asar-source");
+  const alias = path.join(source, "vendor", "renamed");
+  fs.mkdirSync(alias, { recursive: true });
+  fs.writeFileSync(path.join(source, "package.json"), JSON.stringify({ name: "startupbot" }));
+  fs.writeFileSync(path.join(alias, "package.json"), JSON.stringify({ name: "@cursor/sdk", version: "1.5.3" }));
+  await createPackage(source, path.join(resources, "app.asar"));
+  const context = { electronPlatformName: "linux", appOutDir, packager: { getResourcesDir: () => resources } };
+  await expect(afterPack(context)).rejects.toThrow(/External engine package.*renamed/);
 });
 
 describe.skipIf(process.platform === "win32")("Linux afterPack permissions", () => {

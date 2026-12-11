@@ -14,7 +14,7 @@ import { boxAudienceKey, describeSpawnFailure, killCliTree } from "../procs.ts";
 import { execCliProbe } from "../cli-probe-cache.ts"; import { cliToLaunch, cliVersionProbe } from "../cli-version-probe.ts";
 import { CLAUDE_SDK_SETUP, hasClaudeSdkPayer } from "./claude-sdk-payer.ts";
 import type { ClaudeAccountRead } from "./claude-sign-in.ts";
-import { CLAUDE_SESSION_TITLE, ClaudeInput, claudeSpawner, loadClaudeSdk, runClaudeOnce, withoutCanUseToolShadowedWarning, type ClaudeChild, type ClaudeQuery, type ClaudeQueryOptions, type SDKUserMessage } from "./claude-sdk.ts";
+import { CLAUDE_SDK_INSTALL, CLAUDE_SESSION_TITLE, claudeSdkEntry, ClaudeInput, claudeSpawner, loadClaudeSdk, runClaudeOnce, withoutCanUseToolShadowedWarning, type ClaudeChild, type ClaudeQuery, type ClaudeQueryOptions, type SDKUserMessage } from "./claude-sdk.ts";
 import { ASK_SERVER, ASK_TOOL, claudeAskServer, claudeAsks, claudeCanUseTool, type Ask, type ClaudeAsks } from "./claude-asks.ts";
 import { projectMcpServers } from "./claude-project-mcp.ts";
 import { botSettingsFor, folderSettingsEnv, withBotSettings } from "./claude-bot-settings.ts"; import { withoutSessionNaming } from "./claude-session-naming.ts"; import { claudeHookSettings, resolveClaudeConfigDir, withUserClaudeHooks } from "./claude-hooks.ts";
@@ -422,7 +422,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       claudeEnvironment(config.managed ? undefined : model, { ...process.env, ...input.environment }, config.configDir, input.environment, Boolean(config.endpointModels), config.bedrock === true);
     const payerProblem = (env: NodeJS.ProcessEnv): string | undefined => {
       if (config.requireApiKey && !env.ANTHROPIC_API_KEY?.trim()) return "No Anthropic API key — open Settings → AI → Providers.";
-      return hasClaudeSdkPayer(env) ? undefined : CLAUDE_SDK_SETUP;
+      if (!hasClaudeSdkPayer(env)) return CLAUDE_SDK_SETUP;
+      return claudeSdkEntry() ? undefined : CLAUDE_SDK_INSTALL;
     };
     const requirePayer = (env: NodeJS.ProcessEnv) => {
       const problem = payerProblem(env);

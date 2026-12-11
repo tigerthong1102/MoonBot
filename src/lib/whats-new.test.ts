@@ -7,7 +7,7 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 import { track } from "@/lib/analytics";
 import { setLocale } from "@/lib/i18n";
 import { WHATS_NEW_NOTICE } from "@/lib/notices";
-import { newCloudUrl, reportWhatsNew, serverSetupHere, startTeamUrl, togetherSlideDue, WHATS_NEW_SOURCES, whatsNewAudience, whatsNewCarousel, whatsNewSlides, whatsNewView, type WhatsNewView } from "./whats-new";
+import { reportWhatsNew, serverSetupHere, togetherSlideDue, whatsNewAudience, whatsNewCarousel, whatsNewSlides, whatsNewView, type WhatsNewView } from "./whats-new";
 
 const DAY = 86_400_000, NOW = Date.UTC(2026, 10, 12);
 const OFFER: CloudOffer = { recommended: "pro", refundDays: 14, plans: [
@@ -98,14 +98,7 @@ describe("the slides' plans, from the Admin's offer", () => {
 });
 
 describe("the funnel", () => {
-  it("each slide's links carry its own source tag, to the Cloud website or the staging Admin's", () => {
-    expect(WHATS_NEW_SOURCES).toEqual({ pro: "app_whats_new_pro", team: "app_whats_new_team" });
-    expect(newCloudUrl()).toBe("https://cloud.openmausbot.com/cloud?src=app_whats_new_pro");
-    expect(startTeamUrl()).toBe("https://cloud.openmausbot.com/pro/buy?plan=team&src=app_whats_new_team");
-    expect(newCloudUrl(true)).toBe("https://omb-cloud-staging.fly.dev/cloud?src=app_whats_new_pro");
-    expect(startTeamUrl(true)).toBe("https://omb-cloud-staging.fly.dev/pro/buy?plan=team&src=app_whats_new_team");
-    for (const tag of Object.values(WHATS_NEW_SOURCES)) expect(tag, "the Admin's tag form").toMatch(/^[a-z0-9_]{1,32}$/);
-  });
+
 
   it("counts each step with its slide, who it was for and the campaign; never an email, a name or an address", () => {
     expect(WHATS_NEW_NOTICE).toBe("whats-new-2026-12");
@@ -133,7 +126,7 @@ describe("the funnel", () => {
 });
 
 describe("the slides: your own server, the sponsor's, the Cloud and Team, then the notice of the bots together", () => {
-  const start = (inApp = false) => ({ kind: "start" as const, inApp, url: "https://cloud.openmausbot.com/pro/buy?plan=team&src=app_whats_new_teams" });
+  const start = () => ({ kind: "start" as const, inApp: true as const });
   const invite = { kind: "invite" as const, url: "https://cloud.openmausbot.com/team/t1/people?invite=1" };
   const carousel = (extra: Partial<Parameters<typeof whatsNewCarousel>[0]> = {}) =>
     whatsNewCarousel({ plans: whatsNewView({ status: "signed-out" }, OFFER), team: start(), server: true, modelgo: false, addKey: true, ...extra });
@@ -142,7 +135,7 @@ describe("the slides: your own server, the sponsor's, the Cloud and Team, then t
   it("no plan on this computer's page: your own server, the new Cloud and Team, the plans with their terms", () => {
     const view = carousel() as WhatsNewView;
     expect(view.slides).toEqual(["server", "pro", "team"]);
-    expect(view.team).toEqual({ kind: "start", inApp: false });
+    expect(view.team).toEqual({ kind: "start", inApp: true });
     expect(view.plans).toEqual({ pro: { name: "Pro", terms: "Pro · $49/month + tax · 14-day money-back" }, team: { name: "Team", terms: "Free for 3 days, then $40/month + tax" } });
     expect(view.audience).toBe("none"); expect(view.addKey).toBe(true);
   });
@@ -154,7 +147,7 @@ describe("the slides: your own server, the sponsor's, the Cloud and Team, then t
   });
 
   it("a plan of one's own: Team in the app's own Add a Cloud; the Cloud's dated news is gone", () => {
-    const view = carousel({ plans: whatsNewView(onPlan("pro"), OFFER), team: start(true) }) as WhatsNewView;
+    const view = carousel({ plans: whatsNewView(onPlan("pro"), OFFER), team: start() }) as WhatsNewView;
     expect(view.slides).toEqual(["server", "team"]); expect(view.team).toEqual({ kind: "start", inApp: true }); expect(view.audience).toBe("own");
   });
 
@@ -194,7 +187,7 @@ describe("the slides: your own server, the sponsor's, the Cloud and Team, then t
 
   it("the notice of the bots together comes last", () => {
     expect(slides({ plans: "none", team: { kind: "got-it" }, together: true })).toEqual(["server", "together"]);
-    expect(slides({ plans: whatsNewView(onPlan("pro"), OFFER), team: start(true), modelgo: true, together: true })).toEqual(["server", "modelgo", "team", "together"]);
+    expect(slides({ plans: whatsNewView(onPlan("pro"), OFFER), team: start(), modelgo: true, together: true })).toEqual(["server", "modelgo", "team", "together"]);
   });
 
   it("waits while the plan slides are read", () => {

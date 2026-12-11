@@ -1,8 +1,5 @@
-// A real Team Cloud with the Owner, an Admin (Ben) and a Member (Bob), whose engine keeps its own files in its HOME the
-// way Claude Code does (the synthetic CLI's FAKE_CLAUDE_HOME_FILES): each audience's engine runs in its own engine home,
-// on each person's own Claude subscription sign-in there, so a shell in one person's chat never finds another's
-// transcripts and no chat runs on another person's subscription. No bot box runs
-// here (it needs Linux bubblewrap: server/engine-homes/box.linux.test.ts proves the box side).
+// A real Team Cloud uses an explicit provider API key while keeping conversation transcripts in each audience's home.
+// The fixture only talks to local fake engines. Linux namespace confinement has its own test in engine-homes/box.linux.test.ts.
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -69,7 +66,7 @@ const transcriptsUnder = (dir: string): string[] => (existsSync(dir) ? readdirSy
 
 beforeAll(async () => {
   if (!posix) return;
-  fx = await launchCloudSendFixture({ onePasswordToken: TOKEN, team: { id: "team-acme-homes", name: "Acme", engine: HOME_FILES, subscriptionClaude: true }, cloudEngine: HOME_FILES });
+  fx = await launchCloudSendFixture({ onePasswordToken: TOKEN, team: { id: "team-acme-homes", name: "Acme", engine: HOME_FILES }, cloudEngine: HOME_FILES });
   team = fx.team!;
   dataDir = join(team.home, ".openmausbot");
   bobHome = audienceHome(dataDir, `member:${personKey({ id: "", email: BOB.email })}`);
@@ -80,16 +77,9 @@ beforeAll(async () => {
   owner = (await team.pair(OWNER)).token!;
   admin = (await team.pair(ADMIN)).token!;
   bob = (await team.pair(BOB)).token!;
-  // Each person's own Claude sign-in, where `claude auth login` in their own engine home writes it, once the account is theirs.
-  const own = async () => ((await team.as(owner, "GET", "/api/instances")).body.instances as Array<{ instanceId: string; ownSignIn?: boolean }>)
-    .find((entry) => entry.instanceId === "claude")?.ownSignIn === true;
-  for (const until = Date.now() + 30_000; !(await own());) {
-    if (Date.now() > until) throw new Error("the Team Cloud's Claude never became each person's own");
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  credentials(bobHome, "tok-bob");
-  credentials(ownerHome, "tok-olive");
-  credentials(audienceHome(dataDir, `member:${personKey({ id: "", email: ADMIN.email })}`), "tok-ben");
+  const instance = ((await team.as(owner, "GET", "/api/instances")).body.instances as Array<{instanceId: string; ownSignIn?: boolean}>).find(item => item.instanceId === "claude");
+  expect(instance).toBeDefined();
+  expect(instance?.ownSignIn).not.toBe(true);
   const created = await team.as(owner, "POST", "/api/bots", { name: "Scout", visibility: "everyone" });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   bot = created.body.bot;
@@ -99,13 +89,13 @@ afterAll(async () => {
   await fx?.close();
 });
 
-it.runIf(posix)("each person's private chat runs in their own engine home on their own sign-in, and the team's chat on nobody's", async () => {
+it.runIf(posix)("private chats and the shared chat use separate engine homes with the configured API payer", async () => {
   bobThread = await newThread(bob, "Bob and Scout");
   const seen = await turn(bob, bobThread, "My locker code is sardine.");
   bobSession = seen.argv[seen.argv.indexOf("--session-id") + 1]!;
   expect(bobSession).toMatch(/^[0-9a-f-]{36}$/);
   expect(seen.env.HOME).toBe(bobHome);
-  expect(seen.signedInAs).toBe("tok-bob");
+  expect(seen.signedInAs).toBe("sk-ant-fixture-team");
   const transcript = join(bobHome, ".claude", "projects", claudeProjectSlug(seen.cwd), `${bobSession}.jsonl`);
   expect(readFileSync(transcript, "utf8")).toContain("sardine");
   // Nothing of it in the server's HOME, which every turn's shell could once read.
@@ -118,15 +108,13 @@ it.runIf(posix)("each person's private chat runs in their own engine home on the
   ownerThread = await newThread(owner, "Olive and Scout");
   const ownerTurn = await turn(owner, ownerThread, "Hello.");
   expect(ownerTurn.env.HOME).toBe(ownerHome);
-  expect(ownerTurn.signedInAs).toBe("tok-olive");
+  expect(ownerTurn.signedInAs).toBe("sk-ant-fixture-team");
   const adminTurn = await turn(admin, await newThread(admin, "Ben and Scout"), "Hello.");
   expect(adminTurn.env.HOME).toBe(audienceHome(dataDir, `member:${personKey({ id: "", email: ADMIN.email })}`));
-  expect(adminTurn.signedInAs).toBe("tok-ben");
-  // The team's chat is nobody's own: it never runs on a person's subscription, and says what to do instead.
-  rmSync(join(team.home, "dump.json"), { force: true });
-  expect((await team.as(owner, "POST", `/api/bots/${bot.id}/messages`, { text: "Hello, team.", threadId: bot.mainThreadId })).status).toBe(202);
-  await expect.poll(async () => JSON.stringify(await messages(owner, bot.mainThreadId)), { timeout: 60_000, interval: 100 }).toContain("chat.notice.engineOwnSignInShared");
-  expect(existsSync(join(team.home, "dump.json"))).toBe(false);
+  expect(adminTurn.signedInAs).toBe("sk-ant-fixture-team");
+  const shared = await turn(owner, bot.mainThreadId, "Hello, team.");
+  expect(shared.env.HOME).toBe(audienceHome(dataDir, "team"));
+  expect(shared.signedInAs).toBe("sk-ant-fixture-team");
   expect(existsSync(join(audienceHome(dataDir, "team"), ".claude", ".credentials.json"))).toBe(false);
 }, hostTimeout(180_000));
 
@@ -158,36 +146,22 @@ it.runIf(posix)("Bob's conversation resumes from his own home", async () => {
   expect(readFileSync(transcript, "utf8").trim().split("\n")).toHaveLength(2);
 }, hostTimeout(90_000));
 
-it.runIf(posix)("Bob's own subscription at its limit holds nobody else's Claude, and nobody else hears of it", async () => {
-  const resetsAt = Math.floor(Date.now() / 1000) + 3 * 3600;
-  writeFileSync(join(bobHome, "limited.json"), JSON.stringify({ status: "rejected", rateLimitType: "seven_day", resetsAt }));
-  try {
-    await turn(bob, bobThread, "One more thing.");
-    expect(JSON.stringify(await messages(bob, bobThread)), "Bob hears of his own limit").toMatch(/limit/i);
-    const holds = join(dataDir, "limit-holds.json");
-    expect(existsSync(holds) ? readFileSync(holds, "utf8") : "", "no hold on the team's Claude").not.toContain("claude");
-    expect(JSON.stringify((await team.as(owner, "GET", "/api/limit-resets")).body)).not.toMatch(new RegExp(String(resetsAt)));
-    // Olive's next turn runs on her own subscription, and her conversation says nothing of Bob's limit.
-    const before = (await messages(owner, ownerThread)).length;
-    const hers = await turn(owner, ownerThread, "Are you free?");
-    expect(hers.signedInAs).toBe("tok-olive");
-    const said = JSON.stringify((await messages(owner, ownerThread)).slice(before));
-    expect(said).not.toMatch(/limit|resets/i);
-  } finally {
-    rmSync(join(bobHome, "limited.json"), { force: true });
-  }
-}, hostTimeout(120_000));
-
-it.runIf(posix)("a sign-in refreshed in Bob's chat stays his own: it never becomes the team's or reaches another chat", async () => {
+it.runIf(posix)("keeps a member's saved terminal credential outside SDK billing and leaves it untouched", async () => {
   credentials(bobHome, "tok-bob", Date.now() - 1_000);
-  expect((await turn(bob, bobThread, "Still there?")).signedInAs).toBe("tok-bob+");
-  expect(tokenIn(bobHome)).toBe("tok-bob+");
-  // Once his engine's write has settled, another spawn still takes nothing of it.
-  await new Promise((resolve) => setTimeout(resolve, 2_500));
-  expect((await turn(owner, ownerThread, "And you?")).signedInAs).toBe("tok-olive");
-  expect(tokenIn(ownerHome)).toBe("tok-olive");
+  expect((await turn(bob, bobThread, "Still there?")).signedInAs).toBe("sk-ant-fixture-team");
+  expect(tokenIn(bobHome)).toBe("tok-bob");
+  expect((await turn(owner, ownerThread, "And you?")).signedInAs).toBe("sk-ant-fixture-team");
+  expect(existsSync(join(ownerHome, ".claude", ".credentials.json"))).toBe(false);
   expect(existsSync(join(team.home, ".claude", ".credentials.json"))).toBe(false);
 }, hostTimeout(90_000));
+
+it.runIf(posix)("offers no consumer subscription flow to the owner or a member", async () => {
+  for (const token of [owner, bob]) {
+    const started = await team.as(token, "POST", "/api/instances/claude/auth/start", {});
+    expect([403, 404]).toContain(started.status);
+    expect(started.body.auth).toBeUndefined();
+  }
+});
 
 it.runIf(posix)("a Team Cloud that kept transcripts in its HOME moves each one to its conversation's home on its next start", async () => {
   const slugDir = join(bobHome, ".claude", "projects");
@@ -222,7 +196,8 @@ it.runIf(posix)("My Cloud is unchanged: its engine runs in the server's HOME and
   await expect.poll(() => existsSync(join(cloudHome, "dump.json")), { timeout: 60_000, interval: 100 }).toBe(true);
   const seen = dumpOf(cloudHome);
   expect(seen.env.HOME).toBe(cloudHome);
-  expect(seen.signedInAs).toBe("tok-home");
+  expect(seen.signedInAs).toBe("sk-ant-fixture-cloud");
+  expect(tokenIn(cloudHome)).toBe("tok-home");
   await expect.poll(() => transcriptsUnder(join(cloudHome, ".claude", "projects")).length, { timeout: 30_000, interval: 100 }).toBeGreaterThan(0);
   expect(existsSync(join(cloudHome, ".openmausbot", "engine-homes"))).toBe(false);
 }, hostTimeout(90_000));

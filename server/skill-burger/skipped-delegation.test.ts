@@ -40,7 +40,7 @@ async function savedRun(parts: string[], present: string[] = [], refuse = false)
       expect(path).toBe("/api/internal/coordinate-bots");
       const call = body as { botIds: string[]; message: string };
       sent.push(call);
-      return refuse ? { ok: false, status: 409, body: { error: "The hand-off was refused" } } : {
+      return refuse ? { ok: false, status: 409, body: { error: "The hand-off was refused", receipts: call.botIds.map(botId => ({ botId, outcome: "failed", detail: "The hand-off was refused" })) } } : {
         ok: true, body: { receipts: call.botIds.map((botId) => ({ botId, botName: present.find((name) => name.toLowerCase() === botId), requestId: `request-${botId}` })) },
       };
     } }),

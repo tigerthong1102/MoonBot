@@ -341,7 +341,7 @@ export const delayedJsonBody = async (
 
 export const claudePrompts = (file = fakeClaudePrompts): string[] =>
   existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean) : [];
-export const COMPUTER_FREE_NOTE = "OpenMausBot computer update: the computer this conversation waited for is free again. Continue the task that parked waiting for it.";
+export const COMPUTER_FREE_NOTE = "StartupBot computer update: the computer this conversation waited for is free again. Continue the task that parked waiting for it.";
 
 /** The running turn's first screen call, which is what takes a cloud computer; the answer waits while another turn has it. */
 export const reachForComputer = async () => {
@@ -504,7 +504,7 @@ export function useIndexServer(options: { starterChief?: boolean } = {}): void {
         features: { browser: false, smartSetupChoices: false },
         instances: {
           ghost: { driver: "not-a-real-driver", displayName: "Ghost" },
-          claude: { driver: "claudeAgent", displayName: "Fixture Claude", config: { cli: FAKE_CLAUDE_CLI } },
+          claude: { driver: "claudeAgent", displayName: "Fixture Claude", environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key" }, config: { cli: FAKE_CLAUDE_CLI } },
           // A known Codex target keeps the approval-mode routes on the trusted desktop boundary; its missing CLI keeps it unselected.
           codex: { driver: "codex", displayName: "Fixture Codex", config: { cli: join(home, "missing-codex") } },
           // A live engine without computer tools (no key, so never available): places that need a computer refuse it.

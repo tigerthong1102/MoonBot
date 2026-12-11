@@ -6,15 +6,14 @@ icon: BrainCircuit
 
 MausBot does not proxy every message through its own model account. It starts supported agent CLIs on your computer and normalizes their output through the local harness.
 
-<ProductScreenshot name="docs-engine-detection" alt="The welcome's Connect an AI step, with a Claude sign-in and the other ways folded under it" caption="When no engine works yet, the welcome offers Claude, ChatGPT and OpenCode sign-ins without asking for executable paths. Settings → AI → Providers shows every engine's install and sign-in state." />
 
 ## Built-in engines
 
 | Engine | Authentication shape | Notes |
 |---|---|---|
-| Claude | Your own `claude` login (`claude auth login`), or an Anthropic API key | Runs your installed Claude Code through the official Claude Agent SDK; tools, approvals, sessions, and local computer use ([Claude sign-in](#claude-sign-in)) |
+| Claude | An explicit Anthropic API key or authorized cloud provider | Runs your installed Claude Code through the official Claude Agent SDK; tools, approvals, sessions, and local computer use ([Claude setup](#claude-setup)) |
 | Codex | Codex CLI login | Model discovery, approvals, steering, and computer tools |
-| Grok Build | Sign-in link from the app, or `CURSOR_API_KEY` | Runs on the official SDK that ships with MausBot; live models, steering, plan usage. Replaces the Grok and Cursor engines ([Grok Build](/docs/providers/grok-build)) |
+| Grok Build | Sign-in link from the app, or `CURSOR_API_KEY` | Runs the operator’s authorized Cursor SDK. The xAI Grok CLI remains a separate engine ([Grok Build](/docs/providers/grok-build)) |
 | GitHub Copilot | `copilot login`, or `COPILOT_GITHUB_TOKEN` | ACP driver with the plan's live models, each labelled with its premium request multiplier |
 | Command Code | `cmd login`, or `COMMAND_CODE_API_KEY` | ACP driver with the account's live models and their effort levels |
 | Kiro | `kiro-cli login`, or `KIRO_API_KEY` | ACP driver with the account's live models and their effort levels |
@@ -80,28 +79,14 @@ browser session. A sign-in page or redirect is evidence of where navigation land
 not confirmation that the requested task finished. Connection failures retain the
 selected computer/account and do not automatically replay uncertain actions.
 
-## Claude sign-in
+## Claude setup
 
-MausBot runs the Claude Code installed on the computer that hosts it, through Anthropic's official Claude Agent SDK. It never signs in to Claude itself and never sees your password or a sign-in token.
+Install the unmodified Claude Code CLI on the host. In a dedicated location, install the official TypeScript package `@anthropic-ai/claude-agent-sdk@0.3.321` from Anthropic under your agreement. Set `STARTUPBOT_CLAUDE_AGENT_SDK_DIR` to the absolute path of its `node_modules/@anthropic-ai/claude-agent-sdk` directory and restart StartupBot. In a container, mount the installation at that path.
 
-- **In the desktop app on your own computer:** if `claude` is already signed in, Claude shows as ready with no extra step. Otherwise choose **Sign in with Terminal** on Claude's card: Terminal (macOS), PowerShell (Windows) or your desktop's terminal (Linux) opens running `claude auth login`, and Claude's own page finishes in your browser. MausBot notices the sign-in by itself. You can also run `claude auth login` in any terminal. A sign-out made in a terminal is picked up the next time Claude is used.
-- **On a Cloud, a Team Cloud, or from a phone or another browser:** there is no terminal to use, so Claude's card has two steps. **Open Claude sign-in** shows Claude's own page; sign in there, then paste the code Claude shows into **Paste the code Claude shows**. This runs the unmodified `claude auth login` on the Cloud computer and gives the code only to it; MausBot does not keep or log it. **Details** shows the command's own output.
-- **Either way:** **Use an API key instead** bills your own Anthropic API key. When Claude reports when a sign-in ends, Claude's card warns a week ahead with **Sign in again**.
-
-On a Team Cloud each person signs in for themselves, and a person's plan runs only their own conversations. Team chats, rooms and shared chats need a Claude API key for the team.
+Configure an explicit Anthropic API key or authorized cloud provider on the host. The SDK uses that payer for requests. Consumer Claude subscription sign-in remains available directly in the unmodified CLI. On Team Cloud, the team administrator configures the payer for shared work.
 
 **Stop** interrupts Claude's running turn and keeps its process for the next message, as Claude Code does.
 
-## Multiple Claude accounts
+## Claude configuration directories
 
-Open **Settings → AI → Providers**, choose **Add another Claude account** on Claude's card, and give the account a name, such as **Work** or **Personal**. MausBot creates a separate configuration-directory setting for it; it does not copy your existing login. Under **Manage account and sign-in**, copy the sign-in command and run it on the computer hosting MausBot, then choose **Check account**. On Windows, use PowerShell. Claude handles the browser sign-in and stores its own credentials.
-
-In a bot's model picker, choose **Claude**, select **Work** or **Personal** in the **Account** dropdown, then choose a model to save the selection. Claude appears only once in the provider list. Each bot keeps its own selection, and the chat header shows the account name. Account changes apply to future turns and are blocked while that bot is responding; other bots are unaffected. Conversation history is not erased when you change the selection.
-
-The original **Default** entry keeps using your existing CLI login. Advanced users can supply an existing, separate Claude configuration directory. Once an account has been used by bots or conversation history, add a new account instead of repointing its directory. Removing an account from MausBot does not delete its files or sign it out; first move any bots using it to another account.
-
-This does not require a CLI proxy, and there is no automatic account rotation or fallback. Named account management currently supports Claude only.
-
-<Callout type="info" title="Subscriptions stay with the provider">
-  Your existing CLI login or provider API key determines access and billing. MausBot does not turn one subscription into access to another provider.
-</Callout>
+Named Claude configuration directories keep settings separate. Select the appropriate account in a bot's model picker. The engine still requires an authorized SDK payer. Removing a directory selection from StartupBot preserves its files.

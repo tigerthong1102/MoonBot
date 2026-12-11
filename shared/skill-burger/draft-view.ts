@@ -172,7 +172,7 @@ export function applyChoices(workflow: Workflow, choices: DraftChoices | undefin
     const choice: { name?: string; value?: string } | undefined = choices.inputs?.[name];
     const to = choice?.name?.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_") || name;
     if (!ARG_NAME.test(to)) return { error: `"${choice?.name}" can't be an input's name: use letters, numbers and _ only, starting with a letter.` };
-    if (taken.has(to) || (to !== name && Object.hasOwn(workflow.args, to))) return { error: `There is already an input named ${to}.` };
+    if (taken.has(to)) return { error: `There is already an input named ${to}.` };
     names.set(name, to);
     taken.add(to);
   }

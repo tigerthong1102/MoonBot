@@ -28,7 +28,7 @@ async function replay(answer: Record<string, unknown>) {
       calls.push(tool);
       return { ok: true, body: tool === slug ? answer : frame({ successful: true, data: { sent: true } }) };
     } }),
-    events: { started() {}, ended() {} }, save: (state) => saved.push(structuredClone(state)),
+    events: { started() {}, ended() {} }, save: (state) => { saved.push(structuredClone(state)); },
   });
   return { result, calls, saved };
 }
@@ -42,8 +42,8 @@ it.each([
   const { result, calls, saved } = await replay(answer);
   expect(result).toMatchObject({ ok: false, error: { type: "step_failed", step: "draft", message: expect.stringContaining(error) } });
   expect(calls).toEqual([slug]);
-  expect(saved).toHaveLength(1);
-  expect(saved[0]).toMatchObject({ waiting: { type: "failed", step: "draft" }, results: { draft: { state: "failed" } } });
+  expect(result.error?.resumeToken).toBeUndefined();
+  expect(saved).toEqual([]);
 });
 
 it.each([

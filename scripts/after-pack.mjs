@@ -1,5 +1,5 @@
 import { chmod, lstat, readFile, readdir } from "node:fs/promises";
-import { extractFile } from "@electron/asar";
+import { extractFile, listPackage } from "@electron/asar";
 import { packageInboxOrigin } from "./package-inbox-origin.mjs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -11,7 +11,8 @@ import {
 import { fileURLToPath } from "node:url";
 import { bundledBrowserTarget } from "../server/browser-bundle-release.ts";
 import { verifyBrowserBundle } from "./prepare-browser.mjs";
-import { pinnedClaudeSdkVersion, pinnedDuckdbVersion, pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
+import { verifyEngineEntry, verifyEnginePayload } from "./verify-engine-payload.mjs";
+import { pinnedDuckdbVersion, pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
 import { LIPO_ARCH, isMachO, writeThinMachO } from "./mac-thin.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -94,7 +95,7 @@ async function validateDuckdb(resources, platform, arch, required) {
   if (!present && !required) return;
   if (!arch) throw new Error(`Unsupported DuckDB package architecture: ${arch}`);
   await requireRealDirectory(duckdb, platform === "win32" ? undefined : 0o755);
-  await verifyDuckdbTree(duckdb, platform, arch, pinnedDuckdbVersion(root), pinnedResvgVersion(root), pinnedOnePasswordVersion(root), pinnedClaudeSdkVersion(root));
+  await verifyDuckdbTree(duckdb, platform, arch, pinnedDuckdbVersion(root), pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
 }
 
 // Google ships macOS Platform Tools universal, and the shared top-level
@@ -127,7 +128,12 @@ export default async function afterPack(context) {
       : path.join(context.appOutDir, "resources")
   );
   if (context.packager) {
-    const metadata = JSON.parse(extractFile(path.join(resources, "app.asar"), "package.json"));
+    verifyEnginePayload(resources);
+    const archive = path.join(resources, "app.asar");
+    for (const file of listPackage(archive)) {
+      verifyEngineEntry(file, () => extractFile(archive, file.replace(/^[/\\]+/, "")).toString("utf8"));
+    }
+    const metadata = JSON.parse(extractFile(archive, "package.json"));
     if ((metadata.startupbotInboxOrigin ?? "") !== packageInboxOrigin()) throw new Error("Packaged Inbox origin differs from configuration");
   }
   await validateCloudflared(resources, context.electronPlatformName, Boolean(context.packager));

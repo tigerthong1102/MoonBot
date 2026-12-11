@@ -1110,7 +1110,7 @@ const playTurnNow = (prompt: JsonValue, late = false) => {
   if (process.env.FAKE_CLAUDE_PROMPTS) appendFileSync(process.env.FAKE_CLAUDE_PROMPTS, `${JSON.stringify(prompt)}\n`);
   volatileNote = volatileNoteIn(prompt) ?? volatileNote;
   const homeFiles = process.env.FAKE_CLAUDE_HOME_FILES === "1";
-  const signedInAs = homeFiles ? homeSignIn() : undefined;
+  const signedInAs = homeFiles ? process.env.ANTHROPIC_API_KEY || homeSignIn() : undefined;
   if (!late && (process.env.FAKE_CLAUDE_DUMP || process.env.FAKE_CLAUDE_DUMP_HISTORY_DIR)) {
     launchFiles = readLaunchFiles();
     // systemPrompt: what the model is instructed with, the system prompt file plus the
@@ -1657,6 +1657,7 @@ let oneShotStarted = false;
 const initializeAccount = (): Record<string, unknown> | undefined => {
   const signedOut = { tokenSource: "none", apiKeySource: "none", apiProvider: "firstParty" };
   if (process.env.FAKE_CLAUDE_SIGNED_OUT_FILE && existsSync(process.env.FAKE_CLAUDE_SIGNED_OUT_FILE)) return signedOut;
+  if (process.env.FAKE_CLAUDE_HOME_FILES === "1" && process.env.ANTHROPIC_API_KEY) return { tokenSource: "none", apiKeySource: "ANTHROPIC_API_KEY", apiProvider: "firstParty" };
   if (process.env.FAKE_CLAUDE_HOME_FILES === "1") return homeSignIn() === null ? signedOut : { tokenSource: "claude.ai", apiKeySource: "none", apiProvider: "firstParty", subscriptionType: "max" };
   const auth = process.env.FAKE_CLAUDE_AUTH ?? "in";
   if (auth === "file") {

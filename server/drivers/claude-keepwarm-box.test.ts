@@ -77,7 +77,7 @@ describe("keep-warm forks in the bot box", () => {
     process.env.FAKE_CLAUDE_PING_DUMP = pingDump;
     process.env.FAKE_CLAUDE_COMPACT_DUMP = compactDump;
     process.env.FAKE_CLAUDE_STARTS_MCP = "notes";
-    instance = await ClaudeDriver.create({ instanceId: "claude-keepwarm-box", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
+    instance = await ClaudeDriver.create({ instanceId: "claude-keepwarm-box", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
     const recorder = recordEvents(instance.adapter);
     const cwd = join(DATA_DIR, "task-workspaces", "bot-a", "t-warm-box");
     mkdirSync(cwd, { recursive: true });
@@ -137,7 +137,7 @@ describe("keep-warm forks in the bot box", () => {
     process.env.FAKE_CLAUDE_DUMP = turnDump;
     process.env.FAKE_CLAUDE_PING_DUMP = pingDump;
     process.env.FAKE_CLAUDE_COMPACT_DUMP = compactDump;
-    instance = await ClaudeDriver.create({ instanceId: "claude-keepwarm-prefix", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
+    instance = await ClaudeDriver.create({ instanceId: "claude-keepwarm-prefix", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
     const recorder = recordEvents(instance.adapter);
     const cwd = join(DATA_DIR, "task-workspaces", "bot-a", "t-warm-prefix");
     mkdirSync(cwd, { recursive: true });
@@ -187,7 +187,7 @@ describe("keep-warm forks in the bot box", () => {
     const wrap = vi.spyOn(botBox, "wrap");
     const marker = join(scratch, "started.txt");
     process.env.FAKE_CLAUDE_STARTS_MCP = "notes";
-    instance = await ClaudeDriver.create({ instanceId: "claude-keepwarm-nobox", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
+    instance = await ClaudeDriver.create({ instanceId: "claude-keepwarm-nobox", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
     const recorder = recordEvents(instance.adapter);
     await instance.adapter.sendTurn({
       threadId: "t-warm-nobox", botId: "bot-a", text: "hi", approvalMode: "full",
@@ -230,7 +230,7 @@ describe.skipIf(!available)(`keep-warm forks in a real box (${available ? "bubbl
     // The conversation's folder is the one place both the box and the test can reach.
     const marker = join(cwd, "started.txt"), marker2 = join(cwd, "started-b.txt");
     process.env.FAKE_CLAUDE_STARTS_MCP = "notes,herring";
-    instance = await ClaudeDriver.create({ instanceId: "claude-keepwarm-real", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
+    instance = await ClaudeDriver.create({ instanceId: "claude-keepwarm-real", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
     const recorder = recordEvents(instance.adapter);
 
     await instance.adapter.sendTurn({

@@ -44,9 +44,9 @@ it.each(["add_case", "keep_fix"] as const)("%s keeps references under app record
     ? applyEdit(original, editSchema.parse({ action: "add_case", decide: { id: "d1" }, case: "review", steps: pathSteps }))
     : insertFix(original, "s2", pathSteps);
   if ("error" in changed) throw new Error(changed.error);
-  const saved = saveWorkflowSkill({ workflow: changed, name: "review-records", botIds: [], root });
+  const saved = saveWorkflowSkill({ place: { everyChat: true }, workflow: changed, name: "review-records", botIds: [], root });
   if ("error" in saved) throw new Error(saved.error);
-  const loaded = readWorkflowSkill(saved.name, root)!;
+  const loaded = readWorkflowSkill({ everyChat: true }, saved.name, root)!;
   const calls: Array<{ tool: string; args: Record<string, unknown> }> = [];
   const exec = createExecutors({
     botId: "b", cwd: root,

@@ -33,6 +33,15 @@ import kotlin.test.assertTrue
 
 class ConnectionTest {
     @Test
+    fun encryptedInviteCannotFallBackToPlainLAN() {
+        val direct = "startupbot://pair?address=mac.local&code=123456"
+        assertNotNull(PairingInvite.parse(direct))
+        for (descriptor in listOf("", "invalid", "eyJ2IjoyfQ")) {
+            assertNull(PairingInvite.parse("$direct&e2e=$descriptor"))
+        }
+    }
+
+    @Test
     fun parsesHostnamesAndPorts() {
         val implicit = Connection.parse("macbook.tailnet.ts.net")
         assertEquals("macbook.tailnet.ts.net", implicit?.host)

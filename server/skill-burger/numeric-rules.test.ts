@@ -36,7 +36,7 @@ async function serve(value: unknown, tail: unknown[], check?: unknown) {
   });
   const routes = createSkillBurgerRoutes({ root, messages: () => [], owns: () => true, sees: () => true, botIds: () => ["lead"] });
   let runs = createSkillBurgerRuns({ root, dataDir: root });
-  const turn = { botId: "lead", threadId: "count", cwd: root, mayEditBurgers: true, publish() {}, internal: async () => { throw new Error("unexpected external call"); } };
+  const turn = { botId: "lead", threadId: "count", cwd: root, mayEditEveryChat: true, mayEditBot: true, publish() {}, internal: async () => { throw new Error("unexpected external call"); } };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const auth = { kind: "loopback", scopes: ["admin"] } as RequestAuth;
@@ -51,7 +51,7 @@ async function serve(value: unknown, tail: unknown[], check?: unknown) {
     expect(response.ok, JSON.stringify(result)).toBe(true);
     return result;
   };
-  const saved = await api<{ skill: { name: string } }>("/api/skill-burgers", { name: "check-the-count", botId: "lead", workflow });
+  const saved = await api<{ skill: { name: string } }>("/api/skill-burgers", { name: "check-the-count", everyChat: true, botId: "lead", workflow });
   const read = await api<{ workflow: unknown }>(`/api/skill-burgers/${saved.skill.name}`);
   expect(workflowSchema.parse(read.workflow)).toEqual(workflow);
   return {
@@ -99,13 +99,14 @@ it.skipIf(POSIX_ONLY)("uses the otherwise case when a numeric decision has no re
   expect(h.ran("unknown")).toBe(true);
 });
 
-it.skipIf(POSIX_ONLY)("fails a numeric check on null and resumes from disk once the source contains zero", async () => {
+it.skipIf(POSIX_ONLY)("fails a numeric check on null and accepts zero on an explicitly started new run", async () => {
   const h = await serve(null, [file("complete")], { says: "A numeric count was received and is below one", rule: { path: "count", op: "lt", value: 1 } });
   const stopped = await h.run();
   expect(stopped).toMatchObject({ ok: false, error: { type: "step_failed", step: "read", message: expect.stringContaining("its check didn't hold") } });
   expect(h.ran("complete")).toBe(false);
   writeFileSync(join(h.root, "source.json"), JSON.stringify({ count: 0 }));
-  expect(await h.resume(stopped.run)).toMatchObject({ ok: true, status: "ok" });
+  expect(stopped.error?.resumeToken).toBeUndefined();
+  expect(await h.run()).toMatchObject({ ok: true, status: "ok" });
   expect(readFileSync(join(h.root, "complete.txt"), "utf8")).toBe("ran");
 });
 

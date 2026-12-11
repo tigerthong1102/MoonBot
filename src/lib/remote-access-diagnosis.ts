@@ -42,7 +42,6 @@ type Problem = { reason: string; next: string[] };
 type AccountProblem = NonNullable<CompanionAccountState["problem"]>;
 
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,6}(?:-[0-9A-Za-z.]{1,32})?$/;
-const RELAY_NODE = /^(relay[1-9][0-9]?)\.openmausbot\.com$/;
 const ACCOUNT_PROBLEMS: ReadonlySet<string> = new Set<AccountProblem>(["unconfigured", "unreachable", "sign_in", "busy", "limit", "update", "address", "failed"]);
 const TOKEN_CODES: ReadonlySet<string> = new Set(["unavailable", "sign_in", "busy", "unreachable", "failed"]);
 const RELAY_PROBLEMS: ReadonlySet<string> = new Set(["no_answer", "token_refused", "busy", "unreachable", "replaced"]);
@@ -179,9 +178,8 @@ function factsOf(facts: RemoteAccessFacts): Array<[string, string]> {
     add("wifi_address", hasWifiAddress(companion) ? "yes" : "no");
     add("encrypted", companion.e2e?.enabled === true ? "on" : "off");
     const relay = companion.e2e?.relay;
-    const node = companion.e2e?.node?.match(RELAY_NODE)?.[1] ?? null;
     const problem = known(companion.e2e?.relayProblem, RELAY_PROBLEMS);
-    if (relay === "connected" || relay === "connecting" || relay === "off") add("relay", `${relay}${node ? ` ${node}` : ""}${problem ? ` (${problem})` : ""}`);
+    if (relay === "connected" || relay === "connecting" || relay === "off") add("relay", `${relay}${problem ? ` (${problem})` : ""}`);
     const token = companion.relayToken;
     const tokenState = known(token?.state, new Set(["off", "fetching", "ready", "failed", "waiting"]));
     const tokenCode = known(token?.code, TOKEN_CODES);

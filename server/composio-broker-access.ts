@@ -1,6 +1,7 @@
 // Where connected apps go without a project key: the managed connected-apps
 // service (the desktop app hands its URL and token over; a Cloud computer reads
 // them from the environment). `composio.ts` re-exports these.
+import { upstreamServiceHost } from "../shared/service-hosts.mjs";
 import { z } from "zod";
 
 import { managedComposioBrokerOff } from "../electron/managed-composio.mjs";
@@ -14,6 +15,7 @@ const managedBrokerToken = /^[0-9a-f]{64}$/;
 
 function normalizeManagedBrokerUrl(value: string): string {
   const url = new URL(value);
+  if (upstreamServiceHost(url.hostname)) throw new Error("The connected-apps service must be operated for this StartupBot installation");
   if (url.username || url.password || url.search || url.hash) {
     throw new Error("The connected-apps service URL must not include credentials, a query, or a fragment");
   }

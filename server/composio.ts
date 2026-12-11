@@ -180,6 +180,7 @@ async function brokerRequest(path: string, init?: RequestInit, broker = brokerAc
   if (init?.body) headers.set("content-type", "application/json");
   return fetch(`${broker.url}${path}`, {
     ...init,
+    redirect: "error",
     headers,
     signal: init?.signal ?? AbortSignal.timeout(30_000),
   });

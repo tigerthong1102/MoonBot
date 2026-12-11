@@ -9,6 +9,7 @@ import { workflowSchema } from "../../shared/skill-burger/format.ts";
 import type { AppConfig } from "../config.ts";
 import { createExecutors, shellQuote } from "./executors.ts";
 import { createRunStates } from "./run-state.ts";
+import { guardedExecutors, type WorkflowGuard } from "./guarded-executors.ts";
 import { startRun, type RunDeps, type RunEnvelope, type StepResult } from "./runner.ts";
 
 const roots: string[] = [];
@@ -100,7 +101,11 @@ process.stdin.once('data', () => {
   const calls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const results: Record<string, StepResult> = {};
   const abort = new AbortController();
-  const exec = createExecutors({ botId: "builder", cwd: root, async internal(kind, path, body, signal) {
+  const guard: WorkflowGuard = {
+    allowed: (action, tool) => action === "file" || (action === "vm" && tool === "vm_exec") || (action === "computer" && (tool === "exec" || tool === "exec_status")),
+    approve: async (action) => action === "vm" || action === "computer" || action === "file",
+  };
+  const exec = createExecutors({ cloudFallbackGuard: guard, botId: "builder", cwd: root, async internal(kind, path, body, signal) {
     if (kind === "agents") {
       expect(path).toBe("/api/internal/vm-exec");
       return { ok: false, status: 409, body: { code: "no_vm_for_turn", error: "No Local VM in this fixture" } };
@@ -116,7 +121,7 @@ process.stdin.once('data', () => {
     });
     return { ok: true, body: { result } };
   } });
-  const deps: RunDeps = { exec, signal: abort.signal, events: { started() {}, ended: (_id, _name, step, result) => { results[step.id] = result; } }, save: (state) => createRunStates(join(root, "states")).save(state) };
+  const deps: RunDeps = { exec: guardedExecutors(exec, guard), vmViaExecutor: true, signal: abort.signal, events: { started() {}, ended: (_id, _name, step, result) => { results[step.id] = result; } }, save: (state) => createRunStates(join(root, "states")).save(state) };
   const workflow = workflowSchema.parse({ version: 1, summary: "Build and publish the artifact", args: {}, steps: [
     { id: "build", kind: "shell", where: "vm", label: "Build the artifact", run: `exec ${shellQuote(process.execPath)} ${shellQuote(worker)}`, ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {}) },
     { id: "publish", kind: "file", label: "Publish completion", path: "published.txt", content: "complete" },
@@ -156,7 +161,8 @@ it.skipIf(process.platform === "win32")("does not publish when the followed proc
     expect(h.observed).toBe("following");
   } finally { await h.release(); }
   const done: RunEnvelope = await h.running;
-  expect(done).toMatchObject({ ok: false, error: { type: "step_failed", step: "build", message: expect.stringContaining("build failed"), resumeToken: done.run } });
+  expect(done).toMatchObject({ ok: false, error: { type: "step_failed", step: "build", message: expect.stringContaining("build failed") } });
+  expect(done.error).not.toHaveProperty("resumeToken");
   expect(h.published()).toBe(false);
   expect(h.starts()).toBe(1);
 });

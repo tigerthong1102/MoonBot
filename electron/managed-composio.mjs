@@ -1,3 +1,5 @@
+import { upstreamServiceHost } from "../shared/service-hosts.mjs";
+
 const TOKEN = /^[0-9a-f]{64}$/;
 
 /** Managed credentials are bound to the normalized issuer, including its path. */
@@ -31,7 +33,7 @@ export function normalizeManagedComposioBrokerUrl(value) {
   } catch {
     return "";
   }
-  if (parsed.username || parsed.password || parsed.search || parsed.hash) return "";
+  if (upstreamServiceHost(parsed.hostname) || parsed.username || parsed.password || parsed.search || parsed.hash) return "";
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
   if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && loopback)) return "";
   return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;

@@ -43,11 +43,11 @@ const REAL = [...new Set((SETTINGS_PLACES as readonly SettingsPlace[]).flatMap((
   return parts.map((_, index) => parts.slice(0, index + 1).join(ARROW));
 }))].sort((a, b) => b.length - a.length);
 /** Another app's settings named in our text: the system's, ChatGPT's, a provider's own site. */
-const OTHER_APP = /(?:System|ChatGPT|Postiz (?:→|under)|Apify Console →|Windows|macOS|iOS|Android|phone's|Chrome|Bot|bot's) $/;
+const OTHER_APP = /(?:System|ChatGPT|Postiz (?:→|under)|WooCommerce >|Apify Console →|Windows|macOS|iOS|Android|phone's|Chrome|Bot|bot's) $/;
 /** Where people and bots read our words: code, skills, and the English catalog (its translations follow it). */
 const SCANNED = ["server", "shared", "packages/phone-protocol/src", "skills", "electron", "src"];
 const SOURCE = /\.(?:ts|tsx|mjs|md)$|(?:^|\/)en\.json$/;
-const TEST = /\.(?:test|node-test|dom\.test|e2e\.test)\.[cm]?[jt]sx?$|\/testing\/|\.test\.tsx?$/;
+const TEST = /\.(?:test|node-test|dom\.test|e2e\.test)\.[cm]?[jt]sx?$|[\\/]testing[\\/]|\.test\.tsx?$/;
 /** The ways our text draws a menu path. */
 const SEPARATOR = / (?:→|->|›|>) /g;
 
@@ -88,6 +88,7 @@ describe("menu paths in our own text", () => {
     expect(inventedPaths('"open Settings → Devices → Private network → Let my other computers connect in StartupBot"')).toEqual([]);
     expect(inventedPaths('"open Settings → AI → API keys"')).toEqual(["Settings → AI → API keys\""]);
     expect(inventedPaths('"in System Settings → Privacy & Security"')).toEqual([]);
+    expect(inventedPaths('Create keys in WordPress admin under WooCommerce > Settings > Advanced > REST API')).toEqual([]);
     expect(inventedPaths('Token from [Apify Console → Settings → Integrations](https://console.apify.com/settings/integrations)')).toEqual([]);
     expect(inventedPaths("// Settings → Computers, a comment only")).toEqual([]);
     expect(inventedPaths('"turn it on in Settings > MausBot Cloud (Advanced mode)"')).toEqual(["Settings → MausBot Cloud (Advanced mode)\""]);

@@ -6,7 +6,9 @@ import { isPublicKey, PUBLIC_KEY_BYTES } from "./noise.ts";
 export const DESCRIPTOR_VERSION = 1;
 export const MAX_DESCRIPTOR_CHARS = 1024;
 export const MAX_RELAY_NODES = 4;
-export const RELAY_HOST = /^relay[1-9][0-9]?\.openmausbot\.com$/;
+import { authorizedRelayHost } from "../../../shared/service-hosts.mjs";
+// Decoding historical pairing data is offline. A live relay is separately checked before a WebSocket opens.
+const LEGACY_RELAY_HOST = /^relay[1-9][0-9]?\.openmausbot\.com$/;
 
 export type DescriptorRoutes = "any" | "local";
 
@@ -79,6 +81,6 @@ export function parseDescriptor(input: unknown): DescriptorParse {
   if (!hostId || hostId.length !== HOST_ID_BYTES) return reject("host_id");
   const relays = fields.r;
   if (!Array.isArray(relays) || relays.length < 1 || relays.length > MAX_RELAY_NODES) return reject("relays");
-  if (!relays.every((host): host is string => typeof host === "string" && RELAY_HOST.test(host))) return reject("relay_host");
+  if (!relays.every((host): host is string => typeof host === "string" && (authorizedRelayHost(host) || LEGACY_RELAY_HOST.test(host)))) return reject("relay_host");
   return { outcome: "ok", descriptor: { v: 1, k: fields.k as string, h: fields.h as string, r: [...relays], ...routes }, transportKey, hostId };
 }

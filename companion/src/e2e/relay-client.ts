@@ -1,5 +1,6 @@
 // The computer's side of MausBot Relay: one outbound control socket, and one data socket per phone session. The relay
 // splices sealed bytes and can't open them; everything here is outside the encryption. Wire spec: README section 9.
+import { authorizedRelayHost } from "../../../shared/service-hosts.mjs";
 import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { WebSocket as ProbeSocket } from "ws";
 
@@ -216,8 +217,13 @@ export class RelayClient {
     this.#control.send(JSON.stringify({ t: "admit", set }));
   }
 
-  #url(node: string, path: string): string {
-    return `${this.#options.baseUrl ? this.#options.baseUrl(node) : `wss://${node}`}${path}`;
+  #url(node: string, path: string): string | null {
+    if (!authorizedRelayHost(node)) return null;
+    const base = this.#options.baseUrl ? this.#options.baseUrl(node) : `wss://${node}`;
+    const url = new URL(base);
+    const loopback = url.protocol === "ws:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (url.username || url.password || url.origin !== base || (!loopback && (url.protocol !== "wss:" || !authorizedRelayHost(url.hostname)))) return null;
+    return base + path;
   }
 
   #setStatus(status: RelayStatus): void {
@@ -289,6 +295,7 @@ export class RelayClient {
     if (this.#stopped || this.#nodes.length === 0) return;
     const nodeIndex = index % this.#nodes.length;
     const url = this.#url(this.#nodes[nodeIndex], "/v1/host");
+    if (!url) { this.stop(); return; }
     const first = probe ? new ProbeSocket(url, [RELAY_PROTOCOL]) : null;
     const socket = first ?? new WebSocket(url, [RELAY_PROTOCOL]);
     if (first) {
@@ -427,7 +434,9 @@ export class RelayClient {
   }
 
   #openData(nodeIndex: number, sid: string): void {
-    const socket = new WebSocket(this.#url(this.#nodes[nodeIndex], "/v1/host/data"), [RELAY_PROTOCOL]);
+    const url = this.#url(this.#nodes[nodeIndex], "/v1/host/data");
+    if (!url) return;
+    const socket = new WebSocket(url, [RELAY_PROTOCOL]);
     socket.binaryType = "arraybuffer";
     let sink: SessionSink | null = null;
     socket.onopen = () => {

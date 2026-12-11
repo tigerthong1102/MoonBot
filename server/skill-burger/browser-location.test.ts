@@ -76,7 +76,7 @@ async function replay(where: "computer" | "browser" | "localComputer", options: 
   const port = (server.address() as AddressInfo).port;
   const base = `http://127.0.0.1:${port}`;
   turn = burgerTurn({
-    port, cwd: () => root, mayEditBurgers: () => true, publish() {},
+    available: () => true, port, cwd: () => root, mayEditEveryChat: () => true, publish() {},
     mint: (_turn, kind) => { minted.push(kind); return `${kind}-fixture`; },
     browser: async () => options.browserAvailable === false ? null : { env: { [harnessMcpTokenEnv("browser")]: "browser-fixture" } },
   }, { botId: "lead", threadId: "page", generation: "fixture-turn" }, "Bearer agents-fixture");
@@ -88,7 +88,7 @@ async function replay(where: "computer" | "browser" | "localComputer", options: 
     return await response.json() as T;
   };
   const saved = await api<{ skill: { name: string } }>("/api/skill-burgers", { botId: "lead", threadId: "page", summary: "Inspect a page" });
-  const read = await api<{ workflow: unknown }>(`/api/skill-burgers/${saved.skill.name}`);
+  const read = await api<{ workflow: unknown }>(`/api/skill-burgers/${saved.skill.name}?botId=lead`);
   const workflow = workflowSchema.parse(read.workflow);
   return {
     root, workflow, sent, commands, minted, gateCalls: () => gateCalls, release: () => { held = false; },
@@ -100,29 +100,26 @@ async function replay(where: "computer" | "browser" | "localComputer", options: 
   };
 }
 
-it.each([true, false])("opens the recorded cloud page before handing back its clicks, with built-in browser available=%s", async (browserAvailable) => {
+it.each([true, false])("hands the recorded cloud page to the scoped VM tool before its clicks, with built-in browser available=%s", async (browserAvailable) => {
   const h = await replay("computer", { browserAvailable });
-  expect(h.workflow.steps[0]).toMatchObject({ kind: "browser", where: "vm" });
-  const paused = await h.run();
-  expect(paused).toMatchObject({ ok: true, status: "needs_input", requiresInput: { step: "s2", type: "ai_step" } });
-  expect(paused.requiresInput?.prompt).toContain("cloud computer");
-  expect(h.sent).toEqual([{ kind: "computer", path: "/api/internal/computer/mcp", body: expect.objectContaining({ params: { name: "open_url", arguments: { url: "https://example.com/dashboard" } } }) }]);
-  expect(h.commands).toEqual([{ path: "/sandboxes/bx_23456789/commands", command: expect.stringContaining("xdg-open") }]);
-  expect(h.commands[0]!.command).toContain("https://example.com/dashboard");
-  expect(h.gateCalls()).toBe(1);
-  expect(h.minted).toEqual(["computer"]);
+  const page = await h.run();
+  expect(page).toMatchObject({ status: "needs_input", requiresInput: { step: "s1", input: "https://example.com/dashboard" } });
+  expect(page.requiresInput?.prompt).toContain("normal VM tool");
+  const clicks = await h.resume(page.requiresInput!.resumeToken, "Opened the page");
+  expect(clicks).toMatchObject({ status: "needs_input", requiresInput: { step: "s2", type: "ai_step" } });
+  expect(h.sent).toEqual([]);
+  expect(h.commands).toEqual([]);
   expect(existsSync(join(h.root, "complete.txt"))).toBe(false);
-  expect(await h.resume(paused.run, "Inspected the page and finished its clicks")).toMatchObject({ ok: true, status: "ok" });
+  expect(await h.resume(clicks.requiresInput!.resumeToken, "Inspected the page and finished its clicks")).toMatchObject({ ok: true, status: "ok" });
   expect(readFileSync(join(h.root, "complete.txt"), "utf8")).toBe("finished");
-  expect(h.commands).toHaveLength(1);
 });
 
-it("passes this run's URL input to the cloud page opener", async () => {
+it("passes this run's URL as data to the scoped cloud handoff", async () => {
   const h = await replay("computer");
   const url = "https://example.com/another?name=it's&view=report";
-  expect(await h.run({ url })).toMatchObject({ status: "needs_input", requiresInput: { step: "s2" } });
-  expect(h.sent[0]).toMatchObject({ kind: "computer", body: { params: { name: "open_url", arguments: { url } } } });
-  expect(h.commands).toHaveLength(1);
+  expect(await h.run({ url })).toMatchObject({ status: "needs_input", requiresInput: { step: "s1", input: url } });
+  expect(h.sent).toEqual([]);
+  expect(h.commands).toEqual([]);
 });
 
 it("keeps built-in browser navigation on its own route", async () => {
@@ -138,23 +135,18 @@ it("leaves the person's own computer to the existing manual handoff", async () =
   const h = await replay("localComputer");
   const paused = await h.run();
   expect(paused).toMatchObject({ status: "needs_input", requiresInput: { step: "s1", type: "ai_step" } });
-  expect(paused.requiresInput?.prompt).toContain("person's own computer");
+  expect(paused.requiresInput?.prompt).toContain("normal local computer tool");
   expect(h.sent).toEqual([]);
   expect(h.commands).toEqual([]);
   expect(existsSync(join(h.root, "complete.txt"))).toBe(false);
 });
 
-it("stops at the cloud control gate and resumes there after the person releases it", async () => {
+it("does not drive the cloud computer when the person has taken control", async () => {
   const h = await replay("computer", { held: true });
-  const refused = await h.run();
-  expect(refused).toMatchObject({ ok: false, error: { type: "step_failed", step: "s1", message: expect.stringContaining("taken control") } });
-  expect(h.sent.map(({ kind }) => kind)).toEqual(["computer"]);
+  const page = await h.run();
+  expect(page).toMatchObject({ status: "needs_input", requiresInput: { step: "s1", input: "https://example.com/dashboard" } });
+  expect(page.requiresInput?.prompt).toContain("following the conversation's access rules");
+  expect(h.sent).toEqual([]);
   expect(h.commands).toEqual([]);
   expect(existsSync(join(h.root, "complete.txt"))).toBe(false);
-  h.release();
-  const paused = await h.resume(refused.run, "The person released the cloud computer");
-  expect(paused).toMatchObject({ ok: true, status: "needs_input", requiresInput: { step: "s2" } });
-  expect(h.commands).toHaveLength(1);
-  expect(await h.resume(paused.run, "Inspected the page")).toMatchObject({ ok: true, status: "ok" });
-  expect(readFileSync(join(h.root, "complete.txt"), "utf8")).toBe("finished");
 });

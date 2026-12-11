@@ -90,7 +90,7 @@ describe("a Claude turn in the bot box", () => {
     const dump = join(scratch, "dump.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
     process.env.FAKE_CLAUDE_TOOL_CALLS = JSON.stringify([{ name: "ask_user", server: "ogb", input: { question: "Which account?" } }]);
-    instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
+    instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
     const recorder = recordEvents(instance.adapter);
     const cwd = join(DATA_DIR, "task-workspaces", "bot-a", "t-boxed-ask");
     mkdirSync(cwd, { recursive: true });
@@ -136,7 +136,7 @@ describe("a Claude turn in the bot box", () => {
     await new Promise<void>((resolve) => harness.listen(0, "127.0.0.1", resolve));
     try {
       process.env.FAKE_CLAUDE_HOOKS = "1";
-      instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
+      instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
       const recorder = recordEvents(instance.adapter);
       const cwd = join(DATA_DIR, "task-workspaces", "bot-a", "t-boxed-hooks");
       mkdirSync(cwd, { recursive: true });
@@ -218,7 +218,7 @@ describe("a Claude turn in the bot box", () => {
     delete process.env.TMPDIR;
     const dump = join(scratch, "dump.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
-    instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
+    instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
     const recorder = recordEvents(instance.adapter);
     const cwd = join(DATA_DIR, "task-workspaces", "bot-a", "t-boxed-defer");
     mkdirSync(cwd, { recursive: true });

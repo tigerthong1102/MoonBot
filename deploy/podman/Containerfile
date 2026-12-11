@@ -27,15 +27,17 @@ RUN curl -fsSL https://github.com/podman-container-tools/podman/releases/downloa
     && tar -xzf /tmp/podman.tgz -C /tmp bin/podman-remote-static-linux_amd64 \
     && install -m 0755 /tmp/bin/podman-remote-static-linux_amd64 /usr/local/bin/podman \
     && rm /tmp/podman.tgz /tmp/bin/podman-remote-static-linux_amd64
+COPY --from=build /src/scripts/verify-engine-payload.mjs /usr/local/lib/startupbot-verify-engines.mjs
 WORKDIR /app
 # Install optional engine CLIs beneath the per-commit app files and drop the npm cache in the same layer.
 ARG ENGINES=""
-RUN case "$ENGINES" in *@anthropic-ai/claude-*|*@cursor/sdk*) echo "Install the Claude CLI and Cursor SDK separately at runtime" >&2; exit 1 ;; esac \
+RUN case "$ENGINES" in *@anthropic-ai/claude-*|*@cursor/sdk*) echo "Install authorized Claude and Cursor runtimes separately" >&2; exit 1 ;; esac \
   && if [ -n "$ENGINES" ]; then HOME=/tmp/omb-build-home npm install -g --no-audit --no-fund $ENGINES && rm -rf /tmp/omb-build-home /tmp/node-compile-cache; fi
 COPY --from=build --chown=maus:maus /src/dist-native/duckdb/linux-x64 ./duckdb
 COPY --from=build --chown=maus:maus /src/dist-server ./dist-server
 COPY --from=build --chown=maus:maus /src/dist ./dist
 COPY --from=build --chown=maus:maus /src/skills ./skills
+RUN node /usr/local/lib/startupbot-verify-engines.mjs /app "$(npm root -g)" /usr/local/bin
 ENV HOME=/data \
     OMB_DUCKDB_DIR=/app/duckdb \
     OMB_DATA_DIR=/data/.openmausbot \

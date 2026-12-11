@@ -59,8 +59,8 @@ export const HEARTBEAT_INTERVAL_MS = 30_000;
 export const UPDATE_HEALTH_WINDOW_MS = 10 * 60_000;
 
 /** The only images a home may run, and the only ones the connector may become: our registry, pinned by digest. */
-export const HOME_IMAGE = /^ghcr\.io\/milind-soni\/openmausbot-cloud-home@sha256:[0-9a-f]{64}$/;
-export const CONNECTOR_IMAGE = /^ghcr\.io\/milind-soni\/mausbot-connector@sha256:[0-9a-f]{64}$/;
+export const HOME_IMAGE = /^ghcr\.io\/tigerthong1102\/moonbot-cloud-home@sha256:[0-9a-f]{64}$/;
+export const CONNECTOR_IMAGE = /^ghcr\.io\/tigerthong1102\/mausbot-connector@sha256:[0-9a-f]{64}$/;
 
 export interface ConnectorIdentity {
   version: string;
@@ -410,10 +410,16 @@ function only(args: Record<string, unknown>, keys: string[]): string | null {
   return extra.length ? `unknown argument ${JSON.stringify(extra[0])}; this job takes ${keys.length ? keys.join(", ") : "none"}` : null;
 }
 
+/** Connector images contain only connector/src, so this check travels with the standalone agent. */
+export function upstreamServiceHost(host: string): boolean {
+  const name = host.toLowerCase().replace(/\.+$/, "");
+  return ["openmausbot.com", "mausbot.com", "mausbot.si", "milindsoni201.workers.dev"].some(domain => name === domain || name.endsWith("." + domain)) || name === "omb-cloud-staging.fly.dev";
+}
+
 function httpsOrigin(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password && (value === url.origin || value === `${url.origin}/`);
+    return !upstreamServiceHost(url.hostname) && url.protocol === "https:" && !url.username && !url.password && (value === url.origin || value === `${url.origin}/`);
   } catch {
     return false;
   }
@@ -471,20 +477,20 @@ function checkArgs(type: JobType, args: Record<string, unknown>): Checked<JobArg
     case "start": {
       const extra = only(args, ["image", "env"]);
       if (extra) return { ok: false, message: extra };
-      if (typeof args.image !== "string" || !HOME_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/milind-soni/openmausbot-cloud-home@sha256:<digest>" };
+      if (typeof args.image !== "string" || !HOME_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/tigerthong1102/moonbot-cloud-home@sha256:<digest>" };
       const env = checkHomeEnv(args.env);
       return env.ok ? { ok: true, value: { image: args.image, env: env.value } } : env;
     }
     case "update": {
       const extra = only(args, ["image"]);
       if (extra) return { ok: false, message: extra };
-      if (typeof args.image !== "string" || !HOME_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/milind-soni/openmausbot-cloud-home@sha256:<digest>" };
+      if (typeof args.image !== "string" || !HOME_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/tigerthong1102/moonbot-cloud-home@sha256:<digest>" };
       return { ok: true, value: { image: args.image } };
     }
     case "self-update": {
       const extra = only(args, ["image"]);
       if (extra) return { ok: false, message: extra };
-      if (typeof args.image !== "string" || !CONNECTOR_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/milind-soni/mausbot-connector@sha256:<digest>" };
+      if (typeof args.image !== "string" || !CONNECTOR_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/tigerthong1102/mausbot-connector@sha256:<digest>" };
       return { ok: true, value: { image: args.image } };
     }
     case "restore": {

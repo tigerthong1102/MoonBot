@@ -60,7 +60,7 @@ const POPUPS: Record<string, { account: CloudAccountState | null; offer: CloudOf
   "whats-new-plan": { account: { ...FREE, entitlement: { plan: "pro", tier: "pro", status: "active", expiresAt: NOW + 30 * DAY, version: 2 } }, offer: { ...PLAIN, plans: [...PLAIN.plans, TEAM] } },
   "whats-new-admin": { account: null, offer: PLAIN },
 };
-const INVITE = { kind: "invite" as const, url: "https://cloud.openmausbot.com/team/team-acme/people?invite=1" };
+const INVITE = { kind: "invite" as const, url: "https://cloud.example.test/team/team-acme/people?invite=1" };
 const noop = () => {};
 const actions = new Proxy({}, { get: () => noop }) as CloudAddActions;
 
@@ -98,7 +98,7 @@ function Preview() {
   const asked = POPUPS[state];
   const plans = asked?.account ? whatsNewView(asked.account, asked.offer) : "none";
   const popup = asked ? whatsNewCarousel({ plans, server: params.get("server") !== "0", modelgo: params.get("modelgo") === "1", addKey: true,
-    team: asked.account ? { kind: "start", inApp: typeof plans === "object" && plans.audience === "own", url: "" } : INVITE }) : null;
+    team: asked.account ? (typeof plans === "object" && plans.audience === "own" ? { kind: "start", inApp: true } : { kind: "got-it" }) : INVITE }) : null;
   if (popup && typeof popup === "object") {
     return <div className="relative h-screen overflow-hidden">
       <MockApp />

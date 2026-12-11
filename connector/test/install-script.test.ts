@@ -56,7 +56,7 @@ esac`);
     env: {
       PATH: `${bin}:/usr/bin:/bin`, MAUSBOT_ETC_DIR: etc, MAUSBOT_APPARMOR_DIR: apparmor, MAUSBOT_AUDIT_DIR: audit,
       MAUSBOT_INSTALL_DIR: install, MAUSBOT_UPDATE_DIR: update, MAUSBOT_SBIN_DIR: sbin, MAUSBOT_SYSTEMD_DIR: systemd,
-      MAUSBOT_ADMIN_URL: "https://cloud.example.test", MAUSBOT_CONNECTOR_IMAGE: `ghcr.io/milind-soni/mausbot-connector@sha256:${"1".repeat(64)}`,
+      MAUSBOT_ADMIN_URL: "https://cloud.example.test", MAUSBOT_CONNECTOR_IMAGE: `ghcr.io/tigerthong1102/mausbot-connector@sha256:${"1".repeat(64)}`,
       ...options.env,
     },
     timeout: 30_000,
@@ -72,6 +72,18 @@ describe("install.sh", () => {
     if (!dash.error) expect(dash.status).toBe(0);
     expect(script.startsWith("#!/bin/sh\n")).toBe(true);
     for (const bashism of [/\[\[/, /\bfunction\s+\w+/, /\blocal\s/, /<<</, /\$\{[A-Za-z_]+\[/, /\bsource\s/, /&>/]) expect(script, String(bashism)).not.toMatch(bashism);
+  });
+
+  it("refuses upstream administrators, userinfo and another connector publisher before contacting a server", () => {
+    for (const env of [
+      { MAUSBOT_ADMIN_URL: "https://cloud.openmausbot.com" },
+      { MAUSBOT_ADMIN_URL: "https://our.example@cloud.openmausbot.com" },
+      { MAUSBOT_CONNECTOR_IMAGE: `ghcr.io/milind-soni/mausbot-connector@sha256:${"1".repeat(64)}` },
+    ]) {
+      const result = run(["MB-1A2B-3C4D"], { env });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toMatch(/administrator|connector image/);
+    }
   });
 
   it("names the same Docker objects, labels and profiles as the connector, and waits for MausBot to fill in its address and image", () => {

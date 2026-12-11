@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { workflowSchema } from "../../shared/skill-burger/format.ts";
 import { containerExec, perBotLocalVmTarget } from "../container-computer.ts";
 import { createExecutors, shellQuote, type ExecutorContext } from "./executors.ts";
+import { guardedExecutors, type WorkflowGuard } from "./guarded-executors.ts";
 import { startRun } from "./runner.ts";
 
 const run = promisify(execFile);
@@ -16,7 +17,7 @@ afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true
 
 type CommandRunner = (command: string) => Promise<{ stdout: string }>;
 
-function harness(vm: (command: string, execute: CommandRunner) => ReturnType<ExecutorContext["internal"]>) {
+function harness(vm: (command: string, execute: CommandRunner) => ReturnType<ExecutorContext["internal"]>, allowCloud = true) {
   const cwd = mkdtempSync(join(tmpdir(), "burger-vm-fallback-"));
   roots.push(cwd);
   const attempts = join(cwd, "attempts.txt");
@@ -27,7 +28,11 @@ function harness(vm: (command: string, execute: CommandRunner) => ReturnType<Exe
     return run(process.execPath, ["-e", script, attempts]);
   };
   const calls: string[] = [];
-  const exec = createExecutors({
+  const guard: WorkflowGuard = {
+    allowed: (action, tool) => action === "file" || (action === "vm" && tool === "vm_exec") || (action === "computer" && (tool === "exec" || tool === "exec_status")),
+    approve: async (action) => action !== "computer" || allowCloud,
+  };
+  const exec = createExecutors({ cloudFallbackGuard: guard,
     botId: "b", cwd,
     async internal(_kind, path, body) {
       calls.push(path);
@@ -47,7 +52,7 @@ function harness(vm: (command: string, execute: CommandRunner) => ReturnType<Exe
   });
   return {
     calls, attempts, receipt: join(cwd, "receipt.txt"),
-    start: () => startRun({ name: "once", botId: "b", threadId: "t", sha256: "x", workflow }, { exec, events: { started() {}, ended() {} }, save() {} }),
+    start: () => startRun({ name: "once", botId: "b", threadId: "t", sha256: "x", workflow }, { exec: guardedExecutors(exec, guard), vmViaExecutor: true, events: { started() {}, ended() {} }, save() {} }),
   };
 }
 
@@ -92,6 +97,13 @@ describe("a Skill Burger's VM command fallback", () => {
     expect(h.calls).toEqual(["/api/internal/vm-exec", "/api/internal/computer/mcp"]);
     expect(readFileSync(h.attempts, "utf8")).toBe("run\n");
     expect(readFileSync(h.receipt, "utf8")).toBe("done");
+  });
+
+  it("refuses a cloud fallback without separate approval", async () => {
+    const h = harness(async () => ({ ok: false, status: 409, body: { code: "no_vm_for_turn" } }), false);
+    expect(await h.start()).toMatchObject({ ok: false, error: { type: "step_failed" } });
+    expect(h.calls).toEqual(["/api/internal/vm-exec"]);
+    expect(existsSync(h.attempts)).toBe(false);
   });
 
   it("keeps a command's nonzero VM exit as a failure", async () => {

@@ -33,6 +33,9 @@ const localizedCodeLabels = [
   "kod weryfikacyjny", "kod uwierzytelniający", "kod uwierzytelniania", "kod dostępu", "kod logowania", "hasło",
   "код подтверждения", "код аутентификации", "код авторизации", "код доступа", "код входа", "код безопасности",
   "codice di verifica", "codice di sicurezza", "codice di autenticazione", "codice di accesso", "codice d’accesso",
+  "kode autentikasi", "kode otentikasi", "kode akses", "kode verifikasi", "kode masuk", "kata sandi",
+  "รหัสยืนยัน", "รหัสตรวจสอบสิทธิ์", "รหัสการเข้าถึง", "รหัสเข้าถึง", "รหัสเข้าสู่ระบบ", "รหัสผ่าน",
+  "کد احراز هویت", "کد دسترسی", "کد تأیید", "کد ورود", "رمز عبور", "گذرواژه",
   "인증 코드", "인증 번호", "액세스 코드", "접근 코드", "접속 코드", "로그인 코드", "비밀번호",
 ].map(label => securityWords(label).replaceAll(" ", ""));
 

@@ -114,7 +114,7 @@ describe("ClaudeDriver warm summary (fake CLI)", () => {
     process.env.FAKE_CLAUDE_COMPACT_DUMP = join(scratch, "compact.json");
     process.env.FAKE_CLAUDE_DUMP = join(scratch, "turn.json");
     instance = await ClaudeDriver.create({
-      instanceId: "claude-warm-summary", displayName: "Claude", environment: {}, enabled: true,
+      instanceId: "claude-warm-summary", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true,
       config: { cli: FAKE_CLI, permissionMode: "acceptEdits" },
     });
     recorder = recordEvents(instance.adapter);

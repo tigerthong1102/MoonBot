@@ -51,7 +51,7 @@ async function replay(edit: RunMessage) {
   messages[2]!.id = "finish";
   const routes = createSkillBurgerRoutes({ root, messages: () => messages, owns: () => true, sees: () => true, botIds: () => ["lead"] });
   let runs = createSkillBurgerRuns({ root, dataDir: root });
-  const turn = { botId: "lead", threadId: "edits", cwd: root, mayEditBurgers: true, publish() {}, internal: async () => { throw new Error("unexpected external call"); } };
+  const turn = { botId: "lead", threadId: "edits", cwd: root, mayEditEveryChat: true, mayEditBot: true, publish() {}, internal: async () => { throw new Error("unexpected external call"); } };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const auth = { kind: "loopback", scopes: ["admin"] } as RequestAuth;
@@ -66,12 +66,12 @@ async function replay(edit: RunMessage) {
     return await response.json() as T;
   };
   const saved = await api<{ skill: { name: string } }>("/api/skill-burgers", { botId: "lead", threadId: "edits", summary: "Apply file edits" });
-  const read = await api<{ workflow: unknown }>(`/api/skill-burgers/${saved.skill.name}`);
+  const read = await api<{ workflow: unknown }>(`/api/skill-burgers/${saved.skill.name}?botId=lead`);
   const workflow = workflowSchema.parse(read.workflow);
   const result = await api<RunEnvelope & Json>(RUN_PATH, { name: saved.skill.name });
   const resume = async () => {
     runs = createSkillBurgerRuns({ root, dataDir: root });
-    expect(await api<RunEnvelope>(RESUME_PATH, { run: result.run, response: "The requested edits are complete." })).toMatchObject({ ok: true, status: "ok" });
+    expect(await api<RunEnvelope>(RESUME_PATH, { run: result.requiresInput!.resumeToken, response: "The requested edits are complete." })).toMatchObject({ ok: true, status: "ok" });
     expect(readFileSync(join(root, "complete.txt"), "utf8")).toBe("complete");
   };
   return { root, workflow, result, resume };

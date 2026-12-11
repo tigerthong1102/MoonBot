@@ -2,8 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
-  calendarsFromData, createConnectedReads, emailsFromData, eventsFromData, messageFromData, outlookMessageFromData, outlookMessagesFromData, profileFromData, SourceError, threadFromData, toolData,
+  READ_APPS, calendarsFromData, createConnectedReads, emailsFromData, eventsFromData, messageFromData, outlookMessageFromData, outlookMessagesFromData, profileFromData, SourceError, threadFromData, toolData,
 } from "./connected-reads.ts";
+
+import { READ_ADAPTERS } from "./connected-read-adapters.ts";
+
+it("probes each supported read adapter once", () => {
+  expect([...READ_APPS].sort()).toEqual(Object.keys(READ_ADAPTERS).sort());
+});
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./testing/fixtures/${name}.json`, import.meta.url), "utf8"));
 

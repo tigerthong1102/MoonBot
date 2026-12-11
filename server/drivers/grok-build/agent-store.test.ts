@@ -36,7 +36,7 @@ beforeEach(() => {
   scratch = mkdtempSync(join(tmpdir(), "omb-grok-agent-store-"));
   vi.stubGlobal("fetch", async (url: string) => {
     if (String(url).endsWith("/v1/me")) {
-      return new Response(JSON.stringify({ apiKeyName: "OpenMausBot", createdAt: "2026-12-01", userEmail: "paid@example.com" }), { status: 200 });
+      return new Response(JSON.stringify({ apiKeyName: "StartupBot", createdAt: "2026-12-01", userEmail: "paid@example.com" }), { status: 200 });
     }
     return new Response(JSON.stringify({ items: [{ id: "composer-2.5", displayName: "Composer 2.5" }] }), { status: 200 });
   });

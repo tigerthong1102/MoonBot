@@ -64,7 +64,7 @@ async function replay(content: string, name = "write", path = "report.txt") {
 
   const routes = createSkillBurgerRoutes({ root, messages: () => messages, owns: () => true, sees: () => true, botIds: () => ["lead"] });
   let runs = createSkillBurgerRuns({ root, dataDir: root });
-  const turn = { botId: "lead", threadId: "write-report", cwd: root, mayEditBurgers: true, publish() {}, internal: async () => { throw new Error("unexpected external call"); } };
+  const turn = { botId: "lead", threadId: "write-report", cwd: root, mayEditEveryChat: true, mayEditBot: true, publish() {}, internal: async () => { throw new Error("unexpected external call"); } };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     const auth = { kind: "loopback", scopes: ["admin"] } as RequestAuth;
@@ -80,7 +80,7 @@ async function replay(content: string, name = "write", path = "report.txt") {
     return result;
   };
   const saved = await api<{ skill: { name: string } }>("/api/skill-burgers", { botId: "lead", threadId: "write-report", summary: "Deliver the report" });
-  const read = await api<{ workflow: unknown }>(`/api/skill-burgers/${saved.skill.name}`);
+  const read = await api<{ workflow: unknown }>(`/api/skill-burgers/${saved.skill.name}?botId=lead`);
   const workflow = workflowSchema.parse(read.workflow);
   return {
     home, root, workflow, messages,
@@ -119,7 +119,7 @@ it.skipIf(process.platform === "win32")("hands a shortened Pi write to AI before
   expect(existsSync(join(h.root, "report.txt"))).toBe(false);
   expect(existsSync(join(h.root, "delivered.txt"))).toBe(false);
   writeFileSync(join(h.root, "report.txt"), content);
-  expect(await h.resume(paused.run)).toMatchObject({ ok: true, status: "ok" });
+  expect(await h.resume(paused.requiresInput!.resumeToken)).toMatchObject({ ok: true, status: "ok" });
   expect(readFileSync(join(h.root, "delivered.txt"), "utf8")).toBe(content);
 });
 

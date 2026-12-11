@@ -154,7 +154,7 @@ describe("the pause routes", () => {
     const holds = setup().make();
     const audit = vi.fn();
     const stop = vi.fn().mockRejectedValueOnce(new Error("synthetic stop failure")).mockResolvedValueOnce(1);
-    const routes = createBotHoldRoutes({ holds, audit, named: () => null, stop });
+    const routes = createBotHoldRoutes({ holds, bots: () => ["ada", "bo", "cy", "di"], audit, named: () => null, stop });
     await expect(call(routes, "POST", { kind: "all", paused: true })).rejects.toThrow("synthetic stop failure");
     expect(holds.state()).toMatchObject({ all: true });
     expect(audit).toHaveBeenCalledOnce();
@@ -165,10 +165,10 @@ describe("the pause routes", () => {
 
   it("retries held bots after the route is recreated", async () => {
     const { make } = setup();
-    const first = createBotHoldRoutes({ holds: make(), audit: vi.fn(), named: () => null, stop: async () => { throw new Error("synthetic stop failure"); } });
+    const first = createBotHoldRoutes({ holds: make(), bots: () => ["ada", "bo", "cy", "di"], audit: vi.fn(), named: () => null, stop: async () => { throw new Error("synthetic stop failure"); } });
     await expect(call(first, "POST", { kind: "all", paused: true })).rejects.toThrow();
     const stop = vi.fn().mockResolvedValue(1);
-    const restarted = createBotHoldRoutes({ holds: make(), audit: vi.fn(), named: () => null, stop });
+    const restarted = createBotHoldRoutes({ holds: make(), bots: () => ["ada", "bo", "cy", "di"], audit: vi.fn(), named: () => null, stop });
     expect(await call(restarted, "POST", { kind: "all", paused: true })).toMatchObject({ status: 200, body: { all: true, stopped: 1 } });
     expect(stop).toHaveBeenCalledWith(["ada", "bo", "cy", "di"]);
   });
@@ -177,7 +177,7 @@ describe("the pause routes", () => {
     const holds = setup().make();
     holds.set("bot", "cy", true);
     const stop = vi.fn().mockResolvedValue(1);
-    const routes = createBotHoldRoutes({ holds, audit: vi.fn(), named: () => "Fixture", stop });
+    const routes = createBotHoldRoutes({ holds, bots: () => ["ada", "bo", "cy", "di"], audit: vi.fn(), named: () => "Fixture", stop });
     await call(routes, "POST", { kind: "bot", id: "ada", paused: true });
     expect(stop).toHaveBeenLastCalledWith(["ada"]);
     await call(routes, "POST", { kind: "department", id: "Sales", paused: true });
@@ -188,7 +188,7 @@ describe("the pause routes", () => {
     const holds = setup().make();
     let fail!: (error: Error) => void;
     const stop = vi.fn().mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; })).mockResolvedValueOnce(1);
-    const routes = createBotHoldRoutes({ holds, audit: vi.fn(), named: () => null, stop });
+    const routes = createBotHoldRoutes({ holds, bots: () => ["ada", "bo", "cy", "di"], audit: vi.fn(), named: () => null, stop });
     const first = call(routes, "POST", { kind: "all", paused: true });
     await vi.waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
     expect(await call(routes, "POST", { kind: "all", paused: true })).toMatchObject({ status: 409 });

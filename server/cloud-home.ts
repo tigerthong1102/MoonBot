@@ -3,6 +3,7 @@
 // bootstrap secret (HMAC-SHA256 over method, path and query, timestamp, nonce and body hash). A valid pairing request opens
 // one ordinary pairing window; a valid health request reads the content-free health report (server/cloud-health.ts).
 // Nothing on a Cloud home is routed to a platform model gateway, except a free trial's Claude credit.
+import { upstreamServiceHost } from "../shared/service-hosts.mjs";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
@@ -68,7 +69,7 @@ function exactHttpsOrigin(raw: string | undefined, name: string): string {
     if (!raw || raw !== raw.trim()) throw new Error();
     url = new URL(raw);
   } catch { return invalid(`${name} must be an https origin`); }
-  if (url.protocol !== "https:" || url.username || url.password || (raw !== url.origin && raw !== `${url.origin}/`)) {
+  if (upstreamServiceHost(url.hostname) || url.protocol !== "https:" || url.username || url.password || (raw !== url.origin && raw !== `${url.origin}/`)) {
     invalid(`${name} must be an exact https origin with no path`);
   }
   return url.origin;

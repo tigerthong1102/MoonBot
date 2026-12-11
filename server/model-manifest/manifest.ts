@@ -12,7 +12,7 @@ import { afterLaunchSettles } from "../perf/launch-probe.ts";
 import { BUNDLED_MODEL_MANIFEST, bundledEngineCatalog, engineCatalogFrom } from "./bundled.ts";
 import { parseModelManifest, type ManifestEngine, type ManifestPrice, type ModelManifestData } from "./schema.ts";
 
-export const MODEL_MANIFEST_URL = "https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/server/model-manifest/model-manifest.json";
+export const MODEL_MANIFEST_URL = "https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/server/model-manifest/model-manifest.json";
 export const MANIFEST_DISABLE_ENV = "OMB_DISABLE_MODEL_MANIFEST_FETCH";
 export const MANIFEST_TTL_MS = 60 * 60 * 1000;
 /** GitHub's raw CDN caches about this long, so a shorter window buys nothing. */
@@ -106,7 +106,8 @@ export class ModelManifestStore {
     this.diskChecked = true;
     try {
       if (!existsSync(this.cachePath) || statSync(this.cachePath).size > this.maxBytes * 2) return;
-      const raw = JSON.parse(readFileSync(this.cachePath, "utf8")) as { fetchedAtMs?: unknown; manifest?: unknown };
+      const raw = JSON.parse(readFileSync(this.cachePath, "utf8")) as { source?: unknown; fetchedAtMs?: unknown; manifest?: unknown };
+      if (raw?.source !== MODEL_MANIFEST_URL) return;
       const parsed = parseModelManifest(raw.manifest, { nowMs: this.now });
       if (!parsed.ok) {
         this.log(`ignoring the cached manifest (${parsed.error})`);
@@ -152,7 +153,7 @@ export class ModelManifestStore {
     this.lastAttemptMs = null;
     try {
       mkdirSync(dirname(this.cachePath), { recursive: true });
-      writeFileAtomic(this.cachePath, JSON.stringify({ fetchedAtMs: now, manifest: fetched }));
+      writeFileAtomic(this.cachePath, JSON.stringify({ source: MODEL_MANIFEST_URL, fetchedAtMs: now, manifest: fetched }));
     } catch (error) {
       this.log(`could not save the downloaded model list (${message(error)})`);
     }

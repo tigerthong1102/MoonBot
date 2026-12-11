@@ -1,8 +1,6 @@
 import { openUserSignIn } from "@/lib/user-sign-in";
 import { aiTwinAvailable } from "@/lib/ai-twin";
-import { ArrowUpRight } from "lucide-react";
 import { t } from "@/lib/i18n";
-import { CLOUD_PLAN_URL } from "@/lib/app-links";
 import { allPlacesEnabled, placesWorkTogetherEnabled } from "@/lib/feature-flags";
 import { productName } from "@/lib/brand";
 import { api } from "@/state/store";
@@ -126,9 +124,7 @@ export function PlanPage() {
     return (
       <SettingsGroup block="plan">
         <SettingsRows>
-          <SettingRow title={t("settings.plan.browserTitle")} subtitle={t("settings.plan.browserLine", { app: productName() })}>
-            <a className="ui-button ui-button-primary inline-flex items-center gap-1" href={CLOUD_PLAN_URL} target="_blank" rel="noreferrer">{t("settings.plan.openBilling")}<ArrowUpRight size={12} aria-hidden="true" /></a>
-          </SettingRow>
+          <SettingRow title={t("settings.plan.browserTitle")} subtitle={t("settings.plan.browserLine", { app: productName() })}>{null}</SettingRow>
         </SettingsRows>
       </SettingsGroup>
     );

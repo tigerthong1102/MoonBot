@@ -73,7 +73,7 @@ describe("ClaudeDriver keep-warm (fake CLI)", () => {
     instance = await ClaudeDriver.create({
       instanceId: "claude-keepwarm",
       displayName: "Claude",
-      environment: {},
+      environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" },
       enabled: true,
       config: { cli: FAKE_CLI, permissionMode: "acceptEdits" },
     });

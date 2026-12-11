@@ -27,7 +27,7 @@ const INTERRUPTED_BY: Record<SignInInterruption, string> = {
 
 /** How an instance signs in (what its provider card shows): named, or told apart by the calls it offers. */
 export function signInMethodOf(inst: { authenticationMethod?: string; getAuthentication?: unknown; completeAuthentication?: unknown }): Exclude<SignInMethod, "other"> {
-  if (inst.authenticationMethod === "browser-pkce" || inst.authenticationMethod === "browser" || inst.authenticationMethod === "callback-url") return inst.authenticationMethod;
+  if (inst.authenticationMethod === "browser-pkce" || inst.authenticationMethod === "browser" || inst.authenticationMethod === "callback-url" || inst.authenticationMethod === "paste-code") return inst.authenticationMethod;
   return inst.getAuthentication && inst.completeAuthentication ? "paste-code" : inst.getAuthentication ? "device-code" : "callback-url";
 }
 

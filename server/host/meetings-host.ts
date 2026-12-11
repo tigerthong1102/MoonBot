@@ -109,6 +109,7 @@ export function createMeetingsHost(deps: MeetingsHostDeps, routeDeps: () => Meet
   });
 
   const routes = createMeetingRoutes({
+    markOutside: (threadId) => routeDeps().markOutside(threadId),
     personName: (threadId) => routeDeps().personName(threadId),
     folder: (botId, threadId) => routeDeps().folder(botId, threadId),
     outbound: () => routeDeps().outbound(),

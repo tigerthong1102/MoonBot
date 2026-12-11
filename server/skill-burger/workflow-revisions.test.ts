@@ -31,11 +31,11 @@ async function fixture() {
     { id: "s1", kind: "app", app: "gmail", tool: "GMAIL_FETCH_EMAILS", label: "Find invoices", args: { query: "invoice" } },
     { id: "s2", kind: "file", label: "Write report", path: "report.txt", content: "Invoice summary" },
   ] });
-  const saved = saveWorkflowSkill({ workflow, name: "invoice-report", origin: "lead", botIds: ["lead"], root });
+  const saved = saveWorkflowSkill({ place: { everyChat: true }, workflow, name: "invoice-report", origin: "lead", botIds: ["lead"], root });
   if ("error" in saved) throw new Error(saved.error);
   let fetches = 0;
   const turn: BurgerTurn = {
-    botId: "lead", threadId: "t", cwd, mayEditBurgers: true, publish() {},
+    botId: "lead", threadId: "t", cwd, mayEditEveryChat: true, mayEditBot: true, publish() {},
     async internal(kind, path, body) {
       expect(kind).toBe("connectors");
       expect(path).toBe("/api/internal/connectors/mcp");

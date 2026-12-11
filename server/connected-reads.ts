@@ -8,7 +8,7 @@ import { parseMcpResponse } from "./connector-tools-list.ts";
 import { READ_ADAPTER_VERSION, readAdapterFor, type ReadApp } from "./connected-read-adapters.ts";
 export type { ReadApp } from "./connected-read-adapters.ts";
 
-export const READ_APPS = ["gmail", "outlook", "outlook", "googlecalendar"] as const;
+export const READ_APPS = ["gmail", "outlook", "googlecalendar"] as const;
 
 export type MailApp = "gmail" | "outlook";
 

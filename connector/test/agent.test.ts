@@ -307,6 +307,9 @@ describe("the connector's connection to MausBot", () => {
   it("connects to the Admin's own origin over wss, and to a test Admin on loopback over ws only", () => {
     expect(connectUrl("https://cloud.example.test")).toBe("wss://cloud.example.test/api/cloud/box/v1/connect");
     expect(connectUrl("http://127.0.0.1:8123")).toBe("ws://127.0.0.1:8123/api/cloud/box/v1/connect");
+    for (const domain of ["cloud.openmausbot.com", "box.mausbot.si", "omb-cloud-staging.fly.dev"]) {
+      expect(() => adminOrigin("https://" + domain)).toThrow("is not a MausBot address");
+    }
     expect(adminOrigin("https://cloud.example.test/")).toBe("https://cloud.example.test");
     expect(() => adminOrigin("http://cloud.example.test")).toThrow("is not a MausBot address this connector may use.");
     expect(() => adminOrigin(undefined)).toThrow("The install command did not say which MausBot to connect to.");

@@ -52,7 +52,7 @@ export async function startPhoneRelayRig(): Promise<PhoneRelayRig> {
     const iat = Math.floor(Date.now() / 1000);
     const token = mintRelayToken({ v: 1, kid: "k1", hid: b64u(hostId), iid: "test-install", iat, exp: iat + 43_200 }, signingKey);
     res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({
-      token, hostId: b64u(hostId), nodes: ["relay1.openmausbot.com"], expiresAt: (iat + 43_200) * 1000, refreshAfter: (iat + 3_600) * 1000,
+      token, hostId: b64u(hostId), nodes: ["relay1.startupbot.test"], expiresAt: (iat + 43_200) * 1000, refreshAfter: (iat + 3_600) * 1000,
     }));
   });
   await new Promise<void>((resolve) => controlPlane.listen(0, "127.0.0.1", resolve));
@@ -66,6 +66,7 @@ export async function startPhoneRelayRig(): Promise<PhoneRelayRig> {
       writeFileSync(join(dir, "tunnel-account.json"), JSON.stringify({ companionInstallationCredential: credential }), { mode: 0o600 });
       const env = {
         ...verificationServerEnvironment(process.env, dir, port),
+        STARTUPBOT_RELAY_HOSTS: "relay1.startupbot.test,relay2.startupbot.test",
         OMB_PHONE_RELAY: "1",
         OMB_PHONE_RELAY_URL: relay.url,
         OMB_CONTROL_PLANE_URL: `http://127.0.0.1:${(controlPlane.address() as AddressInfo).port}`,

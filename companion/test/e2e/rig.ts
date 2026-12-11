@@ -108,6 +108,7 @@ export async function startRig(relayUrl: (signingPublicKey: Buffer) => Promise<s
   const dir = mkdtempSync(join(tmpdir(), "omb-e2e-sidecar-"));
   const sidecar: ChildProcess = spawn(process.execPath, [ENTRY], {
     env: {
+      STARTUPBOT_RELAY_HOSTS: "relay1.startupbot.test,relay2.startupbot.test",
       PATH: process.env.PATH,
       HOME: dir,
       OMB_PORT: String(harness.port),
@@ -146,7 +147,7 @@ export async function startRig(relayUrl: (signingPublicKey: Buffer) => Promise<s
     if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
     return (await res.json()) as State;
   };
-  await control("PUT", "/e2e/relay", { hostId: hid, nodes: ["relay1.openmausbot.com"], relayToken: relayToken() });
+  await control("PUT", "/e2e/relay", { hostId: hid, nodes: ["relay1.startupbot.test"], relayToken: relayToken() });
   await waitFor(async () => (await control("GET", "/state")).e2e.relay === "connected", 10_000);
   const transportKey = (state: State) => fromB64u(state.e2e.descriptor!.k)!;
   return {

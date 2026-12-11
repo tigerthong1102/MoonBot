@@ -1,3 +1,4 @@
+import { configuredRelayUrl } from "./relay-policy.ts";
 import { b64u, type Bytes } from "./bytes.ts";
 import { encodePayload1, MAX_RECORD_BYTES, newConn, NoiseError, phoneHello, TRANSPORT_DIRECT, TRANSPORT_RELAY, type SessionKeys } from "./noise.ts";
 import { decodeFrame, encodeFrame, GO_AWAY, Mux, PING_INTERVAL_MS, PING_TIMEOUT_MS, YamuxError, type Frame } from "./yamux.ts";
@@ -55,7 +56,7 @@ interface Timers {
 }
 
 export interface DialOptions extends Timers {
-  /** `ws://host:port/v1/e2e` for Wi-Fi and Tailscale, `wss://relayN.openmausbot.com/v1/phone` for the relay. The direct
+  /** `ws://host:port/v1/e2e` for Wi-Fi and Tailscale, `wss://<configured-node>/v1/phone` for the relay. The direct
    * route refuses any Origin header (README section 4), so a web page always goes through the relay. */
   url: string;
   /** The pinned transport key `T.pub`. */
@@ -92,6 +93,7 @@ export interface E2EStream {
 /** Rejects with SessionClosed (the close code) or a NoiseError (a hard stop: the computer could not be verified). */
 export async function dial(options: DialOptions): Promise<PhoneSession> {
   const { relay } = options;
+  if (relay && !configuredRelayUrl(options.url)) throw new Error("Relay URL is not configured");
   const hello = phoneHello(
     { remoteStatic: options.remoteStatic, psk: options.psk, transport: relay ? TRANSPORT_RELAY : TRANSPORT_DIRECT },
     encodePayload1(newConn(), options.app),

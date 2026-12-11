@@ -98,7 +98,7 @@ const admin = who === "admin", audience = whatsNewAudience(ACCOUNT);
 const carousel = whatsNew ? whatsNewCarousel({ plans: admin ? "none" : whatsNewView(ACCOUNT, OFFER), teamSold: true,
   server: !admin, modelgo: false, addKey: true,
   together: !admin && audience !== "none" && params.get("together") !== "0",
-  team: admin ? { kind: "invite", url: "https://cloud.openmausbot.com/team/t1/people?invite=1" } : who === "team" ? { kind: "got-it" } : { kind: "start", inApp: who === "own", url: "" } }) : null;
+  team: admin ? { kind: "invite", url: "https://cloud.example.test/team/t1/people?invite=1" } : who === "team" ? { kind: "got-it" } : (who === "own" ? { kind: "start", inApp: true } : { kind: "got-it" }) }) : null;
 const noop = () => {};
 
 /** The slide asked for, as the person gets there: its dot; and the list switch turned off for whats-new-off. */

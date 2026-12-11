@@ -34,18 +34,46 @@ const threadMessages = async (threadId: string): Promise<Array<{ kind: string; c
   (await api("GET", `/api/threads/${threadId}/messages`)).body.messages ?? [];
 
 /** The fake CLI's ask socket, from the dump of the one Claude turn this test runs. */
-async function connectBroker(): Promise<Socket> {
+async function brokerCandidates(): Promise<string[]> {
   const dumpPath = join(home, "dump.json");
   let path = "";
   await expect.poll(() => {
     try { path = JSON.parse(readFileSync(dumpPath, "utf8")).askSocket ?? ""; } catch { path = ""; }
-    return Boolean(path) && existsSync(path);
+    return Boolean(path);
   }, { timeout: 20_000 }).toBe(true);
-  return await new Promise<Socket>((resolve, reject) => {
-    const conn = connect(path);
-    conn.once("connect", () => resolve(conn));
-    conn.once("error", reject);
-  });
+  return [path];
+}
+
+async function connectBroker(paths: string[], timeout = 20_000, dial: (path: string) => Socket = connect) {
+  const deadline = performance.now() + timeout;
+  const signal = AbortSignal.timeout(timeout);
+  const failures = new Map<string, string>();
+  while (!signal.aborted && performance.now() < deadline) {
+    for (const path of paths) {
+      if (performance.now() >= deadline || signal.aborted) break;
+      let socket: Socket | undefined;
+      try {
+        // A Unix socket path can exist between bind and listen.
+        statSync(path);
+        socket = dial(path);
+        let failure: Error | undefined;
+        socket.on("error", error => { failure ??= error; });
+        await once(socket, "connect", { signal });
+        return { socket, check() { if (failure) throw failure; } };
+      } catch (error) {
+        socket?.destroy();
+        if (signal.aborted && (error as Error).name === "AbortError") {
+          failures.set(path, "ETIMEDOUT");
+          break;
+        }
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code !== "ENOENT" && code !== "ECONNREFUSED") throw error;
+        failures.set(path, code);
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, Math.min(50, Math.max(0, deadline - performance.now()))));
+  }
+  throw new Error(`Broker connection timed out: ${Array.from(failures, ([path, code]) => path + " " + code).join(", ")}`);
 }
 
 it("waits for a bound broker to listen and disposes each failed connection", async () => {
@@ -132,7 +160,7 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
       instances: {
         claude: {
           driver: "claudeAgent",
-          environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate, FAKE_CLAUDE_DUMP: join(home, "dump.json") },
+          environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate, FAKE_CLAUDE_DUMP: join(home, "dump.json") },
           // acceptEdits: a Bash ask reaches OpenMausBot through the SDK, as a real tool call's would.
           config: { cli: FAKE_CLAUDE, permissionMode: "acceptEdits" },
         },
@@ -204,7 +232,7 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
       timeout: 20_000,
     }).toBe(true);
 
-    const broker = await connectBroker(brokerCandidates());
+    const broker = await connectBroker(await brokerCandidates());
     try {
       const steer = await api("POST", `/api/bots/${bot.id}/messages`, { text: "continue", threadId: runThreadId });
       expect(steer.status).toBe(202);

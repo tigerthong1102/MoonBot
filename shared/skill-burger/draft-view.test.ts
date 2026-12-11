@@ -62,15 +62,20 @@ describe("the person's choices", () => {
     expect(result.steps[0]).toMatchObject({ prompt: "Summarize {target}." });
   });
 
-  it("rejects swaps that would overwrite renamed input references", () => {
-    expect(applyChoices(workflow, { inputs: { url: { name: "page" }, page: { name: "url" } } })).toEqual({ error: "There is already an input named page." });
+  it("swaps names without changing the original input used by each step", () => {
+    const swapped = applyChoices(workflow, { inputs: { url: { name: "page" }, page: { name: "url" } } }) as Workflow;
+    expect(swapped.args).toEqual({ page: workflow.args.url, url: workflow.args.page });
+    expect(swapped.steps.find(step => step.id === "s2_write")).toMatchObject({ prompt: "Write it for {page}." });
+    expect(swapped.steps.find(step => step.id === "s3")).toMatchObject({ url: { $arg: "url" } });
   });
 
-  it("rejects chained renames in either input order", () => {
+  it("resolves chained renames simultaneously regardless of declaration order", () => {
     const choices = { inputs: { url: { name: "page" }, page: { name: "feed" } } };
-    expect(applyChoices(workflow, choices)).toEqual({ error: "There is already an input named page." });
-    const reversed = { ...workflow, args: { page: workflow.args.page!, url: workflow.args.url! } };
-    expect(applyChoices(reversed, choices)).toEqual({ error: "There is already an input named page." });
+    for (const args of [workflow.args, { page: workflow.args.page!, url: workflow.args.url! }]) {
+      const changed = applyChoices({ ...workflow, args }, choices) as Workflow;
+      expect(changed.args).toEqual({ page: workflow.args.url, feed: workflow.args.page });
+      expect(changed.steps.find(step => step.id === "s3")).toMatchObject({ url: { $arg: "feed" } });
+    }
   });
 
   const boundedFields = [

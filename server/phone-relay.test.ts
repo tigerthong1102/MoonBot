@@ -21,12 +21,14 @@ import { requestSource, resolveRequestAuth } from "./request-auth.ts";
 import { createUpgrades, type Upgrades } from "./routes/upgrades.ts";
 import { SessionRegistry } from "./sessions.ts";
 
+process.env.STARTUPBOT_RELAY_HOSTS = "relay1.startupbot.test,relay2.startupbot.test";
+
 const SERVER_VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 
 const signingKey = generateKeyPairSync("ed25519").privateKey;
 const secondSigningKey = generateKeyPairSync("ed25519").privateKey;
 const keys = new Map([["k1", ed25519RawPublicKey(signingKey)]]);
-const NODE = "relay1.openmausbot.com";
+const NODE = "relay1.startupbot.test";
 
 const cleanup: Array<() => unknown> = [];
 afterEach(async () => {

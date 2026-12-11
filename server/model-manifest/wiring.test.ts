@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 import { DATA_DIR } from "../config.ts";
 import { BUNDLED_MODEL_MANIFEST } from "./bundled.ts";
-import { modelManifestCachePath } from "./manifest.ts";
+import { MODEL_MANIFEST_URL, modelManifestCachePath } from "./manifest.ts";
 
 // The store is one per process and the drivers read it as they load, so its cache is seeded before they are imported,
 // as a later start of the app would find it.
@@ -12,7 +12,7 @@ const newer = new Date(Date.now() + 60_000).toISOString();
 const path = modelManifestCachePath(DATA_DIR);
 mkdirSync(dirname(path), { recursive: true });
 writeFileSync(path, JSON.stringify({
-  fetchedAtMs: Date.now(),
+  source: MODEL_MANIFEST_URL, fetchedAtMs: Date.now(),
   manifest: {
     version: 1,
     updatedAt: newer,

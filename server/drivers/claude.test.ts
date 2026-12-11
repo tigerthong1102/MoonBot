@@ -12,6 +12,7 @@ import { sumNativeTurnResults } from "./claude-turn-result.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { rebuiltSessionNotice } from "../resume-recovery.ts";
 import { ephemeralWorkspaceTokenPath } from "../workspace-backup-policy.ts";
+import { CLAUDE_SDK_INSTALL, CLAUDE_SDK_PACKAGE, CLAUDE_SDK_VERSION } from "./claude-sdk.ts";
 import { CLAUDE_SDK_SETUP } from "./claude-sdk-payer.ts";
 import { FAKE_CLI } from "../testing/claude-driver-turns.ts";
 
@@ -454,6 +455,29 @@ describe("ClaudeDriver snapshot auth (fake CLI)", () => {
     await expect(instance.adapter.sendTurn({ threadId: "no-sdk-payer", text: "hello" })).rejects.toThrow(CLAUDE_SDK_SETUP);
     expect(instance.startAuthentication).toBeUndefined();
     expect(instance.signOut).toBeUndefined();
+  });
+
+  it("rejects an incorrectly identified operator SDK before executing it, even with a payer", async () => {
+    const sdkDir = mkdtempSync(join(tmpdir(), "startupbot-sdk-selection-"));
+    const marker = join(sdkDir, "loaded");
+    vi.stubEnv("STARTUPBOT_CLAUDE_AGENT_SDK_DIR", sdkDir);
+    try {
+      instance = await ClaudeDriver.create({
+        instanceId: "selected-sdk", enabled: true, displayName: "Fixture",
+        environment: { ANTHROPIC_API_KEY: "synthetic-test-key" },
+        config: { cli: FAKE_CLI, permissionMode: "acceptEdits" },
+      });
+      writeFileSync(join(sdkDir, "sdk.mjs"), `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(marker)}, "loaded");`);
+      for (const [name, version] of [["unrelated-package", CLAUDE_SDK_VERSION], [CLAUDE_SDK_PACKAGE, "0.0.0"]]) {
+        writeFileSync(join(sdkDir, "package.json"), JSON.stringify({ name, version }));
+        expect(await instance.snapshot()).toMatchObject({ state: "unavailable", reason: CLAUDE_SDK_INSTALL });
+        await expect(instance.adapter.sendTurn({ threadId: "wrong-sdk", text: "hello" })).rejects.toThrow(CLAUDE_SDK_INSTALL);
+        expect(existsSync(marker)).toBe(false);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      await removeTempDir(sdkDir);
+    }
   });
 
   it("leaves a signed-in person's terminal account file untouched", async () => {

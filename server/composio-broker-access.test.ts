@@ -17,6 +17,14 @@ afterEach(() => {
   setManagedBrokerAccess(null);
 });
 
+it.each(["https://mcp.mausbot.com", "https://openmausbot-composio.milindsoni201.workers.dev"])("refuses a credential update for the upstream service %s before sending a request", (url) => {
+  const send = vi.fn();
+  vi.stubGlobal("fetch", send);
+  expect(() => setManagedBrokerAccess({ url, token: access.token })).toThrow("must be operated for this StartupBot installation");
+  expect(brokerAccess()).toEqual(access);
+  expect(send).not.toHaveBeenCalled();
+});
+
 describe("eraseManagedBrokerInstallation", () => {
   it("calls the erase route with the installation token, then forgets the token", async () => {
     const fetchMock = broker(answer(200, { erased: true, sharedUserKept: false }));

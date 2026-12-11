@@ -98,13 +98,13 @@ it("keeps its hosted route available when the device port is busy and accepts Wi
   const busy = createServer();
   await new Promise<void>(resolve => busy.listen(0, "127.0.0.1", resolve));
   const phonePort = (busy.address() as { port: number }).port;
-  const controlPort = await freePort();
+  const [controlPort, backendPort, webhookPort] = await freePorts(3);
   const token = "a".repeat(43);
   const child = spawn(process.execPath, [ENTRY], {
     env: {
       PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, HOME: home, USERPROFILE: home,
       OMB_COMPANION_DIR: home, OMB_COMPANION_NAME: "Fixture", OMB_COMPANION_ROUTES: "", OMB_COMPANION_BONJOUR: "0",
-      OMB_PORT: String(await freePort()), OMB_WEBHOOK_PORT: String(await freePort()),
+      OMB_PORT: String(backendPort), OMB_WEBHOOK_PORT: String(webhookPort),
       OMB_COMPANION_PORT: String(phonePort), OMB_CONTROL_PORT: String(controlPort), OMB_CONTROL_TOKEN: token,
       OMB_COMPANION_HOSTED_URL: "https://phone.example.test",
     },

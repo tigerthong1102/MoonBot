@@ -270,7 +270,7 @@
           },
           "resume": {
             "type": "string",
-            "maxLength": 64
+            "maxLength": 100
           },
           "response": {
             "type": "string"
@@ -1230,6 +1230,9 @@
           },
           "message_id": {
             "type": "string"
+          },
+          "offset": {
+            "type": "integer"
           }
         }
       }
@@ -1514,7 +1517,8 @@
               "file_changed",
               "process_running",
               "process_gone",
-              "bot_idle"
+              "bot_idle",
+              "run_finished"
             ]
           },
           "url": {
@@ -1531,6 +1535,10 @@
           },
           "bot": {
             "type": "string"
+          },
+          "run_id": {
+            "type": "string",
+            "maxLength": 128
           },
           "follow_up": {
             "type": "string"
@@ -1844,7 +1852,8 @@
             "type": "string",
             "enum": [
               "other-computers",
-              "ai-sign-in"
+              "ai-sign-in",
+              "clear-messages"
             ]
           },
           "theme": {

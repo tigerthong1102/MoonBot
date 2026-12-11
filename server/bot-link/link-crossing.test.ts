@@ -19,7 +19,7 @@ const WEBHOOK = { triggerSource: "webhook" as const, eventSource: "app" as const
 const webhookOpener = (threadId: string): HandoffOpener => ({ requester: { kind: "routine_run", runId: "run-1", botId: "writer", threadId }, origin: { kind: "outside", source: "webhook", ref: "routine-1" } });
 
 describe("with the person's places not yet working together (the flag off)", () => {
-  it("sends as it always has: a webhook's run, a guest's turn, a key's conversation, a place others sign in to, and every word as written", async () => {
+  it("confines known outside work and still sends the owner’s work over an existing link", async () => {
     const computer = place("computer");
     computer.asks("cloud", ATLAS);
     computer.facts.single = false;
@@ -27,16 +27,19 @@ describe("with the person's places not yet working together (the flag off)", () 
     computer.facts.guests.add("guest-chat");
     computer.facts.keys.add("key-chat");
     const said = `Deploy with --token ${TOKEN}.`;
-    for (const threadId of ["hook-chat", "guest-chat", "key-chat", "writer-chat"]) {
+    for (const threadId of ["hook-chat", "guest-chat", "key-chat"]) {
       const answer = await computer.coordinate(["Atlas"], `${said} (${threadId})`, { address: { botId: "writer", threadId }, call: { thread: "new" } });
-      expect(JSON.stringify(answer.body)).not.toMatch(/not sent|masked/u);
+      expect(JSON.stringify(answer.body), threadId).toContain(LINK_NOT_OWNERS);
     }
+    const owner = await computer.coordinate(["Atlas"], said, { address: { botId: "writer", threadId: "writer-chat" }, call: { thread: "new" } });
+    expect(JSON.stringify(owner.body)).not.toMatch(/not sent|masked/u);
     // Queued as a room's turn is, under a root a webhook's run opened.
     computer.coordinator.beginTurn({ id: "hook-root", address: { botId: "writer", threadId: "hook-chat" }, brief: "x", level: "full", opener: webhookOpener("hook-chat") });
     computer.coordinator.enqueue({ botId: "writer", threadId: "hook-chat" }, "hook-root", undefined, { botId: linkedId(keyOf("cloud"), "atlas"), threadId: `${linkedId(keyOf("cloud"), "atlas")}:hook` }, said, { mode: "work", reply: "poll", thread: "standing" });
     computer.coordinator.endTurn("hook-root", { ok: true, text: "" });
-    await until(() => computer.handoffsTo("cloud").length === 5, "all five went");
-    expect(computer.handoffsTo("cloud").map((frame) => frame.text).sort()).toEqual([said, ...["hook-chat", "guest-chat", "key-chat", "writer-chat"].map((threadId) => `${said} (${threadId})`)].sort());
+    await until(() => computer.handoffsTo("cloud").length === 1, "the owner's handoff went");
+    await settle();
+    expect(computer.handoffsTo("cloud").map((frame) => frame.text)).toEqual([said]);
 
     computer.setRun((node) => (node.botId === "writer" ? { ok: true, text: `The key is ${TOKEN}.` } : undefined));
     await computer.takes("cloud", "h-1");

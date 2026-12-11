@@ -1,17 +1,13 @@
-// The official Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`), driving the person's own installed `claude`.
-// Its bundled Claude Code binaries are never installed (pnpm-workspace.yaml): every query names the installed CLI as
-// `pathToClaudeCodeExecutable` and is started through `spawnClaudeCodeProcess`, so OpenMausBot's own spawn (bot box,
-// engine home, process group) applies. The packaged app loads the SDK from the native module tree outside ASAR,
-// unmodified with its LICENSE.md (scripts/prepare-duckdb.mjs).
-import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
+// StartupBot runs the operator's SDK with their separately installed Claude CLI.
+import { readFileSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { ChildProcessByStdio } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
 
 import type * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
 import type { Options, Query, SDKMessage, SDKUserMessage, SpawnOptions } from "@anthropic-ai/claude-agent-sdk";
 
-import { nativeRequire } from "../data/engine.ts";
 import { killCliTree, spawnCli, type CliOwner, type CliSpawnOptions } from "../procs.ts";
 
 export type { Options as ClaudeQueryOptions, Query as ClaudeQuery, SDKMessage, SDKUserMessage };
@@ -22,25 +18,30 @@ export const CLAUDE_SDK_PACKAGE = "@anthropic-ai/claude-agent-sdk";
  * call of its own (`generate_session_title`, Claude Code 2.1.337), while OpenMausBot names its conversations already. */
 export const CLAUDE_SESSION_TITLE = "StartupBot";
 
-let loading: Promise<ClaudeSdkModule> | null = null;
+export const CLAUDE_SDK_VERSION = "0.3.321";
+export const CLAUDE_SDK_INSTALL = `Set STARTUPBOT_CLAUDE_AGENT_SDK_DIR to the absolute directory of your installed ${CLAUDE_SDK_PACKAGE}@${CLAUDE_SDK_VERSION} package and restart StartupBot.`;
 
-/** The npm distribution vendors the JS SDK. Desktop and container builds stage it outside the server bundle. */
-export function loadClaudeSdk(): Promise<ClaudeSdkModule> {
-  loading ??= (async () => {
-    let entry: string;
-    try {
-      entry = createRequire(import.meta.url).resolve("#startupbot-claude-sdk");
-    } catch {
-      try {
-        entry = nativeRequire().resolve(CLAUDE_SDK_PACKAGE);
-      } catch {
-        entry = createRequire(import.meta.url).resolve(CLAUDE_SDK_PACKAGE);
-      }
-    }
-    return (await import(pathToFileURL(entry).href)) as ClaudeSdkModule;
-  })();
-  loading.catch(() => { loading = null; });
-  return loading;
+export function claudeSdkEntry(): string | undefined {
+  // The source checkout ships the SDK as a development dependency. A release
+  // resolves only the installation its operator selected.
+  const source = fileURLToPath(import.meta.url);
+  const directory = process.env.STARTUPBOT_CLAUDE_AGENT_SDK_DIR ??
+    (source.endsWith("claude-sdk.ts") ? join(dirname(source), "../../node_modules", CLAUDE_SDK_PACKAGE) : undefined);
+  if (!directory || !isAbsolute(directory)) return undefined;
+  try {
+    const manifest = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
+    if (manifest.name !== CLAUDE_SDK_PACKAGE || manifest.version !== CLAUDE_SDK_VERSION) return undefined;
+    const entry = join(directory, "sdk.mjs");
+    return statSync(entry).isFile() ? entry : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function loadClaudeSdk(): Promise<ClaudeSdkModule> {
+  const entry = claudeSdkEntry();
+  if (!entry) throw new Error(CLAUDE_SDK_INSTALL);
+  return await import(pathToFileURL(entry).href) as ClaudeSdkModule;
 }
 
 const SCRIPT_EXTENSIONS = [".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".mts"];

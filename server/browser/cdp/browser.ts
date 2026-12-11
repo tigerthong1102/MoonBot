@@ -341,6 +341,11 @@ export class CdpBrowser implements PageHost {
     for (const info of targetInfos) this.#pages.get(info.targetId)?.updateInfo(info);
   }
 
+  /** Pages Chrome has attached that are still being set up, such as a popup a click just opened. */
+  settingUp(): CdpPage[] {
+    return [...this.#pages.values()].filter((page) => !page.closed && !this.#ready.has(page));
+  }
+
   async waitForPopups(openerId: string, timeoutMs: number): Promise<void> {
     if (this.#options.ownTabsOnly || timeoutMs <= 0) return;
     const deadline = Date.now() + timeoutMs;

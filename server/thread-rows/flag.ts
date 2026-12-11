@@ -16,7 +16,7 @@ import { DATA_DIR } from "../config.ts";
 import { RemoteJsonFile, type RemoteFileOptions } from "../announcements/remote-file.ts";
 
 export const THREAD_ROWS_FLAG_FILE = "announcements/thread-rows.json";
-export const THREAD_ROWS_FLAG_URL = `https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/${THREAD_ROWS_FLAG_FILE}`;
+export const THREAD_ROWS_FLAG_URL = `https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/${THREAD_ROWS_FLAG_FILE}`;
 /** A list of versions and a flag: a few hundred bytes. */
 export const THREAD_ROWS_FLAG_MAX_BYTES = 16 * 1024;
 

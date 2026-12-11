@@ -46,7 +46,7 @@ export async function requestFileUpload(cfg: AppConfig, request: FileUploadReque
   const broker = apiKey ? null : as ?? brokerAccess();
   if (!apiKey && !broker) throw new Error("connected apps are unavailable");
   const response = await fetch(apiKey ? `${apiBase()}/files/upload/request` : `${broker!.url}/v1/files/upload`, {
-    method: "POST",
+    method: "POST", redirect: "error",
     headers: apiKey ? projectHeaders(apiKey, true) : { authorization: `Bearer ${broker!.token}`, "content-type": "application/json" },
     body: JSON.stringify(request),
     signal: AbortSignal.timeout(30_000),

@@ -29,10 +29,10 @@ async function fixture(sales: boolean) {
     { id: "quiet", kind: "file", label: "Only for another result", path: "quiet.txt", content: "must not run", when: { $step: "s1", op: "eq", value: "another result" } },
     { id: "s2", kind: "file", label: "Finish", path: "finished.txt", content: "finished" },
   ] });
-  const saved = saveWorkflowSkill({ root, name: "route-request", origin: "lead", botIds: ["lead"], workflow });
+  const saved = saveWorkflowSkill({ place: { everyChat: true }, root, name: "route-request", origin: "lead", botIds: ["lead"], workflow });
   if ("error" in saved) throw new Error(saved.error);
   const runs = createSkillBurgerRuns({ root, dataDir: root });
-  const route = runs.internalRoutes({ botId: "lead", threadId: "requests", cwd: root, mayEditBurgers: true, publish() {}, internal: async () => { throw new Error("unexpected internal call"); } });
+  const route = runs.internalRoutes({ botId: "lead", threadId: "requests", cwd: root, mayEditEveryChat: true, mayEditBot: true, publish() {}, internal: async () => { throw new Error("unexpected internal call"); } });
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (!await dispatchRoutes([route], { req, res, url, path: url.pathname, method: req.method ?? "GET", auth: {} as RequestAuth, json, readBody })) json(res, 404, {});
@@ -44,7 +44,7 @@ async function fixture(sales: boolean) {
     const response = await fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     return { status: response.status, body: await response.json() as T };
   };
-  const read = () => readWorkflowSkill(saved.name, root)!.workflow;
+  const read = () => readWorkflowSkill({ everyChat: true }, saved.name, root)!.workflow;
   const edit = async (change: object) => {
     const response = await post<{ undo: string; error?: string }>(EDIT_PATH, { name: saved.name, ...change });
     expect(response.status, response.body.error).toBe(200);
@@ -68,7 +68,7 @@ async function fixture(sales: boolean) {
     expect(response.status).toBe(200);
     for (const answer of answers) {
       expect(response.body).toMatchObject({ ok: true, status: "needs_input", requiresInput: { type: "decide" } });
-      response = await post<RunEnvelope>(RESUME_PATH, { run: response.body.run, response: answer });
+      response = await post<RunEnvelope>(RESUME_PATH, { run: response.body.requiresInput!.resumeToken, response: answer });
       expect(response.status).toBe(200);
     }
     expect(response.body).toMatchObject({ ok: true, status: "ok" });

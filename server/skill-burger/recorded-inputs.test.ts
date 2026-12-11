@@ -25,7 +25,7 @@ afterEach(async () => {
 const recordedEmail = "new@example.com";
 const priorEmail = "old@example.com";
 const runCall = (id: string, output: string): RunMessage => ({
-  id, role: "bot", kind: "activity", tool: { name: "mcp__agents__run_workflow", input: "{}", output, ok: true, itemId: id },
+  id, role: "bot", kind: "activity", tool: { name: "mcp__agents__run_workflow", input: id === "resumed" ? JSON.stringify({ resume: "recorded-run.pause" }) : "{}", output, ok: true, itemId: id },
 });
 
 async function fixture(kind: "paths" | "fix", action?: RunMessage) {
@@ -33,7 +33,7 @@ async function fixture(kind: "paths" | "fix", action?: RunMessage) {
   roots.push(root);
   const messages: RunMessage[] = [
     { id: "ask", role: "user", kind: "text", text: `Add the invoice status for ${recordedEmail}` },
-    runCall("handed", kind === "fix" ? "The Skill Burger stopped at s2, resume recorded-run" : "The Skill Burger needs this case, resume recorded-run"),
+    runCall("handed", kind === "fix" ? 'The Skill Burger stopped. Workflow failure: {"step":"s2"}; resume recorded-run' : 'The Skill Burger needs this case. Workflow case: {"step":"d1","case":"added"}; resume recorded-run'),
     action ?? { id: "sent", role: "bot", kind: "activity", tool: {
       name: "mcp__composio__COMPOSIO_MULTI_EXECUTE_TOOL", itemId: "sent", ok: true,
       input: JSON.stringify({ tools: [{ tool_slug: "GMAIL_SEND_EMAIL", arguments: { recipient_email: recordedEmail, subject: "Report" } }] }),
@@ -75,7 +75,7 @@ it.each([
       { id: "s2", kind: "file", label: "Finish", path: "complete.txt", content: "done" },
     ],
   });
-  expect((await api("/api/skill-burgers", { name: "reports", botId: "lead", workflow: original })).status).toBe(201);
+  expect((await api("/api/skill-burgers", { name: "reports", everyChat: true, botId: "lead", workflow: original })).status).toBe(201);
   const changed = await api(`/api/skill-burgers/reports/${kind}`, {
     runBotId: "lead", threadId: "t", run: "recorded-run", ...(kind === "paths" ? { decide: "d1", case: "added" } : { step: "s2" }),
   });
@@ -101,7 +101,7 @@ it.each([
     let result = await startRun({ name: "reports", botId: "lead", threadId: label, sha256: changed.body.skill.sha256, workflow, args }, deps);
     if (kind === "paths") {
       expect(result.requiresInput?.type).toBe("decide");
-      const saved = createRunStates(states).take(result.requiresInput!.resumeToken, "lead");
+      const saved = createRunStates(states).take(result.requiresInput!.resumeToken, "lead", label);
       expect(saved).not.toBeNull();
       result = await resumeRun(saved!, "added", deps);
     }
@@ -131,7 +131,7 @@ it.skipIf(process.platform === "win32")("keeps a recorded fix's command input se
     { id: "s1", kind: "file", label: "Existing", path: "existing.txt", content: { $arg: "email" } },
     { id: "s2", kind: "file", label: "Finish", path: "complete.txt", content: "done" },
   ] });
-  expect((await api("/api/skill-burgers", { name: "addresses", workflow: original })).status).toBe(201);
+  expect((await api("/api/skill-burgers", { name: "addresses", everyChat: true, workflow: original })).status).toBe(201);
   const changed = await api("/api/skill-burgers/addresses/fix", { runBotId: "lead", threadId: "t", run: "recorded-run", step: "s2" });
   expect(changed.status).toBe(200);
   const { workflow } = (await api("/api/skill-burgers/addresses")).body;

@@ -11,11 +11,13 @@ import {
 } from "./e2e-identity.mjs";
 import { createRelayTokenService, validRelayGrant } from "./relay-token.mjs";
 
+process.env.STARTUPBOT_RELAY_HOSTS = "relay1.startupbot.test,relay2.startupbot.test";
+
 const HOST_ID = "lz81isB3BuNV6rHgYgG3Wg";
 const grant = (overrides = {}) => ({
   token: "eyJ2IjoxfQ.c2lnbmF0dXJl",
   hostId: HOST_ID,
-  nodes: ["relay1.openmausbot.com", "relay2.openmausbot.com"],
+  nodes: ["relay1.startupbot.test", "relay2.startupbot.test"],
   expiresAt: 10 * 60 * 60_000,
   refreshAfter: 60 * 60_000,
   ...overrides,

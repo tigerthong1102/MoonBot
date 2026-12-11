@@ -4,6 +4,7 @@ import type { Connect, Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { engineRendererGuard } from "./scripts/verify-engine-payload.mjs";
 import { DurationSequencer } from "./scripts/testing/duration-sequencer.ts";
 import { hostE2eOnly, portableE2eFiles } from "./scripts/testing/host-e2e.ts";
 import { hostTimeout } from "./server/testing/host-timeout.ts";
@@ -45,8 +46,8 @@ const include = [
   "scripts/**/*.test.ts",
 ];
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), railPage()],
+export default defineConfig(({ command, mode }) => ({
+  plugins: [react(), tailwindcss(), railPage(), engineRendererGuard],
   build: {
     rollupOptions: {
       input: { index: page("./index.html"), rail: page("./rail.html") },
@@ -72,6 +73,8 @@ export default defineConfig({
   },
   define: {
     __APP_VERSION__: JSON.stringify(version),
+    __STARTUPBOT_RELAY_HOSTS__: JSON.stringify(command === "serve" && mode === "test" && process.env.VITEST === "true" ? "relay1.startupbot.test,relay2.startupbot.test" : process.env.STARTUPBOT_RELAY_HOSTS ?? ""),
+    __STARTUPBOT_TEST_RELAY__: JSON.stringify(command === "serve" && mode === "test" && process.env.VITEST === "true"),
   },
   test: {
     environment: "node",
@@ -127,4 +130,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

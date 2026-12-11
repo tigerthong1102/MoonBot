@@ -174,8 +174,8 @@ export async function syncCodexInstructions(
   const hadRoster = typeof previous?.roster === "string" && previous.roster !== EMPTY_DIGEST;
   const legacyUnchanged = previous !== null && previous.roster === undefined && roster !== "" && previous.instructions === fullFingerprint;
   const instructionsChanged = resumed && previous?.instructions !== fingerprint && !legacyUnchanged;
-  const replacement = "The following replaces the previous developer instruction block supplied by OpenMausBot, including its native configured rules and bot-specific instructions. Other Codex instructions and permissions still apply.\n\n"
-    + (instructions || "No OpenMausBot bot-specific instructions remain.");
+  const replacement = "The following replaces the previous developer instruction block supplied by StartupBot, including its native configured rules and bot-specific instructions. Other Codex instructions and permissions still apply.\n\n"
+    + (instructions || "No StartupBot bot-specific instructions remain.");
   if (canReset && instructionsChanged && injected + replacement.length > CODEX_INJECTED_CHAR_LIMIT) {
     // Superseded blocks stay in the thread until codex compacts, so another injection would only push the
     // provider's system prompt past its cap; the driver's fresh-session recovery is the only cleanup. Only a changed

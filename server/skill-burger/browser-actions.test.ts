@@ -36,9 +36,9 @@ function savedRun(actions: RunMessage[]) {
   ];
   const draft = draftWorkflow(messages)!;
   const name = "browser-actions", botId = "browser-actions-bot";
-  const saved = saveWorkflowSkill({ root, name, origin: botId, botIds: [botId], workflow: draft.workflow });
+  const saved = saveWorkflowSkill({ place: { everyChat: true }, root, name, origin: botId, botIds: [botId], workflow: draft.workflow });
   if ("error" in saved) throw new Error(saved.error);
-  const found = readWorkflowSkill(name, root)!;
+  const found = readWorkflowSkill({ everyChat: true }, name, root)!;
   const opened: unknown[] = [];
   const deps: RunDeps = {
     exec: createExecutors({ botId, cwd: root, internal: async (kind, path, body) => {
@@ -53,7 +53,7 @@ function savedRun(actions: RunMessage[]) {
   return {
     workflow: found.workflow, opened,
     start: () => startRun({ name, botId, threadId: "form-thread", sha256: saved.sha256, workflow: found.workflow }, deps),
-    resume: (id: string) => resumeRun(createRunStates(join(root, "runs")).take(id, botId)!, "Completed the requested browser action.", deps),
+    resume: (id: string) => resumeRun(createRunStates(join(root, "runs")).take(id, botId, "form-thread")!, "Completed the requested browser action.", deps),
     noted: () => existsSync(join(root, "done.txt")),
     note: () => readFileSync(join(root, "done.txt"), "utf8"),
   };
@@ -74,7 +74,7 @@ it.each([
   expect(paused).toMatchObject({ status: "needs_input", requiresInput: { type: "ai_step", prompt: expect.stringContaining(`${name} with ${JSON.stringify(args)}`) } });
   expect(h.noted()).toBe(false);
   expect(h.workflow.steps.map((step) => step.kind)).toEqual(["browser", "ai", "file"]);
-  expect(await h.resume(paused.run)).toMatchObject({ status: "ok" });
+  expect(await h.resume(paused.requiresInput!.resumeToken)).toMatchObject({ status: "ok" });
   expect(h.note()).toBe("finished");
   expect(h.opened).toEqual([expect.objectContaining({ params: { name: "agent_browser_open", arguments: { url: "https://example.test/form" } } })]);
 });
@@ -87,10 +87,10 @@ it("hands a checkbox change back before the recorded submit click", async () => 
   const checkbox = await h.start();
   expect(checkbox.requiresInput?.prompt).toContain('agent_browser_check with {"selector":"#include-tax","checked":true}');
   expect(h.noted()).toBe(false);
-  const submit = await h.resume(checkbox.run);
+  const submit = await h.resume(checkbox.requiresInput!.resumeToken);
   expect(submit.requiresInput?.prompt).toContain('agent_browser_click with {"selector":"#save"}');
   expect(h.noted()).toBe(false);
-  expect(await h.resume(submit.run)).toMatchObject({ status: "ok" });
+  expect(await h.resume(submit.requiresInput!.resumeToken)).toMatchObject({ status: "ok" });
   expect(h.note()).toBe("finished");
 });
 
@@ -114,9 +114,9 @@ it.each([
     activity("summary", "Write", { file_path: "summary.txt", content: example }),
     activity("done", "Write", { file_path: "done.txt", content: "finished" }),
   ])!;
-  const saved = saveWorkflowSkill({ root, name: "tab-summary", origin: "lead", botIds: ["lead"], workflow: draft.workflow });
+  const saved = saveWorkflowSkill({ place: { everyChat: true }, root, name: "tab-summary", origin: "lead", botIds: ["lead"], workflow: draft.workflow });
   if ("error" in saved) throw new Error(saved.error);
-  const found = readWorkflowSkill("tab-summary", root)!;
+  const found = readWorkflowSkill({ everyChat: true }, "tab-summary", root)!;
   const states = join(root, "states");
   const deps: RunDeps = {
     exec: createExecutors({ botId: "lead", cwd: root, internal: async () => { throw new Error("the observation is repeated by the handed AI step"); } }),
@@ -125,7 +125,7 @@ it.each([
   const first = await startRun({ name: "tab-summary", botId: "lead", threadId: "tabs", sha256: saved.sha256, workflow: found.workflow }, deps);
   expect(first.requiresInput).toMatchObject({ type: "ai_step", example, prompt: expect.stringContaining("what you read or look at now") });
   expect(existsSync(join(root, "summary.txt"))).toBe(false);
-  const state = createRunStates(states).take(first.run, "lead")!;
+  const state = createRunStates(states).take(first.requiresInput!.resumeToken, "lead", "tabs")!;
   expect(await resumeRun(state, "Only the current support tab remains open.", deps)).toMatchObject({ status: "ok" });
   expect(readFileSync(join(root, "summary.txt"), "utf8")).toBe("Only the current support tab remains open.");
   expect(readFileSync(join(root, "done.txt"), "utf8")).toBe("finished");

@@ -44,13 +44,13 @@ describe("harness HTTP API", () => {
         holder: {
           driver: "claudeAgent",
           displayName: "Fixture holder",
-          environment: { FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1", FAKE_CLAUDE_PROMPTS: join(isolatedHome, "desktop-prompts.jsonl") },
+          environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key", FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1", FAKE_CLAUDE_PROMPTS: join(isolatedHome, "desktop-prompts.jsonl") },
           config: { cli: FAKE_CLAUDE_CLI },
         },
         lead: {
           driver: "claudeAgent",
           displayName: "Fixture lead",
-          environment: {
+          environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key",
             FAKE_CLAUDE_MODE: "happy",
             FAKE_CLAUDE_REPLIES: JSON.stringify(leadReplies),
             FAKE_CLAUDE_REPLY_STATE: join(isolatedHome, "lead-replies.txt"),
@@ -60,7 +60,7 @@ describe("harness HTTP API", () => {
         worker: {
           driver: "claudeAgent",
           displayName: "Fixture worker",
-          environment: {
+          environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key",
             FAKE_CLAUDE_PROMPTS: join(isolatedHome, "desktop-prompts.jsonl"),
             FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1",
             FAKE_CLAUDE_MODE: "hang",

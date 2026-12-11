@@ -5,7 +5,7 @@
 import { randomBytes } from "node:crypto";
 
 import { checkCustomerRunJob } from "./customer-run.ts";
-import { errorText, redact, type Log, redactJsonValues } from "./log.ts";
+import { errorText, type Log, redactJsonValues } from "./log.ts";
 import { MuxSession, type MuxStream } from "./mux.ts";
 import {
   BOX_HEADER, CHANNEL_DEAD_MS, CHANNEL_PING_MS, CHANNEL_PROTOCOL, CLOSE_KEY_COPIED, CLOSE_PROTOCOL, CLOSE_REPLACED, CLOSE_SILENT,
@@ -184,7 +184,7 @@ export class Agent {
       : { ...outgoing, error: redactJsonValues(outgoing.error) };
     this.replies.set(reply.id, reply);
     while (this.replies.size > KEPT_REPLIES) this.replies.delete(this.replies.keys().next().value as string);
-    const text = redact(JSON.stringify(reply));
+    const text = JSON.stringify(reply);
     this.unacked.delete(reply.id);
     this.unacked.set(reply.id, { text, at: this.now() });
     for (const [id, entry] of this.unacked) {

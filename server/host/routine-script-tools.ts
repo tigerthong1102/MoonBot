@@ -54,11 +54,19 @@ export function createRoutineScriptTools(deps: RoutineScriptToolsDeps): (routine
       if (!host) {
         turn = { botId: routine.botId, threadId: scriptThreadId(routine.id), generation: "" };
         turn.generation = deps.open(routine.botId, turn.threadId);
-        host = burgerTurn({ port: deps.port, cwd: () => deps.folder(routine.botId), mint: deps.mint, browser: deps.browser, publish: () => {}, mayEditBurgers: () => false }, { ...turn }, undefined);
+        host = burgerTurn({
+          port: deps.port,
+          available: () => false,
+          cwd: () => deps.folder(routine.botId),
+          mint: deps.mint,
+          browser: deps.browser,
+          publish: () => {},
+          mayEditEveryChat: () => false,
+        }, { ...turn }, undefined);
       }
       return host;
     };
-    const executors = () => createExecutors({ botId: routine.botId, cwd: deps.folder(routine.botId), internal: (...args) => opened().internal(...args) });
+    const executors = () => createExecutors({ appResult: "data", botId: routine.botId, cwd: deps.folder(routine.botId), internal: (...args) => opened().internal(...args) });
 
     let chrome: boolean | undefined;
     const call = async (name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<string[]> => {

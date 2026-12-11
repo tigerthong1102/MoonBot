@@ -1,23 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, Cloud, Monitor, X } from "lucide-react";
-import modelgoDark from "@/assets/whats-new/modelgo-dark.mp4";
-import modelgoDarkStill from "@/assets/whats-new/modelgo-dark.webp";
-import modelgoLight from "@/assets/whats-new/modelgo-light.mp4";
-import modelgoLightStill from "@/assets/whats-new/modelgo-light.webp";
-import serverDark from "@/assets/whats-new/server-dark.mp4";
-import serverDarkStill from "@/assets/whats-new/server-dark.webp";
-import serverLight from "@/assets/whats-new/server-light.mp4";
-import serverLightStill from "@/assets/whats-new/server-light.webp";
-import teamDark from "@/assets/whats-new/team-dark.mp4";
-import teamDarkStill from "@/assets/whats-new/team-dark.webp";
-import teamLight from "@/assets/whats-new/team-light.mp4";
-import teamLightStill from "@/assets/whats-new/team-light.webp";
+import { ArrowLeft, ArrowRight, Check, Cloud, Cpu, Monitor, Server, Users, X } from "lucide-react";
 import { productName } from "@/lib/brand";
 import { cn } from "@/lib/cn";
-import { useColorScheme } from "@/lib/color-scheme";
 import { t } from "@/lib/i18n";
-import { reducedMotion } from "@/lib/onboarding";
-import { newCloudUrl, startTeamUrl, type PlanSlide, type WhatsNewAction, type WhatsNewSlide, type WhatsNewView } from "@/lib/whats-new";
+import { type PlanSlide, type WhatsNewAction, type WhatsNewSlide, type WhatsNewView } from "@/lib/whats-new";
 import { MODELGO_URL } from "../../../shared/modelgo";
 import type { LocaleKey } from "@/locales";
 import { CLOSE, PRIMARY, QUIET, SHEET } from "../cloud-buy/parts";
@@ -42,15 +28,6 @@ function body(slide: WhatsNewSlide): string {
 }
 /** Slides that only tell: they offer no Not now, and the last slide, when it is one, ends with Got it. */
 const TELLING: readonly WhatsNewSlide[] = ["together"];
-type Clip = { video: string; still: string };
-type Clips = { label: LocaleKey; focus: string; dark: Clip; light: Clip };
-/** `focus`: where a clip's pointer clicks, kept in view when a taller slide crops the clip's sides. */
-const TEAM_CLIP: Clips = { label: "whatsNew.team.videoLabel", focus: "object-[40%_50%]", dark: { video: teamDark, still: teamDarkStill }, light: { video: teamLight, still: teamLightStill } };
-const PICTURES: Record<"server" | "modelgo" | "team", Clips> = {
-  server: { label: "whatsNew.server.videoLabel", focus: "object-[100%_50%]", dark: { video: serverDark, still: serverDarkStill }, light: { video: serverLight, still: serverLightStill } },
-  modelgo: { label: "modelgoOffer.videoLabel", focus: "object-[80%_50%]", dark: { video: modelgoDark, still: modelgoDarkStill }, light: { video: modelgoLight, still: modelgoLightStill } },
-  team: TEAM_CLIP,
-};
 const TEAM_POINTS: readonly LocaleKey[] = ["whatsNew.team.apps", "whatsNew.team.groupChats", "whatsNew.team.memory", "whatsNew.team.handoff", "whatsNew.team.accessUse"];
 const NAV = "ui-button ui-button-pill min-h-9 gap-1 px-3";
 
@@ -58,13 +35,13 @@ const focusLost = (focus: Element | null) => !focus || focus === document.body |
 const titleId = (slide: WhatsNewSlide) => `whats-new-${slide}-title`;
 const controls = (popup: Element | null) => [...(popup?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? [])].filter(button => !button.closest("[inert]"));
 
-/** A slide's short loop of the app itself, at least half as tall as it is wide; it fills the room a taller slide leaves, so
- * every slide is one height, cropping the clip's sides around where it clicks. It plays only on the slide on screen;
- * elsewhere, and wherever motion is reduced, its still. */
-function Picture({ slide, active }: { slide: WhatsNewSlide; active: boolean }) {
+function Picture({ slide }: { slide: WhatsNewSlide }) {
   if (slide === "together") return <TogetherPicture />;
   if (slide === "pro") return <CloudPicture />;
-  return <ClipPicture slide={slide} active={active} />;
+  const Icon = slide === "server" ? Server : slide === "team" ? Users : Cpu;
+  return <div data-whats-new-picture={slide} aria-hidden="true" className={DRAWN}>
+    <span className="grid size-16 place-items-center rounded-2xl bg-accent/10 text-accent"><Icon size={30} /></span>
+  </div>;
 }
 
 const DRAWN = "relative grid aspect-[2/1] shrink-0 grow place-items-center overflow-hidden bg-ink/[0.035] [@media(max-height:600px)]:hidden";
@@ -96,16 +73,7 @@ function TogetherPicture() {
   </div>;
 }
 
-function ClipPicture({ slide, active }: { slide: keyof typeof PICTURES; active: boolean }) {
-  const scheme = useColorScheme();
-  const { label, focus, ...clips } = PICTURES[slide], clip = clips[scheme === "dark" ? "dark" : "light"];
-  const fill = cn("absolute inset-0 size-full select-none object-cover", focus);
-  return <div data-whats-new-picture={slide} className="relative aspect-[2/1] shrink-0 grow overflow-hidden bg-ink/[0.035] [@media(max-height:600px)]:hidden">
-    {active && !reducedMotion()
-      ? <video src={clip.video} poster={clip.still} autoPlay muted loop playsInline disablePictureInPicture aria-label={t(label)} className={fill} />
-      : <img src={clip.still} alt={t(label)} decoding="async" draggable={false} className={fill} />}
-  </div>;
-}
+
 
 /**
  * What's new after an update, one slide at a time: Next and Back, its dots, the arrow keys. Focus
@@ -171,14 +139,13 @@ export function WhatsNewPopup({ view, report, onBuy, onSetUpServer, onAddKey, on
     : of === "pro"
     ? <>
       <button type="button" className={cn(PRIMARY, "ui-button-lg")} onClick={() => buy("pro")}>{t("cloudBuy.card.get", { plan: view.plans.pro?.name ?? "Pro" })}</button>
-      <LinkButton url={newCloudUrl(view.staging)} label={t("whatsNew.cloud.see")} className={cn(QUIET, "ui-button-lg gap-1.5")} onOpened={() => end("see_cloud")} />
     </>
     : TELLING.includes(of) ? (of === view.slides[count - 1] ? <button type="button" data-whats-new-got-it className={cn(PRIMARY, "ui-button-lg")} onClick={() => end("got_it")}>{t("together.notice.done")}</button> : null)
     : team.kind === "invite"
       ? <LinkButton url={team.url} label={t("teamsNew.invite")} className={cn(PRIMARY, "ui-button-lg gap-1.5")} onOpened={() => end("invite")} />
       : team.inApp
         ? <button type="button" className={cn(PRIMARY, "ui-button-lg")} onClick={() => buy("team")}>{t("whatsNew.team.start")}</button>
-        : <LinkButton url={startTeamUrl(view.staging)} label={t("whatsNew.team.start")} className={cn(PRIMARY, "ui-button-lg gap-1.5")} onOpened={() => end("start_team")} />;
+        : null;
 
   return <div className="ui-scrim fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget) end("close"); }}>
     <div role="dialog" aria-modal="true" aria-labelledby={titleId(slide)} data-whats-new={slide} tabIndex={-1}
@@ -189,7 +156,7 @@ export function WhatsNewPopup({ view, report, onBuy, onSetUpServer, onAddKey, on
           return <section key={of} role="group" aria-label={t("whatsNew.slideOf", { n: index + 1, count })} inert={!here} data-whats-new-slide={of}
             className={cn("flex flex-col [grid-area:1/1] transition-[opacity,transform,visibility] duration-300 ease-out motion-reduce:transition-none",
               here ? "visible translate-x-0 opacity-100" : cn("invisible opacity-0", index < at ? "-translate-x-6 rtl:translate-x-6" : "translate-x-6 rtl:-translate-x-6"))}>
-            <Picture slide={of} active={here} />
+            <Picture slide={of} />
             <div className="flex flex-col px-6 pt-5">
               <p className="text-[12px] font-medium uppercase leading-4 tracking-[0.06em] text-ink-tertiary">{t("whatsNew.eyebrow")}</p>
               <h2 id={titleId(of)} tabIndex={-1} className="mt-1 text-[19px] font-semibold leading-6 tracking-[-0.012em] text-ink outline-none! [text-wrap:balance]">{t(TITLES[of])}</h2>

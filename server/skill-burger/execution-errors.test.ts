@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { workflowSchema } from "../../shared/skill-burger/format.ts";
 import { createExecutors, type ExecutorContext } from "./executors.ts";
 import { createRunStates } from "./run-state.ts";
-import { resumeRun, startRun, type RunDeps } from "./runner.ts";
+import { startRun, type RunDeps } from "./runner.ts";
 
 const folders: string[] = [];
 afterEach(() => { vi.useRealTimers(); for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }); });
@@ -28,7 +28,7 @@ function rig(internal: ExecutorContext["internal"], signal?: AbortSignal) {
 const draft = { id: "draft", kind: "app", app: "gmail", tool: "gmail.create_draft", label: "Create draft", args: { to: "priya@example.com", subject: "Report", body: "Ready" } };
 const done = { id: "done", kind: "file", label: "Finish report", path: "done.txt", content: "finished" };
 
-it.each(["directory target", "file parent"])("persists a thrown file error and resumes without recreating the draft (%s)", async (failure) => {
+it.each(["directory target", "file parent"])("reports a thrown file error without replaying the draft or offering to repeat the write (%s)", async (failure) => {
   const calls: unknown[] = [];
   const h = rig(async (_kind, _path, body) => {
     calls.push(body);
@@ -39,19 +39,12 @@ it.each(["directory target", "file parent"])("persists a thrown file error and r
   else writeFileSync(obstruction, "a file occupies the report directory");
   const path = failure === "directory target" ? "draft-id.txt" : "reports/draft-id.txt";
   const failed = await h.start([draft, { id: "receipt", kind: "file", label: "Keep draft ID", path, content: { $step: "draft", path: "id" } }, done]);
-  expect(failed).toMatchObject({ ok: false, error: { type: "step_failed", step: "receipt", resumeToken: failed.run } });
+  expect(failed).toMatchObject({ ok: false, error: { type: "step_failed", step: "receipt" } });
   expect(failed.error!.message).toContain("Keep draft ID");
   expect(calls).toHaveLength(1);
   expect(existsSync(join(h.cwd, "done.txt"))).toBe(false);
-  const state = h.states.take(failed.run, "reporter")!;
-  expect(state.waiting).toEqual({ step: "receipt", type: "failed" });
-  expect(state.results.draft).toMatchObject({ state: "done", output: { id: "draft-current" } });
-
-  rmSync(obstruction, { recursive: true });
-  expect(await resumeRun(state, "fixed the path", h.deps)).toMatchObject({ ok: true, status: "ok" });
-  expect(calls).toHaveLength(1);
-  expect(readFileSync(join(h.cwd, path), "utf8")).toBe("draft-current");
-  expect(readFileSync(join(h.cwd, "done.txt"), "utf8")).toBe("finished");
+  expect(failed.error?.resumeToken).toBeUndefined();
+  expect(h.states.take(failed.run, "reporter", "weekly")).toBeNull();
 });
 
 it.each([true, false])("keeps an interrupted executor cancellation separate from failure (throws=%s)", async (throws) => {
@@ -71,7 +64,7 @@ it.each([true, false])("keeps an interrupted executor cancellation separate from
   const cancelled = await running;
   expect(cancelled).toMatchObject({ ok: true, status: "cancelled" });
   expect(cancelled.error).toBeUndefined();
-  expect(h.states.take(cancelled.run, "reporter")).toBeNull();
+  expect(h.states.take(cancelled.run, "reporter", "weekly")).toBeNull();
   expect(existsSync(join(h.cwd, "done.txt"))).toBe(false);
 });
 
@@ -87,7 +80,8 @@ it("still reports a timeout when the executor rejects as its deadline aborts it"
   await entered;
   await vi.advanceTimersByTimeAsync(1_001);
   const failed = await running;
-  expect(failed).toMatchObject({ ok: false, error: { type: "timeout", step: "draft", resumeToken: failed.run } });
-  expect(h.states.take(failed.run, "reporter")!.waiting).toEqual({ step: "draft", type: "failed" });
+  expect(failed).toMatchObject({ ok: false, error: { type: "timeout", step: "draft" } });
+  expect(failed.error?.resumeToken).toBeUndefined();
+  expect(h.states.take(failed.run, "reporter", "weekly")).toBeNull();
   expect(existsSync(join(h.cwd, "done.txt"))).toBe(false);
 });

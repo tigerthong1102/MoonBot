@@ -46,7 +46,7 @@ describe("the usage cap gate", () => {
     const started: string[] = [], refused: unknown[] = [], sources: HandoffView[] = [];
     const follow = followRoomMentions<{ cancelled: boolean; personStarted?: boolean }>({
       members: () => [member], mentioned: () => [member], queue,
-      begin: (_group, _thread, _bots, assignment) => { sources.push(assignment); return { cancelled: false }; },
+      begin: (_group, _thread, _bots, _speaker, assignment) => { sources.push(assignment); return { cancelled: false }; },
       finish: () => {}, wait: async () => "run",
       run: async (_group, _thread, botId, _hop, _spoken, operation) => {
         try { open.assertTurn(botId, personWaitingInRoom(operation, undefined)); started.push(botId); }

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { RuntimeEvent } from "./contracts.ts";
 import {
   Handoffs,
-  contextText,
   stoppedWorkNeedsFreshSession,
   UNSEEN_MAX_BYTES,
   UNSEEN_MAX_MESSAGES,

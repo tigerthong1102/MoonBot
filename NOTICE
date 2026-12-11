@@ -232,3 +232,10 @@ The Grok Build engine (server/drivers/grok-build/) runs Cursor's @cursor/sdk,
 https://www.npmjs.com/package/@cursor/sdk, Copyright Anysphere, Inc. It is
 proprietary software, not open source, used under Cursor's Terms of Service,
 https://cursor.com/terms-of-service. StartupBot requires a separately authorized installation of the proprietary SDK.
+
+StartupBot's Claude integration uses the operator's installation of Anthropic's
+Claude Agent SDK for TypeScript and the unmodified Claude Code CLI. The pinned
+SDK (0.3.321) is copyright Anthropic PBC, all rights reserved. Its use in
+customer products is governed by Anthropic's Commercial Terms of Service
+(https://www.anthropic.com/legal/commercial-terms) and the official
+SDK documentation (https://code.claude.com/docs/en/agent-sdk/overview).

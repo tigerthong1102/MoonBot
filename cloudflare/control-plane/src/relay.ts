@@ -16,7 +16,7 @@ export const RELAY_TOKEN_TTL_S = 12 * 60 * 60;
 export const RELAY_REFRESH_AFTER_S = 60 * 60;
 export const RELAY_TOKEN_LIMIT = 60;
 const ADOPTION_WINDOW_MS = 30 * 24 * HOUR_MS;
-const RELAY_HOST = /^relay[1-9][0-9]?\.openmausbot\.com$/;
+import { authorizedRelayHost } from "../../../shared/service-hosts.mjs";
 const KID = /^k[0-9]{1,3}$/;
 const VERSION = /^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}$/;
 const UUIDISH = /^[0-9a-f-]{36}$/;
@@ -111,7 +111,7 @@ export async function readRelaySettings(env: Env): Promise<RelaySettings | null>
     const kid = typeof vars.RELAY_TOKEN_KID === "string" ? vars.RELAY_TOKEN_KID : "k1";
     const nodes = listVar(vars.RELAY_NODES);
     const seed = typeof secret === "string" ? fromB64u(secret.trim()) : null;
-    if (seed && seed.length === 32 && KID.test(kid) && nodes.length > 0 && nodes.length <= 4 && nodes.every((node) => RELAY_HOST.test(node))) {
+    if (seed && seed.length === 32 && KID.test(kid) && nodes.length > 0 && nodes.length <= 4 && nodes.every((node) => authorizedRelayHost(node, nodes.join(",")))) {
       const percent = Number(vars.RELAY_ROLLOUT_PERCENT ?? "0");
       let cached = cachedKey;
       if (!cached || cached.secret !== secret) {

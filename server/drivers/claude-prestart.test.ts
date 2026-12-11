@@ -96,7 +96,7 @@ describe("ClaudeDriver: a process started before the first message (fake CLI)", 
     return launched;
   };
   const create = async (environment: Record<string, string> = {}) => {
-    instance = await ClaudeDriver.create({ instanceId: "claude-prestart", displayName: "Claude", environment, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
+    instance = await ClaudeDriver.create({ instanceId: "claude-prestart", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key", ...environment }, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
     recorder = recordEvents(instance.adapter);
   };
 

@@ -136,7 +136,7 @@ async function run(): Promise<void> {
     record = state.agent();
   }
   registerSecret(record.privateKey);
-  let current: AgentRecord = record;
+  let current: AgentRecord = { ...record, admin: adminOrigin(record.admin) };
   const mode = serverMode(record);
   if (enrolledNow) note({ event: "connector", what: "enrolled", version: CONNECTOR_VERSION, image: identity().image, boxId: record.boxId, mode });
   if (mode === "customer-run") log("this server is run by its owner: MausBot may only do what connector/src/customer-run.ts lists");
@@ -252,7 +252,7 @@ async function run(): Promise<void> {
     if (latest && latest.publicKey !== current.publicKey) {
       log("this server was connected again with a new code; reconnecting");
       registerSecret(latest.privateKey);
-      current = latest;
+      current = { ...latest, admin: adminOrigin(latest.admin) };
       note({ event: "connector", what: "enrolled", version: CONNECTOR_VERSION, image: identity().image, boxId: latest.boxId });
       agent.stop();
       agent = makeAgent();

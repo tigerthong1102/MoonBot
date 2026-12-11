@@ -1,3 +1,4 @@
+import { authorizeWorkflowAction, type WorkflowGuard } from "./guarded-executors.ts";
 // Where a Skill Burger's steps really run. Security invariant: each one goes through the same door the bot's own call
 // went through, so a replay is never allowed more than the bot was: a command on the bot's own computer runs in its bot
 // box (spawnCli as "bot"); one on its cloud computer goes through that computer's own route; an app action goes through
@@ -65,7 +66,11 @@ function writeInside(cwd: string, path: string, content: string): ExecResult {
 }
 
 export interface ExecutorContext {
+  /** A VM step can move to the cloud computer only with permission for this separate target. */
+  cloudFallbackGuard?: WorkflowGuard;
   botId: string;
+  /** Routine scripts consume the selected action's data. Saved workflows retain the complete multi-execute response. */
+  appResult?: "data";
   threadId?: string;
   /** The conversation's folder: commands start here and files are written under it. */
   cwd: string;
@@ -169,6 +174,10 @@ async function runOnVm(context: ExecutorContext, input: Parameters<StepExecutors
     return Number(vm.body.exitCode ?? 0) === 0 && !vm.body.timedOut ? { ok: true, output: stdout } : { ok: false, error: String(vm.body.stderr || vm.body.stdout || "the command failed").slice(-2_000) };
   }
   if (vm.status !== 409 || vm.body.code !== "no_vm_for_turn") return { ok: false, error: String(vm.body.error ?? "the command failed") };
+  const guard = context.cloudFallbackGuard;
+  if (!guard?.allowed("vm", "vm_exec") || !await authorizeWorkflowAction(guard, "computer", "exec", { command, target: "cloud computer" }, input.signal) || !guard.allowed("vm", "vm_exec")) {
+    return { ok: false, error: "This turn has no approval to run the command on the cloud computer" };
+  }
   const computer = await context.internal("computer", "/api/internal/computer/mcp", { jsonrpc: "2.0", id: rpcId(), method: "tools/call", params: { name: "exec", arguments: { command } } }, input.signal);
   if (!computer.ok) return { ok: false, error: String(vm.body.error ?? computer.body.error ?? "there is no cloud computer to run this on") };
   return finishCloudCommand(context, computer.body, input);
@@ -209,6 +218,9 @@ async function finishCloudCommand(context: ExecutorContext, first: Record<string
       return { ok: false, error: "The cloud computer did not identify the running command. Check it before retrying." };
     }
     processId = progress.processId;
+    if (!context.cloudFallbackGuard?.allowed("vm", "vm_exec") || !context.cloudFallbackGuard.allowed("computer", "exec_status")) {
+      return { ok: false, error: "This turn can no longer follow the cloud command. Check its result before trying again." };
+    }
     const status = await context.internal("computer", "/api/internal/computer/mcp", {
       jsonrpc: "2.0", id: rpcId(), method: "tools/call", params: { name: "exec_status", arguments: { process_id: processId, wait_seconds: 20 } },
     }, input.signal);
@@ -349,7 +361,7 @@ export function createExecutors(context: ExecutorContext): StepExecutors {
       if (answer.body.error) return { ok: false, error: errorText(answer.body.error, "the app call failed") };
       try {
         const data = toolData(slug, answer.body);
-        if (plain) return { ok: true, output: data };
+        if (plain || context.appResult === "data") return { ok: true, output: data };
         const result = record(answer.body.result);
         const text = (Array.isArray(result?.content) ? result.content : []).map(record).find((part) => typeof part?.text === "string")?.text;
         return { ok: true, output: JSON.parse(String(text)) };
@@ -368,7 +380,7 @@ export function createExecutors(context: ExecutorContext): StepExecutors {
     async browser(input) {
       const cloud = input.where === "vm";
       const answer = await context.internal(cloud ? "computer" : "browser", cloud ? "/api/internal/computer/mcp" : "/api/internal/browser/mcp", { jsonrpc: "2.0", id: rpcId(), method: "tools/call", params: { name: cloud ? "open_url" : "agent_browser_open", arguments: { url: input.url } } }, input.signal);
-      return answer.ok ? callText(answer.body) : { ok: false, error: String(answer.body.error ?? (cloud ? "the cloud computer isn't available" : "the browser isn't available")) };
+      return answer.ok ? callText(answer.body) : { ok: false, error: errorText(answer.body.error, cloud ? "the cloud computer isn't available" : "the browser isn't available") };
     },
     async file(input) {
       return writeInside(context.cwd, input.path, input.content);

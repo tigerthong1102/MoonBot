@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer, request, type ClientRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -32,7 +32,7 @@ async function exercise(mode: string, disconnect: boolean) {
   const errors: unknown[] = [];
   const path = mode === "resume" ? RESUME_PATH : RUN_PATH;
   const calling = { botId: "reporter", threadId: "weekly", generation: "turn-1" };
-  const saved = saveWorkflowSkill({ name: "disconnect-report", origin: calling.botId, botIds: [], root, workflow: {
+  const saved = saveWorkflowSkill({ place: { everyChat: true }, name: "disconnect-report", origin: calling.botId, botIds: [], root, workflow: {
     version: 1, summary: "Make a report", args: {}, steps: [
       ...(mode === "resume" ? [{ id: "review", kind: "ai", deterministic: false, label: "Review request", prompt: "Review the request." }] : []),
       { id: "draft", kind: "app", app: "gmail", tool: "gmail.create_draft", label: "Create draft", args: { to: "priya@example.com", subject: "Report", body: "Ready" } },
@@ -67,13 +67,14 @@ async function exercise(mode: string, disconnect: boolean) {
     const port = (server.address() as AddressInfo).port;
     const base = `http://127.0.0.1:${port}`;
     runs = createSkillBurgerRuns({ dataDir: root, root, host: {
-      port, cwd: () => root, mint: () => "fixture-capability", browser: async () => null, publish: () => {}, mayEditBurgers: () => true,
+      available: () => true, guard: () => ({ allowed: () => true, approve: async () => true }),
+      port, cwd: () => root, mint: () => "fixture-capability", browser: async () => null, publish: () => {}, mayEditEveryChat: () => true,
     } });
     let body: Record<string, unknown> = { name: saved.name };
     if (mode === "resume") {
       const paused = await (await fetch(`${base}${RUN_PATH}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json() as RunEnvelope;
       expect(paused.requiresInput).toMatchObject({ type: "ai_step" });
-      body = { run: paused.run, response: "ready" };
+      body = { run: paused.requiresInput!.resumeToken, response: "ready" };
     }
     const response = new Promise<RunEnvelope>((resolve, reject) => {
       client = request(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" } }, (res) => {
@@ -94,12 +95,11 @@ async function exercise(mode: string, disconnect: boolean) {
       await response.catch(() => {});
     } else {
       release.release();
-      expect(await bounded(response)).toMatchObject({ ok: true, status: "ok" });
+      expect(await bounded(response)).toMatchObject({ ok: true, status: "needs_input", requiresInput: { type: "ai_step", step: "receipt", input: expect.stringContaining("draft-current") } });
     }
     await bounded(completed.promise);
     expect(errors).toEqual([]);
-    expect(existsSync(join(root, "receipt.txt"))).toBe(!disconnect);
-    if (!disconnect) expect(readFileSync(join(root, "receipt.txt"), "utf8")).toBe("draft-current");
+    expect(existsSync(join(root, "receipt.txt"))).toBe(false);
   } finally {
     release.release();
     client?.destroy();

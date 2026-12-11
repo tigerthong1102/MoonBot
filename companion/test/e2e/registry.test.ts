@@ -8,6 +8,8 @@ import { generateKeyPair } from "../../src/e2e/noise.ts";
 import { E2ERegistry } from "../../src/e2e/registry.ts";
 import { DATA_DIR } from "../../src/state.ts";
 
+process.env.STARTUPBOT_RELAY_HOSTS = "relay1.startupbot.test,relay2.startupbot.test";
+
 describe("E2ERegistry admission", () => {
   beforeEach(() => {
     rmSync(DATA_DIR, { recursive: true, force: true });
@@ -20,7 +22,7 @@ describe("E2ERegistry admission", () => {
       const registry = new E2ERegistry(devices);
       const hostId = randomBytes(16);
       registry.setKey(generateKeyPair());
-      registry.setRelay({ hostId, nodes: ["relay1.openmausbot.com"] });
+      registry.setRelay({ hostId, nodes: ["relay1.startupbot.test"] });
       const { code } = devices.openPairing();
       const paired = devices.redeem(code, "Phone");
       if ("error" in paired) throw new Error(paired.error);
@@ -40,7 +42,7 @@ describe("E2ERegistry admission", () => {
       await held;
       expect(registry.admissionSet()).toEqual([]);
       expect(changes).toBe(1);
-      expect(registry.descriptor(paired.device.id)).toMatchObject({ h: expect.any(String), r: ["relay1.openmausbot.com"], routes: "local" });
+      expect(registry.descriptor(paired.device.id)).toMatchObject({ h: expect.any(String), r: ["relay1.startupbot.test"], routes: "local" });
     } finally {
       vi.useRealTimers();
     }

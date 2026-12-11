@@ -2,7 +2,7 @@
 // the Admin's own keys, which the connector pins. Once, over HTTPS.
 import { errorText } from "./log.ts";
 import { reducedFacts } from "./customer-run.ts";
-import { ENROLL_PATH, checkEnrollCode, checkEnrollResponse, isLoopbackHost, type ConnectorIdentity, type EnrollRequest, type HostFacts, type ServerMode } from "./protocol.ts";
+import { ENROLL_PATH, checkEnrollCode, checkEnrollResponse, isLoopbackHost, upstreamServiceHost, type ConnectorIdentity, type EnrollRequest, type HostFacts, type ServerMode } from "./protocol.ts";
 import { generateKeyPair } from "./signed.ts";
 import type { AgentRecord } from "./state.ts";
 
@@ -17,7 +17,7 @@ export function adminOrigin(raw: string | undefined): string {
   } catch {
     throw new Error("The install command did not say which MausBot to connect to. Copy the install command from MausBot again.");
   }
-  if (url.username || url.password || (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopbackHost(url.hostname)))) {
+  if (upstreamServiceHost(url.hostname) || url.username || url.password || (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopbackHost(url.hostname)))) {
     throw new Error(`${url.origin} is not a MausBot address this connector may use.`);
   }
   return url.origin;
@@ -36,15 +36,16 @@ export async function enroll(options: {
 }): Promise<AgentRecord> {
   const code = checkEnrollCode(options.code.trim());
   if (!code.ok) throw new Error(code.message);
+  const admin = adminOrigin(options.admin);
   const key = generateKeyPair();
   const customerRun = options.mode === "customer-run";
   const request: EnrollRequest = { code: code.value, publicKey: key.publicKey, host: customerRun ? reducedFacts(options.host) : options.host, connector: options.connector, ...(customerRun ? { mode: "customer-run" } : {}) };
   let response: Response;
   try {
-    response = await (options.fetch ?? fetch)(`${options.admin}${ENROLL_PATH}`, {
+    response = await (options.fetch ?? fetch)(`${admin}${ENROLL_PATH}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(request),
+      body: JSON.stringify(request), redirect: "error",
       signal: AbortSignal.timeout(options.timeoutMs ?? ENROLL_TIMEOUT_MS),
     });
   } catch (error) {
@@ -59,5 +60,5 @@ export async function enroll(options: {
   const checked = checkEnrollResponse(body);
   if (!checked.ok) throw new Error(`MausBot's answer could not be used (${checked.message}). Try the install command again.`);
   const { boxId, teamId, adminKeys } = checked.value;
-  return { version: 2, admin: options.admin, boxId, teamId, publicKey: key.publicKey, privateKey: key.privateKey, adminKeys, enrolledAt: (options.now ?? Date.now)(), ...(customerRun ? { mode: "customer-run" } : {}) };
+  return { version: 2, admin, boxId, teamId, publicKey: key.publicKey, privateKey: key.privateKey, adminKeys, enrolledAt: (options.now ?? Date.now)(), ...(customerRun ? { mode: "customer-run" } : {}) };
 }

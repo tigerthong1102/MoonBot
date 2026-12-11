@@ -1958,12 +1958,13 @@
   },
   ".github/workflows/team-files-windows.yml": {
     "category": "stronger_startupbot",
-    "reason": "Run the isolated Windows pin and release checks on the standard Windows runner with stock Node and inbox Windows PowerShell. Verify that native file and directory moves refuse occupied destinations.",
+    "reason": "Run the isolated Windows pin and release checks on the standard Windows runner with stock Node and inbox Windows PowerShell. Verify that native file and directory moves refuse occupied destinations. Run the same isolated-profile helper on the selected Windows architecture and record cold, warm and PE metadata.",
     "evidence": [
       "server/host/team-files-windows.node-test.mjs",
-      ".github/workflows/team-files-windows.yml"
+      ".github/workflows/team-files-windows.yml",
+      "scripts/smoke-windows-template-helper.mjs"
     ],
-    "candidate_sha256": "9f9cdd449df19a990fb41bc42e46b0d6037ef0986e6b4c57080b06a28755defd"
+    "candidate_sha256": "bbeb53849c6c3509936469ca12efb621ea9e5ef19f4b93482b10a90cc7cf0cb6"
   },
   "server/browser/desktop-executable.test.ts": {
     "category": "imported_with_adaptation",

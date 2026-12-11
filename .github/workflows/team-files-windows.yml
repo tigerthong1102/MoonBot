@@ -4,13 +4,20 @@ on:
     paths:
       - 'server/host/team-files*.ts'
       - 'server/host/team-files*.node-test.mjs'
+      - 'scripts/smoke-windows-template-helper.mjs'
       - '.github/workflows/team-files-windows.yml'
   workflow_dispatch:
+    inputs:
+      windows_arch:
+        type: choice
+        description: Windows architecture
+        options: [x64, arm64]
+        default: x64
 permissions:
   contents: read
 jobs:
   directory-pins:
-    runs-on: windows-latest
+    runs-on: ${{ inputs.windows_arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -19,4 +26,6 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
+      - name: Time the native helper in a packaged-server profile
+        run: node scripts/smoke-windows-template-helper.mjs
       - run: node --test server/host/team-files-windows.node-test.mjs server/host/team-files-rename.node-test.mjs

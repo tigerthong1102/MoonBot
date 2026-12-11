@@ -720,7 +720,7 @@
       "server/host/team-files.test.ts",
       "server/host/team-files.ts"
     ],
-    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity."
+    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member\u2019s file or consume the same capacity."
   },
   "server/host/team-files.ts": {
     "candidate_sha256": "d16b7d7575427b5091e5875968f66401af41fc166a5aa74fd7a5c2e2559ddacd",
@@ -729,7 +729,7 @@
       "server/host/team-files.test.ts",
       "server/host/team-files.ts"
     ],
-    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity."
+    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member\u2019s file or consume the same capacity."
   },
   "server/initial-greeting.test.ts": {
     "candidate_sha256": "4d1a81564cac10c3f797d95298ea0b1d59c1185a03af0df1c5ec153b9f5a186c",
@@ -779,7 +779,7 @@
       "server/bot-library.test.ts",
       "server/message-db-bot-text-indexes.ts"
     ],
-    "reason": "The upstream schema includes the fork’s indexed bot text filter and partial index for linked or attached library files."
+    "reason": "The upstream schema includes the fork\u2019s indexed bot text filter and partial index for linked or attached library files."
   },
   "server/message-db.test.ts": {
     "candidate_sha256": "3da746f63f82043616bc973a17eef79b2bf44f7624cbfe6f653cb5136d6eeb43",
@@ -1100,6 +1100,15 @@
       "server/skill-burger/runner.ts"
     ],
     "reason": "The recorded bash event carries the working directory into replay."
+  },
+  "server/skill-library.ts": {
+    "candidate_sha256": "c2098eed26a90117ae2aedbb5bdb4b0501b04db4e9999389729c2ffa34007d4c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-library.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/application-workflow-fix.json"
+    ],
+    "reason": "Retain upstream library grants and integrity checks, migrate the saved workflow origin, and batch bundled skill indexing during first startup. Filter by bot grant before reading skill content. Existing installations retain their explicit opt-out."
   },
   "server/skill-manifest.ts": {
     "candidate_sha256": "f01882a63315e9717a7fa32eb36b2089e76439734f7c14b24b848fd93d5ab8c6",

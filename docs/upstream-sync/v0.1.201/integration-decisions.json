@@ -3186,5 +3186,14 @@
       "server/host/idle-reclaim.test.ts"
     ],
     "candidate_sha256": "f153882082238c152d295f79b44e8e202f646b8bc3bc1576a50fd510430ebae6"
+  },
+  "server/host/person-names.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Removed implementation narration. Storage mode, restart recovery, sender-key selection and pairing-name isolation are covered by the person name tests.",
+    "evidence": [
+      "server/host/person-names.test.ts",
+      "server/person-names.e2e.test.ts"
+    ],
+    "candidate_sha256": "d6e80fd56e30fde501629517a828fd635d39e7667a69e440ced50fb7e2101cc8"
   }
 }

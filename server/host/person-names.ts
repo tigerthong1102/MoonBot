@@ -1,5 +1,3 @@
-// What each person signed in to a self-hosted server chose to be called, in <data>/person-names.json by their person key:
-// their sign-in address, or the device's own session when it has none. The server's profile stays the owner's name.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -12,7 +10,6 @@ export const DISPLAY_NAME_MAX = 60;
 
 type Person = Pick<SessionRecord, "id" | "email">;
 
-/** The name as kept, or null when it is empty, longer than DISPLAY_NAME_MAX characters, or holds a control character. */
 export function cleanDisplayName(raw: string): string | null {
   const name = raw.trim();
   const length = [...name].length;
@@ -21,17 +18,11 @@ export function cleanDisplayName(raw: string): string | null {
 
 export interface PersonNames {
   of(session: Person): string | null;
-  /** By the key on a message's sender. */
   byKey(person: string | undefined): string | null;
-  /** null clears the name. */
   save(session: Person, name: string | null): void;
-  /** What people's lines are called in a turn: each chosen name by its line's sender, otherwise `fallback`. */
   lineNames(fallback: string): PersonName;
 }
 
-/** Seed the name a pairing's maker gave it when a device redeems it. The session's label stays the device's (an app sends
- * "iPhone"), so the person is called by the label the admin chose. Never for an address (the person's own name), never for
- * an admin (the profile names them), and never over a name already chosen. */
 export function seedFromPairing(names: PersonNames, session: Pick<SessionRecord, "id" | "email" | "scopes">, label: string): void {
   if (session.email || session.scopes.includes("admin") || names.of(session)) return;
   const name = cleanDisplayName(label);

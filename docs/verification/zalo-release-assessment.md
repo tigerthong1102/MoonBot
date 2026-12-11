@@ -8,7 +8,7 @@ Bản nền tích hợp là `0279842e80cef44f15de114e6d0fe111e4832354`. Bản s�
 
 | Kênh | Bằng chứng đạt | Điều kiện còn thiếu |
 |---|---|---|
-| Zalo Bot Platform | Xác minh callback HTTPS thật trong đợt trước. Màn hình đóng gói gọi được API kiểm tra Bot bằng quyền chủ máy. | Tin thật từ một người nhận đã đồng ý qua webhook vào Inbox, duyệt phản hồi, đối chiếu giao thực tế và phí trên tài khoản. |
+| Zalo Bot Platform | **GO cho pilot có giám sát** trên macOS arm64. Bot thử thật nhận tin qua HTTPS và bản đóng gói gửi đúng một phản hồi có duyệt. Đã đối chiếu biên nhận và tin hiển thị trên iPhone. | Phát hành thương mại còn cần endpoint HTTPS bền vững, đối chiếu gói và hạn mức trên tài khoản triển khai, cùng gói desktop ký phân phối. |
 | OA OpenAPI | Đã ghép #338, #340, #341, #342. Runtime và danh sách thông tin xác thực trả lời từ app đóng gói khi bật pilot. Có test xoay khóa, thu hồi và duyệt gửi. | Chưa có OA xác thực và ứng dụng Developers có quyền. Chưa thử refresh, callback, gửi và đối chiếu chi phí bằng thông tin xác thực thật. |
 | ClawBot | QR thật xác minh được bot thử. Một lượt thử trước đã nhận tin riêng. Lần đọc được cho phép gần nhất chưa nhận tin khớp, số phản hồi gửi ở lượt này bằng 0. | Chưa xác nhận trọn vòng trong gói khách hàng, phục hồi sau khi mở lại và quyền thương mại của sản phẩm dùng giao thức ClawBot. |
 | Personal | #343–#348 đã ghép. Trên commit cũ `09c4aced9`, bản thử trả lời phép cộng thật trong mục tự nhắn qua model cục bộ. Bản đóng gói mới tạo được QR, chủ tài khoản báo đã quét. | Phiên thử mới dừng trước bước lưu. Chưa nghiệm thu lưu và phục hồi khóa thật, lệnh tự nhắn, phản hồi, reconnect hay thu hồi trên bản cuối. SDK không chính thức. Cần Zalo chấp thuận StartupBot trước khi tiếp tục. Giữ tắt cho khách hàng. |
@@ -34,6 +34,20 @@ StartupBot 1.0.0 macOS arm64, ký Apple Development, được dựng từ `6b641
 - **Đạt với thiết bị thật.** Sau khi chủ máy cho phép truy cập Keychain, iPhone 13 Pro Max ghép với bản Mac qua mạng nội bộ. StartupBot thoát với mã 0 trong khi dịch vụ ghép vẫn chạy. Khi mở lại, ứng dụng khôi phục cùng khóa công khai và cùng thiết bị. Sau thu hồi, iPhone biến mất khỏi danh sách. Lượt smoke cũng xác nhận khôi phục hội thoại, tệp, giao diện và workspace, rồi thoát lần hai.
 - **Đạt với API và dữ liệu thử.** Sáu API desktop Zalo trả đúng kết quả ở cả cấu hình mặc định và pilot. 495 bài Zalo đạt, hai bài dành cho nền tảng khác được bỏ qua. Bộ Electron đạt 2.253 bài, bỏ qua 13. Lab Personal đạt 15 bài unit và hai bài tích hợp. Sau hai lần khởi động lại, lab lưu đủ 120 sự kiện duy nhất và nhận diện 120 sự kiện trùng.
 - **Phạm vi.** Khóa đã khôi phục thuộc kết nối điện thoại của StartupBot. Lượt thử này chưa xác nhận lưu phiên Zalo Personal, giao tin qua nhà cung cấp hoặc Local AI trả lời tài khoản Zalo thật. Quyết định thương mại và điều kiện riêng của bốn kênh ở đầu tài liệu vẫn áp dụng.
+
+### Ghép lại sau thu hồi trên iPhone thật
+
+Gói StartupBot 1.0.0 macOS arm64 ký Apple Development tại commit merge `49c214393a5c7de0fb8318eab1cb8952c1fd6b4c` có SHA-256 của `app.asar` là `c5e2813dedc80ef763ffbdf0ee75b183cb0b168643a306438d4d06c305d36587`. Smoke toàn app với iPhone 13 Pro Max đã ghép, thoát, mở lại, khôi phục cùng thiết bị và khóa rồi thu hồi thành công. Máy Mac đang dùng cổng Wi-Fi 18810.
+
+Trên iOS, trạng thái đã thu hồi có thể che lời mời ghép mới. [PR #367](https://github.com/tigerthong1102/MoonBot/pull/367) đưa lời mời mới đến màn hình xác nhận. Bản iOS QA có ghi dấu chẩn đoán đã nhận lời mời sau thu hồi khi ứng dụng vẫn mở. Sau khi chạm Kết nối, Mac ghi nhận đúng một thiết bị với ID mới. Thu hồi lần hai làm danh sách thiết bị trống. Khóa được khôi phục trong bài này thuộc kết nối iPhone với StartupBot.
+
+Bản QA sạch có mã ứng dụng tại `01696993f1936ac5cbdf5c2811bf564d531b3784` giữ màn hình xác nhận sau khi giao diện lấy lời mời ra khỏi hàng đợi. 487 bài Swift đạt. Trên gói Mac dựng lại tại cùng SHA và iPhone QA ký từ cùng mã, lời mời đầu tiên khi mở ứng dụng, thoát, mở lại, phục hồi khóa, thu hồi, ghép mới khi iPhone đang mở và thu hồi lần hai đều đạt. Sáu API Zalo được kiểm tra ở cấu hình mặc định và pilot trước và sau restart. Cả bốn lượt ứng dụng thoát với mã 0.
+
+### Bot thong ai trên tài khoản thật
+
+Chủ tài khoản cho phép một phản hồi về chính mình. Token từ thông báo tạo bot được đối chiếu bằng `getMe`. Zalo trả webhook trống trước khi cấu hình. Hai callback xác minh qua HTTPS được StartupBot trả HTTP 204. Người dùng gửi lệnh ghép trên iPhone và xác nhận qua kênh riêng. Tin thử tiếp theo khớp đúng văn bản, bot, grant, chat riêng và người gửi. Gói StartupBot 1.0.0 macOS arm64 ký Apple Development tại SHA nêu trên đọc lại tin nguồn qua API owner, duyệt bản trả lời và gửi một lần. Zalo xác nhận, biên nhận đọc lại trùng khớp và tin đến hiển thị trên iPhone 13 Pro Max. Thử nghiệm sử dụng API của cửa sổ desktop; giao diện bấm duyệt và tự động trả lời chưa được thử trực tiếp ở lượt này.
+
+Sau thử nghiệm, Zalo xác nhận đã gỡ webhook và URL rỗng. Grant cùng endpoint cục bộ đã được thu hồi, tunnel đã đóng. Khi đưa vào vận hành, dùng HTTPS ổn định, kiểm tra gói và hạn mức của bot triển khai, phân phối bản desktop đã ký và notarize theo quy trình phát hành macOS. Zalo công bố gói Basic miễn phí, tối đa 50 người dùng mỗi bot và 3.000 tin gửi mỗi tháng. Chưa có số liệu đối soát phí riêng của tài khoản thử. [Gói Zalo Bot](https://bot.zaloplatforms.com/) · [Điều khoản dịch vụ](https://bot.zapps.me/docs/terms/)
 
 ### Bàn giao, phát hành và quay lui
 

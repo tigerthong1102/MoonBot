@@ -84,7 +84,7 @@ app.whenReady().then(async () => {
   const instances = {
     // A current CLI: it refreshes a resumed session's system prompt, so a mode switch (which changes the prompt) resumes.
     // An older one starts a fresh session from the chat instead.
-    claude: { driver: "claudeAgent", config: { cli: join(root, "server/testing/fake-claude-cli.ts") }, environment: { FAKE_CLAUDE_VERSION: "2.1.284" } },
+    claude: { driver: "claudeAgent", config: { cli: join(root, "server/testing/fake-claude-cli.ts") }, environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key", FAKE_CLAUDE_VERSION: "2.1.284" } },
     codex: { driver: "codex", config: { cli: join(root, "server/testing/fake-codex-app-server.ts") }, environment: { FAKE_CODEX_MODE: "approval", FAKE_CODEX_DUMP: codexDump } },
     agy: { driver: "antigravityAgent", config: { cli: agy }, environment: { FAKE_ACP_DUMP: agyDump, FAKE_ACP_RPC_DUMP: agyRpc } },
     "agy-question": { driver: "antigravityAgent", config: { cli: agy }, environment: { FAKE_ACP_MODE: "question" } },

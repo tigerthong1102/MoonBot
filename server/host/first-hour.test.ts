@@ -474,6 +474,31 @@ describe("a new Cloud's first hour", () => {
     expect(s.texts().some((text) => text?.startsWith("Gmail is connected, but I couldn't take my first look"))).toBe(true);
   });
 
+  it.each([true, false])("after the draft fence expires, retries only a look that wrote no draft (drafted %s)", async drafted => {
+    const s = setup({ connected: { gmail: true } });
+    const fh = s.make();
+    fh.begin();
+    s.world.hold = true;
+    s.world.reply = null;
+    await s.answer(fh);
+    const fence = fh.look(s.thread())!;
+    const reply = { threadId: "fixture-mail-thread" };
+    if (drafted) expect(fence.draft(reply)).toBe(true);
+    s.advance(16 * 60_000);
+    fh.tick();
+    expect(fh.look(s.thread())).toBeNull();
+    expect(s.world.turns).toHaveLength(1);
+    s.world.held!();
+    s.world.hold = false;
+    s.world.reply = "First look completed.";
+    s.advance(LOOK_RETRY_MS);
+    fh.tick();
+    await settle();
+    expect(s.world.turns).toHaveLength(drafted ? 1 : 2);
+    expect(fh.health()).toMatchObject({ look: drafted ? "failed" : "delivered", lookTries: 1 });
+    expect(fence.draft(reply)).toBe(false);
+  });
+
   it("does not try again when the bot is paused, and logs a failed turn's stop reason", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const paused = setup({ connected: { gmail: true } });

@@ -9,9 +9,7 @@ import type { TurnWatch } from "../turn-watch.ts";
 
 export const CLOUD_TURN_CAP_ENV = "OMB_CLOUD_TURN_CAP";
 export const CLOUD_LIMITS_FILE = "cloud-limits.json";
-/** The least a home runs at once: with one place, work that is not a person's own would have none. */
 export const TURN_CAP_LEAST = 2;
-/** The most a number given by hand may be. */
 export const TURN_CAP_MOST = 64;
 const HOUR_MS = 3_600_000, SIZE_FOR_MS = 60_000;
 const MODES = ["off", "report", "on"] as const;
@@ -41,15 +39,11 @@ export function turnCapSaid(value: unknown): TurnCapSetting | undefined {
   return typeof max === "number" && Number.isInteger(max) && max >= 1 ? { mode, max: held(max) } : undefined;
 }
 
-/** Turns at once for a machine of this size: what its memory less a tenth holds at an engine's usual size, no more than
- * its CPUs, never under two. Two where the memory can't be read. */
 export function turnCapSize(totalBytes: number | null, cpus: number): number {
   const fits = totalBytes === null ? TURN_CAP_LEAST : Math.floor((totalBytes * 0.9) / ENGINE_DEFAULT_BYTES);
   return Math.max(TURN_CAP_LEAST, Math.min(fits, Math.max(1, Math.floor(cpus))));
 }
 
-/** One hour's numbers: the most turns at once, the turns started, the ones the limit would have made wait and for how long
- * in all (a person's own, and the rest), and the ones only the place kept for people would have held back. */
 export interface TurnCapHour { at: number; peak: number; turns: number; personWaits: number; personWaitMs: number; botWaits: number; botWaitMs: number; botHeld: number }
 export type TurnCapTotals = Omit<TurnCapHour, "at" | "peak">;
 /** What the health report carries: numbers only. `mode`: 0 off, 1 report, 2 on. `source`: 0 the default, 1 the
@@ -113,7 +107,6 @@ export class TurnCapLedger {
     return { running: this.occupied(idle), hour: { ...this.hour }, last: this.last ? { ...this.last } : null, boot: { ...this.boot } };
   }
 
-  /** Nothing is counted while the limit is off: what was running is forgotten, the hours kept. */
   clear(): void { this.running.clear(); this.placed.clear(); this.pending.length = 0; }
 
   private asker(): (threadId: string) => boolean {
@@ -186,7 +179,6 @@ export class TurnCapLedger {
 }
 
 export interface CloudTurnCap {
-  /** The limit the gate holds turns to: the plan's own, and in "on" the lower of it and this Cloud's. */
   engine: EngineCap;
   watch: TurnWatch;
   state(): { mode: TurnCapMode; max: number; source: TurnCapSource };
@@ -199,17 +191,14 @@ export interface CloudTurnCap {
 }
 
 export interface CloudTurnCapDeps {
-  /** A Cloud home whose turns wait at the gate: nothing here is in force anywhere else. */
   cloudHome: boolean;
   dataDir: string;
-  /** The plan's own limit and the gate's questions about a thread. */
   plan: EngineCap;
   env?: string | undefined;
   memoryBytes?: () => number | null;
   cpus?: () => number;
   now?: () => number;
   log?: (line: string) => void;
-  /** The mode or the number changed: turns waiting for a place look again. */
   changed?: () => void;
 }
 
@@ -229,8 +218,6 @@ export function createCloudTurnCap(deps: CloudTurnCapDeps): CloudTurnCap {
   const fromEnv = deps.cloudHome ? turnCapSetting(deps.env) : undefined;
   let fromAdmin = deps.cloudHome ? fileTurnCap(file) : undefined;
   let sized: { at: number; max: number } | null = null;
-  // "off" in the environment is the operator's switch on the machine itself: it wins over a word the Admin gave, which
-  // may be a saved one no Admin can be reached to take back.
   const setting = (): TurnCapSetting & { source: TurnCapSource } =>
     fromEnv?.mode === "off" ? { mode: "off", source: "env" }
       : fromAdmin ? { ...fromAdmin, source: "admin" } : fromEnv ? { ...fromEnv, source: "env" } : { mode: deps.cloudHome ? "report" : "off", source: "default" };
@@ -287,8 +274,6 @@ export function createCloudTurnCap(deps: CloudTurnCapDeps): CloudTurnCap {
   };
 }
 
-/** Puts a Cloud home's limit on turns between the plan's own and the gate, and has the gate tell it of every turn. On a
- * desktop app or a self-hosted server the gate gets the plan's limit as it is. */
 export function useCloudTurnCap(memory: EngineMemory, deps: Omit<CloudTurnCapDeps, "cloudHome" | "changed" | "env">, env: NodeJS.ProcessEnv = process.env): CloudTurnCap {
   const cloudHome = memory.enabled && !memory.selfHosted();
   const cap = createCloudTurnCap({ ...deps, cloudHome, env: env[CLOUD_TURN_CAP_ENV], changed: () => memory.wake() });

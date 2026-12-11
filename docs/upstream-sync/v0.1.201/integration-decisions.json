@@ -1704,11 +1704,12 @@
   },
   "server/host/first-hour.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "reason": "Verify onboarding and recovery behavior. Exercise late Gmail settlement with a controlled clock, an expired draft fence, a prior draft, and a safe retry when no draft was created.",
     "evidence": [
-      "server/host/first-hour.test.ts"
+      "server/host/first-hour.ts",
+      "server/first-hour.e2e.test.ts"
     ],
-    "candidate_sha256": "6e3af980a1a5859a654f252cbb247ab73b5dfaf431ffe9f080a613f5cebc86a0"
+    "candidate_sha256": "b891602ceaa099e93921c4b5b32557105a6b6392e40c9445c5401300dd4048e6"
   },
   "server/host/self-help-host.test.ts": {
     "category": "imported_with_adaptation",
@@ -2258,11 +2259,12 @@
   },
   "server/host/first-hour.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the first hour header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Keep the Gmail draft count with its originating attempt through settlement, including after the tool fence expires. A failed attempt with a draft stops, and a failed attempt without a draft remains eligible for retry.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "server/host/first-hour.test.ts",
+      "server/first-hour.e2e.test.ts"
     ],
-    "candidate_sha256": "b3a5114329434a54cacf236d420a4d093c97a2dd17138fe6b25d37f9fc55f7a6"
+    "candidate_sha256": "742d54f6d0cdc8ae44b937499cf3ca51d5aa066b848c0c75389c01150a04a101"
   },
   "server/host/handoff-requests.ts": {
     "category": "imported_with_adaptation",
@@ -2385,12 +2387,12 @@
   },
   "server/host/cloud-turn-cap.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keep the signed-plan contract and remove algorithm narration from the turn cap ledger. Its comment-free emitted JavaScript is unchanged. Tests verify the human reservation, the ordering of waiting people and background work, and gate limits.",
+    "reason": "Preserve the signed-plan and operator contracts. The emitted JavaScript matches the reviewed turn cap on Cloud, desktop and self-hosted servers.",
     "evidence": [
       "server/host/cloud-turn-cap.test.ts",
       "server/engine-turn-cap.test.ts"
     ],
-    "candidate_sha256": "fed2fe57d1e8b2067b671860c5ff99e249ab00f3e0c26c91f83606b950f0603e"
+    "candidate_sha256": "cda518c6e698229d84841a046f6d3064d79f21143d94936bc69dc7b1b2be0188"
   },
   "server/host/connector-gate-host.ts": {
     "category": "imported_with_adaptation",

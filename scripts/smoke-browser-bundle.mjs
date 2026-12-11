@@ -15,7 +15,7 @@ import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { inflateSync } from "node:zlib";
 import { bundledBrowserTarget, browserBundlePaths, browserBundleSpec } from "../server/browser-bundle-release.ts";
-import { windowsBrowserVersion } from "./windows-browser-version.mjs";
+import { browserVersion } from "./windows-browser-version.mjs";
 import { executableTarget } from "./prepare-cloudflared.mjs";
 import { WINDOWS_VENDOR_VERSION, verifyVendorCandidate, verifyVendorPatch } from "./build-windows-browser-vendor.mjs";
 
@@ -284,9 +284,7 @@ try {
   assert.equal(status.kind, "ready", `Fresh-home runtime did not discover the bundle: ${JSON.stringify(status)}`);
   assert.equal(resolve(status.binaryPath), resolve(enginePath), "Runtime did not select the engine under test");
   const engineVersion = await run(enginePath, ["--version"], env);
-  const chromeVersion = process.platform === "win32"
-    ? await windowsBrowserVersion(chromePath, env, run)
-    : await run(chromePath, ["--version"], env);
+  const chromeVersion = await browserVersion(chromePath, env, run, { desktop });
   assert.equal(engineVersion, `agent-browser ${engineVersionExpected}`, `Unexpected engine version: ${engineVersion}`);
   if (desktop) assert(/\d+\.\d+\.\d+/.test(chromeVersion), `Missing installed browser version: ${chromeVersion}`);
   else assert(chromeVersion.includes(spec.chrome.version), `Unexpected Chromium version: ${chromeVersion}`);

@@ -484,8 +484,26 @@ for (const outcome of ["handoff", "declined", "rejected"]) {
   });
 }
 
-test("this app never restarts when it cannot learn its own chats: no own origin, no answer, or chats past the wait", async () => {
-  for (const [here, answer] of [[null, null], ["http://127.0.0.1:29270", () => ({ nope: true })], ["http://127.0.0.1:29270", () => ({ running: false, activeTurns: 1, engines: [] })]]) {
+test("an app-only update without a local origin cannot install or release a restart hold", async () => {
+  const w = world({});
+  const app = fakeApp();
+  const requests = [];
+  const { run, finished } = runner(w, app, {
+    fetch: async (url) => {
+      requests.push(url);
+      throw new Error("unexpected request without a local origin");
+    },
+  });
+  run.start({ servers: [], withApp: true, here: null });
+  assert.equal((await finished()).rows.app.failure.why, "chats");
+  run.retry("app");
+  assert.equal((await finished()).rows.app.failure.why, "chats");
+  assert.deepEqual(app.events, []);
+  assert.deepEqual(requests, []);
+});
+
+test("this app never restarts when it cannot learn its own chats: no answer or chats past the wait", async () => {
+  for (const [here, answer] of [["http://127.0.0.1:29270", () => ({ nope: true })], ["http://127.0.0.1:29270", () => ({ running: false, activeTurns: 1, engines: [] })]]) {
     const w = world(answer ? { "127.0.0.1:29270": { engines: { answer } } } : {});
     const app = fakeApp();
     const { run, finished } = runner(w, app, { waitMs: 60_000 });

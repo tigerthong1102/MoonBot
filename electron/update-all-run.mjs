@@ -352,11 +352,12 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
     if (!WANTED_APP.has(app.state()?.status)) await app.check();
     const ready = await appStateWhere((state) => state.status !== "downloading" && state.status !== "preparing" && state.status !== "checking");
     if (ready.status !== "downloaded") return fail("app", { why: "download" });
-    if ((await chatsDone("app", local)) !== true) return fail("app", { why: "chats" });
+    const origin = local;
+    if ((await chatsDone("app", origin)) !== true) return fail("app", { why: "chats" });
     set("app", { phase: "restarting", latest: ready.version ?? undefined, turns: undefined });
     const installFailed = () => {
       fail("app", { why: "install" });
-      void serverClient(local, fetchImpl, timeoutMs).hold({ release: true });
+      if (origin) void serverClient(origin, fetchImpl, timeoutMs).hold({ release: true });
     };
     try {
       await app.install();

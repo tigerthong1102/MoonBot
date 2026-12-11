@@ -17,6 +17,8 @@ it("names a successful fixture conversation from the request and first visible r
   const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_TEXT_FILE: title, FAKE_CLAUDE_TEXT_DUMP: dump, FAKE_STREAM_SCRIPT: script, FAKE_STREAM_CADENCE: "100:1" });
   const control = (...args: string[]) => runControlOmb([...args, "--url", fixture.info.url]) as Promise<any>;
   try {
+    const configured = await fetch(fixture.info.url + "/api/config", { method: "PATCH", headers: { origin: fixture.info.url, "content-type": "application/json" }, body: JSON.stringify({ features: { llmThreadTitles: true } }) });
+    expect(configured.status).toBe(200);
     const { bot } = await control("new-bot", "--name", "Title fixture");
     const { since } = await control("send", "--bot", bot.id, "--text", "Fix payroll export");
     expect((await control("wait", "--bot", bot.id, "--since", String(since), "--timeout", "30")).status).toBe("settled");
@@ -45,6 +47,8 @@ it("titles a failed turn from the request without its interim progress", async (
   const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_TEXT_FILE: title, FAKE_CLAUDE_TEXT_DUMP: dump, FAKE_STREAM_SCRIPT: script, FAKE_STREAM_CADENCE: "100:1" });
   const control = (...args: string[]) => runControlOmb([...args, "--url", fixture.info.url]) as Promise<any>;
   try {
+    const configured = await fetch(fixture.info.url + "/api/config", { method: "PATCH", headers: { origin: fixture.info.url, "content-type": "application/json" }, body: JSON.stringify({ features: { llmThreadTitles: true } }) });
+    expect(configured.status).toBe(200);
     const { bot } = await control("new-bot", "--name", "Title fixture");
     const { since } = await control("send", "--bot", bot.id, "--text", "Fix payroll export");
     expect(await control("wait", "--bot", bot.id, "--since", String(since), "--timeout", "30")).toMatchObject({ status: "settled", state: "failed" });

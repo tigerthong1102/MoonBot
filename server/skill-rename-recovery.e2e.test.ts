@@ -25,6 +25,7 @@ it.each([false, true])("replays a retained rename at server boot with the librar
     await api("PUT", `/api/bots/${bot.id}/skills-library`, { skills: ["old-name"] });
     const root = skillsLibraryRoot(fixture.dataDir);
     const indexPath = join(root, "index.json");
+    const beforeNames = Object.keys(JSON.parse(readFileSync(indexPath, "utf8")));
     const beforeIdentity = JSON.stringify(JSON.parse(readFileSync(indexPath, "utf8"))["old-name"]);
     await api("PATCH", "/api/skills-library/old-name", { rename: "new-name", sha256: skill.sha256 });
     const afterIdentity = JSON.stringify(JSON.parse(readFileSync(indexPath, "utf8"))["new-name"]);
@@ -48,7 +49,7 @@ it.each([false, true])("replays a retained rename at server boot with the librar
     expect(skillRenameRecoveryPending(root)).toBe(false);
     expect(JSON.parse(readFileSync(botsPath, "utf8")).find((record: { id: string }) => record.id === bot.id).assignedSkills).toEqual(["new-name"]);
     if (enabled) expect((await api("GET", `/api/bots/${bot.id}/skills`)).assignedSkills).toEqual(["new-name"]);
-    expect(Object.keys(JSON.parse(readFileSync(indexPath, "utf8")))).toEqual(["new-name"]);
+    expect(Object.keys(JSON.parse(readFileSync(indexPath, "utf8"))).sort()).toEqual(beforeNames.map(name => name === "old-name" ? "new-name" : name).sort());
     await fixture.stop();
     await fixture.start();
     expect(JSON.parse(readFileSync(botsPath, "utf8")).find((record: { id: string }) => record.id === bot.id).assignedSkills).toEqual(["new-name"]);

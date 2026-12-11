@@ -167,6 +167,7 @@ import {
   type Runtime,
 } from "./container-computer.ts";
 import { containerComputerMcp } from "./local-vm-box.ts";
+import { attachNotFound } from "./attach-file-hint.ts";
 import { attachedFileLine, attachForTurn, outsideReachGate, readBotFile, saveBotAttachment, attachmentResponse } from "./bot-attachment.ts";
 import { createMediaCards } from "./host/media-cards.ts";
 import { createClipCostNotice } from "./host/clip-cost-notice.ts";
@@ -13013,7 +13014,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
               source.group ? { botId: from.id, name: from.name, color: from.color } : undefined)); handoffFiles.attached(internalCapability.roomHandoffId, saved.attachment, saved.bytes); },
             discard: (saved) => saved.fresh === undefined ? deleteAttachment(saved.attachment.path) : handoffFiles.drop(saved.fresh ? [saved.attachment.path] : []),
           });
-        });
+        }, () => attachNotFound(requestedPath, localVmThreadTargets.has(threadId) ? VM_WORKSPACE_GUEST : messageFileRootsForThread(from.id, threadId).find((root) => root !== ATTACHMENTS_DIR)));
         return json(res, reply.status, reply.body);
       }
       if (method === "POST" && path === "/api/internal/vm-exec") {

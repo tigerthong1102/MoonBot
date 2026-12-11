@@ -32,6 +32,16 @@ const WORK = join(DATA_ROOT, "work");
 const VM_HOME = join(DATA_ROOT, "vm-home");
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("rest-of-png")]);
 
+it("describes the current turn's folder only for a missing attachment", async () => {
+  const missing = vi.fn(() => "Save the file in this thread's working folder");
+  const refused = (status: number) => attachmentResponse("invoice.pdf", undefined, 1, async () => {
+    throw Object.assign(new Error("outside the permitted folders"), { status });
+  }, missing);
+  expect(await refused(404)).toEqual({ status: 404, body: { error: "Save the file in this thread's working folder" } });
+  expect(await refused(403)).toEqual({ status: 403, body: { error: "outside the permitted folders" } });
+  expect(missing).toHaveBeenCalledTimes(1);
+});
+
 beforeAll(() => {
   mkdirSync(WORK, { recursive: true });
   mkdirSync(join(VM_HOME, "reports"), { recursive: true });

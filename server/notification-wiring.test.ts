@@ -104,7 +104,7 @@ posixOnly("routine failure notification wiring", () => {
   it(
     "emits one routine-failed notification linking the chat that says the run failed, and no generic done notification",
     async () => {
-      expect((await api("GET", "/api/instances")).body.instances).toEqual(expect.arrayContaining([expect.objectContaining({ instanceId: "grok", driverKind: "grokAgent", cli: FAKE_CLI })]));
+      expect((await api("GET", "/api/instances")).body.instances).toEqual(expect.arrayContaining([expect.objectContaining({ instanceId: "grok", driverKind: "customAcp", cli: FAKE_CLI })]));
       const listed = await api("GET", "/api/bots");
       const bot = listed.body.bots[0];
       expect(

@@ -41,7 +41,7 @@ async function withEngines(check: (fixture: Fixture) => Promise<void>) {
     const config = JSON.parse(readFileSync(configPath, "utf8"));
     const signedOut = { FAKE_CLAUDE_AUTH: "out", FAKE_CLAUDE_MODE: "not-logged-in" };
     config.instances.claude = { ...config.instances.claude, environment: {
-      FAKE_CLAUDE_PROMPTS: promptFile("claude"), ...(engines.claude === "signed-out" ? signedOut : {}),
+      ANTHROPIC_API_KEY: "sk-ant-fixture-thread-primary", FAKE_CLAUDE_PROMPTS: promptFile("claude"), ...(engines.claude === "signed-out" ? signedOut : {}),
     } };
     delete config.instances[SPARE];
     if (engines.spare !== "missing") {
@@ -50,7 +50,7 @@ async function withEngines(check: (fixture: Fixture) => Promise<void>) {
       config.instances[SPARE] = {
         driver: "claudeAgent", displayName: "Spare Claude", config: { cli: FAKE_CLI, configDir },
         ...(engines.spare === "disabled" ? { enabled: false } : {}),
-        environment: { FAKE_CLAUDE_PROMPTS: promptFile(SPARE), ...(engines.spare === "signed-out" ? signedOut : {}) },
+        environment: { ...(engines.spare === "signed-out" ? {} : { ANTHROPIC_API_KEY: "sk-ant-fixture-thread-spare" }), FAKE_CLAUDE_PROMPTS: promptFile(SPARE), ...(engines.spare === "signed-out" ? signedOut : {}) },
       };
     }
     writeFileSync(configPath, JSON.stringify(config));

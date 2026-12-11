@@ -34,7 +34,10 @@ it.each([
     await new Promise<void>(resolve => fixture!.child.once("exit", () => resolve()));
     const childEnv = verificationServerEnvironment(env, fixture.info.dataDir, Number(new URL(base).port));
     const preload = pathToFileURL(join(process.cwd(), "server/testing/work-bot-fault-preload.mjs")).href;
-    restarted = spawn(process.execPath, ["--import", preload, ...verificationServerArgs(childEnv)], { cwd: process.cwd(), env: childEnv, stdio: "ignore" });
+    // Install the simulated Electron port before the fault injector imports the store and its parent dispatcher.
+    const args = verificationServerArgs(childEnv);
+    args.splice(-1, 0, "--import", preload);
+    restarted = spawn(process.execPath, args, { cwd: process.cwd(), env: childEnv, stdio: "ignore" });
     await expect.poll(async () => { try { return (await fetch(`${base}/api/health`)).ok; } catch { return false; } }, { timeout: 30000 }).toBe(true);
     const api = async <T>(path: string, body?: unknown): Promise<T> => {
       const response = await fetch(base + path, { method: body ? "POST" : "GET", headers: { origin: base, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });

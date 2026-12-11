@@ -9,6 +9,7 @@ import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import { reconciliationCsv, RECONCILIATION_CSV_MAX_BYTES } from "./reconciliation-csv.ts";
 import { DOCUMENT_BYTES, verifyReconciliationDocument } from "./reconciliation-document.ts";
+import { attachNotFound } from "./attach-file-hint.ts";
 import { DATA_DIR } from "./config.ts";
 import { openInboxFile, type InboxRead } from "./host/handoff-inbox.ts";
 import {
@@ -332,7 +333,7 @@ export async function attachForTurn<S>(
   }
 }
 
-export async function attachmentResponse(path: string, name: string | undefined, max: number, attach: () => Promise<AttachForTurnOutcome<SavedBotAttachment>>) {
+export async function attachmentResponse(path: string, name: string | undefined, max: number, attach: () => Promise<AttachForTurnOutcome<SavedBotAttachment>>, missing: () => string = () => attachNotFound(path, undefined)) {
   try {
     const outcome = await attach();
     if (outcome.status === "limit") return { status: 429, body: { error: `You already attached ${max} files this turn. Put the rest in one document or archive summary instead.` } };
@@ -344,7 +345,7 @@ export async function attachmentResponse(path: string, name: string | undefined,
     const code = (error as { status?: unknown } | null)?.status;
     const status = typeof code === "number" ? code : 500;
     const message = status === 404
-      ? `No file was found at ${path}. Save it under /home/cua/workspace (or your working folder) and pass its exact path.`
+      ? missing()
       : error instanceof Error ? error.message : "could not attach that file";
     return { status, body: { error: message } };
   }

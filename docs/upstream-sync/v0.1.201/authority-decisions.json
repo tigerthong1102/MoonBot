@@ -914,14 +914,22 @@
     ],
     "candidate_sha256": "ab6d68622fbe483f92c00704600da0f203c6bcd74678bb1eff561e13bdcb782f"
   },
+  "server/bot-attachment.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises the missing-file response against a separate forbidden response and verifies that a refusal never evaluates the folder hint.",
+    "evidence": [
+      "server/bot-attachment.test.ts"
+    ],
+    "candidate_sha256": "d95c001da2ef687588ebaf9b55760ebb356707eff2f3f01d88076ac748c88e90"
+  },
   "server/bot-attachment.ts": {
     "category": "stronger_startupbot",
-    "reason": "Uses the already-opened file for byte limits and content hashing. Reconciliation exports validate PDF and spreadsheet contents and sanitize CSV before deriving the attachment ID from the actual bytes published.",
+    "reason": "Uses the already-opened file for byte limits and content hashing. Reconciliation exports validate PDF and spreadsheet contents and sanitize CSV before deriving the attachment ID from the actual bytes published. The common response accepts a missing-file hint from the active turn and returns the original refusal for any other error.",
     "evidence": [
       "server/bot-attachment.test.ts",
       "server/reconciliation-csv.ts"
     ],
-    "candidate_sha256": "44a28ac925309aeb5f10f0b3897526ff2d2ba763aeb0d0744617943359ab582a"
+    "candidate_sha256": "7afc68c51982323b0f5af3ba7c95558d83fbd4999183932ded59b30ffa856513"
   },
   "server/bot-link-mesh.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -2163,7 +2171,7 @@
   },
   "server/index.ts": {
     "category": "stronger_startupbot",
-    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration. Check before done captures the answer after generated files land and before the turn clears its authority state.",
+    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration. Check before done captures the answer after generated files land and before the turn clears its authority state. The attachment 404 now uses the current thread’s workspace hint after the scoped file lookup. Other file denials retain their status and reason.",
     "evidence": [
       "server/ai-twin-routine.e2e.test.ts",
       "server/bot-link.e2e.test.ts",
@@ -2178,7 +2186,7 @@
       "server/onboarding-model-default.e2e.test.ts",
       "server/engine-images.e2e.test.ts"
     ],
-    "candidate_sha256": "737c62fa6127b516c582d1e0e38b4303ef9532890616311e4600d25e4f6a1a4f"
+    "candidate_sha256": "c400a190e1569ce58522229347f8762b3a75963ddca42a20d1ea42c190c5683f"
   },
   "server/installed-server-release.ts": {
     "category": "stronger_startupbot",
@@ -2403,6 +2411,14 @@
       "server/notification-routing.e2e.test.ts"
     ],
     "candidate_sha256": "13bc1b9bf130756ec892b3a76b8854ba564d5fdce2fac5739fabf2026146bd91"
+  },
+  "server/notification-wiring.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The synthetic failing ACP instance is asserted as custom ACP before testing one routine-failure notification and its receipt and chat.",
+    "evidence": [
+      "server/notification-wiring.test.ts"
+    ],
+    "candidate_sha256": "bb963528d7078de94894dc5f36537852208e4fb558abef73ddc950a805cd4792"
   },
   "server/onboarding-model-default.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -3311,6 +3327,14 @@
     ],
     "candidate_sha256": "df36fde3bf74931175c3144b01f315a410dd97a2ae0b485a1627bdcaf47ef587"
   },
+  "server/skill-rename-recovery.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Compares the complete post-recovery library to its pre-rename inventory, preserving every bundled skill as well as the exact renamed assignment across two boots.",
+    "evidence": [
+      "server/skill-rename-recovery.e2e.test.ts"
+    ],
+    "candidate_sha256": "4cad0640e1e9f89474d7d59378453a36eea3e005bb28a06fab7c86aadb91a8e4"
+  },
   "server/spend-cap-api.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Explicitly enables model-generated titles in the real spend-cap test, proving one successful title request before verifying that the cap prevents further requests.",
@@ -3486,6 +3510,14 @@
     ],
     "candidate_sha256": "8ce47a1e6de28b55c98bedad17e55247a7562955cbcea71bd12110e96474f6e4"
   },
+  "server/thread-model-follow.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses isolated primary and spare SDK payers and explicitly withdraws the spare payer when testing provider availability. The selected engine, continuation count, notices and same-engine sign-in failure are checked.",
+    "evidence": [
+      "server/thread-model-follow.e2e.test.ts"
+    ],
+    "candidate_sha256": "3396c956870784c7de42815e10c9420b2ae23f5188a2fdb0a261a819404b3933"
+  },
   "server/thread-notes.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Filters held work-bot messages from transcript reads, applies the authorized thread scope and reserves space for messages when thread notes alone fill the read budget.",
@@ -3519,6 +3551,14 @@
       "server/model-manifest/wiring.test.ts"
     ],
     "candidate_sha256": "59a6da47dc121f377d03b28dc1484be18d3ff79e9f1b636b776241aa65cc5bc5"
+  },
+  "server/thread-title-auto.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Enables model-generated titles explicitly in the two positive scenarios and verifies private reasoning and failed-turn progress stay out of the prompt.",
+    "evidence": [
+      "server/thread-title-auto.e2e.test.ts"
+    ],
+    "candidate_sha256": "e40e7700a7ae05d6148e0fb2b5960606dbae67d2190d8efdefcf8f3d8edd0d14"
   },
   "server/thread-title-regenerate.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -3682,6 +3722,14 @@
       "server/automation-destinations.test.ts"
     ],
     "candidate_sha256": "a66ceeecacf9a7ccd0c83c2db920cb199e91170f0cf9742e8f8d454999d788c6"
+  },
+  "server/work-bot-setup-failure.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Installs the test desktop parent before fault injection imports the store, then exercises failures and restarts with the true owner capability and transaction barriers.",
+    "evidence": [
+      "server/work-bot-setup-failure.e2e.test.ts"
+    ],
+    "candidate_sha256": "f81a1b99ac298f1ca256d55b9e0265c091932410cdcc0be2acdcf767e130b889"
   },
   "server/workspace-backup-app-events.ts": {
     "category": "stronger_startupbot",

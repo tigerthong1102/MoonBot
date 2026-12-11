@@ -1,3 +1,4 @@
+import { serverFetch } from "@/lib/relay-server";
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { citationLocation } from "./citation";
 import { sourceAnswerIssue, type SourceAnswerIssue } from "./source-answer-issue";
@@ -87,7 +88,7 @@ function OpenLibrary({ bot, close, lastReader, unsaved, submission, query, setQu
   useEffect(() => {
     let opening = 0, active = true;
     let stopSync: (() => void) | undefined, stopAuth: (() => void) | undefined;
-    void fetch("/.well-known/openmausbot/environment").then(r => r.json()).then(env => {
+    void serverFetch("/.well-known/openmausbot/environment").then(r => r.json()).then(env => {
       if (active) setOffersCloud(env?.capabilities?.cloudHome === true);
     }).catch(() => {});
     async function verifyOpening(syncedScope?: string) {

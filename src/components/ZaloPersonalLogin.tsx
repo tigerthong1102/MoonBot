@@ -1,3 +1,4 @@
+import { serverFetch } from "@/lib/relay-server";
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/api";
@@ -15,7 +16,7 @@ export function ZaloPersonalLogin() {
   useEffect(() => {
     if (!["127.0.0.1", "localhost", "[::1]"].includes(window.location.hostname)) return;
     const controller = new AbortController();
-    void fetch(path, { ...request, signal: controller.signal }).then(async response => {
+    void serverFetch(path, { ...request, signal: controller.signal }).then(async response => {
       if (!response.ok) return;
       const data: unknown = await response.json();
       if (!data || typeof data !== "object" || !("accounts" in data) || !Array.isArray(data.accounts) || data.accounts.length > 32 ||

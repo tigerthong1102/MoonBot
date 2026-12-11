@@ -53,17 +53,20 @@ function ownApiPath(path: string): string | null {
 
 /** `fetch` for a path on this page's own server. Over the relay, `keepalive` does not apply: the link lives in this page
  * and ends with it. */
-export async function serverFetch(path: string, init?: RequestInit): Promise<Response> {
+export async function serverFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const current = link;
-  const own = current ? ownApiPath(path) : null;
+  const original = typeof Request !== "undefined" && input instanceof Request ? input : null;
+  const own = current ? ownApiPath(original?.url ?? String(input)) : null;
   // Called as the caller called it: with no options when it gave none.
-  if (!current || own === null) return init ? fetch(path, init) : fetch(path);
+  if (!current || own === null) return init ? fetch(input, init) : fetch(input);
+  // The desktop pilot accepts local owner actions only, including credentials and send consent.
+  if (/^\/api\/zalo-(?:personal|oa)\//.test(own)) throw new Error("This Zalo action requires the local desktop.");
   // A Request turns any body fetch takes (FormData, Blob, URLSearchParams…) into bytes and gives it its content type.
-  const request = new Request(new URL(own, "http://relay.invalid"), { ...init, signal: undefined });
+  const request = new Request(original ?? new URL(own, "http://relay.invalid"), { ...init, signal: undefined });
   const body = request.method === "GET" || request.method === "HEAD" ? null : new Uint8Array(await request.arrayBuffer());
   // The normalized target: spaces and other unsafe characters encoded, any fragment left out.
   const { pathname, search } = new URL(request.url);
-  return current.fetch(pathname + search, { method: request.method, headers: request.headers, body, signal: init?.signal ?? undefined });
+  return current.fetch(pathname + search, { method: request.method, headers: request.headers, body, signal: init?.signal ?? original?.signal ?? undefined });
 }
 
 /** An EventSource on `url` through `current`, as the live events transport uses it (src/lib/live-events.ts): `onerror`

@@ -3494,14 +3494,32 @@
     "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points.",
     "source_sha256": "d9f32f3b416bf6097a59b00c935994d89143de1fb17d7d57ffb2f2e8e170207f"
   },
+  "src/components/ZaloOaPilot.tsx": {
+    "candidate_blob": "9f3ec90c4ecfb7dbf829eb7d6889231984d2d1bc",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/relay-server.test.ts"
+    ],
+    "reason": "Official-account pilot probes and cancellation use the shared transport while its relay guard refuses local-only pilot routes.",
+    "source_sha256": "2beec4a0bcd71c039095344bc2026a8485b9880674876f18d8c5eb78a38becbf"
+  },
+  "src/components/ZaloPersonalLogin.tsx": {
+    "candidate_blob": "e69cf14d9c78df90ea2e1afb000a76eb6c618b81",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/relay-server.test.ts"
+    ],
+    "reason": "The account availability probe observes the shared transport and the desktop-only pilot boundary.",
+    "source_sha256": "033bf4fdb961a6549db521105ca6543b224aa7915d395a9eac98df89818699a7"
+  },
   "src/components/ZaloPersonalRuntime.tsx": {
-    "candidate_blob": "67145bde5bda99b9d030c9b750d50927c81bffc8",
+    "candidate_blob": "911345d0890ff8ff511e2c98877739066d71615d",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/ZaloPersonalRuntime.dom.test.ts"
     ],
-    "reason": "The consent-gated enrollment button explicitly identifies itself as the form submit action, alongside the dropdown buttons.",
-    "source_sha256": "3ee4b851d9e26793727c1d918e2db048540ce98f94ea59c1f4616eb40e203939"
+    "reason": "The consent-gated enrollment button explicitly identifies itself as the form submit action, alongside the dropdown buttons. The local receiver status probe uses the guarded transport. Enrollment and per-recipient consent remain on the desktop.",
+    "source_sha256": "edf4e4634bbecccd04558e07cb17eb722afedca1c066de2c0b0bc8bfae3ddd69"
   },
   "src/components/ZaloWorkflowReview.tsx": {
     "candidate_blob": "25a70e0a7850a27b1f39f00458e8155313c245d8",
@@ -3915,6 +3933,15 @@
     ],
     "reason": "Subscribe to the bot roster and place configuration for personal knowledge and authorized local Zalo imports.",
     "source_sha256": "6eb5af1c7e5c945264f1e5d040d9a917e635eb1e2b81390f7c9f84a4593a28d2"
+  },
+  "src/components/knowledge/SourceLibrary.tsx": {
+    "candidate_blob": "9d56e8f8a28f59e5ad7f15166b6e9773f28f22eb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/relay-server.test.ts"
+    ],
+    "reason": "The Knowledge source library reads the current environment descriptor over the active authenticated connection.",
+    "source_sha256": "6ae819958916ff728cbafc5799f1d0c81fe59fc0f254f024b2466a70882526dd"
   },
   "src/components/lazy-screens.test.ts": {
     "candidate_blob": "2cca8b3279487c0b2b22d7863a1af80ce7d978e9",
@@ -4708,16 +4735,17 @@
     "source_sha256": "56936a7424c19de75add0954f3282bde6a49a0813cb832f39c7999022ace535a"
   },
   "src/lib/memory.ts": {
-    "candidate_blob": "823db70f84110bcd0b0c73754d4eef2cbb8e0033",
+    "candidate_blob": "dfcc38fce1ab367ba6823393b8348edc43716076",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/lib/memory.test.ts",
       "src/components/bot-panel/LibraryTab.dom.test.ts",
       "src/components/bot-panel/MemoryPage.dom.test.ts",
-      "src/lib/memory.ts"
+      "src/lib/memory.ts",
+      "src/lib/relay-server-callers.test.ts"
     ],
-    "reason": "Preserves loading and showing documents, memory or library entries in the selected bot and conversation. The fork retains private data scope and the attachment/file access path.",
-    "source_sha256": "b2b1069fc0f6686e7fddb024f2dfea2303a5eb6deaa70100a12f6c330b62b1e9"
+    "reason": "Preserves loading and showing documents, memory or library entries in the selected bot and conversation. The fork retains private data scope and the attachment/file access path. Thread notes use the same connection as the rest of the memory library for remote paired clients.",
+    "source_sha256": "ee618c84f873662d8d1aba0ef8221826f92de2f93e6beae58e444b0e76ddc80e"
   },
   "src/lib/notify.ts": {
     "candidate_blob": "c200d019b2bbc772dd45d9a14acff5ebf6861222",
@@ -4761,6 +4789,24 @@
     ],
     "reason": "Uses the packaged PDF worker, local character maps and fonts, text rendering and bounded preview controls. The document preview stays within the fork’s file and attachment context.",
     "source_sha256": "5da546e00c28006d3a8a5eae7221ebc5cd2b5cf39ca03d25b144f44b7142747e"
+  },
+  "src/lib/relay-server.test.ts": {
+    "candidate_blob": "80f3c23d6b2d412b93ddae0a1eedebcdd60939e2",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/relay-server.ts"
+    ],
+    "reason": "Tests cover authenticated transport for URL and Request bodies, explicit local-only pilot denial and unchanged local and external fetch paths.",
+    "source_sha256": "b45f1f963ccee0abbe4ebbbe4434b9291219ca77593b924ca09c1f0037a36daa"
+  },
+  "src/lib/relay-server.ts": {
+    "candidate_blob": "0962a3aa453b8d3cb2aaced55a53568aabbf9a97",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/relay-server.test.ts"
+    ],
+    "reason": "The transport accepts native Request and URL objects, retains body, headers and cancellation, and refuses local-only Zalo account and send endpoints over a relay connection.",
+    "source_sha256": "5f2c42aab22f0737ebce636d4c59cece88e2e1ea0563066a28c27151a7a01552"
   },
   "src/lib/remote-access-diagnosis.test.ts": {
     "candidate_blob": "175f819f58fb2597c08ff5cd1cfd76eaa686bc20",
@@ -4826,6 +4872,15 @@
     ],
     "reason": "Shows the selected workflow and its recorded inputs, script or action status within the originating bot/thread scope. Team-wide use observes the explicit share state and saved revision.",
     "source_sha256": "d5078437d35e9cfdc0557b7458ea66fa3818165deeab2493b883c05b72788dc9"
+  },
+  "src/lib/source-line-reference.ts": {
+    "candidate_blob": "0d367f0b7c14cd4a5dd9e14317a933a1f72c4f04",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/ComposerSourceLines.dom.test.ts"
+    ],
+    "reason": "Citation readback preserves the message and thread scope, revision check and abort signal over the active connection.",
+    "source_sha256": "23b9997754897bb1b1e397dd1041cf012b7bc134be28a50ce01b4c8edf8d6ffd"
   },
   "src/lib/team-news.ts": {
     "candidate_blob": "3a095cb2016359069189c1e38f8ca453ac93f755",
@@ -5269,13 +5324,14 @@
     "source_sha256": "cb5993a3f4baaac7980fdb55617af29673fb219a852c8ed485053a17a15c9c4e"
   },
   "src/state/api.ts": {
-    "candidate_blob": "6cec9aecea56afaf202e7c536ef38bc25af7b88f",
+    "candidate_blob": "6088434f877044febaa8fe46e600c9f8e6cf9306",
     "category": "imported_with_adaptation",
     "evidence": [
-      "src/state/api.ts"
+      "src/state/api.ts",
+      "src/lib/relay-server.test.ts"
     ],
-    "reason": "Keeps the abort-aware authenticated API request path, including signed-in users, local development calls and relay handling.",
-    "source_sha256": "6fecb5c746b6375124190bf04afb9fb4812858557ab398be5f90ce5bf4da135d"
+    "reason": "Keeps the abort-aware authenticated API request path, including signed-in users, local development calls and relay handling. URL and Request objects as well as string paths go through the same transport without bypassing an active relay pairing.",
+    "source_sha256": "036f337bf2d01ea8118c25272cf0bf54a1ce0e17e95e3ff182d06d3272118b1a"
   },
   "src/state/config-status.ts": {
     "candidate_blob": "9dae5af44e8fc2486fa5851f28f54cf42397a11a",

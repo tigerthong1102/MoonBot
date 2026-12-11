@@ -54,8 +54,7 @@ export async function apiFetch(input: RequestInfo | URL, init: ApiInit = {}): Pr
   if (background) sent.set(BACKGROUND_HEADER, "1");
   const write = (rest.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase() !== "GET";
   if (write) forgetSharedSession();
-  const send = typeof input === "string" ? (options: RequestInit) => serverFetch(input, options) : (options: RequestInit) => fetch(input, options);
-  const res = await send({ ...rest, headers: sent, signal: timeoutMs === undefined ? signal
+  const res = await serverFetch(input, { ...rest, headers: sent, signal: timeoutMs === undefined ? signal
     : signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs) }).finally(() => { if (write) forgetSharedSession(); });
   if (res.status === 401 || res.status === 403) forgetSharedSession();
   if (asleepAnswer(res)) {

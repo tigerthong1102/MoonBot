@@ -60,6 +60,23 @@ describe("serverFetch", () => {
     expect(sent).toEqual([]);
   });
 
+  it("keeps the local Zalo pilot off the relay and preserves URL and Request inputs for other endpoints", async () => {
+    vi.stubGlobal("location", { origin: "https://app.example" });
+    const { link, sent } = fakeLink(() => Response.json({ ok: true }));
+    setRelayLink(link);
+    for (const path of ["/api/zalo-oa/connection", "/api/zalo-personal/login", "/api/zalo-personal/runtime"])
+      await expect(serverFetch(path, { method: "POST" })).rejects.toThrow("local desktop");
+    expect(sent).toEqual([]);
+    await serverFetch(new URL("https://app.example/api/bots"));
+    const request = new Request("https://app.example/api/example", { method: "POST", headers: { "x-test": "1" }, body: "test" });
+    await serverFetch(request);
+    expect(sent.map(entry => entry.path)).toEqual(["/api/bots", "/api/example"]);
+    expect(sent[1].request.method).toBe("POST");
+    expect(new Headers(sent[1].request.headers).get("x-test")).toBe("1");
+    expect(new TextDecoder().decode(sent[1].request.body!)).toBe("test");
+    expect(sent[1].request.signal).toBe(request.signal);
+  });
+
   it("sends /api requests through the link, with the method, headers and body as bytes", async () => {
     const plain = vi.fn();
     vi.stubGlobal("fetch", plain);

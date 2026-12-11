@@ -159,7 +159,7 @@ export function fetchThreadNotes(botId: string, threadId: string): Promise<Threa
 }
 
 export async function saveThreadNotes(botId: string, threadId: string, text: string, expectedHash: string | undefined): Promise<TextSaveResult<ThreadNotesDoc>> {
-  const response = await fetch(threadNotesRoute(botId, threadId), {
+  const response = await serverFetch(threadNotesRoute(botId, threadId), {
     method: "PUT",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ text, expectedHash }),

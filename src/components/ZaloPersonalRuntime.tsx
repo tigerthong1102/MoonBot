@@ -1,3 +1,4 @@
+import { serverFetch } from "@/lib/relay-server";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
@@ -39,7 +40,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     setAvailable(false); setGrants([]); setGrantsLoaded(false); setSelected(""); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); setSendState(undefined); setServerHeld(false); setAutomatic(false); setAutoAvailable(false); setAutoState(undefined); setActiveScope(undefined); setManualCount(0); setDirectoryConsent(false); setSelfConsent(false); setFriends(undefined); setPage(1); setHasMore(false); setState("stopped");
     if (!account) return;
     const controller = new AbortController();
-    void fetch(path, { ...request, method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
+    void serverFetch(path, { ...request, method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "status", accountId: account }) }).then(async response => {
       if (!response.ok || controller.signal.aborted) return;
       const result = await response.json() as { state: string; autoAvailable?: boolean; autoState?: unknown; activeScope?: ActiveScope; manualCount?: number; sendHeld?: boolean };

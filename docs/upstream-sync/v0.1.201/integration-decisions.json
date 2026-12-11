@@ -1687,5 +1687,14 @@
       "src/components/app/AppMessage.compact.test.ts"
     ],
     "candidate_sha256": "b370a99d60f8a376b79188270ae8d10d1c76c497baf049f803285c4ab1346159"
+  },
+  "src/components/published-apps/LocalApps.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Model the saved page sandbox origin in the authenticated RPC fixture and keep the foreign-window rejection.",
+    "evidence": [
+      "src/components/app/app-frame-host.test.ts",
+      "src/components/published-apps/LocalApps.test.ts"
+    ],
+    "candidate_sha256": "58a61e104ba12a6f9b7d03493824c3f2dad2d01093b2e4c109aa123601304103"
   }
 }

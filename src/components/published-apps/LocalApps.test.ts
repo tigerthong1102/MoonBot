@@ -483,7 +483,7 @@ describe("an installed app's icon on the Desktop", () => {
 describe("a saved app's live data and state", () => {
   const frame = () => host.querySelector<HTMLIFrameElement>("[data-local-app-view] iframe")!;
   const fromPage = (data: unknown) => act(async () => {
-    window.dispatchEvent(new MessageEvent("message", { data, source: frame().contentWindow as unknown as MessageEventSource }));
+    window.dispatchEvent(new MessageEvent("message", { origin: "null", data, source: frame().contentWindow as unknown as MessageEventSource }));
     for (let i = 0; i < 4; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
   });
   let toPage: Array<{ id?: unknown; result?: unknown; error?: { message?: string } }>;

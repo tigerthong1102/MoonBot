@@ -2353,8 +2353,11 @@ it("resumes a structured routine question only from the designated account and o
   const receipt = await opened.json<{post:number}>();
   expect(await (await request(owner.cookie,grant)).json()).toMatchObject(receipt);
   expect((await request(other.cookie,grant)).status).toBe(403);
-  const detail = async (cookie:string) => (await call(base,cookie)).json<{posts:{seq:number;routineQuestion?:unknown}[]}>();
-  expect((await detail(peer.cookie)).posts.find(p=>p.seq===receipt.post)?.routineQuestion).toMatchObject({id:grant.id,choices:grant.choices});
+  const detail = async (cookie:string) => (await call(base,cookie)).json<{posts:{seq:number;botName:string|null;authorUsername?:string;twinHandle?:string;routineQuestion?:unknown}[]}>();
+  const published = (await detail(peer.cookie)).posts.find(p=>p.seq===receipt.post);
+  expect(published).toMatchObject({botName:"AI Twin",routineQuestion:{id:grant.id,choices:grant.choices}});
+  expect(published?.authorUsername).toBeUndefined();
+  expect(published?.twinHandle).toBeUndefined();
   expect((await detail(other.cookie)).posts.find(p=>p.seq===receipt.post)?.routineQuestion).toBeUndefined();
   const answer = {action:"answer",id:grant.id,owner:owner.id,post:receipt.post,picked:1};
   expect((await request(other.cookie,answer)).status).toBe(409);
@@ -2367,7 +2370,10 @@ it("resumes a structured routine question only from the designated account and o
   expect(settled).toMatchObject({post:receipt.post,owner:owner.id,peer:peer.id,picked:1});
   expect(settled.reply).toBeGreaterThan(receipt.post);
   expect((await detail(peer.cookie)).posts).toHaveLength(3);
-  expect((await detail(peer.cookie)).posts.find(p=>p.seq===settled.reply)).toMatchObject({replyTo:receipt.post});
+  await env.INBOX_DB.prepare("UPDATE inbox_twin_handles SET handle=? WHERE owner=?").bind("renamed-peer",peer.id).run();
+  expect((await detail(peer.cookie)).posts.find(p=>p.seq===settled.reply)).toMatchObject({
+    replyTo:receipt.post,botName:null,authorUsername:peer.twinHandle,
+  });
   expect((await request(peer.cookie,{...answer,picked:0})).status).toBe(409);
   expect((await request(other.cookie,read)).status).toBe(403);
   const cancelGrant={...grant,id:uuid()};

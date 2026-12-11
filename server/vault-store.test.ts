@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import * as atomic from "./atomic.ts";
+import { createMcpKeys } from "./vault/mcp-keys.ts";
 import { loginPlace } from "../shared/logins.ts";
 import { addHeldSecretScrubber, HELD_SECRET_MASK, redactSecretsInText } from "../shared/redact.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
@@ -402,6 +404,70 @@ describe("what saved secrets go with", () => {
     expect(store.listSecrets(TEAM_READER)).toHaveLength(1);
     expect(store.secret(id)).toMatchObject({ name: "Stripe key", value: "fake-second", bots: "all" });
     expect(store.secret(id)?.refOnly).toBeUndefined();
+  });
+
+  it.each(["delete", "last bot"] as const)("retires only the deleted item's MCP grants across a restart and same-ID transfer (%s)", (action) => {
+    const changed = vi.fn();
+    const store = new VaultStore({ dataDir: dir, secretChanged: changed });
+    const input = { name: "Scoped", value: "fixture-first", source: "card" as const, bots: ["ada"] };
+    const deleted = store.saveSecret(input);
+    const kept = store.saveSecret({ ...input, name: "Other", bots: ["ada", "kit"] });
+    store.grantMcpKeys("reports", [deleted.id, kept.id]);
+    store.grantMcpKeys("archive", [deleted.id]);
+    if (action === "delete") store.removeSecret(deleted.id);
+    else store.forgetBot("ada");
+    expect(changed).toHaveBeenCalledWith(deleted.id, ["reports", "archive"]);
+    expect(store.mcpServerKeys("reports")).toEqual([kept.id]);
+    expect(store.mcpServerKeys("archive")).toEqual([]);
+    if (action === "last bot") expect(store.secret(kept.id)?.bots).toEqual(["kit"]);
+    const reopened = new VaultStore({ dataDir: dir });
+    reopened.receiveSecret({ ...input, id: deleted.id, value: "fixture-returned" });
+    const keys = createMcpKeys({ store: reopened, linked: { byId: () => null, fresh: async () => {} } });
+    const spec = { command: "fixture", args: [], env: { KEY: `vault:${deleted.id}` } };
+    expect(keys.resolve("reports", spec, "ada")).toMatchObject({ ok: false, reason: "removed" });
+    keys.grant("reports", [deleted.id]);
+    expect(keys.resolve("reports", spec, "ada")).toMatchObject({ ok: true, server: { env: { KEY: "fixture-returned" } } });
+    expect(keys.resolve("archive", spec, "ada")).toMatchObject({ ok: false, reason: "removed" });
+  });
+
+  it("distinguishes legacy orphan grants from explicitly transferred MCP servers waiting for a secret", () => {
+    const missing = "33333333-3333-4333-8333-333333333333", linked = "linked-" + "b".repeat(32);
+    const store = new VaultStore({ dataDir: dir });
+    const input = { name: "Test", value: "fixture-key", source: "settings" as const, bots: "all" as const };
+    const present = store.saveSecret(input);
+    store.grantMcpKeys("legacy", [missing, present.id, linked]);
+    const file = join(dir, LOGINS_FILE), key = readFileSync(join(dir, LOGINS_KEY_FILE), "utf8").trim();
+    const old = JSON.parse(decryptBrowserState(readFileSync(file), key));
+    delete old.mcpKeyGrantsVersion;
+    writeFileSync(file, encryptBrowserState(JSON.stringify(old), key));
+    const updated = new VaultStore({ dataDir: dir });
+    expect(updated.mcpServerKeys("legacy")).toEqual([present.id, linked]);
+    updated.grantMcpKeys("transferred", [missing]);
+    const reopened = new VaultStore({ dataDir: dir });
+    reopened.receiveSecret({ ...input, id: missing });
+    expect(reopened.serversUsingKey(missing)).toEqual(["transferred"]);
+  });
+
+  it("drops stale cached team grants after a separate member-file write fails", () => {
+    const changed = vi.fn();
+    const store = new VaultStore({ dataDir: dir, secretChanged: changed });
+    const input = { name: "Team", value: "fixture-team", source: "settings" as const, bots: "all" as const };
+    const saved = store.saveSecret(input);
+    store.saveSecret({ ...input, name: "Member", person: "p_" + "a".repeat(22) });
+    store.grantMcpKeys("reports", [saved.id]);
+    const write = atomic.writeFileAtomic;
+    const fault = vi.spyOn(atomic, "writeFileAtomic").mockImplementation((path, bytes, options) => {
+      if (path === join(dir, MEMBER_SECRETS_FILE)) throw new Error("fixture member file unavailable");
+      write(path, bytes, options);
+    });
+    try {
+      expect(() => store.removeSecret(saved.id)).toThrow("fixture member file unavailable");
+    } finally {
+      fault.mockRestore();
+    }
+    expect(store.mcpServerKeys("reports")).toEqual([]);
+    expect(store.secret(saved.id)).toBeNull();
+    expect(changed).toHaveBeenCalledWith(saved.id, ["reports"]);
   });
 
   it("which MCP servers may read each item is sealed in the same file and forgotten with its server", () => {

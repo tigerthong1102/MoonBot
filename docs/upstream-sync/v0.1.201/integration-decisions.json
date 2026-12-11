@@ -3654,13 +3654,15 @@
   },
   "server/host/mcp-servers-host.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Command and URL health probes revalidate the selected bot, server configuration and current Vault grant at dispatch; skipped checks do not record a startup failure.",
+    "reason": "Command and URL health probes revalidate the selected bot, server configuration and current Vault grant at dispatch; skipped checks do not record a startup failure. Deleting a saved key retires its MCP grants in the same Vault write, preserves the affected server notifications, and requires a fresh grant for a returned copy. Current explicit transfer grants survive either arrival order; legacy dangling local grants do not.",
     "evidence": [
       "server/host/mcp-health-authority.test.ts",
       "server/host/mcp-servers-host.test.ts",
-      "server/mcp-health.test.ts"
+      "server/mcp-health.test.ts",
+      "server/vault-store.test.ts",
+      "server/routes/vault.test.ts"
     ],
-    "candidate_sha256": "a6d93878cb8a8901eb32b09c93f69106acc26bbf5e092f89dd7d391e994576dc"
+    "candidate_sha256": "9ed3451147a80ca0380d9dc62c00ad77d7aa73d95a1c48683a42452dc841d538"
   },
   "server/host/mcp-servers-host.test.ts": {
     "category": "imported_with_adaptation",
@@ -3741,5 +3743,15 @@
       "server/routes/mcp-servers.test.ts"
     ],
     "candidate_sha256": "d213e3a80441d6d9fcc5a4bb9dc9bed3c6ad2e23c673f9669df2563dc392c853"
+  },
+  "server/vault-store.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Deleting a saved key retires its MCP grants in the same Vault write, preserves the affected server notifications, and requires a fresh grant for a returned copy. Current explicit transfer grants survive either arrival order; legacy dangling local grants do not.",
+    "evidence": [
+      "server/vault-store.test.ts",
+      "server/routes/vault.test.ts",
+      "server/host/mcp-health-authority.test.ts"
+    ],
+    "candidate_sha256": "a7dbe81e83bb665ee1de8c94b940316c02b7e1deb0cd96fc4dc237da45a3c216"
   }
 }

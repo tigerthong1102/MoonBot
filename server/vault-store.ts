@@ -84,6 +84,8 @@ const fileSchema = z.object({
   /** Security: MCP server name → the items whose `vault:<id>` that server may read. Written only when a bot's secretRef
    * is redeemed into the server (or a move carries the server), so a pointer planted in config.json reads nothing. */
   mcpKeys: z.record(z.string(), z.array(z.string().min(1))).optional(),
+  /** A missing local item may have a pending transfer grant only in files that retire grants on deletion. */
+  mcpKeyGrantsVersion: z.literal(1).optional(),
   /** A pasted GitHub token per sign-in (`owner`, or a Team Cloud member's person key): server-side git and GitHub calls
    * only (server/github/sign-in.ts), never a bot's, never listed with the saved secrets. */
   github: z.record(z.string(), z.object({ token: z.string().min(1), login: z.string(), savedAt: z.number() })).optional(),
@@ -151,6 +153,13 @@ export interface LoginPatch {
   exactHost?: boolean;
 }
 
+function filterMcpGrants(grants: NonNullable<StoreFile["mcpKeys"]>, keep: (id: string) => boolean): Record<string, string[]> {
+  return Object.fromEntries(Object.entries(grants).flatMap(([server, ids]) => {
+    const retained = ids.filter(keep);
+    return retained.length ? [[server, retained]] : [];
+  }));
+}
+
 const EMPTY: StoreFile = { version: 1, logins: [] };
 
 /** A record written before logins had a site: its one host becomes its sign-in host, and its site the host's. */
@@ -190,7 +199,7 @@ export class VaultStore {
   private readonly memberFile: string;
   private readonly keyFile: string;
   private readonly now: () => number;
-  private readonly secretChanged: (id: string) => void;
+  private readonly secretChanged: (id: string, affectedServers?: readonly string[]) => void;
   private cache: StoreFile | null = null;
   private unreadableWarned = false;
   /** The file that exists but could not be opened, so a save refuses rather than writing over it. */
@@ -198,7 +207,7 @@ export class VaultStore {
   version = 0;
 
   /** `secretChanged`: a saved secret's value or who may use it changed, or it is gone. */
-  constructor(options: { dataDir: string; now?: () => number; secretChanged?: (id: string) => void }) {
+  constructor(options: { dataDir: string; now?: () => number; secretChanged?: (id: string, affectedServers?: readonly string[]) => void }) {
     this.file = join(options.dataDir, LOGINS_FILE);
     this.memberFile = join(options.dataDir, MEMBER_SECRETS_FILE);
     this.keyFile = join(options.dataDir, LOGINS_KEY_FILE);
@@ -229,6 +238,10 @@ export class VaultStore {
         if (!key) throw new Error("missing key");
         const disk = fileSchema.parse(JSON.parse(decryptBrowserState(readFileSync(this.file), key)));
         data = { ...disk, logins: disk.logins.map(fromDisk) };
+        if (disk.mcpKeys && !disk.mcpKeyGrantsVersion) {
+          const localIds = new Set(disk.secrets?.map(secret => secret.id));
+          data.mcpKeys = filterMcpGrants(disk.mcpKeys, id => /^linked-[0-9a-f]{32}$/u.test(id) || localIds.has(id));
+        }
       } catch {
         // Never log an unreadable file's contents.
         this.unreadable = LOGINS_FILE;
@@ -268,14 +281,15 @@ export class VaultStore {
     }
     const members = (data.secrets ?? []).filter((secret) => secret.person);
     const team = data.secrets?.filter((secret) => !secret.person);
-    const parsed = fileSchema.parse({ ...data, logins: data.logins.map(toDisk), ...(team ? { secrets: team } : {}) });
+    const parsed = fileSchema.parse({ ...data, ...(data.mcpKeys ? { mcpKeyGrantsVersion: 1 } : {}), logins: data.logins.map(toDisk), ...(team ? { secrets: team } : {}) });
     const ownParsed = memberSecretsSchema.parse({ version: 1, secrets: members });
     const key = this.key(true)!;
     mkdirSync(join(this.file, ".."), { recursive: true });
     writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
+    this.cache = null;
+    this.version++;
     if (members.length || existsSync(this.memberFile)) writeFileAtomic(this.memberFile, encryptBrowserState(JSON.stringify(ownParsed), key), { mode: 0o600 });
     this.cache = { ...parsed, logins: parsed.logins.map(fromDisk), ...(ownParsed.secrets.length ? { secrets: [...parsed.secrets ?? [], ...ownParsed.secrets] } : {}) };
-    this.version++;
   }
 
   list(): LoginSummary[] {
@@ -453,11 +467,25 @@ export class VaultStore {
     return summarizeSecret(next);
   }
 
+  private writeSecretRemovals(data: StoreFile, secrets: StoredSecret[], changed: string[]): void {
+    const remaining = new Set(secrets.map(secret => secret.id));
+    const removed = new Set(changed.filter(id => !remaining.has(id)));
+    const owners = new Map(changed.map(id => [id, this.serversUsingKey(id)]));
+    const mcpKeys = data.mcpKeys && filterMcpGrants(data.mcpKeys, id => !removed.has(id));
+    const before = this.version;
+    try {
+      this.write({ ...data, secrets, mcpKeys });
+    } finally {
+      if (this.version !== before) {
+        for (const [id, servers] of owners) this.secretChanged(id, servers);
+      }
+    }
+  }
+
   removeSecret(id: string): boolean {
     const data = this.read();
     if (!data.secrets?.some((secret) => secret.id === id)) return false;
-    this.write({ ...data, secrets: data.secrets.filter((secret) => secret.id !== id) });
-    this.secretChanged(id);
+    this.writeSecretRemovals(data, data.secrets.filter(secret => secret.id !== id), [id]);
     return true;
   }
 
@@ -467,8 +495,7 @@ export class VaultStore {
     const gone = (data.secrets ?? []).filter((secret) => secret.person === person).map((secret) => secret.id);
     if (data.github?.[person]) this.setGithubToken(person, null);
     if (!gone.length) return 0;
-    this.write({ ...this.read(), secrets: data.secrets!.filter((secret) => secret.person !== person) });
-    for (const id of gone) this.secretChanged(id);
+    this.writeSecretRemovals(this.read(), data.secrets!.filter(secret => secret.person !== person), gone);
     return gone.length;
   }
 
@@ -485,8 +512,7 @@ export class VaultStore {
       return bots.length ? [{ ...secret, bots, updatedAt: at }] : [];
     });
     if (!touched.length) return;
-    this.write({ ...data, secrets });
-    for (const id of touched) this.secretChanged(id);
+    this.writeSecretRemovals(data, secrets, touched);
   }
 
   /** The items this MCP server may read a `vault:<id>` key from. */

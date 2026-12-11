@@ -84,8 +84,8 @@ export function createVaultRoutes(deps: VaultRouteDeps): RouteHandler {
     const id = path.slice(`${SECRETS}/`.length);
     if (!ID.test(id) || !readable(id)) return json(res, 404, { error: "no such secret" });
     if (method === "DELETE") {
-      if (!deps.secrets.removeSecret(id)) return json(res, 404, { error: "no such secret" });
       const keysOff = deps.keys?.usedBy(id) ?? [];
+      if (!deps.secrets.removeSecret(id)) return json(res, 404, { error: "no such secret" });
       return json(res, 200, { ok: true, ...(keysOff.length ? { keysOff } : {}) });
     }
     if (method !== "PATCH") return json(res, 405, { error: "method not allowed" });

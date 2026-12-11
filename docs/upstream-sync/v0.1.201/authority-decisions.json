@@ -3014,12 +3014,14 @@
   },
   "server/routes/vault.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Exposes the Bitwarden grant capability separately from connection state and limits listings to summaries, including reader-scoped linked secrets.",
+    "reason": "Exposes the Bitwarden grant capability separately from connection state and limits listings to summaries, including reader-scoped linked secrets. Deleting a saved key retires its MCP grants in the same Vault write, preserves the affected server notifications, and requires a fresh grant for a returned copy. Current explicit transfer grants survive either arrival order; legacy dangling local grants do not.",
     "evidence": [
       "server/host/bitwarden-vault.test.ts",
-      "server/routes/vault.test.ts"
+      "server/routes/vault.test.ts",
+      "server/vault-store.test.ts",
+      "server/host/mcp-health-authority.test.ts"
     ],
-    "candidate_sha256": "b5cf5cfef1aeb08d297a0e5500ea019c4942da56e4e5b8879cf53aab41006ee8"
+    "candidate_sha256": "46dc5d80c79b7a515f9069bc27921ff5a7626a110c82a70fe7c0277e927761c7"
   },
   "server/routine-check-types.ts": {
     "category": "stronger_startupbot",
@@ -3808,12 +3810,14 @@
   },
   "server/vault-store.ts": {
     "category": "stronger_startupbot",
-    "reason": "Imports the larger encrypted vault record format and maintains the held-secret redaction revision for inserted and expired codes. Scoped masking and cached serialization observe that revision.",
+    "reason": "Imports the larger encrypted vault record format and maintains the held-secret redaction revision for inserted and expired codes. Scoped masking and cached serialization observe that revision. Deleting a saved key retires its MCP grants in the same Vault write, preserves the affected server notifications, and requires a fresh grant for a returned copy. Current explicit transfer grants survive either arrival order; legacy dangling local grants do not.",
     "evidence": [
       "server/secret-vault.test.ts",
-      "server/vault-store.test.ts"
+      "server/vault-store.test.ts",
+      "server/routes/vault.test.ts",
+      "server/host/mcp-health-authority.test.ts"
     ],
-    "candidate_sha256": "c8fe83e9aeed637a3d95478d5f62dde30bf426568bb7a0321a1ad84e8b7b70d9"
+    "candidate_sha256": "05e20dde37db60f8c8d0ee8d0af6fee12d0335f272c11d2cd09527aa9076af2d"
   },
   "server/vault/providers.ts": {
     "category": "stronger_startupbot",

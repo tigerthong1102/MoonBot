@@ -260,8 +260,8 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
       return { ...server, ...(offFor.length ? { offFor } : {}), ...(keyGone ? { keyOff: true as const } : {}) };
     },
     /** A Vault item changed or went: every server it was given to is checked again. */
-    keyChanged(item: string): void {
-      for (const name of deps.keys?.usedBy(item) ?? []) health.changed(name);
+    keyChanged(item: string, affectedServers: readonly string[] = deps.keys?.usedBy(item) ?? []): void {
+      for (const name of affectedServers) health.changed(name);
     },
     botAdd: (current: Record<string, unknown>, body: unknown, botId: string): BotMcpServerAdd => addBotMcpServer(current, body, botId, deps.dataDir, deps.boxed()),
     botKeep: (server: StoredStdioMcpServer, botId: string): BotKept => keepForBot(server, botId, deps.dataDir, deps.boxed()),

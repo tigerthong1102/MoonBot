@@ -2788,5 +2788,24 @@
       "server/testing/registry.ts"
     ],
     "candidate_sha256": "748572f91143114de8d9093223b4d6d0a41723519b9f7ccabbce2d1171b347f4"
+  },
+  "server/host/delete-leftovers.store.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify StartupBot transcript erasure removes only the deleted thread's spill files even with workspace install cleanup disabled.",
+    "evidence": [
+      "server/host/delete-leftovers.store.test.ts",
+      "server/transcript-cleanup.ts"
+    ],
+    "candidate_sha256": "1d9b466cd76642dd174b98ec88da7ec367658577c68cba5ccfab4c2250d21cec"
+  },
+  "server/custom-acp-models.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Assert the fallback-aware title refusal after all eligible text generators are exhausted while the pinned variant remains protected.",
+    "evidence": [
+      "server/custom-acp-models.e2e.test.ts",
+      "server/thread-title-generate.ts",
+      "server/index.ts"
+    ],
+    "candidate_sha256": "391c01e037fad3ea5f2547be67a0e04ca2aff8c2dbffe9fbad0a0bd2cf882b23"
   }
 }

@@ -126,7 +126,7 @@ describe("deleting through the store", () => {
     expect(existsSync(upload)).toBe(false);
   });
 
-  it("with the cleanup switched off (the default, and on every desktop), a delete leaves installs and tool results as before", async () => {
+  it("keeps workspace installs when folder cleanup is off and erases only the deleted transcript’s tool results", async () => {
     const store = new Store(selection);
     const folders = deleteTimeCleanup({}, true, () => createConversationFolderCleanup({ dataDir: DATA_DIR, records: () => store, drainAfterMs: false, pause: async () => {}, log: () => {} }));
     expect(folders).toBeUndefined();
@@ -136,10 +136,13 @@ describe("deleting through the store", () => {
     put(join(own, "site", "node_modules", ".package-lock.json"));
     put(join(own, "site", "package.json"));
     const results = put(join(DATA_DIR, "tool-results", task.threadId, "r.txt"));
+    const retained = put(join(DATA_DIR, "tool-results", bot.threadId, "r.txt"));
     expect(store.deleteTask(bot.id, task.threadId)).not.toBeNull();
     await leftovers.flush();
     await new Promise((done) => setTimeout(done, 0));
-    expect([existsSync(deps), existsSync(results)]).toEqual([true, true]);
+    expect(existsSync(deps)).toBe(true);
+    expect(existsSync(results)).toBe(false);
+    expect(existsSync(retained)).toBe(true);
     expect(existsSync(join(DATA_DIR, ".removing"))).toBe(false);
   });
 

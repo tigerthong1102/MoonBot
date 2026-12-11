@@ -3577,14 +3577,14 @@
     "source_sha256": null
   },
   "src/components/onboarding/WelcomeFlow.test.ts": {
-    "candidate_blob": "d5c4f98ecf0937885b0753991c67f4023d6c6ccf",
+    "candidate_blob": "62b92d9e434c22b8733c00f1c86b29189f8ac321",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/onboarding/WelcomeFlow.test.ts",
       "src/components/settings/settings-index.test.ts"
     ],
-    "reason": "Retains the behavior checked by the WelcomeFlow.test.ts suite. Its assertions include “makes MausBot the Chief where there is none, and puts it back in the sidebar” and “Escape sets up later, and Enter presses the first pill, never past an AI still to connect”.",
-    "source_sha256": "39e0dd619f5f1e69687906f5bee4f31b0a12234367dff162eb06c83f34113080"
+    "reason": "Verify the explicit analytics opt-in and StartupBot-owned privacy documentation link together with the existing onboarding interactions.",
+    "source_sha256": "c0ae39ac4bc6bf954aba55074daaf0beec095554201bf7f8e310249fa2b5d64d"
   },
   "src/components/settings/SettingsNav.tsx": {
     "candidate_blob": "a7ed1846cf9cb58f6e6b04c240cd27632e4cfb85",

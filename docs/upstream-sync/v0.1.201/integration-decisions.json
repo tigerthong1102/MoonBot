@@ -1321,7 +1321,7 @@
     "reason": "The vendor schema preserves the destination pages, apps and file-message result types and adds the supported shared-folder result."
   },
   "shared/cloud-computer-recovery.ts": {
-    "candidate_sha256": "645b5ae2bfcb8c866e1c7f54f58a299525bbab8b652ad2a8aea327d87f524e4f",
+    "candidate_sha256": "4c96a22cbdbdf06c3f69743293df36f062cccee9f6d4e81e24e4703890235bef",
     "category": "imported_with_adaptation",
     "evidence": [
       "shared/cloud-computer-recovery.ts"
@@ -1346,12 +1346,20 @@
     "reason": "Combine upstream shell classification with the fork's directory key normalization and conservative side-effect handling."
   },
   "shared/settings-places.ts": {
-    "candidate_sha256": "efbf98d9bf438a1cbc64f84d3129b21611a54816dcd0a3c908dce747315a59e3",
+    "candidate_sha256": "aab47063c660d09eab5c9d17c2bfe84df66281ff37a386c63aac0b92aaed83c2",
     "category": "imported_with_adaptation",
     "evidence": [
       "shared/settings-places.ts"
     ],
     "reason": "Preserve generated settings navigation for Vietnamese Skills library and the actual device/relay routes."
+  },
+  "shared/widget-samples.ts": {
+    "candidate_sha256": "0fa3742ce85658ded4dcade9e07069ef865fe6089fb63e68e6fe4c83f83759f8",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/widget/WidgetMessage.test.ts"
+    ],
+    "reason": "Keep the upstream widget gallery renderer and link interactions. The sample resolves the versioned StartupBot image and product documentation on the destination repository."
   },
   "skills/catalog/media-use/references/setup-providers.md": {
     "candidate_sha256": "d8c1ff5e69f48e945f5ed63b6112b98fac93b7230bfb623f685a8575f255dfac",
@@ -1369,6 +1377,14 @@
       "skills/phone-connection/SKILL.md"
     ],
     "reason": "Maintain operator-directed media setup and the supported native StartupBot phone connection instructions, with explicit approved providers and pairing routes."
+  },
+  "src/components/widget/WidgetMessage.test.ts": {
+    "candidate_sha256": "2091ff164192ae04ca0cb47a03a75a08687c9c2dc2b52df6d9ec2f3f0f2b0648",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/widget/WidgetMessage.test.ts"
+    ],
+    "reason": "Keep the upstream widget gallery renderer and link interactions. The sample resolves the versioned StartupBot image and product documentation on the destination repository."
   },
   "third_party/cua-driver/macos-saved-steps.patch": {
     "candidate_sha256": "44be231a2751edc738a50c192483aaeaa861db987e46fc8172e9d057a500fc2a",

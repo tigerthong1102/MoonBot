@@ -165,7 +165,7 @@ describe("the usage-data box", () => {
     expect(box()?.checked).toBe(false);
     await act(async () => { box()!.click(); });
     expect(box()?.checked).toBe(true);
-    expect(box()!.closest("label")!.querySelector("a")?.getAttribute("href")).toBe("https://docs.openmausbot.com/docs/security/analytics");
+    expect(box()!.closest("label")!.querySelector("a")?.getAttribute("href")).toBe("https://github.com/tigerthong1102/MoonBot/blob/main/docs/analytics.md");
     await press("Set up later");
     expect(f.usageData).toHaveBeenCalledExactlyOnceWith(true);
     expect(privacy()).toEqual([{ usageData: true }]);

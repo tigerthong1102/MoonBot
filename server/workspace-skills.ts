@@ -1,3 +1,4 @@
+import { readTemplateSkillText } from "./template-fs.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -849,6 +850,20 @@ export function workspaceSkillListingsForBot(
     });
   }
   return out;
+}
+
+export function exportWorkspaceSkillText(bot: WorkspaceSkillBot, listing: SkillListing & { workspaceId?: string }, dataDir = DATA_DIR): string | null {
+  if (listing.workspaceId === "ws:" + listing.name) {
+    const entry = readWorkspaceIndex(dataDir)[listing.name];
+    if (!entry || entry.sha256 !== listing.sha256 || !skillInScopeForBot(normalizeSkillScope(entry.scope), bot, bot.deviceIds)) return null;
+    return readTemplateSkillText(workspaceSkillDir(listing.name, dataDir), SKILL_FILE_MAX_BYTES, entry.sha256);
+  }
+  const linked = scanLinkedFolderItems(dataDir).skills.find(skill => skill.id === listing.workspaceId && skill.name === listing.name);
+  if (!linked?.diskPath || !skillInScopeForBot(linked.scope, bot, bot.deviceIds)) return null;
+  const text = readTemplateSkillText(linked.diskPath, SKILL_FILE_MAX_BYTES);
+  if (!text) return null;
+  const parsed = parseSkillMd(text);
+  return "error" in parsed || parsed.name !== listing.name || parsed.description !== listing.description ? null : text;
 }
 
 export function readWorkspaceSkillForBot(

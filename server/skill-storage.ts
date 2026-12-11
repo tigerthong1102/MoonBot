@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { readBoundedRegularFile } from "./template-fs.ts";
 import { writeFileAtomic } from "./atomic.ts";
 
 /** A learned skill's SKILL.md. */
@@ -93,7 +94,9 @@ export function readReferenceFiles(directory: string): Array<{ path: string; con
     if (!isSkillReferencePath(path)) return null;
     const stat = lstatSync(join(references, name));
     if (!stat.isFile() || stat.size > STAGED_SKILL_REFERENCE_MAX_BYTES) return null;
-    files.push({ path, content: readFileSync(join(references, name), "utf8") });
+    const bytes = readBoundedRegularFile(join(references, name), STAGED_SKILL_REFERENCE_MAX_BYTES);
+    if (!bytes) return null;
+    files.push({ path, content: bytes.toString("utf8") });
   }
   return files;
 }

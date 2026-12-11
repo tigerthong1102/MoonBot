@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { win32 } from "node:path";
+import { windowsReadMethods } from "./team-files-windows-read.ts";
 import { windowsQuotaMethods } from "./team-files-windows-quota.ts";
 
 // The server owns the directory handles for the entire synchronous callback, including after the helper exits.
@@ -88,16 +89,28 @@ public static class TeamDirectoryPin {
             throw;
         }
     }
-    static void Acquire(IntPtr parent) {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CreateDirectoryW(string path, IntPtr security);
+    static SafeFileHandle AcquireDirectory(string path, bool create) {
+        try { return OpenDirectory(path); }
+        catch (Win32Exception e) {
+            if (!create || (e.NativeErrorCode != 2 && e.NativeErrorCode != 3)) throw;
+            if (!CreateDirectoryW(path, IntPtr.Zero) && Marshal.GetLastWin32Error() != 183) throw LastError();
+            return OpenDirectory(path);
+        }
+    }
+    static void Acquire(IntPtr parent, bool create, bool pinned) {
         List<IntPtr> owned = new List<IntPtr>();
         try {
             string path = Console.ReadLine(); // Drive root first; successive names are single components.
-            if (path == null || path.Length != 3 || path[1] != ':' || path[2] != '\\') throw new ArgumentException();
+            if (String.IsNullOrEmpty(path)) throw new ArgumentException();
+            if (pinned ? !path.StartsWith(@"\\?\Volume{", StringComparison.OrdinalIgnoreCase) :
+                (path.Length != 3 || path[1] != ':' || path[2] != '\\')) throw new ArgumentException();
             for (;;) {
-                using (SafeFileHandle file = OpenDirectory(path)) {
+                using (SafeFileHandle file = AcquireDirectory(path, create && owned.Count > 0)) {
                     path = VolumePath(file);
                     // A substituted drive can start below the volume root and would leave its real ancestors unpinned.
-                    if (owned.Count == 0 && path.TrimEnd('\\').IndexOf('}') != path.TrimEnd('\\').Length - 1) throw new InvalidOperationException("A volume-rooted drive is required");
+                    if (!pinned && owned.Count == 0 && path.TrimEnd('\\').IndexOf('}') != path.TrimEnd('\\').Length - 1) throw new InvalidOperationException("A volume-rooted drive is required");
                     IntPtr held;
                     if (!DuplicateHandle(GetCurrentProcess(), file.DangerousGetHandle(), parent, out held, 0, false, 2)) throw LastError();
                     owned.Add(held);
@@ -115,10 +128,15 @@ public static class TeamDirectoryPin {
         }
     }
     ${windowsQuotaMethods}
+    ${windowsReadMethods}
     public static int Main(string[] args) {
         try {
             Console.InputEncoding = new UTF8Encoding(false);
             Console.OutputEncoding = new UTF8Encoding(false);
+            if (args.Length == 1 && args[0] == "read") {
+                ReadBatch();
+                return 0;
+            }
             if (args.Length == 1 && args[0] == "usage") {
                 Console.WriteLine(Usage(Console.ReadLine()).ToString(CultureInfo.InvariantCulture));
                 return 0;
@@ -129,7 +147,8 @@ public static class TeamDirectoryPin {
                 return 0;
             }
             using (SafeFileHandle owner = Parent()) {
-                if (args.Length == 1 && args[0] == "acquire") Acquire(owner.DangerousGetHandle());
+                if (args.Length == 1 && (args[0] == "acquire" || args[0] == "ensure" || args[0] == "child" || args[0] == "ensure-child"))
+                    Acquire(owner.DangerousGetHandle(), args[0].StartsWith("ensure"), args[0].EndsWith("child"));
                 else if (args.Length == 1 && args[0] == "release") {
                     List<IntPtr> held = new List<IntPtr>();
                     foreach (string h in Console.ReadLine().Split(',')) held.Add(new IntPtr(Int64.Parse(h, CultureInfo.InvariantCulture)));
@@ -184,7 +203,7 @@ try {
 }
 
 const invalidComponent = /[<>:"/\\|?*]|[ .]$|^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³])(?:\.|$)/iu;
-function invoke(mode: "acquire" | "release" | "rename" | "usage", input: string): string {
+function invoke(mode: "acquire" | "ensure" | "child" | "ensure-child" | "release" | "rename" | "usage", input: string): string {
   try {
     return execFileSync(executable(), [mode], { input, encoding: "utf8", windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
   } catch (error) {
@@ -196,12 +215,21 @@ function invoke(mode: "acquire" | "release" | "rename" | "usage", input: string)
 
 /** Pin each local directory from the drive root. Use the returned volume-GUID path for the action, so
  * remapping the original drive letter cannot redirect it. The action must complete all path opens synchronously. */
-export function withWindowsTeamDirectory<T>(root: string, parts: readonly string[], action: (full: string) => T): T {
+export function withWindowsTeamDirectory<T>(root: string, parts: readonly string[], action: (full: string) => T, create = false): T {
   if (process.platform !== "win32" || !/^[A-Za-z]:[\\/]/.test(root)) throw new Error("A local Windows Team Files root is required.");
   const drive = root.slice(0, 2) + "\\";
   const components = [...root.slice(3).split(/[\\/]/).filter(Boolean), ...parts];
+  return withWindowsPins(drive, components, create ? "ensure" : "acquire", action);
+}
+
+export function withWindowsPinnedChildren<T>(root: string, parts: string[], action: (full: string) => T, create: boolean): T {
+  if (!root.startsWith("\\\\?\\Volume{") || /[\r\n]/.test(root)) throw new Error("Invalid pinned Windows directory.");
+  return withWindowsPins(root, parts, create ? "ensure-child" : "child", action);
+}
+
+function withWindowsPins<T>(root: string, components: string[], mode: "acquire" | "ensure" | "child" | "ensure-child", action: (full: string) => T): T {
   if (components.some(name => !name || invalidComponent.test(name) || Array.from(name).some(c => c.charCodeAt(0) < 32) || Buffer.from(name).toString("utf8") !== name)) throw new Error("Invalid Team Files directory component.");
-  const [handles, full] = invoke("acquire", [drive, ...components].join("\n")).replace(/\r?\n$/, "").split(/\r?\n/);
+  const [handles, full] = invoke(mode, [root, ...components].join("\n")).replace(/\r?\n$/, "").split(/\r?\n/);
   if (!handles || !/^\d+(,\d+)*$/.test(handles) || !full || !full.startsWith("\\\\?\\Volume{")) throw new Error("Invalid directory pin response.");
   try { return action(full); }
   finally { invoke("release", handles); }
@@ -222,4 +250,30 @@ export function windowsTeamDirectoryUsage(root: string): number {
     if (!/^\d+$/.test(raw) || !Number.isSafeInteger(bytes)) throw new Error("Invalid Team Files usage.");
     return bytes;
   });
+}
+
+export function readWindowsTeamFiles(directory: string, paths: string[], limit: number): Array<Buffer | null> {
+  if (paths.some(path => path.split("/").some(name => !name || invalidComponent.test(name) || /[\r\n\0]/u.test(name)))) {
+    throw new Error("Invalid Windows template file name.");
+  }
+  let bytes: Buffer;
+  try {
+    bytes = execFileSync(executable(), ["read"], { input: [directory, String(limit), ...paths].join("\n"),
+      maxBuffer: Math.max(65_536, limit + 4 * paths.length + 1), windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+  } catch (error) {
+    if (String((error as { stderr?: unknown }).stderr ?? "").trim() === "223") throw Object.assign(new Error("File exceeds byte limit"), { code: "EFBIG" });
+    throw error;
+  }
+  let offset = 0;
+  const files = paths.map(() => {
+    const size = bytes.readInt32LE(offset);
+    offset += 4;
+    if (size === -1) return null;
+    if (size < 0 || offset + size > bytes.length) throw new Error("Invalid template file response.");
+    const file = bytes.subarray(offset, offset + size);
+    offset += size;
+    return file;
+  });
+  if (offset !== bytes.length) throw new Error("Unexpected template file response.");
+  return files;
 }

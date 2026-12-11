@@ -1769,14 +1769,17 @@
     "source_sha256": "4dcdbba64e64ff4b53ecad3574baf85e61332ed2da4b923d3c76b5d3f64e9de4"
   },
   "server/routes/share.ts": {
-    "candidate_blob": "4d0a967c6832c4217ebe026c87188f7d9af130a4",
+    "candidate_blob": "e8bb05badb76a7413414a395b17abe4788c656fa",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
-      "server/routes/share.ts"
+      "server/routes/share.ts",
+      "server/share-team-templates.test.ts",
+      "server/share.e2e.test.ts",
+      "server/template-fs.test.ts"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in publication status guidance. Keep stored identifiers, permission decisions and transport contracts.",
-    "source_sha256": "7ba37f62d900812ec95cf678a6dcfc97e5d077eb6f964673d60b0e444f0bb8c1"
+    "reason": "Use StartupBot or the explicit Chrome extension role in publication status guidance. Keep stored identifiers, permission decisions and transport contracts. Choose the authorized bot root for a hosted folder import and pass its relative components directly to the pinned reader.",
+    "source_sha256": "a38f8bb199630fcbdc6b73b29721036a67d6e9a6f796d332ce1917a98a350745"
   },
   "server/self-help.test.ts": {
     "candidate_blob": "adf6ae6e1ec7b2fb350ebb8de2120f69b0cfe20b",

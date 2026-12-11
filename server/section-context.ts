@@ -1,3 +1,4 @@
+import { readTemplateIndex } from "./template-fs.ts";
 import { userErrorThrown } from "./user-errors.ts";
 // Never writable by agents: a compromised or mistaken bot must not persist instructions into every teammate's turns.
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
@@ -99,10 +100,10 @@ export function sectionContextLabel(section?: string | null): string {
   return sectionContextKey(section) || "General";
 }
 
-function loadFile(forWrite = false): SectionContextFile {
+function loadFile(forWrite = false, exportRead = false): SectionContextFile {
   if (!existsSync(SECTION_CONTEXTS_FILE)) return emptyFile();
   try {
-    const input: unknown = JSON.parse(readFileSync(SECTION_CONTEXTS_FILE, "utf8"));
+    const input: unknown = JSON.parse(exportRead ? readTemplateIndex(SECTION_CONTEXTS_FILE)?.toString("utf8") ?? "null" : readFileSync(SECTION_CONTEXTS_FILE, "utf8"));
     const candidate = sectionContextFileSchema.safeParse(input);
     if (!candidate.success) throw new Error("Invalid team instructions file");
     const contexts: Record<string, SectionContextRecord> = Object.create(null);
@@ -257,8 +258,8 @@ export function changeEmptySection(name: string, nextName: string | null): void 
   }
 }
 
-export function readSectionContext(section?: string | null): SectionContextRecord | null {
-  const record = loadFile().contexts[sectionContextKey(section)];
+export function readSectionContext(section?: string | null, exportRead = false): SectionContextRecord | null {
+  const record = loadFile(false, exportRead).contexts[sectionContextKey(section)];
   return record ? { ...record } : null;
 }
 

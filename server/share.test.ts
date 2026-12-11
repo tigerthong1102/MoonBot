@@ -42,9 +42,9 @@ const routine = { id: "r1", name: "Morning sweep", botId: "bot-1", prompt: "Swee
 /** A bot whose words hold no key, which Publish sends. */
 const clean = (overrides: Partial<BotRecord> = {}) => bot({ soul: "Be brief.", ...overrides });
 
-function host(options: { submit?: (submission: unknown) => Promise<CommunityResult>; signedIn?: boolean; bots?: BotRecord[]; picture?: (bot: BotRecord) => string | undefined; brief?: string;
+function host(options: { dataDir?: string; botFolder?: string; submit?: (submission: unknown) => Promise<CommunityResult>; signedIn?: boolean; bots?: BotRecord[]; picture?: (bot: BotRecord) => string | undefined; brief?: string;
   personNames?: Array<string | undefined>; suggestedCredit?: string; skills?: ExportablePackageSkill[] } = {}) {
-  const dataDir = scratch(), botFolder = scratch();
+  const dataDir = options.dataDir ?? scratch(), botFolder = options.botFolder ?? scratch();
   const patches: Array<{ messageId: string; card: TemplateCard }> = [];
   const bots = options.bots ?? [bot()];
   const publisher = createCommunityPublisher({ repository: "https://github.com/fixture-org/teams", access: () => options.signedIn === false ? null : { kind: "desktop", url: "https://admin.example.com/api/cloud/pages/token", token: "t" } });
@@ -62,6 +62,16 @@ function host(options: { submit?: (submission: unknown) => Promise<CommunityResu
 }
 
 describe("making a template", () => {
+  it("restores a registry entry only for its assigned template directory", () => {
+    const { share, dataDir, botFolder } = host();
+    const { card } = share.export({ scope: "bot", bot: clean() }, []);
+    const file = join(dataDir, "share", "templates.json"), saved = JSON.parse(readFileSync(file, "utf8"));
+    expect(host({ dataDir, botFolder }).share.record(card.id)?.slug).toBe("helper");
+    saved.templates[0].dir = join(botFolder, "unused");
+    writeFileSync(file, JSON.stringify(saved));
+    expect(host({ dataDir, botFolder }).share.record(card.id)).toBeUndefined();
+  });
+
   it("writes the bot's folder with no key, memory, chat or connection address, routines paused and apps by name", () => {
     const { share, botFolder } = host();
     const made = share.export({ scope: "bot", bot: bot() }, [routine]);

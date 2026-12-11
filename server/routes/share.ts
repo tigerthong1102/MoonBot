@@ -1,7 +1,7 @@
+import { withTemplateFolder } from "../template-fs.ts";
 // Templates over HTTP (the department Share modal, the chat card, Import) and behind the bots' `share` tool.
 import type { ServerResponse } from "node:http";
-import { realpathSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 
 import { PackageFormatError } from "../../shared/package-format.ts";
 import type { TemplateCard } from "../../shared/share-card.ts";
@@ -13,7 +13,7 @@ import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import type { Routine } from "../routines.ts";
 import { fetchGithubTemplate, GithubTemplateError } from "../share-github.ts";
 import { publishToRepo, readRepoFolder, repoFolder, repoFolderOf, repoName, type GithubConnection } from "../share-github-repo.ts";
-import { cardText, creditName, readFolderFromDisk, ShareError, type ShareHost } from "../share.ts";
+import { cardText, creditName, readFolderFromDisk, readTemplateFolder, ShareError, type ShareHost } from "../share.ts";
 import type { TeamTemplates } from "../team-templates.ts";
 import { zipFolder } from "../share-zip.ts";
 import type { BotRecord, GroupRecord } from "../store.ts";
@@ -305,13 +305,16 @@ export interface ShareToolContext {
   actingName?: string;
 }
 
-function within(root: string, path: string): boolean {
-  try {
-    const rel = relative(realpathSync(root), realpathSync(resolve(path)));
-    return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-  } catch {
-    return false;
+function readAllowedFolder(roots: readonly string[], path: string): ShareFolder {
+  for (const root of roots) {
+    const rel = relative(resolve(root), resolve(path));
+    if (rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) continue;
+    try { return withTemplateFolder(root, dir => dir.within(rel ? rel.split(sep) : [], child => readShareFolder(readTemplateFolder(child)))); }
+    catch (error) {
+      if (error instanceof PackageFormatError || error instanceof ShareError) throw error;
+    }
   }
+  throw new ShareError("That folder isn't one you can read here.", 403);
 }
 
 const addedWords = (added: ReturnType<typeof addTemplate>) =>
@@ -367,8 +370,7 @@ export function createShareToolRoute(deps: Omit<ShareRouteDeps, "bots"> & { bots
         if (!ctx.personMessage || !ctx.personMessage.includes(given)) {
           return reply(403, "Import only what the person linked in their own message just now. Ask them to paste the link or folder path in the chat.");
         }
-        if (path && !deps.localFolders && !ctx.roots.some((root) => within(root, path))) return reply(403, "That folder isn't one you can read here.");
-        const folder = await readImport(link ? { url: link } : { path }, toolReaders(ctx));
+        const folder = path && !deps.localFolders ? readAllowedFolder(ctx.roots, path) : await readImport(link ? { url: link } : { path }, toolReaders(ctx));
         return reply(201, addedWords(addTemplate(folder, await deps.importDeps(null), deps)));
       }
       if (body.action === "list_team_library" || body.action === "add_to_team_library" || body.action === "import_from_team_library") {

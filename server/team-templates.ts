@@ -4,14 +4,15 @@
 // Security: a folder here is read back through the template folder reader and the package gate at every import, never
 // trusted for having been written by this server; nothing outside templates/ is written or deleted.
 import { randomBytes } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
 import type { TeamTemplate, TemplateScope } from "../shared/share-card.ts";
 import type { ShareFolderFiles } from "../shared/share-folder.ts";
-import { renameWithRetry, writeFileAtomic } from "./atomic.ts";
-import { readFolderFromDisk, ShareError, writeFolder } from "./share.ts";
+import { renameWithRetry } from "./atomic.ts";
+import { readTemplateFolder, ShareError, writeTemplateContents } from "./share.ts";
+import { clearTemplateEntry, readTemplateIndex, withTemplateFolder, writeTemplateIndex, type TemplateDirectory } from "./template-fs.ts";
 import { TEAM_FILES_DIR, TEAM_FILES_TEMPLATES } from "./host/team-files.ts";
 
 /** The team's shared files (server/host/team-files.ts). Its templates are one folder of it. */
@@ -39,76 +40,83 @@ const isFolder = (path: string) => {
 };
 
 export function createTeamTemplates(dataDir: string, now: () => number = Date.now) {
-  const root = teamTemplatesFolder(dataDir);
+  const root = <T>(action: (dir: TemplateDirectory) => T, create = false) =>
+    withTemplateFolder(dataDir, data => data.within([TEAM_FILES_DIR, TEAM_FILES_TEMPLATES], action, create), create);
+  const present = (slug: string) => {
+    try { return root(dir => dir.within([slug], () => true)); } catch { return false; }
+  };
   const indexFile = join(dataDir, "share", "team-library.json");
-  const read = (): Record<string, z.output<typeof entrySchema>> => {
+  const read = (forWrite = false): Record<string, z.output<typeof entrySchema>> => {
     try {
-      const parsed = fileSchema.safeParse(JSON.parse(readFileSync(indexFile, "utf8")));
-      return parsed.success ? parsed.data.templates : {};
+      const bytes = readTemplateIndex(indexFile);
+      return bytes ? fileSchema.parse(JSON.parse(bytes.toString("utf8"))).templates : {};
     } catch {
+      if (forWrite) throw new ShareError("The team template registry could not be read.", 409);
       return {};
     }
   };
   const write = (templates: Record<string, z.output<typeof entrySchema>>) => {
-    mkdirSync(join(dataDir, "share"), { recursive: true, mode: 0o700 });
-    writeFileAtomic(indexFile, JSON.stringify({ v: 1, templates }), { mode: 0o600 });
+    writeTemplateIndex(indexFile, JSON.stringify({ v: 1, templates }));
   };
-  const folderOf = (slug: string) => {
+  const validate = (slug: string) => {
     if (!TEAM_TEMPLATE_SLUG.test(slug)) throw new ShareError(GONE, 404);
-    return join(root, slug);
   };
   /** The folder at `slug` moves to <slug>.previous/, replacing an older one there. */
-  const keepPrevious = (slug: string) => {
-    const previous = join(root, `${slug}.previous`);
-    rmSync(previous, { recursive: true, force: true });
-    renameWithRetry(join(root, slug), previous);
+  const keepPrevious = (dir: TemplateDirectory, slug: string) => {
+    clearTemplateEntry(dir, `${slug}.previous`);
+    renameWithRetry(join(dir.path, slug), join(dir.path, `${slug}.previous`));
   };
 
   return {
     list(): TeamTemplate[] {
-      return Object.entries(read())
-        .filter(([slug]) => isFolder(join(root, slug)))
+      const stored = Object.entries(read());
+      if (!stored.length) return [];
+      let shown;
+      try { shown = root(dir => stored.filter(([slug]) => isFolder(join(dir.path, slug)))); } catch { return []; }
+      return shown
         .map(([slug, entry]) => ({ slug, ...entry }))
         .sort((a, b) => b.addedAt - a.addedAt);
     },
 
     /** Adds a template folder's files as <slug>, replacing one already there. */
     add(slug: string, files: ShareFolderFiles, about: { name: string; scope: TemplateScope; tagline: string; addedBy?: string }): { template: TeamTemplate; replaced: boolean } {
-      const target = folderOf(slug);
-      const templates = read();
+      validate(slug);
+      const templates = read(true);
       if (!templates[slug] && Object.keys(templates).length >= MAX_TEMPLATES) throw new ShareError(`The team's library holds at most ${MAX_TEMPLATES} templates. Remove one first.`, 409);
-      mkdirSync(root, { recursive: true, mode: 0o700 });
-      const incoming = join(root, `.incoming-${randomBytes(6).toString("hex")}`);
-      try {
-        writeFolder(incoming, files);
-        const replaced = isFolder(target);
-        if (replaced) keepPrevious(slug);
-        renameWithRetry(incoming, target);
-        const entry = { name: about.name.slice(0, 100), scope: about.scope, tagline: about.tagline.slice(0, 200), ...(about.addedBy ? { addedBy: about.addedBy.slice(0, 200) } : {}), addedAt: now() };
-        write({ ...templates, [slug]: entry });
-        return { template: { slug, ...entry }, replaced };
-      } finally {
-        rmSync(incoming, { recursive: true, force: true });
-      }
+      const replaced = root(dir => {
+        const incoming = `.incoming-${randomBytes(16).toString("hex")}`;
+        try {
+          dir.within([incoming], dest => writeTemplateContents(dest, files), true);
+          const target = join(dir.path, slug);
+          const previous = isFolder(target);
+          if (previous) keepPrevious(dir, slug);
+          renameWithRetry(join(dir.path, incoming), target);
+          return previous;
+        } finally { clearTemplateEntry(dir, incoming); }
+      }, true);
+      const entry = { name: about.name.slice(0, 100), scope: about.scope, tagline: about.tagline.slice(0, 200), ...(about.addedBy ? { addedBy: about.addedBy.slice(0, 200) } : {}), addedAt: now() };
+      write({ ...templates, [slug]: entry });
+      return { template: { slug, ...entry }, replaced };
     },
 
     /** The template's files as they are on disk now, for the folder reader. */
     files(slug: string): ShareFolderFiles {
-      const folder = folderOf(slug);
-      if (!read()[slug] || !isFolder(folder)) throw new ShareError(GONE, 404);
-      return readFolderFromDisk(folder);
+      validate(slug);
+      if (!read()[slug]) throw new ShareError(GONE, 404);
+      try { return root(dir => dir.within([slug], readTemplateFolder)); }
+      catch (error) { if (error instanceof ShareError) throw error; throw new ShareError(GONE, 404); }
     },
 
     has(slug: string): boolean {
-      return TEAM_TEMPLATE_SLUG.test(slug) && Boolean(read()[slug]) && isFolder(join(root, slug));
+      return TEAM_TEMPLATE_SLUG.test(slug) && Boolean(read()[slug]) && present(slug);
     },
 
     /** Takes the template out of the library; its folder stays as <slug>.previous/. */
     remove(slug: string): void {
-      folderOf(slug);
-      const templates = read();
+      validate(slug);
+      const templates = read(true);
       if (!templates[slug]) throw new ShareError(GONE, 404);
-      if (isFolder(join(root, slug))) keepPrevious(slug);
+      if (present(slug)) root(dir => keepPrevious(dir, slug));
       delete templates[slug];
       write(templates);
     },

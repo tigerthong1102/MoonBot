@@ -3,7 +3,9 @@ import { userInfo } from "node:os";
 import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar.ts";
 import type { TemplateCard } from "../../shared/share-card.ts";
 import type { WireBot, WireGroup } from "../../shared/wire.ts";
-import { readAttachment } from "../attachments.ts";
+import { AVATAR_MAX_BYTES } from "../../shared/package-format.ts";
+import { ATTACHMENTS_DIR } from "../config.ts";
+import { readTemplateFile, withTemplateFolder } from "../template-fs.ts";
 import { teamCreator } from "../new-bot-sharing.ts";
 import type { PackageImportDeps } from "../package-import.ts";
 import type { PagesAccess } from "../pages/access.ts";
@@ -40,12 +42,17 @@ export interface ShareWiringDeps extends Pick<ShareHostDeps, "dataDir" | "groups
 }
 
 /** A bot's own picture as a data: URL; none for a mascot. */
-function botPicture(bot: BotRecord): string | undefined {
+function botPicture(bot: BotRecord): ReturnType<ShareHostDeps["picture"]> {
   if (!bot.avatarUrl || bot.avatarCrop === "mascot") return undefined;
   const name = bot.avatarUrl.split("/").pop() ?? "";
   if (botAvatarUrlFromStoredPath(name) !== bot.avatarUrl) return undefined;
-  const stored = readAttachment(name);
-  return stored ? `data:${stored.mime};base64,${stored.bytes.toString("base64")}` : undefined;
+  try {
+    const bytes = withTemplateFolder(ATTACHMENTS_DIR, dir => readTemplateFile(dir, name, AVATAR_MAX_BYTES));
+    const extension = name.split(".").pop();
+    return bytes ? `data:image/${extension === "jpg" ? "jpeg" : extension};base64,${bytes.toString("base64")}` : undefined;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EFBIG" ? { tooLarge: true } : undefined;
+  }
 }
 
 /** This computer's user name; none where the system has no entry for the process's user. */

@@ -2047,12 +2047,15 @@
   },
   "server/host/skills-library.ts": {
     "category": "stronger_startupbot",
-    "reason": "The host expands shared workflows using current grants and records learned-skill usage against the invoked revision and conversation. Project and library resolution preserve private skill placement.",
+    "reason": "The host expands shared workflows using current grants and records learned-skill usage against the invoked revision and conversation. Project and library resolution preserve private skill placement. Resolve private, assigned library, imported and workspace export instructions against the selected source and digest. The export reader never falls back to personal native or project files.",
     "evidence": [
       "server/routes/bot-skills.test.ts",
-      "server/skills-library.test.ts"
+      "server/skills-library.test.ts",
+      "server/native-skills.test.ts",
+      "server/share.e2e.test.ts",
+      "server/skill-export-workflow.test.ts"
     ],
-    "candidate_sha256": "495eb92e1d33dc259b48d937b5acf706e07a978bdfec7e6c0e975fa0bc5190e8"
+    "candidate_sha256": "14c7a6e7cf010bb7ff7f094ce5b4c6307ac6e6a373b739f82659e6e3e685b5d2"
   },
   "server/host/twin-owner-review.ts": {
     "category": "startupbot_preserved",
@@ -2238,7 +2241,7 @@
   },
   "server/index.ts": {
     "category": "stronger_startupbot",
-    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration. Check before done captures the answer after generated files land and before the turn clears its authority state. The attachment 404 now uses the current thread’s workspace hint after the scoped file lookup. Other file denials retain their status and reason. The authenticated route table retires raw Git credential exports, including for trusted loopback requests. Boxed smart-HTTP and server-owned GitHub operations retain their independent authorization. Only the current request can be marked pending. The coordinator records the routed target receipt at admission and checks it on restart before restoring runnable or parked work. Carry the harness-only check execution ID into its assignment, retire interrupted checker trees before announcing completion, and deduplicate the recovered transcript and notification rows.",
+    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration. Check before done captures the answer after generated files land and before the turn clears its authority state. The attachment 404 now uses the current thread’s workspace hint after the scoped file lookup. Other file denials retain their status and reason. The authenticated route table retires raw Git credential exports, including for trusted loopback requests. Boxed smart-HTTP and server-owned GitHub operations retain their independent authorization. Only the current request can be marked pending. The coordinator records the routed target receipt at admission and checks it on restart before restoring runnable or parked work. Carry the harness-only check execution ID into its assignment, retire interrupted checker trees before announcing completion, and deduplicate the recovered transcript and notification rows. Use the bounded, pinned department brief when generating a department template.",
     "evidence": [
       "server/ai-twin-routine.e2e.test.ts",
       "server/bot-link.e2e.test.ts",
@@ -2257,9 +2260,11 @@
       "server/work-bot-setup-failure.e2e.test.ts",
       "server/host/work-bot-host.test.ts",
       "server/check-work-restart.e2e.test.ts",
-      "server/host/check-work-receipts.ts"
+      "server/host/check-work-receipts.ts",
+      "server/section-context.test.ts",
+      "server/share.e2e.test.ts"
     ],
-    "candidate_sha256": "e5ecfdb4fdb270382a60543095e2cc470a494154e2a95f578ff009bd78d93baf"
+    "candidate_sha256": "d2852d0329d7a45300eef522f4d20545a8640217dd25a06e44fc5f6b622ad2bd"
   },
   "server/installed-server-release.ts": {
     "category": "stronger_startupbot",

@@ -127,6 +127,16 @@ describe("templates on a throwaway server", () => {
     expect(zip.headers.get("content-type")).toBe("application/zip");
     expect(Buffer.from(await zip.arrayBuffer()).subarray(0, 2).toString()).toBe("PK");
 
+    const storedSkill = join(fixture.info.dataDir, "workspaces", bot.id, "templates", "sales-helper", "skills", "pricing", "SKILL.md");
+    const original = readFileSync(storedSkill);
+    rmSync(storedSkill);
+    mkdirSync(storedSkill);
+    const denied = await fetch(`${fixture.info.url}/api/share/${card.id}/download`, { headers: { origin: fixture.info.url } });
+    expect(denied.status).toBe(400);
+    expect(denied.headers.get("content-type")).toContain("application/json");
+    rmSync(storedSkill, { recursive: true });
+    writeFileSync(storedSkill, original);
+
     const preview = await api("POST", "/api/share/import?preview=1", { path: saved.body.path });
     expect(preview.body.details).toMatchObject({ scope: "bot", name: "Sales helper", routines: [{ name: "Morning quotes" }] });
     const added = await api("POST", "/api/share/import", { path: saved.body.path });

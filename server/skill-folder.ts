@@ -1,7 +1,7 @@
 // A skill folder brought in from outside: SKILL.md and every file beside it, written once into a fresh folder and
 // checked by hash whenever it is used, never read or written through a link.
 import { createHash } from "node:crypto";
-import { chmodSync, closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { z } from "zod";
 
@@ -10,6 +10,7 @@ import type { SkillImportSummary, SkippedSkillFile } from "../shared/skill-impor
 import {
   formatSkillScanWarning, parseSkillMd, scanSkillText, SKILL_FILE_MAX_BYTES, type ParsedSkill,
 } from "../shared/skill-md.ts";
+import { readBoundedRegularFile } from "./template-fs.ts";
 import { directoryEntryState } from "./skill-storage.ts";
 
 export { planSkillFolder, SKILL_FOLDER_LIMITS, skillFilePathProblem, unsafeFileNameProblem, type FolderEntry } from "../electron/skill-folder-plan.mjs";
@@ -123,20 +124,12 @@ export function writeSkillFolder(
   }
 }
 
-export function readNoFollow(path: string): Buffer | null {
-  let fd: number | null = null;
-  try {
-    fd = openSync(path, constants.O_RDONLY | (process.platform === "win32" ? 0 : constants.O_NOFOLLOW));
-    return fstatSync(fd).isFile() ? readFileSync(fd) : null;
-  } catch {
-    return null;
-  } finally {
-    if (fd !== null) {
-      try {
-        closeSync(fd);
-      } catch {}
-    }
-  }
+export function readNoFollow(path: string, limit = SKILL_FOLDER_LIMITS.fileBytes): Buffer | null {
+  try { return readBoundedRegularFile(path, limit); } catch { return null; }
+}
+
+export function addSkillFileDigest(hash: ReturnType<typeof createHash>, path: string, executable: boolean, bytes: Buffer): void {
+  hash.update(`${path}\0${executable ? "x" : "-"}\0${createHash("sha256").update(bytes).digest("hex")}\n`);
 }
 
 const digests = new Map<string, { key: string; sha256: string }>();
@@ -177,7 +170,7 @@ export function skillFolderDigest(dir: string, paths: readonly string[], options
   for (const file of files) {
     const bytes = readNoFollow(file.full);
     if (bytes === null) return null;
-    hash.update(`${file.path}\0${file.executable ? "x" : "-"}\0${createHash("sha256").update(bytes).digest("hex")}\n`);
+    addSkillFileDigest(hash, file.path, file.executable, bytes);
   }
   const sha256 = hash.digest("hex");
   if (options.remember !== false) digests.set(dir, { key, sha256 });

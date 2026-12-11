@@ -1175,13 +1175,14 @@
     "reason": "The recorded bash event carries the working directory into replay."
   },
   "server/skill-library.ts": {
-    "candidate_sha256": "c2098eed26a90117ae2aedbb5bdb4b0501b04db4e9999389729c2ffa34007d4c",
+    "candidate_sha256": "6b554f798aa305dc41a8099efd6096ca2425c24d5a01020a5d4bca1f59bde92e",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/skill-library.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/application-workflow-fix.json"
+      "docs/upstream-sync/v0.1.201/reference/application-workflow-fix.json",
+      "server/skills-library.test.ts"
     ],
-    "reason": "Retain upstream library grants and integrity checks, migrate the saved workflow origin, and batch bundled skill indexing during first startup. Filter by bot grant before reading skill content. Existing installations retain their explicit opt-out."
+    "reason": "Retain upstream library grants and integrity checks, migrate the saved workflow origin, and batch bundled skill indexing during first startup. Filter by bot grant before reading skill content. Existing installations retain their explicit opt-out. Check library SKILL.md content against its stored digest after a bounded ordinary-file read."
   },
   "server/skill-manifest.ts": {
     "candidate_sha256": "f01882a63315e9717a7fa32eb36b2089e76439734f7c14b24b848fd93d5ab8c6",
@@ -1210,13 +1211,15 @@
     "reason": "Save workflows into the explicit shared scope while retaining origin attribution and target-bot checks."
   },
   "server/skills.ts": {
-    "candidate_sha256": "0b77d4a190f6bddbfd5b7a4666fb65d6af2bfa8c27ef00c257301928ed6e1fd2",
+    "candidate_sha256": "c1c37a3d20a0990c64bed149e32db4e5d62e16f5eba8610aaea7077e49822817",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/skill-manifest.ts",
-      "server/skills.ts"
+      "server/skills.ts",
+      "server/skills.test.ts",
+      "server/share.e2e.test.ts"
     ],
-    "reason": "Extract the validated skill manifest schema from the shared runtime; keep repository origin metadata, pinned maintenance records and all-bot adoption while integrating upstream skill discovery."
+    "reason": "Extract the validated skill manifest schema from the shared runtime; keep repository origin metadata, pinned maintenance records and all-bot adoption while integrating upstream skill discovery. Bound the private skill instruction read before hashing it during listing and export eligibility checks."
   },
   "server/store-thread-reads.ts": {
     "candidate_sha256": "5063565786a5bb4fcb77f705e8b08e442bd5fc4b181011c00fead9455d6846a7",
@@ -1600,10 +1603,12 @@
     "category": "imported_with_adaptation",
     "evidence": [
       "server/share.test.ts",
-      "src/components/TemplateCard.test.ts"
+      "src/components/TemplateCard.test.ts",
+      "server/share.ts",
+      "server/template-fs.ts"
     ],
-    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime. Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
-    "candidate_sha256": "273207bc1ec07c57a06f75b73df47903e21fc280b9cded531ffc9f79870d0205"
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime. Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent. Check that registry reload accepts the assigned export path and ignores a record that names another folder.",
+    "candidate_sha256": "bb9f52e509dbf2456ffbb9334305f2d99d1725ccef11026b734aec93741aa70a"
   },
   "server/testing/restartable-server.ts": {
     "category": "imported_with_adaptation",
@@ -1756,22 +1761,26 @@
   },
   "server/share.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
-    "evidence": [
-      "server/share.test.ts",
-      "src/components/TemplateCard.test.ts"
-    ],
-    "candidate_sha256": "160a28e25b8e7b92d0541c346102bfa966a73bd410e890b26fb130f8a0445b23"
-  },
-  "server/host/share.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
+    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent. Allowlisted template reads and staged folder replacement run inside the validated template owner and registered slug. Byte and directory limits apply before packaging. Invalid registry locations are ignored.",
     "evidence": [
       "server/share.test.ts",
       "src/components/TemplateCard.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "server/share.e2e.test.ts",
+      "server/template-fs.test.ts"
     ],
-    "candidate_sha256": "f3b9a6799e91af4ba3749db979485a948f65eb58380e7b5fd5542f38f848d5ae"
+    "candidate_sha256": "b3db02a14ff4d0c710a1f5c5ccc1dbb5f4f4e1d34dd363c85db7f871071bd295"
+  },
+  "server/host/share.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent. Read the registered avatar attachment inside its pinned directory under the existing package picture limit and preserve the too-large omission reason.",
+    "evidence": [
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "server/share.e2e.test.ts",
+      "server/template-fs.test.ts"
+    ],
+    "candidate_sha256": "a0cf9faa9ecb0f7af4f94bbc1c3b857d40377a5804c2ad03c0424a63d4328b1b"
   },
   "server/share-skill-files.test.ts": {
     "category": "imported_with_adaptation",
@@ -1907,12 +1916,14 @@
   },
   "server/host/team-files-windows.ts": {
     "category": "stronger_startupbot",
-    "reason": "Open each Windows directory component without following reparse points. Hold read-only sharing handles in the server until the synchronous operation returns and use the verified volume path. Windows no-replace moves use the native MoveFileExW call without overwrite or cross-volume copying.",
+    "reason": "Open each Windows directory component without following reparse points. Hold read-only sharing handles in the server until the synchronous operation returns and use the verified volume path. Windows no-replace moves use the native MoveFileExW call without overwrite or cross-volume copying. Acquire child directories from the pinned volume-GUID path and create missing directories under held handles. Send one batch of relative paths to the compiled bounded reader.",
     "evidence": [
       "server/host/team-files-windows.node-test.mjs",
-      ".github/workflows/team-files-windows.yml"
+      ".github/workflows/team-files-windows.yml",
+      "server/template-fs.test.ts",
+      "server/host/team-files-directory.test.ts"
     ],
-    "candidate_sha256": "73531c7b0781f8e5fae8160f96c3a8166d0e81d1e9fc10f7c7ce03fbc811e5f6"
+    "candidate_sha256": "3b2614119339c2e419ee3977c3893b1383ca2b12004644e83adce0face3ce769"
   },
   "server/host/team-files-windows.node-test.mjs": {
     "category": "stronger_startupbot",
@@ -3418,5 +3429,138 @@
       "server/check-work-restart.e2e.test.ts"
     ],
     "candidate_sha256": "16b84ea0d1d7a9d7b612d81658eea69b8377c8d352c88f4956a712c047751d49"
+  },
+  "server/template-fs.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Pin absolute directory components and descend from held directory identities. Restrict reads to bounded, singly linked regular files, group Windows reads, and confine replacement and cleanup to owned directory entries.",
+    "evidence": [
+      "server/template-fs.test.ts",
+      "server/share.e2e.test.ts",
+      "server/host/team-files-directory.test.ts"
+    ],
+    "candidate_sha256": "65e365873da7f2e9c48b9d7e84f303ce24330e14da58b9b14effd56cc5e022e7"
+  },
+  "server/template-fs.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise bounded nested reads, aggregate size limits, hard-link refusal, an unsupported ancestor, source digest mismatch, native names on cleanup and ordinary thirty-file batches.",
+    "evidence": [
+      "server/template-fs.ts",
+      "server/host/team-files-windows-read.ts"
+    ],
+    "candidate_sha256": "8662f4fba92faf0479a35942d835884a0d8f07e0dc4fd0a6f7346b947997f896"
+  },
+  "server/host/team-files-directory.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Create missing directories relative to the held parent, retain no-follow verification, and distinguish absolute root traversal from the no-cross-volume rule within a chosen tree.",
+    "evidence": [
+      "server/host/team-files-directory.test.ts",
+      "server/template-fs.test.ts"
+    ],
+    "candidate_sha256": "55353e2860fc7b7f3abaa6c3f5a62619cf030b9ada1e6c2bb3fa369395fedf27"
+  },
+  "server/host/team-files-windows-read.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Hold each named Windows directory and open each leaf with reparse-point semantics. Check volume path, file identity, disk type, link count and remaining bytes before emitting the batch.",
+    "evidence": [
+      "server/template-fs.test.ts",
+      "server/share.e2e.test.ts"
+    ],
+    "candidate_sha256": "96a3b1f5b9b108370759d2cc5b2ab3fd324313b84f4f1e7bebe8106afe5d5ae0"
+  },
+  "server/team-templates.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Read and mutate the team template library under its pinned directory. Use the validated registry, preserve previous versions on replacement, and check the listing within one held library directory.",
+    "evidence": [
+      "server/share-team-templates.test.ts",
+      "server/cloud-team-templates.e2e.test.ts"
+    ],
+    "candidate_sha256": "e6eceb4f727ce5123e72012752805385b712d7ebc7a41175014b95fffcedf515"
+  },
+  "server/share.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify normal ZIP download and import through the real API, and require a content-validation refusal when a declared skill file is an ordinary directory.",
+    "evidence": [
+      "server/share.ts",
+      "server/routes/share.ts",
+      "server/template-fs.ts"
+    ],
+    "candidate_sha256": "9c970e2f66e05e4de913db78deceb1b7887fda3ba9ba1c502b4bd81a3b861134"
+  },
+  "server/skill-export.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Pass the exact skill listing into the instruction reader and retain the chosen source for its side files without serializing the source record into a package.",
+    "evidence": [
+      "server/native-skills.test.ts",
+      "server/skill-export-workflow.test.ts",
+      "server/share.e2e.test.ts"
+    ],
+    "candidate_sha256": "7715fd3cfec37cec604f17f163b6f23e0c7b959b48944508a5447a267fad44bd"
+  },
+  "server/workspace-skills.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Resolve an exported workspace or linked skill using its registered identity and scope, and read its SKILL.md under the size limit from a pinned folder.",
+    "evidence": [
+      "server/workspace-skills.test.ts",
+      "server/native-skills.test.ts",
+      "server/template-fs.test.ts"
+    ],
+    "candidate_sha256": "16da5ef62c8fe1c9bc49c3ed136eb298b1a44321520c8aa503dfa8fbd54b36ed"
+  },
+  "server/skill-side-files.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify each batch of private or library skill files using the exact bytes, names and executable bits that are admitted. Learned references must match their recorded digest.",
+    "evidence": [
+      "server/share-skill-files.test.ts",
+      "server/skills.test.ts",
+      "server/skills-library.test.ts"
+    ],
+    "candidate_sha256": "13352eb5bc10bc3d55923299bf9d9dab5f9205b4f9cadb9cefaafce3f3d6b856"
+  },
+  "server/skill-folder.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Share the installed file digest calculation with template export and bound all digest input reads.",
+    "evidence": [
+      "server/skill-folder.test.ts",
+      "server/share-skill-files.test.ts",
+      "server/skills-library.test.ts"
+    ],
+    "candidate_sha256": "d3a349d5357ba04b3c665758310894379a4d2deace496450182b00a6cef1e7c8"
+  },
+  "server/skill-storage.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Bound the bytes actually read for each learned reference before validating its recorded digest.",
+    "evidence": [
+      "server/skills.test.ts",
+      "server/share-skill-files.test.ts"
+    ],
+    "candidate_sha256": "ea02e8213cbf758a2b6b66f0b78766be69fa137ce4b4442bb2c2d47ea12694eb"
+  },
+  "server/imported-skills.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Bound directory enumeration and read uncached digest inputs in one pinned, byte-limited batch. Preserve coverage of content, names, directories and executable bits.",
+    "evidence": [
+      "server/setup-import.test.ts",
+      "server/native-skills.test.ts",
+      "server/template-fs.test.ts"
+    ],
+    "candidate_sha256": "dc95ad3f0b6ac88862ff49314210cadaf60cf00af2e503dcfe9ed89084e77c47"
+  },
+  "server/native-skills.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Check that a changed registered digest and a personal native origin cannot supply instructions during an export.",
+    "evidence": [
+      "server/host/skills-library.ts",
+      "server/skill-export.ts"
+    ],
+    "candidate_sha256": "e82fe5ac23d0a6c0867a04f45a089dc74e4c82dd00c40f86bc97f3a0ba73c748"
+  },
+  "server/section-context.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Offer a pinned, bounded read of the persisted department brief at the template export boundary.",
+    "evidence": [
+      "server/section-context.test.ts",
+      "server/share.e2e.test.ts"
+    ],
+    "candidate_sha256": "70402048191b2a80a4c7caff19bbe7674ff574a5ad18254f5be37dee535e7d7d"
   }
 }

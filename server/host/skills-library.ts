@@ -1,5 +1,6 @@
+import { readTemplateSkillText } from "../template-fs.ts";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { skillCalls, skillCommandTurnText } from "../../shared/skill-command.ts";
 import { isSkillSwitchAction, type SkillRequestCardData, type SkillShareRecord } from "../../shared/skill-request.ts";
@@ -10,7 +11,7 @@ import { DATA_DIR, type AppConfig } from "../config.ts";
 import { appendDecision } from "../decision-log.ts";
 import { UNDO_STALE, type DirectApply } from "../direct-apply.ts";
 import {
-  importedSkillListings, importedSkillsFor, importedSkillsPrompt, listedImportedSkills, nativeSkillFolders, readImportedSkillFile,
+  IMPORTED_SKILLS_DIR, importedSkillIntact, importedSkillListings, importedSkillsFor, importedSkillsPrompt, listedImportedSkills, nativeSkillFolders, readImportedSkillFile,
   readImportedSkills, type ImportedSkillView, type SkillTurnEngine,
 } from "../imported-skills.ts";
 import { isNativeSkillEnabled } from "../native-skill-choices.ts";
@@ -33,14 +34,14 @@ import {
   updateSharedLearnedSkill,
   type ShareBot,
 } from "../skill-share.ts";
-import { enabledSkillFiles, listSkills, readSkillFile, resolveBotSkills, type SkillListing } from "../skills.ts";
+import { enabledSkillFiles, isSkillName, listSkills, readManifest, readSkillFile, resolveBotSkills, skillDirectory, SKILL_FILE_MAX_BYTES, type SkillListing } from "../skills.ts";
 import { skillsSystemPrompt } from "../skills-index.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import { claudeUserSkillsEnabled, settingsTurnFields } from "../turn-settings.ts";
 import { learnedSkillUsage } from "../message-db.ts";
 import { typedWords } from "../typed-sends.ts";
 import {
-  readWorkspaceSkillForBot, toggleWorkspaceSkillForBot, workspaceSkillListingsForBot, workspaceSkillsForBot, workspaceSkillsPrompt,
+  exportWorkspaceSkillText, readWorkspaceSkillForBot, toggleWorkspaceSkillForBot, workspaceSkillListingsForBot, workspaceSkillsForBot, workspaceSkillsPrompt,
   type WorkspaceSkillBot,
 } from "../workspace-skills.ts";
 import { supportsWorkspaceFiles, TASK_WORKSPACES_DIR } from "../workspace.ts";
@@ -134,7 +135,22 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
       ...project.map(projectSkillListing),
     ];
   };
-  const readBotSkillFile = (bot: BotRecord, name: string): string | null => {
+  const readBotSkillFile = (bot: BotRecord, name: string, listing?: SkillListing & { origin?: string; via?: unknown; workspaceId?: string }): string | null => {
+    if (listing) {
+      if (!isSkillName(name) || listing.name !== name) return null;
+      if (listing.origin === "all-bots") return exportWorkspaceSkillText(wsBot(bot), listing);
+      if (listing.origin === "imported") {
+        const entry = readImportedSkills()[name];
+        return entry?.sha256 === listing.sha256 && importedSkillIntact(name, entry)
+          ? readTemplateSkillText(join(IMPORTED_SKILLS_DIR, name), SKILL_FILE_MAX_BYTES, listing.sha256) : null;
+      }
+      if (listing.origin !== undefined) return null;
+      if (listing.via) return skillsLibraryEnabled(cfg) && hasLibrarySkill(bot, name)
+        ? readTemplateSkillText(dirname(librarySkillFilePath(name)), SKILL_FILE_MAX_BYTES, listing.sha256) : null;
+      const entry = readManifest(bot.id)[name];
+      const dir = entry && skillDirectory(bot.id, name, entry);
+      return entry?.sha256 === listing.sha256 && dir ? readTemplateSkillText(dir, SKILL_FILE_MAX_BYTES, listing.sha256) : null;
+    }
     const own = readSkillFile(bot.id, name);
     if (own !== null) return own;
     // Private wins collisions: a private skill that no longer verifies must not fall through to a same-named shared one.
@@ -149,11 +165,12 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
   };
   /** The files beside the SKILL.md readBotSkillFile reads, from the same copy: none for a skill shared from this
    * computer, null when they changed since they came in. */
-  const readBotSkillFiles = (bot: BotRecord, name: string): StoredSkillFiles => {
-    if (readSkillFile(bot.id, name) !== null) return ownSkillFiles(bot.id, name);
-    if (listSkills(bot.id).some((skill) => skill.name === name)) return null;
-    if (skillsLibraryEnabled(cfg) && hasLibrarySkill(bot, name)) return librarySkillFiles(name);
-    return [];
+  const readBotSkillFiles = (bot: BotRecord, name: string, listing?: SkillListing & { origin?: string; via?: unknown }): StoredSkillFiles => {
+    if (!listing || !isSkillName(name) || listing.name !== name) return null;
+    if (listing.origin) return [];
+    if (listing.via) return skillsLibraryEnabled(cfg) && hasLibrarySkill(bot, name)
+      ? librarySkillFiles(name, skillsLibraryRoot(), listing.sha256) : null;
+    return ownSkillFiles(bot.id, name, listing.sha256);
   };
 
   const shareBotsNow = (): ShareBot[] =>

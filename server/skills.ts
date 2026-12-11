@@ -1,4 +1,5 @@
 // Per-bot Agent Skills: imports keep their whole folder and land disabled; learned skills may add reviewed references/<topic>.md files.
+import { readBoundedRegularFile } from "./template-fs.ts";
 import { createHash, randomUUID } from "node:crypto";
 import {
   closeSync,
@@ -410,7 +411,8 @@ function skillContentMatches(botId: string, name: string, entry: SkillManifestEn
     if (!directory) return false;
     const file = join(directory, "SKILL.md");
     if (!lstatSync(file).isFile()) return false;
-    if (createHash("sha256").update(readFileSync(file)).digest("hex") !== entry.sha256) return false;
+    const text = readBoundedRegularFile(file, SKILL_FILE_MAX_BYTES);
+    if (!text || createHash("sha256").update(text).digest("hex") !== entry.sha256) return false;
     if (entry.filesSha256 && skillFolderDigest(directory, entry.files ?? []) !== entry.filesSha256) return false;
     if (!entry.referencesSha256) return true;
     const references = readReferenceFiles(directory);

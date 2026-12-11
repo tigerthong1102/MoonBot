@@ -10,15 +10,17 @@
 // skills", Codex with the person's own CODEX_HOME) leaves the copy out, so no engine sees a skill twice.
 import { createHash, randomUUID } from "node:crypto";
 import {
-  closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync,
-  readSync, statSync, symlinkSync, unlinkSync, writeFileSync,
+  lstatSync, mkdirSync, opendirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync,
+  statSync, symlinkSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
 
+import { readBoundedRegularFile, readTemplateBatch, withTemplateFolder } from "./template-fs.ts";
+import { SKILL_FOLDER_LIMITS } from "../electron/skill-folder-plan.mjs";
 import { rankSkills } from "../shared/skill-fit.ts";
-import { isSkillName } from "../shared/skill-md.ts";
+import { isSkillName, SKILL_FILE_MAX_BYTES } from "../shared/skill-md.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { directoryEntryState, entryExistsWithoutFollowing } from "./skill-storage.ts";
@@ -141,28 +143,8 @@ export function listedImportedSkills<T extends { name: string; description: stri
   return available.filter((skill) => picked.has(skill.name));
 }
 
-export function readFileNoFollow(path: string, maxBytes?: number): Buffer | null {
-  let fd: number | null = null;
-  try {
-    fd = openSync(path, constants.O_RDONLY | (process.platform === "win32" ? 0 : constants.O_NOFOLLOW));
-    const info = fstatSync(fd);
-    if (!info.isFile() || (maxBytes !== undefined && info.size > maxBytes)) return null;
-    if (maxBytes === undefined) return readFileSync(fd);
-    const buffer = Buffer.alloc(maxBytes + 1);
-    let length = 0;
-    while (length < buffer.length) {
-      const count = readSync(fd, buffer, length, buffer.length - length, null);
-      if (count === 0) break;
-      length += count;
-    }
-    return length <= maxBytes ? Buffer.from(buffer.subarray(0, length)) : null;
-  } catch {
-    return null;
-  } finally {
-    if (fd !== null) {
-      try { closeSync(fd); } catch {}
-    }
-  }
+export function readFileNoFollow(path: string, maxBytes = SKILL_FOLDER_LIMITS.fileBytes): Buffer | null {
+  try { return readBoundedRegularFile(path, maxBytes); } catch { return null; }
 }
 
 interface Digest {
@@ -183,12 +165,17 @@ function folderDigest(dir: string): Digest | null {
     stats.push(`${path}\0${info.ino}\0${info.size}\0${info.mtimeMs}\0${info.ctimeMs}\0${info.mode}`);
   const walk = (folder: string, prefix: string, depth: number): boolean => {
     if (depth > MAX_DIGEST_DEPTH) return false;
-    let names: string[];
+    const names: string[] = [];
     try {
-      names = readdirSync(folder).sort();
-    } catch {
-      return false;
-    }
+      const directory = opendirSync(folder);
+      try {
+        for (let item; (item = directory.readSync());) {
+          if (entries.length + names.length >= (SKILL_FOLDER_LIMITS.files + 1) * (MAX_DIGEST_DEPTH + 1)) return false;
+          names.push(item.name);
+        }
+      } finally { directory.closeSync(); }
+    } catch { return false; }
+    names.sort();
     for (const name of names) {
       const full = join(folder, name);
       const path = prefix ? `${prefix}/${name}` : name;
@@ -222,15 +209,18 @@ function folderDigest(dir: string): Digest | null {
   const known = digests.get(dir);
   if (known?.key === key) return known;
   const hash = createHash("sha256");
-  for (const entry of entries) {
-    if ("folder" in entry) {
-      hash.update(`d ${entry.path}\n`);
-      continue;
+  const paths = entries.filter(entry => !("folder" in entry)).map(entry => entry.path);
+  if (paths.length > SKILL_FOLDER_LIMITS.files + 1) return null;
+  try {
+    const bytes = withTemplateFolder(dir, parent => readTemplateBatch(parent, paths, SKILL_FOLDER_LIMITS.bytes + SKILL_FILE_MAX_BYTES));
+    let index = 0;
+    for (const entry of entries) {
+      if ("folder" in entry) { hash.update(`d ${entry.path}\n`); continue; }
+      const content = bytes[index++];
+      if (!content || content.length > SKILL_FOLDER_LIMITS.fileBytes) return null;
+      hash.update(`f ${entry.executable ? "x" : "-"} ${entry.path} ${createHash("sha256").update(content).digest("hex")}\n`);
     }
-    const bytes = readFileNoFollow(entry.full);
-    if (bytes === null) return null;
-    hash.update(`f ${entry.executable ? "x" : "-"} ${entry.path} ${createHash("sha256").update(bytes).digest("hex")}\n`);
-  }
+  } catch { return null; }
   const digest = { key, sha256: hash.digest("hex") };
   digests.set(dir, digest);
   return digest;

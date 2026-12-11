@@ -4,8 +4,8 @@
 // it is read through parsePackageDocument (trust "file") and added by the package importer, additively, with routines
 // paused and connections left for the person to set up.
 import { randomBytes } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { lstatSync, mkdtempSync, opendirSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
 
 import {
@@ -31,9 +31,11 @@ import {
   type ShareFolderFiles,
 } from "../shared/share-folder.ts";
 import { admitSkillFiles, skillFileRefusalWords } from "../shared/skill-files.ts";
-import { writeFileAtomic } from "./atomic.ts";
+import { clearTemplateEntry, readTemplateBatch, readTemplateIndex, withTemplateFolder, writeTemplateFile, writeTemplateIndex, type TemplateDirectory } from "./template-fs.ts";
+import { renameWithRetry } from "./atomic.ts";
 import { productName } from "./brand.ts";
 import { createTeamPackageExport, TeamExportError, type ExportablePackageSkill, type TeamExportSkip } from "./package-export.ts";
+import type { SkillListing } from "./skills.ts";
 import type { Routine } from "./routines.ts";
 import { publicTemplate } from "./share-allow-list.ts";
 import { COMMUNITY_MAX_BYTES, COMMUNITY_MAX_FILES, type CommunityPublisher } from "./share-publish.ts";
@@ -55,13 +57,13 @@ export interface ShareHostDeps {
   routines(): readonly Routine[];
   brief(section: string): string | undefined;
   collectTeamSkills(bots: readonly BotRecord[], selection: "all"):
-    | { ok: true; skillsByBot: Map<string, ExportablePackageSkill[]>; skipped: TeamExportSkip[] }
+    | { ok: true; skillsByBot: Map<string, ExportablePackageSkill[]>; skipped: TeamExportSkip[]; sources?: ReadonlyMap<ExportablePackageSkill, SkillListing> }
     | { ok: false; error: string };
   /** The files beside one of the bot's skills, before what may travel is picked from them; null when they changed since
    * they came in. */
-  skillFiles?(bot: BotRecord, name: string): Array<{ path: string; content: string | Uint8Array }> | null;
+  skillFiles?(bot: BotRecord, name: string, listing?: SkillListing): Array<{ path: string; content: string | Uint8Array }> | null;
   /** The bot's picture as a data: URL, when it shows one instead of its mascot. */
-  picture(bot: BotRecord): string | undefined;
+  picture(bot: BotRecord): string | { tooLarge: true } | undefined;
   /** The bot's own folder, where a template it makes is written for it to read and edit. */
   botFolder(botId: string): string;
   publisher: CommunityPublisher;
@@ -143,101 +145,98 @@ const firstLine = (text: string | undefined, max: number) => {
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 };
 
-/** Inside `root` (both already resolved): the path itself or below it. */
-function inside(root: string, path: string): boolean {
-  const rel = relative(root, path);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-}
-
-/** Reads a template folder from disk. Security: the chosen folder is resolved once, only paths the reader opens are
- * looked at, nothing that is a link is followed, every file must resolve inside the folder, and the file count and
- * bytes are capped before anything is read. */
-export function readFolderFromDisk(chosen: string): ShareFolderFiles {
-  let root: string;
-  try {
-    root = realpathSync(resolve(chosen));
-  } catch {
-    throw new ShareError("That folder can't be opened.", 404);
-  }
-  if (!lstatSync(root).isDirectory()) throw new ShareError("Choose a folder, not a file.");
+export function readTemplateFolder(root: TemplateDirectory): ShareFolderFiles {
   const files: ShareFolderFiles = {};
-  let total = 0, count = 0;
-  const take = (rel: string) => {
-    const full = join(root, rel);
-    let stat;
-    try {
-      stat = lstatSync(full);
-    } catch {
-      return;
+  let count = 0, total = 0, seen = 0;
+  const take = (dir: TemplateDirectory, relative: string[], prefix: string) => {
+    const paths = relative.filter(path => !Object.hasOwn(files, prefix + path));
+    if (count + paths.length > SHARE_FOLDER_MAX_FILES) throw new ShareError("This folder has too many files to be a template.");
+    let values;
+    try { values = readTemplateBatch(dir, paths, SHARE_FOLDER_MAX_BYTES - total); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EFBIG") throw new ShareError("This folder is larger than 4 MB.", 413);
+      throw error;
     }
-    if (!stat.isFile()) return;
-    if (!inside(root, realpathSync(full))) return;
-    if (++count > SHARE_FOLDER_MAX_FILES) throw new ShareError("This folder has too many files to be a template.");
-    total += stat.size;
-    if (total > SHARE_FOLDER_MAX_BYTES) throw new ShareError("This folder is larger than 4 MB.", 413);
-    const bytes = readFileSync(full);
-    files[rel.split(sep).join("/")] = /\.(md|json)$/.test(rel) ? bytes.toString("utf8") : new Uint8Array(bytes);
+    paths.forEach((path, index) => {
+      const bytes = values[index];
+      if (!bytes) return;
+      count++;
+      total += bytes.length;
+      files[prefix + path] = /\.(md|json)$/.test(path) ? bytes.toString("utf8") : bytes;
+    });
   };
-  const directories = (rel: string) => {
+  const list = (dir: TemplateDirectory) => {
+    const folder = opendirSync(dir.path), entries = [];
     try {
-      return readdirSync(join(root, rel), { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => entry.name);
-    } catch {
-      return [];
-    }
-  };
-  const list = (rel: string) => {
-    try {
-      return readdirSync(join(root, rel), { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
-    } catch {
-      return [];
-    }
-  };
-  const collect = (prefix: string) => {
-    for (const name of list(prefix)) if (isShareFolderPath(name)) take(join(prefix, name));
-    if (directories(prefix).includes("skills")) {
-      for (const skill of directories(join(prefix, "skills")).slice(0, SHARE_FOLDER_MAX_FILES)) {
-        if (isShareFolderPath(`skills/${skill}/SKILL.md`)) take(join(prefix, "skills", skill, "SKILL.md"));
+      for (let entry; (entry = folder.readSync());) {
+        if (++seen > SHARE_FOLDER_MAX_FILES * 4) throw new ShareError("This folder has too many files to be a template.");
+        entries.push(entry);
       }
-    }
-    if (directories(prefix).includes("avatars")) {
-      for (const name of list(join(prefix, "avatars")).slice(0, SHARE_FOLDER_MAX_FILES)) {
-        if (isShareFolderPath(`avatars/${name}`)) take(join(prefix, "avatars", name));
-      }
-    }
-    const manifest = [MANIFEST_NAMES.bot, MANIFEST_NAMES.department].map((name) => files[prefix ? `${prefix}/${name}` : name]).find((value) => typeof value === "string");
-    let named: string[] = [];
-    try {
-      named = typeof manifest === "string" ? namedFolderFiles(manifest) : [];
-    } catch {
-      // The folder reader refuses a manifest it can't read, in its own words.
-    }
-    for (const path of named) if (isSkillFilePath(path)) take(join(prefix, ...path.split("/")));
+    } finally { folder.closeSync(); }
+    return entries;
   };
-  collect("");
-  if (!Object.keys(files).some((path) => !path.includes("/"))) {
-    const below = directories("").filter((name) => name !== "skills" && name !== "avatars");
-    if (below.length === 1) collect(below[0]!);
+  const within = (dir: TemplateDirectory, parts: string[], visit: (child: TemplateDirectory) => void) => {
+    try { dir.within(parts, visit); }
+    catch (error) { if (!["ENOENT", "ENOTDIR", "ELOOP"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error; }
+  };
+  const collect = (dir: TemplateDirectory, prefix: string, entries: ReturnType<typeof list>) => {
+    const paths = entries.filter(entry => entry.isFile() && isShareFolderPath(entry.name)).map(entry => entry.name);
+    if (entries.some(entry => entry.isDirectory() && entry.name === "skills")) within(dir, ["skills"], skills => {
+      for (const entry of list(skills)) {
+        const key = `skills/${entry.name}/SKILL.md`;
+        if (entry.isDirectory() && isShareFolderPath(key)) paths.push(key);
+      }
+    });
+    if (entries.some(entry => entry.isDirectory() && entry.name === "avatars")) within(dir, ["avatars"], avatars => {
+      for (const entry of list(avatars)) if (entry.isFile() && isShareFolderPath(`avatars/${entry.name}`)) paths.push("avatars/" + entry.name);
+    });
+    take(dir, paths, prefix);
+    const manifest = [MANIFEST_NAMES.bot, MANIFEST_NAMES.department].map(name => files[prefix + name]).find(value => typeof value === "string");
+    if (!manifest) return;
+    let named: string[];
+    try { named = namedFolderFiles(manifest); } catch { return; }
+    take(dir, named.filter(isSkillFilePath), prefix);
+  };
+  const entries = list(root);
+  collect(root, "", entries);
+  if (!Object.keys(files).some(path => !path.includes("/"))) {
+    const dirs = entries.filter(entry => entry.isDirectory() && !entry.name.startsWith(".") && entry.name !== "avatars" && entry.name !== "skills");
+    if (dirs.length === 1) within(root, [dirs[0]!.name], nested => collect(nested, dirs[0]!.name + "/", list(nested)));
   }
   return files;
 }
 
-export function writeFolder(dir: string, files: Record<string, string | Uint8Array>): void {
-  mkdirSync(dir, { recursive: true });
+export function readFolderFromDisk(chosen: string): ShareFolderFiles {
+  try { return withTemplateFolder(chosen, readTemplateFolder); }
+  catch (error) { if (error instanceof ShareError) throw error; throw new ShareError("That folder can't be opened.", 404); }
+}
+
+export function writeTemplateContents(dir: TemplateDirectory, files: Record<string, string | Uint8Array>): void {
+  const groups = new Map<string, Array<[string, string | Uint8Array]>>();
   for (const [path, value] of Object.entries(files)) {
-    const target = join(dir, ...path.split("/"));
-    if (!inside(dir, target)) continue;
-    mkdirSync(join(target, ".."), { recursive: true });
-    writeFileSync(target, value);
+    if (!isShareFolderPath(path)) throw new ShareError("Invalid template file name.");
+    const split = path.lastIndexOf("/"), folder = path.slice(0, Math.max(0, split));
+    const group = groups.get(folder) ?? [];
+    group.push([path.slice(split + 1), value]);
+    groups.set(folder, group);
   }
+  for (const [folder, group] of groups) dir.within(folder ? folder.split("/") : [], parent => {
+    for (const [name, value] of group) writeTemplateFile(parent, name, value);
+  }, true);
+}
+
+export function writeFolder(dir: string, files: Record<string, string | Uint8Array>): void {
+  withTemplateFolder(dir, parent => writeTemplateContents(parent, files), true);
 }
 
 /** The package a folder holds, re-checked: refused when an edit put a key- or password-shaped value back in. */
-function folderPackage(dir: string, scope: TemplateScope): PackageDocument {
+function folderPackage(read: () => ShareFolderFiles, scope: TemplateScope): PackageDocument {
   let folder: ShareFolder;
   try {
-    folder = readShareFolder(readFolderFromDisk(dir));
+    folder = readShareFolder(read());
   } catch (error) {
-    if (error instanceof ShareError) throw new ShareError("This template's folder is gone. Make the template again.", 410);
+    if (error instanceof ShareError) throw error;
+    if (!(error instanceof PackageFormatError) && (error as NodeJS.ErrnoException).code) throw new ShareError("This template's folder is gone. Make the template again.", 410);
     throw new ShareError(error instanceof Error ? error.message : "This template's folder can't be read.");
   }
   if (folder.kind !== "package" || folder.scope !== scope) throw new ShareError(`This template's folder no longer holds its ${scope === "bot" ? "bot.md" : "team.md"}.`);
@@ -292,21 +291,61 @@ export function cardText(card: TemplateCard): string {
 export function createShareHost(deps: ShareHostDeps) {
   const file = join(deps.dataDir, "share", "templates.json");
   const records = new Map<string, TemplateRecord>();
+  let registryReadable = true;
   try {
-    const saved = JSON.parse(readFileSync(file, "utf8")) as { templates?: unknown[] };
-    for (const value of saved.templates ?? []) {
+    const saved = JSON.parse(readTemplateIndex(file)?.toString("utf8") ?? '{"templates":[]}') as { templates?: unknown[] };
+    if (!Array.isArray(saved.templates)) throw new Error("Invalid template registry.");
+    for (const value of saved.templates) {
       const parsed = recordSchema.safeParse(value);
-      if (parsed.success) records.set(parsed.data.id, parsed.data);
+      if (parsed.success && ownedPath(parsed.data)) records.set(parsed.data.id, parsed.data);
     }
-  } catch {
-  }
+  } catch { registryReadable = false; }
   const save = () => {
-    mkdirSync(join(deps.dataDir, "share"), { recursive: true, mode: 0o700 });
-    writeFileAtomic(file, JSON.stringify({ version: 1, templates: [...records.values()] }), { mode: 0o600 });
+    writeTemplateIndex(file, JSON.stringify({ version: 1, templates: [...records.values()] }));
   };
-  /** The folders this host writes and may delete: a bot's templates folder, or its own under the data folder. */
-  const ownFolder = (record: Pick<TemplateRecord, "dir" | "botId">) =>
-    inside(join(deps.dataDir, "share"), record.dir) || (record.botId !== undefined && inside(join(deps.botFolder(record.botId), "templates"), record.dir));
+  type Location = Pick<TemplateRecord, "id" | "botId" | "slug">;
+  function location(record: Location) {
+    if (!/^[a-f0-9]{16}$/.test(record.id) || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(record.slug) ||
+        (record.botId !== undefined && !/^[a-zA-Z0-9_-]+$/.test(record.botId))) throw new ShareError("Invalid template location.");
+    if (!record.botId) return { base: deps.dataDir, parts: ["share", record.id] };
+    const workspace = deps.botFolder(record.botId);
+    return { base: dirname(workspace), parts: [basename(workspace), "templates"] };
+  }
+  function ownedPath(record: Location & { dir: string }): boolean {
+    try {
+      const { base, parts } = location(record);
+      return resolve(record.dir) === resolve(base, ...parts, record.slug);
+    } catch { return false; }
+  }
+  function parentOf<T>(record: Location, visit: (parent: TemplateDirectory) => T, create = false): T {
+    const { base, parts } = location(record);
+    return withTemplateFolder(base, baseDir => baseDir.within(parts, visit, create), create);
+  }
+  const readPackage = (record: TemplateRecord) => folderPackage(() =>
+    parentOf(record, parent => parent.within([record.slug], readTemplateFolder)), record.scope);
+  const replace = (record: Location, files: Record<string, string | Uint8Array>) => parentOf(record, parent => {
+    const incoming = mkdtempSync(join(parent.path, ".template-"));
+    const previous = ".previous-" + randomBytes(16).toString("hex");
+    const target = join(parent.path, record.slug);
+    let moved = false;
+    try {
+      parent.within([basename(incoming)], dest => writeTemplateContents(dest, files));
+      if (lstatSync(target, { throwIfNoEntry: false })) {
+        renameWithRetry(target, join(parent.path, previous));
+        moved = true;
+      }
+      try { renameWithRetry(incoming, target); }
+      catch (error) {
+        if (moved && !lstatSync(target, { throwIfNoEntry: false })) renameWithRetry(join(parent.path, previous), target);
+        throw error;
+      }
+      if (moved) clearTemplateEntry(parent, previous);
+    } finally { clearTemplateEntry(parent, basename(incoming)); }
+  }, true);
+  const remove = (record: Location) => {
+    try { parentOf(record, parent => clearTemplateEntry(parent, record.slug)); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+  };
 
   const cardOf = (record: TemplateRecord, document?: PackageDocument): TemplateCard => {
     const pkg = document?.package;
@@ -375,7 +414,7 @@ export function createShareHost(deps: ShareHostDeps) {
     const fileSkips = new Set<string>();
     for (const bot of bots) {
       for (const skill of skills.skillsByBot.get(bot.id) ?? []) {
-        const stored = deps.skillFiles ? deps.skillFiles(bot, skill.name) : [];
+        const stored = deps.skillFiles ? deps.skillFiles(bot, skill.name, skills.sources?.get(skill)) : [];
         if (stored === null) {
           fileSkips.add(`the files beside skill ${skill.name}, which changed since they came in`);
           continue;
@@ -388,7 +427,8 @@ export function createShareHost(deps: ShareHostDeps) {
     const avatars: Record<string, string> = {};
     for (const bot of bots) {
       const picture = deps.picture(bot);
-      if (picture) avatars[bot.id] = picture;
+      if (typeof picture === "string") avatars[bot.id] = picture;
+      else if (picture?.tooLarge) skipped.push({ part: bot.name, reason: "picture_too_large" });
     }
     const brief = target.scope === "department" ? deps.brief(target.section)?.trim() : undefined;
     const lead = target.scope === "bot" ? target.bot : undefined;
@@ -439,6 +479,7 @@ export function createShareHost(deps: ShareHostDeps) {
     /** Makes (or makes again, in the same folder) the template of a bot or a department. `writer` is the bot whose own
      * folder receives it: the bot itself, or the Chief that shares its department; none for the department's Share. */
     export(target: { scope: "bot"; bot: BotRecord } | { scope: "department"; section: string; bots: readonly BotRecord[] }, routines: readonly Routine[], writer?: BotRecord): { card: TemplateCard; dir: string; document: PackageDocument } {
+      if (!registryReadable) throw new ShareError("The template registry could not be read.", 409);
       const botId = target.scope === "bot" ? target.bot.id : writer?.id;
       const section = target.scope === "department" ? target.section : undefined;
       const existing = [...records.values()].find((record) => record.status !== "gone" && record.scope === target.scope &&
@@ -447,13 +488,8 @@ export function createShareHost(deps: ShareHostDeps) {
       const id = existing?.id ?? randomBytes(8).toString("hex");
       const slug = built.document.package.id;
       const dir = botId ? join(deps.botFolder(botId), "templates", slug) : join(deps.dataDir, "share", id, slug);
-      if (existing && existing.dir !== dir && ownFolder(existing)) rmSync(existing.dir, { recursive: true, force: true });
-      if (botId) {
-        const templates = join(deps.botFolder(botId), "templates");
-        if (existsSync(templates) && lstatSync(templates).isSymbolicLink()) rmSync(templates, { force: true });
-      }
-      rmSync(dir, { recursive: true, force: true });
-      writeFolder(dir, writeShareFolder(built.document, target.scope));
+      replace({ id, botId, slug }, writeShareFolder(built.document, target.scope));
+      if (existing && existing.dir !== dir) remove(existing);
       const record: TemplateRecord = existing ?? {
         id, scope: target.scope, ...(botId ? { botId } : {}), ...(section !== undefined ? { section } : {}), dir, slug, status: "draft",
         redacted: 0, skipped: [], avatars: [], cards: [], updatedAt: Date.now(),
@@ -487,7 +523,7 @@ export function createShareHost(deps: ShareHostDeps) {
     get(id: string): { card: TemplateCard; details: TemplateDetails } {
       const record = records.get(id);
       if (!record || record.status === "gone") throw new ShareError("This template was deleted.", 404);
-      const document = folderPackage(record.dir, record.scope);
+      const document = readPackage(record);
       const card = cardOf(record, document);
       lastCards.set(id, card);
       return { card, details: packageDetails(document, record.scope) };
@@ -497,7 +533,7 @@ export function createShareHost(deps: ShareHostDeps) {
     files(id: string): { slug: string; files: Record<string, string | Uint8Array> } {
       const record = records.get(id);
       if (!record || record.status === "gone") throw new ShareError("This template was deleted.", 404);
-      const { document } = scrubbedPackage(publicTemplate(folderPackage(record.dir, record.scope)).document, namesFor(record.author ?? deps.suggestedCredit?.()));
+      const { document } = scrubbedPackage(publicTemplate(readPackage(record)).document, namesFor(record.author ?? deps.suggestedCredit?.()));
       return { slug: record.slug, files: writeShareFolder(document, record.scope) };
     },
 
@@ -511,7 +547,7 @@ export function createShareHost(deps: ShareHostDeps) {
       const credit = options.author ?? record.author ?? "";
       let document: PackageDocument, counts: ScrubCounts, leftOut: string[];
       try {
-        const allowed = publicTemplate(folderPackage(record.dir, record.scope));
+        const allowed = publicTemplate(readPackage(record));
         leftOut = allowed.leftOut;
         ({ document, counts } = scrubbedPackage(allowed.document, namesFor(credit, options.names)));
       } catch (error) {
@@ -520,9 +556,8 @@ export function createShareHost(deps: ShareHostDeps) {
       }
       if (record.secret || counts.secrets > 0) return update(record, { status: "failed", error: SECRET_REFUSAL, secret: true }, document);
       document = withCredit(document, credit);
-      if ((leftOut.length || Object.values(counts).some((count) => count > 0)) && ownFolder(record)) {
-        rmSync(record.dir, { recursive: true, force: true });
-        writeFolder(record.dir, writeShareFolder(document, record.scope));
+      if (leftOut.length || Object.values(counts).some((count) => count > 0)) {
+        replace(record, writeShareFolder(document, record.scope));
       }
       const skipped = [...new Set([...record.skipped, ...leftOut])];
       const scrubbed = shownCounts(addScrubCounts({ ...emptyScrubCounts(), ...record.scrubbed }, counts));
@@ -543,24 +578,17 @@ export function createShareHost(deps: ShareHostDeps) {
     /** Writes the folder into `target`/<slug> on this computer. */
     saveTo(id: string, target: string): string {
       if (!isAbsolute(target)) throw new ShareError("Choose a folder to save the template in.");
-      let parent: string;
-      try {
-        parent = realpathSync(target);
-      } catch {
-        throw new ShareError("That folder can't be opened.", 404);
-      }
-      if (!lstatSync(parent).isDirectory()) throw new ShareError("Choose a folder, not a file.");
       const { slug, files } = this.files(id);
-      const dir = join(parent, slug);
-      if (existsSync(dir) && lstatSync(dir).isSymbolicLink()) throw new ShareError("A link with the template's name is already in that folder.");
-      writeFolder(dir, files);
-      return dir;
+      try {
+        withTemplateFolder(target, parent => parent.within([slug], dest => writeTemplateContents(dest, files), true));
+      } catch { throw new ShareError("That folder can't be opened."); }
+      return join(target, slug);
     },
 
     delete(id: string): TemplateCard {
       const record = records.get(id);
       if (!record) throw new ShareError("This template was deleted.", 404);
-      if (ownFolder(record)) rmSync(record.dir, { recursive: true, force: true });
+      remove(record);
       return update(record, { status: "gone" });
     },
 

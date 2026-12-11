@@ -2591,5 +2591,37 @@
     ],
     "source_sha256": "ad8581abf1e5482994629308be584433221762d23d33227b6ed0c918a90396b2",
     "candidate_blob": "b2a6c626d21862e5ee60cae484875d580efd3b7b"
+  },
+  ".github/workflows/server-update-e2e.yml": {
+    "category": "imported_with_adaptation",
+    "reason": "Runs the two Compose layout upgrades on a read-only Ubuntu runner with a loopback registry. The timeout includes building this checkout before the rollback and interrupted-update cases.",
+    "evidence": [
+      "deploy/e2e/update.sh",
+      "scripts/testing/deploy-update.test.ts"
+    ],
+    "source_sha256": "c5740b7de1b392b01caaf4dbc4ffd6beedc13b59c0d825db01521f3cfa967d2d",
+    "candidate_blob": "2b01e522777846ddafb987369ac4895f75a826a2"
+  },
+  "deploy/e2e/update.sh": {
+    "category": "imported_with_adaptation",
+    "reason": "Builds two versioned images from this checkout, pushes them to a registry bound to loopback, and rewrites only the disposable updater copy to use it. Both Compose layout tests perform digest checks, upgrades, interrupted recovery and rollback.",
+    "evidence": [
+      ".github/workflows/server-update-e2e.yml",
+      "scripts/testing/deploy-update.test.ts"
+    ],
+    "source_sha256": "8ba3e7edccbef680d08f16a22c8aa6287862f20721de1f1f4671755dc2e076a5",
+    "candidate_blob": "abf8a18b3ee4adb7cd31fe43ca2eb5ec2b84b899"
+  },
+  "third_party/cloudflared/README.md": {
+    "category": "imported_with_adaptation",
+    "reason": "Records the upstream source for the pinned cloudflared executable and its Go component license inventory. Desktop and cloud-home packages include these notices alongside the binary.",
+    "evidence": [
+      "third_party/cloudflared/LICENSE",
+      "third_party/cloudflared/go-component-notices.json",
+      "electron-builder.yml",
+      "Dockerfile"
+    ],
+    "source_sha256": "f4c612124921d0b555a5c41bff68b6571d70429f68e0788a79deadfeca9d3b0b",
+    "candidate_blob": "46e978ce12168718cfb21f4c23bad41ada049932"
   }
 }

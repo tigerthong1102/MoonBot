@@ -36,7 +36,7 @@ try {
     git("archive", "-o", archive, report[side]);
     execFileSync("tar", ["-xf", archive, "-C", root]); rmSync(archive);
     const modules = join(root, "node_modules");
-    if (process.argv[4] === "--recovery-suites") {
+    if (["--navigation-suites", "--recovery-suites"].includes(process.argv[4])) {
       // The PDF worker is served as a Vite asset. It must reside inside the
       // fixture's source root, just as it does in an installed checkout.
       mkdirSync(modules);
@@ -52,16 +52,22 @@ export const MASCOT_BODY_IDS = ["fixture-circle"] as const;
 export const DEFAULT_MASCOT_BODY = MASCOT_BODY_IDS[0];
 export const mascotBodySchema = z.enum(MASCOT_BODY_IDS);
 export const botMascotBody = () => DEFAULT_MASCOT_BODY;
-const circle = { id: "fixture-circle", name: "Fixture circle" };
+const outline = '<circle cx="110" cy="110" r="85"/>';
+const circle = { id: DEFAULT_MASCOT_BODY, name: "Fixture circle", fit: "scale(1)",
+  body: '<circle cx="110" cy="110" r="85" fill="{{GRADIENT}}"/>',
+  clip: outline, anchor: { x: 110, y: 110, scale: 1 } };
 export const MASCOT_BODIES = { cursor: circle, "fixture-circle": circle };
 `;
       writeFileSync(join(root, "packages/phone-protocol/src/mascot-bodies.ts"), stub, { flag: "wx" });
-      const faceStub = `export const FACE_BOX = 32, FACE_CENTRE = [16,16], EXPRESSION_COUNT = 0, GAZE_TRAVEL = 0, MOUTH_STROKE = 0;
-export const EXPRESSIONS = [], GAZE = [], MOUTHS = [];
-export function mouthFrame() { throw Error("The reference harness does not render mascot faces"); }
+      const faceStub = `export const FACE_BOX = 220, FACE_CENTRE = [110, 110], EXPRESSION_COUNT = 1;
+export const GAZE_TRAVEL = { x: 1, y: 1 }, MOUTH_STROKE = 2;
+const square = (x, y) => [[x-3,y-3], [x+3,y-3], [x+3,y+3], [x-3,y+3]];
+export const EXPRESSIONS = [[square(90, 100), square(130, 100)]];
+export const GAZE = [[0, 0]], MOUTHS = [[8, 0]];
+export function mouthFrame() { return { x: 110, y: 124, angle: 0 }; }
 `;
       writeFileSync(join(root, "packages/phone-protocol/src/cursor-face-data.ts"), faceStub, { flag: "wx" });
-      report.referenceAdapter = { purpose: "Neutral single-ID catalog and inert face-module imports for commercially excluded avatars. This workload does not exercise avatar rendering.", bodySha256: sum(stub), faceSha256: sum(faceStub) };
+      report.referenceAdapter = { purpose: "Independently defined circle, square eyes and one neutral mouth provide the rendering inputs required by the reference UI. The workload qualifies navigation and interaction, with no comparison of the excluded artwork or its expressions.", bodySha256: sum(stub), faceSha256: sum(faceStub) };
     }
   }
   if (process.argv[4] === "--attachments") {
@@ -70,7 +76,7 @@ export function mouthFrame() { throw Error("The reference harness does not rende
   } else if (process.argv[4] === "--resources") {
     const { measureResources } = await import("./application-resources.mjs");
     await measureResources({ roots, report, destination });
-  } else if (["--original-suites", "--recovery-suites", "--engine-suites"].includes(process.argv[4])) {
+  } else if (["--original-suites", "--recovery-suites", "--engine-suites", "--navigation-suites"].includes(process.argv[4])) {
     const { compareOriginalSuites } = await import("./original-suites.mjs");
     compareOriginalSuites({ roots, workspace, report, destination, group: process.argv[4] });
   } else if (["--phases", "--immediate", "--cpu"].includes(process.argv[4])) {

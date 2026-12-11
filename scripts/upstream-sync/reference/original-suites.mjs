@@ -55,7 +55,27 @@ const engineSuites = [
   "server/webhook-payload-filter.test.ts",
 ];
 
-const groups = { "--original-suites": originalSuites, "--recovery-suites": recoverySuites, "--engine-suites": engineSuites };
+const navigationSuites = [
+  "src/components/Sidebar.simple-mode.test.ts",
+  "src/components/Sidebar.conversation-preview.dom.test.ts",
+  "src/components/SidebarFooterNav.test.ts",
+  "src/components/FilePreviewContent.outside.dom.test.ts",
+  "src/components/MarkdownFilePreview.dom.test.ts",
+  "src/components/PhoneDevicesSection.consent.dom.test.ts",
+  "src/components/ServerPairingCard.computer.dom.test.ts",
+  "src/components/devices/PairCodePanel.relay.dom.test.ts",
+  "src/components/SkillsSection.rename.dom.test.ts",
+  "src/components/TeammateSkillsSettings.dom.test.ts",
+  "src/components/HandoffPreview.dom.test.ts",
+  "src/hooks/use-phone-back.dom.test.ts",
+];
+
+const groups = {
+  "--original-suites": originalSuites,
+  "--recovery-suites": recoverySuites,
+  "--engine-suites": engineSuites,
+  "--navigation-suites": navigationSuites,
+};
 
 export function compareOriginalSuites({ roots, workspace, report, destination, group }) {
   const suites = groups[group];

@@ -80,6 +80,7 @@ export function createDesktopViewer(deps: {
     if (botId !== null && match[1].startsWith("local/pool-")) {
       return json(res, 409, { error: "Phone control is not available in pool mode. Select shared or per-bot mode in Settings → Desktops & browser." });
     }
+    if (!auth.scopes.includes("admin") && botId === null) return json(res, 409, { error: "Take control of this computer first" });
     const bound = botId === null ? undefined : deps.lease!(match[1], botId, controlLeaseId!, threadId);
     if (botId !== null && !bound) return json(res, 409, { error: "Take control of this computer first" });
     const holds = () => bound?.() ?? true;

@@ -3725,11 +3725,12 @@
   },
   "server/work-bot-setup-failure.e2e.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Installs the test desktop parent before fault injection imports the store, then exercises failures and restarts with the true owner capability and transaction barriers.",
+    "reason": "Installs the test desktop parent before fault injection imports the store, then exercises failures and restarts with the true owner capability and transaction barriers. Read persisted resume cursors through the format-aware thread lookup after authority bootstrap fails.",
     "evidence": [
-      "server/work-bot-setup-failure.e2e.test.ts"
+      "server/work-bot-setup-failure.e2e.test.ts",
+      "server/testing/registry.ts"
     ],
-    "candidate_sha256": "f81a1b99ac298f1ca256d55b9e0265c091932410cdcc0be2acdcf767e130b889"
+    "candidate_sha256": "d3fd5b6f4cf2edd5547999b0e4bc98503efa18bcee0221864d8898d2c53d0e13"
   },
   "server/workspace-backup-app-events.ts": {
     "category": "stronger_startupbot",

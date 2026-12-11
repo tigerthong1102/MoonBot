@@ -784,14 +784,15 @@
     "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity."
   },
   "server/host/team-files.ts": {
-    "candidate_sha256": "61d3b874659dbf44d168560824fa208fe25f84202ecb9ae4bc51b65e01018d1e",
+    "candidate_sha256": "7e655559e290242e58f913b031b8923683b59f58ea701671ad939297d223fed9",
     "category": "stronger_startupbot",
     "evidence": [
       "server/host/team-files.test.ts",
       "server/host/team-files.ts",
-      "AGENTS.md"
+      "AGENTS.md",
+      "server/host/team-files-directory.test.ts"
     ],
-    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity. Removed an implementation-narrating header in accordance with the project comment policy."
+    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity. Removed an implementation-narrating header in accordance with the project comment policy. Operate through pinned directory identities for reads, directory walks, staged uploads, creation, rename and deletion. Team ACLs and quota checks remain active."
   },
   "server/initial-greeting.test.ts": {
     "candidate_sha256": "4d1a81564cac10c3f797d95298ea0b1d59c1185a03af0df1c5ec153b9f5a186c",
@@ -2728,5 +2729,48 @@
       "scripts/testing/automations-journey.ui.e2e.test.ts"
     ],
     "candidate_sha256": "97ecdec97701df8da9761f941ed17e03c89dd81d996033dd7e175a8e5b917343"
+  },
+  "server/routes/desktop-viewer.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Require a live per-bot control lease before a member can obtain credentials or open a two-way desktop connection.",
+    "evidence": [
+      "server/routes/desktop-viewer.ts",
+      "server/routes/desktop-viewer.test.ts"
+    ],
+    "candidate_sha256": "01a35dd930caa228ca20b39a17f542aac58aa5035bf6b026811cff7d8da8983a"
+  },
+  "server/routes/desktop-viewer.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Check refusal before desktop inspection for an authorized member lacking a lease, and allow the valid lease until revocation.",
+    "evidence": [
+      "server/routes/desktop-viewer.test.ts",
+      "server/routes/desktop-viewer.ts"
+    ],
+    "candidate_sha256": "c25bd898ec2a2fd2749009f91826fab4ce0f5ecadfabe701e7c827bcb77d29e9"
+  },
+  "server/vps-computer-rpc.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Check the product MCP identity and queue requests from a known host admission order while the previous operation is in flight.",
+    "evidence": [
+      "server/vps-computer-rpc.test.ts"
+    ],
+    "candidate_sha256": "b5d871bcfeb993dbc7594cf38ae6f4cf624375001de233e9cbb3a14bb499d336"
+  },
+  "server/drivers/small-box-idle.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Supply the isolated Claude SDK fixture payer while exercising idle eviction and subsequent resume.",
+    "evidence": [
+      "server/drivers/small-box-idle.test.ts"
+    ],
+    "candidate_sha256": "ce6ce8ba1701f9b8664e6bc2c0128de55ea60a36712f2562abc4a4a3d40267f6"
+  },
+  "server/work-bot-restart.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Read persisted resume cursors through the format-aware thread lookup during restart and recovery.",
+    "evidence": [
+      "server/work-bot-restart.e2e.test.ts",
+      "server/testing/registry.ts"
+    ],
+    "candidate_sha256": "748572f91143114de8d9093223b4d6d0a41723519b9f7ccabbce2d1171b347f4"
   }
 }

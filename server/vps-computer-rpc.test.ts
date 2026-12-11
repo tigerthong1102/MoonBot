@@ -169,7 +169,7 @@ describe("the boxed VPS computer's host-side proxy", () => {
   });
 
   it("the engine's shim reaches the VPS proxy's tools with the turn's capability", async () => {
-    await expect(call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "engine", version: "1" } })).resolves.toMatchObject({ result: { serverInfo: { name: "openmausbot-computer" } } });
+    await expect(call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "engine", version: "1" } })).resolves.toMatchObject({ result: { serverInfo: { name: "startupbot-computer" } } });
     await expect(call("tools/list", {}, 2)).resolves.toEqual({ jsonrpc: "2.0", id: 2, result: { tools: [{ name: "screenshot-a" }] } });
     await expect(call("tools/call", { name: "screenshot", arguments: {} }, 3)).resolves.toEqual({ jsonrpc: "2.0", id: 3, result: { content: [{ type: "text", text: "did screenshot #1 on a" }] } });
     expect(relayed.at(-2)).toMatchObject({ auth: `Bearer ${TOKEN}`, body: { method: "tools/list" } });
@@ -179,6 +179,7 @@ describe("the boxed VPS computer's host-side proxy", () => {
   it("calls act in order on the one desktop", async () => {
     serve("slow", ["slow"]);
     const first = call("tools/call", { name: "screenshot" }, 10);
+    await until(() => turns.length, arrived => arrived === 1);
     const second = call("tools/call", { name: "get_screen_size" }, 11);
     await expect(first).resolves.toMatchObject({ result: { content: [{ text: "did screenshot #1 on slow" }] } });
     await expect(second).resolves.toMatchObject({ result: { content: [{ text: "did get_screen_size #2 on slow" }] } });
@@ -198,6 +199,7 @@ describe("the boxed VPS computer's host-side proxy", () => {
     const marker = join(home, "taken.txt");
     serve("slow", ["slow", marker]);
     const first = call("tools/call", { name: "screenshot" }, 20);
+    await until(() => turns.length, arrived => arrived === 1);
     const second = call("tools/call", { name: "click" }, 21);
     await until(() => turns.length, (arrived: number) => arrived >= 2);
     await until(() => callsReceived(marker), count => count === 1);
@@ -212,6 +214,7 @@ describe("the boxed VPS computer's host-side proxy", () => {
     const marker = join(home, "waiting.txt");
     serve("slow", ["slow", marker]);
     const first = call("tools/call", { name: "screenshot" }, 30);
+    await until(() => turns.length, arrived => arrived === 1);
     const second = call("tools/call", { name: "click" }, 31);
     await until(() => turns.length, (arrived: number) => arrived >= 2);
     await until(() => callsReceived(marker), count => count === 1);

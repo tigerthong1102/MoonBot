@@ -50,7 +50,7 @@ const turn = async (threadId: string, resumeCursor?: string) => {
 };
 
 it("closes Claude's longest-idle engine when a second goes idle, and resumes it on the next turn", async () => {
-  instance = await ClaudeDriver.create({ instanceId: "small-claude", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLAUDE, permissionMode: "acceptEdits" } });
+  instance = await ClaudeDriver.create({ instanceId: "small-claude", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "fixture-small-box" }, enabled: true, config: { cli: FAKE_CLAUDE, permissionMode: "acceptEdits" } });
   recorder = recordEvents(instance.adapter);
   const [first, second] = threads();
   await turn(first!);

@@ -1,10 +1,11 @@
-import { closeSync, constants, createReadStream, createWriteStream, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, type Stats } from "node:fs";
+import { closeSync, constants, createReadStream, createWriteStream, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, rmdirSync, unlinkSync, type Stats } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { dirname, join, relative, isAbsolute } from "node:path";
+import { join } from "node:path";
 import type { Readable } from "node:stream";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
+import { withTeamDirectory } from "./team-files-directory.ts";
 import { writeFileAtomic } from "../atomic.ts";
 
 export const TEAM_FILES_DIR = "team-files";
@@ -76,6 +77,7 @@ const BAD_CHARS = /[\u0000-\u001f\u007f\\]/;
 export function teamFilePath(input: unknown): string | null {
   if (typeof input !== "string" || input.length > PATH_MAX || BAD_CHARS.test(input)) return null;
   const parts = input.split("/").filter((part) => part !== "");
+  if (process.platform === "win32" && parts.some(part => /[:*?"<>|]|[. ]$/u.test(part) || /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/iu.test(part))) return null;
   if (parts.some((part) => part === "." || part === ".." || part.length > SEGMENT_MAX || part.trim() === "")) return null;
   return parts.join("/");
 }
@@ -125,37 +127,34 @@ export function createTeamFiles(options: TeamFilesOptions) {
     return root;
   };
 
-  /** The full path of `rel`, refusing a link anywhere on the way (a bot with edit could plant one) and a non-folder parent. */
-  const resolve = (rel: string, want: "file" | "folder" | "any" | "absent" | "maybe"): { full: string; stat: Stats | null } => {
+  const components = (rel: string) => {
+    if (teamFilePath(rel) !== rel) throw new TeamFilesError(400, "bad_path", "Invalid team file path.");
+    return rel ? rel.split("/") : [];
+  };
+  const folderAt = <T>(rel: string, action: (directory: string) => T): T => {
     ensure();
-    const parts = rel ? rel.split("/") : [];
-    let full = root;
-    let stat: Stats | null = lstatSync(root);
-    for (let i = 0; i < parts.length; i++) {
-      if (!stat?.isDirectory()) throw new TeamFilesError(404, "not_found", "That folder doesn't exist.");
-      full = join(full, parts[i]!);
-      try { stat = lstatSync(full); } catch { stat = null; }
-      if (stat?.isSymbolicLink()) throw new TeamFilesError(400, "link", "Team files never follow links.");
-      if (!stat && i < parts.length - 1) throw new TeamFilesError(404, "not_found", "That folder doesn't exist.");
-    }
-    if (want === "absent" && stat) throw new TeamFilesError(409, "exists", "Something with that name is already there.");
-    if ((want === "file" || want === "folder" || want === "any") && !stat) throw new TeamFilesError(404, "not_found", "That file doesn't exist any more.");
-    if (want === "file" && !stat!.isFile()) throw new TeamFilesError(400, "not_file", "That is a folder, not a file.");
-    if (want === "folder" && !stat!.isDirectory()) throw new TeamFilesError(400, "not_folder", "That is a file, not a folder.");
-    return { full, stat };
-  };
-
-  /** The real place of `full` (and of its folder) is inside the folder: nothing on the way was swapped for a link. */
-  const within = (full: string): boolean => {
     try {
-      const rel = relative(realpathSync(root), realpathSync(full));
-      return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-    } catch {
-      return false;
+      return withTeamDirectory(root, components(rel), action);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "ENOENT") throw new TeamFilesError(404, "not_found", "That folder doesn't exist.");
+      if (code === "ELOOP" || code === "ENOTDIR") throw new TeamFilesError(400, "link", "Team files never follow links.");
+      throw error;
     }
   };
-  const settledParent = (full: string) => {
-    if (!within(dirname(full))) throw new TeamFilesError(400, "link", "Team files never follow links.");
+  const entryAt = <T>(rel: string, action: (entry: string) => T): T => {
+    const parts = components(rel);
+    const name = parts.pop();
+    if (!name) throw new TeamFilesError(400, "bad_path", "Name the team file.");
+    return folderAt(parts.join("/"), directory => action(join(directory, name)));
+  };
+  const inspect = (entry: string, want: "file" | "any" | "absent" | "maybe"): Stats | null => {
+    const stat = lstatSync(entry, { throwIfNoEntry: false });
+    if (stat?.isSymbolicLink()) throw new TeamFilesError(400, "link", "Team files never follow links.");
+    if (want === "absent" && stat) throw new TeamFilesError(409, "exists", "Something with that name is already there.");
+    if ((want === "file" || want === "any") && !stat) throw new TeamFilesError(404, "not_found", "That file doesn't exist any more.");
+    if (want === "file" && !stat?.isFile()) throw new TeamFilesError(400, "not_file", "That is a folder, not a file.");
+    return stat ?? null;
   };
 
   /** Turns that could write the folder, by key, with the folder as it was when each started. */
@@ -165,7 +164,7 @@ export function createTeamFiles(options: TeamFilesOptions) {
     if (!open.size || !paths.length) return;
     for (const path of paths) {
       let mark: string | null = null;
-      try { const stat = lstatSync(join(root, path)); if (stat.isFile()) mark = `${stat.size}:${Math.round(stat.mtimeMs)}`; } catch {}
+      try { const stat = entryAt(path, entry => lstatSync(entry)); if (stat.isFile()) mark = `${stat.size}:${Math.round(stat.mtimeMs)}`; } catch {}
       for (const turn of open.values()) {
         for (const known of turn.before.keys()) if (known !== path && inside(known, path) && mark === null) turn.before.delete(known);
         if (mark === null) turn.before.delete(path); else turn.before.set(path, mark);
@@ -181,17 +180,18 @@ export function createTeamFiles(options: TeamFilesOptions) {
     const stack: string[] = [""];
     while (stack.length) {
       const rel = stack.pop()!;
-      let names: string[];
-      try { names = readdirSync(rel ? join(root, rel) : root); } catch { continue; }
-      for (const name of names) {
-        if (++seen > max) return null;
-        const path = rel ? `${rel}/${name}` : name;
-        if (!countAll && path === TEAM_FILES_TEMPLATES) continue;
-        let stat: Stats;
-        try { stat = lstatSync(join(root, path)); } catch { continue; }
-        if (stat.isDirectory()) stack.push(path);
-        else if (stat.isFile()) { files.set(path, stat); bytes += stat.size; }
-      }
+      const complete = folderAt(rel, directory => {
+        for (const name of readdirSync(directory)) {
+          if (++seen > max) return false;
+          const path = rel ? `${rel}/${name}` : name;
+          if (!countAll && path === TEAM_FILES_TEMPLATES) continue;
+          const stat = lstatSync(join(directory, name), { throwIfNoEntry: false });
+          if (stat?.isDirectory()) stack.push(path);
+          else if (stat?.isFile()) { files.set(path, stat); bytes += stat.size; }
+        }
+        return true;
+      });
+      if (!complete) return null;
     }
     return { files, bytes };
   };
@@ -260,23 +260,24 @@ export function createTeamFiles(options: TeamFilesOptions) {
     full: () => used() >= cap,
 
     list(rel: string, actor: TeamFilesActor): { entries: TeamFileEntry[] } {
-      const { full } = resolve(rel, "folder");
-      const last = lastChanges();
-      const owners = readActivity().owners;
-      const entries: TeamFileEntry[] = [];
-      for (const name of readdirSync(full)) {
-        const path = rel ? `${rel}/${name}` : name;
-        let stat: Stats;
-        try { stat = lstatSync(join(full, name)); } catch { continue; }
-        if (!stat.isFile() && !stat.isDirectory()) continue;
-        const kind = stat.isDirectory() ? "folder" as const : "file" as const;
-        let latest = last.get(path);
-        if (kind === "folder") for (const [changed, change] of last) if (changed.startsWith(`${path}/`) && (!latest || change.at > latest.at)) latest = change;
-        entries.push({ name, path, kind, size: kind === "file" ? stat.size : 0, modifiedAt: Math.round(stat.mtimeMs), ...(latest ? { last: latest } : {}), ...(owners[path] ? { owner: owners[path] } : {}) });
-      }
-      void actor;
-      entries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "folder" ? -1 : 1));
-      return { entries };
+      return folderAt(rel, full => {
+        const last = lastChanges();
+        const owners = readActivity().owners;
+        const entries: TeamFileEntry[] = [];
+        for (const name of readdirSync(full)) {
+          const path = rel ? `${rel}/${name}` : name;
+          let stat: Stats;
+          try { stat = lstatSync(join(full, name)); } catch { continue; }
+          if (!stat.isFile() && !stat.isDirectory()) continue;
+          const kind = stat.isDirectory() ? "folder" as const : "file" as const;
+          let latest = last.get(path);
+          if (kind === "folder") for (const [changed, change] of last) if (changed.startsWith(`${path}/`) && (!latest || change.at > latest.at)) latest = change;
+          entries.push({ name, path, kind, size: kind === "file" ? stat.size : 0, modifiedAt: Math.round(stat.mtimeMs), ...(latest ? { last: latest } : {}), ...(owners[path] ? { owner: owners[path] } : {}) });
+        }
+        void actor;
+        entries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "folder" ? -1 : 1));
+        return { entries };
+      });
     },
 
     mayRemove,
@@ -284,34 +285,36 @@ export function createTeamFiles(options: TeamFilesOptions) {
     /** A file to read, by path, opened without following a link and checked to be the one inside the folder. The caller
      * streams it (`stream`) and so closes the descriptor. */
     open(rel: string): { fd: number; size: number; name: string } {
-      const { full } = resolve(rel, "file");
-      const fd = openSync(full, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-      try {
-        const stat = fstatSync(fd);
-        if (!stat.isFile() || !within(full)) throw new TeamFilesError(400, "link", "Team files never follow links.");
-        return { fd, size: stat.size, name: rel.split("/").at(-1)! };
-      } catch (error) {
-        closeSync(fd);
-        throw error;
-      }
+      return entryAt(rel, entry => {
+        const previous = inspect(entry, "file")!;
+        const fd = openSync(entry, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+        try {
+          const stat = fstatSync(fd);
+          if (!stat.isFile() || stat.dev !== previous.dev || stat.ino !== previous.ino) throw new TeamFilesError(400, "link", "Team files never follow links.");
+          return { fd, size: stat.size, name: rel.split("/").at(-1)! };
+        } catch (error) {
+          closeSync(fd);
+          throw error;
+        }
+      });
     },
 
     stream(fd: number): Readable { return createReadStream("", { fd }); },
 
     /** One file into `folder` from a request body; replaces a file of the same name only for its uploader or an admin. */
     async upload(folder: string, name: string, body: Readable, declared: number | null, actor: TeamFilesActor): Promise<TeamFileEntry> {
-      resolve(folder, "folder");
+      if (teamFileName(name) !== name) throw new TeamFilesError(400, "bad_path", "Invalid team file name.");
       const path = folder ? `${folder}/${name}` : name;
       mayAdd(path, actor);
-      const currentTarget = () => {
-        const target = resolve(path, "maybe");
-        if (target.stat?.isDirectory()) throw new TeamFilesError(409, "exists", "A folder with that name is already there.");
-        if (target.stat && !mayRemove(path, actor)) throw new TeamFilesError(409, "exists", "A file with that name is already there, and it isn't yours to replace.");
+      const currentTarget = (entry: string) => {
+        const target = inspect(entry, "maybe");
+        if (target?.isDirectory()) throw new TeamFilesError(409, "exists", "A folder with that name is already there.");
+        if (target && !mayRemove(path, actor)) throw new TeamFilesError(409, "exists", "A file with that name is already there, and it isn't yours to replace.");
         return target;
       };
-      const target = currentTarget();
+      const target = entryAt(path, currentTarget);
       if (declared !== null && declared > uploadMax) throw new TeamFilesError(413, "too_large", `A file may be at most ${Math.round(uploadMax / 1024 ** 2)} MB.`);
-      const room = cap - used() + (target.stat?.size ?? 0);
+      const room = cap - used() + (target?.size ?? 0);
       if (room <= 0 || (declared !== null && declared > room)) throw new TeamFilesError(507, "full", `Team files are full (${Math.round(cap / 1024 ** 3)} GB). Remove files to make room.`);
       const staging = join(options.dataDir, STAGING);
       mkdirSync(staging, { recursive: true, mode: 0o700 });
@@ -320,22 +323,26 @@ export function createTeamFiles(options: TeamFilesOptions) {
       const limit = Math.min(uploadMax, room);
       const capped = new Transform({ transform(chunk: Buffer, _encoding, done) { taken += chunk.length; done(taken > limit ? new TeamFilesError(taken > uploadMax ? 413 : 507, "too_large", "") : null, chunk); } });
       try {
-        await pipeline(body, capped, createWriteStream(temp, { mode: 0o600 }));
+        await pipeline(body, capped, createWriteStream(temp, { mode: 0o600, flags: "wx" }));
       } catch (error) {
         rmSync(temp, { force: true });
         if (taken > uploadMax) throw new TeamFilesError(413, "too_large", `A file may be at most ${Math.round(uploadMax / 1024 ** 2)} MB.`);
         if (taken > limit) throw new TeamFilesError(507, "full", `Team files are full (${Math.round(cap / 1024 ** 3)} GB). Remove files to make room.`);
         throw error instanceof TeamFilesError ? error : new TeamFilesError(400, "incomplete", "The file did not arrive whole.");
       }
+      let stat: Stats;
       try {
-        const current = currentTarget();
-        settledParent(current.full);
-        // Recheck committed bytes and ownership synchronously with the replacement.
-        changedSize();
-        if (taken > cap - used() + (current.stat?.size ?? 0)) {
-          throw new TeamFilesError(507, "full", `Team files are full (${Math.round(cap / 1024 ** 3)} GB). Remove files to make room.`);
-        }
-        renameSync(temp, current.full);
+        stat = entryAt(path, entry => {
+          changedSize();
+          const bytesUsed = used();
+          const current = currentTarget(entry);
+          if (taken > cap - bytesUsed + (current?.size ?? 0)) {
+            throw new TeamFilesError(507, "full", `Team files are full (${Math.round(cap / 1024 ** 3)} GB). Remove files to make room.`);
+          }
+          const staged = lstatSync(temp);
+          renameSync(temp, entry);
+          return staged;
+        });
       } finally {
         rmSync(temp, { force: true });
       }
@@ -344,16 +351,13 @@ export function createTeamFiles(options: TeamFilesOptions) {
       file.owners[path] = actor.person;
       record([{ at: now(), path, action: "uploaded", person: actor.person }]);
       settle([path]);
-      const stat = statSync(target.full);
       return { name, path, kind: "file", size: stat.size, modifiedAt: Math.round(stat.mtimeMs), owner: actor.person, last: file.changes.at(-1)! };
     },
 
     folder(rel: string, actor: TeamFilesActor): void {
       if (!rel) throw new TeamFilesError(400, "bad_path", "Name the new folder.");
       mayAdd(rel, actor);
-      const { full } = resolve(rel, "absent");
-      settledParent(full);
-      mkdirSync(full, { mode: 0o700 });
+      entryAt(rel, entry => { inspect(entry, "absent"); mkdirSync(entry, { mode: 0o700 }); });
       readActivity().owners[rel] = actor.person;
       record([{ at: now(), path: rel, action: "folder", person: actor.person }]);
     },
@@ -361,15 +365,15 @@ export function createTeamFiles(options: TeamFilesOptions) {
     rename(from: string, to: string, actor: TeamFilesActor): void {
       if (!from || !to) throw new TeamFilesError(400, "bad_path", "Name the file and its new name.");
       if (inside(to, from)) throw new TeamFilesError(400, "bad_path", "A folder can't go inside itself.");
-      const source = resolve(from, "any");
+      const source = entryAt(from, entry => inspect(entry, "any"))!;
       if (!mayRemove(from, actor)) throw new TeamFilesError(403, "forbidden", "Only an admin, or whoever uploaded it, can rename this.");
       mayAdd(to, actor);
-      if (dirname(to) !== "." && dirname(to) !== "") resolve(dirname(to), "folder");
-      const target = resolve(to, "absent");
-      settledParent(source.full);
-      settledParent(target.full);
-      const moved = source.stat!.isDirectory() ? [...(walk()?.files.keys() ?? [])].filter((path) => inside(path, from)) : [from];
-      renameSync(source.full, target.full);
+      const moved = source.isDirectory() ? [...(walk()?.files.keys() ?? [])].filter((path) => inside(path, from)) : [from];
+      entryAt(from, sourceEntry => entryAt(to, targetEntry => {
+        inspect(sourceEntry, "any");
+        inspect(targetEntry, "absent");
+        renameSync(sourceEntry, targetEntry);
+      }));
       settle([...moved, ...moved.map((path) => `${to}${path.slice(from.length)}`)]);
       const owners = readActivity().owners;
       for (const path of Object.keys(owners)) {
@@ -380,7 +384,7 @@ export function createTeamFiles(options: TeamFilesOptions) {
 
     remove(rel: string, actor: TeamFilesActor): void {
       if (!rel) throw new TeamFilesError(400, "bad_path", "Name what to delete.");
-      const { full, stat } = resolve(rel, "any");
+      const stat = entryAt(rel, entry => inspect(entry, "any"))!;
       if (!mayRemove(rel, actor)) throw new TeamFilesError(403, "forbidden", "Only an admin, or whoever uploaded it, can delete this.");
       const owners = readActivity().owners;
       if (stat!.isDirectory() && !actor.admin) {
@@ -388,9 +392,22 @@ export function createTeamFiles(options: TeamFilesOptions) {
         const others = [...(walk()?.files.keys() ?? [])].filter((path) => inside(path, rel) && owners[path] !== actor.person);
         if (others.length) throw new TeamFilesError(403, "forbidden", "That folder has other people's files in it: only an admin can delete it.");
       }
-      settledParent(full);
       const gone = stat!.isDirectory() ? [...(walk()?.files.keys() ?? [])].filter((path) => inside(path, rel)) : [rel];
-      rmSync(full, { recursive: true, force: true });
+      const staging = join(options.dataDir, STAGING);
+      mkdirSync(staging, { recursive: true, mode: 0o700 });
+      const trash = join(staging, randomBytes(16).toString("hex") + ".removed");
+      entryAt(rel, entry => renameSync(entry, trash));
+      const removeChildren = (parts: string[]): void => withTeamDirectory(trash, parts, directory => {
+        for (const name of readdirSync(directory)) {
+          const entry = join(directory, name);
+          if (lstatSync(entry).isDirectory()) {
+            removeChildren([...parts, name]);
+            rmdirSync(entry);
+          } else unlinkSync(entry);
+        }
+      });
+      if (lstatSync(trash).isDirectory()) { removeChildren([]); rmdirSync(trash); }
+      else unlinkSync(trash);
       settle(gone);
       changedSize();
       for (const path of Object.keys(owners)) if (inside(path, rel)) delete owners[path];

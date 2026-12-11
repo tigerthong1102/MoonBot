@@ -465,11 +465,16 @@ it("allows an authorized signed-in member to view only their per-bot Local VM an
   // Cross-origin remains forbidden for authorized members too.
   expect((await get(`/api/desktop-viewer/${botTarget}`, { ...memberCookie, origin: "https://evil.example" })).status).toBe(403);
 
-  // Authorized per-bot target succeeds for password fetch and WebSocket proxy.
-  const creds = await get(`/api/desktop-viewer/${botTarget}`, memberCookie);
+  expect((await get(`/api/desktop-viewer/${botTarget}`, memberCookie)).status).toBe(409);
+  expect((await open(`/api/desktop-viewer/${botTarget}/websockify`, memberCookie)).status).toBe(409);
+  const query = `?botId=test-bot&controlLeaseId=${lease}`;
+  expect((await open(`/api/desktop-viewer/${botTarget}/websockify${query}`, memberCookie)).status).toBe(409);
+  expect(inspected).toEqual([]);
+  leases.add(leaseKey(botTarget, "test-bot", lease));
+  const creds = await get(`/api/desktop-viewer/${botTarget}${query}`, memberCookie);
   expect(creds.status).toBe(200);
   expect(creds.body).toEqual({ password: "fixture-secret" });
-  const ws = await open(`/api/desktop-viewer/${botTarget}/websockify`, memberCookie);
+  const ws = await open(`/api/desktop-viewer/${botTarget}/websockify${query}`, memberCookie);
   expect(ws.status).toBe(101);
   const socket = ws.socket!;
   const closed = once(socket, "close");

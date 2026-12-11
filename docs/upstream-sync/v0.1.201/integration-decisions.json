@@ -1621,10 +1621,12 @@
   "server/workspace-restore-holders.ts": {
     "category": "imported_with_adaptation",
     "evidence": [
+      "server/workspace-restore-holders.test.ts",
+      "server/workspace-backup.test.ts",
       "server/windows-hide.test.ts"
     ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "96d9724be987dc10b1932a54248ee0693dd651642295caa315745546cba29656"
+    "reason": "Probe Windows SQLite handles with the bundled Node runtime and libuv exclusive sharing. Require a sharing violation on a second read, keep the child hidden and bounded, and retain restore-stage diagnostics.",
+    "candidate_sha256": "0f469a357baa7e88bc0d7effb3bcd30d626585e17113ccf3a298a434bb825635"
   },
   "server/zalo-owner-local-server.ts": {
     "category": "imported_with_adaptation",

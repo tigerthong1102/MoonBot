@@ -103,6 +103,27 @@
     "reason": "Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
     "source_sha256": "58689bc9e42851afd3733af334161fa6335623e265e6b032d0ba80113985e805"
   },
+  "android/core/src/main/kotlin/com/openmausbot/companion/core/Connection.kt": {
+    "candidate_blob": "29a80432efec6acdc7a039f645658ab73664b6e3",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "android/core/src/test/kotlin/com/openmausbot/companion/core/ConnectionTest.kt",
+      "ios/Tests/CompanionCoreTests/ConnectionTests.swift",
+      "android/core/src/main/kotlin/com/openmausbot/companion/core/Connection.kt"
+    ],
+    "reason": "Retains the native direct pairing, selected route, typed address, repair and legacy consent coverage. An invitation with an encrypted descriptor cannot open the plain LAN route on this client.",
+    "source_sha256": "4ea592bdd4fca32d523b81d73f6ae11125f76914dd58407572a826df7c00b276"
+  },
+  "android/core/src/test/kotlin/com/openmausbot/companion/core/ConnectionTest.kt": {
+    "candidate_blob": "e0573e49dc2d9a6c4c529c288134f1c72720ee70",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "android/core/src/test/kotlin/com/openmausbot/companion/core/ConnectionTest.kt",
+      "ios/Tests/CompanionCoreTests/ConnectionTests.swift"
+    ],
+    "reason": "Retains the native direct pairing, selected route, typed address, repair and legacy consent coverage. An invitation with an encrypted descriptor cannot open the plain LAN route on this client.",
+    "source_sha256": "f89439b070c97d49396aece3110b7dd4a34006cd59353258d9c6425e2867be41"
+  },
   "apps/docs/content/docs/getting-started/installation.mdx": {
     "candidate_blob": "8c3997ad2028634494dde66abb883730aa9e049f",
     "category": "imported_with_adaptation",
@@ -265,6 +286,16 @@
     ],
     "reason": "Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
     "source_sha256": "7990423a98737bda82a84c4bf40c14148b5dbb126558d2497c068552ffcf9364"
+  },
+  "ios/Tests/CompanionCoreTests/ConnectionTests.swift": {
+    "candidate_blob": "65da4405b29dfc021a889c291e027950c3b28179",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "android/core/src/test/kotlin/com/openmausbot/companion/core/ConnectionTest.kt",
+      "ios/Tests/CompanionCoreTests/ConnectionTests.swift"
+    ],
+    "reason": "Retains the native direct pairing, selected route, typed address, repair and legacy consent coverage. An invitation with an encrypted descriptor cannot open the plain LAN route on this client.",
+    "source_sha256": "9c65f790c58dfb6e077001513b5a1438f82edf4c01d61dd30a1b58a12d6fbced"
   },
   "ios/Tests/CompanionCoreTests/MausBodiesTests.swift": {
     "candidate_blob": "71c83af104b662d05076b88b1e1ffaa024bdfc35",
@@ -742,15 +773,15 @@
     "source_sha256": "bfaf5acab0d803d7327f65f3f4496c459359efa00e9cd0309d00f94d9944a6c9"
   },
   "server/skill-burger/store.ts": {
-    "candidate_blob": "f8763d488c8014e17f5f41044ced66b40fb9b8ad",
+    "candidate_blob": "6238037f91e074d2db42b67cec339011f960575c",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/skill-burger/store.test.ts",
       "server/skill-burger/routes.test.ts",
       "server/skill-burger/store.ts"
     ],
-    "reason": "Routes and store qualify same-named private workflows by bot and keep a distinct shared scope. Publishing to the whole team requires explicit sharing consent and an authorized revision.",
-    "source_sha256": "b82ec8893997417a7032dfe9e470439b6314380555918b0e0e97fabd8cbd439b"
+    "reason": "Routes and store qualify same-named private workflows by bot and keep a distinct shared scope. Publishing to the whole team requires explicit sharing consent and an authorized revision. Workflow listings filter the approved tagged candidates before verifying file content, and still verify each returned workflow.",
+    "source_sha256": "e6918afcd758b894c92345a9058df5bc09f38067a4b3294e2855b81648c0306c"
   },
   "server/skill-burger/turn-host.ts": {
     "candidate_blob": "acbf9321b84790d54240e6514ec5fec58016c9e0",
@@ -913,6 +944,16 @@
     "reason": "Combines the lazy Simple/Advanced shell, room feed and handoff surfaces with the fork’s native Inbox, StartupBot account entry, AI Twin and resumable mobile routing. The workflow page observes the feature switch.",
     "source_sha256": "c0c5b974b94fdfad185a4e1f9a2816a4d59ba410ac79b51079a688099f12b6be"
   },
+  "src/cloud-buy-preview.tsx": {
+    "candidate_blob": "7ad2f517705d7f7e1c246fc3d1c47527e152b5f6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/teams-whats-new.test.ts",
+      "src/cloud-buy-preview.tsx"
+    ],
+    "reason": "Preserves the preview state matrix with an example.test invitation target and only the locally available team creation action.",
+    "source_sha256": "d92df1621a2f46616709c2f6d56ca8173872c9335f8367a46800b8dacc87accf"
+  },
   "src/components/AnalyticsRow.tsx": {
     "candidate_blob": null,
     "category": "imported_unchanged",
@@ -1025,6 +1066,18 @@
     "reason": "Candidate file is byte-identical to the filtered vendor version. Its rendering or protocol consumers are checked through the listed paths.",
     "source_sha256": "6ef1be33f5760e634fe17b0a086ea5def2f44412d09ef8df7aed4e6db8d34b25"
   },
+  "src/components/BotLimitPopup.tsx": {
+    "candidate_blob": "8639f82f58a9b923a4b4dc69fe228e3c91d2a2c8",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/whats-new.test.ts",
+      "src/lib/teams-whats-new.test.ts",
+      "src/components/whats-new/TeamsPopup.test.ts",
+      "src/components/BotLimitPopup.tsx"
+    ],
+    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
+    "source_sha256": "179d929f2ddea9b72c1f94336eb3fb1ac0a9cc39cedbc0152b1c17cbc4c69dd6"
+  },
   "src/components/BotPickerList.tsx": {
     "candidate_blob": "03ba12a52f1268bd3160c44d37a0e27b2c2910c3",
     "category": "imported_with_adaptation",
@@ -1061,20 +1114,21 @@
     "source_sha256": "a4ee9bf6ec039b83288fff6617cbf0638f7228e6ba4c01e44764efed76d0c01e"
   },
   "src/components/ChatMarkdown.tsx": {
-    "candidate_blob": "11374787a36e973e40d0e0e9ccd2bd33a0cecd1a",
+    "candidate_blob": "f5baecab4b0a53968631929e076440b19dba303f",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/ChatMarkdown.block-actions.test.ts",
       "src/components/ChatMarkdown.katex-load.test.ts",
       "src/components/bot-panel/LibraryTab.dom.test.ts",
       "src/components/bot-panel/MemoryPage.dom.test.ts",
-      "src/components/ChatMarkdown.tsx"
+      "src/components/ChatMarkdown.tsx",
+      "src/lib/markdown-direction.ts"
     ],
-    "reason": "Preserves local-file resolution and safe link transformation in bot messages as well as the updated attachment previews.",
-    "source_sha256": "221636ded6aab1600cf3c06d934e15938701f2d1d6a064fedda3be7409b305ec"
+    "reason": "Preserves local-file resolution and safe link transformation in bot messages as well as the updated attachment previews. The same block direction calculation and public exports now share a separate module.",
+    "source_sha256": "ea808531eb7a346d5a522f6039209dbbeb917fc7997f302af690f511779dffe7"
   },
   "src/components/ChatView.tsx": {
-    "candidate_blob": "9728f6455f85c2272f443da480b0d823c72ef140",
+    "candidate_blob": "dd12d5abb00e5cef43fba73fa2aef8da80a357c9",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/ChatView.apps.test.ts",
@@ -1082,8 +1136,8 @@
       "src/components/ChatView.user-bubble.test.ts",
       "src/components/ChatView.tsx"
     ],
-    "reason": "Preserves the fork chat skill library and the user’s bubble appearance while passing the attachment queue and message context into transcript rendering.",
-    "source_sha256": "3fb4acb67cf3836e54c49f393d7756865101bb0791889369b2d02d51315aa8b3"
+    "reason": "Preserves the fork chat skill library and the user’s bubble appearance while passing the attachment queue and message context into transcript rendering. The trial-credit localization map now infers literal key types.",
+    "source_sha256": "483d8ad34e7b98ef7b6e1aae0352198b1d02edfa772ec14afb01aad2ec48fb3a"
   },
   "src/components/ChatView.user-bubble.test.ts": {
     "candidate_blob": "60c2e1d6ea838ef10b1c05b10e64e285287f4687",
@@ -1158,16 +1212,17 @@
     "source_sha256": "7af3a14cce21bd1fa91593a3d4a0b03084f66abedf7d0feb68c4c3939e9141ca"
   },
   "src/components/Composer.tsx": {
-    "candidate_blob": "857dd8b076b823432103cf2538f91f20912ca376",
+    "candidate_blob": "4640819919566378b84eb98a3aa3d10342ccdf27",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/Composer.advanced.test.ts",
       "src/components/Composer.browser-picks.test.ts",
       "src/components/Composer.simple.test.ts",
-      "src/components/Composer.tsx"
+      "src/components/Composer.tsx",
+      "src/components/composer-types.ts"
     ],
-    "reason": "Combines simplified composer controls with recovery of failed sends, attachments, ranked skill commands and scoped bot capabilities. Draft restoration stays with the original conversation.",
-    "source_sha256": "88430a353c22d6a9d817be8eb2560e9ffba198c5f00d7c55b94c09a635e2ed00"
+    "reason": "Combines simplified composer controls with recovery of failed sends, attachments, ranked skill commands and scoped bot capabilities. Draft restoration stays with the original conversation. Props, draft snapshots and the agent capability check now live together in composer-types.",
+    "source_sha256": "d52c7df66bbb909fdbaba0bd7b71acd499a1cf1a2d149e4c4feed7aaa8557ca8"
   },
   "src/components/ComposerSourceLines.tsx": {
     "candidate_blob": "53ded7471f016fe5b36ca7680b74ba55b6fe8b78",
@@ -1344,6 +1399,16 @@
     ],
     "reason": "Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
     "source_sha256": "7c8cedaf5a24c7d36707e0affc7002b5c8d3e72b82f9f6fb597ef6a1a13e9c66"
+  },
+  "src/components/MediaCard.tsx": {
+    "candidate_blob": "082cbafdc47a66b96baf65c1ccf3001b71fa8aa4",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/AttachmentPreviewDialog.tsx",
+      "src/components/MediaCard.tsx"
+    ],
+    "reason": "Resolves the attachment dialog from its defining module, avoiding the cyclic barrel dependency while retaining media preview and file handling.",
+    "source_sha256": "2f2a656038f227abab99b5882d5ebd3ac9c82136d900eebcd1b8c0b35cb9084c"
   },
   "src/components/PairedPhones.tsx": {
     "candidate_blob": "609d7fbff4bb4efe57f6a6d42528996c3b2e34ac",
@@ -2000,6 +2065,16 @@
     "reason": "Retains the behavior checked by the KeysPage.dom.test.ts suite. Its assertions include “groups the keys into plain sections, AI providers open first” and “shows, validates, updates, and clears a stale voice server address even when another voice provider is active”.",
     "source_sha256": "6a3d5ade78a53fb394aca390f8856cb630585a911ac70ab49b2c6290ea4522e6"
   },
+  "src/components/keys/VpsServersPanel.tsx": {
+    "candidate_blob": "fd7863376bf4d6b115bd4dc3d32782aff169177a",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/byo-vps.md",
+      "src/components/keys/VpsServersPanel.tsx"
+    ],
+    "reason": "Preserves VPS configuration and points the walkthrough to the maintained fork documentation.",
+    "source_sha256": "92a11c9ea6393fff7a7b0e28a8e1bac7ec099210b3bfa74ec209471144121453"
+  },
   "src/components/lazy-screens.test.ts": {
     "candidate_blob": "2cca8b3279487c0b2b22d7863a1af80ce7d978e9",
     "category": "imported_unchanged",
@@ -2305,6 +2380,27 @@
     "reason": "Retains the behavior checked by the feature-gate.test.ts suite. Its assertions include “shows Skill Burgers in the tools menu by default, hides it while off, and brings it back on” and “gates every other way in at its call site”.",
     "source_sha256": "3ab864379549e862c0e2ee85dc4245ab1a76d80277189d410d439784e3b22eb4"
   },
+  "src/components/whats-new/TeamNewsPopup.dom.test.ts": {
+    "candidate_blob": "a4388a151ba15e6fdf1f2accb58c0be9bfb33afa",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/team-news.ts",
+      "src/components/whats-new/TeamNewsPopup.dom.test.ts"
+    ],
+    "reason": "Keeps connected apps, departments and the admin-only office network update. Removes the unsupported consumer Claude subscription login slide and uses neutral icons in place of excluded upstream art.",
+    "source_sha256": "2050c2a3d4bd7f759e028d4d91ce7c980800f5d67985a6fd00fea180c3baaeee"
+  },
+  "src/components/whats-new/TeamNewsPopup.tsx": {
+    "candidate_blob": "0435213c542d2ec2e0b8f4473384d27b7fda22c8",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/team-news.ts",
+      "src/components/whats-new/TeamNewsPopup.dom.test.ts",
+      "src/components/whats-new/TeamNewsPopup.tsx"
+    ],
+    "reason": "Keeps connected apps, departments and the admin-only office network update. Removes the unsupported consumer Claude subscription login slide and uses neutral icons in place of excluded upstream art.",
+    "source_sha256": "c66a241ccc1c5502b519d060157ef1e0959ff5b9d86d89b823601443a3c9550d"
+  },
   "src/components/whats-new/TeamPicture.test.ts": {
     "candidate_blob": null,
     "category": "imported_unchanged",
@@ -2313,6 +2409,29 @@
     ],
     "reason": "Removes the old team promo picture fixture along with its upstream retirement. The announcement uses local StartupBot art and is checked through the popup.",
     "source_sha256": null
+  },
+  "src/components/whats-new/TeamsPopup.test.ts": {
+    "candidate_blob": "769f0601297b5338553531d652d85c865fdfb962",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/whats-new.test.ts",
+      "src/lib/teams-whats-new.test.ts",
+      "src/components/whats-new/TeamsPopup.test.ts"
+    ],
+    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
+    "source_sha256": "b84f9614fdad5a2e8f589e530d2aef85e9c983970f602a8705cd3c7d0c3e29a6"
+  },
+  "src/components/whats-new/TeamsPopup.tsx": {
+    "candidate_blob": "aa96004036f75106797819139dc9415ebceb5b2d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/whats-new.test.ts",
+      "src/lib/teams-whats-new.test.ts",
+      "src/components/whats-new/TeamsPopup.test.ts",
+      "src/components/whats-new/TeamsPopup.tsx"
+    ],
+    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
+    "source_sha256": "f6d869183efc1fd96ff75b737b54d6c6adcf5502d87f6b4b83adbb4043e194c5"
   },
   "src/components/whats-new/WhatsNewPopup.test.ts": {
     "candidate_blob": "7b14855b659d6eef4bd8fbcc222e58fdb3c42fac",
@@ -2323,6 +2442,42 @@
     ],
     "reason": "Uses the StartupBot account flow for the eligible account and renders plan or team actions only for supported offers. The fork disables unconfigured upstream promotions and removed external checkout targets.",
     "source_sha256": "598c772046adec37f1d343f9ec85bda945f5109d5d6fdcb3a0b47229fdb136bb"
+  },
+  "src/components/whats-new/WhatsNewPopup.tsx": {
+    "candidate_blob": "b1c67c942a67465c377dc28bd4745b1ec25b60c4",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/whats-new.test.ts",
+      "src/lib/teams-whats-new.test.ts",
+      "src/components/whats-new/TeamsPopup.test.ts",
+      "src/components/whats-new/WhatsNewPopup.tsx"
+    ],
+    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
+    "source_sha256": "f10a64ed35377f13359fce782aa3208e9dedabd1fbcfd9caee7ccb8a85955f33"
+  },
+  "src/components/whats-new/WhatsNewTogether.dom.test.ts": {
+    "candidate_blob": "0ab88bae546242c06806d2e7a7c0292be0050f35",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/whats-new.test.ts",
+      "src/lib/teams-whats-new.test.ts",
+      "src/components/whats-new/TeamsPopup.test.ts",
+      "src/components/whats-new/WhatsNewTogether.dom.test.ts"
+    ],
+    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
+    "source_sha256": "1970dccedf1db74b2deb1f5a59e7e24f25c0e7b155baa0bddc759c13ac9e0819"
+  },
+  "src/devices-preview.tsx": {
+    "candidate_blob": "b18e0d0804fd8f7e24a524105b32b1dba0ddd1d7",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/service-hosts.mjs",
+      "src/lib/e2e/relay-link.test.ts",
+      "src/lib/remote-access-diagnosis.test.ts",
+      "src/devices-preview.tsx"
+    ],
+    "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames.",
+    "source_sha256": "456e907dfec193b6edcc447f7db5933f0a07bc0e887c6c5b6173f399fc397255"
   },
   "src/hooks/use-modal-dialog.ts": {
     "candidate_blob": "d7084e4d945ebe5ceb2ab9692535b5aaadfddf76",
@@ -2366,6 +2521,16 @@
     ],
     "reason": "Usage analytics require an explicit saved opt-in and a configured capture token and HTTPS ingestion host. Server privacy choices still take precedence over local settings.",
     "source_sha256": "684ffd8ec24b577aa23a1d0f05fd84660ab649675d3ad6ba1005c02d6fa5fe37"
+  },
+  "src/lib/app-links.ts": {
+    "candidate_blob": "11a65777d1241f446a52f260ab5df70e151f2681",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/app-links.ts",
+      "src/lib/teams-whats-new.test.ts"
+    ],
+    "reason": "Routes docs, releases, support and plan information to the product repository. Team invitations and administrative pages use the configured team address.",
+    "source_sha256": "6b73f3c435f9eec9a7245a394c4d29b66d8022a10ad3b077add1251b5fccddc4"
   },
   "src/lib/automation-note.ts": {
     "candidate_blob": "bf65b6879da4f0ce85507eb47f222da6aa7753d5",
@@ -2459,6 +2624,52 @@
     "reason": "Combines simplified composer controls with recovery of failed sends, attachments, ranked skill commands and scoped bot capabilities. Draft restoration stays with the original conversation.",
     "source_sha256": "f43dfcd0ffaca7cd19cacdbaf5fe062a5060474b7ff266242b9befc726c4b3f9"
   },
+  "src/lib/e2e/relay-link.test.ts": {
+    "candidate_blob": "723c2b5aa6a7191cab040b4a9901c82e4229bf46",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/service-hosts.mjs",
+      "src/lib/e2e/relay-link.test.ts",
+      "src/lib/remote-access-diagnosis.test.ts"
+    ],
+    "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames.",
+    "source_sha256": "8c35365ded39edaa4200820c114140bf8114b476092519fb32244f3f5ec57294"
+  },
+  "src/lib/e2e/relay-link.ts": {
+    "candidate_blob": "30b7c8e85daa35258221c8626713a2321f9cba5c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/service-hosts.mjs",
+      "src/lib/e2e/relay-link.test.ts",
+      "src/lib/remote-access-diagnosis.test.ts",
+      "src/lib/e2e/relay-link.ts"
+    ],
+    "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames.",
+    "source_sha256": "06791bc9741f605512b29b68d062cd6251087805ca89e365bef8fc6a2a63d097"
+  },
+  "src/lib/e2e/session-handshake.test.ts": {
+    "candidate_blob": "e302368947965a10c5a1081d4529d1588de7c894",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/e2e/session-handshake.test.ts",
+      "vite.config.ts",
+      "src/lib/e2e/session.ts"
+    ],
+    "reason": "The fake websocket dials the exact test relay allowed by the renderer build so its delayed-ready and handshake-deadline assertions exercise the live timer. The production host policy remains in effect.",
+    "source_sha256": "82b6bbfe449060ff8d870fe9fcc775bb501a1957ca51994259fe919b354e9d13"
+  },
+  "src/lib/e2e/session.ts": {
+    "candidate_blob": "bcdcedb92e6a6c3f7db4fc3e6eb81504876e6885",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/service-hosts.mjs",
+      "src/lib/e2e/relay-link.test.ts",
+      "src/lib/remote-access-diagnosis.test.ts",
+      "src/lib/e2e/session.ts"
+    ],
+    "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames.",
+    "source_sha256": "853ebfab407feb59fa868da96567e42322dc3a58143d403da41aa4187c46fc49"
+  },
   "src/lib/hosted-mcp-apps.ts": {
     "candidate_blob": "8ab6a20c072d766b13e25e33042b6156db4efd1b",
     "category": "imported_with_adaptation",
@@ -2469,6 +2680,16 @@
     ],
     "reason": "Uses local connector artwork or a neutral glyph, with the licensed Whop image limited to its connector. Hosted app identity comes from exact provider URLs; credential entry and user-triggered connection remain intact.",
     "source_sha256": "17c501670daab4452f218c2eac511686eacfa47679d7b88996b338a89f802997"
+  },
+  "src/lib/i18n.test.ts": {
+    "candidate_blob": "60ad6185fe5b1bcef61980ce4f47d9306f8dda31",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/index.ts",
+      "src/lib/i18n.test.ts"
+    ],
+    "reason": "Verifies the localized workflow hint with the product name and preserves all supported locale identifiers in the product picker order.",
+    "source_sha256": "df6d035350e6ee3849f385ff85e361d8db2a5d74226282a41b6ef62c148811c1"
   },
   "src/lib/limit-resets.ts": {
     "candidate_blob": "d45c699bcc4fee9456b841416f55877eb9e1880e",
@@ -2558,6 +2779,29 @@
     "reason": "Uses the packaged PDF worker, local character maps and fonts, text rendering and bounded preview controls. The document preview stays within the fork’s file and attachment context.",
     "source_sha256": "5da546e00c28006d3a8a5eae7221ebc5cd2b5cf39ca03d25b144f44b7142747e"
   },
+  "src/lib/remote-access-diagnosis.test.ts": {
+    "candidate_blob": "175f819f58fb2597c08ff5cd1cfd76eaa686bc20",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/service-hosts.mjs",
+      "src/lib/e2e/relay-link.test.ts",
+      "src/lib/remote-access-diagnosis.test.ts"
+    ],
+    "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames.",
+    "source_sha256": "121e323026e621a76a93a84cd629d69f9c778a2d8e403969d5aae8921b6defc6"
+  },
+  "src/lib/remote-access-diagnosis.ts": {
+    "candidate_blob": "e86de569e11c8bbb00772e824edeec643d924675",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/service-hosts.mjs",
+      "src/lib/e2e/relay-link.test.ts",
+      "src/lib/remote-access-diagnosis.test.ts",
+      "src/lib/remote-access-diagnosis.ts"
+    ],
+    "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames.",
+    "source_sha256": "4070eff30e3afbc6f48b9b7396d6e0f39f05e75e8918c828d6505c27fe77c0ec"
+  },
   "src/lib/session.ts": {
     "candidate_blob": "ae9f841bb24ed3566d276afdef6b8584b0732c5d",
     "category": "imported_with_adaptation",
@@ -2591,6 +2835,39 @@
     "reason": "Shows the selected workflow and its recorded inputs, script or action status within the originating bot/thread scope. Team-wide use observes the explicit share state and saved revision.",
     "source_sha256": "d5078437d35e9cfdc0557b7458ea66fa3818165deeab2493b883c05b72788dc9"
   },
+  "src/lib/team-news.ts": {
+    "candidate_blob": "3a095cb2016359069189c1e38f8ca453ac93f755",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/team-news.ts",
+      "src/components/whats-new/TeamNewsPopup.dom.test.ts"
+    ],
+    "reason": "Keeps connected apps, departments and the admin-only office network update. Removes the unsupported consumer Claude subscription login slide and uses neutral icons in place of excluded upstream art.",
+    "source_sha256": "cfae2ea4734fd7c0cd98ad861cef904210c1d24925a7b48493593e0d0c2c01da"
+  },
+  "src/lib/teams-whats-new.test.ts": {
+    "candidate_blob": "ac0b03318e253ee7cc2b460ec748bb6b07d0b650",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/whats-new.test.ts",
+      "src/lib/teams-whats-new.test.ts",
+      "src/components/whats-new/TeamsPopup.test.ts"
+    ],
+    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
+    "source_sha256": "2ce63aff139a63478d4002c6792f876f82e17a37ae4d658048132ffac74c6626"
+  },
+  "src/lib/teams-whats-new.ts": {
+    "candidate_blob": "a57b5febfa138ed03137809b923cb56dad1aa1a0",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/whats-new.test.ts",
+      "src/lib/teams-whats-new.test.ts",
+      "src/components/whats-new/TeamsPopup.test.ts",
+      "src/lib/teams-whats-new.ts"
+    ],
+    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
+    "source_sha256": "17f1f7b1f7f522fcf48bcf47ef4d0781243f7f865a56b7f48e1d20bb08f53b38"
+  },
   "src/lib/updater.ts": {
     "candidate_blob": "a381a13cb95d8559389fb5ee85cc6cd78888bad3",
     "category": "imported_with_adaptation",
@@ -2622,6 +2899,29 @@
     ],
     "reason": "Keeps native secret capture and the fork’s local vault grants while displaying distinct Bitwarden account and Secrets Manager status and bot permissions.",
     "source_sha256": "62adf9d11206d72f50e52cb25f9fed5f3ca635a85f72d7a950578a2a71f30d42"
+  },
+  "src/lib/whats-new.test.ts": {
+    "candidate_blob": "0804a5b55b8331bb39e54209bd102676268c18f3",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/whats-new.test.ts",
+      "src/lib/teams-whats-new.test.ts",
+      "src/components/whats-new/TeamsPopup.test.ts"
+    ],
+    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
+    "source_sha256": "518b60d07233a0a9de83a1913e4084cd5c8d76cb76ad976706eeae4289b97589"
+  },
+  "src/lib/whats-new.ts": {
+    "candidate_blob": "62674ab4d8bd2536c1b881966a813c9d6fa9c24b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/whats-new.test.ts",
+      "src/lib/teams-whats-new.test.ts",
+      "src/components/whats-new/TeamsPopup.test.ts",
+      "src/lib/whats-new.ts"
+    ],
+    "reason": "Preserves announcement navigation and eligible team or owned-account actions. Unconfigured purchase and dashboard actions stay hidden, and the notice UI uses neutral visuals.",
+    "source_sha256": "e5178983210af4a60729cdf69ebb927913d37c4cd298595a7717c24cb1e2ea7a"
   },
   "src/locales/de.json": {
     "candidate_blob": "c48759b9cb259fd92da809d4df2a81b430ba2a3a",
@@ -2887,6 +3187,18 @@
     "reason": "Combines the Devices and pairing UI with the fork’s verified account session, native onboarding and explicit access choices. Direct and strongly pinned pairing paths have distinct handling.",
     "source_sha256": "70b1bbadd5a060a09793bd7e0f3e5cbb42ccf18905f6e0b35269564491dc907c"
   },
+  "src/phone-relay-preview.tsx": {
+    "candidate_blob": "fddbfa0135bd41c87f655ea3bed806164dd4fc03",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/service-hosts.mjs",
+      "src/lib/e2e/relay-link.test.ts",
+      "src/lib/remote-access-diagnosis.test.ts",
+      "src/phone-relay-preview.tsx"
+    ],
+    "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames.",
+    "source_sha256": "923e6ef75a3f680ae59675b9b4233786f4df639fe367b75f3dadf4be8d907e07"
+  },
   "src/state/api.ts": {
     "candidate_blob": "6cec9aecea56afaf202e7c536ef38bc25af7b88f",
     "category": "imported_with_adaptation",
@@ -2907,15 +3219,16 @@
     "source_sha256": "3058fc999c519b1a39d80ef99674723d08910d6afc085f3a609309302cb648f6"
   },
   "src/state/store.tsx": {
-    "candidate_blob": "8288a781462ecba1850f658a802ba1d955886e1d",
+    "candidate_blob": "413b5d45b288cf9b9fe47432e1912bef50ffb456",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/state/store.test.ts",
       "src/App.tsx",
-      "src/state/store.tsx"
+      "src/state/store.tsx",
+      "src/state/settings-sections.ts"
     ],
-    "reason": "Keeps the fork’s account, wallet, native chat and AI Twin state while integrating room-feed, panel navigation and handoff actions and reducers. Stored transcript updates and selection remain scoped to the active place.",
-    "source_sha256": "d235d6424bf45f7ed29276534da66b0059893f549a36e42bb225a790d8a64bde"
+    "reason": "Keeps the fork’s account, wallet, native chat and AI Twin state while integrating room-feed, panel navigation and handoff actions and reducers. Stored transcript updates and selection remain scoped to the active place. The existing settings section types are re-exported from their new module.",
+    "source_sha256": "4d7e796bc43cb41e3d18aa406f41eed7ec55092307a43781ac519a424e8f8be0"
   },
   "src/styles.css": {
     "candidate_blob": "fd534d45cb1a2d902b3cbc8dc1a14218d70ea7ad",
@@ -2925,5 +3238,15 @@
     ],
     "reason": "Candidate file is byte-identical to the filtered vendor version. Its rendering or protocol consumers are checked through the listed paths.",
     "source_sha256": "2282047199ce572fc55f18ddc04c011c1780a47f530c03899b1a13eceea7d5fe"
+  },
+  "src/together-preview.tsx": {
+    "candidate_blob": "eb7967666a9dedc59d04ae84a5b38e4714678623",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/teams-whats-new.test.ts",
+      "src/together-preview.tsx"
+    ],
+    "reason": "Preserves the preview state matrix with an example.test invitation target and only the locally available team creation action.",
+    "source_sha256": "a8c1bf64985d8f07ce4e8843b5018d8023889f69f6bdaf28986371525e3e58f6"
   }
 }

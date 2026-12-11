@@ -80,7 +80,7 @@ describe("dial: the handshake deadline", () => {
   it("gives the handshake its own 10 s from the relay's ready, inside the attempt's 20 s", async () => {
     vi.useFakeTimers();
     const relay = { hostId: new Uint8Array(16), adm: new Uint8Array(16) };
-    const attempt = settled(dial({ ...base, url: "wss://relay.test/v1/phone", relay }));
+    const attempt = settled(dial({ ...base, url: "wss://relay1.startupbot.test/v1/phone", relay }));
     const socket = FakeSocket.last;
     socket.onopen!();
     // A slow node: ready comes 8 s in.

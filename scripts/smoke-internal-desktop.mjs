@@ -798,7 +798,7 @@ try {
     assert.equal(permissionEvidence.length, 1);
     assert.equal(permissionEvidence[0].approval?.behavior, item.decision === "deny" ? "deny" : "allow");
     assert.equal(permissionEvidence[0].permissionMode, item.mode === "full" ? "bypassPermissions" : "default");
-    assert.equal(permissionEvidence[0].permissionPromptTool, item.mode === "ask");
+    assert.equal(permissionEvidence[0].permissionPromptTool, true, "The SDK carries permission requests over stdio in both modes");
     const copiedSource = rows.find(row => row.id === completion.requestId);
     assert.equal(copiedSource?.workBotHandoffSource?.messageId, offer.teamSetupRequest.workBotOffer.sourceMessageId);
     assert.equal(copiedSource.workBotHandoffSource.threadId, helper.threadId);

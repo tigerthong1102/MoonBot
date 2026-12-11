@@ -5,7 +5,7 @@
 // second, and the resume clock moves the server's clock past a reset as a machine waking does, so each run is watched
 // without waiting for the reset.
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,7 +34,7 @@ interface Fixture {
   restart: () => Promise<void>;
 }
 
-async function withLimitFixture(setup: { recovery?: unknown; features?: Record<string, boolean>; secondClaude?: boolean; codex?: false; signedOut?: boolean; claudeEnv?: Record<string, string> }, check: (fixture: Fixture) => Promise<void>) {
+async function withLimitFixture(setup: { recovery?: unknown; features?: Record<string, boolean>; secondClaude?: boolean; sharedPayer?: boolean; codex?: false; signedOut?: boolean; claudeEnv?: Record<string, string> }, check: (fixture: Fixture) => Promise<void>) {
   // No engine reports usage here: what the server knows of the limit comes from the refusal itself.
   const usageDir = mkdtempSync(join(tmpdir(), "omb-plan-usage-"));
   const usageFile = join(usageDir, "plan-usage.json");
@@ -45,6 +45,10 @@ async function withLimitFixture(setup: { recovery?: unknown; features?: Record<s
     config.instances.claude.environment = { ...config.instances.claude.environment, FAKE_CLAUDE_LIMITED_FILE: join(dataDir, "claude-limited.json"),
       FAKE_CLAUDE_PROMPTS: join(dataDir, "claude-prompts.jsonl"), FAKE_CLAUDE_TOOL_CALLS: "[]",
       ...(setup.signedOut ? { FAKE_CLAUDE_MODE: "not-logged-in" } : {}), ...setup.claudeEnv };
+    if (setup.secondClaude || setup.sharedPayer) {
+      config.anthropic = { key: config.instances.claude.environment.ANTHROPIC_API_KEY };
+      delete config.instances.claude.environment.ANTHROPIC_API_KEY;
+    }
     if (setup.codex !== false) config.instances.codex = { driver: "codex", config: { cli: fileURLToPath(new URL("./testing/fake-codex-app-server.ts", import.meta.url)) } };
     if (setup.secondClaude) config.instances.claudeWork = { ...config.instances.claude, displayName: "Second Claude sign-in" };
     if (setup.recovery) config.automaticRecovery = setup.recovery;
@@ -410,43 +414,36 @@ it("a signed-out Claude with Automatic recovery on: its turns go to the chosen b
   });
 }, 180_000);
 
-it("a Claude signed out and in again outside the app: once its status reads signed in, new conversations start on it again", async () => {
-  // FAKE_CLAUDE_HOME_FILES: a turn is refused unless the CLI's own sign-in file exists; FAKE_CLAUDE_AUTH=file: `auth status`
-  // says signed in while its file exists. Both are written and removed here as a terminal's `claude auth login`/`logout` would.
-  await withLimitFixture({ claudeEnv: { FAKE_CLAUDE_HOME_FILES: "1", FAKE_CLAUDE_AUTH: "file" }, recovery: { enabled: true, backup: codex } }, async ({ api, control, dataDir, claudePrompts, evidence }) => {
-    const claudeHome = join(dataDir, ".claude");
-    const signIn = () => {
-      mkdirSync(claudeHome, { recursive: true });
-      writeFileSync(join(claudeHome, ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "fixture-token-not-a-credential" } }));
-      writeFileSync(join(claudeHome, "fake-auth.json"), JSON.stringify({ email: "fixture@example.com" }));
-    };
-    const signOut = () => {
-      for (const file of [".credentials.json", "fake-auth.json"]) rmSync(join(claudeHome, file), { force: true });
-    };
-    const signedIn = async () => ((await api("GET", "/api/instances?fresh=1")).instances as any[]).find((instance) => instance.instanceId === "claude")?.snapshot.authenticated;
+it("Claude SDK payer revocation and reauthorization: new conversations use the authorized provider again", async () => {
+  await withLimitFixture({ sharedPayer: true, recovery: { enabled: true, backup: codex } }, async ({ api, control, claudePrompts, evidence }) => {
+    const signIn = () => api("PATCH", "/api/config", { anthropic: { key: "sk-ant-fixture-limit" } });
+    const signOut = () => api("PATCH", "/api/config", { anthropic: { key: "" } });
+    const snapshot = async () => (await api("GET", "/api/instances?fresh=1")).instances.find((instance: { instanceId: string }) => instance.instanceId === "claude")?.snapshot;
     const reply = async (id: string) => (await messagesOf(api, id)).findLast((message) => message.role === "bot" && message.kind === "text")?.text;
 
-    signIn();
-    await expect.poll(signedIn, { timeout: 20_000 }).toBe(true);
+    await signIn();
+    await expect.poll(snapshot).toMatchObject({ state: "available", authenticated: true });
     const { bot } = await control("new-bot", "--name", "Kai");
     expect(bot.modelSelection.instanceId).toBe("claude");
-    signOut();
-    await expect.poll(signedIn, { timeout: 20_000 }).toBe(false);
-    await control("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Draft the launch plan");
-    expect((await control("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30")).status).toBe("settled");
-    expect(recoveryLines(await messagesOf(api, bot.activeTaskId))).toEqual(["recovery: Verification fixture is signed out, so Codex took over."]);
-    expect(await reply(bot.activeTaskId)).toBe("done from fake codex");
     const asked = claudePrompts().length;
+    await signOut();
+    await expect.poll(snapshot).toMatchObject({ state: "unavailable" });
+    await control("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Draft the launch plan");
+    expect((await control("wait", "--bot", bot.id, "--task", bot.activeTaskId, "--timeout", "30")).status).toBe("failed");
+    const denied = await messagesOf(api, bot.activeTaskId);
+    expect(denied.find(message => message.tool?.name?.startsWith("error: Configure an API key"))?.tool.ok).toBe(false);
+    expect(recoveryLines(denied)).toEqual([]);
+    expect(claudePrompts()).toHaveLength(asked);
 
-    signIn();
-    await expect.poll(signedIn, { timeout: 20_000 }).toBe(true);
+    await signIn();
+    await expect.poll(snapshot).toMatchObject({ state: "available", authenticated: true });
     const { task: other } = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "After signing in" });
     await control("send", "--bot", bot.id, "--task", other.threadId, "--text", "And the budget");
     expect((await control("wait", "--bot", bot.id, "--task", other.threadId, "--timeout", "30")).status).toBe("settled");
     const next = await messagesOf(api, other.threadId);
     expect(recoveryLines(next), "no other AI took it").toEqual([]);
     expect(claudePrompts(), "the signed-in Claude answered").toHaveLength(asked + 1);
-    expect(await reply(other.threadId)).not.toBe("done from fake codex");
+    expect(await reply(other.threadId)).toBe("hello from fake claude");
     evidence.push({ next });
   });
 }, 180_000);

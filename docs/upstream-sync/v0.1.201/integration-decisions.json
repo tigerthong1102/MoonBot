@@ -1867,5 +1867,32 @@
       "scripts/control-omb.ts"
     ],
     "candidate_sha256": "6e38e7b944026ee504b7d488a4d532eebf46e449553b4d1998aad6bd920c9477"
+  },
+  "server/limit-failover.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Two Claude SDK instances using one limited payer cannot recover through each other. Workspace payer revocation blocks dispatch until explicit reauthorization. Transient provider rejection retains approved recovery.",
+    "evidence": [
+      "server/limit-failover.test.ts",
+      "server/limit-reset.e2e.test.ts"
+    ],
+    "candidate_sha256": "337d9e71addcea27052e58badd2e497ed381a3fee79f260f336e47f9b49419a2"
+  },
+  "server/limit-failover.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Two Claude SDK instances using one limited payer cannot recover through each other. Workspace payer revocation blocks dispatch until explicit reauthorization. Transient provider rejection retains approved recovery.",
+    "evidence": [
+      "server/limit-failover.test.ts",
+      "server/limit-reset.e2e.test.ts"
+    ],
+    "candidate_sha256": "c6f49d3baababba895b2c162d91c390f57aad77d91646c6923c6ae696f41588f"
+  },
+  "server/limit-reset.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Two Claude SDK instances using one limited payer cannot recover through each other. Workspace payer revocation blocks dispatch until explicit reauthorization. Transient provider rejection retains approved recovery.",
+    "evidence": [
+      "server/limit-failover.test.ts",
+      "server/limit-reset.e2e.test.ts"
+    ],
+    "candidate_sha256": "c6360a4aaa2eec3a0521fd7a911155e7cbf8888fba5f92eb6b2879751765087e"
   }
 }

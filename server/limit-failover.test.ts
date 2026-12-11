@@ -32,6 +32,13 @@ describe("limitBackupAllowed", () => {
     expect(limitBackupAllowed(claude, { instanceId: "claude-api", driverKind: "claudeAgent" }, { environment: { ANTHROPIC_API_KEY: " " } })).toBe(false);
   });
 
+  it("refuses a second Claude instance drawing on the same limited API key", () => {
+    const other = { ...claude, instanceId: "backup" };
+    const first = { environment: { ANTHROPIC_API_KEY: "fixture-a" } };
+    expect(limitBackupAllowed(claude, other, first, first)).toBe(false);
+    expect(limitBackupAllowed(claude, other, { environment: { ANTHROPIC_API_KEY: "fixture-b" } }, first)).toBe(true);
+  });
+
   it("lets a subscription sign-in take over when the engine at its limit is a pay-per-use key", () => {
     const subscription = { instanceId: "claude-plan", driverKind: "claudeAgent" };
     expect(limitBackupAllowed(claude, subscription, {}, { environment: { ANTHROPIC_API_KEY: "sk-test" } })).toBe(true);

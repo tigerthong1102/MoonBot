@@ -24,6 +24,8 @@ export function limitBackupAllowed(from: Engine, to: Engine, toConfig?: Pick<Ins
   fromConfig?: Pick<InstanceConfig, "environment" | "access">): boolean {
   if (to.instanceId === from.instanceId) return false;
   if (!otherSignInOfSameSubscription(from, to)) return true;
+  const fromKey = fromConfig?.environment?.ANTHROPIC_API_KEY?.trim();
+  if (from.driverKind === "claudeAgent" && fromKey && fromKey === toConfig?.environment?.ANTHROPIC_API_KEY?.trim()) return false;
   return !ACCOUNT_ONLY_DRIVERS.has(to.driverKind) && (billsEachUse(toConfig) || billsEachUse(fromConfig));
 }
 
